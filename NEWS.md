@@ -1,5 +1,9 @@
 # projr (development version)
 
+* The `project` label always refers to the project root, so
+  `projr_path_get_dir("project", ...)` works without configuration. Declaring
+  `project` under `directories` is now an error.
+
 * `remotes.<type>.<title>.content` records the labels a remote already
   holds. `projr_source()` uses it to find a label's remote without checking
   that remote, and checks only remotes without it. `projr_restore()` now

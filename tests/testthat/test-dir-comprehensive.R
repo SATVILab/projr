@@ -17,7 +17,19 @@ test_that("projr_path_get_dir works with different labels", {
       expect_true(is.character(projr_path_get_dir("cache")))
       expect_true(is.character(projr_path_get_dir("output")))
       expect_true(is.character(projr_path_get_dir("docs")))
-      expect_error(projr_path_get_dir("project"), "not found")
+      # The project root needs no declaration and cannot be declared.
+      expect_identical(projr_path_get_dir("project", create = FALSE), ".")
+      expect_identical(
+        projr_path_get_dir("project", "data", create = FALSE),
+        "data"
+      )
+      expect_error(projr_yml_dir_path_set("project", "."), "not allowed")
+      config <- .yml_get("default")
+      config$directories$project <- list(path = ".")
+      .yml_set(config)
+      expect_error(.yml_dir_check("default"), "directories.project")
+      config$directories$project <- NULL
+      .yml_set(config)
       expect_error(projr_path_get_dir("code"), "not found")
       expect_identical(
         projr_path_get_dir("data", safe = FALSE, create = FALSE),
@@ -372,8 +384,7 @@ test_that("directory functions handle edge cases", {
       .init()
 
       projr_yml_dir_path_set("code", "source")
-      projr_yml_dir_path_set("project", ".")
-      # Code and project use their declared paths
+      # Code uses its declared path
       path_code <- projr_path_get_dir("code", create = FALSE)
       expect_identical(path_code, "source")
 

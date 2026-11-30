@@ -35,6 +35,7 @@
 projr_yml_dir_path_set <- function(label, path, profile = "default") {
   .assert_string(label, TRUE)
   .dir_check_label_strip(label)
+  .yml_dir_check_not_project(label)
   .assert_string(path, TRUE)
   .assert_string(profile)
 
