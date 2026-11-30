@@ -398,8 +398,11 @@ projr_restore <- function(
     }
     return(if (length(holders)) holders else "archive")
   }
-  missing <- setdiff(labels, held[[destination]] %||% labels)
-  if (destination %in% names(held) && length(missing)) {
+  # An empty declaration holds nothing.
+  missing <- if (destination %in% names(held)) {
+    setdiff(labels, held[[destination]])
+  }
+  if (length(missing)) {
     stop(
       "remotes.github.",
       destination,

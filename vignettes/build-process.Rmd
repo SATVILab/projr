@@ -166,7 +166,7 @@ projr_build_patch(clear_output = "pre")
 Sys.setenv(PROJR_CLEAR_OUTPUT = "pre")
 ```
 
-Safe directories (in cache, e.g. `_tmp/projr/v0.0.2/output`) are always cleared. Unsafe directories (final locations, e.g. `_output`) follow the setting above.
+Safe directories (in the build folder, e.g. `.projr/v0.0.2/output`) are always cleared. Unsafe directories (final locations, e.g. `_output`) follow the setting above.
 
 ### Pre-build git commit
 
@@ -269,7 +269,7 @@ write.csv(results, file.path(out_dir, "results.csv"))
 
 Copies files from safe (cache) directories to final (unsafe) directories:
 
-- `_tmp/projr/v0.0.2/output` → `_output`
+- `.projr/v0.0.2/output` → `_output`
 - Safe `docs` directory → `docs`
 
 If `clear_output = "post"`, the final directories are cleared before copying.

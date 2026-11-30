@@ -1,5 +1,12 @@
 # projr (development version)
 
+* Builds stage their working files in `.projr/v<version>/` (`.projr/dev/`
+  before a version exists) instead of `<cache>/projr/v<version>/`, so a cache
+  directory holds only your files and builds no longer require one. Set
+  `projr: true` on one cache directory to keep using `<cache>/projr/`.
+  Clearing old builds now removes only build folders. Existing
+  `<cache>/projr/` folders are left in place and can be deleted.
+
 * The `project` label always refers to the project root, so
   `projr_path_get_dir("project", ...)` works without configuration. Declaring
   `project` under `directories` is now an error.

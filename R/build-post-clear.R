@@ -95,7 +95,8 @@
   }
   path_dir_vec <- path_dir |>
     .dir_ls(recursive = FALSE) |>
-    setdiff(c(basename(current), "log"))
+    .dir_build_version_dirs() |>
+    setdiff(basename(current))
   if (.is_len_0(path_dir_vec)) {
     return(invisible(FALSE))
   }
@@ -116,7 +117,7 @@
   }
   dir_vec <- path_dir |>
     .dir_ls(recursive = FALSE) |>
-    setdiff("log")
+    .dir_build_version_dirs()
   if (!length(dir_vec)) {
     return(invisible(TRUE))
   }

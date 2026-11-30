@@ -29,7 +29,8 @@ Path to the cache (sub-)directory for \code{projr} builds.
 }
 \description{
 Get the cache directory for \code{projr} builds.
-It is a sub-directory of the cache directory.
+It is \verb{.projr/v<version>/}, or \verb{<cache>/projr/v<version>/} for the cache
+directory that sets \code{projr: true} in \verb{_projr.yml}.
 For development builds (.build_dev\verb{), this is the final directory for }output\code{and}docs\verb{ items. For output builds (.build_output}), this is the staging
 directory. After the documents are rendered, they are copied
 to their final directories.

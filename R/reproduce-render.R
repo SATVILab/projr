@@ -31,8 +31,14 @@
 # Check real paths, including directory links above an as-yet missing file.
 .reproduce_check_paths <- function(paths, protected = character()) {
   root <- fs::path_real(.path_get())
+  # Build folders (`.projr/v<version>/`) are replay outputs; the rest of
+  # `.projr/` is project state.
+  state <- file.path(
+    ".projr",
+    c("config", "manifests", "logs", "source", "BUILDLOG.md")
+  )
   protected <- c(
-    .path_get(c(".git", ".projr", "_projr", "renv", "DESCRIPTION", "VERSION")),
+    .path_get(c(".git", state, "_projr", "renv", "DESCRIPTION", "VERSION")),
     protected
   )
   protected <- vapply(protected, .path_resolve_links, character(1))

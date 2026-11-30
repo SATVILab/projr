@@ -288,15 +288,15 @@ test_that("projr_build_ works with rmarkdown", {
       .test_setup_project_lit_docs("rmarkdown")
       # dev build
       projr_build_dev()
-      expect_true(dir.exists("_tmp/projr/v0.0.0-1/docs"))
-      expect_true(file.exists("_tmp/projr/v0.0.0-1/docs/index.html"))
+      expect_true(dir.exists(".projr/v0.0.0-1/docs"))
+      expect_true(file.exists(".projr/v0.0.0-1/docs/index.html"))
       expect_false(file.exists("index.html"))
       # output build
       if (dir.exists("docs")) {
         unlink("docs", recursive = TRUE)
       }
       projr_build_patch(msg = "Test")
-      expect_true(!dir.exists("_tmp/projr/v0.0.0-1/docs"))
+      expect_true(!dir.exists(".projr/v0.0.0-1/docs"))
       expect_true(dir.exists("docs"))
       expect_true(file.exists("docs/index.html"))
     },
@@ -322,17 +322,17 @@ test_that("projr_build_ works with quarto projects", {
       projr_build_dev()
       expect_identical(readLines("_quarto.yml"), original)
       expect_true(
-        dir.exists("_tmp/projr/v0.0.0-1/docs")
+        dir.exists(".projr/v0.0.0-1/docs")
       )
       expect_true(
-        length(.file_ls("_tmp/projr/v0.0.0-1/docs")) > 5
+        length(.file_ls(".projr/v0.0.0-1/docs")) > 5
       )
 
       # output build
       projr_build_patch(msg = "Test")
       expect_identical(readLines("_quarto.yml"), original)
       expect_true(
-        !dir.exists("_tmp/projr/v0.0.0-1/docs")
+        !dir.exists(".projr/v0.0.0-1/docs")
       )
       expect_true(dir.exists("docs"))
       expect_true(length(.file_ls("docs")) > 5)
@@ -357,8 +357,8 @@ test_that("projr_build_ works with quarto", {
       .test_setup_project_lit_docs("quarto")
       # dev build
       projr_build_dev()
-      expect_true(dir.exists("_tmp/projr/v0.0.0-1/docs"))
-      expect_true(file.exists("_tmp/projr/v0.0.0-1/docs/index.html"))
+      expect_true(dir.exists(".projr/v0.0.0-1/docs"))
+      expect_true(file.exists(".projr/v0.0.0-1/docs/index.html"))
       expect_false(file.exists("index.html"))
       # output build
       if (dir.exists("docs")) {
@@ -366,7 +366,7 @@ test_that("projr_build_ works with quarto", {
       }
       projr_build_patch(msg = "Test")
       expect_true(
-        !dir.exists("_tmp/projr/v0.0.0-1/docs")
+        !dir.exists(".projr/v0.0.0-1/docs")
       )
       expect_true(dir.exists("docs"))
       expect_true(file.exists("docs/index.html"))
