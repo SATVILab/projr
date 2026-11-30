@@ -459,6 +459,9 @@ test_that("projr_restore picks its remote from declared content", {
     )
     config$remotes$github$figures$content <- list("raw-data")
     .yml_set(config)
-    expect_error(.restore_destination("raw-data"), "Choose one with destination")
+    expect_error(
+      .restore_destination("raw-data"),
+      "Choose one with destination"
+    )
   })
 })

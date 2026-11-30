@@ -378,7 +378,9 @@ projr_restore <- function(
 .restore_destination <- function(labels, destination = NULL) {
   registry <- .yml_get(NULL)[["remotes"]][["github"]]
   declared <- Filter(function(x) "content" %in% names(x), registry)
-  held <- lapply(declared, function(x) unlist(x[["content"]], use.names = FALSE))
+  held <- lapply(declared, function(x) {
+    unlist(x[["content"]], use.names = FALSE)
+  })
   if (is.null(destination)) {
     holders <- names(held)[vapply(
       held,
