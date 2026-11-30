@@ -1,7 +1,8 @@
 #' Restore the files used by a checked-out build
 #'
 #' `projr_restore()` restores raw inputs from the GitHub release published by
-#' `projr_build_patch(archive_github = TRUE)` and the other production builds.
+#' `projr_build_patch(archive_github = TRUE)` and the other production builds,
+#' or from a local archive registered under `remotes.local`.
 #' Run it inside the checked-out project. It verifies file paths and MD5s before
 #' installing the inputs. Files already matching the recorded snapshot are kept.
 #'
@@ -9,10 +10,14 @@
 #' @param version Character. An exact production build version. By default projr
 #'   reads the checkout's version. On the follow-up development commit it uses
 #'   the most recent completed build in the checkout's `.projr/BUILDLOG.md`.
-#' @param destination Character. A registered GitHub remote title or a concrete
-#'   release tag in the checkout's repository. Defaults to the one registered
-#'   GitHub remote whose `content` lists the labels, or else `"archive"`. For a
-#'   registered title, use the repository and release tag for the selected build.
+#' @param destination Character. A registered remote title (`<type>:<title>`
+#'   when the title is used by both types) or a concrete release tag in the
+#'   checkout's repository. Defaults to the one registered remote whose
+#'   `content` lists the labels, or else `"archive"` (GitHub unless only
+#'   `remotes.local.archive` is registered). For a registered GitHub title, use
+#'   the repository and release tag for the selected build. A local archive is
+#'   read from the path recorded for that build, so it must be reachable from
+#'   this machine.
 #' @param clear Logical. Allow replacement of existing input files that differ
 #'   from the snapshot, including extra files. The default fills missing files
 #'   and stops if local changes would be lost.
@@ -45,8 +50,12 @@ projr_restore <- function(
   }
   labels <- unique(label)
   .assert_in(labels, declared, TRUE)
-  destination <- .restore_destination(labels, destination)
   version <- .restore_build_version(version)
+  destination <- .restore_destination(
+    labels,
+    destination,
+    .get_build_record(.buildlog_read(), version)$yml$remotes
+  )
   missing_version <- !.version_exists()
   if (
     missing_version &&
@@ -100,19 +109,29 @@ projr_restore <- function(
   sources <- list(project)
   producer <- list()
   if (any(release)) {
-    record <- .get_build_record(.buildlog_read(), version)
-    registered <- destination %in%
-      c(names(record$yml$remotes$github), names(.yml_get(NULL)$remotes$github))
+    registered <- destination$registered
     resolved <- .get_resolve(
-      "github",
+      destination$type,
       if (!registered) .gh_repo_get(),
-      if (registered) destination,
-      if (!registered) destination,
+      if (registered) destination$title,
+      if (!registered) destination$title,
       labels[release],
       version,
       workspace,
       metadata = project
     )
+    for (source in resolved$sources) {
+      if (source$type == "local" && !dir.exists(source$root)) {
+        stop(
+          "Local archive ",
+          destination$title,
+          " not found at ",
+          source$root,
+          ". Make it available on this machine or choose another destination.",
+          call. = FALSE
+        )
+      }
+    }
     sources <- resolved$sources
     producer <- resolved$producer
   }
@@ -373,14 +392,37 @@ projr_restore <- function(
   }
 }
 
-# A remote's declared `content` lists the labels it holds. Use it to pick the
-# remote, and to stop before contacting a remote that cannot supply a label.
-.restore_destination <- function(labels, destination = NULL) {
-  registry <- .yml_get(NULL)[["remotes"]][["github"]]
-  declared <- Filter(function(x) "content" %in% names(x), registry)
-  held <- lapply(declared, function(x) {
-    unlist(x[["content"]], use.names = FALSE)
-  })
+# Resolve `destination` to a remote type and title. A remote's declared
+# `content` lists the labels it holds. Use it to pick the remote, and to stop
+# before contacting a remote that cannot supply a label. `recorded` holds the
+# remotes in the build's own configuration. An unregistered destination is a
+# GitHub release tag.
+.restore_destination <- function(labels, destination = NULL, recorded = NULL) {
+  remotes <- .yml_get(NULL)[["remotes"]]
+  types <- c("local", "github")
+  ids <- unlist(lapply(types, function(type) {
+    titles <- names(remotes[[type]])
+    if (length(titles)) paste0(type, ":", titles)
+  }))
+  definition <- function(id) {
+    remotes[[sub(":.*$", "", id)]][[sub("^[^:]+:", "", id)]]
+  }
+  registry <- remotes %||% list()
+  for (type in types) {
+    extra <- setdiff(names(recorded[[type]]), names(registry[[type]]))
+    registry[[type]] <- c(registry[[type]], recorded[[type]][extra])
+  }
+  known <- unlist(lapply(types, function(type) {
+    titles <- names(registry[[type]])
+    if (length(titles)) paste0(type, ":", titles)
+  }))
+  declared <- Filter(function(id) "content" %in% names(definition(id)), ids)
+  held <- stats::setNames(
+    lapply(declared, function(id) {
+      unlist(definition(id)[["content"]], use.names = FALSE)
+    }),
+    declared
+  )
   if (is.null(destination)) {
     holders <- names(held)[vapply(
       held,
@@ -396,21 +438,44 @@ projr_restore <- function(
         call. = FALSE
       )
     }
-    return(if (length(holders)) holders else "archive")
+    if (length(holders)) {
+      id <- holders
+    } else {
+      # Historical default: the GitHub archive, unless only a local one exists.
+      id <- if ("local:archive" %in% known && !"github:archive" %in% known) {
+        "local:archive"
+      } else {
+        "github:archive"
+      }
+    }
+    return(list(
+      type = sub(":.*$", "", id),
+      title = sub("^[^:]+:", "", id),
+      registered = id %in% known
+    ))
   }
+  # Release tags cannot contain ":", so a typed name is always a remote.
+  if (
+    !grepl("^(local|github):", destination) &&
+      !destination %in% c(names(registry$local), names(registry$github))
+  ) {
+    return(list(type = "github", title = destination, registered = FALSE))
+  }
+  ref <- .yml_remote_ref_resolve(destination, registry, "destination")
+  id <- paste0(ref$type, ":", ref$title)
   # An empty declaration holds nothing.
-  missing <- if (destination %in% names(held)) {
-    setdiff(labels, held[[destination]])
-  }
+  missing <- if (id %in% names(held)) setdiff(labels, held[[id]])
   if (length(missing)) {
     stop(
-      "remotes.github.",
-      destination,
+      "remotes.",
+      ref$type,
+      ".",
+      ref$title,
       ".content does not list ",
       paste(missing, collapse = ", "),
       ".",
       call. = FALSE
     )
   }
-  destination
+  list(type = ref$type, title = ref$title, registered = TRUE)
 }

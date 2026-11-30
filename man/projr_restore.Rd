@@ -14,10 +14,14 @@ Default is \code{NULL}, restoring every declared raw directory.}
 reads the checkout's version. On the follow-up development commit it uses
 the most recent completed build in the checkout's \code{.projr/BUILDLOG.md}.}
 
-\item{destination}{Character. A registered GitHub remote title or a concrete
-release tag in the checkout's repository. Defaults to the one registered
-GitHub remote whose \code{content} lists the labels, or else \code{"archive"}. For a
-registered title, use the repository and release tag for the selected build.}
+\item{destination}{Character. A registered remote title (\verb{<type>:<title>}
+when the title is used by both types) or a concrete release tag in the
+checkout's repository. Defaults to the one registered remote whose
+\code{content} lists the labels, or else \code{"archive"} (GitHub unless only
+\code{remotes.local.archive} is registered). For a registered GitHub title, use
+the repository and release tag for the selected build. A local archive is
+read from the path recorded for that build, so it must be reachable from
+this machine.}
 
 \item{clear}{Logical. Allow replacement of existing input files that differ
 from the snapshot, including extra files. The default fills missing files
@@ -29,7 +33,8 @@ directories, or \code{FALSE} if the checkout declares no raw directories.
 }
 \description{
 \code{projr_restore()} restores raw inputs from the GitHub release published by
-\code{projr_build_patch(archive_github = TRUE)} and the other production builds.
+\code{projr_build_patch(archive_github = TRUE)} and the other production builds,
+or from a local archive registered under \code{remotes.local}.
 Run it inside the checked-out project. It verifies file paths and MD5s before
 installing the inputs. Files already matching the recorded snapshot are kept.
 }

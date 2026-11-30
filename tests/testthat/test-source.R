@@ -389,9 +389,10 @@ test_that("projr_source fetches, discovers remotes and resolves conflicts", {
       called <<- list(...)
       invisible(TRUE)
     })
-    expect_error(
-      projr_source(version = "current", remote = "mirror"),
-      "GitHub release"
+    projr_source(version = "current", remote = "mirror")
+    expect_identical(
+      called,
+      list(label = NULL, destination = "local:mirror", clear = FALSE)
     )
     projr_source("raw-data", version = "current", conflict = "remote")
     expect_identical(
@@ -445,14 +446,23 @@ test_that("projr_restore picks its remote from declared content", {
     config$directories$docs <- list(path = "docs")
     .yml_set(config)
     # Nothing declared keeps the historical default.
-    expect_identical(.restore_destination("raw-data"), "archive")
+    expect_identical(
+      .restore_destination("raw-data"),
+      list(type = "github", title = "archive", registered = FALSE)
+    )
     config$remotes$github <- list(
       `inputs-@branch` = list(content = list("raw-data", "docs")),
       figures = list(content = list())
     )
     .yml_set(config)
-    expect_identical(.restore_destination("raw-data"), "inputs-@branch")
-    expect_identical(.restore_destination("raw-data", "other"), "other")
+    expect_identical(
+      .restore_destination("raw-data"),
+      list(type = "github", title = "inputs-@branch", registered = TRUE)
+    )
+    expect_identical(
+      .restore_destination("raw-data", "other"),
+      list(type = "github", title = "other", registered = FALSE)
+    )
     expect_error(
       .restore_destination("raw-data", "figures"),
       "remotes.github.figures.content does not list raw-data"

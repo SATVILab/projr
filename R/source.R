@@ -120,13 +120,7 @@ projr_source <- function(
       .yml_get(NULL)[["remotes"]],
       "remote"
     )
-    if (ref[["type"]] != "github") {
-      stop(
-        "version = \"current\" restores from a GitHub release.",
-        call. = FALSE
-      )
-    }
-    destination <- ref[["title"]]
+    destination <- paste0(ref[["type"]], ":", ref[["title"]])
   }
   if (identical(conflict, "local")) {
     stop(
