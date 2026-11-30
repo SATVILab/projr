@@ -545,6 +545,8 @@
   profile <- profile %||% "default"
   config <- .yml_get(profile)
   definition <- config[["remotes"]][[type]][[title]]
+  # A remote's declared content is what it holds, not what a build sends.
+  definition <- definition[setdiff(names(definition), "content")]
   dest <- .yml_build_dest_mapping(config[["build"]][["dest"]])
   selection <- dest[[paste0(type, ":", title)]] %||% dest[[title]]
   c(definition, selection["content"][!is.null(selection[["content"]])])

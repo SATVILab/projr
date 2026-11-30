@@ -206,6 +206,14 @@ projr_get_github <- function(
     if (is.null(remote) && is.null(tag) && identical(def$source, FALSE)) {
       next
     }
+    # Skip a remote whose declared content cannot supply the labels.
+    held <- .yml_remote_definition(type, key, yml = producer$yml)
+    if (is.null(remote) && is.null(tag) && "content" %in% names(held)) {
+      held <- unlist(held[["content"]], use.names = FALSE)
+      if (!length(held) || (!is.null(label) && !any(label %in% held))) {
+        next
+      }
+    }
     target <- .get_remote_target(
       type,
       key,

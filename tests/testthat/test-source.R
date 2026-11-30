@@ -396,7 +396,69 @@ test_that("projr_source fetches, discovers remotes and resolves conflicts", {
     projr_source("raw-data", version = "current", conflict = "remote")
     expect_identical(
       called,
-      list(label = "raw-data", destination = "archive", clear = TRUE)
+      list(label = "raw-data", destination = NULL, clear = TRUE)
     )
+  })
+})
+
+test_that("a remote's declared content replaces checking it", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, NULL)
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$build$source <- NULL
+    # The mirror also holds raw-data, but declares that it holds nothing.
+    config$remotes$local$mirror <- list(path = archive, content = list())
+    .yml_set(config)
+    .yml_build_check_dest(NULL)
+    projr_source()
+    expect_identical(readLines(file.path("inputs", "x.txt")), "a2")
+    expect_identical(.source_record_read("raw-data")$remote, "local:upstream")
+
+    # Declared content is trusted without contacting the remote.
+    config$remotes$local$mirror <- list(path = "missing", content = "raw-data")
+    config$remotes$local$upstream$content <- list()
+    .yml_set(config)
+    expect_identical(
+      names(.source_targets_discover(NULL, .yml_get(NULL))),
+      "local:mirror"
+    )
+
+    # Declared content does not select the remote for sending.
+    expect_identical(.dest_send_type_get_title("local", NULL), character())
+
+    config$remotes$local$mirror$content <- "nope"
+    .yml_set(config)
+    expect_error(.yml_build_check_dest(NULL), "remotes.local.mirror.content")
+  })
+})
+
+test_that("projr_restore picks its remote from declared content", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  project <- .test_source_project(base, file.path(base, "archive"), NULL)
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$build$source <- NULL
+    config$directories$docs <- list(path = "docs")
+    .yml_set(config)
+    # Nothing declared keeps the historical default.
+    expect_identical(.restore_destination("raw-data"), "archive")
+    config$remotes$github <- list(
+      `inputs-@branch` = list(content = list("raw-data", "docs")),
+      figures = list(content = list())
+    )
+    .yml_set(config)
+    expect_identical(.restore_destination("raw-data"), "inputs-@branch")
+    expect_identical(.restore_destination("raw-data", "other"), "other")
+    expect_error(
+      .restore_destination("raw-data", "figures"),
+      "remotes.github.figures.content does not list raw-data"
+    )
+    config$remotes$github$figures$content <- list("raw-data")
+    .yml_set(config)
+    expect_error(.restore_destination("raw-data"), "Choose one with destination")
   })
 })

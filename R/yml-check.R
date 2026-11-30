@@ -336,9 +336,29 @@ projr_yml_check <- function(profile = NULL) {
         "send",
         "get",
         "path-append-label",
+        "content",
         if (type == "local") c("path", "ignore") else c("repo", "tag", "branch")
       )
       .yml_check_remote_mapping(settings, key, fields)
+      # Declares what the remote already holds; build.dest chooses what is sent.
+      if ("content" %in% names(settings)) {
+        content <- unlist(settings[["content"]], use.names = FALSE)
+        if (!is.null(settings[["content"]]) && !is.character(content)) {
+          stop(
+            key,
+            ".content must list the labels the remote holds.",
+            call. = FALSE
+          )
+        }
+        if (length(content)) {
+          .assert_in(
+            content,
+            .opt_dir_get_label_send(profile, type),
+            TRUE,
+            nm = paste0(key, ".content")
+          )
+        }
+      }
       if (!is.null(settings[["repo"]])) {
         repo <- settings[["repo"]]
         .assert_string(repo, TRUE, nm = paste0(key, ".repo"))

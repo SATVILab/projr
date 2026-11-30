@@ -1,5 +1,13 @@
 # projr (development version)
 
+* `remotes.<type>.<title>.content` records the labels a remote already
+  holds. `projr_source()` uses it to find a label's remote without checking
+  that remote, and checks only remotes without it. `projr_restore()` now
+  defaults to the one GitHub remote whose `content` lists the labels (else
+  `"archive"`) and stops before contacting a remote that does not list them.
+  `projr_get_local()`/`projr_get_github()` skip such remotes too. It does not
+  select the remote for sending; `build.dest` still does that.
+
 * Breaking: `projr_restore_repo()` and `projr_restore_repo_wd()` take
   `remote` (a title, or `<type>:<title>`), as `projr_source()` does, in place
   of `pos`, `type`, `title` and `destination`.
