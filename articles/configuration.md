@@ -430,6 +430,17 @@ actually saved for a build, even after its publishing selection changes.
 A profile’s `build.dest` replaces the default selection, so `dest: []`
 in a profile turns uploads off.
 
+A remote can also record what it already holds with
+`remotes.<type>.<title>.content`, for example
+`content: [raw-data, docs]`. This alone does not send anything: only
+remotes listed under `build.dest` receive files. When `build.dest` lists
+the remote without `content`, a build sends the declared labels;
+`content` in `build.dest` takes precedence. When
+[`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
+looks for a remote that supplies a label, it trusts a remote’s declared
+`content` instead of checking the remote, and checks only the remotes
+that declare nothing. `content: []` says the remote holds no labels.
+
 Name an archive by its title when no other type uses that title, or as
 `<type>:<title>`, for example `github:reports`. The words `content`,
 `cue`, `inspect`, `strategy`, `conflict` and `version` cannot be archive

@@ -13,7 +13,7 @@ installing the inputs. Files already matching the recorded snapshot are kept."><
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,7 +60,7 @@ installing the inputs. Files already matching the recorded snapshot are kept.</p
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">projr_restore</span><span class="op">(</span></span>
 <span>  label <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  version <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  destination <span class="op">=</span> <span class="st">"archive"</span>,</span>
+<span>  destination <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  clear <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -82,7 +82,8 @@ the most recent completed build in the checkout's <code>.projr/BUILDLOG.md</code
 
 <dt id="arg-destination">destination<a class="anchor" aria-label="anchor" href="#arg-destination"></a></dt>
 <dd><p>Character. A registered GitHub remote title or a concrete
-release tag in the checkout's repository. Defaults to <code>"archive"</code>. For a
+release tag in the checkout's repository. Defaults to the one registered
+GitHub remote whose <code>content</code> lists the labels, or else <code>"archive"</code>. For a
 registered title, use the repository and release tag for the selected build.</p></dd>
 
 

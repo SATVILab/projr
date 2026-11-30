@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -685,6 +685,17 @@ remain available to readers. Readers can ask for any label actually
 saved for a build, even after its publishing selection changes. A
 profile’s <code>build.dest</code> replaces the default selection, so
 <code>dest: []</code> in a profile turns uploads off.</p>
+<p>A remote can also record what it already holds with
+<code>remotes.&lt;type&gt;.&lt;title&gt;.content</code>, for example
+<code>content: [raw-data, docs]</code>. This alone does not send
+anything: only remotes listed under <code>build.dest</code> receive
+files. When <code>build.dest</code> lists the remote without
+<code>content</code>, a build sends the declared labels;
+<code>content</code> in <code>build.dest</code> takes precedence. When
+<code><a href="../reference/projr_source.html">projr_source()</a></code> looks for a remote that supplies a label, it
+trusts a remote’s declared <code>content</code> instead of checking the
+remote, and checks only the remotes that declare nothing.
+<code>content: []</code> says the remote holds no labels.</p>
 <p>Name an archive by its title when no other type uses that title, or
 as <code>&lt;type&gt;:&lt;title&gt;</code>, for example
 <code>github:reports</code>. The words <code>content</code>,

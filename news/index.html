@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,7 +43,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li><p>Breaking: <code><a href="../reference/projr_restore_repo.html">projr_restore_repo()</a></code> and <code><a href="../reference/projr_restore_repo.html">projr_restore_repo_wd()</a></code> take <code>remote</code> (a title, or <code>&lt;type&gt;:&lt;title&gt;</code>), as <code><a href="../reference/projr_source.html">projr_source()</a></code> does, in place of <code>pos</code>, <code>type</code>, <code>title</code> and <code>destination</code>.</p></li>
+<ul><li><p>The <code>project</code> label always refers to the project root, so <code>projr_path_get_dir("project", ...)</code> works without configuration. Declaring <code>project</code> under <code>directories</code> is now an error.</p></li>
+<li><p><code>remotes.&lt;type&gt;.&lt;title&gt;.content</code> records the labels a remote already holds. <code><a href="../reference/projr_source.html">projr_source()</a></code> uses it to find a label’s remote without checking that remote, and checks only remotes without it. <code><a href="../reference/projr_restore.html">projr_restore()</a></code> now defaults to the one GitHub remote whose <code>content</code> lists the labels (else <code>"archive"</code>) and stops before contacting a remote that does not list them. <code><a href="../reference/projr_get.html">projr_get_local()</a></code>/<code><a href="../reference/projr_get.html">projr_get_github()</a></code> skip such remotes too. Declaring content does not select the remote for sending, but when <code>build.dest</code> lists the remote without <code>content</code>, the declared labels are what a build sends.</p></li>
+<li><p>Breaking: <code><a href="../reference/projr_restore_repo.html">projr_restore_repo()</a></code> and <code><a href="../reference/projr_restore_repo.html">projr_restore_repo_wd()</a></code> take <code>remote</code> (a title, or <code>&lt;type&gt;:&lt;title&gt;</code>), as <code><a href="../reference/projr_source.html">projr_source()</a></code> does, in place of <code>pos</code>, <code>type</code>, <code>title</code> and <code>destination</code>.</p></li>
 <li><p>GitHub release uploads that return a server error after storing the file no longer fail. projr checks the release, accepts a fully stored asset, and otherwise retries once.</p></li>
 </ul></div>
     <div class="section level2">

@@ -12,7 +12,7 @@ recorded snapshot are kept.
 projr_restore(
   label = NULL,
   version = NULL,
-  destination = "archive",
+  destination = NULL,
   clear = FALSE
 )
 ```
@@ -34,7 +34,8 @@ projr_restore(
 - destination:
 
   Character. A registered GitHub remote title or a concrete release tag
-  in the checkout's repository. Defaults to `"archive"`. For a
+  in the checkout's repository. Defaults to the one registered GitHub
+  remote whose `content` lists the labels, or else `"archive"`. For a
   registered title, use the repository and release tag for the selected
   build.
 
