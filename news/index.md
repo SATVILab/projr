@@ -2,6 +2,24 @@
 
 ## projr (development version)
 
+- After a production build, projr no longer commits the development
+  version bump (such as `0.0.2-1`). Its commit reused the build message
+  (`Build v0.0.2-1: ...`), so it looked like a second build. The pushed
+  branch now ends at the build commit, and the next build’s pre-build
+  snapshot commits the bump.
+
+- Each destination now keeps a publication history
+  ([\#1057](https://github.com/SATVILab/projr/issues/1057)).
+  `VERSION-history.csv` records every directory of each published build:
+  the directory version it uses, whether it is available, empty,
+  replaced or not published there, and how projr checked it.
+  `BUILD-history.csv` records each publication’s run ID, analysis start
+  and finish times, publication time, commit, branch, upstream and
+  credential-free Git remotes. `VERSION` is now generated from them for
+  readers, and keeps the `Project:` and `<label>:` lines older clients
+  read. A production build also stops before rendering if two remotes
+  would publish the same directory to the same release or path.
+
 - Builds stage their working files in `.projr/v<version>/`
   (`.projr/dev/` before a version exists) instead of
   `<cache>/projr/v<version>/`, so a cache directory holds only your

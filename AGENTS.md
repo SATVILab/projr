@@ -420,10 +420,20 @@ older root `BUILDLOG.md`. Ordinary reads must work without moving files.
 - Generate directory ignore patterns from the current YAML templates,
   including local archives. Keep the template in YAML and record the
   concrete archive destination in `.projr/BUILDLOG.md` for restore.
+- After every selected label reaches a destination, record the
+  publication there: upsert `VERSION-history.csv` rows (by run ID and
+  directory) before the `BUILD-history.csv` row, then regenerate
+  `VERSION` from both. A build is published at a destination only once
+  its build row exists; drop directory rows of runs without one. Keep
+  the `Project:` and `<label>: <version>[*]` lines in `VERSION`, and
+  make sure no other line starts with `<word>:`. Before rendering, stop
+  if two selected remotes would publish the same label to the same
+  release or path.
 - Store local release histories in `<destination>/manifests/` for every
   layout. With `path-append-label: false` and `structure: latest`, keep
-  the root’s `manifests/`, `manifest.csv`, `VERSION`, and `CHANGELOG.md`
-  separate from payload listing, hashing, purge, and restore. Report a
+  the root’s `manifests/`, `manifest.csv`, `VERSION`,
+  `VERSION-history.csv`, `BUILD-history.csv` and `CHANGELOG.md` separate
+  from payload listing, hashing, purge, and restore. Report a
   conflicting payload name before writing.
 - Keep a GitHub release’s title and tag identical. Only an explicitly
   configured target branch selects the commit for a new tag. Resolve

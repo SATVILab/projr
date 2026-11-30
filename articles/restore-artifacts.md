@@ -98,7 +98,11 @@ MD5 hashes before installing any downloads. If the checkout lacks both
 A partially populated input directory is filled when its existing files
 match. To replace local edits or remove extra files, supply
 `clear = TRUE`. For a templated release, pass its recorded concrete tag
-with `destination`.
+with `destination`. Without `destination`,
+[`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+uses the one registered GitHub remote whose `content` lists the labels,
+or else the release named `archive`. If a named destination’s `content`
+leaves out a label, it stops before contacting GitHub.
 
 ### When builds share the same inputs
 

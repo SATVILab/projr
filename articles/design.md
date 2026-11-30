@@ -56,8 +56,8 @@ projr_build() # That's it
 
 **How projr achieves this:**
 
-- **Dev builds**: Route writes through the output helper to the build
-  cache
+- **Dev builds**: Route writes through the output helper to a separate
+  build folder
 - **Manifests**: Always know what inputs created what outputs
 - **Git integration**: Automatic commits preserve history
 - **Restoration**: Recover recorded inputs from an archive for a
@@ -399,11 +399,11 @@ also accepts a one-off archive request.
 
 **Solution**: Clear by default; allow override via `PROJR_OUTPUT_CLEAR`.
 
-#### Why route dev builds to cache?
+#### Why route dev builds to a build folder?
 
-Development builds stage outputs in the cache. The default path is
-`.projr/dev/` for a new project and `.projr/v<version>/` when the
-checkout already has a version.
+Development builds stage outputs in a separate build folder. The default
+path is `.projr/dev/` for a new project and `.projr/v<version>/` when
+the checkout already has a version.
 
 **Rationale**:
 

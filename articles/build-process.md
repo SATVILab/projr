@@ -203,8 +203,9 @@ message `"Snapshot pre-build"`. Only runs if `build.git.commit` is
 #### Pre-build manifest
 
 Hashes all files in input directories (`raw-data`, `cache`) and stores
-the result in a temporary manifest in the cache directory. This is
-merged with output hashes after the build.
+the result in a temporary manifest in the build folder
+(`.projr/v<version>/`). This is merged with output hashes after the
+build.
 
 | label    | fn            | version | hash    |
 |----------|---------------|---------|---------|
@@ -279,9 +280,9 @@ projr_build_dev(
 )
 ```
 
-projr collects the site in the configured `docs` directory (in the cache
-for a development build), even when the Quarto profile sets
-`project.output-dir`.
+projr collects the site in the configured `docs` directory (in the build
+folder, `.projr/v<version>/`, for a development build), even when the
+Quarto profile sets `project.output-dir`.
 
 Omit an engine to use its defaults. Plain R scripts take no render
 options. You can omit `args_engine` entirely for any build. If you pass
@@ -337,7 +338,7 @@ directories:
 
 This creates `publication/raw-measurements/`, `publication/docs/` and
 `publication/output-tables/`. Development builds collect the same layout
-in the build cache. The receiving output’s manifest and archive include
+in the build folder. The receiving output’s manifest and archive include
 the copies. An included output may have its own includes. projr finishes
 those first and reports circular includes during configuration checks.
 Reserve each included label’s subdirectory for projr. When you retain
@@ -437,14 +438,13 @@ Post-build hooks run after distribution, before the final push. See
 #### Dev version bump
 
 After publication, a production build sets the development version (for
-example, `0.0.2-1`). If Git commits are enabled, the follow-up commit
-uses the development version in its message, such as
-`Build v0.0.2-1: Update measurements`.
+example, `0.0.2-1`) so later development builds do not use the released
+version. projr leaves this change uncommitted, so the pushed branch ends
+at the build commit. The next build’s pre-build snapshot commits it.
 
 #### Git push
 
-Pushes all commits (pre-build, post-build, dev version) if
-`build.git.push` is `TRUE`.
+Pushes the pre-build and build commits if `build.git.push` is `TRUE`.
 
 Configure git behavior in `_projr.yml`:
 

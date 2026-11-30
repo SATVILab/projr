@@ -199,10 +199,11 @@ them directly under <code>&lt;path&gt;/</code>. Both keep their
 directory histories in <code>&lt;path&gt;/manifests/</code>. A latest
 destination with this layout reserves the top-level names
 <code>manifests</code>, <code>manifest.csv</code>, <code>VERSION</code>,
-and <code>CHANGELOG.md</code> for release metadata. Files in
-subdirectories can use those names. For this latest layout, the
-destination’s <code>VERSION</code> and matching manifest record an empty
-build. When all archived files go missing after a populated build,
+<code>VERSION-history.csv</code>, <code>BUILD-history.csv</code> and
+<code>CHANGELOG.md</code> for release metadata. Files in subdirectories
+can use those names. For this latest layout, the destination’s
+<code>VERSION</code> and matching manifest record an empty build. When
+all archived files go missing after a populated build,
 <code>projr_source(conflict = "remote")</code> leaves the local files in
 place.</p>
 <p>Local destination names and paths and GitHub release names accept
@@ -467,9 +468,17 @@ call.</p>
 <li>Render documents and scripts</li>
 <li>Hash output files, update manifest</li>
 <li>Git commit (if configured)</li>
-<li>Upload to remotes</li>
+<li>Upload to remotes, then record the publication at each one</li>
 <li>Run post-build hooks</li>
 </ol>
+<p>Each destination keeps <code>VERSION-history.csv</code>,
+<code>BUILD-history.csv</code> and a readable <code>VERSION</code>
+generated from them. Open <code>VERSION</code> to see which directory
+versions each recent build published there, how projr checked each copy,
+and which commit and branch produced it. See
+<code><a href="../articles/dest-send-workflow.html">vignette("dest-send-workflow")</a></code> for the details. A build
+stops before rendering if two remotes would publish the same directory
+to the same release or path.</p>
 <p>Check and validate your configuration:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_get.html">projr_yml_get</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">remotes</span></span>

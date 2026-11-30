@@ -332,8 +332,9 @@ variants:
 </li>
 <li>
 <strong>Update metadata</strong> - Write the directory histories,
-VERSION file, and optional CHANGELOG.md. Local destinations store
-histories in <code>manifests/</code>. GitHub Releases carry one
+VERSION file, and optional CHANGELOG.md. After the last label, record
+the publication (see “Publication records” below). Local destinations
+store histories in <code>manifests/</code>. GitHub Releases carry one
 <code>manifest.zip</code> asset.</li>
 </ol>
 <p><strong>Remote Variants:</strong></p>
@@ -444,6 +445,43 @@ upload that leaves older, extra files in place can leave the directory
 in this state. When a comparison needs file hashes and the destination
 has no trusted manifest for them, projr can hash the files
 themselves.</p>
+</div>
+<div class="section level2">
+<h2 id="publication-records">Publication records<a class="anchor" aria-label="anchor" href="#publication-records"></a>
+</h2>
+<p>Once every selected directory has reached a destination, projr
+records the publication there:</p>
+<ul>
+<li>
+<code>VERSION-history.csv</code> has one row per directory in each
+published build: the directory version it uses (an unchanged directory
+reuses an earlier copy), whether it is available, empty, replaced or not
+published here, its check status (<code>trusted</code> or
+<code>needs_checking</code>) and the reason, and the asset or path
+holding it.</li>
+<li>
+<code>BUILD-history.csv</code> has one row per publication: the
+build version, run ID, when the analysis started and finished, when this
+destination received it, and the commit, branch, upstream and Git
+remotes (without credentials) of the checkout.</li>
+</ul>
+<p>The directory rows are written first. A build counts as published at
+a destination only once its build row exists, so an interrupted upload
+leaves the previous publication readable. On GitHub both files are
+release assets; at a local destination they sit beside
+<code>VERSION</code>.</p>
+<p>projr then regenerates <code>VERSION</code> from these files. It
+shows the 10 most recent builds by directory, explains the check behind
+each directory copy, lists build details and the source Git remotes, and
+links to both CSV files. Its final block keeps the
+<code>Project: &lt;version&gt;</code> and
+<code>&lt;label&gt;: &lt;version&gt;</code> lines that projr and older
+clients read. A destination with only an older <code>VERSION</code>
+keeps working and starts its history at its next publication.</p>
+<p>Before a production build renders anything, projr stops if two
+selected remotes would publish the same directory to the same GitHub
+release or local path. Different directories can share a destination,
+and one directory can go to several.</p>
 </div>
 <div class="section level2">
 <h2 id="debugging">Debugging<a class="anchor" aria-label="anchor" href="#debugging"></a>

@@ -121,6 +121,11 @@ prefix determines how projr treats the directory:</p>
 <span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _output/tables</span></span></code></pre></div>
 <p>Labels must not end in <code>-empty</code> (reserved for internal
 use).</p>
+<p>Two labels are built in and are not declared: <code>project</code> is
+the project root and <code>data</code> is an R package’s
+<code>data/</code> directory. For example,
+<code>projr_path_get_dir("project", "data")</code> returns
+<code>data</code>.</p>
 </div>
 <div class="section level4">
 <h4 id="safe-vs-unsafe-directories">Safe vs unsafe directories<a class="anchor" aria-label="anchor" href="#safe-vs-unsafe-directories"></a>
@@ -285,7 +290,9 @@ guide</a>.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-data"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"output"</span>, remote <span class="op">=</span> <span class="st">"local:shared"</span><span class="op">)</span></span></code></pre></div>
 <p>Without <code>remote</code>, projr uses <code>build.source</code>, or
-else the registered remote that published the label.</p>
+else the registered remote that published the label. A remote that lists
+the label under <code>remotes.&lt;type&gt;.&lt;title&gt;.content</code>
+is trusted to hold it without being checked.</p>
 <hr>
 </div>
 </div>

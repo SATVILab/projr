@@ -54,7 +54,7 @@ Functions for getting project paths
   [`projr_path_get_cache_build()`](https://satvilab.github.io/projr/reference/projr_path_get_cache_build.md)
   :
 
-  Get `projr` build cache directory
+  Get the `projr` build folder
 
 ## Initialisation helpers
 

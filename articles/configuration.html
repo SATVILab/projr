@@ -288,9 +288,12 @@ in a cache directory instead, for example on a larger disk, set
 <code>projr: true</code> on that cache label; builds then use
 <code>&lt;cache&gt;/projr/v&lt;version&gt;/</code>. Only one cache
 directory can set it. Labels used as directory lookups need a declared
-path, including <code>code</code> and <code>data</code> if your scripts
-use those names. The suffix <code>-empty</code> is reserved for archive
-metadata.</p>
+path, including <code>code</code> if your scripts use that name.
+<code>data</code> and <code>project</code> are built in:
+<code>project</code> always refers to the project root, for example
+<code>projr_path_get_dir("project", "data")</code>, and declaring it
+under <code>directories</code> is an error. The suffix
+<code>-empty</code> is reserved for archive metadata.</p>
 <p><code>projr_path_get("output-figures", "plot.png")</code> returns a
 filename and creates its parent if needed.
 <code>projr_path_get_dir("output-figures")</code> returns a directory.
@@ -747,37 +750,45 @@ repository where the analysis is built.</td>
 <code>latest</code> keeps the current payload for each label.</td>
 </tr>
 <tr class="even">
+<td><code>content</code></td>
+<td>Labels the remote already holds. Does not select the remote for
+sending, but supplies what is sent when <code>build.dest</code> lists
+the remote without <code>content</code>. <code><a href="../reference/projr_source.html">projr_source()</a></code> and
+<code><a href="../reference/projr_restore.html">projr_restore()</a></code> use it to choose a remote without checking
+it. <code>[]</code> means the remote holds nothing.</td>
+</tr>
+<tr class="odd">
 <td><code>path-append-label</code></td>
 <td>Defaults to true. On a local destination, false lays out artifacts
 without the label subdirectory. A dedicated path per label avoids
 overlapping payloads.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>tag</code></td>
 <td>GitHub release name, used for both the Git tag and the displayed
 release title. Defaults to the registered name. A literal
 <code>archive</code> shares one release across versions.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>branch</code></td>
 <td>Optional GitHub target branch for a new tag. The branch must exist
 in the destination repository. <code>@branch</code> selects the
 checkout’s named branch. Reusing a release preserves its tag
 target.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>send.cue</code></td>
 <td>
 <code>if-change</code> (default) or <code>always</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>send.inspect</code></td>
 <td>
 <code>manifest</code> (default) compares recorded hashes,
 <code>file</code> inspects the files themselves, and <code>none</code>
 treats the destination as empty for comparison.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>send.strategy</code></td>
 <td>
 <code>sync-diff</code> sends changes and removes obsolete files.
@@ -855,8 +866,9 @@ archive structure, a GitHub artifact is named, for example,
 <code>output-figures-v1.2.3.zip</code>. An empty directory version can
 have an explicit empty marker. In a flat local latest destination the
 names <code>manifests</code>, <code>manifest.csv</code>,
-<code>VERSION</code>, and <code>CHANGELOG.md</code> at its root belong
-to projr.</p>
+<code>VERSION</code>, <code>VERSION-history.csv</code>,
+<code>BUILD-history.csv</code> and <code>CHANGELOG.md</code> at its root
+belong to projr.</p>
 <p>To reproduce a checked-out build published to GitHub, run
 <code><a href="../reference/projr_restore.html">projr_restore()</a></code> in the checkout. It uses the release named
 <code>archive</code> by default and restores the declared raw directory

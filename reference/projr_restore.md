@@ -9,12 +9,7 @@ recorded snapshot are kept.
 ## Usage
 
 ``` r
-projr_restore(
-  label = NULL,
-  version = NULL,
-  destination = NULL,
-  clear = FALSE
-)
+projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 ```
 
 ## Arguments

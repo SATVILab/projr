@@ -129,7 +129,7 @@ work.</p>
 <ul>
 <li>
 <strong>Dev builds</strong>: Route writes through the output helper
-to the build cache</li>
+to a separate build folder</li>
 <li>
 <strong>Manifests</strong>: Always know what inputs created what
 outputs</li>
@@ -564,10 +564,10 @@ code</li>
 <code>PROJR_OUTPUT_CLEAR</code>.</p>
 </div>
 <div class="section level4">
-<h4 id="why-route-dev-builds-to-cache">Why route dev builds to cache?<a class="anchor" aria-label="anchor" href="#why-route-dev-builds-to-cache"></a>
+<h4 id="why-route-dev-builds-to-a-build-folder">Why route dev builds to a build folder?<a class="anchor" aria-label="anchor" href="#why-route-dev-builds-to-a-build-folder"></a>
 </h4>
-<p>Development builds stage outputs in the cache. The default path is
-<code>.projr/dev/</code> for a new project and
+<p>Development builds stage outputs in a separate build folder. The
+default path is <code>.projr/dev/</code> for a new project and
 <code>.projr/v&lt;version&gt;/</code> when the checkout already has a
 version.</p>
 <p><strong>Rationale</strong>:</p>

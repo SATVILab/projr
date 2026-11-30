@@ -2,7 +2,9 @@
 
 Runs the selected scripts and renders documents for development.
 Development builds preserve the project's version and can run before its
-first versioned build. Staged outputs are available in the build cache.
+first versioned build. Staged outputs are available in the build folder,
+`.projr/v<version>/` (see
+[`projr_path_get_cache_build()`](https://satvilab.github.io/projr/reference/projr_path_get_cache_build.md)).
 
 ## Usage
 

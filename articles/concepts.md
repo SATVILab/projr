@@ -51,6 +51,10 @@ directories:
 
 Labels must not end in `-empty` (reserved for internal use).
 
+Two labels are built in and are not declared: `project` is the project
+root and `data` is an R package’s `data/` directory. For example,
+`projr_path_get_dir("project", "data")` returns `data`.
+
 #### Safe vs unsafe directories
 
 When you request a directory path, the `safe` argument controls which
@@ -229,7 +233,9 @@ projr_source(label = "output", remote = "local:shared")
 ```
 
 Without `remote`, projr uses `build.source`, or else the registered
-remote that published the label.
+remote that published the label. A remote that lists the label under
+`remotes.<type>.<title>.content` is trusted to hold it without being
+checked.
 
 ------------------------------------------------------------------------
 

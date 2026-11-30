@@ -150,7 +150,12 @@ version from its <code>.projr/BUILDLOG.md</code>. You can also supply
 <p>A partially populated input directory is filled when its existing
 files match. To replace local edits or remove extra files, supply
 <code>clear = TRUE</code>. For a templated release, pass its recorded
-concrete tag with <code>destination</code>.</p>
+concrete tag with <code>destination</code>. Without
+<code>destination</code>, <code><a href="../reference/projr_restore.html">projr_restore()</a></code> uses the one
+registered GitHub remote whose <code>content</code> lists the labels, or
+else the release named <code>archive</code>. If a named destination’s
+<code>content</code> leaves out a label, it stops before contacting
+GitHub.</p>
 <div class="section level3">
 <h3 id="when-builds-share-the-same-inputs">When builds share the same inputs<a class="anchor" aria-label="anchor" href="#when-builds-share-the-same-inputs"></a>
 </h3>

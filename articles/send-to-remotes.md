@@ -138,11 +138,12 @@ archive then stores files under `<path>/v1.2.3/`, while a latest
 destination stores them directly under `<path>/`. Both keep their
 directory histories in `<path>/manifests/`. A latest destination with
 this layout reserves the top-level names `manifests`, `manifest.csv`,
-`VERSION`, and `CHANGELOG.md` for release metadata. Files in
-subdirectories can use those names. For this latest layout, the
-destination’s `VERSION` and matching manifest record an empty build.
-When all archived files go missing after a populated build,
-`projr_source(conflict = "remote")` leaves the local files in place.
+`VERSION`, `VERSION-history.csv`, `BUILD-history.csv` and `CHANGELOG.md`
+for release metadata. Files in subdirectories can use those names. For
+this latest layout, the destination’s `VERSION` and matching manifest
+record an empty build. When all archived files go missing after a
+populated build, `projr_source(conflict = "remote")` leaves the local
+files in place.
 
 Local destination names and paths and GitHub release names accept
 `@branch`, `@version`, and `@uuid`. For example,
@@ -331,8 +332,16 @@ Build steps with remotes configured:
 3.  Render documents and scripts
 4.  Hash output files, update manifest
 5.  Git commit (if configured)
-6.  Upload to remotes
+6.  Upload to remotes, then record the publication at each one
 7.  Run post-build hooks
+
+Each destination keeps `VERSION-history.csv`, `BUILD-history.csv` and a
+readable `VERSION` generated from them. Open `VERSION` to see which
+directory versions each recent build published there, how projr checked
+each copy, and which commit and branch produced it. See
+[`vignette("dest-send-workflow")`](https://satvilab.github.io/projr/articles/dest-send-workflow.md)
+for the details. A build stops before rendering if two remotes would
+publish the same directory to the same release or path.
 
 Check and validate your configuration:
 
