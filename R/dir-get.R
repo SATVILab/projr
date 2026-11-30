@@ -120,16 +120,14 @@
 }
 
 .dir_get_cache_auto_version <- function(..., create = FALSE, profile) {
-  .dir_get_cache_auto_path(profile) |>
-    file.path("projr") |>
+  .dir_get_build_root(profile) |>
     .version_append() |>
     .path_get_full(...) |>
     .dir_get_create(create)
 }
 
 .path_get_cache_auto_version <- function(..., create = FALSE, profile) {
-  path_dir <- .dir_get_cache_auto_path(profile) |>
-    file.path("projr") |>
+  path_dir <- .dir_get_build_root(profile) |>
     .version_append() |>
     .path_get_full(...)
   .dir_get_create(dirname(path_dir), create)
@@ -140,7 +138,8 @@
 #' @rdname projr_path_get_cache_build
 #'
 #' @description Get the cache directory for `projr` builds.
-#' It is a sub-directory of the cache directory.
+#' It is `.projr/v<version>/`, or `<cache>/projr/v<version>/` for the cache
+#' directory that sets `projr: true` in `_projr.yml`.
 #' For development builds (.build_dev`), this is the final
 #' directory for `output` and `docs` items.
 #' For output builds (.build_output`), this is the staging
@@ -197,6 +196,32 @@ projr_path_get_cache_build <- function(..., create = FALSE, profile = NULL) {
   .path_force_rel(.path_resolve_root(path), normalizePath(".", winslash = "/"))
 }
 
+
+# Versioned build folders (`v<version>/`) live directly under `.projr/`, or
+# under `<cache>/projr/` for the cache directory that sets `projr: true`.
+.dir_get_build_root <- function(profile) {
+  directories <- .yml_get_null(profile)[["directories"]]
+  selected <- names(Filter(
+    function(x) is.list(x) && isTRUE(x[["projr"]]),
+    directories
+  ))
+  if (!length(selected)) {
+    return(".projr")
+  }
+  path <- directories[[selected[[1L]]]][["path"]]
+  .assert_string(
+    path,
+    TRUE,
+    nm = paste0("directories.", selected[[1L]], ".path")
+  )
+  file.path(.template_expand(path), "projr")
+}
+
+# Only build folders (`v<version>`, or `dev` before a version exists) are ever
+# removed from the build root, which can be `.projr/` itself.
+.dir_build_version_dirs <- function(dirs) {
+  dirs[grepl("^(v[0-9].*|dev)$", basename(dirs))]
+}
 
 .dir_get_cache_auto_path <- function(profile) {
   directories <- .yml_get_null(profile)[["directories"]]

@@ -44,7 +44,7 @@ R 3.6.0 and can only be read by R versions 3.5.0 and higher.}
 
 \item{safe}{logical.
 Whether to save data to a temporary directory
-(in \verb{<cache>/"projr"/v<version>/data/})
+(in \verb{.projr/v<version>/data/})
 or directly to the package directory.
 Default is the temporary directory (TRUE).}
 }

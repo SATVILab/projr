@@ -26,7 +26,8 @@ test_that("a project starts with a default config and uses only declared directo
   expect_error(projr_path_get_dir("output"), "not found in _projr.yml")
   expect_error(projr_path_get_dir("docs"), "not found in _projr.yml")
   expect_error(projr_path_get_dir("code"), "not found in _projr.yml")
-  expect_error(projr_path_get_cache_build(), "No cache directory")
+  # Builds stage in .projr/ without a declared cache.
+  expect_true(startsWith(projr_path_get_cache_build(), ".projr/"))
   expect_false(any(dir.exists(c("_tmp", "_output", "_raw_data", "docs"))))
   yaml::write_yaml(
     list(directories = list(output = list(ignore = FALSE))),
@@ -67,7 +68,7 @@ test_that("profile directories, staged outputs, and ignores are rooted at _projr
   yaml::write_yaml(
     list(
       directories = list(
-        "cache-analysis" = list(path = "scratch"),
+        "cache-analysis" = list(path = "scratch", projr = TRUE),
         output = list(path = "results"),
         "raw-data" = list(path = "data/site-a")
       ),
@@ -162,7 +163,7 @@ test_that("safe documentation stays in the configured cache for external final p
     safe <- projr_path_get_dir("docs", format = "absolute")
     expect_identical(
       as.character(safe),
-      file.path(project, "staging/projr/v1.0.0/docs")
+      file.path(project, ".projr/v1.0.0/docs")
     )
     expect_true(dir.exists(safe))
     expect_identical(readBin(yaml, "raw", n = file.size(yaml)), bytes)
@@ -173,7 +174,7 @@ test_that("safe documentation stays in the configured cache for external final p
     } else {
       settings$output_dir
     }
-    expect_identical(rendered, "staging/projr/v1.0.0/docs")
+    expect_identical(rendered, ".projr/v1.0.0/docs")
     bytes <- readBin(yaml, "raw", n = file.size(yaml))
     expect_identical(
       as.character(projr_path_get_dir("docs", safe = FALSE)),

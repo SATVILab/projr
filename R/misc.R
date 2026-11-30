@@ -532,7 +532,7 @@ with_dir <- function(new, code) {
 #' @inheritParams base::save
 #' @param safe logical.
 #' Whether to save data to a temporary directory
-#' (in `<cache>/"projr"/v<version>/data/`)
+#' (in `.projr/v<version>/data/`)
 #' or directly to the package directory.
 #' Default is the temporary directory (TRUE).
 #'
