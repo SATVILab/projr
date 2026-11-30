@@ -449,3 +449,9 @@
   .test_can_modify_github() &&
     !is.null(curl::nslookup("captive.apple.com", error = FALSE))
 }
+
+# Resolve symlinks and Windows short names (macOS /var -> /private/var,
+# RUNNER~1 -> runneradmin) so paths compare equal across platforms.
+.test_path_real <- function(path) {
+  normalizePath(as.character(path), winslash = "/", mustWork = FALSE)
+}

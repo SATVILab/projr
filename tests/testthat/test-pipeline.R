@@ -199,7 +199,8 @@ test_that("builds run the pipeline's hooks and scripts in order", {
   usethis::with_project(project, {
     log <- file.path(project, "order.txt")
     step <- function(name) {
-      sprintf("cat('%s\\n', file = '%s', append = TRUE)", name, log)
+      # deparse() escapes Windows backslashes in the path.
+      sprintf("cat('%s\\n', file = %s, append = TRUE)", name, deparse(log))
     }
     fs::dir_create("hooks")
     for (name in c("check-data", "check-build", "validate", "finish")) {

@@ -15,6 +15,7 @@
 
   delay <- initial_delay
   last_result <- NULL
+  deadline <- FALSE
 
   for (attempt in seq_len(max_attempts)) {
     elapsed <- proc.time()[3] - start_time
@@ -33,6 +34,9 @@
       remaining <- max_total_time - elapsed
       # Bound the sleep so we do not run past the total cap
       actual_delay <- min(delay, max_delay, remaining)
+      # A sleep that reaches the cap makes this the last attempt, even when a
+      # coarse clock (Windows) measures slightly less time than was slept.
+      deadline <- actual_delay >= remaining
 
       if (actual_delay > 0) {
         .cli_debug(
@@ -64,6 +68,9 @@
       .cli_debug(
         "{operation_name}: attempt {attempt}/{max_attempts} failed"
       )
+    }
+    if (deadline) {
+      break
     }
   }
 

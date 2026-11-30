@@ -331,7 +331,7 @@ test_that(".zip_dir works", {
   zip_path <- tempfile(fileext = ".zip")
   result <- .zip_dir(temp_dir, zip_path)
 
-  expect_identical(result, zip_path)
+  expect_identical(.test_path_real(result), .test_path_real(zip_path))
   expect_true(file.exists(zip_path))
 
   # With exclusions

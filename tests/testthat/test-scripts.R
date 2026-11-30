@@ -17,7 +17,7 @@ test_that(".yml_scripts functions work", {
       )
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
-        file.path(dir_test, c("script1.qmd", "script2.R"))
+        file.path(.test_path_real(dir_test), c("script1.qmd", "script2.R"))
       )
 
       # Test 2: Dev scripts use top-level dev.scripts
@@ -34,7 +34,7 @@ test_that(".yml_scripts functions work", {
       )
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
-        file.path(dir_test, "full-analysis.qmd")
+        file.path(.test_path_real(dir_test), "full-analysis.qmd")
       )
       expect_identical(
         .yml_scripts_get_dev("default"),
@@ -52,7 +52,7 @@ test_that(".yml_scripts functions work", {
       )
       expect_identical(
         as.character(.yml_scripts_get_dev("default")),
-        file.path(dir_test, "analysis.qmd")
+        file.path(.test_path_real(dir_test), "analysis.qmd")
       )
 
       # Test 4: NULL when build scripts not specified
@@ -216,7 +216,7 @@ test_that("dev.scripts is used exclusively for dev builds", {
       # Production builds should use build.scripts
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
-        file.path(dir_test, c("build1.qmd", "build2.qmd"))
+        file.path(.test_path_real(dir_test), c("build1.qmd", "build2.qmd"))
       )
 
       # Test 2: Fallback to build.scripts when dev.scripts is not specified
@@ -232,13 +232,13 @@ test_that("dev.scripts is used exclusively for dev builds", {
       # Without dev.scripts, dev builds fall back to build.scripts
       expect_identical(
         as.character(.yml_scripts_get_dev("default")),
-        file.path(dir_test, c("build1.qmd", "build2.qmd"))
+        file.path(.test_path_real(dir_test), c("build1.qmd", "build2.qmd"))
       )
 
       # Production builds still use build.scripts
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
-        file.path(dir_test, c("build1.qmd", "build2.qmd"))
+        file.path(.test_path_real(dir_test), c("build1.qmd", "build2.qmd"))
       )
     }
   )
@@ -394,13 +394,13 @@ test_that("Issue scenario: build.scripts used as fallback for dev builds", {
       # Dev build should use build.scripts as fallback
       expect_identical(
         as.character(.yml_scripts_get_dev("default")),
-        file.path(dir_test, "ExtraULW1S1ClusterIntro.qmd")
+        file.path(.test_path_real(dir_test), "ExtraULW1S1ClusterIntro.qmd")
       )
 
       # Production build should use build.scripts
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
-        file.path(dir_test, "ExtraULW1S1ClusterIntro.qmd")
+        file.path(.test_path_real(dir_test), "ExtraULW1S1ClusterIntro.qmd")
       )
 
       # When dev.scripts is explicitly set, it takes precedence
@@ -426,7 +426,7 @@ test_that("Issue scenario: build.scripts used as fallback for dev builds", {
       # Production build should still use build.scripts
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
-        file.path(dir_test, "ExtraULW1S1ClusterIntro.qmd")
+        file.path(.test_path_real(dir_test), "ExtraULW1S1ClusterIntro.qmd")
       )
     }
   )

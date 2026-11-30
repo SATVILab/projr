@@ -228,9 +228,13 @@
     }
   )
 
-  # Ensure R version is always included (for R-devel compatibility)
+  # Ensure R version is always included. R-devel reports
+  # "R Under development (unstable)" instead of "R version x.y.z".
   if (!any(grepl("R version", session_info_txt))) {
-    session_info_txt <- c(R.version.string, session_info_txt)
+    session_info_txt <- c(
+      trimws(paste("R version", getRversion(), R.version$status)),
+      session_info_txt
+    )
   }
 
   c(
