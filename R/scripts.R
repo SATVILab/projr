@@ -42,7 +42,14 @@
   scripts_vec_inc <- .scripts_get_inc_specified(scripts)
   scripts_vec_exc <- .scripts_get_exc(scripts)
 
-  scripts_vec_inc[!scripts_vec_inc %in% scripts_vec_exc]
+  .scripts_drop(scripts_vec_inc, scripts_vec_exc)
+}
+
+# Compare resolved paths, so an exclusion written through a symlinked or
+# short-name directory (macOS /var, Windows RUNNER~1) still matches.
+.scripts_drop <- function(scripts, excluded) {
+  canonical <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  scripts[!canonical(scripts) %in% canonical(excluded)]
 }
 
 .scripts_get_exc <- function(scripts) {

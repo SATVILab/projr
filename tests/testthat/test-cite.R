@@ -214,7 +214,10 @@ test_that(".cite_codemeta_set respects create parameter", {
       result <- .cite_codemeta_set(create = TRUE)
       expect_true(result)
       expect_length(paths, 1L)
-      expect_identical(as.character(paths[[1]]), dir_test)
+      expect_identical(
+        .test_path_real(paths[[1]]),
+        .test_path_real(dir_test)
+      )
     }
   )
 })
@@ -226,7 +229,10 @@ test_that(".cite_cff_set respects create parameter", {
   calls <- list()
   local_mocked_bindings(
     cff_write = function(...) {
-      calls[[length(calls) + 1L]] <<- list(args = list(...), path = getwd())
+      calls[[length(calls) + 1L]] <<- list(
+        args = list(...),
+        path = .test_path_real(getwd())
+      )
     },
     .package = "cffr"
   )
@@ -244,7 +250,10 @@ test_that(".cite_cff_set respects create parameter", {
       # The default CFF writer runs in the temporary project.
       result <- .cite_cff_set(create = TRUE)
       expect_true(result)
-      expect_identical(calls, list(list(args = list(), path = dir_test)))
+      expect_identical(
+        calls,
+        list(list(args = list(), path = .test_path_real(dir_test)))
+      )
     }
   )
 })

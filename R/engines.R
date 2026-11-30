@@ -23,7 +23,7 @@
     } else {
       .scripts_get_inc_all()
     }
-    scripts <- setdiff(scripts[!dir.exists(scripts)], excluded)
+    scripts <- unique(.scripts_drop(scripts[!dir.exists(scripts)], excluded))
   }
   scripts <- scripts[
     !scripts %in% c("README.Rmd", as.character(.path_get("README.Rmd")))

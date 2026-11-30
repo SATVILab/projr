@@ -161,10 +161,10 @@
             use.names = FALSE
           )
           inputs <- if (length(render)) {
-            setdiff(
+            unique(.scripts_drop(
               .scripts_expand_patterns(render[!startsWith(render, "!")]),
               .scripts_get_exc(render)
-            )
+            ))
           } else {
             c(
               list.files(
