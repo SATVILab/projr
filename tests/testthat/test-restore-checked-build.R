@@ -403,3 +403,48 @@ test_that("existing restore functions can read registered destinations after pub
     expect_identical(readLines(input), "first")
   })
 })
+
+test_that("restore reads a checkout's inputs from a local archive", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  usethis::with_project(
+    project,
+    {
+      yml <- .yml_get("default")
+      yml$build <- list(git = FALSE, scripts = list())
+      .yml_set(yml, "default")
+      input <- projr_path_get("raw-data", "measurements.csv")
+      writeLines("first", input)
+      projr_build_patch("Publish inputs", archive_local = TRUE)
+      expect_identical(
+        .restore_destination("raw-data"),
+        list(type = "local", title = "archive", registered = TRUE)
+      )
+
+      # Only the local archive is registered, so it is the default.
+      unlink(input)
+      expect_true(projr_restore("raw-data"))
+      expect_identical(readLines(input), "first")
+
+      writeLines("local edits", input)
+      expect_error(projr_restore("raw-data", destination = "local:archive"))
+      expect_identical(readLines(input), "local edits")
+      expect_true(projr_restore(
+        "raw-data",
+        destination = "archive",
+        clear = TRUE
+      ))
+      expect_identical(readLines(input), "first")
+
+      unlink(input)
+      projr_source("raw-data", remote = "local:archive", version = "current")
+      expect_identical(readLines(input), "first")
+
+      unlink(input)
+      file.rename("_archive", "_moved")
+      expect_error(projr_restore("raw-data"), "Local archive archive not found")
+    },
+    quiet = TRUE,
+    force = TRUE
+  )
+})

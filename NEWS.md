@@ -1,5 +1,11 @@
 # projr (development version)
 
+* `projr_restore()` can restore a checkout's inputs from a local archive as
+  well as a GitHub release (#1080). Name it with `destination`, as a title or
+  `"local:<title>"`. It is the default when `remotes.local.archive` is the
+  only archive registered. `projr_source(version = "current")` now accepts a
+  local remote too.
+
 * After a production build, projr no longer commits the development version
   bump (such as `0.0.2-1`). Its commit reused the build message
   (`Build v0.0.2-1: ...`), so it looked like a second build. The pushed branch
