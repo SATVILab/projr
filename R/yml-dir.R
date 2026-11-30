@@ -240,6 +240,10 @@
   if (identical(label, "data")) {
     return("data")
   }
+  # The project root is built in and cannot be declared.
+  if (identical(label, "project")) {
+    return(".")
+  }
   directory <- .yml_dir_get_label(label, profile)
   if (is.null(directory)) {
     stop("label '", label, "' not found in _projr.yml", call. = FALSE)

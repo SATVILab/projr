@@ -10,7 +10,8 @@
 #'   reads the checkout's version. On the follow-up development commit it uses
 #'   the most recent completed build in the checkout's `.projr/BUILDLOG.md`.
 #' @param destination Character. A registered GitHub remote title or a concrete
-#'   release tag in the checkout's repository. Defaults to `"archive"`. For a
+#'   release tag in the checkout's repository. Defaults to the one registered
+#'   GitHub remote whose `content` lists the labels, or else `"archive"`. For a
 #'   registered title, use the repository and release tag for the selected build.
 #' @param clear Logical. Allow replacement of existing input files that differ
 #'   from the snapshot, including extra files. The default fills missing files
@@ -27,11 +28,11 @@
 projr_restore <- function(
   label = NULL,
   version = NULL,
-  destination = "archive",
+  destination = NULL,
   clear = FALSE
 ) {
   .assert_chr(label)
-  .assert_string(destination, TRUE)
+  .assert_string(destination)
   .assert_flag(clear, TRUE)
   .project_state_upgrade(.path_get())
   directories <- .yml_get(NULL)[["directories"]]
@@ -44,6 +45,7 @@ projr_restore <- function(
   }
   labels <- unique(label)
   .assert_in(labels, declared, TRUE)
+  destination <- .restore_destination(labels, destination)
   version <- .restore_build_version(version)
   missing_version <- !.version_exists()
   if (
@@ -369,4 +371,46 @@ projr_restore <- function(
       call. = FALSE
     )
   }
+}
+
+# A remote's declared `content` lists the labels it holds. Use it to pick the
+# remote, and to stop before contacting a remote that cannot supply a label.
+.restore_destination <- function(labels, destination = NULL) {
+  registry <- .yml_get(NULL)[["remotes"]][["github"]]
+  declared <- Filter(function(x) "content" %in% names(x), registry)
+  held <- lapply(declared, function(x) {
+    unlist(x[["content"]], use.names = FALSE)
+  })
+  if (is.null(destination)) {
+    holders <- names(held)[vapply(
+      held,
+      function(x) all(labels %in% x),
+      logical(1L)
+    )]
+    if (length(holders) > 1L) {
+      stop(
+        paste(labels, collapse = ", "),
+        " is held by ",
+        paste(holders, collapse = " and "),
+        ". Choose one with destination.",
+        call. = FALSE
+      )
+    }
+    return(if (length(holders)) holders else "archive")
+  }
+  # An empty declaration holds nothing.
+  missing <- if (destination %in% names(held)) {
+    setdiff(labels, held[[destination]])
+  }
+  if (length(missing)) {
+    stop(
+      "remotes.github.",
+      destination,
+      ".content does not list ",
+      paste(missing, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+  destination
 }

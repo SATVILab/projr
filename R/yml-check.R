@@ -85,6 +85,7 @@ projr_yml_check <- function(profile = NULL) {
   nm_vec <- names(yml_dir)
   .assert_len(nm_vec, unique(nm_vec) |> length())
   .assert_len(nm_vec, nm_vec[nzchar(nm_vec)] |> length())
+  .yml_dir_check_not_project(nm_vec)
 
   # Check that no directory label ends in "-empty"
   labels_ending_empty <- nm_vec[grepl("-empty$", nm_vec)]
@@ -109,6 +110,18 @@ projr_yml_check <- function(profile = NULL) {
 
 # directory labels
 # ----------------------
+
+# `project` always means the project root, so it is never declared.
+.yml_dir_check_not_project <- function(label) {
+  if ("project" %in% label) {
+    stop(
+      "directories.project is not allowed: the project label always ",
+      "refers to the project root. Remove it from directories.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
 
 .yml_dir_check_label <- function(label, profile) {
   yml_label <- .yml_dir_get_label(label, profile)
@@ -336,9 +349,29 @@ projr_yml_check <- function(profile = NULL) {
         "send",
         "get",
         "path-append-label",
+        "content",
         if (type == "local") c("path", "ignore") else c("repo", "tag", "branch")
       )
       .yml_check_remote_mapping(settings, key, fields)
+      # Declares what the remote already holds; build.dest chooses what is sent.
+      if ("content" %in% names(settings)) {
+        content <- unlist(settings[["content"]], use.names = FALSE)
+        if (length(content) && !is.character(content)) {
+          stop(
+            key,
+            ".content must list the labels the remote holds.",
+            call. = FALSE
+          )
+        }
+        if (length(content)) {
+          .assert_in(
+            content,
+            .opt_dir_get_label_send(profile, type),
+            TRUE,
+            nm = paste0(key, ".content")
+          )
+        }
+      }
       if (!is.null(settings[["repo"]])) {
         repo <- settings[["repo"]]
         .assert_string(repo, TRUE, nm = paste0(key, ".repo"))

@@ -113,7 +113,7 @@ projr_source <- function(
 
 # version = "current" restores the inputs this checkout recorded.
 .source_current <- function(label, remote, conflict) {
-  destination <- "archive"
+  destination <- NULL
   if (!is.null(remote)) {
     ref <- .yml_remote_ref_resolve(
       remote,
@@ -199,6 +199,15 @@ projr_source <- function(
   holders <- list()
   for (id in ids) {
     ref <- .yml_remote_ref_resolve(id, yml[["remotes"]], "remote")
+    definition <- yml[["remotes"]][[ref[["type"]]]][[ref[["title"]]]]
+    # A remote that declares its content is trusted; others are checked.
+    if ("content" %in% names(definition)) {
+      published <- unlist(definition[["content"]], use.names = FALSE)
+      for (x in intersect(labels, published)) {
+        holders[[x]] <- c(holders[[x]], id)
+      }
+      next
+    }
     ws <- file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", id))
     fs::dir_create(ws)
     published <- tryCatch(

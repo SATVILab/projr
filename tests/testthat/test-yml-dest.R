@@ -698,6 +698,51 @@ test_that("a title registered under both types is selected as <type>:<title>", {
   )
 })
 
+test_that("build.dest without content sends the remote's declared content", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  writeLines("0.0.1", "VERSION")
+  write <- function(dest) {
+    yaml::write_yaml(
+      list(
+        directories = list(
+          "raw-data" = list(path = "_raw_data"),
+          output = list(path = "_output"),
+          docs = list(path = "docs")
+        ),
+        remotes = list(
+          github = list(
+            inputs = list(content = c("raw-data", "docs")),
+            empty = list(content = list()),
+            plain = list()
+          )
+        ),
+        build = list(dest = dest)
+      ),
+      "_projr.yml"
+    )
+  }
+  sent <- function(title) .dest_send_title_get_content_yml(title, "github")
+
+  # Declared content fills in a selection without content.
+  write(list("inputs", "plain"))
+  expect_no_error(.yml_build_check_dest(NULL))
+  expect_identical(sent("inputs"), c("raw-data", "docs"))
+  # A remote without a declaration still sends every eligible label.
+  expect_setequal(sent("plain"), .dest_send_title_get_content_auto())
+
+  # Content in build.dest, per archive or for all, takes precedence.
+  write(list(inputs = list(content = "docs")))
+  expect_identical(sent("inputs"), "docs")
+  write(list(content = "output", inputs = NULL))
+  expect_identical(sent("inputs"), "output")
+
+  # A remote declared to hold nothing is not sent to.
+  write(list("empty", "inputs"))
+  expect_identical(.dest_send_type_get_title("github", NULL), "inputs")
+})
+
 test_that("overwriting or updating a destination keeps one selection", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())

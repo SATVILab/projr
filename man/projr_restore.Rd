@@ -7,7 +7,7 @@
 projr_restore(
   label = NULL,
   version = NULL,
-  destination = "archive",
+  destination = NULL,
   clear = FALSE
 )
 }
@@ -20,7 +20,8 @@ reads the checkout's version. On the follow-up development commit it uses
 the most recent completed build in the checkout's \code{.projr/BUILDLOG.md}.}
 
 \item{destination}{Character. A registered GitHub remote title or a concrete
-release tag in the checkout's repository. Defaults to \code{"archive"}. For a
+release tag in the checkout's repository. Defaults to the one registered
+GitHub remote whose \code{content} lists the labels, or else \code{"archive"}. For a
 registered title, use the repository and release tag for the selected build.}
 
 \item{clear}{Logical. Allow replacement of existing input files that differ
