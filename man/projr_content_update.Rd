@@ -32,13 +32,6 @@ registered remote that published each label.}
 
 \item{destination}{No longer supported. Must be \code{NULL}; \code{\link[=projr_source]{projr_source()}}
 reads the address of the registered remote.}
-
-\item{repo}{character. GitHub repository (\code{"owner/repo"} or \code{"repo"}).
-(Only for repository restoration functions.)}
-
-\item{path}{character or NULL. Local path for cloning the repository. Default is \code{NULL},
-creating a subdirectory named after the repo. \code{"."} restores directly into the
-current directory.}
 }
 \value{
 Invisibly returns \code{TRUE}. \code{projr_restore_repo()} returns \code{FALSE} if
