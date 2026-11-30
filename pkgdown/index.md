@@ -39,7 +39,7 @@ Create `_raw_data/measurements.csv` with a single column named `value` and
 the values `2`, `4` and `6`. Save the following script as `analysis.R` in
 the project root. A production build writes the mean, `4`, to
 `_output/mean.txt`. The output path helper also lets a development
-build stage the result in the build cache.
+build stage the result in its build folder, `.projr/v<version>/`.
 
 ```r
 measurements <- read.csv("_raw_data/measurements.csv")

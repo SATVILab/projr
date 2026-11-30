@@ -705,6 +705,38 @@ test_that(".build_post_dev appends dev component after production build", {
   )
 })
 
+test_that(".build_post_dev leaves the dev version uncommitted", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      .yml_git_set_commit(TRUE, TRUE, NULL)
+      .yml_git_set_push(FALSE, TRUE, NULL)
+      projr_version_set("1.0.0")
+      .git_commit_all(msg = "Build v1.0.0: test", add_untracked = TRUE)
+      head_before <- gert::git_log(max = 1)$commit[[1]]
+
+      .build_post_dev(
+        bump_component = "patch",
+        version_run_on_list = list(desc = list(success = "1.0.0")),
+        msg = "test"
+      )
+
+      expect_identical(projr_version_get(), "1.0.0-1")
+      expect_identical(gert::git_log(max = 1)$commit[[1]], head_before)
+      # The bump stays in the working tree (DESCRIPTION here; VERSION in a
+      # project without one).
+      expect_true(any(
+        c("VERSION", "DESCRIPTION") %in% gert::git_status()$file
+      ))
+    },
+    quiet = TRUE,
+    force = TRUE
+  )
+})
+
 test_that(".build_post_dev skips dev bump for dev builds", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())

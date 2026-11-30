@@ -368,8 +368,9 @@
   )
   .cli_info("Updating {type} destination '{target$id}'")
   .with_github_repo(target[["repo"]], branch = target[["branch"]], {
+    records <- list()
     for (index in seq_along(content_vec)) {
-      .dest_send_label(
+      records[[index]] <- .dest_send_label(
         content_vec[[index]],
         title,
         type,
@@ -379,6 +380,8 @@
         index == length(content_vec)
       )
     }
+    # Every selected label reached the destination: record the publication.
+    .pub_write(type, target, records)
   })
 
   invisible(TRUE)

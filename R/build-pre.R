@@ -40,6 +40,14 @@
     return(invisible(FALSE))
   }
 
+  # Two remotes must not publish the same directory to the same place.
+  .dest_check_overlap(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
+
   # For now, only GitHub releases
   .dest_prepare_github_releases(
     bump_component = bump_component,

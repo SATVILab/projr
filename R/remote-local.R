@@ -155,7 +155,10 @@
 # These names belong to the archive when payload files share its root.
 .remote_local_metadata_pattern <- function(remote) {
   if (isTRUE(attr(remote, "label_at_root"))) {
-    "(?i:manifests|manifest[.]csv|version|changelog[.]md)"
+    paste0(
+      "(?i:manifests|manifest[.]csv|version|changelog[.]md|",
+      "version-history[.]csv|build-history[.]csv)"
+    )
   }
 }
 

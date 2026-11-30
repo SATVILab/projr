@@ -3,7 +3,7 @@
 \name{projr_path_get_cache_build_dir}
 \alias{projr_path_get_cache_build_dir}
 \alias{projr_path_get_cache_build}
-\title{Get \code{projr} build cache directory}
+\title{Get the \code{projr} build folder}
 \usage{
 projr_path_get_cache_build_dir(..., create = FALSE, profile = NULL)
 
@@ -12,8 +12,9 @@ projr_path_get_cache_build(..., create = FALSE, profile = NULL)
 \arguments{
 \item{...}{comma-separated strings specified initially the
 label (e.g. \code{"docs"} or \code{"output"}) as well as, optionally, sub-directories
-(e.g. \verb{"img", "}). For example, .path_get_cache_build("docs", "img")\verb{returns the path to the}img\verb{directory in the}docs` sub-directory
-of the build cache directory.}
+(e.g. \code{"img"}). For example, \code{projr_path_get_cache_build_dir("docs", "img")}
+returns the path to the \code{img} directory in the \code{docs} sub-directory
+of the build folder.}
 
 \item{create}{logical.
 If \code{TRUE}, then the directory
@@ -28,14 +29,18 @@ character.
 Path to the cache (sub-)directory for \code{projr} builds.
 }
 \description{
-Get the cache directory for \code{projr} builds.
-It is \verb{.projr/v<version>/}, or \verb{<cache>/projr/v<version>/} for the cache
-directory that sets \code{projr: true} in \verb{_projr.yml}.
-For development builds (.build_dev\verb{), this is the final directory for }output\code{and}docs\verb{ items. For output builds (.build_output}), this is the staging
+Get the folder where \code{projr} stages a build.
+It is \verb{.projr/v<version>/} (\verb{.projr/dev/} before the project has a
+version), or \verb{<cache>/projr/v<version>/} for the cache directory that sets
+\code{projr: true} in \verb{_projr.yml}.
+For development builds, this is the final
+directory for \code{output} and \code{docs} items.
+For production builds, this is the staging
 directory. After the documents are rendered, they are copied
 to their final directories.
 
-.path_get_cache_build\verb{ assumes the path is to a file, whereas .path_get_cache_build_dir} assumes the path
+\code{projr_path_get_cache_build()} assumes the path is to a file,
+whereas \code{projr_path_get_cache_build_dir()} assumes the path
 is to a directory.
 This distinctiion is only relevant when \code{create = TRUE}, as it
 determines what directory is attempted to be created.

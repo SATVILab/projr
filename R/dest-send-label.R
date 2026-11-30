@@ -96,7 +96,7 @@
     "{length(plan$fn_add)} file(s) to add, {length(plan$fn_rm)} to remove, purge={plan$purge}"
   )
 
-  .dsl_implement_plan(
+  implemented <- .dsl_implement_plan(
     plan[["fn_add"]],
     plan[["fn_rm"]],
     plan[["version"]],
@@ -118,7 +118,15 @@
     yml_title[["send"]][["cue"]]
   )
 
-  invisible(NULL)
+  # What a publication record needs to know about this directory.
+  invisible(.pub_label_record(
+    label = label,
+    type = type,
+    yml_title = yml_title,
+    remote_list = remote_list,
+    implemented = implemented,
+    path_dir_local = path_dir_local
+  ))
 }
 
 # ==========================================================================
@@ -1834,12 +1842,18 @@
   )
 
   # add log files
-  .dsl_ip_log(
+  version_file <- .dsl_ip_log(
     version_file,
     manifest,
     type,
     remote_pre,
     changelog
+  )
+  list(
+    remote_dest_full = remote_dest_full,
+    remote_dest_empty = remote_dest_empty,
+    remote_pre = remote_pre,
+    version_file = version_file
   )
 }
 
@@ -1998,7 +2012,7 @@
     version_file <- .version_file_update_project_version(version_file)
   }
   .remote_write_version_file(type, remote_pre, version_file)
-  invisible(TRUE)
+  invisible(version_file)
 }
 
 .dsl_ip_finalise_remotes <- function(

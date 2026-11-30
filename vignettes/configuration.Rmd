@@ -148,7 +148,10 @@ Declare `docs` for collected documents. Builds stage their working files in
 instead, for example on a larger disk, set `projr: true` on that cache label;
 builds then use `<cache>/projr/v<version>/`. Only one cache directory can set
 it. Labels used as directory lookups need a
-declared path, including `code` and `data` if your scripts use those names.
+declared path, including `code` if your scripts use that name. `data` and
+`project` are built in: `project` always refers to the project root, for
+example `projr_path_get_dir("project", "data")`, and declaring it under
+`directories` is an error.
 The suffix `-empty` is reserved for archive metadata.
 
 `projr_path_get("output-figures", "plot.png")` returns a filename and creates
@@ -423,6 +426,7 @@ several project versions.
 | `path` | Local archive path, relative to the project root or absolute. |
 | `repo` | GitHub repository in `owner/repo` form. Defaults to the repository where the analysis is built. |
 | `structure` | `archive` (default) stores versioned payloads. `latest` keeps the current payload for each label. |
+| `content` | Labels the remote already holds. Does not select the remote for sending, but supplies what is sent when `build.dest` lists the remote without `content`. `projr_source()` and `projr_restore()` use it to choose a remote without checking it. `[]` means the remote holds nothing. |
 | `path-append-label` | Defaults to true. On a local destination, false lays out artifacts without the label subdirectory. A dedicated path per label avoids overlapping payloads. |
 | `tag` | GitHub release name, used for both the Git tag and the displayed release title. Defaults to the registered name. A literal `archive` shares one release across versions. |
 | `branch` | Optional GitHub target branch for a new tag. The branch must exist in the destination repository. `@branch` selects the checkout's named branch. Reusing a release preserves its tag target. |
@@ -466,8 +470,8 @@ Releases carry those histories in a single `manifest.zip` alongside the
 artifact ZIPs. In an archive structure, a GitHub artifact is named, for
 example, `output-figures-v1.2.3.zip`. An empty directory version can have an
 explicit empty marker. In a flat local latest destination the names
-`manifests`, `manifest.csv`, `VERSION`, and `CHANGELOG.md` at its root belong
-to projr.
+`manifests`, `manifest.csv`, `VERSION`, `VERSION-history.csv`,
+`BUILD-history.csv` and `CHANGELOG.md` at its root belong to projr.
 
 To reproduce a checked-out build published to GitHub, run `projr_restore()`
 in the checkout. It uses the release named `archive` by default and restores
