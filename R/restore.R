@@ -13,11 +13,6 @@
 #' @param title character or NULL. Title of a remote registered under
 #'   `remotes`. Default is `NULL`, using `build.source` or the single
 #'   registered remote that published each label.
-#' @param repo character. GitHub repository (`"owner/repo"` or `"repo"`).
-#'   (Only for repository restoration functions.)
-#' @param path character or NULL. Local path for cloning the repository. Default is `NULL`,
-#'   creating a subdirectory named after the repo. `"."` restores directly into the
-#'   current directory.
 #' @param destination No longer supported. Must be `NULL`; [projr_source()]
 #'   reads the address of the registered remote.
 #' @param clear logical. If `TRUE`, local changes are replaced

@@ -358,7 +358,7 @@
       to <- chrono$build_version[[ends[[k]]]]
       parts <- strsplit(pair, "\r", fixed = TRUE)[[1L]]
       rows[[length(rows) + 1L]] <- c(
-        if (from == to) from else paste0(from, "–", to),
+        if (from == to) from else paste0(from, "\u2013", to),
         parts[[1L]],
         parts[[2L]]
       )
