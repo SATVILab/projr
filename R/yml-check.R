@@ -356,7 +356,7 @@ projr_yml_check <- function(profile = NULL) {
       # Declares what the remote already holds; build.dest chooses what is sent.
       if ("content" %in% names(settings)) {
         content <- unlist(settings[["content"]], use.names = FALSE)
-        if (!is.null(settings[["content"]]) && !is.character(content)) {
+        if (length(content) && !is.character(content)) {
           stop(
             key,
             ".content must list the labels the remote holds.",
