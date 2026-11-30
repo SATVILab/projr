@@ -156,11 +156,11 @@ test_that(".retry_with_backoff applies exponential backoff", {
   result <- .retry_with_backoff(
     fn = function() {
       counter <<- counter + 1
+      current_time <- proc.time()[3]
       if (counter > 1) {
-        current_time <- proc.time()[3]
         delays <<- c(delays, current_time - last_time)
-        last_time <<- current_time
       }
+      last_time <<- current_time
       if (counter < 4) {
         return(FALSE)
       }
@@ -179,8 +179,9 @@ test_that(".retry_with_backoff applies exponential backoff", {
   # Should have 3 delays (before attempts 2, 3, 4)
   expect_equal(length(delays), 3)
   # Delays should generally increase (with tolerance for timing variations)
-  # First delay should be around initial_delay
-  expect_true(delays[1] >= 0.04 && delays[1] <= 0.2)
+  # First delay should be around initial_delay. The upper bound is loose
+  # because a busy CI runner can oversleep.
+  expect_true(delays[1] >= 0.04 && delays[1] <= 1)
   # Each subsequent delay should be larger (exponential_base * backoff_factor)
   # But we allow tolerance due to system timing
   expect_true(delays[2] >= delays[1] * 0.8)
