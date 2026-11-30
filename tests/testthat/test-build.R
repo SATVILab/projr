@@ -726,7 +726,11 @@ test_that(".build_post_dev leaves the dev version uncommitted", {
 
       expect_identical(projr_version_get(), "1.0.0-1")
       expect_identical(gert::git_log(max = 1)$commit[[1]], head_before)
-      expect_true("VERSION" %in% gert::git_status()$file)
+      # The bump stays in the working tree (DESCRIPTION here; VERSION in a
+      # project without one).
+      expect_true(any(
+        c("VERSION", "DESCRIPTION") %in% gert::git_status()$file
+      ))
     },
     quiet = TRUE,
     force = TRUE
