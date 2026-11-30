@@ -392,6 +392,24 @@
       verified_at = "",
       asset = record$asset
     )
+    # An empty directory leaves no VERSION line, so reuse the previous empty
+    # copy when the last completed build here also recorded it as empty.
+    if (identical(record$availability, "empty") && !isTRUE(record$reused)) {
+      earlier <- dirs[
+        dirs$directory == record$directory & dirs$run_id %in% completed,
+        ,
+        drop = FALSE
+      ]
+      if (nrow(earlier)) {
+        last <- earlier[which.max(match(earlier$run_id, completed)), ]
+        if (identical(last$availability, "empty")) {
+          row$directory_version <- last$directory_version
+          row$status <- last$status
+          row$basis <- last$basis
+          row$verified_at <- last$verified_at
+        }
+      }
+    }
     if (isTRUE(record$reused)) {
       prior <- dirs[
         dirs$directory == record$directory &

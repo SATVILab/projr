@@ -117,6 +117,12 @@ test_that("a local destination records each publication", {
     second$basis[second$directory == "raw-data"],
     "Projr sent all files to a new destination."
   )
+  # An empty directory that stays empty reuses its earlier empty copy.
+  expect_identical(
+    second$directory_version[second$directory == "output"],
+    "0.0.2"
+  )
+  expect_identical(second$availability[second$directory == "output"], "empty")
 
   version <- readLines(file.path(archive, "VERSION"))
   expect_identical(
