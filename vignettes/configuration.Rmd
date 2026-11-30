@@ -466,8 +466,8 @@ Releases carry those histories in a single `manifest.zip` alongside the
 artifact ZIPs. In an archive structure, a GitHub artifact is named, for
 example, `output-figures-v1.2.3.zip`. An empty directory version can have an
 explicit empty marker. In a flat local latest destination the names
-`manifests`, `manifest.csv`, `VERSION`, and `CHANGELOG.md` at its root belong
-to projr.
+`manifests`, `manifest.csv`, `VERSION`, `VERSION-history.csv`,
+`BUILD-history.csv` and `CHANGELOG.md` at its root belong to projr.
 
 To reproduce a checked-out build published to GitHub, run `projr_restore()`
 in the checkout. It uses the release named `archive` by default and restores

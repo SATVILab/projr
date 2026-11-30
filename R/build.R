@@ -491,6 +491,7 @@ projr_build_dev <- function(
         # Post-build stage
         .cli_stage_header("Post-Build", build_type)
         total_time <- Sys.time() - time_start
+        Sys.setenv(PROJR_BUILD_FINISHED = .pub_time_utc())
         .build_post(
           version_run_on_list,
           bump_component,

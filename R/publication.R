@@ -1,0 +1,558 @@
+# Publication records at a destination
+# =====================================
+#
+# After every selected label reaches a destination, projr records the
+# publication in two CSV files at that destination and regenerates the
+# readable `VERSION` from them:
+#
+# - `VERSION-history.csv`: one row per directory label in a published build.
+# - `BUILD-history.csv`: one row per completed publication.
+#
+# `VERSION-history.csv` is written before `BUILD-history.csv`, so a build is
+# only published here once its build row exists. Directory rows whose run has
+# no build row belong to an interrupted publication and are dropped on the
+# next write. `VERSION` keeps the `Project: <version>` and
+# `<label>: <version>[*]` lines that existing clients read.
+
+.pub_files <- function() {
+  c(dirs = "VERSION-history.csv", builds = "BUILD-history.csv")
+}
+
+.pub_dir_cols <- function() {
+  c(
+    "build_version",
+    "run_id",
+    "directory",
+    "directory_version",
+    "availability",
+    "status",
+    "basis",
+    "verified_at",
+    "asset"
+  )
+}
+
+.pub_build_cols <- function() {
+  c(
+    "build_version",
+    "run_id",
+    "started_at",
+    "finished_at",
+    "published_at",
+    "source_commit",
+    "source_branch",
+    "source_upstream",
+    "source_git_remotes"
+  )
+}
+
+.pub_time_utc <- function(time = Sys.time()) {
+  format(time, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+}
+
+.pub_empty_df <- function(cols) {
+  as.data.frame(
+    stats::setNames(rep(list(character()), length(cols)), cols),
+    stringsAsFactors = FALSE
+  )
+}
+
+# Per-label facts
+# ---------------
+
+# Summarise one label's send for the publication record. A label whose
+# VERSION line keeps an earlier version reused that copy; its check is copied
+# from the history when the record is written.
+.pub_label_record <- function(
+  label,
+  type,
+  yml_title,
+  remote_list,
+  implemented,
+  path_dir_local
+) {
+  line <- .pub_version_line(implemented[["version_file"]], label)
+  current <- .version_get()
+  version <- line[["version"]] %||% current
+  reused <- !identical(version, current)
+  handle <- implemented[["remote_dest_full"]] %||%
+    implemented[["remote_dest_empty"]] %||%
+    remote_list[["remote_comp"]] %||%
+    remote_list[["remote_dest_full"]] %||%
+    remote_list[["remote_dest_empty"]]
+  asset <- .pub_asset(type, handle, implemented[["remote_pre"]])
+  empty <- if (reused) {
+    grepl("-empty([.]zip)?$", asset)
+  } else {
+    # An empty directory may leave nothing at the destination.
+    is.null(implemented[["remote_dest_full"]]) &&
+      (!is.null(implemented[["remote_dest_empty"]]) ||
+        !length(.pub_local_files(path_dir_local)))
+  }
+  trusted <- !isTRUE(line[["untrusted"]])
+  exists_before <- !is.null(remote_list[["remote_dest_full"]]) ||
+    !is.null(remote_list[["remote_dest_empty"]])
+  list(
+    directory = label,
+    directory_version = version,
+    availability = if (empty) "empty" else "available",
+    status = if (trusted) "trusted" else "needs_checking",
+    basis = .pub_basis(
+      yml_title[["send"]][["strategy"]],
+      yml_title[["send"]][["inspect"]],
+      exists_before,
+      remote_list[["version_comp"]],
+      empty,
+      trusted
+    ),
+    asset = asset,
+    reused = reused,
+    structure = yml_title[["structure"]],
+    version_file = implemented[["version_file"]],
+    remote_pre = implemented[["remote_pre"]]
+  )
+}
+
+.pub_local_files <- function(path) {
+  if (!dir.exists(path)) {
+    return(character())
+  }
+  list.files(path, recursive = TRUE, all.files = TRUE)
+}
+
+.pub_version_line <- function(version_file, label) {
+  pattern <- paste0("^", .pub_regex_escape(label), ": ")
+  line <- grep(pattern, version_file, value = TRUE)
+  if (!length(line)) {
+    return(list())
+  }
+  value <- trimws(sub(pattern, "", line[[1L]]))
+  list(
+    version = sub("^v", "", sub("[*]$", "", value)),
+    untrusted = grepl("[*]$", value)
+  )
+}
+
+.pub_regex_escape <- function(x) {
+  gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
+}
+
+.pub_asset <- function(type, handle, remote_pre) {
+  if (is.null(handle)) {
+    return("")
+  }
+  if (type == "github") {
+    return(as.character(handle[["fn"]] %||% ""))
+  }
+  path <- as.character(handle)
+  root <- as.character(remote_pre)
+  if (!length(path) || !nzchar(path)) {
+    return("")
+  }
+  rel <- as.character(fs::path_rel(path, root))
+  if (startsWith(rel, "..")) path else rel
+}
+
+# How projr established (or could not establish) a match at upload.
+.pub_basis <- function(
+  strategy,
+  inspect,
+  exists_before,
+  version_comp,
+  empty,
+  trusted
+) {
+  if (!exists_before) {
+    return(
+      if (empty) {
+        "Projr recorded an empty directory at a new destination."
+      } else {
+        "Projr sent all files to a new destination."
+      }
+    )
+  }
+  basis <- switch(
+    strategy %||% "",
+    "sync-purge" = "Projr removed the earlier files and sent all files.",
+    "sync-diff" = switch(
+      inspect %||% "",
+      "manifest" = if (!is.null(version_comp)) {
+        "Projr used a trusted manifest to sync changes."
+      } else {
+        "Projr hashed the files at the destination to sync changes."
+      },
+      "file" = "Projr hashed the files at the destination to sync changes.",
+      "Projr could not inspect the files already at the destination."
+    ),
+    "upload-all" = "The upload may have left older files in place.",
+    "upload-missing" = paste(
+      "Projr added only missing files; changed or extra files may remain."
+    ),
+    "Projr sent the files."
+  )
+  synced <- strategy %in% c("sync-purge", "sync-diff") && inspect != "none"
+  if (!trusted && synced) {
+    basis <- paste(
+      "An earlier upload here could not be checked, and this send did not",
+      "recheck every file."
+    )
+  }
+  basis
+}
+
+# Run context
+# -----------
+
+.pub_run_context <- function() {
+  id <- Sys.getenv("PROJR_BUILD_UUID")
+  if (!nzchar(id)) {
+    id <- uuid::UUIDgenerate(use.time = FALSE)
+  }
+  c(
+    list(
+      id = id,
+      version = .version_get(),
+      started = Sys.getenv("PROJR_BUILD_STARTED"),
+      finished = Sys.getenv("PROJR_BUILD_FINISHED")
+    ),
+    .pub_git_context()
+  )
+}
+
+# Commit, branch, upstream and credential-free fetch URLs of the checkout.
+.pub_git_context <- function(root = .path_get()) {
+  empty <- list(
+    commit = "",
+    branch = "",
+    upstream = "",
+    remotes = stats::setNames(character(), character())
+  )
+  if (
+    !dir.exists(file.path(root, ".git")) &&
+      !file.exists(file.path(root, ".git"))
+  ) {
+    return(empty)
+  }
+  git <- function(...) {
+    out <- tryCatch(
+      suppressWarnings(system2(
+        "git",
+        c("-C", shQuote(root), ...),
+        stdout = TRUE,
+        stderr = FALSE
+      )),
+      error = function(e) character()
+    )
+    if (!is.null(attr(out, "status"))) character() else out
+  }
+  commit <- git("rev-parse", "HEAD")
+  branch <- git("symbolic-ref", "--quiet", "--short", "HEAD")
+  upstream <- if (length(branch)) {
+    git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+  }
+  names <- git("remote")
+  urls <- vapply(
+    names,
+    function(name) {
+      url <- git("remote", "get-url", name)
+      if (length(url)) .pub_strip_credentials(url[[1L]]) else ""
+    },
+    character(1L)
+  )
+  list(
+    commit = commit[1L] %||% "",
+    branch = branch[1L] %||% "",
+    upstream = upstream[1L] %||% "",
+    remotes = stats::setNames(urls, names)
+  )
+}
+
+.pub_strip_credentials <- function(url) {
+  sub("^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@", "\\1", url)
+}
+
+.pub_remotes_json <- function(remotes) {
+  if (!length(remotes)) {
+    return("{}")
+  }
+  as.character(jsonlite::toJSON(as.list(remotes), auto_unbox = TRUE))
+}
+
+.pub_remotes_parse <- function(json) {
+  if (is.na(json) || !nzchar(json)) {
+    return(stats::setNames(character(), character()))
+  }
+  value <- tryCatch(jsonlite::fromJSON(json), error = function(e) list())
+  if (!length(value)) {
+    return(stats::setNames(character(), character()))
+  }
+  unlist(value)
+}
+
+# Reading and writing the records
+# -------------------------------
+
+.pub_github_location <- function(remote_pre) {
+  list(
+    repo = .gh_repo_get(),
+    tag = .remote_misc_github_tag_format(remote_pre[["tag"]])
+  )
+}
+
+# Download the existing records into `workspace` and read them. Missing,
+# partial or unreadable records are reported and start a fresh history.
+.pub_read <- function(type, remote_pre, workspace) {
+  files <- .pub_files()
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    present <- intersect(
+      files,
+      .remote_ls_final_github_httr(location$repo, location$tag)
+    )
+    for (fn in present) {
+      .remote_file_get_all_github_httr(
+        location$repo,
+        location$tag,
+        fn,
+        workspace
+      )
+    }
+  } else {
+    present <- files[file.exists(file.path(remote_pre, files))]
+    for (fn in present) {
+      fs::file_copy(file.path(remote_pre, fn), file.path(workspace, fn))
+    }
+  }
+  if (length(present) == 1L) {
+    .pub_report(
+      "Only {present} exists at this destination; projr will rebuild the ",
+      "missing publication history from this build onwards."
+    )
+  }
+  read <- function(fn, cols) {
+    path <- file.path(workspace, fn)
+    if (!file.exists(path)) {
+      return(.pub_empty_df(cols))
+    }
+    out <- tryCatch(
+      utils::read.csv(
+        path,
+        colClasses = "character",
+        na.strings = character(),
+        check.names = FALSE
+      ),
+      error = function(e) NULL
+    )
+    if (is.null(out) || !all(cols %in% names(out))) {
+      .pub_report(
+        "{fn} at this destination is unreadable; projr will start a new ",
+        "history in it."
+      )
+      return(.pub_empty_df(cols))
+    }
+    out[cols]
+  }
+  history <- list(
+    dirs = read(files[["dirs"]], .pub_dir_cols()),
+    builds = read(files[["builds"]], .pub_build_cols()),
+    present = present
+  )
+  orphans <- setdiff(history$builds$run_id, history$dirs$run_id)
+  if (length(orphans)) {
+    .pub_report(
+      "BUILD-history.csv lists {length(orphans)} run(s) with no rows in ",
+      "VERSION-history.csv at this destination."
+    )
+  }
+  history
+}
+
+.pub_report <- function(..., .envir = parent.frame()) {
+  cli::cli_alert_warning(paste0(...), .envir = .envir)
+}
+
+# Labels a build could have published here, for "not published" rows.
+.pub_eligible_labels <- function() {
+  setdiff(.opt_dir_get_label(NULL), "project")
+}
+
+.pub_dirs_update <- function(dirs, builds, records, run) {
+  completed <- builds$run_id
+  # Directory rows of runs that never completed here are dropped.
+  dirs <- dirs[dirs$run_id %in% c(completed, run$id), , drop = FALSE]
+  rows <- lapply(records, function(record) {
+    row <- list(
+      build_version = run$version,
+      run_id = run$id,
+      directory = record$directory,
+      directory_version = record$directory_version,
+      availability = record$availability,
+      status = record$status,
+      basis = record$basis,
+      verified_at = "",
+      asset = record$asset
+    )
+    if (isTRUE(record$reused)) {
+      prior <- dirs[
+        dirs$directory == record$directory &
+          dirs$directory_version == record$directory_version &
+          dirs$availability != "not_published" &
+          dirs$run_id %in% completed,
+        ,
+        drop = FALSE
+      ]
+      if (nrow(prior)) {
+        prior <- prior[nrow(prior), , drop = FALSE]
+        row$status <- prior$status
+        row$basis <- prior$basis
+        row$verified_at <- prior$verified_at
+        if (!nzchar(row$asset)) row$asset <- prior$asset
+      } else {
+        row$basis <- "Recorded before projr kept publication history."
+      }
+    }
+    as.data.frame(row, stringsAsFactors = FALSE)
+  })
+  new <- do.call(rbind, rows)
+  # A destination shared by several remotes fills one build row.
+  this_run <- dirs[dirs$run_id == run$id, , drop = FALSE]
+  published <- this_run$directory[this_run$availability != "not_published"]
+  missing <- setdiff(
+    .pub_eligible_labels(),
+    c(new$directory, published)
+  )
+  if (length(missing)) {
+    new <- rbind(
+      new,
+      data.frame(
+        build_version = run$version,
+        run_id = run$id,
+        directory = missing,
+        directory_version = "",
+        availability = "not_published",
+        status = "",
+        basis = "",
+        verified_at = "",
+        asset = "",
+        stringsAsFactors = FALSE
+      )
+    )
+  }
+  dirs <- dirs[
+    !(dirs$run_id == run$id & dirs$directory %in% new$directory),
+    ,
+    drop = FALSE
+  ]
+  # At a latest destination, a new copy replaces older copies of a directory.
+  if (identical(records[[1L]]$structure, "latest")) {
+    for (i in which(new$availability %in% c("available", "empty"))) {
+      old <- dirs$directory == new$directory[[i]] &
+        dirs$availability %in% c("available", "empty") &
+        dirs$directory_version != new$directory_version[[i]]
+      dirs$availability[old] <- "replaced"
+    }
+  }
+  rownames(new) <- NULL
+  out <- rbind(dirs, new[.pub_dir_cols()])
+  rownames(out) <- NULL
+  out
+}
+
+.pub_builds_update <- function(builds, run) {
+  previous <- builds[builds$run_id == run$id, , drop = FALSE]
+  row <- data.frame(
+    build_version = run$version,
+    run_id = run$id,
+    started_at = run$started,
+    finished_at = run$finished,
+    published_at = .pub_time_utc(),
+    source_commit = run$commit,
+    source_branch = run$branch,
+    source_upstream = run$upstream,
+    source_git_remotes = .pub_remotes_json(run$remotes),
+    stringsAsFactors = FALSE
+  )
+  # A retried or shared publication keeps the analysis times of its run.
+  if (nrow(previous)) {
+    row$started_at <- previous$started_at[[1L]]
+    row$finished_at <- previous$finished_at[[1L]]
+  }
+  out <- rbind(builds[builds$run_id != run$id, , drop = FALSE], row)
+  rownames(out) <- NULL
+  out
+}
+
+# Record this publication: directory rows, then the build row, then VERSION.
+.pub_write <- function(type, target, records) {
+  records <- Filter(Negate(is.null), records)
+  if (!length(records)) {
+    return(invisible(FALSE))
+  }
+  remote_pre <- records[[length(records)]]$remote_pre
+  workspace <- .dir_create_tmp_random()
+  on.exit(unlink(workspace, recursive = TRUE), add = TRUE)
+  history <- .pub_read(type, remote_pre, workspace)
+  run <- .pub_run_context()
+  dirs <- .pub_dirs_update(history$dirs, history$builds, records, run)
+  builds <- .pub_builds_update(history$builds, run)
+  files <- .pub_files()
+  .pub_upload(type, remote_pre, workspace, files[["dirs"]], dirs)
+  .pub_upload(type, remote_pre, workspace, files[["builds"]], builds)
+  legacy <- .pub_legacy_lines(records[[length(records)]]$version_file)
+  version_file <- .pub_render(
+    dirs,
+    builds,
+    .pub_links(type, remote_pre),
+    legacy
+  )
+  .remote_write_version_file(type, remote_pre, version_file)
+  invisible(TRUE)
+}
+
+.pub_upload <- function(type, remote_pre, workspace, fn, df) {
+  dir_new <- file.path(workspace, "new")
+  fs::dir_create(dir_new)
+  utils::write.csv(df, file.path(dir_new, fn), row.names = FALSE, na = "")
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    .remote_replace_metadata_zip(
+      location$repo,
+      location$tag,
+      file.path(dir_new, fn),
+      file.path(workspace, fn)
+    )
+  } else {
+    .remote_file_add(type, remote_pre, dir_new, fn)
+  }
+  invisible(TRUE)
+}
+
+.pub_links <- function(type, remote_pre) {
+  files <- .pub_files()
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    return(stats::setNames(
+      paste0(
+        "https://github.com/",
+        location$repo,
+        "/releases/download/",
+        utils::URLencode(location$tag, reserved = TRUE),
+        "/",
+        files
+      ),
+      names(files)
+    ))
+  }
+  stats::setNames(paste0("./", files), names(files))
+}
+
+# The `Project:` and `<label>: <version>[*]` lines existing clients read.
+.pub_legacy_lines <- function(version_file) {
+  lines <- grep(
+    "^[^[:space:]:]+: v?[0-9][^[:space:]]*$",
+    version_file,
+    value = TRUE
+  )
+  project <- grep("^Project: ", lines, value = TRUE)
+  c(project[1L][!is.na(project[1L])], setdiff(lines, project))
+}

@@ -114,3 +114,76 @@
 .dest_github_target_key <- function(repo, tag) {
   paste(tolower(repo %||% ""), tag, sep = ":")
 }
+
+# Stop before building if two selected remotes would publish the same
+# directory to the same GitHub release or local path. Different directories
+# may share a destination, and one directory may go to several.
+.dest_check_overlap <- function(
+  bump_component,
+  archive_github,
+  archive_local,
+  always_archive
+) {
+  if (!.dest_send_check(bump_component)) {
+    return(invisible(TRUE))
+  }
+  seen <- list()
+  for (type in .dest_send_get_type(archive_github, archive_local)) {
+    archive_type <- .dest_send_get_archive_type(
+      type,
+      archive_github,
+      archive_local
+    )
+    titles <- .dest_send_publish_titles(
+      type,
+      bump_component,
+      archive_type,
+      always_archive
+    )
+    for (title in titles) {
+      target <- .yml_dest_get_title_complete(
+        title,
+        type,
+        NULL,
+        archive_type,
+        always_archive
+      )
+      place <- .dest_overlap_place(type, target)
+      content <- .dest_send_title_get_content(title, type, archive_type)
+      for (label in content) {
+        key <- paste(place, label, sep = "\r")
+        other <- seen[[key]]
+        if (!is.null(other)) {
+          stop(
+            "Remotes ",
+            other,
+            " and ",
+            type,
+            ":",
+            title,
+            " would both publish ",
+            label,
+            " to ",
+            sub("^[a-z]+:", "", place),
+            ". Send it from one of them.",
+            call. = FALSE
+          )
+        }
+        seen[[key]] <- paste0(type, ":", title)
+      }
+    }
+  }
+  invisible(TRUE)
+}
+
+.dest_overlap_place <- function(type, target) {
+  if (type == "github") {
+    repo <- target[["repo"]] %||%
+      tryCatch(.gh_repo_get(), error = function(e) "")
+    return(paste0(
+      "github:",
+      .dest_github_target_key(repo, target[["id"]])
+    ))
+  }
+  paste0("local:", as.character(fs::path_abs(target[["id"]])))
+}
