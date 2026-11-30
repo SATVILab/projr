@@ -1,5 +1,11 @@
 # projr (development version)
 
+* After a production build, projr no longer commits the development version
+  bump (such as `0.0.2-1`). Its commit reused the build message
+  (`Build v0.0.2-1: ...`), so it looked like a second build. The pushed branch
+  now ends at the build commit, and the next build's pre-build snapshot
+  commits the bump.
+
 * Each destination now keeps a publication history (#1057).
   `VERSION-history.csv` records every directory of each published build: the
   directory version it uses, whether it is available, empty, replaced or not

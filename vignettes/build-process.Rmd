@@ -380,11 +380,11 @@ Post-build hooks run after distribution, before the final push. See `vignette("s
 
 ### Dev version bump
 
-After publication, a production build sets the development version (for example, `0.0.2-1`). If Git commits are enabled, the follow-up commit uses the development version in its message, such as `Build v0.0.2-1: Update measurements`.
+After publication, a production build sets the development version (for example, `0.0.2-1`) so later development builds do not use the released version. projr leaves this change uncommitted, so the pushed branch ends at the build commit. The next build's pre-build snapshot commits it.
 
 ### Git push
 
-Pushes all commits (pre-build, post-build, dev version) if `build.git.push` is `TRUE`.
+Pushes the pre-build and build commits if `build.git.push` is `TRUE`.
 
 Configure git behavior in `_projr.yml`:
 

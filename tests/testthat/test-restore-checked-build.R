@@ -30,7 +30,7 @@ test_that("a clone restores the checked-out build from its implicit GitHub archi
     writeLines("first", input)
     writeLines("constant", projr_path_get("raw-reference", "key.txt"))
     projr_build_patch("First analysis", archive_github = TRUE)
-    first_build <- gert::git_log(max = 2)$commit[[2L]]
+    first_build <- gert::git_log(max = 1)$commit[[1L]]
     expected <- readBin(
       "_output/result.txt",
       "raw",
@@ -42,7 +42,7 @@ test_that("a clone restores the checked-out build from its implicit GitHub archi
     gert::git_clone(project, clone)
   })
   usethis::with_project(clone, {
-    # The development commit after publishing points back to the latest completed build.
+    # The clone checks out the latest build commit.
     expect_false(file.exists("_raw_data/data.txt"))
     projr_restore()
     expect_identical(readLines("_raw_data/data.txt"), "second")

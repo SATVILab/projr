@@ -836,14 +836,8 @@ projr_build_dev <- function(
 
   # Set the dev version
   .cli_step("Setting development version to {version_dev}")
+  # Left uncommitted so the pushed branch ends at the build commit;
+  # the next build's pre-build snapshot commits it.
   projr_version_set(version_dev)
-
-  # Commit dev version
-  .build_git_commit(
-    output_run = output_run,
-    bump_component = bump_component,
-    version_run_on_list = version_run_on_list,
-    stage = "dev",
-    msg = msg
-  )
+  invisible(TRUE)
 }

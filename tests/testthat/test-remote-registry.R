@@ -285,7 +285,14 @@ test_that("registered publishers send assets and metadata to the named repositor
     assets <- .remote_ls_final_github_httr("fixture/destination", "published")
     expect_setequal(
       assets,
-      c("raw-data-v1.2.3.zip", "manifest.zip", "VERSION.zip", "CHANGELOG.zip")
+      c(
+        "raw-data-v1.2.3.zip",
+        "manifest.zip",
+        "VERSION.zip",
+        "CHANGELOG.zip",
+        "VERSION-history.csv",
+        "BUILD-history.csv"
+      )
     )
   })
 })

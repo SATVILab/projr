@@ -152,49 +152,6 @@
   output_run && .yml_git_get_commit(NULL)
 }
 
-# commit messages
-.build_git_msg_get <- function(
-  stage,
-  version_run_on_list,
-  bump_component,
-  msg
-) {
-  switch(
-    stage,
-    "pre" = .build_git_msg_get_pre(bump_component),
-    "post" = .build_git_msg_get_post(
-      bump_component = bump_component,
-      version_run_on_list = version_run_on_list,
-      msg = msg
-    ),
-    "dev" = .build_git_msg_get_dev(version_run_on_list)
-  )
-}
-
-.build_git_msg_get_pre <- function(bump_component) {
-  paste0("Snapshot pre-", bump_component, " build")
-}
-
-.build_git_msg_get_post <- function(bump_component, version_run_on_list, msg) {
-  msg_append <- ifelse(
-    nzchar(msg),
-    paste0(": ", msg),
-    ""
-  )
-  paste0(
-    "Record ",
-    bump_component,
-    " v",
-    version_run_on_list[["desc"]][["success"]],
-    " build",
-    msg_append
-  )
-}
-
-.build_git_msg_get_dev <- function(version_run_on_list) {
-  paste0("Begin v", projr_version_get())
-}
-
 # commit
 .build_git_push <- function(output_run) {
   if (!output_run || !.yml_git_get_push(NULL)) {

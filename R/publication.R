@@ -502,7 +502,10 @@
 
 # Record this publication: directory rows, then the build row, then VERSION.
 .pub_write <- function(type, target, records) {
-  records <- Filter(Negate(is.null), records)
+  records <- Filter(
+    function(x) is.list(x) && !is.null(x[["remote_pre"]]),
+    records
+  )
   if (!length(records)) {
     return(invisible(FALSE))
   }
