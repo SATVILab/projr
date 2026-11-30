@@ -24,10 +24,8 @@ test_that("package data paths are fixed, root-relative and read-only on lookup",
         create = FALSE,
         format = "absolute"
       )
-      expect_true(fs::path_has_parent(
-        staged,
-        file.path(project, "build-cache")
-      ))
+      # Staged package data lives in the build folder, not the cache.
+      expect_true(fs::path_has_parent(staged, file.path(project, ".projr")))
       expect_identical(basename(dirname(staged)), "data")
     })
     expect_false(any(dir.exists(c("data", "build-cache", "old-location"))))

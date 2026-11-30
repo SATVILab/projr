@@ -41,7 +41,7 @@ test_that("projr_use_data works", {
       # saving one object
       x <- "1"
       path_tmp <- projr_use_data(x)
-      expect_true(fs::path_has_parent(path_tmp, "_tmp"))
+      expect_true(fs::path_has_parent(path_tmp, ".projr"))
       expect_true(file.exists(path_tmp))
       path_final <- projr_use_data(x, safe = FALSE)
       expect_true(fs::path_has_parent(path_final, "data/"))
@@ -54,7 +54,7 @@ test_that("projr_use_data works", {
       paths_tmp <- projr_use_data(x, y)
       expect_identical(length(paths_tmp), 2L)
       expect_true(all(file.exists(paths_tmp)))
-      expect_true(all(fs::path_has_parent(path_tmp, "_tmp")))
+      expect_true(all(fs::path_has_parent(path_tmp, ".projr")))
       paths_final <- projr_use_data(x, y, safe = FALSE)
       expect_identical(length(paths_final), 2L)
       expect_true(all(file.exists(paths_final)))
