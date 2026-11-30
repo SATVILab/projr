@@ -603,10 +603,20 @@
         call. = FALSE
       )
     }
-    yml[["build"]][[type]][title] <- list(utils::modifyList(
+    selection <- utils::modifyList(
       parsed[["global"]],
-      parsed[["remotes"]][[ref]]
-    ))
+      parsed[["remotes"]][[ref]] %||% list()
+    )
+    # Without content in build.dest, send what the remote declares it holds.
+    declared <- yml[["remotes"]][[type]][[title]]
+    if (!"content" %in% names(selection) && "content" %in% names(declared)) {
+      # Keep an empty declaration as character(0): it sends nothing.
+      selection["content"] <- list(as.character(unlist(
+        declared[["content"]],
+        use.names = FALSE
+      )))
+    }
+    yml[["build"]][[type]][title] <- list(selection)
   }
   yml
 }
