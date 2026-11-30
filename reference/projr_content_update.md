@@ -54,17 +54,6 @@ projr_content_update(
   [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
   reads the address of the registered remote.
 
-- repo:
-
-  character. GitHub repository (`"owner/repo"` or `"repo"`). (Only for
-  repository restoration functions.)
-
-- path:
-
-  character or NULL. Local path for cloning the repository. Default is
-  `NULL`, creating a subdirectory named after the repo. `"."` restores
-  directly into the current directory.
-
 ## Value
 
 Invisibly returns `TRUE`.
