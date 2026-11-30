@@ -100,9 +100,22 @@ match. To replace local edits or remove extra files, supply
 `clear = TRUE`. For a templated release, pass its recorded concrete tag
 with `destination`. Without `destination`,
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
-uses the one registered GitHub remote whose `content` lists the labels,
-or else the release named `archive`. If a named destination’s `content`
-leaves out a label, it stops before contacting GitHub.
+uses the one registered remote whose `content` lists the labels, or else
+the release named `archive`. If a named destination’s `content` leaves
+out a label, it stops before contacting the remote.
+
+To restore from a local archive, such as one made with
+`projr_build_patch(archive_local = TRUE)`, name it with `destination`
+(`"local:<title>"` when a GitHub remote has the same title). If
+`remotes.local.archive` is the only archive registered, it is the
+default. projr reads the archive at the path recorded for the build, so
+the path must be reachable from this machine, for example on a shared
+drive.
+
+``` r
+
+projr_restore(destination = "local:archive")
+```
 
 ### When builds share the same inputs
 

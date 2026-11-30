@@ -78,10 +78,12 @@ clearing local files on restore.
 Use
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
 inside an existing checkout to restore its recorded inputs from a GitHub
-archive release. Resolve the completed production version from the
-checkout, fetch missing directory snapshots from the release, and verify
-every filename and hash in a staging directory before installing it. Try
-the exact version and earlier matching assets first. When they are
+archive release or a registered local archive (`destination`;
+`remotes.local.archive` is the default only when no GitHub `archive` is
+registered). Resolve the completed production version from the checkout,
+fetch missing directory snapshots from the release, and verify every
+filename and hash in a staging directory before installing it. Try the
+exact version and earlier matching assets first. When they are
 unavailable, a later upload may supply the files only if the release
 index records the same directory snapshot and its downloaded file list
 and hashes match the requested build. Preserve user changes unless

@@ -2,9 +2,10 @@
 
 `projr_restore()` restores raw inputs from the GitHub release published
 by `projr_build_patch(archive_github = TRUE)` and the other production
-builds. Run it inside the checked-out project. It verifies file paths
-and MD5s before installing the inputs. Files already matching the
-recorded snapshot are kept.
+builds, or from a local archive registered under `remotes.local`. Run it
+inside the checked-out project. It verifies file paths and MD5s before
+installing the inputs. Files already matching the recorded snapshot are
+kept.
 
 ## Usage
 
@@ -28,11 +29,14 @@ projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 
 - destination:
 
-  Character. A registered GitHub remote title or a concrete release tag
-  in the checkout's repository. Defaults to the one registered GitHub
-  remote whose `content` lists the labels, or else `"archive"`. For a
-  registered title, use the repository and release tag for the selected
-  build.
+  Character. A registered remote title (`<type>:<title>` when the title
+  is used by both types) or a concrete release tag in the checkout's
+  repository. Defaults to the one registered remote whose `content`
+  lists the labels, or else `"archive"` (GitHub unless only
+  `remotes.local.archive` is registered). For a registered GitHub title,
+  use the repository and release tag for the selected build. A local
+  archive is read from the path recorded for that build, so it must be
+  reachable from this machine.
 
 - clear:
 
