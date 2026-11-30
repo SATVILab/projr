@@ -4,12 +4,7 @@
 \alias{projr_restore}
 \title{Restore the files used by a checked-out build}
 \usage{
-projr_restore(
-  label = NULL,
-  version = NULL,
-  destination = NULL,
-  clear = FALSE
-)
+projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 }
 \arguments{
 \item{label}{character vector or NULL. Directory labels to restore.

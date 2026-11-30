@@ -213,7 +213,8 @@ projr_build_patch <- function(
 #'
 #' @description Runs the selected scripts and renders documents for development.
 #' Development builds preserve the project's version and can run before its
-#' first versioned build. Staged outputs are available in the build cache.
+#' first versioned build. Staged outputs are available in the build folder,
+#' `.projr/v<version>/` (see [projr_path_get_cache_build()]).
 #'
 #' @param scripts character vector.
 #' Paths or glob patterns for scripts to build, relative to the project root

@@ -87,7 +87,8 @@ Invisibly returns \code{TRUE} after a successful build.
 \description{
 Runs the selected scripts and renders documents for development.
 Development builds preserve the project's version and can run before its
-first versioned build. Staged outputs are available in the build cache.
+first versioned build. Staged outputs are available in the build folder,
+\verb{.projr/v<version>/} (see \code{\link[=projr_path_get_cache_build]{projr_path_get_cache_build()}}).
 }
 \examples{
 \dontrun{

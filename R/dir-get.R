@@ -134,29 +134,30 @@
   path_dir
 }
 
-#' @title Get `projr` build cache directory
+#' @title Get the `projr` build folder
 #' @rdname projr_path_get_cache_build
 #'
-#' @description Get the cache directory for `projr` builds.
-#' It is `.projr/v<version>/`, or `<cache>/projr/v<version>/` for the cache
-#' directory that sets `projr: true` in `_projr.yml`.
-#' For development builds (.build_dev`), this is the final
+#' @description Get the folder where `projr` stages a build.
+#' It is `.projr/v<version>/` (`.projr/dev/` before the project has a
+#' version), or `<cache>/projr/v<version>/` for the cache directory that sets
+#' `projr: true` in `_projr.yml`.
+#' For development builds, this is the final
 #' directory for `output` and `docs` items.
-#' For output builds (.build_output`), this is the staging
+#' For production builds, this is the staging
 #' directory. After the documents are rendered, they are copied
 #' to their final directories.
 #'
-#' .path_get_cache_build` assumes the path is to a file,
-#' whereas .path_get_cache_build_dir` assumes the path
+#' `projr_path_get_cache_build()` assumes the path is to a file,
+#' whereas `projr_path_get_cache_build_dir()` assumes the path
 #' is to a directory.
 #' This distinctiion is only relevant when `create = TRUE`, as it
 #' determines what directory is attempted to be created.
 #'
 #' @param ... comma-separated strings specified initially the
 #' label (e.g. `"docs"` or `"output"`) as well as, optionally, sub-directories
-#' (e.g. `"img", "`). For example, .path_get_cache_build("docs", "img")`
+#' (e.g. `"img"`). For example, `projr_path_get_cache_build_dir("docs", "img")`
 #' returns the path to the `img` directory in the `docs` sub-directory
-#' of the build cache directory.
+#' of the build folder.
 #' @param create logical.
 #' If \code{TRUE}, then the directory
 #' is created if it does not exist.
