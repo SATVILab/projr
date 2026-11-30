@@ -1,7 +1,8 @@
 # Get `projr` build cache directory
 
-Get the cache directory for `projr` builds. It is a sub-directory of the
-cache directory. For development builds
+Get the cache directory for `projr` builds. It is `.projr/v<version>/`,
+or `<cache>/projr/v<version>/` for the cache directory that sets
+`projr: true` in `_projr.yml`. For development builds
 (.build_dev`), this is the final directory for `output`and`docs` items. For output builds (.build_output`),
 this is the staging directory. After the documents are rendered, they
 are copied to their final directories.

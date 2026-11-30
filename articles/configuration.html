@@ -204,11 +204,10 @@ to <code>data/sample.rda</code> in the project root. The
 production build copies datasets staged by
 <code>projr_use_data(sample)</code> into <code>data/</code> and internal
 datasets into <code>R/sysdata.rda</code>. Development builds keep staged
-datasets under the configured cache. If an active directory label
-already uses <code>data/</code> or a subdirectory such as
-<code>data/site-a/</code>, the helper reports that label before saving.
-Projects that store their own files there can still build and look up
-those paths.</p>
+datasets in the build folder. If an active directory label already uses
+<code>data/</code> or a subdirectory such as <code>data/site-a/</code>,
+the helper reports that label before saving. Projects that store their
+own files there can still build and look up those paths.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -247,12 +246,18 @@ those outputs, <code>true</code> for all other outputs, or
 package and copies it under <code>pkg/</code>.</td>
 </tr>
 <tr class="even">
+<td><code>projr</code></td>
+<td>On one cache label, <code>true</code> stages build files in
+<code>&lt;cache&gt;/projr/v&lt;version&gt;/</code> instead of
+<code>.projr/v&lt;version&gt;/</code>. Defaults to false.</td>
+</tr>
+<tr class="odd">
 <td><code>license</code></td>
 <td>A license identifier such as <code>CC-BY</code>, or a mapping
 containing <code>type</code>, <code>authors</code> and
 <code>year</code>. See <code><a href="../articles/directory-licenses.html">vignette("directory-licenses")</a></code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>ignore</code></td>
 <td>Controls both Git and R build rules. Defaults to false for package
 datasets (<code>data</code>) and true for other declared directories,
@@ -260,14 +265,14 @@ including <code>raw-data</code>. Accepts YAML booleans,
 <code>ignore</code>, <code>no-ignore</code>, or
 <code>manual</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>ignore-git</code>, <code>ignore-rbuild</code>
 </td>
 <td>Set either type separately. When <code>ignore</code> is also
 supplied, the choices must agree.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>ignore-even-if-inactive</code></td>
 <td>Defaults to true. Applies that profile’s enabled ignore types while
 a different profile is active.</td>
@@ -276,12 +281,16 @@ a different profile is active.</td>
 </table>
 <p>Use a raw, cache or output prefix when a label should participate in
 the corresponding build stage, for example <code>raw-site-a</code> and
-<code>output-tables</code>. Declare a cache for builds that need
-staging, and <code>docs</code> for collected documents. If several cache
-labels are configured, the first supplies the build cache. Labels used
-as directory lookups need a declared path, including <code>code</code>
-and <code>data</code> if your scripts use those names. The suffix
-<code>-empty</code> is reserved for archive metadata.</p>
+<code>output-tables</code>. Declare <code>docs</code> for collected
+documents. Builds stage their working files in
+<code>.projr/v&lt;version&gt;/</code>, which Git ignores. To keep them
+in a cache directory instead, for example on a larger disk, set
+<code>projr: true</code> on that cache label; builds then use
+<code>&lt;cache&gt;/projr/v&lt;version&gt;/</code>. Only one cache
+directory can set it. Labels used as directory lookups need a declared
+path, including <code>code</code> and <code>data</code> if your scripts
+use those names. The suffix <code>-empty</code> is reserved for archive
+metadata.</p>
 <p><code>projr_path_get("output-figures", "plot.png")</code> returns a
 filename and creates its parent if needed.
 <code>projr_path_get_dir("output-figures")</code> returns a directory.
@@ -498,8 +507,8 @@ development component, a dot separator before it, and a final
 <p>Use <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code> to iterate. It preserves the
 current project version and can run before the project has one. An
 unversioned project stages its working files in
-<code>&lt;cache&gt;/projr/dev/</code>. The <code>@version</code>
-placeholder requires a version set by a production build or by
+<code>.projr/dev/</code>. The <code>@version</code> placeholder requires
+a version set by a production build or by
 <code><a href="../reference/projr_version_set.html">projr_version_set()</a></code>. Use
 <code>old_dev_remove = FALSE</code> to keep older working directories.
 Use <code><a href="../reference/projr_build.html">projr_build_patch()</a></code>, <code><a href="../reference/projr_build.html">projr_build_minor()</a></code>

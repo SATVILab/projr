@@ -67,8 +67,8 @@ projr_use_data(
 - safe:
 
   logical. Whether to save data to a temporary directory (in
-  `<cache>/"projr"/v<version>/data/`) or directly to the package
-  directory. Default is the temporary directory (TRUE).
+  `.projr/v<version>/data/`) or directly to the package directory.
+  Default is the temporary directory (TRUE).
 
 ## Details
 

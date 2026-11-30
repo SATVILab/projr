@@ -129,8 +129,8 @@ For R package datasets,
 `data/sample.rda` in the project root. The `data` label is built in and
 its location is fixed. A production build copies datasets staged by
 `projr_use_data(sample)` into `data/` and internal datasets into
-`R/sysdata.rda`. Development builds keep staged datasets under the
-configured cache. If an active directory label already uses `data/` or a
+`R/sysdata.rda`. Development builds keep staged datasets in the build
+folder. If an active directory label already uses `data/` or a
 subdirectory such as `data/site-a/`, the helper reports that label
 before saving. Projects that store their own files there can still build
 and look up those paths.
@@ -142,6 +142,7 @@ and look up those paths.
 | `include` | On an output label, list declared raw, docs or output labels to copy under their label names. An empty list requests no includes. |
 | `output` | Older source-side form. Use an output label or list to copy into those outputs, `true` for all other outputs, or `false` to skip. |
 | `package` | On an output label, `true` also builds the R source package and copies it under `pkg/`. |
+| `projr` | On one cache label, `true` stages build files in `<cache>/projr/v<version>/` instead of `.projr/v<version>/`. Defaults to false. |
 | `license` | A license identifier such as `CC-BY`, or a mapping containing `type`, `authors` and `year`. See [`vignette("directory-licenses")`](https://satvilab.github.io/projr/articles/directory-licenses.md). |
 | `ignore` | Controls both Git and R build rules. Defaults to false for package datasets (`data`) and true for other declared directories, including `raw-data`. Accepts YAML booleans, `ignore`, `no-ignore`, or `manual`. |
 | `ignore-git`, `ignore-rbuild` | Set either type separately. When `ignore` is also supplied, the choices must agree. |
@@ -149,11 +150,13 @@ and look up those paths.
 
 Use a raw, cache or output prefix when a label should participate in the
 corresponding build stage, for example `raw-site-a` and `output-tables`.
-Declare a cache for builds that need staging, and `docs` for collected
-documents. If several cache labels are configured, the first supplies
-the build cache. Labels used as directory lookups need a declared path,
-including `code` and `data` if your scripts use those names. The suffix
-`-empty` is reserved for archive metadata.
+Declare `docs` for collected documents. Builds stage their working files
+in `.projr/v<version>/`, which Git ignores. To keep them in a cache
+directory instead, for example on a larger disk, set `projr: true` on
+that cache label; builds then use `<cache>/projr/v<version>/`. Only one
+cache directory can set it. Labels used as directory lookups need a
+declared path, including `code` and `data` if your scripts use those
+names. The suffix `-empty` is reserved for archive metadata.
 
 `projr_path_get("output-figures", "plot.png")` returns a filename and
 creates its parent if needed. `projr_path_get_dir("output-figures")`
@@ -272,8 +275,8 @@ Use
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
 to iterate. It preserves the current project version and can run before
 the project has one. An unversioned project stages its working files in
-`<cache>/projr/dev/`. The `@version` placeholder requires a version set
-by a production build or by
+`.projr/dev/`. The `@version` placeholder requires a version set by a
+production build or by
 [`projr_version_set()`](https://satvilab.github.io/projr/reference/projr_version_set.md).
 Use `old_dev_remove = FALSE` to keep older working directories. Use
 [`projr_build_patch()`](https://satvilab.github.io/projr/reference/projr_build.md),

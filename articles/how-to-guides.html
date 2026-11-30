@@ -119,10 +119,9 @@ documents before creating a versioned release.</p>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="st">"analysis.Rmd"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"methods.Rmd"</span>, <span class="st">"results.Rmd"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>On a new project, dev builds stage outputs in
-<code>_tmp/projr/dev/</code>. Once the project has a version, they use
-<code>_tmp/projr/v&lt;version&gt;/</code>. Use
-<code><a href="../reference/projr_path_get.html">projr_path_get()</a></code> to get the output path in development and
-production builds.</p>
+<code>.projr/dev/</code>. Once the project has a version, they use
+<code>.projr/v&lt;version&gt;/</code>. Use <code><a href="../reference/projr_path_get.html">projr_path_get()</a></code>
+to get the output path in development and production builds.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># In your R Markdown or scripts:</span></span>
 <span><span class="va">fig_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"output"</span>, <span class="st">"figures"</span>, <span class="st">"plot.png"</span><span class="op">)</span></span>
@@ -130,7 +129,7 @@ production builds.</p>
 <span><span class="co"># ... plotting code ...</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/grDevices/dev.html" class="external-link">dev.off</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Dev build:  _tmp/projr/v0.1.0/output/figures/plot.png</span></span>
+<span><span class="co"># Dev build:  .projr/v0.1.0/output/figures/plot.png</span></span>
 <span><span class="co"># Final build: _output/figures/plot.png</span></span></code></pre></div>
 <p>Hardcoded paths like <code>"_output/plot.png"</code> bypass the cache
 and write directly to <code>_output</code> during dev builds.</p>

@@ -56,9 +56,8 @@ Labels must not end in `-empty` (reserved for internal use).
 When you request a directory path, the `safe` argument controls which
 location you get:
 
-- `safe = TRUE` — versioned cache path
-  (e.g. `_tmp/projr/v0.0.1/output`). Used during dev builds so final
-  directories are not touched.
+- `safe = TRUE` — versioned build path (e.g. `.projr/v0.0.1/output`).
+  Used during dev builds so final directories are not touched.
 - `safe = FALSE` — the actual directory (e.g. `_output`). Used during
   final builds.
 
@@ -100,8 +99,9 @@ projr_version_set("0.2.0")
 
 Use
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
-to iterate safely. Outputs go to cache (`_tmp/projr/v<version>/`),
-leaving `_output` and `docs` untouched. No version bump, no archiving.
+to iterate safely. Outputs go to the build folder
+(`.projr/v<version>/`), leaving `_output` and `docs` untouched. No
+version bump, no archiving.
 
 ``` r
 
@@ -348,7 +348,7 @@ projr_init()
 
 # 4. Iterate with dev builds
 projr_build_dev()
-# Check outputs in _tmp/projr/v0.0.1/
+# Check outputs in .projr/v0.0.1/
 
 # 5. Write results to _output/ and publish this build on GitHub
 projr_build_patch(archive_github = TRUE)

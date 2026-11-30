@@ -62,8 +62,8 @@ projr_build_dev(scripts = "analysis.Rmd")
 projr_build_dev(scripts = c("methods.Rmd", "results.Rmd"))
 ```
 
-On a new project, dev builds stage outputs in `_tmp/projr/dev/`. Once
-the project has a version, they use `_tmp/projr/v<version>/`. Use
+On a new project, dev builds stage outputs in `.projr/dev/`. Once the
+project has a version, they use `.projr/v<version>/`. Use
 [`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md)
 to get the output path in development and production builds.
 
@@ -75,7 +75,7 @@ png(filename = fig_path)
 # ... plotting code ...
 dev.off()
 
-# Dev build:  _tmp/projr/v0.1.0/output/figures/plot.png
+# Dev build:  .projr/v0.1.0/output/figures/plot.png
 # Final build: _output/figures/plot.png
 ```
 

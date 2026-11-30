@@ -38,10 +38,14 @@ Key architectural patterns:
   reserved `data` label resolves to the package’s root `data/` directory
   (or its safe build cache). Other directory labels require an explicit
   path in the merged active configuration. The initialization template
-  declares conventional paths explicitly. Require a cache when staging
-  outputs and a docs directory when rendering documents. Resolve
-  configured paths, safe build paths and ignore rules from the project
-  root, including when called from a nested renderer working directory.
+  declares conventional paths explicitly. Stage build files in
+  `.projr/v<version>/` (`.projr/dev/` before a version exists), or in
+  `<cache>/projr/` for the one cache label with `projr: true`. Remove
+  only those build folders when clearing; the rest of `.projr/` is
+  project state. Require a docs directory when rendering documents.
+  Resolve configured paths, safe build paths and ignore rules from the
+  project root, including when called from a nested renderer working
+  directory.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
@@ -289,13 +293,13 @@ on exit.
   copy recursively or clear the source.
 
 Store package bookkeeping under `.projr/` (optional configuration in
-`config/`, versioned directory histories in `manifests/`, and untracked
-build diagnostics and history in `logs/`). Keep the first-build starter
-at the project root as `_projr.yml`. Keep the tracked production history
-in `.projr/BUILDLOG.md` and the changelog in `CHANGELOG.md` at the root.
-A build or restore may move recognized legacy state from `_projr/` and
-an older root `BUILDLOG.md`. Ordinary reads must work without moving
-files.
+`config/`, versioned directory histories in `manifests/`, untracked
+build diagnostics and history in `logs/`, and Git-ignored build folders
+`v<version>/`). Keep the first-build starter at the project root as
+`_projr.yml`. Keep the tracked production history in
+`.projr/BUILDLOG.md` and the changelog in `CHANGELOG.md` at the root. A
+build or restore may move recognized legacy state from `_projr/` and an
+older root `BUILDLOG.md`. Ordinary reads must work without moving files.
 
 ### Directory ignores across profiles
 

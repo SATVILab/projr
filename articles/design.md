@@ -402,8 +402,8 @@ also accepts a one-off archive request.
 #### Why route dev builds to cache?
 
 Development builds stage outputs in the cache. The default path is
-`_tmp/projr/dev/` for a new project and `_tmp/projr/v<version>/` when
-the checkout already has a version.
+`.projr/dev/` for a new project and `.projr/v<version>/` when the
+checkout already has a version.
 
 **Rationale**:
 
