@@ -394,8 +394,10 @@ turns uploads off.
 
 A remote can also record what it already holds with
 `remotes.<type>.<title>.content`, for example `content: [raw-data, docs]`.
-This does not send anything: `build.dest` still decides what a build
-publishes. When `projr_source()` looks for a remote that supplies a label,
+This alone does not send anything: only remotes listed under `build.dest`
+receive files. When `build.dest` lists the remote without `content`, a build
+sends the declared labels; `content` in `build.dest` takes precedence.
+When `projr_source()` looks for a remote that supplies a label,
 it trusts a remote's declared `content` instead of checking the remote, and
 checks only the remotes that declare nothing. `content: []` says the remote
 holds no labels.
