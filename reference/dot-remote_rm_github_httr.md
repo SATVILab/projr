@@ -1,6 +1,6 @@
-# Delete a GitHub release using httr
+# Delete a GitHub release
 
-Delete a GitHub release using httr
+Delete a GitHub release
 
 ## Usage
 

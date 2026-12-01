@@ -1,4 +1,4 @@
-# Delete a release asset using httr
+# Delete a release asset
 
 Deletes an asset from a GitHub release by filename.
 

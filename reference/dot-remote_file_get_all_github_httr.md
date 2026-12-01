@@ -1,8 +1,9 @@
-# Download all assets from a GitHub release using httr
+# Download all assets from a GitHub release
 
 Downloads every asset attached to a GitHub release (identified by tag)
-into a local directory. Uses the GitHub API via `httr` and supports
-GitHub Enterprise via `api_url`.
+into a local directory. Uses the GitHub API via
+[`.gh_request()`](https://satvilab.github.io/projr/reference/dot-gh_request.md)
+and supports GitHub Enterprise via `api_url`.
 
 ## Usage
 

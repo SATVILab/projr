@@ -300,9 +300,10 @@ projr_source(remote = "local:network-backup")
 
 ## Authentication
 
-projr 0.7.0 installs `httr` for GitHub downloads. If you restore an
-older renv project pinned to projr 0.6.1 and see a missing-`httr` error,
-run `renv::install("httr")` in that project, then retry the download.
+projr 0.6.1 used `httr` for GitHub downloads without installing it. If
+you restore an older renv project pinned to projr 0.6.1 and see a
+missing-`httr` error, run `renv::install("httr")` in that project, then
+retry the download.
 
 For private GitHub artifacts, use a credential with access to the
 project. Run

@@ -1,4 +1,4 @@
-# Get release information by tag using httr
+# Get release information by tag
 
 Fetches release information from GitHub API using the tag name.
 

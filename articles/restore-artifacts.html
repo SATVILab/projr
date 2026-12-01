@@ -345,10 +345,11 @@ the current directory.</p></li>
 <div class="section level2">
 <h2 id="authentication">Authentication<a class="anchor" aria-label="anchor" href="#authentication"></a>
 </h2>
-<p>projr 0.7.0 installs <code>httr</code> for GitHub downloads. If you
-restore an older renv project pinned to projr 0.6.1 and see a
-missing-<code>httr</code> error, run <code>renv::install("httr")</code>
-in that project, then retry the download.</p>
+<p>projr 0.6.1 used <code>httr</code> for GitHub downloads without
+installing it. If you restore an older renv project pinned to projr
+0.6.1 and see a missing-<code>httr</code> error, run
+<code>renv::install("httr")</code> in that project, then retry the
+download.</p>
 <p>For private GitHub artifacts, use a credential with access to the
 project. Run <code><a href="../reference/instr_auth.html">projr_instr_auth_github()</a></code> for instructions. A
 local destination needs read access to the folder.</p>

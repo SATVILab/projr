@@ -1,4 +1,4 @@
-# Upload an asset to a GitHub release using httr
+# Upload an asset to a GitHub release
 
 Uploads a file as an asset to an existing GitHub release using the
 GitHub API directly.

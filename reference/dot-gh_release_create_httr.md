@@ -1,4 +1,4 @@
-# Create a GitHub release using httr
+# Create a GitHub release
 
 Creates a GitHub release for the given tag using the GitHub REST API.
 

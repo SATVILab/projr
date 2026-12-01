@@ -1,4 +1,4 @@
-# Check if GitHub repository exists using httr
+# Check if GitHub repository exists
 
 Uses the GitHub API to check if a repository exists for a given owner.
 

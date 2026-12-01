@@ -2,6 +2,41 @@
 
 ## Development
 
+- Drop httr, glue and xfun from Imports (#1102); the recursive non-base
+  dependencies go from 24 to 19 (httr, mime, openssl, glue, xfun).
+  - httr -\> curl: every GitHub call goes through
+    `.gh_request(method, url, headers, body_json, body_file, dest_file)`
+    (`R/github-request.R`), returning `list(status, headers, body_raw)`;
+    `.gh_response_json()` parses with `simplifyVector = FALSE` like
+    `content(as = "parsed")`, `.gh_response_text()` gives text and
+    `.gh_response_check()` keeps `stop_for_status()`’s message and
+    `http_<status>` classes. JSON bodies drop NULL fields and encode
+    with `auto_unbox = TRUE, digits = 22` as httr did. Asset uploads
+    stream the file with httr’s `upload_file()` options (`post`,
+    `readfunction`, `seekfunction`, `postfieldsize_large`);
+    `followlocation` is on and `unrestricted_auth` is not set, so
+    libcurl drops `Authorization` on GitHub’s cross-host asset
+    redirects. The upload URL keeps `modify_url()`’s escaping of the
+    already encoded asset name. Retries and upload recovery are
+    unchanged.
+  - Tests mock
+    [`.gh_request()`](https://satvilab.github.io/projr/reference/dot-gh_request.md)
+    (`.test_github_request()` in `helper-github.R`) instead of
+    [`httr::set_callback()`](https://httr.r-lib.org/reference/get_callback.html).
+  - glue:
+    [`.cli_eval_message()`](https://satvilab.github.io/projr/reference/dot-cli_eval_message.md)
+    uses `.cli_interpolate()` (glue’s `{expr}`, `{{`/`}}`, quoted-brace
+    and recycling rules; no multi-line trimming).
+  - xfun: `.set_envvar()` copies
+    [`xfun::set_envvar()`](https://rdrr.io/pkg/xfun/man/set_envvar.html);
+    `.rscript_call()` replaces
+    [`xfun::Rscript_call()`](https://rdrr.io/pkg/xfun/man/Rscript_call.html)
+    with [`callr::r()`](https://callr.r-lib.org/reference/r.html)
+    (`libpath = NULL`, `show = TRUE`; `vanilla = TRUE` turns off the
+    site and user profiles and points `R_ENVIRON`/`R_ENVIRON_USER` at a
+    missing file, as `--vanilla` did).
+  - `.build_check_packages_remote()` no longer lists httr for GitHub
+    remotes.
 - Remove usethis from `R/` (#1101). `projr_init*()` no longer calls
   `.dep_install_only("usethis")`; usethis stays in Suggests for the
   tests’

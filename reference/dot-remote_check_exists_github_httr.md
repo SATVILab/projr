@@ -1,4 +1,4 @@
-# Check if a GitHub release exists using httr
+# Check if a GitHub release exists
 
 Uses the GitHub API directly to check if a release with the given tag
 exists. This is faster and more explicit than relying on piggyback

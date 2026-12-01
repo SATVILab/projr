@@ -85,6 +85,12 @@
 - curl is now a required dependency too; it was already installed with
   httr. The unused `credentials` package is no longer suggested.
 
+- projr no longer depends on httr, glue or xfun. GitHub requests now use
+  curl directly, so installing projr brings in five fewer packages
+  (httr, mime, openssl, glue and xfun), including openssl, which needs
+  the system OpenSSL library when built from source. GitHub uploads,
+  downloads and error messages are unchanged.
+
 ## projr 0.11.0
 
 - Builds now run Python (`.py`) scripts and hooks anywhere R scripts are

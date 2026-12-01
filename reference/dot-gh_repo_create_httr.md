@@ -1,4 +1,4 @@
-# Create a GitHub repository using httr
+# Create a GitHub repository
 
 Creates a repository for the authenticated user (`POST /user/repos`) or
 for an organisation (`POST /orgs/{org}/repos`).
