@@ -355,28 +355,104 @@ test_that("a latest destination marks replaced copies", {
   expect_identical(out$availability, c("replaced", "available"))
 })
 
-test_that("partial or unreadable records are reported", {
+test_that("damaged history stops before anything is sent", {
   root <- withr::local_tempdir()
   workspace <- withr::local_tempdir()
+  builds <- .test_pub_builds(list(build_version = "1.0.0", run_id = "r1"))
+
+  # An interrupted first publication (directory rows only) is fine.
+  utils::write.csv(
+    .test_pub_dirs(list(build_version = "1.0.0", run_id = "r0")),
+    file.path(root, "VERSION-history.csv"),
+    row.names = FALSE
+  )
+  history <- .pub_read("local", root, workspace)
+  expect_identical(nrow(history$dirs), 1L)
+  expect_identical(nrow(history$builds), 0L)
+
+  # A build row without directory rows is damage.
+  unlink(file.path(root, "VERSION-history.csv"))
+  utils::write.csv(
+    builds,
+    file.path(root, "BUILD-history.csv"),
+    row.names = FALSE
+  )
+  unlink(list.files(workspace, full.names = TRUE))
+  expect_error(
+    .pub_read("local", root, workspace),
+    class = "projr_publication_history"
+  )
+
+  # So is an unreadable file; it is never replaced with a fresh history.
+  writeLines("not,a\nhistory", file.path(root, "VERSION-history.csv"))
+  unlink(list.files(workspace, full.names = TRUE))
+  expect_error(
+    .pub_read("local", root, workspace),
+    "VERSION-history.csv is unreadable"
+  )
+  expect_identical(
+    readLines(file.path(root, "VERSION-history.csv")),
+    c("not,a", "history")
+  )
+})
+
+test_that("a history file changed by another writer is not replaced", {
+  root <- withr::local_tempdir()
+  workspace <- withr::local_tempdir()
+  dirs <- .test_pub_dirs(list(build_version = "1.0.0", run_id = "r1"))
+  utils::write.csv(
+    dirs,
+    file.path(root, "VERSION-history.csv"),
+    row.names = FALSE
+  )
   utils::write.csv(
     .test_pub_builds(list(build_version = "1.0.0", run_id = "r1")),
     file.path(root, "BUILD-history.csv"),
     row.names = FALSE
   )
-  expect_message(
-    history <- .pub_read("local", root, workspace),
-    "Only BUILD-history.csv exists"
+  history <- .pub_read("local", root, workspace)
+  writeLines("changed", file.path(root, "VERSION-history.csv"))
+  expect_error(
+    .pub_upload(
+      "local",
+      root,
+      workspace,
+      "VERSION-history.csv",
+      dirs,
+      history$seen
+    ),
+    class = "projr_publication_conflict"
   )
-  expect_identical(nrow(history$builds), 1L)
-  expect_identical(nrow(history$dirs), 0L)
+  expect_identical(readLines(file.path(root, "VERSION-history.csv")), "changed")
 
-  writeLines("not,a\nhistory", file.path(root, "VERSION-history.csv"))
-  unlink(list.files(workspace, full.names = TRUE))
-  expect_message(
-    history <- .pub_read("local", root, workspace),
-    "unreadable"
+  # Unchanged, it is replaced without leaving temporary files behind.
+  utils::write.csv(
+    dirs,
+    file.path(root, "VERSION-history.csv"),
+    row.names = FALSE
   )
-  expect_identical(nrow(history$dirs), 0L)
+  history <- .pub_read("local", root, withr::local_tempdir())
+  .pub_upload(
+    "local",
+    root,
+    workspace,
+    "VERSION-history.csv",
+    dirs,
+    history$seen
+  )
+  expect_setequal(
+    list.files(root, all.files = TRUE, no.. = TRUE),
+    c("VERSION-history.csv", "BUILD-history.csv")
+  )
+})
+
+test_that("a local destination is claimed for the whole publication", {
+  root <- withr::local_tempdir()
+  release <- .pub_claim("local", root)
+  expect_error(.pub_claim("local", root), class = "projr_build_locked")
+  release()
+  expect_false(file.exists(file.path(root, ".projr", "build.lock")))
+  expect_false(dir.exists(file.path(root, ".projr")))
 })
 
 test_that("legacy VERSION lines are kept and credentials removed", {

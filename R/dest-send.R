@@ -368,20 +368,70 @@
   )
   .cli_info("Updating {type} destination '{target$id}'")
   .with_github_repo(target[["repo"]], branch = target[["branch"]], {
-    records <- list()
-    for (index in seq_along(content_vec)) {
-      records[[index]] <- .dest_send_label(
-        content_vec[[index]],
-        title,
-        type,
-        .build_get_output_run(bump_component),
-        archive_type,
-        always_archive,
-        index == length(content_vec)
-      )
-    }
-    # Every selected label reached the destination: record the publication.
-    .pub_write(type, target, records)
+    # The destination root that every label's records share.
+    remote_pre <- .remote_final_get(
+      type,
+      target[["id"]],
+      content_vec[[1L]],
+      target[["structure"]],
+      target[["path"]],
+      target[["path-append-label"]],
+      NULL,
+      TRUE,
+      FALSE
+    )
+    # Hold one claim for the whole publication, and check the history before
+    # anything is sent.
+    release <- .pub_claim(type, remote_pre)
+    prepared <- NULL
+    sent <- character()
+    tryCatch(
+      {
+        prepared <- .pub_prepare(type, remote_pre)
+        records <- list()
+        for (index in seq_along(content_vec)) {
+          records[[index]] <- .dest_send_label(
+            content_vec[[index]],
+            title,
+            type,
+            .build_get_output_run(bump_component),
+            archive_type,
+            always_archive,
+            index == length(content_vec)
+          )
+          sent <- c(sent, content_vec[[index]])
+        }
+        # Every selected label reached the destination: record the publication.
+        .pub_write(type, target, records, prepared)
+      },
+      error = function(e) {
+        if (inherits(e, "projr_publication_history") || !length(sent)) {
+          stop(e)
+        }
+        stop(errorCondition(
+          paste0(
+            "Publishing to ",
+            type,
+            " destination '",
+            target[["id"]],
+            "' failed after sending ",
+            paste(sent, collapse = ", "),
+            ". The destination may be partly updated; its previous ",
+            "publication record is unchanged. ",
+            conditionMessage(e)
+          ),
+          class = c("projr_publication_failed", "projr_error"),
+          parent = e,
+          call = NULL
+        ))
+      },
+      finally = {
+        if (!is.null(prepared)) {
+          unlink(prepared$workspace, recursive = TRUE)
+        }
+        release()
+      }
+    )
   })
 
   invisible(TRUE)

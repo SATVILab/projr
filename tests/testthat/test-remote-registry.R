@@ -187,7 +187,10 @@ test_that("GitHub preparation and asset transfer use the registered destination 
       },
       .dest_send_label = function(label, title, ...) {
         sent <<- c(sent, paste(.gh_repo_get(), title, label, sep = "/"))
-      }
+      },
+      # No release exists to claim or hold a history in this test.
+      .pub_claim = function(...) function() invisible(NULL),
+      .pub_prepare = function(...) NULL
     )
     .dest_prepare_github_releases("patch", "raw-data", FALSE, TRUE, FALSE)
     expect_setequal(
