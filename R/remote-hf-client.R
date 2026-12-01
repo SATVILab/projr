@@ -173,7 +173,9 @@
   status <- if (is.numeric(status)) as.integer(status) else NA_integer_
   class <- c(
     if (identical(status, 412L)) "projr_hf_conflict",
-    if (identical(status, 404L) || grepl("NotFound", type)) "projr_hf_not_found",
+    if (identical(status, 404L) || grepl("NotFound", type)) {
+      "projr_hf_not_found"
+    },
     if (status %in% c(401L, 403L)) "projr_hf_auth",
     "projr_hf_error",
     "projr_error"
@@ -199,7 +201,11 @@
 # hf_xet, so a build stops before it runs rather than when it publishes.
 .hf_helper_check <- function() {
   runner <- tryCatch(.hf_helper_command(), error = function(e) e)
-  key <- if (inherits(runner, "error")) "" else paste(unlist(runner), collapse = " ")
+  key <- if (inherits(runner, "error")) {
+    ""
+  } else {
+    paste(unlist(runner), collapse = " ")
+  }
   if (nzchar(key) && key %in% .hf_state$checked) {
     return(invisible(TRUE))
   }

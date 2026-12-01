@@ -892,8 +892,13 @@ projr_yml_check <- function(profile = NULL) {
 # environment variable that holds one.
 .yml_check_remote_hf <- function(settings, key) {
   .assert_string(settings[["repo"]], TRUE, nm = paste0(key, ".repo"))
-  if (!grepl("^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$", settings[["repo"]])) {
-    stop(key, ".repo must be a Hugging Face repository, namespace/name.", call. = FALSE)
+  pattern <- "^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$"
+  if (!grepl(pattern, settings[["repo"]])) {
+    stop(
+      key,
+      ".repo must be a Hugging Face repository, namespace/name.",
+      call. = FALSE
+    )
   }
   for (field in c("repo-type", "revision", "prefix", "token-env")) {
     .assert_string(settings[[field]], nm = paste0(key, ".", field))

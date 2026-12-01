@@ -267,7 +267,9 @@
     return(invisible(FALSE))
   }
   .assert_string(remote, TRUE)
-  .cli_debug("Hugging Face remote: Removing {length(fn)} file(s) from '{remote}'")
+  .cli_debug(
+    "Hugging Face remote: Removing {length(fn)} file(s) from '{remote}'"
+  )
   invisible(.hf_delete(.hf_key_vec(file.path(remote, fn))))
 }
 
