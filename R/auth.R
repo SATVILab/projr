@@ -39,8 +39,8 @@
     }
   }
 
-  # 3. Fallback: gitcreds, if available
-  if (requireNamespace("gitcreds", quietly = TRUE) && use_gitcreds_if_needed) {
+  # 3. Fallback: the git credential store, via gitcreds
+  if (use_gitcreds_if_needed) {
     token <- .auth_get_github_pat_find_gitcreds(api_url)
     if (nzchar(token)) {
       return(token)
