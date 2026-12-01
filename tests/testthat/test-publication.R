@@ -556,3 +556,50 @@ test_that("damaged history at a destination stops the build before it runs", {
   expect_identical(readLines(".projr/BUILDLOG.md"), buildlog)
   expect_false(file.exists(".projr/build.lock"))
 })
+
+test_that("two remotes sharing a destination publish in one build", {
+  skip_if(.is_test_select())
+  project <- normalizePath(withr::local_tempdir(), winslash = "/")
+  archive <- normalizePath(withr::local_tempdir(), winslash = "/")
+  withr::local_dir(project)
+  yaml::write_yaml(
+    list(
+      directories = list(
+        "raw-data" = list(path = "_raw_data"),
+        output = list(path = "_output")
+      ),
+      remotes = list(
+        local = list(
+          first = list(path = archive),
+          second = list(path = archive)
+        )
+      ),
+      build = list(
+        git = FALSE,
+        scripts = list("analysis.R"),
+        dest = list(
+          first = list(content = list("raw-data")),
+          second = list(content = list("output"))
+        )
+      )
+    ),
+    "_projr.yml"
+  )
+  writeLines("0.0.1", "VERSION")
+  writeLines(
+    'writeLines("b", projr::projr_path_get("output", "b.txt"))',
+    "analysis.R"
+  )
+  fs::dir_create("_raw_data")
+  writeLines("a", file.path("_raw_data", "a.txt"))
+  .build_project_approve(project)
+
+  projr_build_patch(msg = "Shared", project = project)
+  builds <- utils::read.csv(file.path(archive, "BUILD-history.csv"))
+  dirs <- utils::read.csv(file.path(archive, "VERSION-history.csv"))
+  expect_identical(nrow(builds), 1L)
+  expect_setequal(
+    dirs$directory[dirs$availability == "available"],
+    c("raw-data", "output")
+  )
+})
