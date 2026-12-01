@@ -108,7 +108,7 @@
   names(available) <- names(archives)
   result <- list()
   for (ref in unique(selection)) {
-    parts <- regmatches(ref, regexec("^(local|github|s3):(.+)$", ref))[[1L]]
+    parts <- regmatches(ref, regexec("^(local|github|s3|hf):(.+)$", ref))[[1L]]
     title <- if (length(parts)) parts[[3L]] else ref
     types <- names(Filter(function(titles) title %in% titles, available))
     if (length(parts)) {
@@ -154,6 +154,18 @@
     empty <- .with_s3_target(target, {
       !.s3_exists(.s3_key(source$root, "VERSION")) &&
         !length(.s3_list(source$root))
+    })
+    if (empty) {
+      return(NULL)
+    }
+  } else if (type == "hf") {
+    source$root <- target$id
+    source$target <- target
+    empty <- .with_hf_target(target, {
+      # A repository in mid-publication has no reliable version yet.
+      .hf_check_not_publishing(source$root)
+      !.hf_exists(.hf_key(source$root, "VERSION")) &&
+        !length(.hf_list(source$root))
     })
     if (empty) {
       return(NULL)

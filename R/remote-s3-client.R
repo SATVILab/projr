@@ -28,7 +28,7 @@
 }
 
 # Run `code` in the context a remote of `type` needs: the GitHub repository or
-# the S3 bucket.
+# the S3 bucket or the Hugging Face repository.
 .with_remote_target <- function(type, target, code) {
   switch(
     type,
@@ -38,6 +38,7 @@
       code
     ),
     "s3" = .with_s3_target(target, code),
+    "hf" = .with_hf_target(target, code),
     force(code)
   )
 }

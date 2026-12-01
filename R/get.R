@@ -10,11 +10,12 @@
 #'   lists the expected paths and hashes. Several builds can share a file list.
 #'   To query build history in a checkout, use [projr_manifest_changes()] or
 #'   [projr_manifest_file_history()].
-#' @param type A source type, `"local"`, `"github"` or `"s3"`. For `"s3"`,
-#'   pass `remote` (a title under `remotes.s3` in the current project) and
-#'   optionally `label`, `version`, `out` and `overwrite`.
+#' @param type A source type, `"local"`, `"github"`, `"s3"` or `"hf"`. For
+#'   `"s3"` and `"hf"`, pass `remote` (a title under `remotes.s3` or
+#'   `remotes.hf` in the current project) and optionally `label`, `version`,
+#'   `out` and `overwrite`.
 #' @param ... Arguments for `projr_get_local()` or `projr_get_github()`, or for
-#'   an S3 remote as described for `type`.
+#'   an S3 or Hugging Face remote as described for `type`.
 #' @param path Path to the local analysis that produced the files.
 #' @param repo A producing GitHub project in `owner/repo` or
 #'   `owner/repo@branch` form. Without a branch, use its default branch.
@@ -43,7 +44,8 @@ projr_get <- function(type, ...) {
     type,
     local = projr_get_local(...),
     github = projr_get_github(...),
-    s3 = .projr_get_s3(...)
+    s3 = .projr_get_s3(...),
+    hf = .projr_get_hf(...)
   )
 }
 
@@ -84,6 +86,18 @@ projr_get_github <- function(
 ) {
   .assert_string(remote, TRUE)
   .get_content("s3", NULL, remote, NULL, label, version, out, overwrite)
+}
+
+# Hugging Face reads a remote registered under `remotes.hf` by name.
+.projr_get_hf <- function(
+  remote,
+  label = NULL,
+  version = NULL,
+  out = ".",
+  overwrite = FALSE
+) {
+  .assert_string(remote, TRUE)
+  .get_content("hf", NULL, remote, NULL, label, version, out, overwrite)
 }
 
 .get_content <- function(
@@ -273,6 +287,19 @@ projr_get_github <- function(
         .s3_manifest_stage(source$root, metadata)
       )
       source$csv <- file.path(metadata, "manifest.csv")
+    } else if (type == "hf") {
+      # As for S3, at the head of the configured revision. A repository in
+      # mid-publication may be partly updated, so it is not read.
+      source$target <- utils::modifyList(def, list(prefix = target))
+      source$root <- if (nzchar(.hf_key(target))) .hf_key(target) else "."
+      metadata <- tempfile(tmpdir = workspace)
+      fs::dir_create(metadata)
+      source$store <- .with_hf_target(source$target, {
+        .hf_helper_check()
+        .hf_check_not_publishing(source$root)
+        .hf_manifest_stage(source$root, metadata)
+      })
+      source$csv <- file.path(metadata, "manifest.csv")
     } else {
       source$repo <- def$repo %||% producer$repo %||% .gh_repo_get()
       .assert_string(source$repo, TRUE)
@@ -412,6 +439,11 @@ projr_get_github <- function(
     text <- .with_s3_target(
       source$target,
       .remote_get_version_file("s3", source$root)
+    )
+  } else if (source$type == "hf") {
+    text <- .with_hf_target(
+      source$target,
+      .remote_get_version_file("hf", source$root)
     )
   } else {
     text <- .remote_get_version_file_read(file.path(source$root, "VERSION"))

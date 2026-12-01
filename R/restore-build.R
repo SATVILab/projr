@@ -456,7 +456,7 @@ projr_restore <- function(
   }
   # Release tags cannot contain ":", so a typed name is always a remote.
   if (
-    !grepl("^(local|github|s3):", destination) &&
+    !grepl("^(local|github|s3|hf):", destination) &&
       !destination %in% unlist(lapply(registry, names))
   ) {
     return(list(type = "github", title = destination, registered = FALSE))

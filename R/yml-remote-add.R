@@ -4,13 +4,14 @@
 # `projr_yml_remote_add_*()` register a remote under `remotes.<type>.<title>`.
 # `projr_yml_dest_add()` and `projr_yml_source_add()` select a registered
 # remote under `build.dest` or `build.source`. The older
-# `projr_yml_dest_add_local()`/`_github()`/`_s3()` do both in one call.
+# `projr_yml_dest_add_local()`/`_github()`/`_s3()`/`_hf()` do both in one call.
 
 #' @title Register a remote
 #'
 #' @description
-#' Register a local directory, GitHub release or S3-compatible bucket under
-#' `remotes.<type>.<title>` in `_projr.yml`, without selecting it for builds.
+#' Register a local directory, GitHub release, S3-compatible bucket or
+#' Hugging Face Hub repository under `remotes.<type>.<title>` in
+#' `_projr.yml`, without selecting it for builds.
 #' A registered remote can be read from (`projr_get()`, `projr_restore()`,
 #' `projr_source()`), and selected for publishing with `projr_yml_dest_add()`
 #' or as a source of raw inputs with `projr_yml_source_add()`.
@@ -21,13 +22,22 @@
 #' @param title character. Name of the remote under `remotes.<type>`.
 #' @param path character. Local directory, absolute or relative to the
 #'   project root.
-#' @param repo character or NULL. GitHub repository (`owner/repo`); defaults to
-#'   the project's own repository.
+#' @param repo character or NULL. For GitHub, the repository (`owner/repo`);
+#'   defaults to the project's own repository. For Hugging Face (required),
+#'   the Hub repository (`namespace/name`), which must already exist.
 #' @param tag character or NULL. GitHub release tag; defaults to `title`.
 #' @param branch character or NULL. Branch a new release tag targets.
 #' @param bucket character. S3 bucket, which must already exist.
-#' @param prefix character or NULL. Key prefix in the bucket; the bucket root
-#'   by default.
+#' @param prefix character or NULL. Key prefix in the bucket, or path prefix
+#'   in the Hugging Face repository; the root by default.
+#' @param repo_type "dataset" or "model". Hugging Face repository type.
+#'   Default (NULL) is "dataset".
+#' @param revision character or NULL. Hugging Face branch to publish to and
+#'   read from. Default (NULL) is "main".
+#' @param token_env character or NULL. Name of the environment variable that
+#'   holds the Hugging Face token for this remote. By default
+#'   `huggingface_hub` uses `HF_TOKEN` or the cached login. Tokens are never
+#'   written to `_projr.yml`.
 #' @param endpoint character or NULL. Service URL of an S3-compatible
 #'   provider, such as `https://<namespace>.s3.hf.co` for Hugging Face. Omit
 #'   for AWS.
@@ -60,6 +70,7 @@
 #'   endpoint = "https://my-namespace.s3.hf.co"
 #' )
 #' projr_yml_dest_add("archive", content = c("raw-data", "output"))
+#' projr_yml_remote_add_hf("hub", repo = "my-namespace/my-analysis-data")
 #' }
 #' @export
 #' @rdname projr_yml_remote_add
@@ -159,6 +170,48 @@ projr_yml_remote_add_s3 <- function(
       region = region,
       "aws-profile" = aws_profile,
       "path-style" = path_style
+    ),
+    structure,
+    path_append_label,
+    content,
+    send_cue,
+    send_strategy,
+    send_inspect,
+    overwrite,
+    dest,
+    profile
+  )
+}
+
+#' @export
+#' @rdname projr_yml_remote_add
+projr_yml_remote_add_hf <- function(
+  title,
+  repo,
+  repo_type = NULL,
+  revision = NULL,
+  prefix = NULL,
+  token_env = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  content = NULL,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  overwrite = FALSE,
+  dest = NULL,
+  profile = "default"
+) {
+  .assert_string(repo, TRUE)
+  .yml_remote_add_common(
+    "hf",
+    title,
+    list(
+      repo = repo,
+      "repo-type" = repo_type,
+      revision = revision,
+      prefix = prefix,
+      "token-env" = token_env
     ),
     structure,
     path_append_label,

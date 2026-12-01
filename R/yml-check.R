@@ -327,6 +327,7 @@ projr_yml_check <- function(profile = NULL) {
       "package",
       "local",
       "s3",
+      "hf",
       "cite",
       "restrictions",
       "renv",
@@ -424,12 +425,16 @@ projr_yml_check <- function(profile = NULL) {
             "region",
             "aws-profile",
             "path-style"
-          )
+          ),
+          "hf" = c("repo", "repo-type", "revision", "prefix", "token-env")
         )
       )
       .yml_check_remote_mapping(settings, key, fields)
       if (type == "s3") {
         .yml_check_remote_s3(settings, key)
+      }
+      if (type == "hf") {
+        .yml_check_remote_hf(settings, key)
       }
       # Declares what the remote already holds; build.dest chooses what is sent.
       if ("content" %in% names(settings)) {
@@ -879,5 +884,24 @@ projr_yml_check <- function(profile = NULL) {
   if (!is.null(endpoint) && !grepl("^https?://", endpoint)) {
     stop(key, ".endpoint must be an http(s) URL.", call. = FALSE)
   }
+  invisible(TRUE)
+}
+
+# A Hugging Face remote needs a `namespace/name` repository; the other fields
+# are strings. Tokens never belong in the configuration: `token-env` names the
+# environment variable that holds one.
+.yml_check_remote_hf <- function(settings, key) {
+  .assert_string(settings[["repo"]], TRUE, nm = paste0(key, ".repo"))
+  if (!grepl("^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$", settings[["repo"]])) {
+    stop(key, ".repo must be a Hugging Face repository, namespace/name.", call. = FALSE)
+  }
+  for (field in c("repo-type", "revision", "prefix", "token-env")) {
+    .assert_string(settings[[field]], nm = paste0(key, ".", field))
+  }
+  .assert_in_single(
+    settings[["repo-type"]],
+    c("dataset", "model"),
+    nm = paste0(key, ".repo-type")
+  )
   invisible(TRUE)
 }

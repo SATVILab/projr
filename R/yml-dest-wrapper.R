@@ -225,3 +225,65 @@ projr_yml_dest_add_s3 <- function(
     profile = profile
   )
 }
+
+# =========================================
+# hf
+# =========================================
+
+#' @title Add a Hugging Face Hub repository as a destination
+#'
+#' @description
+#' Register a Hugging Face dataset or model repository as an archive and
+#' select it for production builds. The address is written under
+#' `remotes.hf.<title>`, and the selection, with its `content`, under
+#' `build.dest`. To register without selecting, use
+#' `projr_yml_remote_add_hf()`. Publishing needs Python with
+#' `huggingface_hub` and `hf_xet` (`pip install "huggingface_hub[hf_xet]"`).
+#'
+#' @inheritParams projr_yml_remote_add_hf
+#' @param content character vector. Labels of directories to publish.
+#' @param overwrite logical. Whether to replace an existing remote of the same
+#'   title. Default is TRUE.
+#' @param send_cue,send_strategy,send_inspect Send settings for this
+#'   destination; see `projr_yml_dest_add()`.
+#' @return Invisibly returns `TRUE`.
+#' @export
+projr_yml_dest_add_hf <- function(
+  title,
+  content,
+  repo,
+  repo_type = NULL,
+  revision = NULL,
+  prefix = NULL,
+  token_env = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  overwrite = TRUE,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  profile = "default"
+) {
+  .assert_chr(content, TRUE)
+  projr_yml_remote_add_hf(
+    title,
+    repo = repo,
+    repo_type = repo_type,
+    revision = revision,
+    prefix = prefix,
+    token_env = token_env,
+    structure = structure,
+    path_append_label = path_append_label,
+    overwrite = overwrite,
+    dest = FALSE,
+    profile = profile
+  )
+  projr_yml_dest_add(
+    paste0("hf:", title),
+    content = content,
+    send_cue = send_cue,
+    send_strategy = send_strategy,
+    send_inspect = send_inspect,
+    profile = profile
+  )
+}

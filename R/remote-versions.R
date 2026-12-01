@@ -28,6 +28,9 @@
   if (type == "s3") {
     return(.remote_write_manifest_s3(remote, manifest))
   }
+  if (type == "hf") {
+    return(.remote_write_manifest_hf(remote, manifest))
+  }
   .assert_in(type, "github", TRUE)
   stage <- .dir_create_tmp_random()
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
@@ -300,6 +303,11 @@
     on.exit(unlink(stage, recursive = TRUE), add = TRUE)
     store <- .s3_manifest_stage(remote_pre, stage)
     legacy <- file.path(stage, "manifest.csv")
+  } else if (type == "hf") {
+    stage <- .dir_create_tmp_random()
+    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    store <- .hf_manifest_stage(remote_pre, stage)
+    legacy <- file.path(stage, "manifest.csv")
   } else {
     .assert_in(type, "github", TRUE)
     stage <- .dir_create_tmp_random()
@@ -541,9 +549,9 @@
     return(character())
   }
   directory <- remote_pre
-  hierarchical <- type %in% c("local", "s3")
+  hierarchical <- type %in% c("local", "s3", "hf")
   if (hierarchical && !isTRUE(attr(remote_pre, "label_at_root"))) {
-    directory <- if (type == "s3") {
+    directory <- if (type %in% c("s3", "hf")) {
       .s3_key(remote_pre, label)
     } else {
       file.path(remote_pre, label)
@@ -553,6 +561,7 @@
     type,
     "local" = dir.exists(directory),
     "s3" = .s3_dir_exists(directory),
+    "hf" = .hf_dir_exists(directory),
     TRUE
   )
   if (!exists) {
@@ -733,7 +742,8 @@
   switch(
     type,
     "local" = ,
-    "s3" = .remote_get_recent_local(remote_final),
+    "s3" = ,
+    "hf" = .remote_get_recent_local(remote_final),
     "github" = .remote_get_recent_github(remote_final)
   )
 }
@@ -775,7 +785,8 @@
   switch(
     type,
     "local" = ,
-    "s3" = .remote_detect_structure_local(remote),
+    "s3" = ,
+    "hf" = .remote_detect_structure_local(remote),
     "osf" = .remote_detect_structure_osf(remote),
     "github" = .remote_detect_structure_github(remote)
   )
@@ -834,7 +845,8 @@
     type,
     "github" = .version_get_remote_github(remote),
     "local" = ,
-    "s3" = .version_get_remote_local(remote),
+    "s3" = ,
+    "hf" = .version_get_remote_local(remote),
     stop("type not recognized")
   )
 }

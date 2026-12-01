@@ -297,6 +297,16 @@
     yml_title[["prefix"]] <- .s3_key(
       destination %||% .template_expand(yml_title[["prefix"]] %||% "")
     )
+  } else if (type == "hf") {
+    yml_title[["title"]] <- if (is.null(destination)) {
+      .template_expand(name)
+    } else {
+      name
+    }
+    # The path prefix in the repository plays the part of a local path.
+    yml_title[["prefix"]] <- .hf_key(
+      destination %||% .template_expand(yml_title[["prefix"]] %||% "")
+    )
   }
   yml_title |>
     .yml_dest_complete_title_structure(type) |>
@@ -339,7 +349,8 @@
       yml[["strategy"]],
       yml[["inspect"]]
     ),
-    "s3" = .yml_dest_complete_title_strategy_hierarchy(
+    "s3" = ,
+    "hf" = .yml_dest_complete_title_strategy_hierarchy(
       yml[["strategy"]],
       yml[["inspect"]]
     )
@@ -379,7 +390,8 @@
     type,
     "local" = .yml_dest_complete_title_id_local(yml),
     "github" = .yml_dest_complete_title_id_github(yml, title),
-    "s3" = .yml_dest_complete_title_id_s3(yml),
+    "s3" = ,
+    "hf" = .yml_dest_complete_title_id_s3(yml),
     yml
   )
 }
@@ -696,7 +708,7 @@
 
 # Resolve `title` or `<type>:<title>` to a remote declared under `remotes`.
 .yml_remote_ref_resolve <- function(ref, remotes, key) {
-  parts <- regmatches(ref, regexec("^(local|github|s3):(.+)$", ref))[[1L]]
+  parts <- regmatches(ref, regexec("^(local|github|s3|hf):(.+)$", ref))[[1L]]
   if (length(parts)) {
     title <- parts[[3L]]
     types <- parts[[2L]][title %in% names(remotes[[parts[[2L]]]])]

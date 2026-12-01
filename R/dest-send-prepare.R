@@ -195,5 +195,17 @@
       .s3_key(target[["id"]])
     ))
   }
+  if (type == "hf") {
+    return(paste0(
+      "hf:",
+      target[["repo-type"]] %||% "dataset",
+      "/",
+      target[["repo"]],
+      "@",
+      target[["revision"]] %||% "main",
+      "/",
+      .hf_key(target[["id"]])
+    ))
+  }
   paste0("local:", as.character(fs::path_abs(target[["id"]])))
 }

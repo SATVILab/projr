@@ -4,6 +4,7 @@
 \alias{projr_yml_remote_add_local}
 \alias{projr_yml_remote_add_github}
 \alias{projr_yml_remote_add_s3}
+\alias{projr_yml_remote_add_hf}
 \title{Register a remote}
 \usage{
 projr_yml_remote_add_local(
@@ -53,6 +54,24 @@ projr_yml_remote_add_s3(
   dest = NULL,
   profile = "default"
 )
+
+projr_yml_remote_add_hf(
+  title,
+  repo,
+  repo_type = NULL,
+  revision = NULL,
+  prefix = NULL,
+  token_env = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  content = NULL,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  overwrite = FALSE,
+  dest = NULL,
+  profile = "default"
+)
 }
 \arguments{
 \item{title}{character. Name of the remote under \verb{remotes.<type>}.}
@@ -81,8 +100,9 @@ with this title. Default is FALSE.}
 \item{profile}{character. projr profile to write to. "default" writes to
 \verb{_projr.yml}.}
 
-\item{repo}{character or NULL. GitHub repository (\code{owner/repo}); defaults to
-the project's own repository.}
+\item{repo}{character or NULL. For GitHub, the repository (\code{owner/repo});
+defaults to the project's own repository. For Hugging Face (required),
+the Hub repository (\code{namespace/name}), which must already exist.}
 
 \item{tag}{character or NULL. GitHub release tag; defaults to \code{title}.}
 
@@ -90,8 +110,8 @@ the project's own repository.}
 
 \item{bucket}{character. S3 bucket, which must already exist.}
 
-\item{prefix}{character or NULL. Key prefix in the bucket; the bucket root
-by default.}
+\item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
+in the Hugging Face repository; the root by default.}
 
 \item{endpoint}{character or NULL. Service URL of an S3-compatible
 provider, such as \verb{https://<namespace>.s3.hf.co} for Hugging Face. Omit
@@ -104,13 +124,25 @@ Credentials are never written to \verb{_projr.yml}.}
 
 \item{path_style}{logical or NULL. Path-style requests; on by default when
 \code{endpoint} is set.}
+
+\item{repo_type}{"dataset" or "model". Hugging Face repository type.
+Default (NULL) is "dataset".}
+
+\item{revision}{character or NULL. Hugging Face branch to publish to and
+read from. Default (NULL) is "main".}
+
+\item{token_env}{character or NULL. Name of the environment variable that
+holds the Hugging Face token for this remote. By default
+\code{huggingface_hub} uses \code{HF_TOKEN} or the cached login. Tokens are never
+written to \verb{_projr.yml}.}
 }
 \value{
 Invisibly returns \code{TRUE}.
 }
 \description{
-Register a local directory, GitHub release or S3-compatible bucket under
-\verb{remotes.<type>.<title>} in \verb{_projr.yml}, without selecting it for builds.
+Register a local directory, GitHub release, S3-compatible bucket or
+Hugging Face Hub repository under \verb{remotes.<type>.<title>} in
+\verb{_projr.yml}, without selecting it for builds.
 A registered remote can be read from (\code{projr_get()}, \code{projr_restore()},
 \code{projr_source()}), and selected for publishing with \code{projr_yml_dest_add()}
 or as a source of raw inputs with \code{projr_yml_source_add()}.
@@ -126,5 +158,6 @@ projr_yml_remote_add_s3(
   endpoint = "https://my-namespace.s3.hf.co"
 )
 projr_yml_dest_add("archive", content = c("raw-data", "output"))
+projr_yml_remote_add_hf("hub", repo = "my-namespace/my-analysis-data")
 }
 }
