@@ -2,7 +2,6 @@
   fn,
   max_attempts = 3,
   initial_delay = 0,
-  exponential_base = 2,
   max_delay = 60,
   backoff_factor = 2,
   max_total_time = Inf, # overall cap in seconds
@@ -45,7 +44,9 @@
         Sys.sleep(actual_delay)
       }
 
-      delay <- exponential_base * backoff_factor
+      # Wait initial_delay before the first retry, then backoff_factor times
+      # longer before each later one: 2s, 4s, 8s... up to max_delay.
+      delay <- min(delay * backoff_factor, max_delay)
     }
 
     last_result <- fn()
