@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.12.0
 
 * Setting up a project (`projr_init()`, `projr_init_github()`,
   `projr_init_license()` and the other `projr_init_*()` functions) no longer

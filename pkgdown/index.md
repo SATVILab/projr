@@ -27,7 +27,7 @@ remotes::install_github("SATVILab/projr@*release")
 library(projr)
 ```
 
-To install version 0.11.0 specifically, run `remotes::install_github("SATVILab/projr@v0.11.0")`.
+To install version 0.12.0 specifically, run `remotes::install_github("SATVILab/projr@v0.12.0")`.
 To install the current development code, use `SATVILab/projr@main`.
 [Downloadable source packages](https://github.com/SATVILab/projr/releases)
 
