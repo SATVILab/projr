@@ -28,6 +28,7 @@ projr_yml_check <- function(profile = NULL) {
     profile <- NULL
   }
   lapply(c("default", "local"), .profile_config_read)
+  .yml_check_top_level()
   .yml_settings_hashing(profile)
   .yml_dir_check(profile)
   .yml_build_check(profile)
@@ -789,5 +790,28 @@ projr_yml_check <- function(profile = NULL) {
     .yml_restrictions_rule_value(yml_restrictions[["rule"]])
   }
 
+  invisible(TRUE)
+}
+
+# A typo such as `buid:` would otherwise be dropped silently when reading.
+.yml_check_top_level <- function() {
+  allowed <- unlist(.yml_top_level_names())
+  for (file in unique(c("default", "local", .profile_get_var()))) {
+    unknown <- setdiff(names(.yml_get_profile_ind_raw(file)), allowed)
+    if (length(unknown)) {
+      stop(
+        "Unknown top-level key",
+        if (length(unknown) > 1L) "s",
+        " in ",
+        basename(.yml_get_path(file)),
+        ": ",
+        paste(unknown, collapse = ", "),
+        ". Allowed keys are ",
+        paste(setdiff(allowed, par_nm_vec[-1L]), collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+  }
   invisible(TRUE)
 }

@@ -92,6 +92,9 @@ and scripts.
 
 With an explicit selection, scripts run in the listed order. Each glob
 expands alphabetically. A file matched by overlapping globs runs once.
+Here and below, alphabetical order is byte order, so capital letters sort
+before lower case (`B.R` before `a.R`) and the order is the same on every
+machine.
 Listing an R script or standalone document twice runs it twice. Quarto and
 Bookdown projects can render each project document only once, so projr
 reports an error if you explicitly list one twice.

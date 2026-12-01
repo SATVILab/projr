@@ -543,3 +543,19 @@ test_that("YAML exclusion entries preserve order and profile overrides", {
     expect_identical(yaml::read_yaml("_projr.yml")$build$scripts, selection)
   })
 })
+
+test_that("script discovery and globs use the same order in every locale", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  yaml::write_yaml(list(directories = list()), "_projr.yml")
+  for (fn in c("b.R", "B.R", "a.R")) {
+    writeLines("x <- 1", fn)
+  }
+  # Byte order puts capitals first, whatever the collation locale says.
+  expect_identical(.scripts_get_inc_all(), c("B.R", "a.R", "b.R"))
+  expect_identical(
+    .scripts_expand_patterns("*.R"),
+    c("B.R", "a.R", "b.R")
+  )
+})
