@@ -1,5 +1,15 @@
 # projr (development version)
 
+* New `s3` remote type for S3-compatible object storage: AWS S3, Hugging Face
+  Storage Buckets, Cloudflare R2, Backblaze B2, MinIO and others (#1089).
+  Register one under `remotes.s3.<title>` with a `bucket` (and optionally a
+  `prefix`, `endpoint`, `region` and credentials `profile`) and select it
+  under `build.dest`. It uses the local destination's layout, archive and
+  latest structures, manifests, VERSION and publication records, with files
+  stored as individual objects. Credentials come from the standard AWS
+  mechanisms. Install the optional `paws.storage` package. Reading from S3
+  with `projr_get()`, `projr_source()` and `projr_restore()` follows.
+
 * A production build that fails before its post-build commit now restores
   what it manages: `VERSION`, `DESCRIPTION`, the final output and docs
   directories, and package `data/` and `R/sysdata.rda`. Before, only the

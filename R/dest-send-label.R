@@ -43,13 +43,32 @@
     archive_type,
     always_archive
   )
-  if (type == "local") {
+  if (type %in% c("local", "s3")) {
     if (yml_title[["path-append-label"]] && tolower(label) == "manifests") {
       stop(
-        "The local destination reserves 'manifests' for directory histories.",
+        "The ",
+        type,
+        " destination reserves 'manifests' for directory histories.",
         call. = FALSE
       )
     }
+  }
+  if (
+    type == "s3" &&
+      !yml_title[["path-append-label"]] &&
+      yml_title[["structure"]] == "latest"
+  ) {
+    root <- .remote_final_get_s3(
+      yml_title$id,
+      FALSE,
+      label,
+      "latest",
+      pre = TRUE,
+      empty = FALSE
+    )
+    .remote_s3_check_payload(path_dir_local, root)
+  }
+  if (type == "local") {
     if (
       !yml_title[["path-append-label"]] && yml_title[["structure"]] == "latest"
     ) {

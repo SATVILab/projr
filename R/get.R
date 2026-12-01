@@ -377,6 +377,11 @@ projr_get_github <- function(
     con <- unz(zip, "VERSION")
     on.exit(close(con))
     text <- readLines(con, warn = FALSE)
+  } else if (source$type == "s3") {
+    text <- .with_s3_target(
+      source$target,
+      .remote_get_version_file("s3", source$root)
+    )
   } else {
     text <- .remote_get_version_file_read(file.path(source$root, "VERSION"))
   }

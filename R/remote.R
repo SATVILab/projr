@@ -18,6 +18,7 @@
   switch(
     type,
     "local" = .remote_check_exists_local(path = id),
+    "s3" = .remote_check_exists_s3(path = id),
     "github" = .remote_check_exists_github(
       tag = .remote_misc_github_tag_get(id),
       ...
@@ -74,6 +75,15 @@
       version,
       empty
     ),
+    "s3" = .remote_final_check_exists_s3(
+      id,
+      label,
+      structure,
+      path,
+      path_append_label,
+      version,
+      empty
+    ),
     "github" = .remote_final_check_exists_github(
       remote_pre,
       structure,
@@ -102,6 +112,7 @@
   switch(
     type,
     "local" = .remote_final_check_exists_direct_local(remote),
+    "s3" = .remote_final_check_exists_direct_s3(remote),
     "github" = .remote_final_check_exists_direct_github(remote, ...)
   )
 }
@@ -133,6 +144,7 @@
   switch(
     type,
     "local" = .remote_create_local(path = id),
+    "s3" = .remote_create_s3(path = id),
     "github" = .remote_create_github(
       tag = .remote_misc_github_tag_get(id),
       ...
@@ -159,6 +171,7 @@
   switch(
     type,
     "local" = .remote_ls_final_local(remote_pre),
+    "s3" = .remote_ls_final_s3(remote_pre),
     "github" = .remote_ls_final_github(remote_pre, ...)
   )
 }
@@ -189,6 +202,7 @@
   switch(
     type,
     "local" = .remote_get_local(id = id),
+    "s3" = .remote_get_s3(id = id),
     "github" = .remote_get_github(.remote_misc_github_tag_get(id)),
     stop(paste0("type '", type, "' not recognized"))
   )
@@ -239,6 +253,15 @@
   switch(
     type,
     "local" = .remote_final_get_local(
+      path = id,
+      label = label,
+      structure = structure,
+      path_append_label = path_append_label,
+      version = version,
+      pre = pre,
+      empty = empty
+    ),
+    "s3" = .remote_final_get_s3(
       path = id,
       label = label,
       structure = structure,
@@ -305,6 +328,13 @@
   switch(
     type,
     "local" = .remote_final_empty_get_local(
+      path = id,
+      label = label,
+      structure = structure,
+      path_append_label = path_append_label,
+      version = version
+    ),
+    "s3" = .remote_final_empty_get_s3(
       path = id,
       label = label,
       structure = structure,
@@ -491,6 +521,15 @@
       pre = pre,
       empty = empty
     ),
+    "s3" = .remote_get_path_rel_hierarchy(
+      path = path,
+      path_append_label = path_append_label,
+      label = label,
+      structure = structure,
+      version = version,
+      pre = pre,
+      empty = empty
+    ),
     "github" = .remote_get_path_rel_github(
       path = path,
       path_append_label = path_append_label,
@@ -624,6 +663,7 @@
   switch(
     type,
     "local" = .remote_final_rm_if_empty_local(remote),
+    "s3" = .remote_final_rm_if_empty_s3(remote),
     "github" = .remote_final_rm_if_empty_github(remote, ...)
   )
 }
@@ -645,6 +685,7 @@
   switch(
     type,
     "local" = .remote_rm_local(remote),
+    "s3" = .remote_rm_s3(remote),
     "github" = .remote_rm_github(remote, ...)
   )
 }
@@ -658,6 +699,9 @@
   switch(
     type,
     "local" = .remote_final_rm_local(
+      remote = remote
+    ),
+    "s3" = .remote_final_rm_s3(
       remote = remote
     ),
     "github" = .remote_final_rm_github(
@@ -686,6 +730,7 @@
   switch(
     type,
     "local" = NULL,
+    "s3" = NULL,
     "github" = .remote_final_get_info_github(remote_final, ...)
   )
 }
@@ -711,6 +756,7 @@
   switch(
     type,
     "local" = .remote_final_empty_local(remote),
+    "s3" = .remote_final_empty_s3(remote),
     "github" = .remote_final_empty_github(
       remote,
       ...
@@ -778,6 +824,10 @@
       remote = remote,
       path_dir_save_local = path_dir_save_local
     ),
+    "s3" = .remote_file_get_all_s3(
+      remote = remote,
+      path_dir_save_local = path_dir_save_local
+    ),
     "github" = .remote_file_get_all_github(
       remote = remote,
       path_dir_save_local = path_dir_save_local,
@@ -809,6 +859,11 @@
       fn = fn,
       path_dir_save_local = path_dir_save_local
     ),
+    "s3" = .remote_file_get_s3(
+      remote = remote,
+      fn = fn,
+      path_dir_save_local = path_dir_save_local
+    ),
     "github" = .remote_file_get_github(
       remote = remote,
       fn = fn,
@@ -834,6 +889,7 @@
   result <- switch(
     type,
     "local" = .remote_file_ls_local(remote),
+    "s3" = .remote_file_ls_s3(remote),
     "github" = .remote_file_ls_github(remote)
   )
 
@@ -867,6 +923,7 @@
   switch(
     type,
     "local" = .remote_file_rm_local(fn = fn, remote = remote),
+    "s3" = .remote_file_rm_s3(fn = fn, remote = remote),
     "github" = .remote_file_rm_github(fn = fn, remote = remote)
   )
 }
@@ -889,6 +946,11 @@
   switch(
     type,
     "local" = .remote_file_add_local(
+      fn = fn,
+      path_dir_local = path_dir_local,
+      remote = remote
+    ),
+    "s3" = .remote_file_add_s3(
       fn = fn,
       path_dir_local = path_dir_local,
       remote = remote

@@ -149,6 +149,11 @@
   if (!length(path) || !nzchar(path)) {
     return("")
   }
+  if (type == "s3") {
+    root <- .s3_key(root)
+    path <- .s3_key(path)
+    return(if (nzchar(root)) sub(paste0("^", root, "/"), "", path) else path)
+  }
   rel <- as.character(fs::path_rel(path, root))
   if (startsWith(rel, "..")) path else rel
 }
@@ -318,6 +323,10 @@
         workspace
       )
     }
+  } else if (type == "s3") {
+    for (fn in present) {
+      .s3_get(.s3_key(remote_pre, fn), file.path(workspace, fn))
+    }
   } else {
     for (fn in present) {
       fs::file_copy(file.path(remote_pre, fn), file.path(workspace, fn))
@@ -377,6 +386,10 @@
     location <- .pub_github_location(remote_pre)
     return(paste0("GitHub release ", location$tag, " in ", location$repo))
   }
+  if (type == "s3") {
+    root <- .s3_key(remote_pre)
+    return(paste0("s3://", .s3_bucket(), if (nzchar(root)) paste0("/", root)))
+  }
   as.character(remote_pre)
 }
 
@@ -406,6 +419,11 @@
       lapply(assets, function(x) as.character(x$id)),
       vapply(assets, function(x) x$name, character(1L))
     ))
+  }
+  if (type == "s3") {
+    etags <- lapply(files, function(fn) .s3_etag(.s3_key(remote_pre, fn)))
+    names(etags) <- files
+    return(Filter(Negate(is.null), etags))
   }
   paths <- file.path(remote_pre, files)
   present <- files[file.exists(paths)]
@@ -590,6 +608,9 @@
       invisible(NULL)
     })
   }
+  if (type == "s3") {
+    return(.s3_claim(remote_pre))
+  }
   root <- as.character(remote_pre)
   fs::dir_create(root)
   .build_lock_acquire(root, what = paste0("local destination ", root))
@@ -677,7 +698,7 @@
         always_archive
       )
       content <- .dest_send_title_get_content(title, type, archive_type)
-      .with_github_repo(target[["repo"]], branch = target[["branch"]], {
+      .with_remote_target(type, target, {
         remote_pre <- .pub_remote_pre(type, target, content[[1L]])
         .pub_state$prepared[[paste0(type, ":", title)]] <- .pub_prepare(
           type,
@@ -783,6 +804,9 @@
       file.path(dir_new, fn),
       file.path(workspace, fn)
     )
+  } else if (type == "s3") {
+    # A single PUT replaces an object atomically.
+    .s3_put(file.path(dir_new, fn), .s3_key(remote_pre, fn))
   } else {
     .pub_write_atomic(file.path(dir_new, fn), file.path(remote_pre, fn))
   }
@@ -819,6 +843,13 @@
         "/",
         files
       ),
+      names(files)
+    ))
+  }
+  if (type == "s3") {
+    keys <- .s3_key_vec(paste0(remote_pre, "/", files))
+    return(stats::setNames(
+      paste0("s3://", .s3_bucket(), "/", keys),
       names(files)
     ))
   }
