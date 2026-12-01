@@ -508,9 +508,11 @@ test_that("PROJR_CLEAR_OUTPUT environment variable works correctly", {
     }
   )
 
-  # Test default value
+  # Test default value (read inside a project, which may set build.clear-output)
+  withr::local_dir(withr::local_tempdir())
+  yaml::write_yaml(list(directories = list()), "_projr.yml")
   Sys.unsetenv("PROJR_CLEAR_OUTPUT")
-  expect_identical(.build_get_clear_output(NULL), "pre")
+  expect_identical(.build_get_clear_output(NULL), "never")
 
   # Test "pre" value
   Sys.setenv(PROJR_CLEAR_OUTPUT = "pre")

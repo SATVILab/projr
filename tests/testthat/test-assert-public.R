@@ -78,11 +78,8 @@ test_that("version and development cleanup flags are checked before mutation", {
       expect_error(projr_version_set("1.2.3", only_if_exists = NA))
       expect_identical(readLines("DESCRIPTION"), before)
       expect_error(projr_build_dev(bump = 1))
-      expect_error(projr_build_dev(old_dev_remove = NULL))
-      local_mocked_bindings(.build = function(old_dev_remove, ...) {
-        old_dev_remove
-      })
-      expect_false(projr_build_dev(old_dev_remove = FALSE))
+      # Clearing old build folders is set with dev.clear-old-builds.
+      expect_error(projr_build_dev(old_dev_remove = TRUE), "unused argument")
     },
     quiet = TRUE,
     force = TRUE

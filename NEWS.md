@@ -1,5 +1,26 @@
 # projr (development version)
 
+* Breaking: production builds no longer clear final output directories
+  before building by default. Set `build.clear-output: pre` (or `post`) in
+  `_projr.yml` to clear them. The `clear_output` argument and the
+  `PROJR_CLEAR_OUTPUT` environment variable still take precedence, and the
+  environment variable now also defaults to `never`.
+
+* Breaking: development builds keep earlier build folders (`.projr/v*/`,
+  `.projr/dev/`). Set `dev.clear-old-builds: true` to delete them after a
+  successful development build. The `old_dev_remove` argument of
+  `projr_build_dev()` is removed. Production builds still clear their build
+  folders.
+
+* A development build that starts on the version of the last completed
+  production build, for example in a fresh clone of the build commit, first
+  sets its development version (such as `0.0.2-1`), as the post-build step
+  would have.
+
+* `version-format` now lives under `settings`
+  (`settings.version-format`). The older `metadata.version-format` is still
+  read; setting the format moves it.
+
 * A build holds `.projr/build.lock` for its whole run, so a second build in
   the same project stops before changing anything. It uses the same protocol
   as projcli, so each tool also blocks the other. A build started from inside

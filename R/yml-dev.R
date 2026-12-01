@@ -12,3 +12,9 @@
 .yml_dev_get_hooks <- function(profile) {
   .yml_dev_get(profile)[["hooks"]] %||% NULL
 }
+
+# Whether development builds delete earlier build folders (`.projr/v*`,
+# `.projr/dev`) after a successful run.
+.yml_dev_get_clear_old_builds <- function(profile) {
+  isTRUE(.yml_dev_get(profile)[["clear-old-builds"]])
+}

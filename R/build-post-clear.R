@@ -72,8 +72,8 @@
 
 # clear old temporary output directories
 # ---------------------------------------
-.build_clear_old <- function(output_run, old_dev_remove) {
-  if (!.build_clear_old_check(old_dev_remove)) {
+.build_clear_old <- function(output_run, clear_old_builds) {
+  if (!.build_clear_old_check(clear_old_builds)) {
     return(invisible(FALSE))
   }
   switch(
@@ -83,8 +83,8 @@
   )
 }
 
-.build_clear_old_check <- function(old_dev_remove) {
-  invisible(old_dev_remove)
+.build_clear_old_check <- function(clear_old_builds) {
+  invisible(clear_old_builds)
 }
 
 .build_clear_old_dev <- function() {
