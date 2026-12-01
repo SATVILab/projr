@@ -88,3 +88,34 @@ test_that("a development build on a released version moves to its successor", {
   projr_build_dev(project = project)
   expect_identical(projr_version_get(), "0.0.2-1")
 })
+
+test_that("version-format lives under settings, and the old location still works", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("0.0.1", "VERSION")
+  yaml::write_yaml(
+    list(
+      directories = list(),
+      metadata = list("version-format" = "major.minor-dev")
+    ),
+    "_projr.yml"
+  )
+  expect_identical(.yml_metadata_get_version_format(NULL), "major.minor-dev")
+  expect_true(projr_yml_check())
+
+  # Setting it writes settings.version-format and drops the old key.
+  .yml_metadata_set_version_format("major.minor.patch-dev", NULL)
+  config <- yaml::read_yaml("_projr.yml")
+  expect_identical(config$settings[["version-format"]], "major.minor.patch-dev")
+  expect_null(config$metadata)
+  expect_true(projr_yml_check())
+
+  config$settings[["version-format"]] <- "not-a-format"
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_yml_check(), class = "projr_config_error")
+
+  config$settings[["version-format"]] <- "major.minor.patch-dev"
+  config$metadata <- list("version-format" = "major.minor-dev")
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_yml_check(), "disagree")
+})

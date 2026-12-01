@@ -52,7 +52,7 @@ projr_yml_check <- function(profile = NULL) {
     stop("settings must be a YAML mapping.", call. = FALSE)
   }
   if (length(settings)) {
-    .assert_in(names(settings), "hashing", nm = "settings")
+    .assert_in(names(settings), c("hashing", "version-format"), nm = "settings")
   }
   hashing <- settings[["hashing"]] %||% list()
   if (!is.list(hashing) || (length(hashing) && is.null(names(hashing)))) {
@@ -630,14 +630,28 @@ projr_yml_check <- function(profile = NULL) {
 # ----------------------
 
 .yml_metadata_check <- function(profile) {
+  version_format <- .yml_get(profile)[["settings"]][["version-format"]]
+  if (!is.null(version_format)) {
+    .yml_version_format_set_check(version_format)
+  }
   yml_metadata <- .yml_metadata_get(profile)
   if (is.null(yml_metadata) || length(yml_metadata) == 0) {
     return(invisible(TRUE))
   }
 
-  # Check version-format if present
+  # Check version-format if present (older location; see settings)
   if ("version-format" %in% names(yml_metadata)) {
     .yml_version_format_set_check(yml_metadata[["version-format"]])
+    current <- .yml_get(profile)[["settings"]][["version-format"]]
+    if (
+      !is.null(current) && !identical(current, yml_metadata[["version-format"]])
+    ) {
+      stop(
+        "settings.version-format and metadata.version-format disagree. ",
+        "Keep only settings.version-format.",
+        call. = FALSE
+      )
+    }
   }
 
   invisible(TRUE)

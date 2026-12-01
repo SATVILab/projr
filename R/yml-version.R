@@ -31,8 +31,10 @@
 # version-format
 # ---------------------------
 
+# `settings.version-format`, or the older `metadata.version-format`.
 .yml_metadata_get_version_format <- function(profile) {
-  version_format <- .yml_metadata_get_nm("version-format", profile)
+  version_format <- .yml_get(profile)[["settings"]][["version-format"]] %||%
+    .yml_metadata_get_nm("version-format", profile)
   # Return default if version_format is NULL or empty string
   if (is.null(version_format) || !.is_string(version_format)) {
     return("major.minor.patch-dev")
@@ -40,9 +42,17 @@
   version_format
 }
 
+# Written to `settings`; an older `metadata.version-format` is removed.
 .yml_metadata_set_version_format <- function(version_format, profile) {
   .yml_version_format_set_check(version_format)
-  .yml_metadata_set_nm(version_format, "version-format", profile)
+  yml_projr <- .yml_get(profile)
+  yml_projr[["settings"]][["version-format"]] <- version_format
+  metadata <- yml_projr[["metadata"]]
+  if ("version-format" %in% names(metadata)) {
+    metadata <- metadata[setdiff(names(metadata), "version-format")]
+    yml_projr["metadata"] <- if (length(metadata)) list(metadata)
+  }
+  .yml_set(yml_projr, profile)
 }
 
 .yml_version_format_set_check <- function(version_format) {
