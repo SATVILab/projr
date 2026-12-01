@@ -207,10 +207,11 @@ on exit.
   hooks in the detailed log, and their names, scripts and hooks in a
   **Pipeline** section of production `.projr/BUILDLOG.md`.
 - Run explicitly selected scripts in the listed order. Sort matches
-  alphabetically within each glob and keep repeated literal R scripts
-  and standalone documents in place. Overlapping glob matches run once.
-  Quarto and Bookdown projects reject explicit repeats of a project
-  document because they render each member only once.
+  alphabetically (byte order, the same in every locale) within each glob
+  and keep repeated literal R scripts and standalone documents in place.
+  Overlapping glob matches run once. Quarto and Bookdown projects reject
+  explicit repeats of a project document because they render each member
+  only once.
 - Build a Quarto or Bookdown project once at the position of its last
   selected project document. Store selected documents in Quarto’s
   `project.render` or `book.chapters`, or Bookdown’s `rmd_files`.

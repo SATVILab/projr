@@ -1,5 +1,35 @@
 # Changelog
 
+## projr (development version)
+
+- A build holds `.projr/build.lock` for its whole run, so a second build
+  in the same project stops before changing anything. It uses the same
+  protocol as projcli, so each tool also blocks the other. A build
+  started from inside a build, for example by `README.Rmd`, shares its
+  claim. After a crash, delete the file once you are sure no build is
+  running.
+
+- Publishing is safer. projr reads and checks each destination’s history
+  before the build runs, so damaged or inconsistent history stops the
+  build instead of being replaced. It holds one claim on each
+  destination for the whole publication, replaces a history file only if
+  it is unchanged since it was read, writes local history atomically,
+  and names the directories already sent if a publication fails partway.
+
+- [`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md)
+  rejects unknown top-level keys, such as a misspelt `buid:`, in
+  `_projr.yml`, `_projr-local.yml` and active profile files.
+
+- Script discovery and glob matches run in byte order, which is the same
+  in every locale. Capital letters now sort before lower case (`B.R`
+  before `a.R`).
+
+- Errors raised by projr have class `projr_error`, with subclasses for
+  families you may want to handle: `projr_invalid_input`,
+  `projr_config_error`, `projr_build_locked`,
+  `projr_publication_history`, `projr_publication_conflict`,
+  `projr_publication_failed` and `projr_source_conflict`.
+
 ## projr 0.10.0
 
 - [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)

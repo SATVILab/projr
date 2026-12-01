@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,7 +90,7 @@
 <code>pipeline: false</code>, <code>pipeline: []</code> or <code>pipeline = FALSE</code> selects no pipeline; a higher layer’s value replaces lower ones whole. Inline scripts and hooks and the <code>scripts</code> argument still run.</li>
 <li>An explicit empty inline list adds nothing and does not suppress the pipelines. Without a pipeline, keep existing selection, discovery and empty-list behaviour. A profile’s <code>pipelines.&lt;name&gt;.scripts</code> replaces the default list. Keep remotes, versioning, renv, Git and publication under <code>build</code>.</li>
 <li>Report the selected pipelines and their scripts in the console, their hooks in the detailed log, and their names, scripts and hooks in a <strong>Pipeline</strong> section of production <code>.projr/BUILDLOG.md</code>.</li>
-<li>Run explicitly selected scripts in the listed order. Sort matches alphabetically within each glob and keep repeated literal R scripts and standalone documents in place. Overlapping glob matches run once. Quarto and Bookdown projects reject explicit repeats of a project document because they render each member only once.</li>
+<li>Run explicitly selected scripts in the listed order. Sort matches alphabetically (byte order, the same in every locale) within each glob and keep repeated literal R scripts and standalone documents in place. Overlapping glob matches run once. Quarto and Bookdown projects reject explicit repeats of a project document because they render each member only once.</li>
 <li>Build a Quarto or Bookdown project once at the position of its last selected project document. Store selected documents in Quarto’s <code>project.render</code> or <code>book.chapters</code>, or Bookdown’s <code>rmd_files</code>. Standalone documents and R scripts retain their positions around that build.</li>
 <li>An explicit R-only selection runs those scripts without rendering the project. A document for the other engine renders as a standalone document. A directory with both project configurations is ambiguous and should report an error.</li>
 <li>With automatic selection, render the project first and run top-level R scripts alphabetically afterward. With no project, run top-level documents and R scripts alphabetically. Automatic R discovery skips configured hooks, underscore-prefixed files, and <code>renv_repos.R</code>.</li>

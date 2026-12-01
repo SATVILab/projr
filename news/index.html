@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,14 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
+<ul><li><p>A build holds <code>.projr/build.lock</code> for its whole run, so a second build in the same project stops before changing anything. It uses the same protocol as projcli, so each tool also blocks the other. A build started from inside a build, for example by <code>README.Rmd</code>, shares its claim. After a crash, delete the file once you are sure no build is running.</p></li>
+<li><p>Publishing is safer. projr reads and checks each destination’s history before the build runs, so damaged or inconsistent history stops the build instead of being replaced. It holds one claim on each destination for the whole publication, replaces a history file only if it is unchanged since it was read, writes local history atomically, and names the directories already sent if a publication fails partway.</p></li>
+<li><p><code><a href="../reference/projr_yml_check.html">projr_yml_check()</a></code> rejects unknown top-level keys, such as a misspelt <code>buid:</code>, in <code>_projr.yml</code>, <code>_projr-local.yml</code> and active profile files.</p></li>
+<li><p>Script discovery and glob matches run in byte order, which is the same in every locale. Capital letters now sort before lower case (<code>B.R</code> before <code>a.R</code>).</p></li>
+<li><p>Errors raised by projr have class <code>projr_error</code>, with subclasses for families you may want to handle: <code>projr_invalid_input</code>, <code>projr_config_error</code>, <code>projr_build_locked</code>, <code>projr_publication_history</code>, <code>projr_publication_conflict</code>, <code>projr_publication_failed</code> and <code>projr_source_conflict</code>.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.10.0" id="projr-0100">projr 0.10.0<a class="anchor" aria-label="anchor" href="#projr-0100"></a></h2>
 <ul><li><p><code><a href="../reference/projr_restore.html">projr_restore()</a></code> can restore a checkout’s inputs from a local archive as well as a GitHub release (<a href="https://github.com/SATVILab/projr/issues/1080" class="external-link">#1080</a>). Name it with <code>destination</code>, as a title or <code>"local:&lt;title&gt;"</code>. It is the default when <code>remotes.local.archive</code> is the only archive registered. <code>projr_source(version = "current")</code> now accepts a local remote too.</p></li>

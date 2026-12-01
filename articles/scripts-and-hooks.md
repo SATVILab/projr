@@ -83,15 +83,17 @@ skip rendering and scripts.
 
 With an explicit selection, scripts run in the listed order. Each glob
 expands alphabetically. A file matched by overlapping globs runs once.
-Listing an R script or standalone document twice runs it twice. Quarto
-and Bookdown projects can render each project document only once, so
-projr reports an error if you explicitly list one twice. When a Quarto
-or Bookdown project has selected project documents, projr renders those
-documents together at the position of the last one in the list. In the
-first example, `tables.R` appears between two project documents, so it
-runs before the project renders. The selected documents stay in the
-project’s YAML through post-build hooks, and projr restores that YAML
-before switching to the development version.
+Here and below, alphabetical order is byte order, so capital letters
+sort before lower case (`B.R` before `a.R`) and the order is the same on
+every machine. Listing an R script or standalone document twice runs it
+twice. Quarto and Bookdown projects can render each project document
+only once, so projr reports an error if you explicitly list one twice.
+When a Quarto or Bookdown project has selected project documents, projr
+renders those documents together at the position of the last one in the
+list. In the first example, `tables.R` appears between two project
+documents, so it runs before the project renders. The selected documents
+stay in the project’s YAML through post-build hooks, and projr restores
+that YAML before switching to the development version.
 
 ![The example runs prepare.R, then tables.R, then renders analysis.qmd
 and report.qmd together, then runs

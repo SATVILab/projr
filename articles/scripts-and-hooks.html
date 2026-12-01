@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -156,15 +156,18 @@ starts. Use <code>scripts = character()</code> in R or
 <code>scripts: []</code> in YAML to skip rendering and scripts.</p>
 <p>With an explicit selection, scripts run in the listed order. Each
 glob expands alphabetically. A file matched by overlapping globs runs
-once. Listing an R script or standalone document twice runs it twice.
-Quarto and Bookdown projects can render each project document only once,
-so projr reports an error if you explicitly list one twice. When a
-Quarto or Bookdown project has selected project documents, projr renders
-those documents together at the position of the last one in the list. In
-the first example, <code>tables.R</code> appears between two project
-documents, so it runs before the project renders. The selected documents
-stay in the project’s YAML through post-build hooks, and projr restores
-that YAML before switching to the development version.</p>
+once. Here and below, alphabetical order is byte order, so capital
+letters sort before lower case (<code>B.R</code> before
+<code>a.R</code>) and the order is the same on every machine. Listing an
+R script or standalone document twice runs it twice. Quarto and Bookdown
+projects can render each project document only once, so projr reports an
+error if you explicitly list one twice. When a Quarto or Bookdown
+project has selected project documents, projr renders those documents
+together at the position of the last one in the list. In the first
+example, <code>tables.R</code> appears between two project documents, so
+it runs before the project renders. The selected documents stay in the
+project’s YAML through post-build hooks, and projr restores that YAML
+before switching to the development version.</p>
 <div class="float">
 <img src="figures/project-script-order.svg" alt="The example runs prepare.R, then tables.R, then renders analysis.qmd and report.qmd together, then runs summarize.R."><div class="figcaption">The example runs prepare.R, then tables.R, then
 renders analysis.qmd and report.qmd together, then runs
