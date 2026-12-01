@@ -86,7 +86,7 @@
 #'   `list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))`.
 #'   Use `quarto_project` or `quarto_document` for [quarto::quarto_render()],
 #'   `rmd` for [rmarkdown::render()] and `bookdown` for [bookdown::render_book()].
-#'   Plain R scripts (`r`) take no render options. Omit any engine to use its
+#'   Plain R (`r`) and Python (`python`) scripts take no render options. Omit any engine to use its
 #'   defaults. The default `list()` works for any selection.
 #'   Quarto renders in the foreground so later scripts and hooks see its output.
 #' @param clear_output character.
@@ -221,19 +221,22 @@ projr_build_patch <- function(
 #'
 #' @param scripts character vector.
 #' Paths or glob patterns for scripts to build, relative to the project root
-#' or absolute. Prefix a pattern with `!` to exclude matches. Use an empty
+#' or absolute. Supported types are `.R` and `.py` scripts and `.Rmd` and
+#' `.qmd` documents. Python scripts run with `PROJR_PYTHON`, `python3` or
+#' `python`. Prefix a pattern with `!` to exclude matches. Use an empty
 #' character vector or `""` to skip running scripts. With a pipeline
 #' selected, these scripts take the place of `dev.scripts` and combine with
 #' the pipeline's; add `pipeline = FALSE` to run only them. The default, `NULL`,
 #' checks `dev.scripts` and then `build.scripts`. If neither is set, a
-#' Quarto or Bookdown project renders before automatically detected R scripts.
+#' Quarto or Bookdown project renders before automatically detected R and
+#' Python scripts.
 #' Without a project, scripts are detected in the project root and run
 #' alphabetically. When every entry is an exclusion, use these automatic rules
 #' and skip the matching files. In a YAML scripts list, use an entry such
 #' as `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`.
 #'
-#' Explicit selections run in order, with each glob expanded alphabetically. Listing an R script or
-#' standalone document twice runs it twice. A repeated project document is an error.
+#' Explicit selections run in order, with each glob expanded alphabetically. Listing an R or Python
+#' script or standalone document twice runs it twice. A repeated project document is an error.
 #' If a selection includes Quarto or Bookdown project documents, those
 #' documents render together at the position of the last selected project
 #' document. The project YAML is restored after rendering and post-build hooks.
@@ -474,7 +477,7 @@ projr_build_dev <- function(
           documents,
           version_run_on_list
         )
-        render_dirs <- if (any(names(engines) != "r")) {
+        render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
           unique(c(.path_get(), dirname(documents)))
         } else {
           character()
@@ -580,6 +583,7 @@ projr_build_dev <- function(
 
   projr_yml_check(NULL)
   .yml_hooks_check_exist(NULL)
+  .build_python_check(engines, .is_dev_build(bump_component))
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
   # Record the managed files before anything changes them (`.build_recovery_*`).

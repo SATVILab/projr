@@ -23,7 +23,8 @@
       "quarto_project" = .build_engine_quarto_project(args_engine),
       "quarto_document" = .build_engine_qmd(scripts, args_engine),
       "rmd" = .build_engine_rmd(scripts, args_engine, collect_paths),
-      "r" = tryCatch(.script_run(scripts), error = conditionMessage)
+      "r" = ,
+      "python" = tryCatch(.script_run(scripts), error = conditionMessage)
     )
   }
 

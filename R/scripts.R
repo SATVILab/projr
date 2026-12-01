@@ -61,7 +61,7 @@
   c(
     .scripts_get_inc_all_qmd(),
     .scripts_get_inc_all_rmd(),
-    .scripts_get_inc_all_r()
+    .scripts_get_inc_all_code()
   ) |>
     # Byte order, so every locale runs scripts in the same order.
     sort(method = "radix")
@@ -85,11 +85,12 @@
   )
 }
 
-.scripts_get_inc_all_r <- function() {
+# Top-level R and Python scripts, in byte order.
+.scripts_get_inc_all_code <- function() {
   root <- .path_get()
   scripts <- list.files(
     root,
-    pattern = "\\.r$",
+    pattern = "\\.(r|py)$",
     ignore.case = TRUE,
     full.names = TRUE
   )
@@ -108,7 +109,8 @@
   setdiff(
     scripts,
     as.character(fs::path_abs(as.character(hooks), start = root))
-  )
+  ) |>
+    sort(method = "radix")
 }
 
 .scripts_get_inc_specified <- function(scripts) {
@@ -124,7 +126,7 @@
     matched <- matched[!dir.exists(matched)]
     if (required) {
       matched <- matched[
-        tolower(tools::file_ext(matched)) %in% c("qmd", "rmd", "r")
+        tolower(tools::file_ext(matched)) %in% c("qmd", "rmd", "r", "py")
       ]
       if (length(matched) == 0L) {
         stop(

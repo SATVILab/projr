@@ -29,10 +29,91 @@
   if (!file.exists(path)) {
     stop(paste0("Script '", path, "' does not exist."))
   }
+  if (.script_is_python(path)) {
+    .cli_step("Running Python script {fs::path_rel(path)}")
+    return(.python_run(path))
+  }
   # Run script in an isolated child environment of the global environment
   # This prevents scripts from cluttering the global environment or affecting each other
   .cli_step("Running R script {fs::path_rel(path)}")
   .build_source(path)
+}
+
+.script_is_python <- function(path) {
+  tolower(tools::file_ext(path)) == "py"
+}
+
+# Use `PROJR_PYTHON`, else the first working `python3` or `python` on the PATH.
+.python_get <- function() {
+  configured <- Sys.getenv("PROJR_PYTHON")
+  candidates <- if (nzchar(configured)) configured else c("python3", "python")
+  python <- .python_find(candidates)
+  if (nzchar(python)) {
+    return(python)
+  }
+  if (nzchar(configured)) {
+    stop(
+      "PROJR_PYTHON ('",
+      configured,
+      "') is not a working Python executable, so Python scripts and hooks cannot run.",
+      call. = FALSE
+    )
+  }
+  stop(
+    "Python scripts and hooks need Python, but neither python3 nor python ",
+    "was found on the PATH. Install Python or set PROJR_PYTHON to its executable.",
+    call. = FALSE
+  )
+}
+
+# Return the first candidate that runs, or "". A Windows Store alias exists
+# on the PATH but fails to run.
+.python_find <- function(candidates) {
+  for (candidate in candidates) {
+    path <- unname(Sys.which(candidate))
+    if (!nzchar(path)) {
+      next
+    }
+    status <- suppressWarnings(system2(
+      path,
+      "--version",
+      stdout = FALSE,
+      stderr = FALSE
+    ))
+    if (identical(as.integer(status), 0L)) {
+      return(path)
+    }
+  }
+  ""
+}
+
+# Run a Python script from the project root, in this process's environment.
+# Output streams to the console as the script runs; stderr is also kept for
+# the error message.
+.python_run <- function(path) {
+  python <- .python_get()
+  script <- path
+  path <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  result <- processx::run(
+    python,
+    path,
+    wd = .path_get(),
+    echo = TRUE,
+    error_on_status = FALSE
+  )
+  if (!identical(as.integer(result$status), 0L)) {
+    stderr_lines <- sub("\n$", "", result$stderr)
+    stop(
+      "Python script '",
+      fs::path_rel(script, .path_get()),
+      "' failed with exit status ",
+      result$status,
+      if (nzchar(stderr_lines)) ":\n",
+      stderr_lines,
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
 }
 
 .build_source <- function(path) {

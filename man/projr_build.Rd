@@ -82,7 +82,7 @@ group options by engine, e.g.
 \code{list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))}.
 Use \code{quarto_project} or \code{quarto_document} for \code{\link[quarto:quarto_render]{quarto::quarto_render()}},
 \code{rmd} for \code{\link[rmarkdown:render]{rmarkdown::render()}} and \code{bookdown} for \code{\link[bookdown:render_book]{bookdown::render_book()}}.
-Plain R scripts (\code{r}) take no render options. Omit any engine to use its
+Plain R (\code{r}) and Python (\code{python}) scripts take no render options. Omit any engine to use its
 defaults. The default \code{list()} works for any selection.
 Quarto renders in the foreground so later scripts and hooks see its output.}
 

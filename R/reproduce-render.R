@@ -161,6 +161,7 @@
   projr_yml_check()
   .yml_hooks_check_exist(NULL)
   engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
+  .build_python_check(engines)
   sources <- .reproduce_sources(engines)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (

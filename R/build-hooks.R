@@ -1,51 +1,64 @@
 .build_hooks_run <- function(stage, is_dev_build = FALSE) {
+  for (path in .build_hooks_paths(stage, is_dev_build)) {
+    .hook_run(path, stage)
+  }
+  invisible(TRUE)
+}
+
+# The hooks a build runs in one stage, in order.
+.build_hooks_paths <- function(stage, is_dev_build = FALSE) {
   plan <- .pipeline_plan(if (is_dev_build) "dev" else "build")
   if (!is.null(plan)) {
-    for (path in plan[[stage]]) {
-      .hook_run(path, stage)
-    }
-    return(invisible(TRUE))
+    return(as.character(plan[[stage]]))
   }
   # For dev builds, use dev.hooks and ignore build.hooks
   # For production builds, use build.hooks and ignore dev.hooks
   if (is_dev_build) {
     hooks <- .yml_dev_get_hooks(NULL)
-    paths <- c(as.character(hooks[[stage]]), as.character(hooks[["both"]]))
-    for (path in paths) {
-      .hook_run(path, stage)
-    }
-    return(invisible(TRUE))
+    return(c(as.character(hooks[[stage]]), as.character(hooks[["both"]])))
   }
 
   # Production builds: use build.hooks
   # Try new hooks configuration first (build.hooks.pre, build.hooks.post, build.hooks.both)
   hooks_list <- .yml_hooks_get_stage(stage, NULL)
-  if (!is.null(hooks_list) && length(hooks_list) > 0) {
-    for (hook_path in hooks_list) {
-      if (is.character(hook_path)) {
-        .hook_run(hook_path, stage)
-      }
-    }
-    return(invisible(TRUE))
+  if (length(hooks_list) > 0) {
+    return(as.character(hooks_list))
   }
 
   # Fall back to old structure with stage attribute for backward compatibility
   yml_hooks <- .yml_hooks_get(NULL)
   if (!.is_len_0(yml_hooks)) {
-    for (x in yml_hooks) {
-      if (is.list(x) && !is.null(x[["stage"]])) {
-        .build_hooks_run_title(x, stage = stage)
-      }
-    }
-    return(invisible(TRUE))
+    yml_hooks <- Filter(
+      function(x) is.list(x) && !is.null(x[["stage"]]),
+      yml_hooks
+    )
+    return(.build_hooks_paths_title(yml_hooks, stage))
   }
 
   # Fall back to old script configuration for backward compatibility
   yml_script <- .yml_script_get(NULL)
   if (!.is_len_0(yml_script)) {
-    for (x in yml_script) {
-      .build_hooks_run_title(x, stage = stage)
-    }
+    return(.build_hooks_paths_title(yml_script, stage))
+  }
+  character()
+}
+
+.build_hooks_paths_title <- function(x, stage) {
+  paths <- lapply(x, function(hook) {
+    if (.is_opt(hook[["stage"]], stage)) as.character(hook[["path"]])
+  })
+  as.character(unlist(paths, use.names = FALSE))
+}
+
+# Find Python before any hook or script runs, if the build needs it.
+.build_python_check <- function(engines, is_dev_build = FALSE) {
+  paths <- c(
+    as.character(unlist(engines[names(engines) == "python"])),
+    .build_hooks_paths("pre", is_dev_build),
+    .build_hooks_paths("post", is_dev_build)
+  )
+  if (any(.script_is_python(paths))) {
+    .python_get()
   }
   invisible(TRUE)
 }
@@ -75,5 +88,8 @@
   # This prevents hooks from cluttering the global environment or affecting each other
   label <- if (is.null(stage)) "hook" else paste0(stage, "-build hook")
   .cli_step("Running {label} {path}")
+  if (.script_is_python(path)) {
+    return(.python_run(path))
+  }
   .build_source(path)
 }
