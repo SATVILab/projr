@@ -167,8 +167,7 @@ test_that(".retry_with_backoff applies exponential backoff", {
       TRUE
     },
     max_attempts = 4,
-    initial_delay = 0.05,
-    exponential_base = 2,
+    initial_delay = 0.2,
     backoff_factor = 2,
     operation_name = "test backoff",
     check_success = function(x) isTRUE(x)
@@ -178,14 +177,11 @@ test_that(".retry_with_backoff applies exponential backoff", {
   expect_equal(counter, 4)
   # Should have 3 delays (before attempts 2, 3, 4)
   expect_equal(length(delays), 3)
-  # Delays should generally increase (with tolerance for timing variations)
-  # First delay should be around initial_delay. The upper bound is loose
-  # because a busy CI runner can oversleep.
-  expect_true(delays[1] >= 0.04 && delays[1] <= 1)
-  # Each subsequent delay should be larger (exponential_base * backoff_factor)
-  # But we allow tolerance due to system timing
-  expect_true(delays[2] >= delays[1] * 0.8)
-  expect_true(delays[3] >= delays[2] * 0.8)
+  # Waits of 0.2s, 0.4s and 0.8s. The bounds leave room for a coarse
+  # Windows clock and a busy runner that oversleeps.
+  expect_true(delays[1] >= 0.15 && delays[1] <= 2)
+  expect_true(delays[2] >= 0.3)
+  expect_true(delays[3] >= 0.6)
 })
 
 test_that(".retry_with_backoff respects max_delay", {
@@ -211,7 +207,6 @@ test_that(".retry_with_backoff respects max_delay", {
     },
     max_attempts = 4,
     initial_delay = 0.05,
-    exponential_base = 10,
     backoff_factor = 10,
     max_delay = 0.1,
     operation_name = "test max_delay",
