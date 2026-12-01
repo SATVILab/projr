@@ -14,6 +14,8 @@ Supported remote types:
 - GitHub Releases in the analysis repository or a specified destination
   repository
 - Local directories – local, network-mounted, or cloud-synced folders
+- S3-compatible object storage – AWS S3, Hugging Face Storage Buckets,
+  Cloudflare R2, Backblaze B2, MinIO and others
 
 Archive directories by their configured labels, such as `raw-data`,
 `output`, or `docs`. Select `cache` explicitly to include it. GitHub
@@ -39,8 +41,17 @@ get previously published reports with
 where that name is registered. See the [configuration
 reference](https://satvilab.github.io/projr/articles/configuration.html#saving-artifacts)
 for local archives, separate GitHub repositories, and the all-label
-selection. The helpers below write both the `remotes` entry and the
-`build.dest` selection.
+selection. The `projr_yml_dest_add_*()` helpers below write both the
+`remotes` entry and the `build.dest` selection. To register a remote
+without publishing to it, use
+[`projr_yml_remote_add_local()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md),
+[`projr_yml_remote_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+or
+[`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md);
+select it later with
+[`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md),
+or as a source of raw inputs with
+[`projr_yml_source_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md).
 
 ## GitHub Destinations
 
@@ -159,6 +170,90 @@ or
 with `version` and `out`. The [restore
 guide](https://satvilab.github.io/projr/articles/restore-artifacts.md)
 covers both workflows.
+
+## S3-compatible destinations
+
+An `s3` remote stores files as objects in a bucket, with the same layout
+as a local destination: `<prefix>/<label>/v1.2.3/...` for an archive and
+`<prefix>/<label>/...` for latest, with `VERSION`, the directory
+histories and the publication records at the prefix root. Files are
+stored individually, not zipped. Install the optional `paws.storage`
+package.
+
+``` yaml
+remotes:
+  s3:
+    archive:
+      bucket: my-analysis
+      prefix: study           # optional; the bucket root by default
+      structure: archive
+build:
+  dest:
+    archive:
+      content: [raw-data, output]
+```
+
+| Field under `remotes.s3.<title>` | Meaning |
+|----|----|
+| `bucket` | Required. The bucket must already exist. |
+| `prefix` | Key prefix for this destination; accepts `@branch`, `@version` and `@uuid`. |
+| `endpoint` | Service URL for an S3-compatible provider. Omit for AWS. |
+| `region` | Defaults to `us-east-1`. |
+| `aws-profile` | A named profile in your AWS credentials file (not a projr profile). |
+| `path-style` | Path-style requests; on by default when `endpoint` is set. |
+
+Register it from R with
+[`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md),
+then select it with
+[`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md),
+or do both at once with
+[`projr_yml_dest_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add_s3.md):
+
+``` r
+
+projr_yml_remote_add_s3(
+  "archive",
+  bucket = "my-analysis",
+  endpoint = "https://<namespace>.s3.hf.co",
+  aws_profile = "hf"
+)
+projr_yml_dest_add("archive", content = c("raw-data", "output"))
+```
+
+Credentials never go in `_projr.yml`. projr uses the standard AWS
+mechanisms: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (for example
+in `_environment.local`), or a profile in `~/.aws/credentials` named by
+`aws-profile`.
+
+A remote’s `aws-profile` always takes precedence over the `AWS_*`
+environment variables, so one project can use different credentials for
+different services, for example a Hugging Face profile for one remote
+and the environment’s AWS keys for another:
+
+``` ini
+# ~/.aws/credentials
+[hf]
+aws_access_key_id = HFAK...
+aws_secret_access_key = ...
+```
+
+For a Hugging Face Storage Bucket, use your namespace’s endpoint and S3
+keys generated from a Hugging Face token (on the token’s menu in your
+Access Tokens settings, choose **Generate S3 credentials**):
+
+``` yaml
+remotes:
+  s3:
+    archive:
+      endpoint: https://<namespace>.s3.hf.co
+      bucket: my-analysis
+```
+
+A publication claims the destination with `<prefix>/.projr/build.lock`,
+created only if it does not already exist, so two builds cannot publish
+there at once. After a crash, delete that object once no build is
+running. S3 deletions are permanent; projr only removes objects under
+the label and version it is updating.
 
 ## Customization Options
 

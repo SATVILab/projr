@@ -81,6 +81,8 @@ remotes.</p>
 destination repository</li>
 <li>Local directories – local, network-mounted, or cloud-synced
 folders</li>
+<li>S3-compatible object storage – AWS S3, Hugging Face Storage Buckets,
+Cloudflare R2, Backblaze B2, MinIO and others</li>
 </ul>
 <p>Archive directories by their configured labels, such as
 <code>raw-data</code>, <code>output</code>, or <code>docs</code>. Select
@@ -103,8 +105,14 @@ reports with
 <code>projr_get_github(remote = "reports", label = "docs")</code> from a
 project where that name is registered. See the <a href="configuration.html#saving-artifacts">configuration reference</a>
 for local archives, separate GitHub repositories, and the all-label
-selection. The helpers below write both the <code>remotes</code> entry
-and the <code>build.dest</code> selection.</p>
+selection. The <code>projr_yml_dest_add_*()</code> helpers below write
+both the <code>remotes</code> entry and the <code>build.dest</code>
+selection. To register a remote without publishing to it, use
+<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_local()</a></code>,
+<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_github()</a></code> or
+<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_s3()</a></code>; select it later with
+<code><a href="../reference/projr_yml_select_remote.html">projr_yml_dest_add()</a></code>, or as a source of raw inputs with
+<code><a href="../reference/projr_yml_select_remote.html">projr_yml_source_add()</a></code>.</p>
 <div class="section level2">
 <h2 id="github-destinations">GitHub Destinations<a class="anchor" aria-label="anchor" href="#github-destinations"></a>
 </h2>
@@ -219,6 +227,106 @@ elsewhere, use <code><a href="../reference/projr_get.html">projr_get_local()</a>
 <code><a href="../reference/projr_get.html">projr_get_github()</a></code> with <code>version</code> and
 <code>out</code>. The <a href="restore-artifacts.html">restore guide</a>
 covers both workflows.</p>
+</div>
+<div class="section level2">
+<h2 id="s3-compatible-destinations">S3-compatible destinations<a class="anchor" aria-label="anchor" href="#s3-compatible-destinations"></a>
+</h2>
+<p>An <code>s3</code> remote stores files as objects in a bucket, with
+the same layout as a local destination:
+<code>&lt;prefix&gt;/&lt;label&gt;/v1.2.3/...</code> for an archive and
+<code>&lt;prefix&gt;/&lt;label&gt;/...</code> for latest, with
+<code>VERSION</code>, the directory histories and the publication
+records at the prefix root. Files are stored individually, not zipped.
+Install the optional <code>paws.storage</code> package.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="at">  </span><span class="fu">s3</span><span class="kw">:</span></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="at">      </span><span class="fu">bucket</span><span class="kw">:</span><span class="at"> my-analysis</span></span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">           # optional; the bucket root by default</span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> archive</span></span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span></code></pre></div>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Field under <code>remotes.s3.&lt;title&gt;</code>
+</th>
+<th>Meaning</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>bucket</code></td>
+<td>Required. The bucket must already exist.</td>
+</tr>
+<tr class="even">
+<td><code>prefix</code></td>
+<td>Key prefix for this destination; accepts <code>@branch</code>,
+<code>@version</code> and <code>@uuid</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>endpoint</code></td>
+<td>Service URL for an S3-compatible provider. Omit for AWS.</td>
+</tr>
+<tr class="even">
+<td><code>region</code></td>
+<td>Defaults to <code>us-east-1</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>aws-profile</code></td>
+<td>A named profile in your AWS credentials file (not a projr
+profile).</td>
+</tr>
+<tr class="even">
+<td><code>path-style</code></td>
+<td>Path-style requests; on by default when <code>endpoint</code> is
+set.</td>
+</tr>
+</tbody>
+</table>
+<p>Register it from R with <code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_s3()</a></code>, then
+select it with <code><a href="../reference/projr_yml_select_remote.html">projr_yml_dest_add()</a></code>, or do both at once
+with <code><a href="../reference/projr_yml_dest_add_s3.html">projr_yml_dest_add_s3()</a></code>:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_s3</a></span><span class="op">(</span></span>
+<span>  <span class="st">"archive"</span>,</span>
+<span>  bucket <span class="op">=</span> <span class="st">"my-analysis"</span>,</span>
+<span>  endpoint <span class="op">=</span> <span class="st">"https://&lt;namespace&gt;.s3.hf.co"</span>,</span>
+<span>  aws_profile <span class="op">=</span> <span class="st">"hf"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/projr_yml_select_remote.html">projr_yml_dest_add</a></span><span class="op">(</span><span class="st">"archive"</span>, content <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"raw-data"</span>, <span class="st">"output"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>Credentials never go in <code>_projr.yml</code>. projr uses the
+standard AWS mechanisms: <code>AWS_ACCESS_KEY_ID</code> and
+<code>AWS_SECRET_ACCESS_KEY</code> (for example in
+<code>_environment.local</code>), or a profile in
+<code>~/.aws/credentials</code> named by <code>aws-profile</code>.</p>
+<p>A remote’s <code>aws-profile</code> always takes precedence over the
+<code>AWS_*</code> environment variables, so one project can use
+different credentials for different services, for example a Hugging Face
+profile for one remote and the environment’s AWS keys for another:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode ini"><code class="sourceCode ini"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="co"># ~/.aws/credentials</span></span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="kw">[hf]</span></span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="dt">aws_access_key_id </span><span class="ot">=</span><span class="st"> HFAK...</span></span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="dt">aws_secret_access_key </span><span class="ot">=</span><span class="st"> ...</span></span></code></pre></div>
+<p>For a Hugging Face Storage Bucket, use your namespace’s endpoint and
+S3 keys generated from a Hugging Face token (on the token’s menu in your
+Access Tokens settings, choose <strong>Generate S3
+credentials</strong>):</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="at">  </span><span class="fu">s3</span><span class="kw">:</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="at">      </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> https://&lt;namespace&gt;.s3.hf.co</span></span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="at">      </span><span class="fu">bucket</span><span class="kw">:</span><span class="at"> my-analysis</span></span></code></pre></div>
+<p>A publication claims the destination with
+<code>&lt;prefix&gt;/.projr/build.lock</code>, created only if it does
+not already exist, so two builds cannot publish there at once. After a
+crash, delete that object once no build is running. S3 deletions are
+permanent; projr only removes objects under the label and version it is
+updating.</p>
 </div>
 <div class="section level2">
 <h2 id="customization-options">Customization Options<a class="anchor" aria-label="anchor" href="#customization-options"></a>
@@ -363,7 +471,7 @@ it has stopped before removing its lock asset.</p>
 <div class="section level3">
 <h3 id="comprehensive-github-setup">Comprehensive GitHub setup<a class="anchor" aria-label="anchor" href="#comprehensive-github-setup"></a>
 </h3>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data: reuse the earlier upload on the same release when unchanged</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data"</span>,</span>
@@ -397,7 +505,7 @@ it has stopped before removing its lock asset.</p>
 <div class="section level3">
 <h3 id="local-archive-setup">Local archive setup<a class="anchor" aria-label="anchor" href="#local-archive-setup"></a>
 </h3>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data to local archive</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add.html">projr_yml_dest_add_local</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data-archive"</span>,</span>
@@ -425,7 +533,7 @@ it has stopped before removing its lock asset.</p>
 </h3>
 <p>projr uploads to every archive selected under <code>build.dest</code>
 during each production build.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># GitHub for public sharing</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>
@@ -456,7 +564,7 @@ during each production build.</p>
 <p>Production builds publish to the archives selected under
 <code>build.dest</code> and to any one-off archive requested in the
 call.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># does NOT upload to remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.1.1)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_minor</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.2.0)</span></span>
@@ -480,7 +588,7 @@ and which commit and branch produced it. See
 stops before rendering if two remotes would publish the same directory
 to the same release or path.</p>
 <p>Check and validate your configuration:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_get.html">projr_yml_get</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>If a destination has no new files, check its configured labels and
@@ -515,7 +623,7 @@ uploads).</li>
 <div class="section level2">
 <h2 id="quick-reference">Quick Reference<a class="anchor" aria-label="anchor" href="#quick-reference"></a>
 </h2>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Minimal GitHub remote</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>

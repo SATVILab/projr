@@ -518,6 +518,16 @@ development component, a dot separator before it, and a final
 older location <code>metadata.version-format</code> is still read.</td>
 </tr>
 <tr class="even">
+<td><code>settings.self-contained-html</code></td>
+<td>Defaults to <code>true</code>: a standalone Quarto document rendered
+to HTML embeds its images and other resources, so the file opens
+offline. A document’s own <code>embed-resources</code> or
+<code>self-contained</code> option, or one passed through
+<code>args_engine</code>, takes precedence. Set <code>false</code> to
+leave Quarto’s default. R Markdown HTML is already self-contained by
+default; Quarto and Bookdown projects are unaffected.</td>
+</tr>
+<tr class="odd">
 <td><code>parameters</code></td>
 <td>Project-specific values available inside scripts, for example
 <code>parameters: {seed: 42}</code> and
@@ -818,6 +828,17 @@ treats the destination as empty for comparison.</td>
 <code>upload-missing</code> sends only absent names. Defaults to
 <code>sync-diff</code>, or <code>upload-all</code> with
 <code>inspect: none</code>.</td>
+</tr>
+<tr class="odd">
+<td>
+<code>bucket</code>, <code>prefix</code>, <code>endpoint</code>,
+<code>region</code>, <code>aws-profile</code>,
+<code>path-style</code>
+</td>
+<td>For <code>remotes.s3</code> (S3-compatible storage, including
+Hugging Face Storage Buckets): the bucket (required), key prefix,
+service URL, region, AWS credentials profile and path-style addressing.
+See <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
 </tr>
 </tbody>
 </table>

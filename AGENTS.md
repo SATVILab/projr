@@ -42,12 +42,17 @@ Key architectural patterns:
   `.projr/v<version>/` (`.projr/dev/` before a version exists), or in
   `<cache>/projr/` for the one cache label with `projr: true`. Remove
   only those build folders when clearing; the rest of `.projr/` is
-  project state. Production builds clear their build folders when they
-  finish; development builds only with `dev.clear-old-builds: true`
-  (default `false`). Require a docs directory when rendering documents.
-  Resolve configured paths, safe build paths and ignore rules from the
-  project root, including when called from a nested renderer working
-  directory.
+  project state. A production build snapshots `VERSION`, `DESCRIPTION`,
+  the final output and docs directories inside the project, package
+  `data/` and `R/sysdata.rda` (into the Git-ignored `.projr/recovery/`)
+  before changing them, and restores them exactly on any failure before
+  the post-build commit; from that commit on it keeps the new state.
+  Only the build that took the snapshot restores it. Production builds
+  clear their build folders when they finish; development builds only
+  with `dev.clear-old-builds: true` (default `false`). Require a docs
+  directory when rendering documents. Resolve configured paths, safe
+  build paths and ignore rules from the project root, including when
+  called from a nested renderer working directory.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
@@ -356,6 +361,16 @@ older root `BUILDLOG.md`. Ordinary reads must work without moving files.
 - Advance the archive’s project version only after publishing its final
   selected directory and changelog. An earlier successful label in an
   interrupted upload must preserve the last completed archive version.
+- `remotes.s3.<title>` (`bucket` required; `prefix`, `endpoint`,
+  `region`, `aws-profile`, `path-style`) uses the local destination’s
+  hierarchical layout and semantics as object keys under the prefix
+  (`R/remote-s3.R`, transport in `R/remote-s3-client.R` via the optional
+  `paws.storage`). Object stores have no directories: a “directory”
+  exists when a key exists under it, and an empty version is a zero-byte
+  `.projr-empty` object. The bucket root is `.` in handles. Stage
+  metadata (manifests) in a temporary directory and upload `FORMAT`
+  last. Claim a destination with a conditional `If-None-Match: *` PUT of
+  `<prefix>/.projr/build.lock`. Never put credentials in `_projr.yml`.
 - Define local and GitHub archives under `remotes.<type>.<title>`. Store
   the address, layout and sending options there. Select archives with
   `build.dest`: a name, a list of names, or a mapping whose option keys

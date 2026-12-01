@@ -1,0 +1,96 @@
+# Add an S3-compatible bucket as a destination
+
+Register an S3-compatible bucket (AWS S3, Hugging Face Storage Buckets,
+Cloudflare R2, MinIO and others) as an archive and select it for
+production builds. The address is written under `remotes.s3.<title>`,
+and the selection, with its `content`, under `build.dest`. To register
+without selecting, use
+[`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md).
+
+## Usage
+
+``` r
+projr_yml_dest_add_s3(
+  title,
+  content,
+  bucket,
+  prefix = NULL,
+  endpoint = NULL,
+  region = NULL,
+  aws_profile = NULL,
+  path_style = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  overwrite = TRUE,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  profile = "default"
+)
+```
+
+## Arguments
+
+- title:
+
+  character. Name of the remote under `remotes.<type>`.
+
+- content:
+
+  character vector. Labels of directories to publish.
+
+- bucket:
+
+  character. S3 bucket, which must already exist.
+
+- prefix:
+
+  character or NULL. Key prefix in the bucket; the bucket root by
+  default.
+
+- endpoint:
+
+  character or NULL. Service URL of an S3-compatible provider, such as
+  `https://<namespace>.s3.hf.co` for Hugging Face. Omit for AWS.
+
+- region:
+
+  character or NULL. Defaults to `us-east-1`.
+
+- aws_profile:
+
+  character or NULL. Profile in your AWS credentials file. Credentials
+  are never written to `_projr.yml`.
+
+- path_style:
+
+  logical or NULL. Path-style requests; on by default when `endpoint` is
+  set.
+
+- structure:
+
+  "archive" or "latest". Default (NULL) is "archive".
+
+- path_append_label:
+
+  logical or NULL. Whether each label gets its own directory. Default
+  (NULL) is TRUE.
+
+- overwrite:
+
+  logical. Whether to replace an existing remote of the same title.
+  Default is TRUE.
+
+- send_cue, send_strategy, send_inspect:
+
+  Send settings for this destination; see
+  [`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md).
+
+- profile:
+
+  character. projr profile to write to. "default" writes to
+  `_projr.yml`.
+
+## Value
+
+Invisibly returns `TRUE`.

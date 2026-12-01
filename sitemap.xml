@@ -117,12 +117,15 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_check.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dest_add.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dest_add_github.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_yml_dest_add_s3.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dir_license_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dir_license_rm.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dir_license_set.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dir_license_update.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_par_add.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_yml_remote_add.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_yml_select_remote.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-cite.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-dir-path.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-git.html</loc></url>

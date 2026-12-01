@@ -134,11 +134,23 @@ Functions for managing \_projr.yml configuration
 - [`projr_yml_dir_license_update()`](https://satvilab.github.io/projr/reference/projr_yml_dir_license_update.md)
   : Update LICENSE files with current DESCRIPTION authors
 
+- [`projr_yml_remote_add_local()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+  [`projr_yml_remote_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+  [`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+  : Register a remote
+
+- [`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)
+  [`projr_yml_source_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)
+  : Select a registered remote for publishing or as a source
+
 - [`projr_yml_dest_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add_github.md)
   : Add a GitHub release as a destination
 
 - [`projr_yml_dest_add_local()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add.md)
   : Add a local directory as a destination
+
+- [`projr_yml_dest_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add_s3.md)
+  : Add an S3-compatible bucket as a destination
 
 - [`projr_yml_par_add()`](https://satvilab.github.io/projr/reference/projr_yml_par_add.md)
   :

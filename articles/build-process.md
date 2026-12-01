@@ -69,6 +69,18 @@ build. See the [configuration
 reference](https://satvilab.github.io/projr/articles/configuration.html#choosing-the-checkout-for-a-build)
 for how interactive approval is remembered.
 
+If a production build fails before its post-build Git commit, projr puts
+back what it manages as it was before the build: `VERSION` and
+`DESCRIPTION`, the final output and docs directories inside the project,
+and package `data/` and `R/sysdata.rda`. It removes any of those
+directories the build created. It keeps a temporary copy in
+`.projr/recovery/` while the build runs, so a build needs free disk
+space for its final outputs; raw data is not copied. The pre-build
+commit is kept. A failure from the post-build commit onwards, for
+example while publishing or in a post-build hook, keeps the new state,
+which that commit records. Scripts and hooks can write anywhere, and
+those other writes are not undone.
+
 Review the configured directories and destinations before building an
 unfamiliar project. An absolute path can point outside the checkout. To
 keep existing output when preparing a build, set

@@ -1,0 +1,171 @@
+# Register a remote
+
+Register a local directory, GitHub release or S3-compatible bucket under
+`remotes.<type>.<title>` in `_projr.yml`, without selecting it for
+builds. A registered remote can be read from
+([`projr_get()`](https://satvilab.github.io/projr/reference/projr_get.md),
+[`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md),
+[`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)),
+and selected for publishing with
+[`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)
+or as a source of raw inputs with
+[`projr_yml_source_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md).
+
+In an interactive session, these ask whether to also publish to the new
+remote in production builds. Set `dest` to choose without being asked.
+
+## Usage
+
+``` r
+projr_yml_remote_add_local(
+  title,
+  path,
+  structure = NULL,
+  path_append_label = NULL,
+  content = NULL,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  overwrite = FALSE,
+  dest = NULL,
+  profile = "default"
+)
+
+projr_yml_remote_add_github(
+  title,
+  repo = NULL,
+  tag = NULL,
+  branch = NULL,
+  structure = NULL,
+  content = NULL,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  overwrite = FALSE,
+  dest = NULL,
+  profile = "default"
+)
+
+projr_yml_remote_add_s3(
+  title,
+  bucket,
+  prefix = NULL,
+  endpoint = NULL,
+  region = NULL,
+  aws_profile = NULL,
+  path_style = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  content = NULL,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  overwrite = FALSE,
+  dest = NULL,
+  profile = "default"
+)
+```
+
+## Arguments
+
+- title:
+
+  character. Name of the remote under `remotes.<type>`.
+
+- path:
+
+  character. Local directory, absolute or relative to the project root.
+
+- structure:
+
+  "archive" or "latest". Default (NULL) is "archive".
+
+- path_append_label:
+
+  logical or NULL. Whether each label gets its own directory. Default
+  (NULL) is TRUE.
+
+- content:
+
+  character vector or NULL. Labels the remote already holds
+  (`remotes.<type>.<title>.content`). This does not select it for
+  publishing.
+
+- send_cue, send_strategy, send_inspect:
+
+  Default send settings for this remote (`remotes.<type>.<title>.send`).
+  See
+  [`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md).
+
+- overwrite:
+
+  logical. Whether to replace a remote already registered with this
+  title. Default is FALSE.
+
+- dest:
+
+  logical or NULL. Whether to also select the remote under `build.dest`.
+  NULL asks in an interactive session and otherwise does not.
+
+- profile:
+
+  character. projr profile to write to. "default" writes to
+  `_projr.yml`.
+
+- repo:
+
+  character or NULL. GitHub repository (`owner/repo`); defaults to the
+  project's own repository.
+
+- tag:
+
+  character or NULL. GitHub release tag; defaults to `title`.
+
+- branch:
+
+  character or NULL. Branch a new release tag targets.
+
+- bucket:
+
+  character. S3 bucket, which must already exist.
+
+- prefix:
+
+  character or NULL. Key prefix in the bucket; the bucket root by
+  default.
+
+- endpoint:
+
+  character or NULL. Service URL of an S3-compatible provider, such as
+  `https://<namespace>.s3.hf.co` for Hugging Face. Omit for AWS.
+
+- region:
+
+  character or NULL. Defaults to `us-east-1`.
+
+- aws_profile:
+
+  character or NULL. Profile in your AWS credentials file. Credentials
+  are never written to `_projr.yml`.
+
+- path_style:
+
+  logical or NULL. Path-style requests; on by default when `endpoint` is
+  set.
+
+## Value
+
+Invisibly returns `TRUE`.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+projr_yml_remote_add_s3(
+  "archive",
+  bucket = "my-analysis",
+  endpoint = "https://my-namespace.s3.hf.co"
+)
+projr_yml_dest_add("archive", content = c("raw-data", "output"))
+} # }
+```

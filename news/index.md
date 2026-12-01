@@ -2,6 +2,51 @@
 
 ## projr (development version)
 
+- Register a remote without selecting it with
+  [`projr_yml_remote_add_local()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md),
+  [`projr_yml_remote_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+  or
+  [`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md);
+  in an interactive session they ask whether to also publish to it.
+  Select a registered remote with
+  [`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)
+  (publishing, `build.dest`) or
+  [`projr_yml_source_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)
+  (raw inputs, `build.source`).
+  [`projr_yml_dest_add_local()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add.md)
+  and
+  [`projr_yml_dest_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add_github.md)
+  still register and select in one call, joined by
+  [`projr_yml_dest_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add_s3.md).
+
+- New `s3` remote type for S3-compatible object storage: AWS S3, Hugging
+  Face Storage Buckets, Cloudflare R2, Backblaze B2, MinIO and others
+  ([\#1089](https://github.com/SATVILab/projr/issues/1089)). Register
+  one under `remotes.s3.<title>` with a `bucket` (and optionally a
+  `prefix`, `endpoint`, `region` and AWS credentials `aws-profile`) and
+  select it under `build.dest`. It uses the local destination’s layout,
+  archive and latest structures, manifests, VERSION and publication
+  records, with files stored as individual objects. Credentials come
+  from the standard AWS mechanisms. Install the optional `paws.storage`
+  package. `projr_get("s3", remote = ...)`,
+  [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
+  and `projr_restore(destination = "s3:<title>")` read from it,
+  verifying names and hashes against the manifest.
+
+- A production build that fails before its post-build commit now
+  restores what it manages: `VERSION`, `DESCRIPTION`, the final output
+  and docs directories, and package `data/` and `R/sysdata.rda`. Before,
+  only the version was reverted, and only when a script or renderer
+  failed; a failing hook or post-build step could leave outputs cleared
+  or half-replaced. The build keeps a temporary copy of those
+  directories in `.projr/recovery/`.
+
+- Standalone Quarto documents rendered to HTML now embed their resources
+  by default, so the file opens offline, as R Markdown HTML already
+  does. A document’s own `embed-resources` or `self-contained` option
+  takes precedence; set `settings.self-contained-html: false` to turn
+  this off.
+
 - Breaking: production builds no longer clear final output directories
   before building by default. Set `build.clear-output: pre` (or `post`)
   in `_projr.yml` to clear them. The `clear_output` argument and the
