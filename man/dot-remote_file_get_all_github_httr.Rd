@@ -2,7 +2,7 @@
 % Please edit documentation in R/remote-github-httr.R
 \name{.remote_file_get_all_github_httr}
 \alias{.remote_file_get_all_github_httr}
-\title{Download all assets from a GitHub release using httr}
+\title{Download all assets from a GitHub release}
 \usage{
 .remote_file_get_all_github_httr(
   repo,
@@ -39,7 +39,7 @@ Character vector of downloaded file paths (invisibly).
 }
 \description{
 Downloads every asset attached to a GitHub release (identified by tag)
-into a local directory. Uses the GitHub API via \code{httr} and supports
+into a local directory. Uses the GitHub API via \code{.gh_request()} and supports
 GitHub Enterprise via \code{api_url}.
 }
 \keyword{internal}

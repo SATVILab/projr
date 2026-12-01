@@ -2,7 +2,7 @@
 % Please edit documentation in R/remote-github-httr.R
 \name{.remote_ls_final_github_httr}
 \alias{.remote_ls_final_github_httr}
-\title{Get release information by tag using httr}
+\title{Get release information by tag}
 \usage{
 .remote_ls_final_github_httr(repo, tag, api_url = NULL, token = NULL)
 }

@@ -166,7 +166,7 @@ test_that("projr_build_check_packages handles GitHub remote packages", {
 
       if (!result$available) {
         expect_true(
-          any(c("httr", "gh") %in% result$missing)
+          "gh" %in% result$missing
         )
       }
     }

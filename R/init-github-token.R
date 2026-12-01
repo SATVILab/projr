@@ -96,16 +96,17 @@
 
 .init_github_token_get <- function(path, token) {
   url <- paste0(.github_api_base(NULL), path)
-  resp <- httr::GET(
+  resp <- .gh_request(
+    "GET",
     url,
-    httr::add_headers(
+    c(
       Accept = "application/vnd.github+json",
       Authorization = paste("token", token)
     )
   )
   list(
-    status = httr::status_code(resp),
-    body = tryCatch(httr::content(resp, as = "parsed"), error = function(e) NULL)
+    status = resp$status,
+    body = tryCatch(.gh_response_json(resp), error = function(e) NULL)
   )
 }
 

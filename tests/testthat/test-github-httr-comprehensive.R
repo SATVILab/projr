@@ -29,14 +29,13 @@ test_that("GitHub remote URLs resolve to owner/repository", {
 
 test_that("GitHub release queries distinguish HTTP errors and missing assets", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   repo <- "fixture/project"
   tag <- "candidate/test"
   base <- "https://fixture.invalid"
   url <- paste0(base, "/repos/", repo, "/releases/tags/candidate%2Ftest")
   status <- 200L
   body <- list(assets = list())
-  previous <- httr::set_callback("request", function(req) {
+  .test_github_request(function(req) {
     stopifnot(
       req$method == "GET",
       req$url == url,
@@ -44,7 +43,6 @@ test_that("GitHub release queries distinguish HTTP errors and missing assets", {
     )
     .test_github_response(status, body)
   })
-  withr::defer(httr::set_callback("request", previous))
   exists <- function() {
     .remote_check_exists_github_httr(repo, tag, base, "fixture-token")
   }
@@ -85,21 +83,19 @@ test_that("GitHub release queries distinguish HTTP errors and missing assets", {
 
 test_that("GitHub release creation preserves server validation errors", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   status <- 201L
-  previous <- httr::set_callback("request", function(req) {
+  .test_github_request(function(req) {
     stopifnot(
       req$method == "POST",
       req$url == "https://fixture.invalid/repos/fixture/project/releases"
     )
-    body <- jsonlite::fromJSON(rawToChar(req$options$postfields))
+    body <- req$body_json
     expect_identical(body$tag_name, "candidate")
     .test_github_response(
       status,
       if (status == 201L) list(id = 12L) else list(message = "already_exists")
     )
   })
-  withr::defer(httr::set_callback("request", previous))
   create <- function() {
     .gh_release_create_httr(
       "fixture/project",

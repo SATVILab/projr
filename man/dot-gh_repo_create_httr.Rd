@@ -2,7 +2,7 @@
 % Please edit documentation in R/init-github.R
 \name{.gh_repo_create_httr}
 \alias{.gh_repo_create_httr}
-\title{Create a GitHub repository using httr}
+\title{Create a GitHub repository}
 \usage{
 .gh_repo_create_httr(
   name,

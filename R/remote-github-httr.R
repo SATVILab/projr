@@ -2,7 +2,7 @@
 # check existence
 # ========================
 
-#' Check if a GitHub release exists using httr
+#' Check if a GitHub release exists
 #'
 #' @description
 #' Uses the GitHub API directly to check if a release with the given tag exists.
@@ -24,8 +24,6 @@
   api_url = NULL,
   token = NULL
 ) {
-  .dep_install_only("httr")
-
   base <- .github_api_base(api_url)
 
   # Encode tag safely (handles slashes, spaces, etc.)
@@ -42,8 +40,8 @@
     headers["Authorization"] <- paste("token", tok)
   }
 
-  resp <- httr::GET(url, httr::add_headers(.headers = headers))
-  status <- httr::status_code(resp)
+  resp <- .gh_request("GET", url, headers)
+  status <- resp$status
 
   if (status == 200L) {
     TRUE
@@ -116,15 +114,12 @@
   }
 
   get_object <- function(endpoint, missing = FALSE) {
-    response <- httr::GET(
-      paste0(base, endpoint),
-      httr::add_headers(.headers = headers)
-    )
-    if (missing && httr::status_code(response) == 404L) {
+    response <- .gh_request("GET", paste0(base, endpoint), headers)
+    if (missing && response$status == 404L) {
       return(NULL)
     }
-    httr::stop_for_status(response, task = paste("read", endpoint, "in", repo))
-    httr::content(response, as = "parsed")
+    .gh_response_check(response, task = paste("read", endpoint, "in", repo))
+    .gh_response_json(response)
   }
   ref <- get_object(paste0(
     "/git/ref/heads/",
@@ -171,7 +166,7 @@
   sha
 }
 
-#' Create a GitHub release using httr
+#' Create a GitHub release
 #'
 #' @description
 #' Creates a GitHub release for the given tag using the GitHub REST API.
@@ -199,8 +194,6 @@
   prerelease = FALSE,
   target_commitish = NULL
 ) {
-  .dep_install_only("httr")
-
   base <- .github_api_base(api_url)
   url <- sprintf("%s/repos/%s/releases", base, repo)
 
@@ -225,21 +218,16 @@
     body$target_commitish <- target_commitish
   }
 
-  resp <- httr::POST(
-    url,
-    httr::add_headers(.headers = headers),
-    body = body,
-    encode = "json"
-  )
+  resp <- .gh_request("POST", url, headers, body_json = body)
 
-  status <- httr::status_code(resp)
+  status <- resp$status
 
   if (status == 201L) {
-    httr::content(resp, as = "parsed")
+    .gh_response_json(resp)
   } else if (status == 422L) {
     # Typically "Validation Failed" – often because the release already exists
     detail <- tryCatch(
-      httr::content(resp, as = "parsed")$message,
+      .gh_response_json(resp)$message,
       error = function(e) NULL
     )
     stop(
@@ -264,7 +252,7 @@
 # List all final remotes in a particular pre-remote
 # ========================
 
-#' Get release information by tag using httr
+#' Get release information by tag
 #'
 #' @description
 #' Fetches release information from GitHub API using the tag name.
@@ -306,8 +294,6 @@
   token = NULL,
   missing_ok = FALSE
 ) {
-  .dep_install_only("httr")
-
   base <- .github_api_base(api_url)
   tag_enc <- utils::URLencode(tag, reserved = TRUE)
   url <- sprintf("%s/repos/%s/releases/tags/%s", base, repo, tag_enc)
@@ -318,11 +304,11 @@
     headers["Authorization"] <- paste("token", tok)
   }
 
-  resp <- httr::GET(url, httr::add_headers(.headers = headers))
-  status <- httr::status_code(resp)
+  resp <- .gh_request("GET", url, headers)
+  status <- resp$status
 
   if (status == 200L) {
-    assets <- httr::content(resp, as = "parsed")$assets
+    assets <- .gh_response_json(resp)$assets
     if (missing_ok && !is.list(assets)) {
       stop(
         "GitHub returned an invalid asset list for '",
@@ -414,7 +400,7 @@
 # Delete a remote
 # ========================
 
-#' Delete a GitHub release using httr
+#' Delete a GitHub release
 #'
 #' @param repo Character string. Repository in format "owner/repo".
 #' @param tag Character string. Release tag to delete.
@@ -423,7 +409,6 @@
 #' @return Logical TRUE on success, FALSE if not found.
 #' @keywords internal
 .remote_rm_github_httr <- function(repo, tag, api_url = NULL, token = NULL) {
-  .dep_install_only("httr")
   .assert_string(repo, TRUE)
   .assert_string(tag, TRUE)
 
@@ -439,8 +424,8 @@
     headers["Authorization"] <- paste("token", tok)
   }
 
-  resp_get <- httr::GET(url_release, httr::add_headers(.headers = headers))
-  status_get <- httr::status_code(resp_get)
+  resp_get <- .gh_request("GET", url_release, headers)
+  status_get <- resp_get$status
 
   if (status_get == 404L) {
     return(FALSE)
@@ -456,15 +441,15 @@
     )
   }
 
-  release_obj <- httr::content(resp_get, as = "parsed")
+  release_obj <- .gh_response_json(resp_get)
   release_id <- release_obj$id %||% NA_integer_
   if (is.na(release_id)) {
     stop("Failed to obtain release id for tag '", tag, "'.", call. = FALSE)
   }
 
   url_delete <- sprintf("%s/repos/%s/releases/%s", base, repo, release_id)
-  resp_del <- httr::DELETE(url_delete, httr::add_headers(.headers = headers))
-  status_del <- httr::status_code(resp_del)
+  resp_del <- .gh_request("DELETE", url_delete, headers)
+  status_del <- resp_del$status
 
   if (status_del == 204L) {
     return(TRUE)
@@ -486,7 +471,7 @@
 # Empty final remote
 # ========================
 
-#' Delete a release asset using httr
+#' Delete a release asset
 #'
 #' @description
 #' Deletes an asset from a GitHub release by filename.
@@ -506,7 +491,6 @@
   api_url = NULL,
   token = NULL
 ) {
-  .dep_install_only("httr")
   if (length(fn) != 1L) {
     stop("Expected exactly one fn to delete, got ", length(fn), call. = FALSE)
   }
@@ -537,8 +521,8 @@
     headers["Authorization"] <- paste("token", tok)
   }
 
-  resp <- httr::DELETE(url, httr::add_headers(.headers = headers))
-  status <- httr::status_code(resp)
+  resp <- .gh_request("DELETE", url, headers)
+  status <- resp$status
 
   if (status == 204L) {
     TRUE
@@ -558,11 +542,11 @@
 # Download all files
 # ========================
 
-#' Download all assets from a GitHub release using httr
+#' Download all assets from a GitHub release
 #'
 #' @description
 #' Downloads every asset attached to a GitHub release (identified by tag)
-#' into a local directory. Uses the GitHub API via `httr` and supports
+#' into a local directory. Uses the GitHub API via `.gh_request()` and supports
 #' GitHub Enterprise via `api_url`.
 #'
 #' @param repo Character string. Repository in format "owner/repo".
@@ -588,8 +572,6 @@
   overwrite = TRUE,
   asset = NULL
 ) {
-  .dep_install_only("httr")
-
   # Get release info (includes assets) using existing helper
   asset <- asset %||%
     .remote_final_get_info_github_httr(
@@ -628,13 +610,9 @@
     "GitHub release: Downloading asset '{asset_name}' from tag '{tag}' to '{dest_file}'"
   )
 
-  resp <- httr::GET(
-    download_url,
-    httr::add_headers(.headers = headers),
-    httr::write_disk(dest_file, overwrite = TRUE)
-  )
+  resp <- .gh_request("GET", download_url, headers, dest_file = dest_file)
 
-  status <- httr::status_code(resp)
+  status <- resp$status
 
   if (status < 200L || status >= 300L) {
     stop(
@@ -669,7 +647,7 @@
   )$id
 }
 
-#' Upload an asset to a GitHub release using httr
+#' Upload an asset to a GitHub release
 #'
 #' @description
 #' Uploads a file as an asset to an existing GitHub release using the GitHub API directly.
@@ -694,8 +672,6 @@
   api_url = NULL,
   token = NULL
 ) {
-  .dep_install_only("httr")
-
   .assert_string(tag, TRUE)
   .assert_string(repo, TRUE)
   if (!file.exists(file_path)) {
@@ -765,14 +741,11 @@
     headers_release["Authorization"] <- paste("token", tok)
   }
 
-  resp_release <- httr::GET(
-    release_url,
-    httr::add_headers(.headers = headers_release)
-  )
-  status_release <- httr::status_code(resp_release)
+  resp_release <- .gh_request("GET", release_url, headers_release)
+  status_release <- resp_release$status
 
   if (status_release == 200L) {
-    release_obj <- httr::content(resp_release, as = "parsed")
+    release_obj <- .gh_response_json(resp_release)
     upload_url <- release_obj$upload_url %||% ""
     if (!nzchar(upload_url)) {
       stop(
@@ -786,9 +759,11 @@
     }
     # strip template placeholder and add name
     upload_url <- sub("\\{\\?name,label\\}$", "", upload_url)
-    upload_url <- httr::modify_url(
+    # As httr::modify_url() did: the encoded name is escaped once more.
+    upload_url <- paste0(
       upload_url,
-      query = list(name = utils::URLencode(asset_name, reserved = TRUE))
+      "?name=",
+      curl::curl_escape(utils::URLencode(asset_name, reserved = TRUE))
     )
   } else if (status_release == 404L) {
     stop("Release not found: ", tag, " in ", repo, call. = FALSE)
@@ -823,20 +798,16 @@
   # Confirm from the release listing before failing, and retry once otherwise.
   for (attempt in 1:2) {
     resp <- tryCatch(
-      httr::POST(
-        upload_url,
-        httr::add_headers(.headers = headers_upload),
-        body = httr::upload_file(file_path)
-      ),
+      .gh_request("POST", upload_url, headers_upload, body_file = file_path),
       error = identity
     )
     status <- if (inherits(resp, "error")) {
       NA_integer_
     } else {
-      httr::status_code(resp)
+      resp$status
     }
     if (identical(status, 201L)) {
-      return(httr::content(resp, as = "parsed"))
+      return(.gh_response_json(resp))
     }
     # A 422 on the retry may be our earlier attempt, visible only now.
     if (!is.na(status) && status < 500L && !(status == 422L && attempt == 2L)) {
@@ -873,7 +844,7 @@
   } else if (status == 422L) {
     # Validation failed - possibly asset already present (race condition)
     detail <- tryCatch(
-      httr::content(resp, as = "parsed")$message,
+      .gh_response_json(resp)$message,
       error = function(e) NULL
     )
     stop(

@@ -2,7 +2,7 @@
 % Please edit documentation in R/remote-github-httr.R
 \name{.remote_final_rm_github_httr}
 \alias{.remote_final_rm_github_httr}
-\title{Delete a release asset using httr}
+\title{Delete a release asset}
 \usage{
 .remote_final_rm_github_httr(repo, tag, fn, api_url = NULL, token = NULL)
 }

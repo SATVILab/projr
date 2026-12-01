@@ -2,7 +2,7 @@
 % Please edit documentation in R/remote-github-httr.R
 \name{.remote_rm_github_httr}
 \alias{.remote_rm_github_httr}
-\title{Delete a GitHub release using httr}
+\title{Delete a GitHub release}
 \usage{
 .remote_rm_github_httr(repo, tag, api_url = NULL, token = NULL)
 }
@@ -19,6 +19,6 @@
 Logical TRUE on success, FALSE if not found.
 }
 \description{
-Delete a GitHub release using httr
+Delete a GitHub release
 }
 \keyword{internal}

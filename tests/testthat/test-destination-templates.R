@@ -37,13 +37,12 @@ test_that("a new release targets the remote branch commit and never moves a tag"
         ))
       }
       if (identical(route, "/releases") && req$method == "POST") {
-        created <<- jsonlite::fromJSON(rawToChar(req$options$postfields))
+        created <<- req$body_json
         return(.test_github_response(201))
       }
       stop("Unexpected GitHub request ", req$method, " ", route)
     }
-    previous <- httr::set_callback("request", handle)
-    withr::defer(httr::set_callback("request", previous))
+    .test_github_request(handle)
     .yml_dest_rm_type_all("default")
     projr_version_set("1.2.3")
     projr_yml_dest_add_github("archive-@version", "output", branch = "@branch")

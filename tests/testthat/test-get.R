@@ -181,7 +181,6 @@ test_that("an unselected local remote serves its recorded build including a flat
 
 test_that("GitHub retrieval verifies staged files and protects all selected destinations", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   .test_local_github_releases("reports")
   base <- withr::local_tempdir()
   withr::local_dir(base)
@@ -303,7 +302,6 @@ test_that("read-only discovery preserves the producer's inputs and materializes 
 
 test_that("the producer branch and completed build select its recorded external release", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   title <- "reports-v1.0.0-feature_2fa-uuid"
   .test_local_github_releases(title, repo = "fixture/storage")
   base <- withr::local_tempdir()
@@ -345,31 +343,30 @@ test_that("the producer branch and completed build select its recorded external 
   )
   sha <- paste(rep("c", 40L), collapse = "")
   requests <- character()
-  previous <- httr::set_callback("request", function(req) {
+  previous <- .test_github_request(function(req) {
     if (!grepl("/repos/fixture/producer/", req$url, fixed = TRUE)) {
       return(previous(req))
     }
-    url <- httr::parse_url(req$url)
+    path <- sub("^[a-z]+://[^/]+/", "", sub("[?].*$", "", req$url))
     requests <<- c(requests, req$url)
-    if (startsWith(url$path, "repos/fixture/producer/commits/")) {
+    if (startsWith(path, "repos/fixture/producer/commits/")) {
       expect_identical(
-        utils::URLdecode(sub(".*/commits/", "", url$path)),
+        utils::URLdecode(sub(".*/commits/", "", path)),
         "feature/a"
       )
       return(.test_github_response(200, list(sha = sha)))
     }
-    if (endsWith(url$path, "/releases/tags/archive")) {
+    if (endsWith(path, "/releases/tags/archive")) {
       return(.test_github_response(404))
     }
-    expect_identical(url$query$ref, sha)
-    if (!endsWith(url$path, "/contents/.projr/BUILDLOG.md")) {
+    expect_identical(.test_url_query(req$url, "ref"), sha)
+    if (!endsWith(path, "/contents/.projr/BUILDLOG.md")) {
       return(.test_github_response(404))
     }
     response <- .test_github_response(200)
-    response$content <- charToRaw(paste(record, collapse = "\n"))
+    response$body_raw <- charToRaw(paste(record, collapse = "\n"))
     response
   })
-  withr::defer(httr::set_callback("request", previous))
   withr::local_envvar(c(
     PROJR_BUILD_VERSION = "v9.9.9",
     PROJR_BUILD_HEAD = "ref: refs/heads/consumer"

@@ -2,7 +2,7 @@
 % Please edit documentation in R/init-github.R
 \name{.gh_repo_check_exists_httr}
 \alias{.gh_repo_check_exists_httr}
-\title{Check if GitHub repository exists using httr}
+\title{Check if GitHub repository exists}
 \usage{
 .gh_repo_check_exists_httr(owner, repo, api_url = NULL, token = NULL)
 }
