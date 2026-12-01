@@ -32,12 +32,12 @@ test_that("hf remote settings are validated and registered", {
     content = "raw-data",
     repo = "ns/data",
     prefix = "study",
-    token_env = "MY_HF_TOKEN"
+    token = "lab"
   )
   yml <- yaml::read_yaml("_projr.yml")
   expect_identical(
     yml$remotes$hf$hub,
-    list(repo = "ns/data", prefix = "study", "token-env" = "MY_HF_TOKEN")
+    list(repo = "ns/data", prefix = "study", token = "lab")
   )
   expect_true("hub" %in% names(yml$build$dest))
   target <- .yml_dest_get_title_complete("hub", "hf", NULL, NULL, NULL)
@@ -49,7 +49,7 @@ test_that("the helper check explains how to install huggingface_hub", {
   skip_if(.is_test_select())
   local_mocked_bindings(
     .hf_helper_command = function() list(command = "python3", args = "x.py"),
-    .hf_helper_run = function(subcommand, args = list()) {
+    .hf_helper_run = function(subcommand, args = list(), ...) {
       list(huggingface_hub = "1.2.0", hf_xet = NULL)
     }
   )
@@ -57,13 +57,13 @@ test_that("the helper check explains how to install huggingface_hub", {
   expect_error(.hf_helper_check(), class = "projr_hf_python")
   expect_error(.hf_helper_check(), "pip install")
   local_mocked_bindings(
-    .hf_helper_run = function(subcommand, args = list()) {
+    .hf_helper_run = function(subcommand, args = list(), ...) {
       list(huggingface_hub = "0.36.0", hf_xet = "1.0")
     }
   )
   expect_error(.hf_helper_check(), "too old")
   local_mocked_bindings(
-    .hf_helper_run = function(subcommand, args = list()) {
+    .hf_helper_run = function(subcommand, args = list(), ...) {
       list(huggingface_hub = "2.5.0", hf_xet = "1.0")
     }
   )
@@ -96,11 +96,58 @@ test_that("the bundled helper is found and reports a missing package", {
     0L
   )
   skip_if(has_hub, "huggingface_hub is installed")
-  withr::local_envvar(PROJR_PYTHON = python)
+  # No uv either, so neither runner works.
+  withr::local_envvar(
+    PROJR_PYTHON = python,
+    PROJR_UV = file.path(withr::local_tempdir(), "uv"),
+    PROJR_AUTO_INSTALL = NA
+  )
   .hf_state$checked <- NULL
+  .hf_state$runner <- NULL
+  withr::defer(.hf_state$runner <- NULL)
   expect_error(.hf_helper_check(), class = "projr_hf_python")
+  expect_error(.hf_helper_check(), "uv")
   # Errors from the helper come back as classed conditions.
-  expect_error(.hf_helper_run("nope"), class = "projr_hf_error")
+  expect_error(
+    .hf_helper_run("nope", runner = list(command = python, args = script)),
+    class = "projr_hf_error"
+  )
+})
+
+test_that("the helper runs with a ready Python, else with uv", {
+  skip_if(.is_test_select())
+  ready <- TRUE
+  local_mocked_bindings(
+    .python_find = function(candidates) "/usr/bin/python3",
+    .hf_runner_problem = function(runner) if (ready) NULL else "missing",
+    .uv_ensure = function(reason) "/cache/uv"
+  )
+  .hf_state$runner <- NULL
+  withr::defer(.hf_state$runner <- NULL)
+  runner <- .hf_helper_command()
+  expect_identical(runner$command, "/usr/bin/python3")
+  expect_match(runner$args, "projr_hf[.]py$")
+
+  # The choice is kept for the session.
+  ready <- FALSE
+  expect_identical(.hf_helper_command(), runner)
+
+  .hf_state$runner <- NULL
+  runner <- .hf_helper_command()
+  expect_identical(runner$command, "/cache/uv")
+  expect_identical(runner$args[1:3], c("run", "--quiet", "--script"))
+  expect_match(runner$args[[4]], "projr_hf[.]py$")
+})
+
+test_that("a token in the configuration is refused", {
+  skip_if(.is_test_select())
+  expect_error(
+    .yml_check_remote_hf(list(repo = "ns/data", token = "hf_abc"), "remotes.hf.x"),
+    "looks like a token"
+  )
+  expect_true(
+    .yml_check_remote_hf(list(repo = "ns/data", token = "lab"), "remotes.hf.x")
+  )
 })
 
 test_that("production builds publish to an hf archive with bookend commits", {

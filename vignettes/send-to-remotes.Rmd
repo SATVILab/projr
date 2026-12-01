@@ -237,36 +237,61 @@ build:
 
 | Field under `remotes.hf.<title>` | Meaning |
 |---|---|
-| `repo` | Required. `namespace/name` of an existing repository. |
+| `repo` | Required. `namespace/name` of the repository. |
 | `repo-type` | `dataset` (default) or `model`. |
 | `revision` | Branch to publish to and read from. Defaults to `main`. |
 | `prefix` | Path prefix in the repository; accepts `@branch`, `@version` and `@uuid`. |
-| `token-env` | Name of the environment variable holding this remote's token. |
+| `token` | Name of the token this remote uses (never the token itself); see below. |
 
-Register it from R with `projr_yml_remote_add_hf()`, then select it with
-`projr_yml_dest_add()`, or do both at once with `projr_yml_dest_add_hf()`:
+The quickest start is `projr_init_hf()`. It sets up the tools, registers the
+remote, stores a token and checks that the token can write to the repository,
+offering to create the repository if it does not exist:
 
 ```{r eval=FALSE}
-projr_yml_dest_add_hf(
-  "hub",
-  content = c("raw-data", "output"),
-  repo = "my-namespace/my-analysis-data"
-)
+projr_init_hf(repo = "my-namespace/my-analysis-data", title = "hub")
 ```
 
-projr talks to the Hub through the official Python client. Install it, with
-the Xet storage backend, for the Python projr uses (`PROJR_PYTHON`, else
-`python3`, else `python`):
+It asks only about what is missing, so run it again any time to check every
+`hf` remote. To register remotes yourself, use `projr_yml_remote_add_hf()`
+and select one with `projr_yml_dest_add()`, or do both at once with
+`projr_yml_dest_add_hf()`.
 
-```sh
-pip install "huggingface_hub[hf_xet]"
-```
+### The Python tools
 
-A build that publishes to an `hf` remote checks this before it runs. Tokens
-never go in `_projr.yml`: `huggingface_hub` uses `HF_TOKEN` or the login
-saved by `hf auth login`. To use a different token for one remote, put it in
-another environment variable (for example in `_environment.local`) and name
-that variable in `token-env`.
+projr talks to the Hub through the official Python client,
+`huggingface_hub` with its Xet storage backend. You do not need to install
+Python for this. projr uses the first of:
+
+1. a Python that already has `huggingface_hub` (1.0 or later) and `hf_xet`
+   (`PROJR_PYTHON`, else `python3`, else `python`);
+2. [uv](https://docs.astral.sh/uv/), which downloads a suitable Python and the
+   packages into its own cache the first time (a few seconds) and reuses them
+   after that, without touching any other Python on the computer.
+
+If neither is available, projr offers to download uv into its own cache
+directory (see `projr_uv_install()`), or does so unattended when
+`PROJR_AUTO_INSTALL=TRUE`. A build that publishes to an `hf` remote checks
+this before it runs.
+
+### Tokens
+
+Tokens never go in `_projr.yml`. Instead, a remote's `token` key names the
+token it uses, so the configuration can be committed and shared: each person
+stores their own token under the same name. For a remote with
+`token: my-lab`, projr uses the first of:
+
+1. the environment variable `HF_TOKEN_MY_LAB` (the name in upper case, with
+   other characters as `_`), for example a CI secret;
+2. the token stored as `my-lab` in `huggingface_hub`'s token store, which
+   `projr_init_hf()` (or `hf auth login`) writes and the `hf` command-line
+   tool shares;
+3. `HF_TOKEN`, then the active `hf auth login`.
+
+A remote without a `token` key goes straight to step 3. This lets one project
+publish to repositories under different accounts or organisations, each with
+its own token. `projr_init_hf()` gives a new remote a token named after the
+repository's namespace, asks for the token without showing it, checks it with
+Hugging Face and stores it; it does not change your active login.
 
 Each publication is a short sequence of commits, each made on top of the
 previous one, so a commit by anyone else in between stops projr:

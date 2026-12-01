@@ -11,7 +11,7 @@ projr_yml_dest_add_hf(
   repo_type = NULL,
   revision = NULL,
   prefix = NULL,
-  token_env = NULL,
+  token = NULL,
   structure = NULL,
   path_append_label = NULL,
   overwrite = TRUE,
@@ -39,10 +39,13 @@ read from. Default (NULL) is "main".}
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
 in the Hugging Face repository; the root by default.}
 
-\item{token_env}{character or NULL. Name of the environment variable that
-holds the Hugging Face token for this remote. By default
-\code{huggingface_hub} uses \code{HF_TOKEN} or the cached login. Tokens are never
-written to \verb{_projr.yml}.}
+\item{token}{character or NULL. For Hugging Face, the name of the token
+this remote uses (not the token itself). projr reads the environment
+variable \verb{HF_TOKEN_<NAME>} (name in upper case, other characters as \verb{_}),
+else the token stored under that name by \code{projr_init_hf()} or
+\verb{hf auth login}, else falls back to \code{HF_TOKEN} and the active login.
+Default (NULL) uses \code{HF_TOKEN} or the active login directly. Tokens are
+never written to \verb{_projr.yml}.}
 
 \item{structure}{"archive" or "latest". Default (NULL) is "archive".}
 

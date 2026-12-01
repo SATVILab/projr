@@ -84,14 +84,14 @@
 }
 
 # Arguments that address the repository in every helper call. A remote's
-# `token-env` names the environment variable holding its token; otherwise
-# huggingface_hub uses HF_TOKEN or the cached login.
+# `token` names its token, which the helper resolves (HF_TOKEN_<NAME>, then
+# the stored token of that name, then HF_TOKEN and the active login).
 .hf_args <- function(target = .hf_target()) {
   list(
     repo = target[["repo"]],
     repo_type = .hf_repo_type(target),
     revision = .hf_revision(target),
-    token_env = target[["token-env"]]
+    token_name = target[["token"]]
   )
 }
 
@@ -113,20 +113,51 @@
 # The helper
 # ========================
 
-# The command that runs the helper: the Python that runs `.py` build scripts
-# (`PROJR_PYTHON`, else `python3`, else `python`) and the bundled script.
-.hf_helper_command <- function() {
+# The bundled helper script.
+.hf_script <- function() {
   script <- system.file("python", "projr_hf.py", package = "projr")
   if (!nzchar(script)) {
     stop("projr's Hugging Face helper script is missing.", call. = FALSE)
   }
-  list(command = .python_get(), args = script)
+  script
+}
+
+# The command that runs the helper, chosen once per session: a Python that
+# already has huggingface_hub (>= 1.0) and hf_xet (`PROJR_PYTHON`, else
+# `python3`, else `python`), else uv, which provides a Python and the packages
+# named in the script's PEP 723 header from its own cache. Finding no uv, projr
+# offers to install one (see `.uv_ensure()`).
+.hf_helper_command <- function() {
+  if (!is.null(.hf_state$runner)) {
+    return(.hf_state$runner)
+  }
+  script <- .hf_script()
+  configured <- Sys.getenv("PROJR_PYTHON")
+  python <- .python_find(
+    if (nzchar(configured)) configured else c("python3", "python")
+  )
+  runner <- NULL
+  if (nzchar(python)) {
+    candidate <- list(command = python, args = script)
+    if (is.null(.hf_runner_problem(candidate))) {
+      runner <- candidate
+    }
+  }
+  if (is.null(runner)) {
+    uv <- .uv_ensure("use Hugging Face repositories")
+    runner <- list(
+      command = uv,
+      args = c("run", "--quiet", "--script", script)
+    )
+  }
+  .hf_state$runner <- runner
+  runner
 }
 
 # Run one helper subcommand with `args` as JSON on stdin; return its parsed
 # JSON result, or signal a classed error.
-.hf_helper_run <- function(subcommand, args = list()) {
-  runner <- .hf_helper_command()
+.hf_helper_run <- function(subcommand, args = list(), runner = NULL) {
+  runner <- runner %||% .hf_helper_command()
   input <- tempfile(fileext = ".json")
   on.exit(unlink(input), add = TRUE)
   args <- Filter(Negate(is.null), args)
@@ -197,41 +228,50 @@
   ))
 }
 
-# Check once per runner that it can import huggingface_hub (>= 1.0) and
-# hf_xet, so a build stops before it runs rather than when it publishes.
+# Why `runner` cannot run the helper, or NULL when it can: it must import
+# huggingface_hub (>= 1.0) and hf_xet.
+.hf_runner_problem <- function(runner) {
+  out <- tryCatch(
+    .hf_helper_run("check", runner = runner),
+    error = function(e) e
+  )
+  if (inherits(out, "error")) {
+    return(conditionMessage(out))
+  }
+  if (!.hf_version_at_least(out$huggingface_hub, "1.0")) {
+    return(paste0(
+      "huggingface_hub ",
+      out$huggingface_hub %||% "?",
+      " is too old; version 1.0 or later is needed."
+    ))
+  }
+  if (is.null(out$hf_xet)) {
+    return("hf_xet is not installed.")
+  }
+  NULL
+}
+
+# Check once per runner that the helper runs, so a build stops before it runs
+# rather than when it publishes.
 .hf_helper_check <- function() {
   runner <- tryCatch(.hf_helper_command(), error = function(e) e)
-  key <- if (inherits(runner, "error")) {
-    ""
-  } else {
-    paste(unlist(runner), collapse = " ")
-  }
+  key <- if (inherits(runner, "error")) "" else paste(unlist(runner), collapse = " ")
   if (nzchar(key) && key %in% .hf_state$checked) {
     return(invisible(TRUE))
   }
   problem <- if (inherits(runner, "error")) {
     conditionMessage(runner)
   } else {
-    out <- tryCatch(.hf_helper_run("check"), error = function(e) e)
-    if (inherits(out, "error")) {
-      conditionMessage(out)
-    } else if (!.hf_version_at_least(out$huggingface_hub, "1.0")) {
-      paste0(
-        "huggingface_hub ",
-        out$huggingface_hub %||% "?",
-        " is too old; version 1.0 or later is needed."
-      )
-    } else if (is.null(out$hf_xet)) {
-      "hf_xet is not installed."
-    }
+    .hf_runner_problem(runner)
   }
   if (!is.null(problem)) {
     stop(errorCondition(
       paste0(
-        "Hugging Face remotes need the Python packages huggingface_hub ",
-        "(>= 1.0) and hf_xet. Install them with ",
-        "`pip install \"huggingface_hub[hf_xet]\"` for the Python projr ",
-        "uses (PROJR_PYTHON, else python3, else python). ",
+        "Hugging Face remotes need either uv (which provides Python and the ",
+        "packages itself; run projr_init_hf() or projr_uv_install()) or a ",
+        "Python with huggingface_hub (>= 1.0) and hf_xet ",
+        "(`pip install \"huggingface_hub[hf_xet]\"` for PROJR_PYTHON, else ",
+        "python3, else python). ",
         problem
       ),
       class = c("projr_hf_python", "projr_error"),

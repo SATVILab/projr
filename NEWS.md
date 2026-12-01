@@ -1,20 +1,27 @@
 # projr (development version)
 
 * New `hf` remote type for Hugging Face Hub dataset and model repositories.
-  Register one under `remotes.hf.<title>` with a `repo` (and optionally
-  `repo-type`, `revision`, `prefix` and `token-env`) using
-  `projr_yml_remote_add_hf()` or `projr_yml_dest_add_hf()`. It uses the local
-  and S3 destinations' layout, archive and latest structures, manifests,
-  VERSION and publication records. projr publishes through the Python
-  `huggingface_hub` client (`pip install "huggingface_hub[hf_xet]"`) in a
-  short sequence of commits: an opening commit adds
-  `<prefix>/.projr/publish.json`, files go up in capped data commits, and one
-  closing commit writes the deletions and metadata and removes
-  `publish.json`; the closing commit is tagged `v<version>`. A commit by
-  anyone else in between stops the publication. `projr_get("hf", remote =
+  `projr_init_hf()` sets one up: it finds or installs the tools, registers
+  the remote, stores a token and checks write access, offering to create the
+  repository. Register remotes yourself with `projr_yml_remote_add_hf()` or
+  `projr_yml_dest_add_hf()` (`repo`, and optionally `repo-type`, `revision`,
+  `prefix` and `token`). It uses the local and S3 destinations' layout,
+  archive and latest structures, manifests, VERSION and publication records.
+  projr publishes through the Python `huggingface_hub` client, run by an
+  existing Python that has it or else by uv, which provides Python and the
+  packages itself. A publication is a short sequence of commits: an opening
+  commit adds `<prefix>/.projr/publish.json`, files go up in capped data
+  commits, and one closing commit writes the deletions and metadata and
+  removes `publish.json`; the closing commit is tagged `v<version>`. A commit
+  by anyone else in between stops the publication. `projr_get("hf", remote =
   ...)`, `projr_source()` and `projr_restore(destination = "hf:<title>")`
   read plain files from it, and refuse a repository whose `publish.json`
   shows an unfinished publication.
+
+* A remote's `token` key names its Hugging Face token instead of holding it,
+  so `_projr.yml` can be shared: projr uses `HF_TOKEN_<NAME>`, else the token
+  stored under that name in `huggingface_hub`'s token store, else `HF_TOKEN`
+  or the active login. Different remotes can use different accounts.
 
 * `projr_uv_install()` downloads uv for this platform from its GitHub
   releases, verifies the archive's SHA-256 checksum and keeps the executable

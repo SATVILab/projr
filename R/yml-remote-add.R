@@ -34,10 +34,13 @@
 #'   Default (NULL) is "dataset".
 #' @param revision character or NULL. Hugging Face branch to publish to and
 #'   read from. Default (NULL) is "main".
-#' @param token_env character or NULL. Name of the environment variable that
-#'   holds the Hugging Face token for this remote. By default
-#'   `huggingface_hub` uses `HF_TOKEN` or the cached login. Tokens are never
-#'   written to `_projr.yml`.
+#' @param token character or NULL. For Hugging Face, the name of the token
+#'   this remote uses (not the token itself). projr reads the environment
+#'   variable `HF_TOKEN_<NAME>` (name in upper case, other characters as `_`),
+#'   else the token stored under that name by `projr_init_hf()` or
+#'   `hf auth login`, else falls back to `HF_TOKEN` and the active login.
+#'   Default (NULL) uses `HF_TOKEN` or the active login directly. Tokens are
+#'   never written to `_projr.yml`.
 #' @param endpoint character or NULL. Service URL of an S3-compatible
 #'   provider, such as `https://<namespace>.s3.hf.co` for Hugging Face. Omit
 #'   for AWS.
@@ -191,7 +194,7 @@ projr_yml_remote_add_hf <- function(
   repo_type = NULL,
   revision = NULL,
   prefix = NULL,
-  token_env = NULL,
+  token = NULL,
   structure = NULL,
   path_append_label = NULL,
   content = NULL,
@@ -211,7 +214,7 @@ projr_yml_remote_add_hf <- function(
       "repo-type" = repo_type,
       revision = revision,
       prefix = prefix,
-      "token-env" = token_env
+      token = token
     ),
     structure,
     path_append_label,

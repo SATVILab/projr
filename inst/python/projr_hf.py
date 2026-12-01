@@ -11,6 +11,10 @@ is the HTTP status code when there is one (412 for a stale parent commit).
 
 Commands:
   check     versions of huggingface_hub and hf_xet
+  whoami    the account and token type behind the resolved token (never the token)
+  access    whether the resolved token can read and write a repository
+  save      store a token (from stdin) under a name in huggingface_hub's store
+  create    create a repository if it does not exist
   snapshot  head commit of a revision and the files under a path at it
   commit    one commit of additions and deletions, on top of a parent commit
   download  files at a revision, copied as regular files to their destinations
@@ -21,15 +25,56 @@ Commands:
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 
 
+def _env_name(token_name):
+    """Environment variable that overrides a named token: HF_TOKEN_<NAME>."""
+    return "HF_TOKEN_" + re.sub(r"[^A-Za-z0-9]", "_", token_name).upper()
+
+
+def _stored_tokens():
+    try:
+        from huggingface_hub.utils._auth import get_stored_tokens
+
+        return get_stored_tokens()
+    except Exception:
+        return {}
+
+
+def _resolve_token(args):
+    """The token for a remote and where it came from.
+
+    A remote's `token` names a token: the environment variable HF_TOKEN_<NAME>
+    (for CI), else the token stored under that name (`hf auth login`). Without
+    a name, or when the named token is missing, huggingface_hub's own default
+    applies: HF_TOKEN, else the active login.
+    """
+    name = args.get("token_name")
+    if name:
+        value = os.environ.get(_env_name(name))
+        if value:
+            return value, "env:" + _env_name(name)
+        value = _stored_tokens().get(name)
+        if value:
+            return value, "stored:" + name
+    if os.environ.get("HF_TOKEN"):
+        return None, "env:HF_TOKEN"
+    from huggingface_hub import get_token
+
+    return None, ("default" if get_token() else "none")
+
+
 def _api(args):
     from huggingface_hub import HfApi
 
-    return HfApi(token=args.get("token") or None)
+    token = args.get("token")
+    if token is None:
+        token, _ = _resolve_token(args)
+    return HfApi(token=token or None)
 
 
 def _repo(args):
@@ -52,6 +97,96 @@ def cmd_check(args):
     except ImportError:
         pass
     return out
+
+
+def _whoami(args):
+    info = _api(args).whoami()
+    access = info.get("auth", {}).get("accessToken", {})
+    return info, access
+
+
+def cmd_whoami(args):
+    _, source = _resolve_token(args)
+    if args.get("token"):
+        source = "given"
+    info, access = _whoami(args)
+    return {
+        "name": info.get("name"),
+        "orgs": [o.get("name") for o in info.get("orgs", [])],
+        "token_name": access.get("displayName"),
+        "role": access.get("role"),
+        "source": source,
+    }
+
+
+def _can_write(access, repo, repo_type):
+    role = access.get("role")
+    if role == "write":
+        return True
+    if role != "fineGrained":
+        return False
+    fine = access.get("fineGrained") or {}
+    if "repo.write" in (fine.get("global") or []):
+        return True
+    namespace = repo.split("/", 1)[0]
+    for scoped in fine.get("scoped") or []:
+        entity = scoped.get("entity") or {}
+        if "repo.write" not in (scoped.get("permissions") or []):
+            continue
+        if entity.get("name") == repo and entity.get("type") == repo_type:
+            return True
+        if entity.get("name") == namespace and entity.get("type") in ("user", "org"):
+            return True
+    return False
+
+
+def cmd_access(args):
+    from huggingface_hub.errors import RepositoryNotFoundError
+
+    api = _api(args)
+    repo = _repo(args)
+    try:
+        api.repo_info(**repo)
+        exists = True
+    except RepositoryNotFoundError:
+        exists = False
+    _, access = _whoami(args)
+    return {
+        "exists": exists,
+        "write": _can_write(access, repo["repo_id"], repo["repo_type"]),
+    }
+
+
+def cmd_save(args):
+    token = args.get("token")
+    name = args.get("token_name")
+    if not token or not name:
+        raise ValueError("A token and a name are needed.")
+    _whoami(args)  # stop before saving a token that does not work
+    try:
+        from huggingface_hub.utils._auth import _save_token
+
+        _save_token(token, name)
+    except ImportError:
+        import configparser
+        from huggingface_hub import constants
+
+        path = constants.HF_STORED_TOKENS_PATH
+        config = configparser.ConfigParser(interpolation=None)
+        config.read(path)
+        if not config.has_section(name):
+            config.add_section(name)
+        config.set(name, "hf_token", token)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            config.write(f)
+        os.chmod(path, 0o600)
+    return {"token_name": name}
+
+
+def cmd_create(args):
+    url = _api(args).create_repo(private=bool(args.get("private", True)), exist_ok=True, **_repo(args))
+    return {"url": str(url)}
 
 
 def cmd_snapshot(args):
@@ -126,7 +261,7 @@ def cmd_download(args):
                 filename=item["path_in_repo"],
                 revision=args.get("revision") or "main",
                 cache_dir=tmp,
-                token=args.get("token") or None,
+                token=args.get("token") or _resolve_token(args)[0] or None,
                 **_repo(args)
             )
             dest = item["dest"]
@@ -164,6 +299,10 @@ def cmd_untag(args):
 
 COMMANDS = {
     "check": cmd_check,
+    "whoami": cmd_whoami,
+    "access": cmd_access,
+    "save": cmd_save,
+    "create": cmd_create,
     "snapshot": cmd_snapshot,
     "commit": cmd_commit,
     "download": cmd_download,
@@ -182,9 +321,6 @@ def main():
         return 2
     text = sys.stdin.read()
     args = json.loads(text) if text.strip() else {}
-    token_env = args.pop("token_env", None)
-    if token_env:
-        args["token"] = os.environ.get(token_env) or None
     try:
         out = COMMANDS[sys.argv[1]](args)
     except Exception as e:  # reported to R as a classed condition

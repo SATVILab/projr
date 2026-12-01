@@ -426,7 +426,7 @@ projr_yml_check <- function(profile = NULL) {
             "aws-profile",
             "path-style"
           ),
-          "hf" = c("repo", "repo-type", "revision", "prefix", "token-env")
+          "hf" = c("repo", "repo-type", "revision", "prefix", "token")
         )
       )
       .yml_check_remote_mapping(settings, key, fields)
@@ -888,8 +888,8 @@ projr_yml_check <- function(profile = NULL) {
 }
 
 # A Hugging Face remote needs a `namespace/name` repository; the other fields
-# are strings. Tokens never belong in the configuration: `token-env` names the
-# environment variable that holds one.
+# are strings. Tokens never belong in the configuration: `token` names one,
+# and the token itself lives in the environment or huggingface_hub's store.
 .yml_check_remote_hf <- function(settings, key) {
   .assert_string(settings[["repo"]], TRUE, nm = paste0(key, ".repo"))
   pattern <- "^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$"
@@ -900,7 +900,7 @@ projr_yml_check <- function(profile = NULL) {
       call. = FALSE
     )
   }
-  for (field in c("repo-type", "revision", "prefix", "token-env")) {
+  for (field in c("repo-type", "revision", "prefix", "token")) {
     .assert_string(settings[[field]], nm = paste0(key, ".", field))
   }
   .assert_in_single(
@@ -908,5 +908,13 @@ projr_yml_check <- function(profile = NULL) {
     c("dataset", "model"),
     nm = paste0(key, ".repo-type")
   )
+  if (is.character(settings[["token"]]) && grepl("^hf_", settings[["token"]])) {
+    stop(
+      key, ".token looks like a token itself. Give the token a name instead ",
+      "and store the token with projr_init_hf(); never put tokens in ",
+      "_projr.yml.",
+      call. = FALSE
+    )
+  }
   invisible(TRUE)
 }
