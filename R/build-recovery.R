@@ -15,17 +15,16 @@
 
 .build_recovery_start <- function(root = getwd()) {
   .build_recovery_discard()
-  attempt <- paste0(
-    "attempt-",
-    gsub("-", "", uuid::UUIDgenerate(use.time = FALSE))
-  )
+  # Keep the prefix short: Windows paths are limited to 260 characters, and
+  # every snapshot path is this prefix plus a path inside an output directory.
+  attempt <- substr(gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)), 1, 8)
   dir <- file.path(root, ".projr", "recovery", attempt)
   files <- file.path(root, c("VERSION", "DESCRIPTION", "R/sysdata.rda"))
   dirs <- unique(.build_recovery_dirs(root))
   snapshot <- list()
   for (i in seq_along(dirs)) {
     path <- dirs[[i]]
-    copy <- file.path(dir, "dirs", i)
+    copy <- file.path(dir, i)
     if (dir.exists(path)) {
       fs::dir_create(dirname(copy))
       fs::dir_copy(path, copy)
