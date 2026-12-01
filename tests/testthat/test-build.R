@@ -451,7 +451,7 @@ test_that("projr_build_dev runs and collects only scripts selected by the caller
       expect_false(dir.exists(file.path(docs, "figure_files")))
       expect_true(any(grepl(
         "data:image/png;base64",
-        readLines(file.path(docs, "figure.html"), warn = FALSE),
+        readLines(file.path(docs, "quarto-report.html"), warn = FALSE),
         fixed = TRUE
       )))
       expect_false(file.exists(file.path(docs, "excluded.html")))
