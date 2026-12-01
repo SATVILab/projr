@@ -26,7 +26,7 @@ Suggests:
     remotes, roxygen2, usethis, gert, gh, credentials, gitcreds, codemeta,
     cffr, pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.0.0),
     devtools, covr, htmltools, DT, curl, rlang, withr, BiocManager,
-    pak
+    pak, paws.storage
 Config/testthat/edition: 3
 URL: https://satvilab.github.io/projr/, https://github.com/SATVILab/projr
 BugReports: https://github.com/SATVILab/projr/issues

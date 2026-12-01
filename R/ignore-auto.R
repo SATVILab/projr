@@ -126,6 +126,7 @@ projr_ignore_auto <- function() {
   .ignore_auto_file_git(c(
     "/.projr/manifests/.versions.lock",
     "/.projr/build.lock",
+    "/.projr/recovery/",
     "/.projr/logs/**",
     "/.projr/source/**",
     "/.projr/v*/",

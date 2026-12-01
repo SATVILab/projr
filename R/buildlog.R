@@ -167,7 +167,7 @@
 ) {
   yml <- .yml_get(NULL)
   resolved <- list()
-  for (type in c("github", "local")) {
+  for (type in .opt_remote_get_type()) {
     archive_type <- .dest_send_get_archive_type(
       type,
       archive_github,
@@ -179,7 +179,8 @@
         key,
         settings[["title"]],
         settings[["tag"]],
-        settings[["path"]]
+        settings[["path"]],
+        settings[["prefix"]]
       )
       if (!any(grepl(.template_token_pattern, fields, perl = TRUE))) {
         next

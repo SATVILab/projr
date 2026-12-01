@@ -17,6 +17,33 @@
   build. Prefix such files with `_`, move them out of the root, exclude them
   (`- exclude: utils.py`), or list the scripts to run.
 
+* Register a remote without selecting it with `projr_yml_remote_add_local()`,
+  `projr_yml_remote_add_github()` or `projr_yml_remote_add_s3()`; in an
+  interactive session they ask whether to also publish to it. Select a
+  registered remote with `projr_yml_dest_add()` (publishing, `build.dest`) or
+  `projr_yml_source_add()` (raw inputs, `build.source`).
+  `projr_yml_dest_add_local()` and `projr_yml_dest_add_github()` still
+  register and select in one call, joined by `projr_yml_dest_add_s3()`.
+
+* New `s3` remote type for S3-compatible object storage: AWS S3, Hugging Face
+  Storage Buckets, Cloudflare R2, Backblaze B2, MinIO and others (#1089).
+  Register one under `remotes.s3.<title>` with a `bucket` (and optionally a
+  `prefix`, `endpoint`, `region` and AWS credentials `aws-profile`) and select it
+  under `build.dest`. It uses the local destination's layout, archive and
+  latest structures, manifests, VERSION and publication records, with files
+  stored as individual objects. Credentials come from the standard AWS
+  mechanisms. Install the optional `paws.storage` package. `projr_get("s3",
+  remote = ...)`, `projr_source()` and `projr_restore(destination =
+  "s3:<title>")` read from it, verifying names and hashes against the
+  manifest.
+
+* A production build that fails before its post-build commit now restores
+  what it manages: `VERSION`, `DESCRIPTION`, the final output and docs
+  directories, and package `data/` and `R/sysdata.rda`. Before, only the
+  version was reverted, and only when a script or renderer failed; a failing
+  hook or post-build step could leave outputs cleared or half-replaced. The
+  build keeps a temporary copy of those directories in `.projr/recovery/`.
+
 * Standalone Quarto documents rendered to HTML now embed their resources by
   default, so the file opens offline, as R Markdown HTML already does. A
   document's own `embed-resources` or `self-contained` option takes

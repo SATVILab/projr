@@ -201,6 +201,11 @@
       fs::dir_create(dest)
       if (source$type == "metadata") {
         found <- TRUE
+      } else if (source$type == "s3") {
+        found <- .with_s3_target(
+          source$target,
+          .get_s3_label(source, label, version, snap, dest, hashing)
+        )
       } else if (source$type == "github") {
         found <- .get_github_label(
           source,
@@ -401,4 +406,42 @@
   )
   .restore_build_unpack(zip, dest, snap$files, hashing)
   TRUE
+}
+
+# Read a label's files for `version` (or an earlier matching snapshot) from an
+# S3 source, then verify names and hashes against the snapshot.
+.get_s3_label <- function(source, label, version, snap, dest, hashing) {
+  # A recorded empty directory has no payload to transfer.
+  if (!length(snap$files)) {
+    return(TRUE)
+  }
+  for (v in unique(c(version, snap$versions))) {
+    key <- .s3_key(.remote_get_path_rel_hierarchy(
+      source$root,
+      source$append,
+      label,
+      source$structure,
+      v,
+      pre = FALSE,
+      empty = FALSE
+    ))
+    if (!source$append && source$structure == "latest") {
+      attr(key, "label_at_root") <- TRUE
+    }
+    files <- .remote_file_ls_s3(if (nzchar(key)) key else ".")
+    if (!setequal(files, names(snap$files))) {
+      next
+    }
+    for (file in files) {
+      .s3_get(.s3_key(key, file), file.path(dest, file))
+    }
+    if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
+      return(TRUE)
+    }
+    unlink(
+      file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),
+      recursive = TRUE
+    )
+  }
+  FALSE
 }

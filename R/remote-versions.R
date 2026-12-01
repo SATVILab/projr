@@ -25,6 +25,9 @@
     )
     return(invisible(TRUE))
   }
+  if (type == "s3") {
+    return(.remote_write_manifest_s3(remote, manifest))
+  }
   .assert_in(type, "github", TRUE)
   stage <- .dir_create_tmp_random()
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
@@ -292,6 +295,11 @@
   if (type == "local") {
     store <- file.path(remote_pre, "manifests")
     legacy <- file.path(remote_pre, "manifest.csv")
+  } else if (type == "s3") {
+    stage <- .dir_create_tmp_random()
+    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    store <- .s3_manifest_stage(remote_pre, stage)
+    legacy <- file.path(stage, "manifest.csv")
   } else {
     .assert_in(type, "github", TRUE)
     stage <- .dir_create_tmp_random()
@@ -533,14 +541,25 @@
     return(character())
   }
   directory <- remote_pre
-  if (type == "local" && !isTRUE(attr(remote_pre, "label_at_root"))) {
-    directory <- file.path(remote_pre, label)
+  hierarchical <- type %in% c("local", "s3")
+  if (hierarchical && !isTRUE(attr(remote_pre, "label_at_root"))) {
+    directory <- if (type == "s3") {
+      .s3_key(remote_pre, label)
+    } else {
+      file.path(remote_pre, label)
+    }
   }
-  if (type == "local" && !dir.exists(directory)) {
+  exists <- switch(
+    type,
+    "local" = dir.exists(directory),
+    "s3" = .s3_dir_exists(directory),
+    TRUE
+  )
+  if (!exists) {
     return(character())
   }
   filenames <- .remote_ls_final(type, directory)
-  if (type == "local") {
+  if (hierarchical) {
     filenames <- grep(
       "^v?[0-9]+([.-][0-9]+)*(-empty)?$",
       filenames,
@@ -713,7 +732,8 @@
 .remote_get_recent <- function(remote_final, type) {
   switch(
     type,
-    "local" = .remote_get_recent_local(remote_final),
+    "local" = ,
+    "s3" = .remote_get_recent_local(remote_final),
     "github" = .remote_get_recent_github(remote_final)
   )
 }
@@ -754,7 +774,8 @@
 .remote_detect_structure <- function(remote, type) {
   switch(
     type,
-    "local" = .remote_detect_structure_local(remote),
+    "local" = ,
+    "s3" = .remote_detect_structure_local(remote),
     "osf" = .remote_detect_structure_osf(remote),
     "github" = .remote_detect_structure_github(remote)
   )
@@ -812,7 +833,8 @@
   switch(
     type,
     "github" = .version_get_remote_github(remote),
-    "local" = .version_get_remote_local(remote),
+    "local" = ,
+    "s3" = .version_get_remote_local(remote),
     stop("type not recognized")
   )
 }

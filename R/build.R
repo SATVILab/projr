@@ -423,6 +423,16 @@ projr_build_dev <- function(
     .log_history_add(build_type, bump_component, msg, success)
   }
   record_failure <- function(condition) {
+    tryCatch(
+      .build_recovery_restore(),
+      error = function(restore_error) {
+        message(
+          "Could not restore the files from before the build: ",
+          conditionMessage(restore_error),
+          ". A copy may remain in .projr/recovery/."
+        )
+      }
+    )
     detail <- conditionMessage(condition)
     if (
       inherits(condition, "interrupt") && (!length(detail) || !nzchar(detail))
@@ -576,6 +586,10 @@ projr_build_dev <- function(
   .build_python_check(engines, .is_dev_build(bump_component))
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
+  # Record the managed files before anything changes them (`.build_recovery_*`).
+  if (output_run) {
+    .build_recovery_start()
+  }
 
   # Plan raw-input fetches (downloads into staging only) before any changes.
   source_workspace <- .dir_create_tmp_random()
@@ -679,6 +693,8 @@ projr_build_dev <- function(
   )
 
   # record (version, rmd, git)
+  # The commit records the new state; failures from here on keep it.
+  .build_recovery_discard()
   .build_post_commit_git(bump_component, version_run_on_list, msg)
 
   # send to remotes

@@ -162,3 +162,66 @@ projr_yml_dest_add_github <- function(
     overwrite = overwrite
   )
 }
+
+# =========================================
+# s3
+# =========================================
+
+#' @title Add an S3-compatible bucket as a destination
+#'
+#' @description
+#' Register an S3-compatible bucket (AWS S3, Hugging Face Storage Buckets,
+#' Cloudflare R2, MinIO and others) as an archive and select it for
+#' production builds. The address is written under `remotes.s3.<title>`, and
+#' the selection, with its `content`, under `build.dest`. To register without
+#' selecting, use `projr_yml_remote_add_s3()`.
+#'
+#' @inheritParams projr_yml_remote_add_s3
+#' @param content character vector. Labels of directories to publish.
+#' @param overwrite logical. Whether to replace an existing remote of the same
+#'   title. Default is TRUE.
+#' @param send_cue,send_strategy,send_inspect Send settings for this
+#'   destination; see `projr_yml_dest_add()`.
+#' @return Invisibly returns `TRUE`.
+#' @export
+projr_yml_dest_add_s3 <- function(
+  title,
+  content,
+  bucket,
+  prefix = NULL,
+  endpoint = NULL,
+  region = NULL,
+  aws_profile = NULL,
+  path_style = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  overwrite = TRUE,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  profile = "default"
+) {
+  .assert_chr(content, TRUE)
+  projr_yml_remote_add_s3(
+    title,
+    bucket = bucket,
+    prefix = prefix,
+    endpoint = endpoint,
+    region = region,
+    aws_profile = aws_profile,
+    path_style = path_style,
+    structure = structure,
+    path_append_label = path_append_label,
+    overwrite = overwrite,
+    dest = FALSE,
+    profile = profile
+  )
+  projr_yml_dest_add(
+    paste0("s3:", title),
+    content = content,
+    send_cue = send_cue,
+    send_strategy = send_strategy,
+    send_inspect = send_inspect,
+    profile = profile
+  )
+}

@@ -7,7 +7,7 @@
 test_that(".yml_dest_opt_vec returns expected remote types", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  expect_identical(.yml_dest_opt_vec(), c("local", "github"))
+  expect_identical(.yml_dest_opt_vec(), c("local", "github", "s3"))
 })
 
 test_that(".yml_dest_get_type returns resolved selections", {

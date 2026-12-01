@@ -287,6 +287,16 @@
       stop("A GitHub release title and tag must match.", call. = FALSE)
     }
     yml_title[["title"]] <- title
+  } else if (type == "s3") {
+    yml_title[["title"]] <- if (is.null(destination)) {
+      .template_expand(name)
+    } else {
+      name
+    }
+    # The key prefix plays the part of a local destination's path.
+    yml_title[["prefix"]] <- .s3_key(
+      destination %||% .template_expand(yml_title[["prefix"]] %||% "")
+    )
   }
   yml_title |>
     .yml_dest_complete_title_structure(type) |>
@@ -328,6 +338,10 @@
     "github" = .yml_dest_complete_title_strategy_github(
       yml[["strategy"]],
       yml[["inspect"]]
+    ),
+    "s3" = .yml_dest_complete_title_strategy_hierarchy(
+      yml[["strategy"]],
+      yml[["inspect"]]
     )
   )
   yml
@@ -365,8 +379,15 @@
     type,
     "local" = .yml_dest_complete_title_id_local(yml),
     "github" = .yml_dest_complete_title_id_github(yml, title),
+    "s3" = .yml_dest_complete_title_id_s3(yml),
     yml
   )
+}
+
+# The bucket root is "." so that the id is never an empty string.
+.yml_dest_complete_title_id_s3 <- function(yml) {
+  yml[["id"]] <- if (nzchar(yml[["prefix"]] %||% "")) yml[["prefix"]] else "."
+  yml
 }
 
 .yml_dest_complete_title_id_local <- function(yml) {
@@ -454,7 +475,7 @@
 }
 
 .yml_dest_opt_vec <- function() {
-  c("local", "github")
+  .opt_remote_get_type()
 }
 
 # Remove emptied `remotes`/`build.dest` nodes so the YAML stays tidy.
@@ -512,11 +533,15 @@
     utils::modifyList(previous, settings)
   )
   dest <- .yml_build_dest_mapping(config[["build"]][["dest"]])
-  other <- setdiff(.yml_dest_opt_vec(), type)
+  # Other types that already register this title.
+  others <- Filter(
+    function(other) title %in% names(config[["remotes"]][[other]]),
+    setdiff(.yml_dest_opt_vec(), type)
+  )
   ref <- title
-  if (title %in% names(config[["remotes"]][[other]])) {
+  if (length(others)) {
     # A bare entry now refers to the other type; keep it unambiguous.
-    names(dest)[names(dest) == title] <- paste0(other, ":", title)
+    names(dest)[names(dest) == title] <- paste0(others[[1L]], ":", title)
     ref <- paste0(type, ":", title)
   }
   dest <- dest[!names(dest) %in% c(title, paste0(type, ":", title))]
@@ -556,7 +581,7 @@
 # -----------------
 
 .yml_dest_get_type <- function(type, profile) {
-  .assert_in_single(type, c("local", "github"), TRUE)
+  .assert_in_single(type, .opt_remote_get_type(), TRUE)
   init_list <- .yml_get(profile)[["build"]][[type]]
   if (length(init_list) == 0L) {
     return(NULL)
@@ -671,7 +696,7 @@
 
 # Resolve `title` or `<type>:<title>` to a remote declared under `remotes`.
 .yml_remote_ref_resolve <- function(ref, remotes, key) {
-  parts <- regmatches(ref, regexec("^(local|github):(.+)$", ref))[[1L]]
+  parts <- regmatches(ref, regexec("^(local|github|s3):(.+)$", ref))[[1L]]
   if (length(parts)) {
     title <- parts[[3L]]
     types <- parts[[2L]][title %in% names(remotes[[parts[[2L]]]])]
@@ -696,11 +721,10 @@
       key,
       " names ",
       ref,
-      ", which is declared under both remotes.local and remotes.github. ",
-      "Use local:",
-      ref,
-      " or github:",
-      ref,
+      ", which is declared under ",
+      paste0("remotes.", types, collapse = " and "),
+      ". Use ",
+      paste0(types, ":", ref, collapse = " or "),
       ".",
       call. = FALSE
     )

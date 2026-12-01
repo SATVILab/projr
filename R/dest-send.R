@@ -126,7 +126,7 @@
 #' @keywords internal
 #' @noRd
 .dest_send_get_type_opt <- function() {
-  c("local", "github")
+  .opt_remote_get_type()
 }
 
 #' @title Resolve archive behavior for a remote type
@@ -367,7 +367,7 @@
     always_archive
   )
   .cli_info("Updating {type} destination '{target$id}'")
-  .with_github_repo(target[["repo"]], branch = target[["branch"]], {
+  .with_remote_target(type, target, {
     # The destination root that every label's records share.
     remote_pre <- .pub_remote_pre(type, target, content_vec[[1L]])
     # Hold one claim for the whole publication, and check the history before
