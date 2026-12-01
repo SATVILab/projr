@@ -549,7 +549,6 @@ projr_build_patch(
 projr_build_dev(
   scripts = NULL,
   bump = FALSE,
-  old_dev_remove = FALSE,
   args_engine = list(),
   profile = NULL,
   clear_output = "never"

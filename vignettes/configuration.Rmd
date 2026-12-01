@@ -182,6 +182,7 @@ and `Thumbs.db`. You can delete those defaults after initialization.
 |---|---|
 | `build.scripts` | Ordered inputs for a production build. Also used by dev builds when `dev.scripts` is absent. |
 | `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to `projr_build_dev()` takes precedence. |
+| `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`, `.projr/dev/`) after it succeeds. Production builds always clear theirs. |
 | `build.hooks`, `dev.hooks` | Each accepts `pre`, `post`, and `both`. Supply R script paths under the stage. Dev and production hooks are configured independently. |
 | `pipelines.<name>` | A named set of `scripts` and `hooks` with the same formats as the inline settings. |
 | `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds fall back to `build.pipeline`. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
@@ -263,7 +264,9 @@ completed production build, for example in a fresh clone, it first sets the
 development successor (such as `0.0.2-1`). An unversioned project stages its
 working files in `.projr/dev/`. The `@version` placeholder requires
 a version set by a production build or by `projr_version_set()`.
-Development builds keep earlier build folders; use `old_dev_remove = TRUE` to delete them after a successful build.
+Development builds keep earlier build folders; set `dev.clear-old-builds: true`
+to delete them after a successful build. Production builds always clear their
+build folders.
 Use `projr_build_patch()`, `projr_build_minor()` or `projr_build_major()` to
 choose the component for a versioned build. `msg` records a build description.
 `clear_output` accepts `"pre"`, `"post"` or `"never"`. Production builds default to

@@ -366,7 +366,7 @@ test_that(".build_clear_old removes old dev builds", {
       expect_true(dir.exists(old_version))
 
       # Clear old dev builds
-      .build_clear_old(output_run = FALSE, old_dev_remove = TRUE)
+      .build_clear_old(output_run = FALSE, clear_old_builds = TRUE)
 
       # Old version should be removed
       expect_false(dir.exists(old_version))
@@ -388,11 +388,11 @@ test_that("output cache cleanup removes version directories and preserves logs",
   usethis::with_project(dir_test, {
     cache_base <- dirname(.dir_get_cache_auto_version(profile = NULL))
     unlink(cache_base, recursive = TRUE)
-    expect_false(.build_clear_old(output_run = TRUE, old_dev_remove = TRUE))
+    expect_false(.build_clear_old(output_run = TRUE, clear_old_builds = TRUE))
     expect_false(dir.exists(cache_base))
 
     fs::dir_create(cache_base)
-    expect_true(.build_clear_old(output_run = TRUE, old_dev_remove = TRUE))
+    expect_true(.build_clear_old(output_run = TRUE, clear_old_builds = TRUE))
     expect_true(dir.exists(cache_base))
     expect_length(list.files(cache_base), 0L)
 
@@ -403,7 +403,7 @@ test_that("output cache cleanup removes version directories and preserves logs",
     fs::dir_create(log_dir)
     writeLines("build record", file.path(log_dir, "build.log"))
 
-    expect_true(.build_clear_old(output_run = TRUE, old_dev_remove = TRUE))
+    expect_true(.build_clear_old(output_run = TRUE, clear_old_builds = TRUE))
     expect_identical(list.files(cache_base), "log")
     expect_identical(readLines(file.path(log_dir, "build.log")), "build record")
   })
@@ -579,7 +579,7 @@ test_that(".build_clear_old handles cache_base that doesn't exist", {
       }
 
       # Should not error
-      result <- .build_clear_old(output_run = FALSE, old_dev_remove = TRUE)
+      result <- .build_clear_old(output_run = FALSE, clear_old_builds = TRUE)
 
       # Should return FALSE since directory doesn't exist
       expect_false(result)

@@ -7,7 +7,6 @@
 projr_build_dev(
   scripts = NULL,
   bump = FALSE,
-  old_dev_remove = FALSE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
@@ -38,10 +37,6 @@ document. The project YAML is restored after rendering and post-build hooks.}
 \item{bump}{logical.
 Retained for compatibility. Supplying \code{TRUE} warns and runs a development
 build with the project's existing version, if any.}
-
-\item{old_dev_remove}{logical.
-If \code{TRUE}, then earlier build folders (\verb{.projr/v<version>/} and
-\verb{.projr/dev/}) are deleted after a successful run. Defaults to \code{FALSE}.}
 
 \item{args_engine}{List of options for the selected build engines. For one
 engine, use its native arguments directly, e.g. \code{list(quiet = TRUE)} for
@@ -88,7 +83,9 @@ Invisibly returns \code{TRUE} after a successful build.
 \description{
 Runs the selected scripts and renders documents for development.
 Development builds preserve the project's version and can run before its
-first versioned build. Staged outputs are available in the build folder,
+first versioned build. The exception: if the version is that of the last
+completed production build (for example in a fresh clone), the build first
+sets its development successor, such as \verb{0.0.2-1}. Staged outputs are available in the build folder,
 \verb{.projr/v<version>/} (see \code{\link[=projr_path_get_cache_build]{projr_path_get_cache_build()}}).
 }
 \examples{

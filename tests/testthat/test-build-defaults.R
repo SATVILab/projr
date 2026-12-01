@@ -49,8 +49,15 @@ test_that("development builds keep earlier build folders by default", {
   projr_build_dev(project = project)
   expect_true(dir.exists(".projr/v0.0.0"))
 
-  projr_build_dev(old_dev_remove = TRUE, project = project)
+  config <- yaml::read_yaml("_projr.yml")
+  config$dev <- list("clear-old-builds" = TRUE)
+  yaml::write_yaml(config, "_projr.yml")
+  projr_build_dev(project = project)
   expect_false(dir.exists(".projr/v0.0.0"))
+
+  config$dev[["clear-old-builds"]] <- "yes"
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_yml_check(), "dev.clear-old-builds")
 })
 
 test_that("a development build on a released version moves to its successor", {

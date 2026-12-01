@@ -617,11 +617,11 @@ projr_yml_check <- function(profile = NULL) {
     return(invisible(TRUE))
   }
 
-  # Only "scripts" and "hooks" keys are allowed under dev
   nm_vec <- names(yml_dev)
   if (!is.null(nm_vec) && length(nm_vec) > 0) {
-    .assert_in(nm_vec, c("scripts", "hooks", "pipeline"))
+    .assert_in(nm_vec, c("scripts", "hooks", "pipeline", "clear-old-builds"))
   }
+  .assert_flag(yml_dev[["clear-old-builds"]], nm = "dev.clear-old-builds")
 
   invisible(TRUE)
 }

@@ -240,9 +240,6 @@ projr_build_patch <- function(
 #' @param bump logical.
 #' Retained for compatibility. Supplying `TRUE` warns and runs a development
 #' build with the project's existing version, if any.
-#' @param old_dev_remove logical.
-#' If `TRUE`, then earlier build folders (`.projr/v<version>/` and
-#' `.projr/dev/`) are deleted after a successful run. Defaults to `FALSE`.
 #' @param profile character.
 #' `projr` profile to use. Sets `PROJR_PROFILE` for the build, so it
 #' overrides that variable and the `profile` key in `_projr-local.yml` and
@@ -263,7 +260,6 @@ projr_build_patch <- function(
 projr_build_dev <- function(
   scripts = NULL,
   bump = FALSE,
-  old_dev_remove = FALSE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
@@ -271,7 +267,6 @@ projr_build_dev <- function(
   project = NULL
 ) {
   .assert_flag(bump, TRUE)
-  .assert_flag(old_dev_remove, TRUE)
   if (bump) {
     warning(
       "Development builds do not change the project version. Remove bump = TRUE.",
@@ -283,7 +278,6 @@ projr_build_dev <- function(
   .build(
     scripts = scripts,
     bump_component = NULL,
-    old_dev_remove = old_dev_remove,
     args_engine = args_engine,
     profile = profile,
     pipeline = pipeline,
@@ -332,7 +326,6 @@ projr_build_dev <- function(
 .build <- function(
   scripts = NULL,
   bump_component,
-  old_dev_remove = TRUE,
   msg = "",
   args_engine,
   profile,
@@ -511,7 +504,6 @@ projr_build_dev <- function(
           version_run_on_list,
           bump_component,
           msg,
-          old_dev_remove,
           archive_github,
           archive_local,
           always_archive,
@@ -655,7 +647,6 @@ projr_build_dev <- function(
   version_run_on_list,
   bump_component,
   msg,
-  old_dev_remove,
   archive_github,
   archive_local,
   always_archive,
@@ -689,7 +680,6 @@ projr_build_dev <- function(
   # send to remotes
   .build_post_send_dest(
     bump_component,
-    old_dev_remove,
     archive_github,
     archive_local,
     always_archive
@@ -807,7 +797,6 @@ projr_build_dev <- function(
 # send to remotes
 .build_post_send_dest <- function(
   bump_component,
-  old_dev_remove,
   archive_github,
   archive_local,
   always_archive
@@ -827,9 +816,12 @@ projr_build_dev <- function(
     archive_local,
     always_archive
   )
+  # Production builds always clear their build folders; development builds
+  # only with dev.clear-old-builds.
+  output_run <- .build_get_output_run(bump_component)
   .build_clear_old(
-    .build_get_output_run(bump_component),
-    old_dev_remove
+    output_run,
+    output_run || .yml_dev_get_clear_old_builds(NULL)
   )
 }
 
