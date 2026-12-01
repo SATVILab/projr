@@ -533,11 +533,15 @@
     utils::modifyList(previous, settings)
   )
   dest <- .yml_build_dest_mapping(config[["build"]][["dest"]])
-  other <- setdiff(.yml_dest_opt_vec(), type)
+  # Other types that already register this title.
+  others <- Filter(
+    function(other) title %in% names(config[["remotes"]][[other]]),
+    setdiff(.yml_dest_opt_vec(), type)
+  )
   ref <- title
-  if (title %in% names(config[["remotes"]][[other]])) {
+  if (length(others)) {
     # A bare entry now refers to the other type; keep it unambiguous.
-    names(dest)[names(dest) == title] <- paste0(other, ":", title)
+    names(dest)[names(dest) == title] <- paste0(others[[1L]], ":", title)
     ref <- paste0(type, ":", title)
   }
   dest <- dest[!names(dest) %in% c(title, paste0(type, ":", title))]
