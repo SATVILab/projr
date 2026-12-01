@@ -1,5 +1,36 @@
 # Technical changelog
 
+## 0.10.0
+
+- Add `remotes.<type>.<title>.content` to declare the labels a remote
+  holds. `.source_targets_discover()` trusts it instead of probing;
+  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+  picks its default destination from it; `.yml_build_dest_resolve()`
+  uses it when `build.dest` gives no content.
+- Resolve the `project` label to the root in `.yml_dir_get_path()` and
+  reject `directories.project`.
+- Stage builds in `.projr/v<version>/` (`.projr/dev/`) via
+  `.dir_get_build_root()`; `directories.<cache>.projr: true` restores
+  `<cache>/projr/`. Old-build clearing removes only `v<version>`/`dev`
+  folders, and replay protects only the `.projr` state paths.
+- Record publications per destination (`R/publication.R`,
+  `R/publication-render.R`): upsert `VERSION-history.csv` before
+  `BUILD-history.csv`, then regenerate `VERSION`, keeping the `Project:`
+  and `<label>:` lines. Add `.dest_check_overlap()` before rendering.
+  Capture `PROJR_BUILD_STARTED`/`PROJR_BUILD_FINISHED` in the build
+  context.
+- Stop committing the post-build development version bump; remove the
+  unused `.build_git_msg_get*()` helpers.
+- [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+  restores from registered local archives (#1080).
+- [`projr_restore_repo()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)/[`projr_restore_repo_wd()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)
+  take `remote`.
+- Accept a GitHub upload that stored its asset despite a server error,
+  else retry once. Make `.retry_with_backoff()` exponential and drop
+  `exponential_base`.
+- Use the running R’s `Rscript`, and fix script exclusions through
+  symlinked or short-name paths on macOS and Windows.
+
 ## 0.9.0
 
 - Add `build.source` and `remotes.<type>.<title>.get` (`version`, `cue`,

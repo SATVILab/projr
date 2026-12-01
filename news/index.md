@@ -1,6 +1,6 @@
 # Changelog
 
-## projr (development version)
+## projr 0.10.0
 
 - [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
   can restore a checkout’s inputs from a local archive as well as a

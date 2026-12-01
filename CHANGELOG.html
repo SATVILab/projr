@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,20 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0100">0.10.0<a class="anchor" aria-label="anchor" href="#id_0100"></a></h2>
+<ul><li>Add <code>remotes.&lt;type&gt;.&lt;title&gt;.content</code> to declare the labels a remote holds. <code>.source_targets_discover()</code> trusts it instead of probing; <code><a href="reference/projr_restore.html">projr_restore()</a></code> picks its default destination from it; <code>.yml_build_dest_resolve()</code> uses it when <code>build.dest</code> gives no content.</li>
+<li>Resolve the <code>project</code> label to the root in <code>.yml_dir_get_path()</code> and reject <code>directories.project</code>.</li>
+<li>Stage builds in <code>.projr/v&lt;version&gt;/</code> (<code>.projr/dev/</code>) via <code>.dir_get_build_root()</code>; <code>directories.&lt;cache&gt;.projr: true</code> restores <code>&lt;cache&gt;/projr/</code>. Old-build clearing removes only <code>v&lt;version&gt;</code>/<code>dev</code> folders, and replay protects only the <code>.projr</code> state paths.</li>
+<li>Record publications per destination (<code>R/publication.R</code>, <code>R/publication-render.R</code>): upsert <code>VERSION-history.csv</code> before <code>BUILD-history.csv</code>, then regenerate <code>VERSION</code>, keeping the <code>Project:</code> and <code>&lt;label&gt;:</code> lines. Add <code>.dest_check_overlap()</code> before rendering. Capture <code>PROJR_BUILD_STARTED</code>/<code>PROJR_BUILD_FINISHED</code> in the build context.</li>
+<li>Stop committing the post-build development version bump; remove the unused <code>.build_git_msg_get*()</code> helpers.</li>
+<li>
+<code><a href="reference/projr_restore.html">projr_restore()</a></code> restores from registered local archives (#1080).</li>
+<li>
+<code><a href="reference/projr_restore_repo.html">projr_restore_repo()</a></code>/<code><a href="reference/projr_restore_repo.html">projr_restore_repo_wd()</a></code> take <code>remote</code>.</li>
+<li>Accept a GitHub upload that stored its asset despite a server error, else retry once. Make <code>.retry_with_backoff()</code> exponential and drop <code>exponential_base</code>.</li>
+<li>Use the running R’s <code>Rscript</code>, and fix script exclusions through symlinked or short-name paths on macOS and Windows.</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_090">0.9.0<a class="anchor" aria-label="anchor" href="#id_090"></a></h2>
 <ul><li>Add <code>build.source</code> and <code>remotes.&lt;type&gt;.&lt;title&gt;.get</code> (<code>version</code>, <code>cue</code>, <code>inspect</code>, <code>strategy</code>, <code>conflict</code>). Builds plan fetches into staging before any hook, stop on conflicts before local changes, and install verified files before hashing raw inputs. Fetch records live in the Git-ignored <code>.projr/source/</code>; production builds log sources in <code>BUILDLOG.md</code>.</li>

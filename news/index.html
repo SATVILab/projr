@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,7 +42,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.10.0" id="projr-0100">projr 0.10.0<a class="anchor" aria-label="anchor" href="#projr-0100"></a></h2>
 <ul><li><p><code><a href="../reference/projr_restore.html">projr_restore()</a></code> can restore a checkout’s inputs from a local archive as well as a GitHub release (<a href="https://github.com/SATVILab/projr/issues/1080" class="external-link">#1080</a>). Name it with <code>destination</code>, as a title or <code>"local:&lt;title&gt;"</code>. It is the default when <code>remotes.local.archive</code> is the only archive registered. <code>projr_source(version = "current")</code> now accepts a local remote too.</p></li>
 <li><p>After a production build, projr no longer commits the development version bump (such as <code>0.0.2-1</code>). Its commit reused the build message (<code>Build v0.0.2-1: ...</code>), so it looked like a second build. The pushed branch now ends at the build commit, and the next build’s pre-build snapshot commits the bump.</p></li>
 <li><p>Each destination now keeps a publication history (<a href="https://github.com/SATVILab/projr/issues/1057" class="external-link">#1057</a>). <code>VERSION-history.csv</code> records every directory of each published build: the directory version it uses, whether it is available, empty, replaced or not published there, and how projr checked it. <code>BUILD-history.csv</code> records each publication’s run ID, analysis start and finish times, publication time, commit, branch, upstream and credential-free Git remotes. <code>VERSION</code> is now generated from them for readers, and keeps the <code>Project:</code> and <code>&lt;label&gt;:</code> lines older clients read. A production build also stops before rendering if two remotes would publish the same directory to the same release or path.</p></li>
