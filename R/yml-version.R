@@ -86,3 +86,8 @@
   .assert_string(version_format, TRUE)
   .assert_in(version_format, version_valid_vec, TRUE)
 }
+
+# Whether projr makes standalone Quarto HTML self-contained (default TRUE).
+.yml_settings_self_contained_html <- function(profile) {
+  !isFALSE(.yml_get(profile)[["settings"]][["self-contained-html"]])
+}

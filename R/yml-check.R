@@ -52,7 +52,17 @@ projr_yml_check <- function(profile = NULL) {
     stop("settings must be a YAML mapping.", call. = FALSE)
   }
   if (length(settings)) {
-    .assert_in(names(settings), c("hashing", "version-format"), nm = "settings")
+    .assert_in(
+      names(settings),
+      c("hashing", "version-format", "self-contained-html"),
+      nm = "settings"
+    )
+  }
+  if ("self-contained-html" %in% names(settings)) {
+    .assert_flag(
+      settings[["self-contained-html"]],
+      nm = "settings.self-contained-html"
+    )
   }
   hashing <- settings[["hashing"]] %||% list()
   if (!is.list(hashing) || (length(hashing) && is.null(names(hashing)))) {

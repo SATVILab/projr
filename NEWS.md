@@ -1,5 +1,10 @@
 # projr (development version)
 
+* Standalone Quarto documents rendered to HTML now embed their resources by
+  default, so the file opens offline, as R Markdown HTML already does. A
+  document's own `embed-resources` or `self-contained` option takes
+  precedence; set `settings.self-contained-html: false` to turn this off.
+
 * Breaking: production builds no longer clear final output directories
   before building by default. Set `build.clear-output: pre` (or `post`) in
   `_projr.yml` to clear them. The `clear_output` argument and the
