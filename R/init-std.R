@@ -52,7 +52,6 @@
 #' @details The \code{projr_init} function is a wrapper that calls several helper functions to
 #' perform the following tasks:
 #' \itemize{
-#'   \item Prevent working directory errors by ensuring the \pkg{usethis} project is set.
 #'   \item Create project directories.
 #'   \item Generate a README file (in Markdown or R Markdown format).
 #'   \item Initialize a renv environment, optionally with Bioconductor support.
@@ -83,9 +82,6 @@ projr_init <- function(
   lit_doc = NULL
 ) {
   .init_yml_std(projr_yml)
-
-  # try prevent working directory errors
-  .init_usethis_std()
 
   # desc
   .init_desc_std(desc)
@@ -118,12 +114,6 @@ projr_init <- function(
   .init_github(github, github_user, github_org, github_public)
 
   invisible(TRUE)
-}
-
-.init_usethis_std <- function() {
-  .dep_install_only("usethis")
-  # Set project to current directory with force=TRUE
-  usethis::proj_set(.path_get(), force = TRUE)
 }
 
 #' @rdname projr_init
@@ -197,8 +187,6 @@ projr_init_git <- function(commit = TRUE) {
 
 .init_readme_std_impl <- function(readme_rmd) {
   .cli_info("Creating README file.")
-  # Create the README file directly instead of using usethis
-  # to avoid project validation issues
   path_readme <- paste0(
     "README.",
     if (readme_rmd) "Rmd" else "md"
@@ -328,23 +316,12 @@ projr_init_git <- function(commit = TRUE) {
     "Proprietary"
   )
   .assert_in(x, opt_vec, TRUE)
-  .dep_install_only("usethis")
-  switch(
-    x,
-    "ccby" = ,
-    "CC-BY" = usethis::use_ccby_license(),
-    "apache" = ,
-    "Apache 2.0" = usethis::use_apache_license(),
-    "cc0" = ,
-    "CC0" = usethis::use_cc0_license(),
-    "proprietary" = ,
-    "Proprietary" = {
-      .cli_info(
-        "Replace [First Name] [Last Name] with your name in LICENSE file."
-      )
-      usethis::use_proprietary_license("[First Name] [Last Name]")
-    }
-  )
+  if (tolower(x) == "proprietary") {
+    .cli_info(
+      "Replace [First Name] [Last Name] with your name in LICENSE file."
+    )
+  }
+  .init_license_write(x, "[First Name] [Last Name]")
 }
 
 # ========================================

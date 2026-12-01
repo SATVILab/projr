@@ -830,3 +830,61 @@
     error = function(e) character(0)
   )
 }
+
+# Remotes
+# ---------------------------------
+
+# Add a remote, as `git remote add <name> <url>`.
+.git_remote_add <- function(name, url) {
+  .assert_string(name, TRUE)
+  .assert_string(url, TRUE)
+  switch(
+    .git_system_get(),
+    "git" = .git_run_write(c("remote", "add", name, url), stdout = TRUE),
+    "gert" = gert::git_remote_add(url = url, name = name, repo = .path_get()),
+    stop(paste0(.git_system_get(), " not recognised"))
+  )
+  invisible(TRUE)
+}
+
+# URL of a remote, or NULL if there is no such remote.
+.git_remote_url_get <- function(name) {
+  if (!.git_repo_check_exists()) {
+    return(NULL)
+  }
+  url <- switch(
+    .git_system_get(),
+    "git" = .gh_git_exec(c("remote", "get-url", name)),
+    "gert" = {
+      remotes <- tryCatch(
+        gert::git_remote_list(repo = .path_get()),
+        error = function(e) NULL
+      )
+      if (is.null(remotes)) NULL else remotes$url[remotes$name == name]
+    }
+  )
+  if (length(url) == 0L || !nzchar(url[[1]])) NULL else url[[1]]
+}
+
+# Push `branch` to `remote` and set it as the upstream branch.
+.git_push_set_upstream <- function(remote, branch) {
+  .assert_string(remote, TRUE)
+  .assert_string(branch, TRUE)
+  switch(
+    .git_system_get(),
+    "git" = .git_run_write(
+      c("push", .git_quiet_flag(), "--set-upstream", remote, branch),
+      stdout = TRUE,
+      stderr = TRUE
+    ),
+    "gert" = gert::git_push(
+      remote = remote,
+      refspec = paste0("refs/heads/", branch),
+      set_upstream = TRUE,
+      verbose = interactive() && .cli_should_show("std"),
+      repo = .path_get()
+    ),
+    stop(paste0(.git_system_get(), " not recognised"))
+  )
+  invisible(TRUE)
+}

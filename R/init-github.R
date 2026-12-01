@@ -58,7 +58,7 @@ projr_init_github <- function(
     "\n",
     "To easily set it in less than two minutes, do the following:\n",
     "1. If you do not have a GitHub account, create one here: https://github.com\n", # nolint: line_length_linter.
-    "2. In R, run usethis::create_github_token()\n",
+    "2. Create a token at https://github.com/settings/tokens\n",
     "3. In R, run gitcreds::gitcreds_set()\n",
     "4. Paste the token from step 1 into the R command line (terminal), and press enter\n", # nolint: line_length_linter.
     "For more details, see https://happygitwithr.com/https-pat#tldr\n",
@@ -89,7 +89,6 @@ projr_init_github <- function(
     .cli_info("GitHub remote already set, so skipping creation of GitHub repo.") # nolint
     return(invisible(FALSE))
   }
-  .dep_install_only(c("gh", "usethis"))
   .init_github_impl(user, org, public)
 }
 
@@ -107,7 +106,7 @@ projr_init_github <- function(
   user <- user %||%
     tryCatch(
       {
-        gh::gh_whoami()$login
+        .init_github_token_login(.auth_get_github_pat_find())
       },
       error = function(e) {
         NULL
@@ -118,8 +117,7 @@ projr_init_github <- function(
       "Failed to get GitHub user information. Please check your GitHub authentication."
     ) # nolint line_length_linter.
   }
-  # Check if repository already exists
-  repo_name <- basename(getwd())
+  repo_name <- .init_project_name()
   if (
     .init_github_handle_existing_repo(
       owner = user,
@@ -130,18 +128,7 @@ projr_init_github <- function(
   }
 
   .cli_info("Creating GitHub remote for user {user}")
-  result <- tryCatch(
-    usethis::use_github(private = !public),
-    error = function(e) {
-      .init_github_actual_user_error(public)
-      NULL
-    }
-  )
-  if (!is.null(result)) {
-    # Do something if the call was successful.
-    .cli_info("GitHub remote created successfully!")
-  }
-  invisible(TRUE)
+  .init_github_create(repo = repo_name, org = NULL, public = public)
 }
 
 #' Check if GitHub repository exists using httr
@@ -246,9 +233,8 @@ projr_init_github <- function(
 
     if (response == 1L) {
       # Set the remote
-      .dep_install_only("usethis")
       tryCatch(
-        usethis::use_git_remote("origin", repo_url),
+        .git_remote_add("origin", repo_url),
         error = function(e) {
           stop(
             "Failed to set GitHub remote: ",
@@ -281,91 +267,177 @@ projr_init_github <- function(
       ". ",
       "Cannot proceed in non-interactive mode. ",
       "Either use a different repository name or set it as remote manually with:\n",
-      "  usethis::use_git_remote('origin', '",
+      "  git remote add origin ",
       repo_url,
-      "')",
       call. = FALSE
     )
   }
 }
 
-.init_github_actual_user_error <- function(public) {
-  .cli_info("Failed to create GitHub remote")
-  .cli_info("Can try again later with:")
-  .cli_info("usethis::use_github(private = {!public})")
-}
-
 .init_github_impl_org <- function(public, org) {
   .cli_info("Creating GitHub remote for organisation {org}")
-  if ("username" %in% names(formals(usethis::use_github))) {
-    .init_github_impl_org_old(public, org)
+  repo_name <- .init_project_name()
+  if (
+    .init_github_handle_existing_repo(
+      owner = org,
+      repo = repo_name
+    )
+  ) {
+    return(invisible(FALSE))
+  }
+  .init_github_create(repo = repo_name, org = org, public = public)
+}
+
+# Create the GitHub repository, add it as `origin` and push the current
+# branch to it with upstream tracking (what usethis::use_github() did).
+.init_github_create <- function(repo, org, public) {
+  created <- tryCatch(
+    .gh_repo_create_httr(
+      name = repo,
+      org = org,
+      private = !public,
+      description = .init_github_repo_description()
+    ),
+    error = function(e) {
+      msg <- conditionMessage(e)
+      .cli_info("Failed to create GitHub remote: {msg}")
+      .cli_info("Can try again later with:")
+      if (is.null(org)) {
+        .cli_info("projr::projr_init_github(public = {public})")
+      } else {
+        .cli_info(
+          "projr::projr_init_github(org = '{org}', public = {public})"
+        )
+      }
+      NULL
+    }
+  )
+  if (is.null(created)) {
+    return(invisible(FALSE))
+  }
+  html_url <- created[["html_url"]]
+  clone_url <- created[["clone_url"]]
+  .cli_success("Created GitHub repository {html_url}")
+  branch <- .git_branch_get()
+  pushed <- tryCatch(
+    {
+      .cli_info("Setting remote origin to {clone_url}")
+      .git_remote_add("origin", clone_url)
+      .cli_info(
+        "Pushing {branch} branch to GitHub and setting origin/{branch} as upstream branch."
+      )
+      .git_push_set_upstream("origin", branch)
+      TRUE
+    },
+    error = function(e) {
+      msg <- conditionMessage(e)
+      .cli_info("Failed to set up or push to the GitHub remote: {msg}")
+      .cli_info("Can try again later with:")
+      if (!.is_string(.git_remote_url_get("origin"))) {
+        .cli_info("git remote add origin {clone_url}")
+      }
+      .cli_info("git push --set-upstream origin {branch}")
+      FALSE
+    }
+  )
+  if (pushed) {
+    .cli_success("GitHub remote created successfully!")
+  }
+  invisible(pushed)
+}
+
+# GitHub repository description: a package's Title, as usethis used.
+.init_github_repo_description <- function() {
+  if (!.init_is_package()) {
+    return("")
+  }
+  title <- tryCatch(
+    desc::desc_get_field("Title", default = "", file = .path_get("DESCRIPTION")),
+    error = function(e) ""
+  )
+  # skip the unfilled placeholder in projr's DESCRIPTION template
+  if (!.is_string(title) || grepl("{{", title, fixed = TRUE)) {
+    return("")
+  }
+  gsub("\n", " ", title)
+}
+
+#' Create a GitHub repository using httr
+#'
+#' @description
+#' Creates a repository for the authenticated user (`POST /user/repos`) or for
+#' an organisation (`POST /orgs/{org}/repos`).
+#'
+#' @param name Character string. Repository name.
+#' @param org Character string or `NULL`. Organisation to own the repository.
+#' @param private Logical. Whether the repository is private.
+#' @param description Character string. Repository description.
+#' @param api_url Character string. Optional GitHub API URL for enterprise instances.
+#' @param token Character string. Optional GitHub token.
+#'
+#' @return The created repository, as parsed from GitHub's response
+#'   (including `html_url` and `clone_url`).
+#' @keywords internal
+.gh_repo_create_httr <- function(
+  name,
+  org = NULL,
+  private = TRUE,
+  description = "",
+  api_url = NULL,
+  token = NULL
+) {
+  .assert_string(name, required = TRUE)
+  .assert_string(org)
+  .assert_flag(private, required = TRUE)
+  base <- .github_api_base(api_url)
+  url <- if (is.null(org)) {
+    paste0(base, "/user/repos")
   } else {
-    .init_github_impl_org_new(public, org)
+    sprintf("%s/orgs/%s/repos", base, utils::URLencode(org, reserved = TRUE))
   }
-}
-
-.init_github_impl_org_new <- function(public, org) {
-  # Check if repository already exists
-  repo_name <- basename(getwd())
-  if (
-    .init_github_handle_existing_repo(
-      owner = org,
-      repo = repo_name
-    )
-  ) {
-    return(invisible(FALSE))
+  tok <- token %||% .auth_get_github_pat_find(api_url = api_url)
+  if (!.is_string(tok)) {
+    stop("No GitHub token found to create the repository.", call. = FALSE)
   }
-
-  result <- tryCatch(
-    usethis::use_github(
-      organisation = org,
-      private = !public
-    ),
-    error = function(e) {
-      .init_github_impl_org_new_error(public, org)
-      NULL
-    }
+  body <- list(name = name, description = description, private = private)
+  resp <- .gh_api_post(url, body, tok)
+  if (identical(resp$status, 201L)) {
+    return(resp$body)
+  }
+  detail <- resp$body[["message"]]
+  errors <- vapply(
+    resp$body[["errors"]] %||% list(),
+    function(x) if (is.list(x)) x[["message"]] %||% "" else as.character(x),
+    character(1)
   )
-  if (!is.null(result)) {
-    .cli_info("GitHub remote for organisation created successfully!")
-  }
-  invisible(TRUE)
-}
-
-.init_github_impl_org_old <- function(public, org) {
-  # Check if repository already exists
-  repo_name <- basename(getwd())
-  if (
-    .init_github_handle_existing_repo(
-      owner = org,
-      repo = repo_name
-    )
-  ) {
-    return(invisible(FALSE))
-  }
-  result <- tryCatch(
-    usethis::use_github(
-      username = org,
-      private = !public
-    ),
-    error = function(e) {
-      .init_github_impl_org_old_error(public, org)
-      NULL
-    }
+  detail <- paste(c(detail, errors[nzchar(errors)]), collapse = "; ")
+  stop(
+    "GitHub could not create repository '",
+    org %||% "<user>",
+    "/",
+    name,
+    "' (HTTP ",
+    resp$status,
+    ")",
+    if (nzchar(detail)) paste0(": ", detail),
+    call. = FALSE
   )
-  if (!is.null(result)) {
-    .cli_info("GitHub remote for organisation created successfully!")
-  }
-  invisible(TRUE)
 }
 
-.init_github_impl_org_old_error <- function(public, org) {
-  .cli_info("Failed to create GitHub remote")
-  .cli_info("Can try again later with:")
-  .cli_info("usethis::use_github(username = '{org}', private = {!public})")
-}
-.init_github_impl_org_new_error <- function(public, org) {
-  .cli_info("Failed to create GitHub remote")
-  .cli_info("Can try again later with:")
-  .cli_info("usethis::use_github(organisation = '{org}', private = {!public})")
+# POST `body` as JSON to a GitHub API `url`; the request seam for tests.
+.gh_api_post <- function(url, body, token) {
+  .dep_install_only("httr")
+  resp <- httr::POST(
+    url,
+    httr::add_headers(
+      Accept = "application/vnd.github+json",
+      Authorization = paste("token", token)
+    ),
+    body = body,
+    encode = "json"
+  )
+  list(
+    status = httr::status_code(resp),
+    body = tryCatch(httr::content(resp, as = "parsed"), error = function(e) NULL)
+  )
 }
