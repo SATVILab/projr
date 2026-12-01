@@ -270,8 +270,9 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     .yml_get_filter_top_level()
 }
 
-.yml_get_filter_top_level <- function(yml) {
-  nm_list <- list(
+# Top-level keys projr reads; `projr_yml_check()` rejects any other.
+.yml_top_level_names <- function() {
+  list(
     "directories",
     "remotes",
     "build",
@@ -282,6 +283,10 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     "profile",
     "pipelines"
   )
+}
+
+.yml_get_filter_top_level <- function(yml) {
+  nm_list <- .yml_top_level_names()
 
   pos_list <- lapply(nm_list, .yml_get_filter_top_level_ind, yml = yml)
   pos_vec <- unlist(Filter(Negate(is.null), pos_list), use.names = FALSE)

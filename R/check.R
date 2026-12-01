@@ -18,7 +18,7 @@
       value |> .string_create()
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -37,7 +37,7 @@
       attr |> .string_create()
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -55,7 +55,7 @@
 
   msg <- paste0(nm, " must have attribute ", attr)
   .cli_debug("Validation failed: {msg}")
-  stop(msg, call. = FALSE)
+  stop(msg, call. = FALSE, class = "projr_invalid_input")
 }
 
 .assert_has_not <- function(x, value, required = FALSE, nm = NULL) {
@@ -72,7 +72,7 @@
       .string_create(value, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -91,7 +91,7 @@
       .string_create(value, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -106,7 +106,7 @@
   if (anyNA(x) || !length(x) || !all(grepl(pattern, x))) {
     msg <- paste0(nm, " must all match ", pattern)
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -121,7 +121,7 @@
   if (!any(grepl(pattern, x))) {
     msg <- paste0(nm, " must contain at least one match for ", pattern)
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -137,7 +137,7 @@
   if (!grepl(pattern, x)) {
     msg <- paste0(nm, " must match ", pattern)
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -158,7 +158,7 @@
       .string_create(class, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -176,7 +176,7 @@
       .string_create(class, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -195,7 +195,7 @@
       .string_create(class, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -215,7 +215,7 @@
       .string_create(class, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -226,7 +226,11 @@
     any(grepl('[/\\\\:*?"<>|[:cntrl:]]|^[.]|[. ]$', label)) ||
       anyDuplicated(tolower(unique(label)))
   ) {
-    stop("Each label must be a distinct directory name.", call. = FALSE)
+    stop(
+      "Each label must be a distinct directory name.",
+      call. = FALSE,
+      class = "projr_invalid_input"
+    )
   }
 }
 
@@ -242,7 +246,7 @@
   if (!.is_string(x) || !dir.exists(x)) {
     msg <- paste0("The directory ", nm, " must exist")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -255,7 +259,7 @@
   if (!.is_chr(x) || !all(dir.exists(x))) {
     msg <- paste0("The ", nm, " directories must exist")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -285,7 +289,7 @@
       paste(sub, collapse = ", ")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -298,7 +302,7 @@
   if (!.is_path_not_file(x)) {
     msg <- paste0(nm, " must not be a pre-existing file")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -351,7 +355,7 @@
       .string_create(x, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -375,7 +379,7 @@
       .string_create(x, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -414,7 +418,7 @@
       .string_create(offending, sep = "\n")
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -439,7 +443,7 @@
   if (!.is_lgl(x)) {
     msg <- paste0(nm, " must be a non-NA logical vector with positive length")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -456,7 +460,7 @@
   if (!is.logical(x) || !is.null(dim(x))) {
     msg <- paste0(nm, " must be a logical vector")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -469,7 +473,7 @@
   if (!.is_flag(x)) {
     msg <- paste0(nm, " must be a non-NA flag (TRUE or FALSE)")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -483,7 +487,7 @@
   if (!.is_flag_min(x)) {
     msg <- paste0(nm, " must be a flag (TRUE or FALSE)")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -500,7 +504,7 @@
   if (!.is_num(x)) {
     msg <- paste0(nm, " must be a non-NA numeric vector with positive length")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -521,7 +525,13 @@
       x != trunc(x) ||
       x > .Machine$integer.max
   ) {
-    stop(nm, " must be a whole number of at least ", minimum, call. = FALSE)
+    stop(
+      nm,
+      " must be a whole number of at least ",
+      minimum,
+      call. = FALSE,
+      class = "projr_invalid_input"
+    )
   }
   invisible(TRUE)
 }
@@ -534,7 +544,7 @@
   if (!is.numeric(x) || !is.null(dim(x))) {
     msg <- paste0(nm, " must be a numeric vector")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -550,7 +560,7 @@
       " must be a non-NA number (a numeric vector of length one)"
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -563,7 +573,7 @@
   if (!.is_number_min(x)) {
     msg <- paste0(nm, " must be a number (a numeric vector of length one)")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE) # nolint: line_length_linter.
+    stop(msg, call. = FALSE, class = "projr_invalid_input") # nolint: line_length_linter.
   }
   invisible(TRUE)
 }
@@ -579,7 +589,7 @@
   if (!.is_chr(x)) {
     msg <- paste0(nm, " must be a non-empty character vector")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -599,7 +609,7 @@
       " must be a non-empty character vector with no NA entries"
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -616,7 +626,7 @@
   if (!is.character(x) || !is.null(dim(x))) {
     msg <- paste0(nm, " must be character")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -630,7 +640,7 @@
   if (!.is_string(x)) {
     msg <- paste0(nm, " must be a non-empty string")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -647,7 +657,7 @@
   if (!.is_string_mid(x)) {
     msg <- paste0(nm, " must be a non-empty string")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -660,7 +670,7 @@
   if (!.is_string_min(x)) {
     msg <- paste0(nm, " must be a string (a length-one character vector)")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -674,7 +684,7 @@
   if (!.is_chr(x)) {
     msg <- paste0(nm, " must be non-empty")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -689,7 +699,7 @@
   if (!.is_string_min(x) || is.na(x) || nchar(x) != nchar) {
     msg <- paste0(nm, " must be ", nchar, " characters long")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -704,7 +714,7 @@
   if (!.is_chr_mid(x) || any(nchar(x) != nchar)) {
     msg <- paste0(nm, " must have ", nchar, " characters in every element")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -749,7 +759,7 @@
   if (!.is_len_1(x)) {
     msg <- paste0(nm, " must have length one")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -762,7 +772,7 @@
   if (!.is_len_pos(x)) {
     msg <- paste0(nm, " must have positive length")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -785,7 +795,7 @@
       length(x)
     )
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -822,7 +832,7 @@
     if (!.is_string_mid(nm)) {
       msg <- "`nm` must be a string"
       .cli_debug("Validation failed: {msg}")
-      stop(msg, call. = FALSE)
+      stop(msg, call. = FALSE, class = "projr_invalid_input")
     }
     return(nm)
   }
@@ -854,7 +864,7 @@
   if (!.is_given_full(x)) {
     msg <- paste0(nm, " must be given")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -868,7 +878,7 @@
   if (!.is_given_mid(x)) {
     msg <- paste0(nm, " must be given")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }
@@ -882,7 +892,7 @@
   if (!.is_given_mid(x)) {
     msg <- paste0(nm, " must be given")
     .cli_debug("Validation failed: {msg}")
-    stop(msg, call. = FALSE)
+    stop(msg, call. = FALSE, class = "projr_invalid_input")
   }
   invisible(TRUE)
 }

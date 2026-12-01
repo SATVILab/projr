@@ -63,8 +63,8 @@
     .scripts_get_inc_all_rmd(),
     .scripts_get_inc_all_r()
   ) |>
-    # run in alphabetical order
-    sort()
+    # Byte order, so every locale runs scripts in the same order.
+    sort(method = "radix")
 }
 
 .scripts_get_inc_all_qmd <- function() {
@@ -135,7 +135,7 @@
         )
       }
     }
-    sort(matched)
+    sort(matched, method = "radix")
   })
   files <- as.character(unlist(matches, use.names = FALSE))
   keep <- !duplicated(files)

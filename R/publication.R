@@ -299,16 +299,17 @@
   )
 }
 
-# Download the existing records into `workspace` and read them. Missing,
-# partial or unreadable records are reported and start a fresh history.
+# Download the existing records into `workspace` and read them. Damaged or
+# inconsistent history stops the publication rather than being replaced: a
+# fresh history would silently discard the record of earlier builds.
+# `seen` records what was read, so `.pub_upload()` can refuse to replace a file
+# another writer changed in the meantime.
 .pub_read <- function(type, remote_pre, workspace) {
   files <- .pub_files()
+  seen <- .pub_seen(type, remote_pre)
+  present <- intersect(files, names(seen))
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
-    present <- intersect(
-      files,
-      .remote_ls_final_github_httr(location$repo, location$tag)
-    )
     for (fn in present) {
       .remote_file_get_all_github_httr(
         location$repo,
@@ -318,17 +319,11 @@
       )
     }
   } else {
-    present <- files[file.exists(file.path(remote_pre, files))]
     for (fn in present) {
       fs::file_copy(file.path(remote_pre, fn), file.path(workspace, fn))
     }
   }
-  if (length(present) == 1L) {
-    .pub_report(
-      "Only {present} exists at this destination; projr will rebuild the ",
-      "missing publication history from this build onwards."
-    )
-  }
+  where <- .pub_where(type, remote_pre)
   read <- function(fn, cols) {
     path <- file.path(workspace, fn)
     if (!file.exists(path)) {
@@ -344,31 +339,84 @@
       error = function(e) NULL
     )
     if (is.null(out) || !all(cols %in% names(out))) {
-      .pub_report(
-        "{fn} at this destination is unreadable; projr will start a new ",
-        "history in it."
-      )
-      return(.pub_empty_df(cols))
+      .pub_damaged(fn, " is unreadable", where)
     }
     out[cols]
   }
   history <- list(
     dirs = read(files[["dirs"]], .pub_dir_cols()),
     builds = read(files[["builds"]], .pub_build_cols()),
-    present = present
+    seen = seen
   )
+  # Only VERSION-history.csv means the first publication here was interrupted
+  # before its build row; its rows are dropped when this build is recorded.
+  if (files[["builds"]] %in% present && !files[["dirs"]] %in% present) {
+    .pub_damaged(
+      files[["builds"]],
+      " exists without VERSION-history.csv",
+      where
+    )
+  }
   orphans <- setdiff(history$builds$run_id, history$dirs$run_id)
   if (length(orphans)) {
-    .pub_report(
-      "BUILD-history.csv lists {length(orphans)} run(s) with no rows in ",
-      "VERSION-history.csv at this destination."
+    .pub_damaged(
+      files[["builds"]],
+      paste0(
+        " lists ",
+        length(orphans),
+        " run(s) with no rows in VERSION-history.csv"
+      ),
+      where
     )
   }
   history
 }
 
-.pub_report <- function(..., .envir = parent.frame()) {
-  cli::cli_alert_warning(paste0(...), .envir = .envir)
+.pub_where <- function(type, remote_pre) {
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    return(paste0("GitHub release ", location$tag, " in ", location$repo))
+  }
+  as.character(remote_pre)
+}
+
+.pub_damaged <- function(fn, problem, where) {
+  stop(errorCondition(
+    paste0(
+      fn,
+      problem,
+      " at ",
+      where,
+      ". projr does not replace a damaged publication history. Repair or ",
+      "remove the file, then publish again. Nothing has been sent."
+    ),
+    class = c("projr_publication_history", "projr_error"),
+    call = NULL
+  ))
+}
+
+# What each history file currently is: a GitHub asset ID, or local file bytes.
+.pub_seen <- function(type, remote_pre) {
+  files <- .pub_files()
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    assets <- .remote_get_info_github_httr(location$repo, location$tag)
+    assets <- Filter(function(x) x$name %in% files, assets)
+    return(stats::setNames(
+      lapply(assets, function(x) as.character(x$id)),
+      vapply(assets, function(x) x$name, character(1L))
+    ))
+  }
+  paths <- file.path(remote_pre, files)
+  present <- files[file.exists(paths)]
+  stats::setNames(
+    lapply(file.path(remote_pre, present), .pub_file_bytes),
+    present
+  )
+}
+
+.pub_file_bytes <- function(path) {
+  readBin(path, "raw", n = file.size(path))
 }
 
 # Labels a build could have published here, for "not published" rows.
@@ -500,25 +548,203 @@
   out
 }
 
+# Claim a destination, as projcli does: GitHub's `projr-manifest.lock` asset,
+# or `<destination>/.projr/build.lock` locally. Returns the release function.
+# With `shared = TRUE` (a whole publication), this session's later metadata
+# writes to the same release use the claim instead of taking their own.
+.pub_claim <- function(type, remote_pre, shared = FALSE) {
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    stage <- .dir_create_tmp_random()
+    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    lock_file <- file.path(stage, "projr-manifest.lock")
+    writeLines(uuid::UUIDgenerate(), lock_file)
+    claim <- tryCatch(
+      .gh_release_asset_upload_httr(
+        location$repo,
+        location$tag,
+        lock_file,
+        overwrite = FALSE
+      ),
+      error = function(e) {
+        stop(
+          "Could not claim projr-manifest.lock on ",
+          location$repo,
+          " at ",
+          location$tag,
+          ". Retry after the active writer finishes. ",
+          conditionMessage(e),
+          call. = FALSE
+        )
+      }
+    )
+    key <- paste(location$repo, location$tag)
+    if (shared) {
+      .pub_state$claimed <- c(.pub_state$claimed, key)
+    }
+    return(function() {
+      if (shared) {
+        .pub_state$claimed <- setdiff(.pub_state$claimed, key)
+      }
+      .gh_release_asset_delete_id(location$repo, claim$id)
+      invisible(NULL)
+    })
+  }
+  root <- as.character(remote_pre)
+  fs::dir_create(root)
+  .build_lock_acquire(root, what = paste0("local destination ", root))
+}
+
+# Publications this session currently holds a GitHub claim for.
+.pub_state <- new.env(parent = emptyenv())
+
+.pub_claimed <- function(repo, tag) {
+  paste(repo, tag) %in% .pub_state$claimed
+}
+
+# Read and check the destination's history before any label is sent.
+.pub_prepare <- function(type, remote_pre) {
+  workspace <- .dir_create_tmp_random()
+  history <- tryCatch(
+    .pub_read(type, remote_pre, workspace),
+    error = function(e) {
+      unlink(workspace, recursive = TRUE)
+      stop(e)
+    }
+  )
+  list(
+    type = type,
+    remote_pre = remote_pre,
+    workspace = workspace,
+    history = history
+  )
+}
+
+# After this build writes a destination's history, refresh the pre-build read
+# of any other remote in the build that publishes to the same place: its
+# change is ours, not another writer's.
+.pub_refresh_prepared <- function(type, remote_pre) {
+  for (key in names(.pub_state$prepared)) {
+    prepared <- .pub_state$prepared[[key]]
+    if (
+      !identical(prepared$type, type) ||
+        !identical(
+          .pub_where(type, prepared$remote_pre),
+          .pub_where(type, remote_pre)
+        )
+    ) {
+      next
+    }
+    unlink(list.files(prepared$workspace, full.names = TRUE), recursive = TRUE)
+    prepared$history <- .pub_read(type, prepared$remote_pre, prepared$workspace)
+    .pub_state$prepared[[key]] <- prepared
+  }
+  invisible(NULL)
+}
+
+# Read and check every publishing destination's history before the build
+# changes anything, so damaged history stops it before any analysis runs. The
+# reads are kept for `.dest_send_title()`, which compares them with the
+# destination again before replacing anything.
+.pub_check_destinations <- function(
+  bump_component,
+  archive_github,
+  archive_local,
+  always_archive
+) {
+  if (!.dest_send_check(bump_component)) {
+    return(invisible(FALSE))
+  }
+  .pub_clear_prepared()
+  for (type in .dest_send_get_type(archive_github, archive_local)) {
+    archive_type <- .dest_send_get_archive_type(
+      type,
+      archive_github,
+      archive_local
+    )
+    titles <- .dest_send_publish_titles(
+      type,
+      bump_component,
+      archive_type,
+      always_archive
+    )
+    for (title in titles) {
+      target <- .yml_dest_get_title_complete(
+        title,
+        type,
+        NULL,
+        archive_type,
+        always_archive
+      )
+      content <- .dest_send_title_get_content(title, type, archive_type)
+      .with_github_repo(target[["repo"]], branch = target[["branch"]], {
+        remote_pre <- .pub_remote_pre(type, target, content[[1L]])
+        .pub_state$prepared[[paste0(type, ":", title)]] <- .pub_prepare(
+          type,
+          remote_pre
+        )
+      })
+    }
+  }
+  invisible(TRUE)
+}
+
+# The destination root shared by every label's records.
+.pub_remote_pre <- function(type, target, label) {
+  .remote_final_get(
+    type,
+    target[["id"]],
+    label,
+    target[["structure"]],
+    target[["path"]],
+    target[["path-append-label"]],
+    NULL,
+    TRUE,
+    FALSE
+  )
+}
+
+# Hand over (and forget) the pre-build read for one destination.
+.pub_take_prepared <- function(type, title) {
+  key <- paste0(type, ":", title)
+  prepared <- .pub_state$prepared[[key]]
+  .pub_state$prepared[[key]] <- NULL
+  prepared
+}
+
+.pub_clear_prepared <- function() {
+  for (prepared in .pub_state$prepared) {
+    unlink(prepared$workspace, recursive = TRUE)
+  }
+  .pub_state$prepared <- list()
+  invisible(NULL)
+}
+
 # Record this publication: directory rows, then the build row, then VERSION.
-.pub_write <- function(type, target, records) {
+.pub_write <- function(type, target, records, prepared) {
   records <- Filter(
     function(x) is.list(x) && !is.null(x[["remote_pre"]]),
     records
   )
-  if (!length(records)) {
+  if (!length(records) || is.null(prepared)) {
     return(invisible(FALSE))
   }
-  remote_pre <- records[[length(records)]]$remote_pre
-  workspace <- .dir_create_tmp_random()
-  on.exit(unlink(workspace, recursive = TRUE), add = TRUE)
-  history <- .pub_read(type, remote_pre, workspace)
+  remote_pre <- prepared$remote_pre
+  workspace <- prepared$workspace
+  history <- prepared$history
   run <- .pub_run_context()
   dirs <- .pub_dirs_update(history$dirs, history$builds, records, run)
   builds <- .pub_builds_update(history$builds, run)
   files <- .pub_files()
-  .pub_upload(type, remote_pre, workspace, files[["dirs"]], dirs)
-  .pub_upload(type, remote_pre, workspace, files[["builds"]], builds)
+  .pub_upload(type, remote_pre, workspace, files[["dirs"]], dirs, history$seen)
+  .pub_upload(
+    type,
+    remote_pre,
+    workspace,
+    files[["builds"]],
+    builds,
+    history$seen
+  )
   legacy <- .pub_legacy_lines(records[[length(records)]]$version_file)
   version_file <- .pub_render(
     dirs,
@@ -527,13 +753,28 @@
     legacy
   )
   .remote_write_version_file(type, remote_pre, version_file)
+  .pub_refresh_prepared(type, remote_pre)
   invisible(TRUE)
 }
 
-.pub_upload <- function(type, remote_pre, workspace, fn, df) {
+# Replace a history file only if it is still the version that was read.
+.pub_upload <- function(type, remote_pre, workspace, fn, df, seen) {
   dir_new <- file.path(workspace, "new")
   fs::dir_create(dir_new)
   utils::write.csv(df, file.path(dir_new, fn), row.names = FALSE, na = "")
+  if (!identical(.pub_seen(type, remote_pre)[[fn]], seen[[fn]])) {
+    stop(errorCondition(
+      paste0(
+        fn,
+        " at ",
+        .pub_where(type, remote_pre),
+        " changed while this build was publishing. Another writer may be ",
+        "active. Check the destination, then publish again."
+      ),
+      class = c("projr_publication_conflict", "projr_error"),
+      call = NULL
+    ))
+  }
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
     .remote_replace_metadata_zip(
@@ -543,7 +784,24 @@
       file.path(workspace, fn)
     )
   } else {
-    .remote_file_add(type, remote_pre, dir_new, fn)
+    .pub_write_atomic(file.path(dir_new, fn), file.path(remote_pre, fn))
+  }
+  invisible(TRUE)
+}
+
+# Copy beside the target, then rename over it, so readers never see a partial
+# file.
+.pub_write_atomic <- function(source, target) {
+  temporary <- file.path(
+    dirname(target),
+    paste0(".", basename(target), ".", uuid::UUIDgenerate(), ".tmp")
+  )
+  on.exit(unlink(temporary), add = TRUE)
+  if (!file.copy(source, temporary, overwrite = FALSE)) {
+    stop("Cannot write ", target, ".", call. = FALSE)
+  }
+  if (!file.rename(temporary, target)) {
+    stop("Cannot replace ", target, ".", call. = FALSE)
   }
   invisible(TRUE)
 }

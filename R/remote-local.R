@@ -95,7 +95,11 @@
 # ========================
 
 .remote_ls_final_local <- function(remote_pre) {
-  list.dirs(remote_pre, full.names = FALSE, recursive = FALSE)
+  # `.projr/` holds a publication's claim (`.pub_claim()`), not a version.
+  setdiff(
+    list.dirs(remote_pre, full.names = FALSE, recursive = FALSE),
+    ".projr"
+  )
 }
 
 # ========================
@@ -157,7 +161,7 @@
   if (isTRUE(attr(remote, "label_at_root"))) {
     paste0(
       "(?i:manifests|manifest[.]csv|version|changelog[.]md|",
-      "version-history[.]csv|build-history[.]csv)"
+      "version-history[.]csv|build-history[.]csv|[.]projr)"
     )
   }
 }
@@ -178,7 +182,8 @@
       !dir.exists(legacy) &&
       identical(names(.manifest_read(legacy)), names(.zero_tbl_get_manifest()))
     if (!legacy_managed) {
-      entries <- top_level(root)
+      # This publication's own claim may already be in `.projr/`.
+      entries <- setdiff(top_level(root), ".projr")
       conflicts <- union(
         conflicts,
         setdiff(entries, .path_filter_spec(entries, pattern))

@@ -24,6 +24,37 @@ test_that(".yml_metadata_check validates version-format", {
   )
 })
 
+test_that("projr_yml_check rejects unknown top-level keys", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  writeLines("0.0.1", "VERSION")
+  config <- list(
+    directories = list(output = list(path = "_output")),
+    params = list(seed = 1)
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  # Parameter aliases and the other known keys are accepted.
+  expect_true(projr_yml_check())
+
+  yaml::write_yaml(c(config, list(buid = list(git = FALSE))), "_projr.yml")
+  expect_error(
+    projr_yml_check(),
+    "Unknown top-level key in _projr.yml: buid"
+  )
+
+  # Local and active profile files are checked too.
+  yaml::write_yaml(config, "_projr.yml")
+  yaml::write_yaml(list(dirs = list()), "_projr-local.yml")
+  expect_error(projr_yml_check(), "_projr-local.yml: dirs")
+  unlink("_projr-local.yml")
+  yaml::write_yaml(list(bild = list(), remote = list()), "_projr-test.yml")
+  expect_error(
+    projr_yml_check("test"),
+    "Unknown top-level keys in _projr-test.yml: bild, remote"
+  )
+})
+
 test_that("YAML script exclusion entries require one named pattern", {
   skip_if(.is_test_select())
   project <- .test_setup_project(rm_engine = TRUE, git = FALSE)

@@ -338,6 +338,10 @@ projr_build_dev <- function(
   always_archive = TRUE,
   clear_output = NULL
 ) {
+  # One build writer per project, shared with projcli. Released last.
+  release_lock <- .build_lock_acquire()
+  on.exit(release_lock(), add = TRUE)
+  on.exit(.pub_clear_prepared(), add = TRUE)
   if (!is.null(profile)) {
     old_profile <- Sys.getenv("PROJR_PROFILE")
     Sys.setenv(PROJR_PROFILE = profile)

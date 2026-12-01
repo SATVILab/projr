@@ -5,6 +5,13 @@
 #include "cpp11/declarations.hpp"
 #include <R_ext/Visibility.h>
 
+// claim.cpp
+bool claim_file_create(cpp11::strings paths, cpp11::strings contents);
+extern "C" SEXP _projr_claim_file_create(SEXP paths, SEXP contents) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(claim_file_create(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(paths), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(contents)));
+  END_CPP11
+}
 // hash-files.cpp
 cpp11::strings hash_files_cpp(cpp11::strings paths);
 extern "C" SEXP _projr_hash_files_cpp(SEXP paths) {
@@ -29,6 +36,7 @@ extern "C" SEXP _projr_manifest_file_bytes(SEXP files, SEXP hashes, SEXP indices
 
 extern "C" {
 static const R_CallMethodDef CallEntries[] = {
+    {"_projr_claim_file_create",   (DL_FUNC) &_projr_claim_file_create,   2},
     {"_projr_hash_files_cpp",      (DL_FUNC) &_projr_hash_files_cpp,      1},
     {"_projr_manifest_file_bytes", (DL_FUNC) &_projr_manifest_file_bytes, 3},
     {"_projr_manifest_file_order", (DL_FUNC) &_projr_manifest_file_order, 2},
