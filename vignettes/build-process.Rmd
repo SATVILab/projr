@@ -88,6 +88,15 @@ example while publishing or in a post-build hook, keeps the new state, which
 that commit records. Scripts and hooks can write anywhere, and those other
 writes are not undone.
 
+Only one build runs in a project at a time. A build creates
+`.projr/build.lock` when it starts and removes it when it ends, including when
+it fails; a second build in the same project stops with an error of class
+`projr_build_locked` while that file exists. Publishing to a local or S3
+destination claims it the same way, with `.projr/build.lock` in the
+destination, and a GitHub release is claimed once per publication. The file
+is left behind only if R itself is killed mid-build. If no build is running,
+delete it and build again. projr adds the file to `.gitignore`.
+
 Review the configured directories and destinations before building an unfamiliar project. An absolute path can point outside the checkout. To keep existing output when preparing a build, set `clear_output = "never"`. Renderers can still replace their own output files. Set `build.git: false` to disable automatic commits and pushes, and `build.renv: false` to disable dependency snapshots. If a package README uses the project package, projr installs the checked-out version into a temporary library for that render. Calling `projr_init_renviron()` separately adds optional defaults to the user's R environment file.
 
 ## Stage 1: Pre-Build
