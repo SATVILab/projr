@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.10.0
 
 * `projr_restore()` can restore a checkout's inputs from a local archive as
   well as a GitHub release (#1080). Name it with `destination`, as a title or
