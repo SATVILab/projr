@@ -10,6 +10,10 @@
 #
 # A crash leaves the file behind. projr never takes over an existing claim:
 # after confirming that no build is running, delete the file and retry.
+#
+# A build started from inside the claiming build, for example by README.Rmd,
+# a hook or a script, shares its claim. The owner puts its attempt ID in
+# `PROJR_BUILD_LOCK`, which the same session and child processes inherit.
 
 .build_lock_path <- function(root) {
   file.path(root, ".projr", "build.lock")
@@ -24,6 +28,9 @@
     dir.create(dir)
   }
   path <- .build_lock_path(root)
+  if (.build_lock_is_own(path)) {
+    return(function() invisible(NULL))
+  }
   id <- paste0("attempt-", gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)))
   contents <- as.character(jsonlite::toJSON(
     list(attempt_id = id),
@@ -55,7 +62,14 @@
       call = NULL
     ))
   }
+  previous <- Sys.getenv("PROJR_BUILD_LOCK", unset = NA_character_)
+  Sys.setenv(PROJR_BUILD_LOCK = id)
   function() {
+    if (is.na(previous)) {
+      Sys.unsetenv("PROJR_BUILD_LOCK")
+    } else {
+      Sys.setenv(PROJR_BUILD_LOCK = previous)
+    }
     # A script may have replaced or rewritten the claim; leave it alone then.
     if (identical(.build_lock_read(path), contents)) {
       unlink(path)
@@ -79,4 +93,18 @@
     unlink(dir, recursive = TRUE)
   }
   invisible(NULL)
+}
+
+# Whether the claim at `path` belongs to the build this process runs inside.
+.build_lock_is_own <- function(path) {
+  own <- Sys.getenv("PROJR_BUILD_LOCK")
+  if (!nzchar(own)) {
+    return(FALSE)
+  }
+  contents <- .build_lock_read(path)
+  if (is.null(contents)) {
+    return(FALSE)
+  }
+  claim <- tryCatch(jsonlite::fromJSON(contents), error = function(e) NULL)
+  identical(claim$attempt_id, own)
 }
