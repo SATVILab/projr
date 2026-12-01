@@ -45,8 +45,8 @@ projr_yml_dest_add_s3(
 
 - prefix:
 
-  character or NULL. Key prefix in the bucket; the bucket root by
-  default.
+  character or NULL. Key prefix in the bucket, or path prefix in the
+  Hugging Face repository; the root by default.
 
 - endpoint:
 

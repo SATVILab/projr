@@ -379,6 +379,25 @@ older root `BUILDLOG.md`. Ordinary reads must work without moving files.
   metadata (manifests) in a temporary directory and upload `FORMAT`
   last. Claim a destination with a conditional `If-None-Match: *` PUT of
   `<prefix>/.projr/build.lock`. Never put credentials in `_projr.yml`.
+- `remotes.hf.<title>` (`repo` required; `repo-type`, `revision`,
+  `prefix`, `token`) uses the same layout in a Hugging Face Hub
+  repository (`R/remote-hf.R`, transport in `R/remote-hf-client.R`).
+  Call the Python `huggingface_hub` only through
+  `.hf_helper_run()`/`.hf_helper_command()` and
+  `inst/python/projr_hf.py`; the runner is a Python with
+  `huggingface_hub` and `hf_xet`, else `uv run --script` (PEP 723
+  header; `R/uv.R`). `token` names a token (`HF_TOKEN_<NAME>`, then
+  huggingface_hub’s stored token of that name, then `HF_TOKEN`/active
+  login), resolved in the helper; never write tokens to config.
+  [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
+  (`R/init-hf.R`) sets up runner, token, repository and write access;
+  tests mock that seam (`tests/testthat/helper-hf.R`). Pin reads to one
+  commit per `.with_hf_target()` scope. Publish with bookend commits
+  chained by `parent_commit`: an opening commit adds
+  `<prefix>/.projr/publish.json`, capped data commits upload payload,
+  one closing commit holds deletions, metadata and the removal of
+  `publish.json`, then tag it. Readers refuse while `publish.json`
+  exists. Downloads land as plain files, never cache links.
 - Define local and GitHub archives under `remotes.<type>.<title>`. Store
   the address, layout and sending options there. Select archives with
   `build.dest`: a name, a list of names, or a mapping whose option keys

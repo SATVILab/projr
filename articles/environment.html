@@ -241,6 +241,19 @@ reserved and filtered out automatically.</p>
 <td>Unset</td>
 <td>Python for <code>.py</code> scripts and hooks</td>
 </tr>
+<tr class="even">
+<td><code>PROJR_UV</code></td>
+<td>Path</td>
+<td>Unset</td>
+<td>uv for projr’s Python helpers</td>
+</tr>
+<tr class="odd">
+<td><code>PROJR_UV_VERSION</code></td>
+<td>uv release, such as <code>0.13.10</code>
+</td>
+<td>Latest</td>
+<td>Release <code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code> downloads</td>
+</tr>
 </tbody>
 </table>
 <p><code>PROJR_OUTPUT_LEVEL</code> controls console verbosity.
@@ -253,12 +266,21 @@ over <code>build.clear-output</code> in <code>_projr.yml</code>.</p>
 <p><code>PROJR_LOG_DETAILED</code> controls detailed <code>.qmd</code>
 log files under <code>.projr/logs/</code> at the project root. Build
 history (<code>builds.md</code>) is always maintained.</p>
-<p><code>PROJR_AUTO_INSTALL</code> auto-installs missing R packages
-without prompting. When unset, interactive sessions prompt the user;
-non-interactive sessions error.</p>
+<p><code>PROJR_AUTO_INSTALL</code> auto-installs missing R packages, and
+uv when projr needs it, without prompting. When unset, interactive
+sessions prompt the user; non-interactive sessions error.</p>
 <p><code>PROJR_PYTHON</code> names the Python that runs <code>.py</code>
 build scripts and hooks. When unset, projr uses <code>python3</code>,
 then <code>python</code>, from the <code>PATH</code>.</p>
+<p><code>PROJR_UV</code> names the uv executable projr uses to run its
+own Python helpers, such as the one for Hugging Face repositories. uv
+provides a suitable Python and the helper’s packages in its own cache,
+so these helpers need no Python setup. When unset, projr looks for
+<code>uv</code> on the <code>PATH</code>, in <code>~/.local/bin</code>
+and <code>~/.cargo/bin</code>, and in its cache directory. If none is
+found, projr offers to download uv (see
+<code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code>); <code>PROJR_UV_VERSION</code> picks
+the release.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_OUTPUT_LEVEL <span class="op">=</span> <span class="st">"debug"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_LOG_DETAILED <span class="op">=</span> <span class="st">"FALSE"</span><span class="op">)</span></span>

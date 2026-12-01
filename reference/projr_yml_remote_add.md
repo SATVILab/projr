@@ -1,8 +1,9 @@
 # Register a remote
 
-Register a local directory, GitHub release or S3-compatible bucket under
-`remotes.<type>.<title>` in `_projr.yml`, without selecting it for
-builds. A registered remote can be read from
+Register a local directory, GitHub release, S3-compatible bucket or
+Hugging Face Hub repository under `remotes.<type>.<title>` in
+`_projr.yml`, without selecting it for builds. A registered remote can
+be read from
 ([`projr_get()`](https://satvilab.github.io/projr/reference/projr_get.md),
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md),
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)),
@@ -64,6 +65,24 @@ projr_yml_remote_add_s3(
   dest = NULL,
   profile = "default"
 )
+
+projr_yml_remote_add_hf(
+  title,
+  repo,
+  repo_type = NULL,
+  revision = NULL,
+  prefix = NULL,
+  token = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  content = NULL,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  overwrite = FALSE,
+  dest = NULL,
+  profile = "default"
+)
 ```
 
 ## Arguments
@@ -114,8 +133,9 @@ projr_yml_remote_add_s3(
 
 - repo:
 
-  character or NULL. GitHub repository (`owner/repo`); defaults to the
-  project's own repository.
+  character or NULL. For GitHub, the repository (`owner/repo`); defaults
+  to the project's own repository. For Hugging Face (required), the Hub
+  repository (`namespace/name`), which must already exist.
 
 - tag:
 
@@ -131,8 +151,8 @@ projr_yml_remote_add_s3(
 
 - prefix:
 
-  character or NULL. Key prefix in the bucket; the bucket root by
-  default.
+  character or NULL. Key prefix in the bucket, or path prefix in the
+  Hugging Face repository; the root by default.
 
 - endpoint:
 
@@ -153,6 +173,27 @@ projr_yml_remote_add_s3(
   logical or NULL. Path-style requests; on by default when `endpoint` is
   set.
 
+- repo_type:
+
+  "dataset" or "model". Hugging Face repository type. Default (NULL) is
+  "dataset".
+
+- revision:
+
+  character or NULL. Hugging Face branch to publish to and read from.
+  Default (NULL) is "main".
+
+- token:
+
+  character or NULL. For Hugging Face, the name of the token this remote
+  uses (not the token itself). projr reads the environment variable
+  `HF_TOKEN_<NAME>` (name in upper case, other characters as `_`), else
+  the token stored under that name by
+  [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
+  or `hf auth login`, else falls back to `HF_TOKEN` and the active
+  login. Default (NULL) uses `HF_TOKEN` or the active login directly.
+  Tokens are never written to `_projr.yml`.
+
 ## Value
 
 Invisibly returns `TRUE`.
@@ -167,5 +208,6 @@ projr_yml_remote_add_s3(
   endpoint = "https://my-namespace.s3.hf.co"
 )
 projr_yml_dest_add("archive", content = c("raw-data", "output"))
+projr_yml_remote_add_hf("hub", repo = "my-namespace/my-analysis-data")
 } # }
 ```

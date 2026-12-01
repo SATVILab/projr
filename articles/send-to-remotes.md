@@ -16,6 +16,7 @@ Supported remote types:
 - Local directories – local, network-mounted, or cloud-synced folders
 - S3-compatible object storage – AWS S3, Hugging Face Storage Buckets,
   Cloudflare R2, Backblaze B2, MinIO and others
+- Hugging Face Hub dataset and model repositories
 
 Archive directories by their configured labels, such as `raw-data`,
 `output`, or `docs`. Select `cache` explicitly to include it. GitHub
@@ -45,9 +46,10 @@ selection. The `projr_yml_dest_add_*()` helpers below write both the
 `remotes` entry and the `build.dest` selection. To register a remote
 without publishing to it, use
 [`projr_yml_remote_add_local()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md),
-[`projr_yml_remote_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+[`projr_yml_remote_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md),
+[`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
 or
-[`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md);
+[`projr_yml_remote_add_hf()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md);
 select it later with
 [`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md),
 or as a source of raw inputs with
@@ -254,6 +256,131 @@ created only if it does not already exist, so two builds cannot publish
 there at once. After a crash, delete that object once no build is
 running. S3 deletions are permanent; projr only removes objects under
 the label and version it is updating.
+
+## Hugging Face Hub repositories
+
+An `hf` remote stores files in a Hugging Face dataset or model
+repository, with the same layout as a local or S3 destination:
+`<prefix>/<label>/v1.2.3/...` for an archive and `<prefix>/<label>/...`
+for latest, with `VERSION`, the directory histories and the publication
+records at the prefix root. Files are stored individually, not zipped,
+and every publication is a set of Git commits, so the repository keeps
+the full history.
+
+``` yaml
+remotes:
+  hf:
+    hub:
+      repo: my-namespace/my-analysis-data
+      prefix: study           # optional; the repository root by default
+build:
+  dest:
+    hub:
+      content: [raw-data, output]
+```
+
+| Field under `remotes.hf.<title>` | Meaning |
+|----|----|
+| `repo` | Required. `namespace/name` of the repository. |
+| `repo-type` | `dataset` (default) or `model`. |
+| `revision` | Branch to publish to and read from. Defaults to `main`. |
+| `prefix` | Path prefix in the repository; accepts `@branch`, `@version` and `@uuid`. |
+| `token` | Name of the token this remote uses (never the token itself); see below. |
+
+The quickest start is
+[`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md).
+It sets up the tools, registers the remote, stores a token and checks
+that the token can write to the repository, offering to create the
+repository if it does not exist:
+
+``` r
+
+projr_init_hf(repo = "my-namespace/my-analysis-data", title = "hub")
+```
+
+It asks only about what is missing, so run it again any time to check
+every `hf` remote. To register remotes yourself, use
+[`projr_yml_remote_add_hf()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+and select one with
+[`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md),
+or do both at once with
+[`projr_yml_dest_add_hf()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add_hf.md).
+
+### The Python tools
+
+projr talks to the Hub through the official Python client,
+`huggingface_hub` with its Xet storage backend. You do not need to
+install Python for this. projr uses the first of:
+
+1.  a Python that already has `huggingface_hub` (1.0 or later) and
+    `hf_xet` (`PROJR_PYTHON`, else `python3`, else `python`);
+2.  [uv](https://docs.astral.sh/uv/), which downloads a suitable Python
+    and the packages into its own cache the first time (a few seconds)
+    and reuses them after that, without touching any other Python on the
+    computer.
+
+If neither is available, projr offers to download uv into its own cache
+directory (see
+[`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md)),
+or does so unattended when `PROJR_AUTO_INSTALL=TRUE`. A build that
+publishes to an `hf` remote checks this before it runs.
+
+### Tokens
+
+Tokens never go in `_projr.yml`. Instead, a remote’s `token` key names
+the token it uses, so the configuration can be committed and shared:
+each person stores their own token under the same name. For a remote
+with `token: my-lab`, projr uses the first of:
+
+1.  the environment variable `HF_TOKEN_MY_LAB` (the name in upper case,
+    with other characters as `_`), for example a CI secret;
+2.  the token stored as `my-lab` in `huggingface_hub`’s token store,
+    which
+    [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
+    (or `hf auth login`) writes and the `hf` command-line tool shares;
+3.  `HF_TOKEN`, then the active `hf auth login`.
+
+A remote without a `token` key goes straight to step 3. This lets one
+project publish to repositories under different accounts or
+organisations, each with its own token.
+[`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
+gives a new remote a token named after the repository’s namespace, asks
+for the token without showing it, checks it with Hugging Face and stores
+it; it does not change your active login.
+
+Each publication is a short sequence of commits, each made on top of the
+previous one, so a commit by anyone else in between stops projr:
+
+1.  An opening commit adds `<prefix>/.projr/publish.json`, recording the
+    version and labels being published.
+2.  New and changed files go up in data commits of at most 500 files or
+    2 GB each (set `PROJR_HF_COMMIT_FILES` and `PROJR_HF_COMMIT_BYTES`
+    to change this).
+3.  One closing commit removes obsolete files, writes the manifests,
+    `VERSION` and publication records, and deletes `publish.json`.
+4.  projr tags the closing commit `v<version>` (`<prefix>/v<version>`
+    when a prefix is set). An existing tag for an archive version stops
+    the publication before anything is committed.
+
+`projr_get("hf", remote = ...)`,
+[`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
+and `projr_restore(destination = "hf:<title>")` read from the head of
+`revision`, verify names and hashes against the manifest, and write
+plain files: no links into the Hugging Face cache, and no cache folders.
+
+While `publish.json` exists, the repository is being published or a
+publication did not finish, so it may be partly updated. Builds and
+readers refuse to use it. If a publication fails before any data commit,
+projr removes `publish.json` again; after that, it stays. Once no
+publication is running, check the repository, delete
+`<prefix>/.projr/publish.json`, and publish again. Tags still point at
+complete publications.
+
+Choose an `hf` repository for versioned, browsable releases that people
+find and download on the Hub, with a dataset card and Git history. For a
+large or frequently replaced scratch store, a Hugging Face Storage
+Bucket through the `s3` remote type avoids a commit per publication and
+the per-repository limits on files and commits.
 
 ## Customization Options
 

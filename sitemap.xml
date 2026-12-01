@@ -88,6 +88,7 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_ignore.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_ignore_auto.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_init.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_init_hf.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_init_prompt.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_init_renviron.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_license_create_manual.html</loc></url>
@@ -112,11 +113,13 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_source.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_unignore_manual.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_use_data.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_uv_install.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_version_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_version_set.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_check.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dest_add.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dest_add_github.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_yml_dest_add_hf.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dest_add_s3.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dir_license_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_yml_dir_license_rm.html</loc></url>

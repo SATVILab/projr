@@ -81,14 +81,15 @@ before installing any of the selected directories.</p>
 
 
 <dl><dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
-<dd><p>A source type, <code>"local"</code>, <code>"github"</code> or <code>"s3"</code>. For <code>"s3"</code>,
-pass <code>remote</code> (a title under <code>remotes.s3</code> in the current project) and
-optionally <code>label</code>, <code>version</code>, <code>out</code> and <code>overwrite</code>.</p></dd>
+<dd><p>A source type, <code>"local"</code>, <code>"github"</code>, <code>"s3"</code> or <code>"hf"</code>. For
+<code>"s3"</code> and <code>"hf"</code>, pass <code>remote</code> (a title under <code>remotes.s3</code> or
+<code>remotes.hf</code> in the current project) and optionally <code>label</code>, <code>version</code>,
+<code>out</code> and <code>overwrite</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Arguments for <code>projr_get_local()</code> or <code>projr_get_github()</code>, or for
-an S3 remote as described for <code>type</code>.</p></dd>
+an S3 or Hugging Face remote as described for <code>type</code>.</p></dd>
 
 
 <dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>

@@ -1,0 +1,100 @@
+# Add a Hugging Face Hub repository as a destination
+
+Register a Hugging Face dataset or model repository as an archive and
+select it for production builds. The address is written under
+`remotes.hf.<title>`, and the selection, with its `content`, under
+`build.dest`. To register without selecting, use
+[`projr_yml_remote_add_hf()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md).
+Publishing needs Python with `huggingface_hub` and `hf_xet`
+(`pip install "huggingface_hub[hf_xet]"`).
+
+## Usage
+
+``` r
+projr_yml_dest_add_hf(
+  title,
+  content,
+  repo,
+  repo_type = NULL,
+  revision = NULL,
+  prefix = NULL,
+  token = NULL,
+  structure = NULL,
+  path_append_label = NULL,
+  overwrite = TRUE,
+  send_cue = NULL,
+  send_strategy = NULL,
+  send_inspect = NULL,
+  profile = "default"
+)
+```
+
+## Arguments
+
+- title:
+
+  character. Name of the remote under `remotes.<type>`.
+
+- content:
+
+  character vector. Labels of directories to publish.
+
+- repo:
+
+  character or NULL. For GitHub, the repository (`owner/repo`); defaults
+  to the project's own repository. For Hugging Face (required), the Hub
+  repository (`namespace/name`), which must already exist.
+
+- repo_type:
+
+  "dataset" or "model". Hugging Face repository type. Default (NULL) is
+  "dataset".
+
+- revision:
+
+  character or NULL. Hugging Face branch to publish to and read from.
+  Default (NULL) is "main".
+
+- prefix:
+
+  character or NULL. Key prefix in the bucket, or path prefix in the
+  Hugging Face repository; the root by default.
+
+- token:
+
+  character or NULL. For Hugging Face, the name of the token this remote
+  uses (not the token itself). projr reads the environment variable
+  `HF_TOKEN_<NAME>` (name in upper case, other characters as `_`), else
+  the token stored under that name by
+  [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
+  or `hf auth login`, else falls back to `HF_TOKEN` and the active
+  login. Default (NULL) uses `HF_TOKEN` or the active login directly.
+  Tokens are never written to `_projr.yml`.
+
+- structure:
+
+  "archive" or "latest". Default (NULL) is "archive".
+
+- path_append_label:
+
+  logical or NULL. Whether each label gets its own directory. Default
+  (NULL) is TRUE.
+
+- overwrite:
+
+  logical. Whether to replace an existing remote of the same title.
+  Default is TRUE.
+
+- send_cue, send_strategy, send_inspect:
+
+  Send settings for this destination; see
+  [`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md).
+
+- profile:
+
+  character. projr profile to write to. "default" writes to
+  `_projr.yml`.
+
+## Value
+
+Invisibly returns `TRUE`.

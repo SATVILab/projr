@@ -83,6 +83,7 @@ destination repository</li>
 folders</li>
 <li>S3-compatible object storage – AWS S3, Hugging Face Storage Buckets,
 Cloudflare R2, Backblaze B2, MinIO and others</li>
+<li>Hugging Face Hub dataset and model repositories</li>
 </ul>
 <p>Archive directories by their configured labels, such as
 <code>raw-data</code>, <code>output</code>, or <code>docs</code>. Select
@@ -109,8 +110,9 @@ selection. The <code>projr_yml_dest_add_*()</code> helpers below write
 both the <code>remotes</code> entry and the <code>build.dest</code>
 selection. To register a remote without publishing to it, use
 <code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_local()</a></code>,
-<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_github()</a></code> or
-<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_s3()</a></code>; select it later with
+<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_github()</a></code>,
+<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_s3()</a></code> or
+<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_hf()</a></code>; select it later with
 <code><a href="../reference/projr_yml_select_remote.html">projr_yml_dest_add()</a></code>, or as a source of raw inputs with
 <code><a href="../reference/projr_yml_select_remote.html">projr_yml_source_add()</a></code>.</p>
 <div class="section level2">
@@ -329,6 +331,159 @@ permanent; projr only removes objects under the label and version it is
 updating.</p>
 </div>
 <div class="section level2">
+<h2 id="hugging-face-hub-repositories">Hugging Face Hub repositories<a class="anchor" aria-label="anchor" href="#hugging-face-hub-repositories"></a>
+</h2>
+<p>An <code>hf</code> remote stores files in a Hugging Face dataset or
+model repository, with the same layout as a local or S3 destination:
+<code>&lt;prefix&gt;/&lt;label&gt;/v1.2.3/...</code> for an archive and
+<code>&lt;prefix&gt;/&lt;label&gt;/...</code> for latest, with
+<code>VERSION</code>, the directory histories and the publication
+records at the prefix root. Files are stored individually, not zipped,
+and every publication is a set of Git commits, so the repository keeps
+the full history.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hf</span><span class="kw">:</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">    </span><span class="fu">hub</span><span class="kw">:</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> my-namespace/my-analysis-data</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">           # optional; the repository root by default</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="at">    </span><span class="fu">hub</span><span class="kw">:</span></span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span></code></pre></div>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Field under <code>remotes.hf.&lt;title&gt;</code>
+</th>
+<th>Meaning</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>repo</code></td>
+<td>Required. <code>namespace/name</code> of the repository.</td>
+</tr>
+<tr class="even">
+<td><code>repo-type</code></td>
+<td>
+<code>dataset</code> (default) or <code>model</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>revision</code></td>
+<td>Branch to publish to and read from. Defaults to
+<code>main</code>.</td>
+</tr>
+<tr class="even">
+<td><code>prefix</code></td>
+<td>Path prefix in the repository; accepts <code>@branch</code>,
+<code>@version</code> and <code>@uuid</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>token</code></td>
+<td>Name of the token this remote uses (never the token itself); see
+below.</td>
+</tr>
+</tbody>
+</table>
+<p>The quickest start is <code><a href="../reference/projr_init_hf.html">projr_init_hf()</a></code>. It sets up the
+tools, registers the remote, stores a token and checks that the token
+can write to the repository, offering to create the repository if it
+does not exist:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_init_hf.html">projr_init_hf</a></span><span class="op">(</span>repo <span class="op">=</span> <span class="st">"my-namespace/my-analysis-data"</span>, title <span class="op">=</span> <span class="st">"hub"</span><span class="op">)</span></span></code></pre></div>
+<p>It asks only about what is missing, so run it again any time to check
+every <code>hf</code> remote. To register remotes yourself, use
+<code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_hf()</a></code> and select one with
+<code><a href="../reference/projr_yml_select_remote.html">projr_yml_dest_add()</a></code>, or do both at once with
+<code><a href="../reference/projr_yml_dest_add_hf.html">projr_yml_dest_add_hf()</a></code>.</p>
+<div class="section level3">
+<h3 id="the-python-tools">The Python tools<a class="anchor" aria-label="anchor" href="#the-python-tools"></a>
+</h3>
+<p>projr talks to the Hub through the official Python client,
+<code>huggingface_hub</code> with its Xet storage backend. You do not
+need to install Python for this. projr uses the first of:</p>
+<ol style="list-style-type: decimal">
+<li>a Python that already has <code>huggingface_hub</code> (1.0 or
+later) and <code>hf_xet</code> (<code>PROJR_PYTHON</code>, else
+<code>python3</code>, else <code>python</code>);</li>
+<li>
+<a href="https://docs.astral.sh/uv/" class="external-link">uv</a>, which downloads a
+suitable Python and the packages into its own cache the first time (a
+few seconds) and reuses them after that, without touching any other
+Python on the computer.</li>
+</ol>
+<p>If neither is available, projr offers to download uv into its own
+cache directory (see <code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code>), or does so
+unattended when <code>PROJR_AUTO_INSTALL=TRUE</code>. A build that
+publishes to an <code>hf</code> remote checks this before it runs.</p>
+</div>
+<div class="section level3">
+<h3 id="tokens">Tokens<a class="anchor" aria-label="anchor" href="#tokens"></a>
+</h3>
+<p>Tokens never go in <code>_projr.yml</code>. Instead, a remote’s
+<code>token</code> key names the token it uses, so the configuration can
+be committed and shared: each person stores their own token under the
+same name. For a remote with <code>token: my-lab</code>, projr uses the
+first of:</p>
+<ol style="list-style-type: decimal">
+<li>the environment variable <code>HF_TOKEN_MY_LAB</code> (the name in
+upper case, with other characters as <code>_</code>), for example a CI
+secret;</li>
+<li>the token stored as <code>my-lab</code> in
+<code>huggingface_hub</code>’s token store, which
+<code><a href="../reference/projr_init_hf.html">projr_init_hf()</a></code> (or <code>hf auth login</code>) writes and
+the <code>hf</code> command-line tool shares;</li>
+<li>
+<code>HF_TOKEN</code>, then the active
+<code>hf auth login</code>.</li>
+</ol>
+<p>A remote without a <code>token</code> key goes straight to step 3.
+This lets one project publish to repositories under different accounts
+or organisations, each with its own token. <code><a href="../reference/projr_init_hf.html">projr_init_hf()</a></code>
+gives a new remote a token named after the repository’s namespace, asks
+for the token without showing it, checks it with Hugging Face and stores
+it; it does not change your active login.</p>
+<p>Each publication is a short sequence of commits, each made on top of
+the previous one, so a commit by anyone else in between stops projr:</p>
+<ol style="list-style-type: decimal">
+<li>An opening commit adds
+<code>&lt;prefix&gt;/.projr/publish.json</code>, recording the version
+and labels being published.</li>
+<li>New and changed files go up in data commits of at most 500 files or
+2 GB each (set <code>PROJR_HF_COMMIT_FILES</code> and
+<code>PROJR_HF_COMMIT_BYTES</code> to change this).</li>
+<li>One closing commit removes obsolete files, writes the manifests,
+<code>VERSION</code> and publication records, and deletes
+<code>publish.json</code>.</li>
+<li>projr tags the closing commit <code>v&lt;version&gt;</code>
+(<code>&lt;prefix&gt;/v&lt;version&gt;</code> when a prefix is set). An
+existing tag for an archive version stops the publication before
+anything is committed.</li>
+</ol>
+<p><code>projr_get("hf", remote = ...)</code>,
+<code><a href="../reference/projr_source.html">projr_source()</a></code> and
+<code>projr_restore(destination = "hf:&lt;title&gt;")</code> read from
+the head of <code>revision</code>, verify names and hashes against the
+manifest, and write plain files: no links into the Hugging Face cache,
+and no cache folders.</p>
+<p>While <code>publish.json</code> exists, the repository is being
+published or a publication did not finish, so it may be partly updated.
+Builds and readers refuse to use it. If a publication fails before any
+data commit, projr removes <code>publish.json</code> again; after that,
+it stays. Once no publication is running, check the repository, delete
+<code>&lt;prefix&gt;/.projr/publish.json</code>, and publish again. Tags
+still point at complete publications.</p>
+<p>Choose an <code>hf</code> repository for versioned, browsable
+releases that people find and download on the Hub, with a dataset card
+and Git history. For a large or frequently replaced scratch store, a
+Hugging Face Storage Bucket through the <code>s3</code> remote type
+avoids a commit per publication and the per-repository limits on files
+and commits.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="customization-options">Customization Options<a class="anchor" aria-label="anchor" href="#customization-options"></a>
 </h2>
 <p>Both GitHub and local remotes accept the same optional parameters.
@@ -471,7 +626,7 @@ it has stopped before removing its lock asset.</p>
 <div class="section level3">
 <h3 id="comprehensive-github-setup">Comprehensive GitHub setup<a class="anchor" aria-label="anchor" href="#comprehensive-github-setup"></a>
 </h3>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data: reuse the earlier upload on the same release when unchanged</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data"</span>,</span>
@@ -505,7 +660,7 @@ it has stopped before removing its lock asset.</p>
 <div class="section level3">
 <h3 id="local-archive-setup">Local archive setup<a class="anchor" aria-label="anchor" href="#local-archive-setup"></a>
 </h3>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data to local archive</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add.html">projr_yml_dest_add_local</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data-archive"</span>,</span>
@@ -533,7 +688,7 @@ it has stopped before removing its lock asset.</p>
 </h3>
 <p>projr uploads to every archive selected under <code>build.dest</code>
 during each production build.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># GitHub for public sharing</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>
@@ -564,7 +719,7 @@ during each production build.</p>
 <p>Production builds publish to the archives selected under
 <code>build.dest</code> and to any one-off archive requested in the
 call.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># does NOT upload to remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.1.1)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_minor</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.2.0)</span></span>
@@ -588,7 +743,7 @@ and which commit and branch produced it. See
 stops before rendering if two remotes would publish the same directory
 to the same release or path.</p>
 <p>Check and validate your configuration:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_get.html">projr_yml_get</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>If a destination has no new files, check its configured labels and
@@ -623,7 +778,7 @@ uploads).</li>
 <div class="section level2">
 <h2 id="quick-reference">Quick Reference<a class="anchor" aria-label="anchor" href="#quick-reference"></a>
 </h2>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Minimal GitHub remote</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>

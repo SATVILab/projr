@@ -33,14 +33,15 @@ projr_get_github(
 
 - type:
 
-  A source type, `"local"`, `"github"` or `"s3"`. For `"s3"`, pass
-  `remote` (a title under `remotes.s3` in the current project) and
-  optionally `label`, `version`, `out` and `overwrite`.
+  A source type, `"local"`, `"github"`, `"s3"` or `"hf"`. For `"s3"` and
+  `"hf"`, pass `remote` (a title under `remotes.s3` or `remotes.hf` in
+  the current project) and optionally `label`, `version`, `out` and
+  `overwrite`.
 
 - ...:
 
   Arguments for `projr_get_local()` or `projr_get_github()`, or for an
-  S3 remote as described for `type`.
+  S3 or Hugging Face remote as described for `type`.
 
 - path:
 
