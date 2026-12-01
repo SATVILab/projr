@@ -759,12 +759,9 @@
     }
     # strip template placeholder and add name
     upload_url <- sub("\\{\\?name,label\\}$", "", upload_url)
-    # As httr::modify_url() did: the encoded name is escaped once more.
-    upload_url <- paste0(
-      upload_url,
-      "?name=",
-      curl::curl_escape(utils::URLencode(asset_name, reserved = TRUE))
-    )
+    # Escape the name once, so GitHub stores exactly `asset_name`. (httr
+    # escaped it twice, storing "a b.zip" as "a%20b.zip".)
+    upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))
   } else if (status_release == 404L) {
     stop("Release not found: ", tag, " in ", repo, call. = FALSE)
   } else {

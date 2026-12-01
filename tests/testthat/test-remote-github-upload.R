@@ -112,3 +112,28 @@ test_that("a GitHub retry rejects another writer's claim of equal size", {
     "lock"
   )
 })
+
+test_that("a GitHub asset keeps its exact name, including spaces and plus signs", {
+  skip_if(.is_test_select())
+  .test_local_github_releases("archive")
+  path <- .test_upload_file()
+  urls <- character()
+  previous <- get(".gh_request", envir = asNamespace("projr"))
+  local_mocked_bindings(.gh_request = function(method, url, ...) {
+    urls <<- c(urls, url)
+    previous(method, url, ...)
+  })
+  asset <- .gh_release_asset_upload_httr(
+    "fixture/project",
+    "archive",
+    path,
+    "a b+c.zip"
+  )
+  # Escaped once: GitHub decodes it once and stores the name as given.
+  expect_true(any(grepl("?name=a%20b%2Bc.zip", urls, fixed = TRUE)))
+  expect_identical(asset$name, "a b+c.zip")
+  expect_identical(
+    .remote_ls_final_github_httr("fixture/project", "archive"),
+    "a b+c.zip"
+  )
+})
