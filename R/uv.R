@@ -1,0 +1,283 @@
+# uv: Python and Python packages without a Python setup
+# =======================================================
+#
+# projr runs some Python helpers (for example, the Hugging Face transport)
+# with `uv run --script`. Each helper declares its packages in a PEP 723
+# header, so uv provides a matching Python and the packages in its own cache:
+# nothing is installed into a system or user Python, and the first run
+# takes seconds while later runs reuse the cached environment.
+#
+# projr looks for uv in this order:
+#
+# 1. `PROJR_UV` (a path to the uv executable);
+# 2. `uv` on the PATH;
+# 3. the standalone installer's location (`~/.local/bin`, or
+#    `~/.cargo/bin` for older installs);
+# 4. a copy projr installed into its cache directory
+#    (`tools::R_user_dir("projr", "cache")/uv`).
+#
+# If none works, projr can download uv's release archive for this platform
+# from GitHub, verify it against the published SHA-256 and keep only the
+# executable in its cache directory. That needs no administrator rights and
+# changes no PATH; deleting the directory undoes it. projr asks first in an
+# interactive session, installs without asking when `PROJR_AUTO_INSTALL` is
+# `TRUE`, and otherwise stops with instructions.
+
+.uv_exe_name <- function() {
+  if (.is_windows()) "uv.exe" else "uv"
+}
+
+.uv_managed_dir <- function() {
+  file.path(tools::R_user_dir("projr", "cache"), "uv")
+}
+
+.uv_managed_path <- function() {
+  file.path(.uv_managed_dir(), .uv_exe_name())
+}
+
+.uv_candidates <- function() {
+  configured <- Sys.getenv("PROJR_UV")
+  home <- path.expand("~")
+  c(
+    if (nzchar(configured)) configured,
+    unname(Sys.which("uv")),
+    file.path(home, ".local", "bin", .uv_exe_name()),
+    file.path(home, ".cargo", "bin", .uv_exe_name()),
+    .uv_managed_path()
+  )
+}
+
+# Whether `path` runs as uv. Returns the version string or NULL.
+.uv_version <- function(path) {
+  if (!nzchar(path) || !file.exists(path)) {
+    return(NULL)
+  }
+  out <- tryCatch(
+    processx::run(path, "--version", error_on_status = FALSE, timeout = 30),
+    error = function(e) NULL
+  )
+  if (is.null(out) || !identical(out$status, 0L)) {
+    return(NULL)
+  }
+  version <- trimws(out$stdout)
+  if (!grepl("^uv ", version)) {
+    return(NULL)
+  }
+  version
+}
+
+# The first working uv, or NULL.
+.uv_find <- function() {
+  configured <- Sys.getenv("PROJR_UV")
+  if (nzchar(configured) && is.null(.uv_version(configured))) {
+    stop(
+      "PROJR_UV is set to '", configured, "', which is not a working uv ",
+      "executable. Fix or unset PROJR_UV.",
+      call. = FALSE, class = "projr_uv_unavailable"
+    )
+  }
+  for (path in unique(.uv_candidates())) {
+    if (!is.null(.uv_version(path))) {
+      return(normalizePath(path, winslash = "/", mustWork = TRUE))
+    }
+  }
+  NULL
+}
+
+# A working uv, installing it into projr's cache if allowed.
+# `reason` completes "uv is needed to ...".
+.uv_ensure <- function(reason = "run projr's Python helpers") {
+  found <- .uv_find()
+  if (!is.null(found)) {
+    return(found)
+  }
+  if (.is_env_var_true("PROJR_AUTO_INSTALL")) {
+    return(.uv_install())
+  }
+  if (.is_interactive_and_not_test()) {
+    choice <- utils::menu(
+      c("Yes", "No"),
+      title = paste0(
+        "uv is needed to ", reason, ", and it was not found.\n",
+        "Download it from GitHub (astral-sh/uv releases) into ",
+        .uv_managed_dir(), "?\n",
+        "This needs no administrator rights and does not change your PATH."
+      )
+    )
+    if (identical(choice, 1L)) {
+      return(.uv_install())
+    }
+  }
+  stop(.uv_missing_message(reason), call. = FALSE,
+       class = "projr_uv_unavailable")
+}
+
+.uv_missing_message <- function(reason) {
+  paste0(
+    "uv is needed to ", reason, ", and it was not found.\n",
+    "Install it in one of these ways:\n",
+    "  * from R: projr_uv_install()\n",
+    "  * set PROJR_AUTO_INSTALL=TRUE to let projr install it when needed\n",
+    "  * see https://docs.astral.sh/uv/getting-started/installation/\n",
+    "Or set PROJR_UV to the path of an existing uv executable."
+  )
+}
+
+# GitHub release asset for this platform.
+.uv_asset <- function(sysname = Sys.info()[["sysname"]],
+                      machine = Sys.info()[["machine"]]) {
+  arch <- switch(tolower(machine),
+    "x86_64" = ,
+    "amd64" = ,
+    "x86-64" = ,
+    "x64" = "x86_64",
+    "arm64" = ,
+    "aarch64" = "aarch64",
+    NULL
+  )
+  target <- switch(sysname,
+    "Linux" = "unknown-linux-gnu",
+    "Darwin" = "apple-darwin",
+    "Windows" = "pc-windows-msvc",
+    NULL
+  )
+  if (is.null(arch) || is.null(target)) {
+    stop(
+      "projr cannot install uv for ", sysname, " (", machine, "). ",
+      "Install it yourself (https://docs.astral.sh/uv/getting-started/",
+      "installation/) and set PROJR_UV if it is not on the PATH.",
+      call. = FALSE, class = "projr_uv_unavailable"
+    )
+  }
+  ext <- if (identical(sysname, "Windows")) ".zip" else ".tar.gz"
+  paste0("uv-", arch, "-", target, ext)
+}
+
+.uv_release_url <- function(asset, version = Sys.getenv("PROJR_UV_VERSION")) {
+  base <- "https://github.com/astral-sh/uv/releases"
+  if (nzchar(version)) {
+    paste0(base, "/download/", version, "/", asset)
+  } else {
+    paste0(base, "/latest/download/", asset)
+  }
+}
+
+.uv_download <- function(url, dest) {
+  ok <- tryCatch(
+    identical(
+      suppressWarnings(utils::download.file(
+        url, dest,
+        mode = "wb", quiet = TRUE
+      )),
+      0L
+    ),
+    error = function(e) FALSE
+  )
+  if (!ok || !file.exists(dest)) {
+    stop("Could not download ", url, call. = FALSE,
+         class = "projr_uv_unavailable")
+  }
+  invisible(dest)
+}
+
+#' Install uv for projr
+#'
+#' Downloads the uv release archive for this platform from GitHub
+#' (astral-sh/uv), verifies it against its published SHA-256 checksum, and
+#' keeps only the `uv` executable in projr's cache directory
+#' (`tools::R_user_dir("projr", "cache")`). No administrator rights are
+#' needed and the `PATH` is not changed; delete that directory to remove it.
+#'
+#' projr uses uv to run its Python helpers, such as the one for Hugging Face
+#' repositories: uv provides a suitable Python and the helper's packages in its
+#' own cache, so no Python setup is needed. projr uses an existing uv first
+#' (`PROJR_UV`, the `PATH`, or the standalone installer's location) and only
+#' calls this when none is found, after asking (or automatically when
+#' `PROJR_AUTO_INSTALL=TRUE`).
+#'
+#' Set `PROJR_UV_VERSION` (for example `"0.13.10"`) to install a specific
+#' release instead of the latest one.
+#'
+#' @param overwrite Logical. Replace a uv that projr installed before.
+#'   Default `FALSE`.
+#'
+#' @return The path to the uv executable, invisibly.
+#' @export
+projr_uv_install <- function(overwrite = FALSE) {
+  .assert_flag(overwrite)
+  path <- .uv_managed_path()
+  if (!overwrite && !is.null(.uv_version(path))) {
+    .cli_info("uv is already installed at {path}")
+    return(invisible(path))
+  }
+  invisible(.uv_install())
+}
+
+.uv_install <- function() {
+  asset <- .uv_asset()
+  url <- .uv_release_url(asset)
+  tmp <- tempfile("projr-uv-")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+
+  .cli_info("Downloading {asset}")
+  archive <- file.path(tmp, asset)
+  .uv_download(url, archive)
+  checksum <- file.path(tmp, paste0(asset, ".sha256"))
+  .uv_download(paste0(url, ".sha256"), checksum)
+  .uv_verify(archive, checksum, asset)
+
+  unpacked <- file.path(tmp, "unpacked")
+  if (grepl("\\.zip$", asset)) {
+    utils::unzip(archive, exdir = unpacked)
+  } else {
+    utils::untar(archive, exdir = unpacked)
+  }
+  exe <- list.files(
+    unpacked,
+    pattern = paste0("^", gsub(".", "\\.", .uv_exe_name(), fixed = TRUE), "$"),
+    recursive = TRUE, full.names = TRUE
+  )
+  if (length(exe) != 1L) {
+    stop("The uv archive ", asset, " has no single ", .uv_exe_name(), ".",
+         call. = FALSE, class = "projr_uv_unavailable")
+  }
+
+  dir <- .uv_managed_dir()
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  dest <- .uv_managed_path()
+  staged <- file.path(dir, paste0(".", .uv_exe_name(), ".new"))
+  if (!file.copy(exe, staged, overwrite = TRUE)) {
+    stop("Could not write ", staged, call. = FALSE,
+         class = "projr_uv_unavailable")
+  }
+  Sys.chmod(staged, "755")
+  unlink(dest)
+  if (!file.rename(staged, dest)) {
+    unlink(staged)
+    stop("Could not write ", dest, call. = FALSE,
+         class = "projr_uv_unavailable")
+  }
+  version <- .uv_version(dest)
+  if (is.null(version)) {
+    unlink(dest)
+    stop("The downloaded uv does not run on this system.",
+         call. = FALSE, class = "projr_uv_unavailable")
+  }
+  .cli_success("Installed {version} at {dest}")
+  dest
+}
+
+# Compare the archive's SHA-256 with the published `<asset>.sha256` file
+# ("<hex>  <name>" or "<hex> *<name>").
+.uv_verify <- function(archive, checksum, asset) {
+  expected <- tolower(strsplit(trimws(readLines(checksum, warn = FALSE)[1]),
+                               "[[:space:]]+")[[1]][1])
+  actual <- digest::digest(file = archive, algo = "sha256")
+  if (!grepl("^[0-9a-f]{64}$", expected) || !identical(actual, expected)) {
+    stop("The SHA-256 of ", asset, " does not match its published checksum; ",
+         "nothing was installed.", call. = FALSE,
+         class = "projr_uv_unavailable")
+  }
+  invisible(TRUE)
+}

@@ -16,6 +16,15 @@
   read plain files from it, and refuse a repository whose `publish.json`
   shows an unfinished publication.
 
+* `projr_uv_install()` downloads uv for this platform from its GitHub
+  releases, verifies the archive's SHA-256 checksum and keeps the executable
+  in projr's cache directory, with no administrator rights or `PATH` changes.
+  projr uses uv to run its Python helpers with their own Python and packages.
+  It uses an existing uv first (`PROJR_UV`, the `PATH`, `~/.local/bin`), and
+  offers to install one only when needed: it asks in interactive sessions,
+  installs without asking when `PROJR_AUTO_INSTALL=TRUE`, and otherwise stops
+  with instructions.
+
 # projr 0.11.0
 
 * Builds now run Python (`.py`) scripts and hooks anywhere R scripts are
