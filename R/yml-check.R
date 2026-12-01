@@ -321,8 +321,14 @@ projr_yml_check <- function(profile = NULL) {
       "renv",
       "dest",
       "source",
-      "pipeline"
+      "pipeline",
+      "clear-output"
     )
+  )
+  .assert_in_single(
+    yml_build[["clear-output"]],
+    c("pre", "post", "never"),
+    nm = "build.clear-output"
   )
   .assert_flag(.yml_build_get_dev_output(profile))
 }

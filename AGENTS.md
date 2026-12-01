@@ -55,7 +55,7 @@ Production builds use `build.renv: auto` by default. Snapshot when the project h
 - With automatic selection, render the project first and run top-level R scripts alphabetically afterward. With no project, run top-level documents and R scripts alphabetically. Automatic R discovery skips configured hooks, underscore-prefixed files, and `renv_repos.R`.
 - Save the original project YAML bytes before preparation, apply the selection after the pre-build commit, and keep it through output collection and post-build hooks. Restore the saved bytes immediately before switching to the dev version and on failure. Render Bookdown in a fresh R session so a preceding standalone render cannot supply another book's configuration.
 - Keep path lookups with `create = FALSE` read-only. Stage the renderer's output directory only when the build includes that project. Preserve its original YAML bytes for both automatic and explicit project selections.
-- Development builds must leave `VERSION` and `DESCRIPTION` version fields untouched on success and failure. They may use an existing version in `@version` templates and must be able to run before the first version exists.
+- Development builds must leave `VERSION` and `DESCRIPTION` version fields untouched on success and failure, with one exception: a development build that starts on the version of the last completed production build (per `.projr/BUILDLOG.md`) first sets its development successor, as the post-build step would have. They may use an existing version in `@version` templates and must be able to run before the first version exists.
 - Production package checks include `rmarkdown` for a root `README.Rmd`, and `pkgbuild` when it uses its own project package. Run those checks before the analysis.
 - Package startup must leave files alone. Before a development or production build first mutates a checkout, obtain approval for its full root path and the build’s file, script, hook, Git and archive operations. Ask once interactively for the checkout as a whole. Save positive interactive approval in the user’s projr configuration directory, outside the checkout. Existing project files do not imply approval, and separate checkout paths have separate approvals.
 - Accept `project` as an explicit checkout root for an unattended build. This authorizes that invocation without saving approval. A subdirectory never grants consent for a different root. Stop an unapproved unattended build that omits `project` before writing files. Remote operations still require their configured credentials.
@@ -331,7 +331,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 |----------|--------|---------|
 | `PROJR_AUTO_INSTALL` | `TRUE` / `FALSE` | Auto-install missing R packages without prompting |
 | `PROJR_OUTPUT_LEVEL` | `none` / `std` / `debug` | Console verbosity |
-| `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs |
+| `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs (overrides `build.clear-output`; default `never`) |
 | `PROJR_LOG_DETAILED` | `TRUE` / `FALSE` | Create detailed log files |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |

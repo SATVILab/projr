@@ -7,7 +7,7 @@
 projr_build_dev(
   scripts = NULL,
   bump = FALSE,
-  old_dev_remove = TRUE,
+  old_dev_remove = FALSE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
@@ -40,8 +40,8 @@ Retained for compatibility. Supplying \code{TRUE} warns and runs a development
 build with the project's existing version, if any.}
 
 \item{old_dev_remove}{logical.
-If \code{TRUE}, then previous development builds are deleted
-after a successful run.}
+If \code{TRUE}, then earlier build folders (\verb{.projr/v<version>/} and
+\verb{.projr/dev/}) are deleted after a successful run. Defaults to \code{FALSE}.}
 
 \item{args_engine}{List of options for the selected build engines. For one
 engine, use its native arguments directly, e.g. \code{list(quiet = TRUE)} for
@@ -70,8 +70,9 @@ configured selection.}
 
 \item{clear_output}{character.
 When to clear output directories: "pre" (before build),
-"post" (after build), or "never" (default for dev builds).
-Can also be set via PROJR_CLEAR_OUTPUT environment variable.}
+"post" (after build), or "never". \code{NULL} uses the \code{PROJR_CLEAR_OUTPUT}
+environment variable, then \code{build.clear-output} in \verb{_projr.yml}, then
+"never". Development builds pass "never" by default.}
 
 \item{project}{Path to the project root. The default discovers the project
 from the working directory. The first interactive build asks permission to

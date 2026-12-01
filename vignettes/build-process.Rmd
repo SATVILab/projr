@@ -156,15 +156,25 @@ See `vignette("scripts-and-hooks")` for full configuration details.
 
 Sets the project to the run version, then clears output directories based on the `clear_output` setting:
 
-- `"pre"` (default for production): clear now
+- `"pre"`: clear now
 - `"post"`: clear after build completes
-- `"never"`: don't clear
+- `"never"` (the default): don't clear
 
 ```{r, eval=FALSE}
 projr_build_patch(clear_output = "pre")
 # or
 Sys.setenv(PROJR_CLEAR_OUTPUT = "pre")
 ```
+
+or in `_projr.yml`:
+
+```yaml
+build:
+  clear-output: pre
+```
+
+The argument takes precedence over `PROJR_CLEAR_OUTPUT`, which takes
+precedence over `build.clear-output`.
 
 Safe directories (in the build folder, e.g. `.projr/v0.0.2/output`) are always cleared. Unsafe directories (final locations, e.g. `_output`) follow the setting above.
 
@@ -529,7 +539,7 @@ projr_build_patch(
   archive_github = FALSE,
   archive_local = FALSE,
   always_archive = TRUE,
-  clear_output = "pre"
+  clear_output = NULL
 )
 ```
 
@@ -539,7 +549,7 @@ projr_build_patch(
 projr_build_dev(
   scripts = NULL,
   bump = FALSE,
-  old_dev_remove = TRUE,
+  old_dev_remove = FALSE,
   args_engine = list(),
   profile = NULL,
   clear_output = "never"

@@ -90,9 +90,10 @@
 #'   defaults. The default `list()` works for any selection.
 #'   Quarto renders in the foreground so later scripts and hooks see its output.
 #' @param clear_output character.
-#' When to clear output directories: "pre" (before build, default),
-#' "post" (after build), or "never".
-#' Can also be set via PROJR_CLEAR_OUTPUT environment variable.
+#' When to clear output directories: "pre" (before build), "post" (after
+#' build) or "never". The default `NULL` uses the `PROJR_CLEAR_OUTPUT`
+#' environment variable, then `build.clear-output` in `_projr.yml`, then
+#' "never".
 #'
 #' @export
 projr_build <- function(
@@ -213,7 +214,9 @@ projr_build_patch <- function(
 #'
 #' @description Runs the selected scripts and renders documents for development.
 #' Development builds preserve the project's version and can run before its
-#' first versioned build. Staged outputs are available in the build folder,
+#' first versioned build. The exception: if the version is that of the last
+#' completed production build (for example in a fresh clone), the build first
+#' sets its development successor, such as `0.0.2-1`. Staged outputs are available in the build folder,
 #' `.projr/v<version>/` (see [projr_path_get_cache_build()]).
 #'
 #' @param scripts character vector.
@@ -238,16 +241,17 @@ projr_build_patch <- function(
 #' Retained for compatibility. Supplying `TRUE` warns and runs a development
 #' build with the project's existing version, if any.
 #' @param old_dev_remove logical.
-#' If `TRUE`, then previous development builds are deleted
-#' after a successful run.
+#' If `TRUE`, then earlier build folders (`.projr/v<version>/` and
+#' `.projr/dev/`) are deleted after a successful run. Defaults to `FALSE`.
 #' @param profile character.
 #' `projr` profile to use. Sets `PROJR_PROFILE` for the build, so it
 #' overrides that variable and the `profile` key in `_projr-local.yml` and
 #' `_projr.yml`.
 #' @param clear_output character.
 #' When to clear output directories: "pre" (before build),
-#' "post" (after build), or "never" (default for dev builds).
-#' Can also be set via PROJR_CLEAR_OUTPUT environment variable.
+#' "post" (after build), or "never". `NULL` uses the `PROJR_CLEAR_OUTPUT`
+#' environment variable, then `build.clear-output` in `_projr.yml`, then
+#' "never". Development builds pass "never" by default.
 #'
 #' @return Invisibly returns `TRUE` after a successful build.
 #' @examples
@@ -259,7 +263,7 @@ projr_build_patch <- function(
 projr_build_dev <- function(
   scripts = NULL,
   bump = FALSE,
-  old_dev_remove = TRUE,
+  old_dev_remove = FALSE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
@@ -339,9 +343,15 @@ projr_build_dev <- function(
   clear_output = NULL
 ) {
   # One build writer per project, shared with projcli. Released last.
+  # A build started from inside a build (README, hook, script) shares its
+  # claim and must not change the outer build's version.
+  nested <- .build_lock_is_own(.build_lock_path(getwd()))
   release_lock <- .build_lock_acquire()
   on.exit(release_lock(), add = TRUE)
   on.exit(.pub_clear_prepared(), add = TRUE)
+  if (!nested && !.build_get_output_run(bump_component)) {
+    .build_dev_version_guard()
+  }
   if (!is.null(profile)) {
     old_profile <- Sys.getenv("PROJR_PROFILE")
     Sys.setenv(PROJR_PROFILE = profile)
@@ -539,9 +549,14 @@ projr_build_dev <- function(
   }
 }
 
+# The `clear_output` argument, then `PROJR_CLEAR_OUTPUT`, then
+# `build.clear-output`, then "never".
 .build_get_clear_output <- function(clear_output) {
+  env <- Sys.getenv("PROJR_CLEAR_OUTPUT")
   clear_output <- clear_output %||%
-    Sys.getenv("PROJR_CLEAR_OUTPUT", unset = "pre")
+    (if (nzchar(env)) env) %||%
+    .yml_build_get(NULL)[["clear-output"]] %||%
+    "never"
   .assert_in_single(clear_output, c("pre", "post", "never"), TRUE)
   clear_output
 }
@@ -819,6 +834,33 @@ projr_build_dev <- function(
 }
 
 # bump to dev
+# The development version that follows the current version, e.g. 0.0.2-1.
+.version_dev_successor <- function() {
+  version_current_vec <- .version_current_vec_get(dev_force = FALSE)
+  version_format_list <- .version_format_list_get(NULL)
+  version_dev_vec <- .version_run_onwards_get_dev_append_dev(
+    version_current_vec,
+    version_format_list$sep
+  )
+  .version_concat(version_dev_vec, version_format_list$sep)
+}
+
+# A development build that starts on a completed production build's version
+# first moves to its development successor, which the post-build step sets
+# but leaves uncommitted, so a fresh clone or a reset can lose it.
+.build_dev_version_guard <- function() {
+  released <- .version_completed_file()
+  if (is.null(released) || !identical(.buildlog_last_version(), released)) {
+    return(invisible(FALSE))
+  }
+  version_dev <- .version_dev_successor()
+  .cli_step(
+    "{released} is a completed build; setting development version to {version_dev}"
+  )
+  projr_version_set(version_dev)
+  invisible(TRUE)
+}
+
 .build_post_dev <- function(bump_component, version_run_on_list, msg) {
   output_run <- .build_get_output_run(bump_component)
 
@@ -827,16 +869,7 @@ projr_build_dev <- function(
     return(invisible(FALSE))
   }
 
-  # Get current version and append dev component
-  version_current_vec <- .version_current_vec_get(dev_force = FALSE)
-  version_format_list <- .version_format_list_get(NULL)
-
-  # Append dev component if not already there
-  version_dev_vec <- .version_run_onwards_get_dev_append_dev(
-    version_current_vec,
-    version_format_list$sep
-  )
-  version_dev <- .version_concat(version_dev_vec, version_format_list$sep)
+  version_dev <- .version_dev_successor()
 
   # Set the dev version
   .cli_step("Setting development version to {version_dev}")

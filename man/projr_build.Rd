@@ -137,9 +137,10 @@ is already selected under \code{build.dest} in
 the \code{projr} configuration file.}
 
 \item{clear_output}{character.
-When to clear output directories: "pre" (before build, default),
-"post" (after build), or "never".
-Can also be set via PROJR_CLEAR_OUTPUT environment variable.}
+When to clear output directories: "pre" (before build), "post" (after
+build) or "never". The default \code{NULL} uses the \code{PROJR_CLEAR_OUTPUT}
+environment variable, then \code{build.clear-output} in \verb{_projr.yml}, then
+"never".}
 
 \item{project}{Path to the project root. The default discovers the project
 from the working directory. The first interactive build asks permission to

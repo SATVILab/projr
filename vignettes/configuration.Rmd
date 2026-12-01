@@ -252,19 +252,23 @@ nested source documents.
 | `build.restrictions.not_behind_git` | Defaults to `true`. Checks whether the local Git branch is behind its upstream. Existing configurations can use `not_behind`. |
 | `build.restrictions.not_behind_remote` | Defaults to `true`. Checks the archives selected for publication, including one-off archives. Set `false` to skip archive version checks or supply the titles of the archives to check. |
 | `build.restrictions.rule` | `base_version_not_behind` (or `base`, the default) checks the last completed local version and the proposed version. `target_version_not_behind` (or `target`) checks just the proposed version. |
+| `build.clear-output` | `never` (default), `pre` or `post`: when production builds clear the final output directories. The `clear_output` argument and the `PROJR_CLEAR_OUTPUT` environment variable take precedence. |
 | `build.cite` | A boolean or a mapping of booleans `cff`, `inst-citation`, and `codemeta`. Selects citation files for production build updates. |
 | `metadata.version-format` | Defaults to `major.minor.patch-dev`. Supported formats also allow `major.minor` or `major` before the development component, a dot separator before it, and a final `1` or `9000` in place of `dev`. |
 | `parameters` | Project-specific values available inside scripts, for example `parameters: {seed: 42}` and `projr_par_get("seed")`. |
 
 Use `projr_build_dev()` to iterate. It preserves the current project version
-and can run before the project has one. An unversioned project stages its
+and can run before the project has one. If the version is that of the last
+completed production build, for example in a fresh clone, it first sets the
+development successor (such as `0.0.2-1`). An unversioned project stages its
 working files in `.projr/dev/`. The `@version` placeholder requires
 a version set by a production build or by `projr_version_set()`.
-Use `old_dev_remove = FALSE` to keep older working directories.
+Development builds keep earlier build folders; use `old_dev_remove = TRUE` to delete them after a successful build.
 Use `projr_build_patch()`, `projr_build_minor()` or `projr_build_major()` to
 choose the component for a versioned build. `msg` records a build description.
-`clear_output` accepts `"pre"`, `"post"` or `"never"`. Production builds default to `"pre"` and development
-builds to `"never"`. Pass `clear_output = NULL` to read `PROJR_CLEAR_OUTPUT`. For console and file logging, profile
+`clear_output` accepts `"pre"`, `"post"` or `"never"`. Production builds default to
+`build.clear-output`, or `"never"` when unset; development builds to `"never"`. `PROJR_CLEAR_OUTPUT`
+overrides the configured value. For console and file logging, profile
 environment files, and authentication, see `vignette("environment")`.
 
 If you add a package `DESCRIPTION` to an existing renv analysis, renv can
