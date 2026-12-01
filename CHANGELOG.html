@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.11.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,7 +44,7 @@
 <div id="technical-changelog" class="section level1">
 
 <div class="section level2">
-<h2 id="development">Development<a class="anchor" aria-label="anchor" href="#development"></a></h2>
+<h2 id="id_0120">0.12.0<a class="anchor" aria-label="anchor" href="#id_0120"></a></h2>
 <ul><li>Drop httr, glue and xfun from Imports (#1102); the recursive non-base dependencies go from 24 to 19 (httr, mime, openssl, glue, xfun).
 <ul><li>httr -&gt; curl: every GitHub call goes through <code>.gh_request(method, url, headers, body_json, body_file, dest_file)</code> (<code>R/github-request.R</code>), returning <code>list(status, headers, body_raw)</code>; <code>.gh_response_json()</code> parses with <code>simplifyVector = FALSE</code> like <code>content(as = "parsed")</code>, <code>.gh_response_text()</code> gives text and <code>.gh_response_check()</code> keeps <code>stop_for_status()</code>’s message and <code>http_&lt;status&gt;</code> classes. JSON bodies drop NULL fields and encode with <code>auto_unbox = TRUE, digits = 22</code> as httr did. Asset uploads stream the file with httr’s <code>upload_file()</code> options (<code>post</code>, <code>readfunction</code>, <code>seekfunction</code>, <code>postfieldsize_large</code>); <code>followlocation</code> is on and <code>unrestricted_auth</code> is not set, so libcurl drops <code>Authorization</code> on GitHub’s cross-host asset redirects. The upload URL keeps <code>modify_url()</code>’s escaping of the already encoded asset name. Retries and upload recovery are unchanged.</li>
 <li>Tests mock <code><a href="reference/dot-gh_request.html">.gh_request()</a></code> (<code>.test_github_request()</code> in <code>helper-github.R</code>) instead of <code><a href="https://httr.r-lib.org/reference/get_callback.html" class="external-link">httr::set_callback()</a></code>.</li>

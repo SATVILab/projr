@@ -1,6 +1,6 @@
 # Technical changelog
 
-## Development
+## 0.12.0
 
 - Drop httr, glue and xfun from Imports (#1102); the recursive non-base
   dependencies go from 24 to 19 (httr, mime, openssl, glue, xfun).

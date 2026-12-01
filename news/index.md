@@ -1,6 +1,6 @@
 # Changelog
 
-## projr (development version)
+## projr 0.12.0
 
 - Setting up a project
   ([`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md),
