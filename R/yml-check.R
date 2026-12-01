@@ -27,17 +27,22 @@ projr_yml_check <- function(profile = NULL) {
     )
     profile <- NULL
   }
-  lapply(c("default", "local"), .profile_config_read)
-  .yml_check_top_level()
-  .yml_settings_hashing(profile)
-  .yml_dir_check(profile)
-  .yml_build_check(profile)
-  .yml_dev_check(profile)
-  .yml_metadata_check(profile)
-  .yml_scripts_check(profile)
-  .yml_hooks_check_config(profile)
-  .yml_cite_check_config(profile)
-  .yml_restrictions_check_config(profile)
+  .with_error_class(
+    {
+      lapply(c("default", "local"), .profile_config_read)
+      .yml_check_top_level()
+      .yml_settings_hashing(profile)
+      .yml_dir_check(profile)
+      .yml_build_check(profile)
+      .yml_dev_check(profile)
+      .yml_metadata_check(profile)
+      .yml_scripts_check(profile)
+      .yml_hooks_check_config(profile)
+      .yml_cite_check_config(profile)
+      .yml_restrictions_check_config(profile)
+    },
+    "projr_config_error"
+  )
   invisible(TRUE)
 }
 
