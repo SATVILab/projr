@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.11.0
 
 * Builds now run Python (`.py`) scripts and hooks anywhere R scripts are
   accepted: `build.scripts`, `dev.scripts`, `build.hooks`, `dev.hooks`,
