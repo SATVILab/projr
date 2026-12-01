@@ -522,7 +522,13 @@ older root `BUILDLOG.md`. Ordinary reads must work without moving files.
 `gert`, `gh`, `gitcreds`, `credentials` (Git/GitHub), `osfr` (OSF),
 `rmarkdown`, `quarto`, `bookdown`, `knitr` (document rendering),
 `testthat` ≥ 3.0 (testing), `devtools`, `usethis`, `roxygen2`
-(development).
+(development). `usethis` is for tests only
+([`usethis::with_project()`](https://usethis.r-lib.org/reference/proj_utils.html)):
+projr’s own code must not call it. Project setup creates GitHub
+repositories through `httr`
+([`.gh_repo_create_httr()`](https://satvilab.github.io/projr/reference/dot-gh_repo_create_httr.md))
+and writes licence and README files from `inst/templates/`
+(`R/init-template.R`).
 
 ### What NOT to use
 

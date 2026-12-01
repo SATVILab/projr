@@ -2,6 +2,15 @@
 
 ## projr (development version)
 
+- Setting up a project
+  ([`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md),
+  [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md),
+  [`projr_init_license()`](https://satvilab.github.io/projr/reference/projr_init.md)
+  and the other `projr_init_*()` functions) no longer installs usethis.
+  projr creates the GitHub repository, adds the `origin` remote and
+  pushes the current branch itself, and writes the same licence and
+  README files as before.
+
 - New `hf` remote type for Hugging Face Hub dataset and model
   repositories.
   [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)

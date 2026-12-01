@@ -176,9 +176,6 @@ session it only reports what is missing.
 The `projr_init` function is a wrapper that calls several helper
 functions to perform the following tasks:
 
-- Prevent working directory errors by ensuring the usethis project is
-  set.
-
 - Create project directories.
 
 - Generate a README file (in Markdown or R Markdown format).
