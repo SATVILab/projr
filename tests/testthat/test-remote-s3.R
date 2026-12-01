@@ -195,3 +195,22 @@ test_that("projr_get, projr_restore and projr_source read from S3", {
   projr_source("raw-data", remote = "store", conflict = "remote")
   expect_identical(readLines(file.path("_raw_data", "a.txt")), "b")
 })
+
+test_that("large S3 uploads go in parts and downloads stream to disk", {
+  skip_if(.is_test_select())
+  target <- .test_s3_bucket()
+  # Parts of 5 MiB, the S3 minimum, so a 12 MiB file uses three.
+  withr::local_envvar(PROJR_S3_PART_SIZE = as.character(5 * 1024^2))
+  path <- withr::local_tempfile()
+  bytes <- as.raw(sample.int(256L, 12 * 1024^2, replace = TRUE) - 1L)
+  writeBin(bytes, path)
+  .with_s3_target(target, {
+    .s3_put(path, "big/file.bin")
+    out <- withr::local_tempfile()
+    .s3_get("big/file.bin", out)
+    expect_identical(
+      unname(tools::md5sum(out)),
+      unname(tools::md5sum(path))
+    )
+  })
+})

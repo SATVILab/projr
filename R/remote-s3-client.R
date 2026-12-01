@@ -152,16 +152,34 @@
   !is.null(.s3_etag(key))
 }
 
+# Download through a short-lived presigned URL, streamed to disk. Some
+# services (Hugging Face) redirect downloads to a CDN; a presigned URL carries
+# no credentials, so following the redirect is safe, and large objects are
+# never held in memory.
 .s3_get <- function(key, path) {
   fs::dir_create(dirname(path))
-  object <- .s3_client()$get_object(Bucket = .s3_bucket(), Key = .s3_key(key))
-  writeBin(object$Body, path)
+  .dep_install_only("curl")
+  url <- .s3_client()$generate_presigned_url(
+    client_method = "get_object",
+    params = list(Bucket = .s3_bucket(), Key = .s3_key(key)),
+    expires_in = 900L
+  )
+  curl::curl_download(url, path, quiet = TRUE)
   invisible(path)
+}
+
+# Files larger than this are uploaded in parts of this size, which Hugging
+# Face recommends and which bounds memory use.
+.s3_part_size <- function() {
+  as.numeric(Sys.getenv("PROJR_S3_PART_SIZE", 256 * 1024^2))
 }
 
 # Upload a local file. With `if_none_match`, the upload fails if the key
 # already exists (an exclusive create), and returns FALSE in that case.
 .s3_put <- function(path, key, if_none_match = FALSE) {
+  if (!if_none_match && file.size(path) > .s3_part_size()) {
+    return(.s3_put_multipart(path, key))
+  }
   args <- list(
     Bucket = .s3_bucket(),
     Key = .s3_key(key),
@@ -208,4 +226,57 @@
 
 .s3_delete_prefix <- function(prefix) {
   .s3_delete(.s3_list(prefix))
+}
+
+# Multipart upload, one part in memory at a time; an incomplete upload is
+# aborted so it leaves nothing behind.
+.s3_put_multipart <- function(path, key) {
+  client <- .s3_client()
+  key <- .s3_key(key)
+  upload <- client$create_multipart_upload(Bucket = .s3_bucket(), Key = key)
+  id <- upload$UploadId
+  done <- FALSE
+  on.exit(
+    if (!done) {
+      try(
+        client$abort_multipart_upload(
+          Bucket = .s3_bucket(),
+          Key = key,
+          UploadId = id
+        ),
+        silent = TRUE
+      )
+    },
+    add = TRUE
+  )
+  con <- file(path, "rb")
+  on.exit(close(con), add = TRUE)
+  parts <- list()
+  number <- 0L
+  repeat {
+    chunk <- readBin(con, "raw", n = .s3_part_size())
+    if (!length(chunk) && number > 0L) {
+      break
+    }
+    number <- number + 1L
+    part <- client$upload_part(
+      Bucket = .s3_bucket(),
+      Key = key,
+      UploadId = id,
+      PartNumber = number,
+      Body = chunk
+    )
+    parts[[number]] <- list(ETag = part$ETag, PartNumber = number)
+    if (length(chunk) < .s3_part_size()) {
+      break
+    }
+  }
+  client$complete_multipart_upload(
+    Bucket = .s3_bucket(),
+    Key = key,
+    UploadId = id,
+    MultipartUpload = list(Parts = parts)
+  )
+  done <- TRUE
+  invisible(TRUE)
 }
