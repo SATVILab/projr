@@ -1,6 +1,25 @@
 # Changelog
 
-## projr (development version)
+## projr 0.11.0
+
+- Builds now run Python (`.py`) scripts and hooks anywhere R scripts are
+  accepted: `build.scripts`, `dev.scripts`, `build.hooks`, `dev.hooks`,
+  pipelines, globs, exclusions and `projr_build_dev(scripts = ...)`.
+  projr runs each with `PROJR_PYTHON`, else `python3`, else `python`,
+  from the project root with the build’s environment variables. A
+  non-zero exit fails the build and shows the script’s standard error.
+  Output streams to the console as the script runs. A build that needs
+  Python but cannot find it stops before running any hook or script.
+  projr does not manage Python environments; point `PROJR_PYTHON` at one
+  to use it.
+
+- Breaking: automatic script discovery now also runs top-level `.py`
+  files, alphabetically alongside top-level `.R` scripts. A project
+  without `build.scripts` or `dev.scripts` that keeps Python modules or
+  helpers (for example `setup.py` or `utils.py`) in its root will run
+  them in the next build. Prefix such files with `_`, move them out of
+  the root, exclude them (`- exclude: utils.py`), or list the scripts to
+  run.
 
 - Register a remote without selecting it with
   [`projr_yml_remote_add_local()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md),

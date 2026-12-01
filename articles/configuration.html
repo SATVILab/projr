@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.11.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -321,7 +321,7 @@ for R session files, <code>.vdoc.*</code>, <code>.DS_Store</code> and
 initialization.</p>
 </div>
 <div class="section level2">
-<h2 id="documents-r-scripts-and-hooks">Documents, R scripts and hooks<a class="anchor" aria-label="anchor" href="#documents-r-scripts-and-hooks"></a>
+<h2 id="documents-r-and-python-scripts-and-hooks">Documents, R and Python scripts and hooks<a class="anchor" aria-label="anchor" href="#documents-r-and-python-scripts-and-hooks"></a>
 </h2>
 <table class="table">
 <colgroup>
@@ -356,8 +356,8 @@ it succeeds. Production builds always clear theirs.</td>
 <code>build.hooks</code>, <code>dev.hooks</code>
 </td>
 <td>Each accepts <code>pre</code>, <code>post</code>, and
-<code>both</code>. Supply R script paths under the stage. Dev and
-production hooks are configured independently.</td>
+<code>both</code>. Supply R or Python script paths under the stage. Dev
+and production hooks are configured independently.</td>
 </tr>
 <tr class="odd">
 <td><code>pipelines.&lt;name&gt;</code></td>
@@ -376,21 +376,22 @@ and <code>pipeline = FALSE</code> selects none.</td>
 </tr>
 </tbody>
 </table>
-<p>A script selection accepts <code>.R</code>, <code>.Rmd</code> and
-<code>.qmd</code> paths or glob patterns. To skip files, add an item
-such as <code>- exclude: reports/draft.Rmd</code> to either scripts
-list. Each <code>exclude</code> takes one path or glob pattern. Quoted
-strings such as <code>"!reports/draft.Rmd"</code> also work. Matches
-within a glob are alphabetical. Exclusions apply to the selection as a
-whole. If every entry is an exclusion, projr uses automatic discovery
-and skips the matching files. For example,
+<p>A script selection accepts <code>.R</code>, <code>.py</code>,
+<code>.Rmd</code> and <code>.qmd</code> paths or glob patterns. To skip
+files, add an item such as <code>- exclude: reports/draft.Rmd</code> to
+either scripts list. Each <code>exclude</code> takes one path or glob
+pattern. Quoted strings such as <code>"!reports/draft.Rmd"</code> also
+work. Matches within a glob are alphabetical. Exclusions apply to the
+selection as a whole. If every entry is an exclusion, projr uses
+automatic discovery and skips the matching files. For example,
 <code>scripts: [{exclude: scratch.R}]</code> builds the project first
-and then runs the other top-level R scripts. In a directory without a
-rendering project, the remaining documents and scripts run together
-alphabetically. Overlapping globs select each file once. Repeating a
-literal R script or standalone document runs it again. An explicit
-<code>scripts: []</code>, or <code>scripts = character()</code> in R,
-skips document rendering and script execution.</p>
+and then runs the other top-level R and Python scripts. In a directory
+without a rendering project, the remaining documents and scripts run
+together alphabetically. Overlapping globs select each file once.
+Repeating a literal R or Python script or standalone document runs it
+again. An explicit <code>scripts: []</code>, or
+<code>scripts = character()</code> in R, skips document rendering and
+script execution.</p>
 <p>With a pipeline selected, inline <code>scripts</code> and
 <code>hooks</code> under <code>build</code> or <code>dev</code>, and the
 <code>scripts</code> argument of <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>, combine

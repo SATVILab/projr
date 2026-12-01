@@ -93,10 +93,11 @@ projr_build_patch(
   [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html)
   and `bookdown` for
   [`bookdown::render_book()`](https://pkgs.rstudio.com/bookdown/reference/render_book.html).
-  Plain R scripts (`r`) take no render options. Omit any engine to use
-  its defaults. The default [`list()`](https://rdrr.io/r/base/list.html)
-  works for any selection. Quarto renders in the foreground so later
-  scripts and hooks see its output.
+  Plain R (`r`) and Python (`python`) scripts take no render options.
+  Omit any engine to use its defaults. The default
+  [`list()`](https://rdrr.io/r/base/list.html) works for any selection.
+  Quarto renders in the foreground so later scripts and hooks see its
+  output.
 
 - profile:
 

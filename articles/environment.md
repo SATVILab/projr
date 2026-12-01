@@ -104,12 +104,13 @@ automatically.
 
 ### Build Control
 
-| Variable             | Values                 | Default | Notes            |
-|----------------------|------------------------|---------|------------------|
-| `PROJR_OUTPUT_LEVEL` | `none`, `std`, `debug` | `std`   | Case-sensitive   |
-| `PROJR_CLEAR_OUTPUT` | `pre`, `post`, `never` | `never` | Case-sensitive   |
-| `PROJR_LOG_DETAILED` | `TRUE`/`FALSE`         | `TRUE`  | Case-insensitive |
-| `PROJR_AUTO_INSTALL` | `TRUE`/`FALSE`         | Unset   | Case-insensitive |
+| Variable | Values | Default | Notes |
+|----|----|----|----|
+| `PROJR_OUTPUT_LEVEL` | `none`, `std`, `debug` | `std` | Case-sensitive |
+| `PROJR_CLEAR_OUTPUT` | `pre`, `post`, `never` | `never` | Case-sensitive |
+| `PROJR_LOG_DETAILED` | `TRUE`/`FALSE` | `TRUE` | Case-insensitive |
+| `PROJR_AUTO_INSTALL` | `TRUE`/`FALSE` | Unset | Case-insensitive |
+| `PROJR_PYTHON` | Path or command | Unset | Python for `.py` scripts and hooks |
 
 `PROJR_OUTPUT_LEVEL` controls console verbosity. `debug` shows detailed
 messages including remote operations. Warnings and errors remain visible
@@ -126,6 +127,9 @@ always maintained.
 `PROJR_AUTO_INSTALL` auto-installs missing R packages without prompting.
 When unset, interactive sessions prompt the user; non-interactive
 sessions error.
+
+`PROJR_PYTHON` names the Python that runs `.py` build scripts and hooks.
+When unset, projr uses `python3`, then `python`, from the `PATH`.
 
 ``` r
 

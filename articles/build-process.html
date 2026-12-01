@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.11.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -354,18 +354,22 @@ in R) skips script execution and document rendering.</p>
 <td>A plain R script.</td>
 </tr>
 <tr class="even">
+<td><code>python</code></td>
+<td>A Python (<code>.py</code>) script, run with the system Python.</td>
+</tr>
+<tr class="odd">
 <td><code>rmd</code></td>
 <td>R Markdown renders a standalone <code>.Rmd</code> file.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>quarto_document</code></td>
 <td>Quarto renders a standalone <code>.qmd</code> file.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>quarto_project</code></td>
 <td>Quarto renders the project defined by <code>_quarto.yml</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>bookdown</code></td>
 <td>Bookdown renders the book defined by
 <code>_bookdown.yml</code>.</td>
@@ -375,7 +379,7 @@ in R) skips script execution and document rendering.</p>
 <p>Explicitly selected scripts run in order. A project renders its
 selected documents together at the position of its last selected
 document. For an automatic build, a project renders first, followed by
-top-level R scripts.</p>
+top-level R and Python scripts.</p>
 </div>
 <div class="section level4">
 <h4 id="options-for-a-build-engine">Options for a build engine<a class="anchor" aria-label="anchor" href="#options-for-a-build-engine"></a>
@@ -404,17 +408,21 @@ quietly.</p>
 (in the build folder, <code>.projr/v&lt;version&gt;/</code>, for a
 development build), even when the Quarto profile sets
 <code>project.output-dir</code>.</p>
-<p>Omit an engine to use its defaults. Plain R scripts take no render
-options. You can omit <code>args_engine</code> entirely for any build.
-If you pass ungrouped options to a mixed build, projr reports the
-selected engine names before starting the build.</p>
+<p>Omit an engine to use its defaults. Plain R and Python scripts take
+no render options. You can omit <code>args_engine</code> entirely for
+any build. If you pass ungrouped options to a mixed build, projr reports
+the selected engine names before starting the build.</p>
 </div>
 <div class="section level4">
 <h4 id="script-execution">Script execution<a class="anchor" aria-label="anchor" href="#script-execution"></a>
 </h4>
 <p>R build scripts and hooks run via <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code>. Use
 <code><a href="../reference/projr_path_get_dir.html">projr_path_get_dir()</a></code> inside a script to write to the
-correct output directories.</p>
+correct output directories. Python scripts and hooks run in a separate
+Python process from the project root, using <code>PROJR_PYTHON</code>,
+<code>python3</code> or <code>python</code>, and inherit the build’s
+environment variables such as <code>PROJR_BUILD_VERSION</code>. See
+<code><a href="../articles/scripts-and-hooks.html">vignette("scripts-and-hooks")</a></code>.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span>, safe <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/write.table.html" class="external-link">write.csv</a></span><span class="op">(</span><span class="va">results</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"results.csv"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>

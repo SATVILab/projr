@@ -11,8 +11,8 @@ etc.) and development builds
 
 ## Build Scripts
 
-Build scripts specify which documents to render and which R scripts to
-run.
+Build scripts specify which documents to render and which R and Python
+scripts to run.
 
 ### Configuration format
 
@@ -85,15 +85,17 @@ With an explicit selection, scripts run in the listed order. Each glob
 expands alphabetically. A file matched by overlapping globs runs once.
 Here and below, alphabetical order is byte order, so capital letters
 sort before lower case (`B.R` before `a.R`) and the order is the same on
-every machine. Listing an R script or standalone document twice runs it
-twice. Quarto and Bookdown projects can render each project document
-only once, so projr reports an error if you explicitly list one twice.
-When a Quarto or Bookdown project has selected project documents, projr
-renders those documents together at the position of the last one in the
-list. In the first example, `tables.R` appears between two project
-documents, so it runs before the project renders. The selected documents
-stay in the project’s YAML through post-build hooks, and projr restores
-that YAML before switching to the development version.
+every machine. Listing an R or Python script or standalone document
+twice runs it twice. Quarto and Bookdown projects can render each
+project document only once, so projr reports an error if you explicitly
+list one twice. When a Quarto or Bookdown project has selected project
+documents, projr renders those documents together at the position of the
+last one in the list. In the first example, `tables.R` appears between
+two project documents, so it runs before the project renders. R and
+Python scripts keep their positions around the project render. The
+selected documents stay in the project’s YAML through post-build hooks,
+and projr restores that YAML before switching to the development
+version.
 
 ![The example runs prepare.R, then tables.R, then renders analysis.qmd
 and report.qmd together, then runs
@@ -103,10 +105,33 @@ The example runs prepare.R, then tables.R, then renders analysis.qmd and
 report.qmd together, then runs summarize.R.
 
 With automatic detection, a project renders using its existing YAML,
-followed by top-level R scripts in alphabetical order. Without a
-project, top-level `.qmd`, `.Rmd`, and `.R` scripts run alphabetically.
-Automatic R script discovery skips configured hooks, names starting with
-`_`, and `renv_repos.R`.
+followed by top-level R (`.R`) and Python (`.py`) scripts in
+alphabetical order. Without a project, top-level `.qmd`, `.Rmd`, `.R`,
+and `.py` files run alphabetically. Automatic script discovery skips
+configured hooks, names starting with `_` (including `__init__.py`), and
+`renv_repos.R`. To keep a top-level Python module out of an automatic
+build, start its name with `_`, exclude it, or list the scripts to run.
+
+### Python scripts
+
+projr runs each `.py` script or hook with the system Python from the
+project root: `PROJR_PYTHON` if set, otherwise `python3`, otherwise
+`python`. If a build selects a Python script or hook and projr finds no
+working Python, it stops before running any hook or script. Python
+inherits the build’s environment variables, such as
+`PROJR_BUILD_VERSION`. Its output appears in the console as it runs. A
+non-zero exit status fails the build, and the error shows the script
+name and its standard error. projr does not create or activate a Python
+environment; set `PROJR_PYTHON` to a virtual environment’s interpreter
+to use one.
+
+``` yaml
+build:
+  scripts:
+    - prepare.py
+    - analysis.R
+    - report.qmd
+```
 
 To change the regular selection, edit `build.scripts` or `dev.scripts`.
 For a one-off development build, pass the selection to
@@ -145,7 +170,8 @@ projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
 
 ## Build Hooks
 
-Hooks run custom R scripts at specific points in the build process.
+Hooks run custom R or Python scripts at specific points in the build
+process.
 
 ### Configuration format
 
@@ -175,10 +201,11 @@ production builds. Unlike scripts, there is no fallback between them.
 
 ### Execution details
 
-Hooks within a stage run in the order listed. Each hook runs in an
+Hooks within a stage run in the order listed. Each R hook runs in an
 isolated child environment of the global environment, so objects created
-in one hook are not available in subsequent hooks. To share data between
-hooks, save to disk (e.g.,
+in one hook are not available in subsequent hooks. Each Python hook runs
+in its own Python process, like a Python build script. To share data
+between hooks, save to disk (e.g.,
 [`saveRDS()`](https://rdrr.io/r/base/readRDS.html)).
 
 Where hooks run in the build flow:

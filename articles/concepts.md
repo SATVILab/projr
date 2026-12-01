@@ -310,6 +310,7 @@ Key variables:
 - `PROJR_LOG_DETAILED` — write detailed log files (`TRUE`/`FALSE`)
 - `PROJR_AUTO_INSTALL` — auto-install missing R packages
   (`TRUE`/`FALSE`)
+- `PROJR_PYTHON` — Python executable for `.py` scripts and hooks
 - `GITHUB_PAT` — GitHub personal access token
 
 projr also supports per-project environment files that are loaded at

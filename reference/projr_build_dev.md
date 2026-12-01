@@ -27,24 +27,28 @@ projr_build_dev(
 - scripts:
 
   character vector. Paths or glob patterns for scripts to build,
-  relative to the project root or absolute. Prefix a pattern with `!` to
+  relative to the project root or absolute. Supported types are `.R` and
+  `.py` scripts and `.Rmd` and `.qmd` documents. Python scripts run with
+  `PROJR_PYTHON`, `python3` or `python`. Prefix a pattern with `!` to
   exclude matches. Use an empty character vector or `""` to skip running
   scripts. With a pipeline selected, these scripts take the place of
   `dev.scripts` and combine with the pipeline's; add `pipeline = FALSE`
   to run only them. The default, `NULL`, checks `dev.scripts` and then
   `build.scripts`. If neither is set, a Quarto or Bookdown project
-  renders before automatically detected R scripts. Without a project,
-  scripts are detected in the project root and run alphabetically. When
-  every entry is an exclusion, use these automatic rules and skip the
-  matching files. In a YAML scripts list, use an entry such as
-  `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`.
+  renders before automatically detected R and Python scripts. Without a
+  project, scripts are detected in the project root and run
+  alphabetically. When every entry is an exclusion, use these automatic
+  rules and skip the matching files. In a YAML scripts list, use an
+  entry such as `- exclude: scratch.R` or a quoted string such as
+  `"!scratch.R"`.
 
   Explicit selections run in order, with each glob expanded
-  alphabetically. Listing an R script or standalone document twice runs
-  it twice. A repeated project document is an error. If a selection
-  includes Quarto or Bookdown project documents, those documents render
-  together at the position of the last selected project document. The
-  project YAML is restored after rendering and post-build hooks.
+  alphabetically. Listing an R or Python script or standalone document
+  twice runs it twice. A repeated project document is an error. If a
+  selection includes Quarto or Bookdown project documents, those
+  documents render together at the position of the last selected project
+  document. The project YAML is restored after rendering and post-build
+  hooks.
 
 - bump:
 
@@ -64,10 +68,11 @@ projr_build_dev(
   [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html)
   and `bookdown` for
   [`bookdown::render_book()`](https://pkgs.rstudio.com/bookdown/reference/render_book.html).
-  Plain R scripts (`r`) take no render options. Omit any engine to use
-  its defaults. The default [`list()`](https://rdrr.io/r/base/list.html)
-  works for any selection. Quarto renders in the foreground so later
-  scripts and hooks see its output.
+  Plain R (`r`) and Python (`python`) scripts take no render options.
+  Omit any engine to use its defaults. The default
+  [`list()`](https://rdrr.io/r/base/list.html) works for any selection.
+  Quarto renders in the foreground so later scripts and hooks see its
+  output.
 
 - profile:
 

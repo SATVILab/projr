@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.11.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,8 +79,8 @@ and development builds (<code><a href="../reference/projr_build_dev.html">projr_
 <div class="section level2">
 <h2 id="build-scripts">Build Scripts<a class="anchor" aria-label="anchor" href="#build-scripts"></a>
 </h2>
-<p>Build scripts specify which documents to render and which R scripts
-to run.</p>
+<p>Build scripts specify which documents to render and which R and
+Python scripts to run.</p>
 <div class="section level3">
 <h3 id="configuration-format">Configuration format<a class="anchor" aria-label="anchor" href="#configuration-format"></a>
 </h3>
@@ -159,26 +159,50 @@ glob expands alphabetically. A file matched by overlapping globs runs
 once. Here and below, alphabetical order is byte order, so capital
 letters sort before lower case (<code>B.R</code> before
 <code>a.R</code>) and the order is the same on every machine. Listing an
-R script or standalone document twice runs it twice. Quarto and Bookdown
-projects can render each project document only once, so projr reports an
-error if you explicitly list one twice. When a Quarto or Bookdown
-project has selected project documents, projr renders those documents
-together at the position of the last one in the list. In the first
-example, <code>tables.R</code> appears between two project documents, so
-it runs before the project renders. The selected documents stay in the
-project’s YAML through post-build hooks, and projr restores that YAML
-before switching to the development version.</p>
+R or Python script or standalone document twice runs it twice. Quarto
+and Bookdown projects can render each project document only once, so
+projr reports an error if you explicitly list one twice. When a Quarto
+or Bookdown project has selected project documents, projr renders those
+documents together at the position of the last one in the list. In the
+first example, <code>tables.R</code> appears between two project
+documents, so it runs before the project renders. R and Python scripts
+keep their positions around the project render. The selected documents
+stay in the project’s YAML through post-build hooks, and projr restores
+that YAML before switching to the development version.</p>
 <div class="float">
 <img src="figures/project-script-order.svg" alt="The example runs prepare.R, then tables.R, then renders analysis.qmd and report.qmd together, then runs summarize.R."><div class="figcaption">The example runs prepare.R, then tables.R, then
 renders analysis.qmd and report.qmd together, then runs
 summarize.R.</div>
 </div>
 <p>With automatic detection, a project renders using its existing YAML,
-followed by top-level R scripts in alphabetical order. Without a
-project, top-level <code>.qmd</code>, <code>.Rmd</code>, and
-<code>.R</code> scripts run alphabetically. Automatic R script discovery
-skips configured hooks, names starting with <code>_</code>, and
-<code>renv_repos.R</code>.</p>
+followed by top-level R (<code>.R</code>) and Python (<code>.py</code>)
+scripts in alphabetical order. Without a project, top-level
+<code>.qmd</code>, <code>.Rmd</code>, <code>.R</code>, and
+<code>.py</code> files run alphabetically. Automatic script discovery
+skips configured hooks, names starting with <code>_</code> (including
+<code>__init__.py</code>), and <code>renv_repos.R</code>. To keep a
+top-level Python module out of an automatic build, start its name with
+<code>_</code>, exclude it, or list the scripts to run.</p>
+</div>
+<div class="section level3">
+<h3 id="python-scripts">Python scripts<a class="anchor" aria-label="anchor" href="#python-scripts"></a>
+</h3>
+<p>projr runs each <code>.py</code> script or hook with the system
+Python from the project root: <code>PROJR_PYTHON</code> if set,
+otherwise <code>python3</code>, otherwise <code>python</code>. If a
+build selects a Python script or hook and projr finds no working Python,
+it stops before running any hook or script. Python inherits the build’s
+environment variables, such as <code>PROJR_BUILD_VERSION</code>. Its
+output appears in the console as it runs. A non-zero exit status fails
+the build, and the error shows the script name and its standard error.
+projr does not create or activate a Python environment; set
+<code>PROJR_PYTHON</code> to a virtual environment’s interpreter to use
+one.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> prepare.py</span></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> analysis.R</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> report.qmd</span></span></code></pre></div>
 <p>To change the regular selection, edit <code>build.scripts</code> or
 <code>dev.scripts</code>. For a one-off development build, pass the
 selection to <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>. The
@@ -188,24 +212,24 @@ post-build R code.</p>
 <div class="section level3">
 <h3 id="example-separate-dev-and-production-scripts">Example: separate dev and production scripts<a class="anchor" aria-label="anchor" href="#example-separate-dev-and-production-scripts"></a>
 </h3>
-<div class="sourceCode" id="cb3"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># _projr.yml</span></span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span></span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> full-analysis.qmd</span></span>
-<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> supplementary.qmd</span></span>
-<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> appendix.qmd</span></span>
-<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a></span>
-<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
-<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span></span>
-<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> quick-test.qmd</span></span></code></pre></div>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="co"># _projr.yml</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> full-analysis.qmd</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> supplementary.qmd</span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> appendix.qmd</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> quick-test.qmd</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># renders quick-test.qmd only</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># renders all three documents</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="example-one-off-builds">Example: one-off builds<a class="anchor" aria-label="anchor" href="#example-one-off-builds"></a>
 </h3>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="st">"exploratory-analysis.Rmd"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reports/*.Rmd"</span>, <span class="st">"!reports/draft.Rmd"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -213,7 +237,7 @@ post-build R code.</p>
 <div class="section level2">
 <h2 id="build-hooks">Build Hooks<a class="anchor" aria-label="anchor" href="#build-hooks"></a>
 </h2>
-<p>Hooks run custom R scripts at specific points in the build
+<p>Hooks run custom R or Python scripts at specific points in the build
 process.</p>
 <div class="section level3">
 <h3 id="configuration-format-1">Configuration format<a class="anchor" aria-label="anchor" href="#configuration-format-1"></a>
@@ -222,19 +246,19 @@ process.</p>
 keys are available: <code>pre</code> (before the build),
 <code>post</code> (after the build), and <code>both</code> (runs at both
 stages). File paths are relative to the project root.</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span></span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/setup.R</span></span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/download-data.R</span></span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="at">    </span><span class="fu">post</span><span class="kw">:</span></span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/cleanup.R</span></span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="at">    </span><span class="fu">both</span><span class="kw">:</span></span>
-<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/log-timestamp.R</span></span>
-<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a></span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
-<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/dev-setup.R</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/setup.R</span></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/download-data.R</span></span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="at">    </span><span class="fu">post</span><span class="kw">:</span></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/cleanup.R</span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="at">    </span><span class="fu">both</span><span class="kw">:</span></span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> hooks/log-timestamp.R</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/dev-setup.R</span></span></code></pre></div>
 <p><code>build.hooks</code> are ignored in dev builds.
 <code>dev.hooks</code> are ignored in production builds. Unlike scripts,
 there is no fallback between them.</p>
@@ -242,10 +266,11 @@ there is no fallback between them.</p>
 <div class="section level3">
 <h3 id="execution-details">Execution details<a class="anchor" aria-label="anchor" href="#execution-details"></a>
 </h3>
-<p>Hooks within a stage run in the order listed. Each hook runs in an
+<p>Hooks within a stage run in the order listed. Each R hook runs in an
 isolated child environment of the global environment, so objects created
-in one hook are not available in subsequent hooks. To share data between
-hooks, save to disk (e.g., <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code>).</p>
+in one hook are not available in subsequent hooks. Each Python hook runs
+in its own Python process, like a Python build script. To share data
+between hooks, save to disk (e.g., <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code>).</p>
 <p>Where hooks run in the build flow:</p>
 <pre><code>Production build:
   1. Pre-build hooks
@@ -269,7 +294,7 @@ the build stops.</p>
 <div class="section level3">
 <h3 id="managing-hooks-with-r">Managing hooks with R<a class="anchor" aria-label="anchor" href="#managing-hooks-with-r"></a>
 </h3>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/yml-hooks.html">projr_yml_hooks_add</a></span><span class="op">(</span>path <span class="op">=</span> <span class="st">"hooks/setup.R"</span>, stage <span class="op">=</span> <span class="st">"pre"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/yml-hooks.html">projr_yml_hooks_add_pre</a></span><span class="op">(</span><span class="st">"hooks/check-auth.R"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/yml-hooks.html">projr_yml_hooks_add_post</a></span><span class="op">(</span><span class="st">"hooks/cleanup.R"</span><span class="op">)</span></span>
@@ -283,7 +308,7 @@ the build stops.</p>
 <div class="section level3">
 <h3 id="example-data-preparation-hook">Example: data preparation hook<a class="anchor" aria-label="anchor" href="#example-data-preparation-hook"></a>
 </h3>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># hooks/prepare-data.R</span></span>
 <span><span class="va">data_url</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"DATA_URL"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="va">data_url</span><span class="op">)</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop</a></span><span class="op">(</span><span class="st">"DATA_URL not set"</span><span class="op">)</span></span>
@@ -292,25 +317,25 @@ the build stops.</p>
 <span><span class="va">data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"_raw_data/data.csv"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="st">"Data preparation complete"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/prepare-data.R</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/prepare-data.R</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="example-separate-dev-and-production-hooks">Example: separate dev and production hooks<a class="anchor" aria-label="anchor" href="#example-separate-dev-and-production-hooks"></a>
 </h3>
-<div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/prod-setup.R</span></span>
-<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a></span>
-<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
-<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/dev-setup.R</span></span></code></pre></div>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/prod-setup.R</span></span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/dev-setup.R</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># hooks/dev-setup.R</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="st">"Setting up dev environment..."</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_OUTPUT_LEVEL <span class="op">=</span> <span class="st">"debug"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># hooks/prod-setup.R</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="st">"Setting up production environment..."</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="st">"hooks/check-auth.R"</span><span class="op">)</span></span>
@@ -324,23 +349,23 @@ the build stops.</p>
 pipelines under the top-level <code>pipelines</code> key, then select
 them with <code>build.pipeline</code> for production builds and
 <code>dev.pipeline</code> for development builds.</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="at">  </span><span class="fu">primary</span><span class="kw">:</span></span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> prepare.R</span></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> analyse.R</span></span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> report.qmd</span></span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="at">    </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="at">      </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check-inputs.R</span></span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="at">      </span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/validate-results.R</span></span>
-<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="at">  </span><span class="fu">sensitivity</span><span class="kw">:</span></span>
-<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">sensitivity.R</span><span class="kw">,</span><span class="at"> sensitivity.qmd</span><span class="kw">]</span></span>
-<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a></span>
-<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb14-14"><a href="#cb14-14" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> primary</span></span>
-<span id="cb14-15"><a href="#cb14-15" tabindex="-1"></a></span>
-<span id="cb14-16"><a href="#cb14-16" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
-<span id="cb14-17"><a href="#cb14-17" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> primary</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="at">  </span><span class="fu">primary</span><span class="kw">:</span></span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span></span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> prepare.R</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> analyse.R</span></span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> report.qmd</span></span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="at">    </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="at">      </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check-inputs.R</span></span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="at">      </span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/validate-results.R</span></span>
+<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a><span class="at">  </span><span class="fu">sensitivity</span><span class="kw">:</span></span>
+<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">sensitivity.R</span><span class="kw">,</span><span class="at"> sensitivity.qmd</span><span class="kw">]</span></span>
+<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a></span>
+<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb15-14"><a href="#cb15-14" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> primary</span></span>
+<span id="cb15-15"><a href="#cb15-15" tabindex="-1"></a></span>
+<span id="cb15-16"><a href="#cb15-16" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
+<span id="cb15-17"><a href="#cb15-17" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> primary</span></span></code></pre></div>
 <p>A pipeline’s <code>scripts</code> accept the same entries as
 <code>build.scripts</code>: paths, glob patterns,
 <code>- exclude:</code> items and quoted <code>"!path"</code>
@@ -357,18 +382,18 @@ pipeline only chooses scripts and hooks.</p>
 </h3>
 <p><code>pipeline</code> takes one name or a list. Entries can be glob
 patterns.</p>
-<div class="sourceCode" id="cb15"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="at">  </span><span class="fu">prepare</span><span class="kw">:</span></span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">]</span></span>
-<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="at">  </span><span class="fu">model-linear</span><span class="kw">:</span></span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">model-linear.R</span><span class="kw">]</span></span>
-<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="at">  </span><span class="fu">model-mixed</span><span class="kw">:</span></span>
-<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">model-mixed.R</span><span class="kw">]</span></span>
-<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="at">  </span><span class="fu">report</span><span class="kw">:</span></span>
-<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">report.qmd</span><span class="kw">]</span></span>
-<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a></span>
-<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare</span><span class="kw">,</span><span class="at"> model-</span><span class="ot">*,</span><span class="at"> report</span><span class="kw">]</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="at">  </span><span class="fu">prepare</span><span class="kw">:</span></span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">]</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="at">  </span><span class="fu">model-linear</span><span class="kw">:</span></span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">model-linear.R</span><span class="kw">]</span></span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="at">  </span><span class="fu">model-mixed</span><span class="kw">:</span></span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">model-mixed.R</span><span class="kw">]</span></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="at">  </span><span class="fu">report</span><span class="kw">:</span></span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">report.qmd</span><span class="kw">]</span></span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a></span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare</span><span class="kw">,</span><span class="at"> model-</span><span class="ot">*,</span><span class="at"> report</span><span class="kw">]</span></span></code></pre></div>
 <p>This runs <code>prepare.R</code>, <code>model-linear.R</code>,
 <code>model-mixed.R</code> and then renders <code>report.qmd</code>. The
 entries run in the order given. A glob’s matches run in their order
@@ -386,7 +411,7 @@ script or file change.</p>
 <code><a href="../reference/projr_build.html">projr_build_major()</a></code> or <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code> to
 replace the configured selection for that build. The argument also
 accepts several names or globs.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span><span class="op">)</span>                          <span class="co"># runs primary</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>pipeline <span class="op">=</span> <span class="st">"sensitivity"</span><span class="op">)</span>  <span class="co"># runs the sensitivity analysis</span></span>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>pipeline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"primary"</span>, <span class="st">"sensitivity"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
@@ -401,19 +426,19 @@ with the names, scripts and hooks.</p>
 <p><code>scripts</code> and <code>hooks</code> under <code>build</code>
 (or <code>dev</code>) combine with the selected pipelines. Use them for
 work that should run whichever pipeline is selected.</p>
-<div class="sourceCode" id="cb17"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
-<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a><span class="at">  </span><span class="fu">analysis</span><span class="kw">:</span></span>
-<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">,</span><span class="at"> analyse.R</span><span class="kw">]</span></span>
-<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="at">    </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="at">      </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check-data.R</span></span>
-<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a><span class="at">      </span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/validate-results.R</span></span>
-<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a></span>
-<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb17-9"><a href="#cb17-9" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> initialise.R</span></span>
-<span id="cb17-10"><a href="#cb17-10" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> analysis</span></span>
-<span id="cb17-11"><a href="#cb17-11" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb17-12"><a href="#cb17-12" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check-build.R</span></span>
-<span id="cb17-13"><a href="#cb17-13" tabindex="-1"></a><span class="at">    </span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/finish-build.R</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
+<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a><span class="at">  </span><span class="fu">analysis</span><span class="kw">:</span></span>
+<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a><span class="at">    </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">,</span><span class="at"> analyse.R</span><span class="kw">]</span></span>
+<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a><span class="at">    </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a><span class="at">      </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check-data.R</span></span>
+<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a><span class="at">      </span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/validate-results.R</span></span>
+<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a></span>
+<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> initialise.R</span></span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> analysis</span></span>
+<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb18-12"><a href="#cb18-12" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check-build.R</span></span>
+<span id="cb18-13"><a href="#cb18-13" tabindex="-1"></a><span class="at">    </span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/finish-build.R</span></span></code></pre></div>
 <p>A production build runs:</p>
 <ol style="list-style-type: decimal">
 <li>Pre-build hooks: <code>hooks/check-data.R</code>, then
@@ -458,7 +483,7 @@ because the higher file’s value replaces the lower one whole. For one
 build, pass <code>pipeline = FALSE</code>. Inline scripts and hooks, and
 the <code>scripts</code> argument, still run. To run a single script
 during development:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="st">"explore.R"</span>, pipeline <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">

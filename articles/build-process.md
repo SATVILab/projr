@@ -263,6 +263,7 @@ projr chooses a build engine for each selected script or project.
 | Engine            | What runs                                             |
 |-------------------|-------------------------------------------------------|
 | `r`               | A plain R script.                                     |
+| `python`          | A Python (`.py`) script, run with the system Python.  |
 | `rmd`             | R Markdown renders a standalone `.Rmd` file.          |
 | `quarto_document` | Quarto renders a standalone `.qmd` file.              |
 | `quarto_project`  | Quarto renders the project defined by `_quarto.yml`.  |
@@ -270,8 +271,8 @@ projr chooses a build engine for each selected script or project.
 
 Explicitly selected scripts run in order. A project renders its selected
 documents together at the position of its last selected document. For an
-automatic build, a project renders first, followed by top-level R
-scripts.
+automatic build, a project renders first, followed by top-level R and
+Python scripts.
 
 #### Options for a build engine
 
@@ -306,17 +307,21 @@ projr collects the site in the configured `docs` directory (in the build
 folder, `.projr/v<version>/`, for a development build), even when the
 Quarto profile sets `project.output-dir`.
 
-Omit an engine to use its defaults. Plain R scripts take no render
-options. You can omit `args_engine` entirely for any build. If you pass
-ungrouped options to a mixed build, projr reports the selected engine
-names before starting the build.
+Omit an engine to use its defaults. Plain R and Python scripts take no
+render options. You can omit `args_engine` entirely for any build. If
+you pass ungrouped options to a mixed build, projr reports the selected
+engine names before starting the build.
 
 #### Script execution
 
 R build scripts and hooks run via
 [`source()`](https://rdrr.io/r/base/source.html). Use
 [`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
-inside a script to write to the correct output directories.
+inside a script to write to the correct output directories. Python
+scripts and hooks run in a separate Python process from the project
+root, using `PROJR_PYTHON`, `python3` or `python`, and inherit the
+build’s environment variables such as `PROJR_BUILD_VERSION`. See
+[`vignette("scripts-and-hooks")`](https://satvilab.github.io/projr/articles/scripts-and-hooks.md).
 
 ``` r
 

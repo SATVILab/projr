@@ -186,18 +186,18 @@ exceptions. It also adds editable defaults for R session files,
 `.vdoc.*`, `.DS_Store` and `Thumbs.db`. You can delete those defaults
 after initialization.
 
-## Documents, R scripts and hooks
+## Documents, R and Python scripts and hooks
 
 | Setting | Selection |
 |----|----|
 | `build.scripts` | Ordered inputs for a production build. Also used by dev builds when `dev.scripts` is absent. |
 | `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
 | `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`, `.projr/dev/`) after it succeeds. Production builds always clear theirs. |
-| `build.hooks`, `dev.hooks` | Each accepts `pre`, `post`, and `both`. Supply R script paths under the stage. Dev and production hooks are configured independently. |
+| `build.hooks`, `dev.hooks` | Each accepts `pre`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
 | `pipelines.<name>` | A named set of `scripts` and `hooks` with the same formats as the inline settings. |
 | `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds fall back to `build.pipeline`. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
-A script selection accepts `.R`, `.Rmd` and `.qmd` paths or glob
+A script selection accepts `.R`, `.py`, `.Rmd` and `.qmd` paths or glob
 patterns. To skip files, add an item such as
 `- exclude: reports/draft.Rmd` to either scripts list. Each `exclude`
 takes one path or glob pattern. Quoted strings such as
@@ -205,12 +205,13 @@ takes one path or glob pattern. Quoted strings such as
 alphabetical. Exclusions apply to the selection as a whole. If every
 entry is an exclusion, projr uses automatic discovery and skips the
 matching files. For example, `scripts: [{exclude: scratch.R}]` builds
-the project first and then runs the other top-level R scripts. In a
-directory without a rendering project, the remaining documents and
-scripts run together alphabetically. Overlapping globs select each file
-once. Repeating a literal R script or standalone document runs it again.
-An explicit `scripts: []`, or `scripts = character()` in R, skips
-document rendering and script execution.
+the project first and then runs the other top-level R and Python
+scripts. In a directory without a rendering project, the remaining
+documents and scripts run together alphabetically. Overlapping globs
+select each file once. Repeating a literal R or Python script or
+standalone document runs it again. An explicit `scripts: []`, or
+`scripts = character()` in R, skips document rendering and script
+execution.
 
 With a pipeline selected, inline `scripts` and `hooks` under `build` or
 `dev`, and the `scripts` argument of

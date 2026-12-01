@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.11.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,17 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0110">0.11.0<a class="anchor" aria-label="anchor" href="#id_0110"></a></h2>
+<ul><li>Add the <code>s3</code> remote type (<code>R/remote-s3.R</code>, transport in <code>R/remote-s3-client.R</code> via the optional <code>paws.storage</code>): the local hierarchical layout as object keys, zero-byte <code>.projr-empty</code> markers, staged manifests uploaded with <code>FORMAT</code> last, presigned streamed downloads, multipart uploads over 256 MiB, conditional <code>If-None-Match</code> claims, and <code>aws-profile</code> credentials read directly so they win over <code>AWS_*</code> variables. Add <code>s3</code> to <code>.opt_remote_get_type()</code> and every dispatcher; S3 readers in <code>.get_resolve()</code>/<code>.get_s3_label()</code>.</li>
+<li>Add <code><a href="reference/projr_yml_remote_add.html">projr_yml_remote_add_local()</a></code>/<code>_github()</code>/<code>_s3()</code>, <code><a href="reference/projr_yml_select_remote.html">projr_yml_dest_add()</a></code>, <code><a href="reference/projr_yml_select_remote.html">projr_yml_source_add()</a></code> and <code><a href="reference/projr_yml_dest_add_s3.html">projr_yml_dest_add_s3()</a></code>; registration qualifies a bare selection when a title becomes shared by two types.</li>
+<li>Hold <code>.projr/build.lock</code> for each build (C++ exclusive create, <code>src/claim.cpp</code>; shared by nested builds through <code>PROJR_BUILD_LOCK</code>). Claim each destination once per publication; read and check its history before the build (<code>.pub_check_destinations()</code>); stop on damaged history; compare before replacing; write local metadata atomically.</li>
+<li>Snapshot and restore managed files on a failed production build before the post-build commit (<code>R/build-recovery.R</code>).</li>
+<li>Add <code>build.clear-output</code> (default <code>never</code>), <code>dev.clear-old-builds</code> (replacing <code>old_dev_remove</code>), <code>settings.version-format</code>, <code>settings.self-contained-html</code> (<code>-M embed-resources:true</code> for standalone Quarto) and a development-version guard for released versions.</li>
+<li>Run <code>.py</code> scripts and hooks through <code>processx</code>, discovered like <code>.R</code>.</li>
+<li>Reject unknown top-level config keys; sort scripts in byte order; give all errors class <code>projr_error</code> (masked <code><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop()</a></code> in <code>R/errors.R</code>).</li>
+<li>Run the Windows CI check without tests while its test run hangs.</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0100">0.10.0<a class="anchor" aria-label="anchor" href="#id_0100"></a></h2>
 <ul><li>Add <code>remotes.&lt;type&gt;.&lt;title&gt;.content</code> to declare the labels a remote holds. <code>.source_targets_discover()</code> trusts it instead of probing; <code><a href="reference/projr_restore.html">projr_restore()</a></code> picks its default destination from it; <code>.yml_build_dest_resolve()</code> uses it when <code>build.dest</code> gives no content.</li>

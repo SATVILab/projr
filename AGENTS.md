@@ -165,8 +165,8 @@ on exit.
   for any overrides and list the selected engine names on an ambiguous
   call before build work. Omitted engines and an empty list use
   defaults. Use the matching options for rendering, Quarto profile
-  selection and output collection. Plain R scripts have no render
-  options.
+  selection and output collection. Plain R and Python scripts have no
+  render options.
 - In `build.scripts` and `dev.scripts`, allow `- exclude: path-or-glob`
   among path entries. Each exclusion takes one string. Quoted
   `"!path-or-glob"` entries remain supported. Apply exclusions to the
@@ -213,25 +213,33 @@ on exit.
 - Report the selected pipelines and their scripts in the console, their
   hooks in the detailed log, and their names, scripts and hooks in a
   **Pipeline** section of production `.projr/BUILDLOG.md`.
+- Build scripts are `.R` and `.py` scripts and `.qmd` and `.Rmd`
+  documents; hooks are `.R` or `.py`. Run `.py` files (the `python`
+  engine) with `PROJR_PYTHON`, else the first working `python3`, else
+  `python`, from the project root with the build’s environment. Stop
+  before any hook or script when a selected Python script or hook has no
+  Python. A non-zero exit fails the build with the script name and its
+  stderr. Python environment management is out of scope.
 - Run explicitly selected scripts in the listed order. Sort matches
   alphabetically (byte order, the same in every locale) within each glob
-  and keep repeated literal R scripts and standalone documents in place.
-  Overlapping glob matches run once. Quarto and Bookdown projects reject
-  explicit repeats of a project document because they render each member
-  only once.
+  and keep repeated literal R and Python scripts and standalone
+  documents in place. Overlapping glob matches run once. Quarto and
+  Bookdown projects reject explicit repeats of a project document
+  because they render each member only once.
 - Build a Quarto or Bookdown project once at the position of its last
   selected project document. Store selected documents in Quarto’s
   `project.render` or `book.chapters`, or Bookdown’s `rmd_files`.
-  Standalone documents and R scripts retain their positions around that
-  build.
-- An explicit R-only selection runs those scripts without rendering the
-  project. A document for the other engine renders as a standalone
-  document. A directory with both project configurations is ambiguous
-  and should report an error.
+  Standalone documents and R and Python scripts retain their positions
+  around that build.
+- An explicit selection of only R and Python scripts runs those scripts
+  without rendering the project. A document for the other engine renders
+  as a standalone document. A directory with both project configurations
+  is ambiguous and should report an error.
 - With automatic selection, render the project first and run top-level R
-  scripts alphabetically afterward. With no project, run top-level
-  documents and R scripts alphabetically. Automatic R discovery skips
-  configured hooks, underscore-prefixed files, and `renv_repos.R`.
+  and Python scripts alphabetically afterward. With no project, run
+  top-level documents and R and Python scripts alphabetically. Automatic
+  script discovery skips configured hooks, underscore-prefixed files,
+  and `renv_repos.R`.
 - Save the original project YAML bytes before preparation, apply the
   selection after the pre-build commit, and keep it through output
   collection and post-build hooks. Restore the saved bytes immediately
@@ -762,6 +770,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `PROJR_OUTPUT_LEVEL` | `none` / `std` / `debug` | Console verbosity |
 | `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs (overrides `build.clear-output`; default `never`) |
 | `PROJR_LOG_DETAILED` | `TRUE` / `FALSE` | Create detailed log files |
+| `PROJR_PYTHON` | path or command | Python for `.py` scripts and hooks (default `python3`, then `python`) |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |
 | `R_PKG_TEST_SELECT` | set / unset | Enable SELECT test mode |
