@@ -5,7 +5,8 @@
   pipelines, globs, exclusions and `projr_build_dev(scripts = ...)`. projr
   runs each with `PROJR_PYTHON`, else `python3`, else `python`, from the
   project root with the build's environment variables. A non-zero exit fails
-  the build and shows the script's standard error. A build that needs Python
+  the build and shows the script's standard error. Output streams to the
+  console as the script runs. A build that needs Python
   but cannot find it stops before running any hook or script. projr does not
   manage Python environments; point `PROJR_PYTHON` at one to use it.
 

@@ -123,8 +123,9 @@ projr runs each `.py` script or hook with the system Python from the project
 root: `PROJR_PYTHON` if set, otherwise `python3`, otherwise `python`. If a
 build selects a Python script or hook and projr finds no working Python, it
 stops before running any hook or script. Python inherits the build's
-environment variables, such as `PROJR_BUILD_VERSION`. A non-zero exit status
-fails the build, and the error shows the script name and its standard error.
+environment variables, such as `PROJR_BUILD_VERSION`. Its output appears in
+the console as it runs. A non-zero exit status fails the build, and the error
+shows the script name and its standard error.
 projr does not create or activate a Python environment; set `PROJR_PYTHON` to
 a virtual environment's interpreter to use one.
 

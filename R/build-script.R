@@ -88,41 +88,30 @@
 }
 
 # Run a Python script from the project root, in this process's environment.
+# Output streams to the console as the script runs; stderr is also kept for
+# the error message.
 .python_run <- function(path) {
   python <- .python_get()
   script <- path
   path <- normalizePath(path, winslash = "/", mustWork = TRUE)
-  output <- tempfile("projr-python-")
-  on.exit(unlink(paste0(output, c(".out", ".err"))), add = TRUE)
-  previous <- setwd(.path_get())
-  on.exit(setwd(previous), add = TRUE, after = FALSE)
-  status <- suppressWarnings(system2(
+  result <- processx::run(
     python,
-    shQuote(path),
-    stdout = paste0(output, ".out"),
-    stderr = paste0(output, ".err")
-  ))
-  read <- function(file) {
-    if (file.exists(file)) readLines(file, warn = FALSE) else character()
-  }
-  stdout_lines <- read(paste0(output, ".out"))
-  stderr_lines <- read(paste0(output, ".err"))
-  if (length(stdout_lines)) {
-    cat(stdout_lines, sep = "\n")
-  }
-  if (!identical(as.integer(status), 0L)) {
+    path,
+    wd = .path_get(),
+    echo = TRUE,
+    error_on_status = FALSE
+  )
+  if (!identical(as.integer(result$status), 0L)) {
+    stderr_lines <- sub("\n$", "", result$stderr)
     stop(
       "Python script '",
       fs::path_rel(script, .path_get()),
       "' failed with exit status ",
-      status,
-      if (length(stderr_lines)) ":\n",
-      paste(stderr_lines, collapse = "\n"),
+      result$status,
+      if (nzchar(stderr_lines)) ":\n",
+      stderr_lines,
       call. = FALSE
     )
-  }
-  if (length(stderr_lines)) {
-    cat(stderr_lines, sep = "\n", file = stderr())
   }
   invisible(NULL)
 }

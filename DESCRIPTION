@@ -20,7 +20,7 @@ Depends:
     R (>= 4.1.0)
 Imports:
     renv (>= 1.1.6), jsonlite, yaml, rprojroot, desc, fs, digest, cli, glue,
-    uuid, filelock, xfun, httr, callr
+    uuid, filelock, xfun, httr, callr, processx
 LinkingTo: cpp11
 Suggests:
     remotes, roxygen2, usethis, gert, gh, credentials, gitcreds, codemeta,
