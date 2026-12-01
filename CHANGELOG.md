@@ -1,5 +1,35 @@
 # Technical changelog
 
+## 0.11.0
+
+* Add the `s3` remote type (`R/remote-s3.R`, transport in
+  `R/remote-s3-client.R` via the optional `paws.storage`): the local
+  hierarchical layout as object keys, zero-byte `.projr-empty` markers,
+  staged manifests uploaded with `FORMAT` last, presigned streamed downloads,
+  multipart uploads over 256 MiB, conditional `If-None-Match` claims, and
+  `aws-profile` credentials read directly so they win over `AWS_*` variables.
+  Add `s3` to `.opt_remote_get_type()` and every dispatcher; S3 readers in
+  `.get_resolve()`/`.get_s3_label()`.
+* Add `projr_yml_remote_add_local()`/`_github()`/`_s3()`,
+  `projr_yml_dest_add()`, `projr_yml_source_add()` and
+  `projr_yml_dest_add_s3()`; registration qualifies a bare selection when a
+  title becomes shared by two types.
+* Hold `.projr/build.lock` for each build (C++ exclusive create,
+  `src/claim.cpp`; shared by nested builds through `PROJR_BUILD_LOCK`).
+  Claim each destination once per publication; read and check its history
+  before the build (`.pub_check_destinations()`); stop on damaged history;
+  compare before replacing; write local metadata atomically.
+* Snapshot and restore managed files on a failed production build before the
+  post-build commit (`R/build-recovery.R`).
+* Add `build.clear-output` (default `never`), `dev.clear-old-builds`
+  (replacing `old_dev_remove`), `settings.version-format`,
+  `settings.self-contained-html` (`-M embed-resources:true` for standalone
+  Quarto) and a development-version guard for released versions.
+* Run `.py` scripts and hooks through `processx`, discovered like `.R`.
+* Reject unknown top-level config keys; sort scripts in byte order; give all
+  errors class `projr_error` (masked `stop()` in `R/errors.R`).
+* Run the Windows CI check without tests while its test run hangs.
+
 ## 0.10.0
 
 * Add `remotes.<type>.<title>.content` to declare the labels a remote holds.
