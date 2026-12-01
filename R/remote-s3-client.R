@@ -164,7 +164,6 @@
 # never held in memory.
 .s3_get <- function(key, path) {
   fs::dir_create(dirname(path))
-  .dep_install_only("curl")
   url <- .s3_client()$generate_presigned_url(
     client_method = "get_object",
     params = list(Bucket = .s3_bucket(), Key = .s3_key(key)),
