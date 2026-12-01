@@ -549,13 +549,14 @@ test_that("script discovery and globs use the same order in every locale", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(list(directories = list()), "_projr.yml")
-  for (fn in c("b.R", "B.R", "a.R")) {
+  for (fn in c("b.R", "Z.R", "a.R")) {
     writeLines("x <- 1", fn)
   }
   # Byte order puts capitals first, whatever the collation locale says.
-  expect_identical(basename(.scripts_get_inc_all()), c("B.R", "a.R", "b.R"))
+  # (Names differ by more than case, for case-insensitive file systems.)
+  expect_identical(basename(.scripts_get_inc_all()), c("Z.R", "a.R", "b.R"))
   expect_identical(
     basename(.scripts_expand_patterns("*.R")),
-    c("B.R", "a.R", "b.R")
+    c("Z.R", "a.R", "b.R")
   )
 })
