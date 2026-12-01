@@ -139,7 +139,7 @@ Store package bookkeeping under `.projr/` (optional configuration in `config/`, 
 
 ### Suggested / optional dependencies
 
-`gert`, `gh`, `gitcreds`, `credentials` (Git/GitHub), `osfr` (OSF), `rmarkdown`, `quarto`, `bookdown`, `knitr` (document rendering), `testthat` ≥ 3.0 (testing), `devtools`, `usethis`, `roxygen2` (development).
+`gert`, `gh`, `gitcreds`, `credentials` (Git/GitHub), `osfr` (OSF), `rmarkdown`, `quarto`, `bookdown`, `knitr` (document rendering), `testthat` ≥ 3.0 (testing), `devtools`, `usethis`, `roxygen2` (development). `usethis` is for tests only (`usethis::with_project()`): projr's own code must not call it. Project setup creates GitHub repositories through `httr` (`.gh_repo_create_httr()`) and writes licence and README files from `inst/templates/` (`R/init-template.R`).
 
 ### What NOT to use
 

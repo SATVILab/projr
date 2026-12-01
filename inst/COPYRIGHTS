@@ -1,5 +1,10 @@
 projr is copyright (c) 2022 projr authors and distributed under the MIT license.
 
+The templates in inst/templates/ are copied from the usethis package
+(copyright (c) 2020 usethis authors, MIT license). The licence texts in them
+are the standard Creative Commons (CC BY 4.0, CC0 1.0) and Apache License 2.0
+texts.
+
 The MD5 implementation in src/md5.c and src/md5.h is adapted from work by
 Alexander Peslyak (Solar Designer). The original notice is retained in both
 source files. The terms below also apply to binary distributions.

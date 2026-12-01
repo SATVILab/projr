@@ -139,7 +139,6 @@ is missing.
 The \code{projr_init} function is a wrapper that calls several helper functions to
 perform the following tasks:
 \itemize{
-\item Prevent working directory errors by ensuring the \pkg{usethis} project is set.
 \item Create project directories.
 \item Generate a README file (in Markdown or R Markdown format).
 \item Initialize a renv environment, optionally with Bioconductor support.

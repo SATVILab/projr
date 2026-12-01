@@ -2,6 +2,35 @@
 
 ## Development
 
+* Remove usethis from `R/` (#1101). `projr_init*()` no longer calls
+  `.dep_install_only("usethis")`; usethis stays in Suggests for the tests'
+  `usethis::with_project()`.
+  - GitHub: `.init_github_create()` creates the repository with
+    `.gh_repo_create_httr()` (`POST /user/repos` or `POST /orgs/{org}/repos`,
+    `private = !public`, description = package Title; request seam
+    `.gh_api_post()`), then `.git_remote_add("origin", clone_url)` and
+    `.git_push_set_upstream("origin", branch)` (new in `R/git.R`, git CLI or
+    gert). The repository name is `.init_project_name()` (package name, else
+    directory name), as usethis used, for both the existence check and
+    creation. `.init_github_impl_org_old()`/`_new()` merged into
+    `.init_github_impl_org()`. Not carried over from `use_github()`: the
+    default-branch/clean-tree checks, `use_github_links()` (projr's
+    DESCRIPTIONs already have URL/BugReports, so it never changed them),
+    setting the GitHub default branch and opening the browser.
+  - Licences and READMEs: `R/init-template.R` renders usethis's templates,
+    copied to `inst/templates/`, with a small Mustache subset
+    (`.init_template_render()`), and writes them like usethis
+    (`.init_template_write()`: unchanged files are left alone, a different
+    existing file is overwritten only on interactive confirmation; DESCRIPTION
+    line endings; `.Rbuildignore` entries; `License` field for packages;
+    README.Rmd pre-commit hook). Output is byte-identical to usethis 3.2.2
+    (`tests/testthat/test-init-template.R`).
+  - `use_roxygen_md()` -> `.init_desc_roxygen_md()` (desc);
+    `proj_set()`/`proj_get()` dropped (`.init_usethis_std()` removed);
+    `.usethis_use_scoped_path_r()` -> `.path_scoped_r()`.
+  - Help text links to https://github.com/settings/tokens instead of
+    `usethis::create_github_token()`.
+
 * Add the `hf` remote type (`R/remote-hf.R`, mirroring `R/remote-s3.R`;
   transport in `R/remote-hf-client.R`). Every call goes through
   `.hf_helper_run()` -> `.hf_helper_command()` (runner chosen once per

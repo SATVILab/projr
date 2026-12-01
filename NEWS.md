@@ -1,5 +1,11 @@
 # projr (development version)
 
+* Setting up a project (`projr_init()`, `projr_init_github()`,
+  `projr_init_license()` and the other `projr_init_*()` functions) no longer
+  installs usethis. projr creates the GitHub repository, adds the `origin`
+  remote and pushes the current branch itself, and writes the same licence
+  and README files as before.
+
 * New `hf` remote type for Hugging Face Hub dataset and model repositories.
   `projr_init_hf()` sets one up: it finds or installs the tools, registers
   the remote, stores a token and checks write access, offering to create the
