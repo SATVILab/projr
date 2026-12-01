@@ -179,7 +179,8 @@
         key,
         settings[["title"]],
         settings[["tag"]],
-        settings[["path"]]
+        settings[["path"]],
+        settings[["prefix"]]
       )
       if (!any(grepl(.template_token_pattern, fields, perl = TRUE))) {
         next

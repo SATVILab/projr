@@ -7,8 +7,10 @@
   under `build.dest`. It uses the local destination's layout, archive and
   latest structures, manifests, VERSION and publication records, with files
   stored as individual objects. Credentials come from the standard AWS
-  mechanisms. Install the optional `paws.storage` package. Reading from S3
-  with `projr_get()`, `projr_source()` and `projr_restore()` follows.
+  mechanisms. Install the optional `paws.storage` package. `projr_get("s3",
+  remote = ...)`, `projr_source()` and `projr_restore(destination =
+  "s3:<title>")` read from it, verifying names and hashes against the
+  manifest.
 
 * A production build that fails before its post-build commit now restores
   what it manages: `VERSION`, `DESCRIPTION`, the final output and docs

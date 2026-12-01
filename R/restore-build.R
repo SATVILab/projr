@@ -399,7 +399,7 @@ projr_restore <- function(
 # GitHub release tag.
 .restore_destination <- function(labels, destination = NULL, recorded = NULL) {
   remotes <- .yml_get(NULL)[["remotes"]]
-  types <- c("local", "github")
+  types <- .opt_remote_get_type()
   ids <- unlist(lapply(types, function(type) {
     titles <- names(remotes[[type]])
     if (length(titles)) paste0(type, ":", titles)
@@ -456,8 +456,8 @@ projr_restore <- function(
   }
   # Release tags cannot contain ":", so a typed name is always a remote.
   if (
-    !grepl("^(local|github):", destination) &&
-      !destination %in% c(names(registry$local), names(registry$github))
+    !grepl("^(local|github|s3):", destination) &&
+      !destination %in% unlist(lapply(registry, names))
   ) {
     return(list(type = "github", title = destination, registered = FALSE))
   }

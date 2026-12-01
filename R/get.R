@@ -10,8 +10,11 @@
 #'   lists the expected paths and hashes. Several builds can share a file list.
 #'   To query build history in a checkout, use [projr_manifest_changes()] or
 #'   [projr_manifest_file_history()].
-#' @param type A source type, `"local"` or `"github"`.
-#' @param ... Arguments for `projr_get_local()` or `projr_get_github()`.
+#' @param type A source type, `"local"`, `"github"` or `"s3"`. For `"s3"`,
+#'   pass `remote` (a title under `remotes.s3` in the current project) and
+#'   optionally `label`, `version`, `out` and `overwrite`.
+#' @param ... Arguments for `projr_get_local()` or `projr_get_github()`, or for
+#'   an S3 remote as described for `type`.
 #' @param path Path to the local analysis that produced the files.
 #' @param repo A producing GitHub project in `owner/repo` or
 #'   `owner/repo@branch` form. Without a branch, use its default branch.
@@ -35,8 +38,13 @@
 #' }
 #' @export
 projr_get <- function(type, ...) {
-  .assert_in_single(type, c("local", "github"), TRUE)
-  switch(type, local = projr_get_local(...), github = projr_get_github(...))
+  .assert_in_single(type, .opt_remote_get_type(), TRUE)
+  switch(
+    type,
+    local = projr_get_local(...),
+    github = projr_get_github(...),
+    s3 = .projr_get_s3(...)
+  )
 }
 
 #' @rdname projr_get
@@ -64,6 +72,18 @@ projr_get_github <- function(
   overwrite = FALSE
 ) {
   .get_content("github", repo, remote, tag, label, version, out, overwrite)
+}
+
+# S3 reads a remote registered under `remotes.s3` by name.
+.projr_get_s3 <- function(
+  remote,
+  label = NULL,
+  version = NULL,
+  out = ".",
+  overwrite = FALSE
+) {
+  .assert_string(remote, TRUE)
+  .get_content("s3", NULL, remote, NULL, label, version, out, overwrite)
 }
 
 .get_content <- function(
@@ -242,6 +262,17 @@ projr_get_github <- function(
       ))
       source$store <- file.path(source$root, "manifests")
       source$csv <- file.path(source$root, "manifest.csv")
+    } else if (type == "s3") {
+      # Stage the metadata locally; payload is read by key at install time.
+      source$target <- utils::modifyList(def, list(prefix = target))
+      source$root <- if (nzchar(.s3_key(target))) .s3_key(target) else "."
+      metadata <- tempfile(tmpdir = workspace)
+      fs::dir_create(metadata)
+      source$store <- .with_s3_target(
+        source$target,
+        .s3_manifest_stage(source$root, metadata)
+      )
+      source$csv <- file.path(metadata, "manifest.csv")
     } else {
       source$repo <- def$repo %||% producer$repo %||% .gh_repo_get()
       .assert_string(source$repo, TRUE)

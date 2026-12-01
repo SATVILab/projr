@@ -162,3 +162,36 @@ test_that("S3 remote settings are validated", {
   write(list(bucket = "b", secret = "x"))
   expect_error(projr_yml_check(), class = "projr_config_error")
 })
+
+test_that("projr_get, projr_restore and projr_source read from S3", {
+  skip_if(.is_test_select())
+  target <- .test_s3_bucket()
+  project <- .test_s3_project(target, list(prefix = "study"))
+  projr_build_patch(msg = "First", project = project)
+  writeLines("b", file.path("_raw_data", "a.txt"))
+  projr_build_patch(msg = "Second", project = project)
+
+  # Latest and an earlier version, verified against the manifest.
+  out <- withr::local_tempdir()
+  projr_get("s3", remote = "store", label = "raw-data", out = out)
+  expect_identical(readLines(file.path(out, "raw-data", "a.txt")), "b")
+  old <- withr::local_tempdir()
+  projr_get(
+    "s3",
+    remote = "store",
+    label = "raw-data",
+    version = "0.0.2",
+    out = old
+  )
+  expect_identical(readLines(file.path(old, "raw-data", "a.txt")), "a")
+
+  # Restore the checkout's inputs from the S3 archive.
+  unlink("_raw_data", recursive = TRUE)
+  projr_restore("raw-data", destination = "s3:store")
+  expect_identical(readLines(file.path("_raw_data", "a.txt")), "b")
+
+  # And fetch them as a source.
+  unlink("_raw_data", recursive = TRUE)
+  projr_source("raw-data", remote = "store", conflict = "remote")
+  expect_identical(readLines(file.path("_raw_data", "a.txt")), "b")
+})
