@@ -840,35 +840,6 @@ test_that("projr_init_renviron works", {
 # Additional tests for _std internal functions
 # ========================================
 
-test_that(".init_usethis_std sets project correctly", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .dir_get_tmp_random_path()
-  if (dir.exists(dir_test)) {
-    unlink(dir_test, recursive = TRUE)
-  }
-  .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
-  withr::defer(unlink(dir_test, recursive = TRUE))
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init_yml_std(TRUE)
-      # Call .init_usethis_std
-      .init_usethis_std()
-
-      # Verify project was set
-      current_proj <- try(invisible(usethis::proj_get()), silent = TRUE)
-      expect_true(!inherits(current_proj, "try-error"))
-      expect_identical(normalizePath(current_proj), normalizePath(dir_test))
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
 test_that(".init_dir_std creates directories when enabled", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())

@@ -134,9 +134,7 @@
   suppressWarnings(descrptn$set("Description", nm_list[["title"]]))
   descrptn$write(file = .path_get("DESCRIPTION"))
   desc::desc_normalize(.path_get("DESCRIPTION"))
-  .dep_install_only("usethis")
-  usethis::proj_set(.path_get())
-  usethis::use_roxygen_md()
+  .init_desc_roxygen_md()
   invisible(TRUE)
 }
 
@@ -686,7 +684,7 @@
   answer_gh <- .init_prompt_yn(
     question = paste0(
       "Do you want to create a GitHub remote and synchronise?\n",
-      "Default settings for usethis::use_github will be used." # nolint
+      "projr will create the repository and push the current branch." # nolint
     )
   )
   if (answer_gh == 2) {
@@ -722,8 +720,7 @@ projr_init_renviron <- function() {
 }
 
 .init_renviron_create <- function() {
-  .dep_install_only("usethis")
-  path <- .usethis_use_scoped_path_r(
+  path <- .path_scoped_r(
     scope = "user",
     ".Renviron",
     envvar = "R_ENVIRON_USER"
@@ -734,14 +731,13 @@ projr_init_renviron <- function() {
   invisible(path)
 }
 
-.usethis_use_scoped_path_r <- function(
-  scope = c("user", "projr"),
+# Path to a user-level (or project-level) R configuration file, as
+# usethis's internal use_scoped_path_r() finds it.
+.path_scoped_r <- function(
+  scope = c("user", "project"),
   ...,
   envvar = NULL
 ) {
-  # rewritten because use_scoped_path_r is not exported from
-  # usethis and R CMD CHECK complained about
-  # usethis use_scoped_path_r
   scope <- match.arg(scope)
   if (scope == "user" && !is.null(envvar)) {
     env <- Sys.getenv(envvar, unset = "")
@@ -752,7 +748,7 @@ projr_init_renviron <- function() {
   root <- switch(
     scope,
     user = fs::path_home_r(),
-    project = invisible(usethis::proj_get())
+    project = .path_get()
   )
   fs::path(root, ...)
 }
@@ -830,8 +826,7 @@ projr_init_renviron <- function() {
 }
 
 .init_readme_auto <- function() {
-  .dep_install_only("usethis")
-  usethis::use_readme_md(open = FALSE)
+  .init_readme_write(rmd = FALSE)
   answer_readme <- 2
   fn_readme <- paste0("README.", ifelse(answer_readme == 1, "Rmd", "md"))
   path_readme <- .path_get(fn_readme)
@@ -857,11 +852,9 @@ projr_init_renviron <- function() {
 
 .init_readme_create <- function(answer_readme) {
   if (answer_readme == 1) {
-    .dep_install_only("usethis")
-    usethis::use_readme_rmd(open = FALSE)
+    .init_readme_write(rmd = TRUE)
   } else if (answer_readme == 2) {
-    .dep_install_only("usethis")
-    usethis::use_readme_md(open = FALSE)
+    .init_readme_write(rmd = FALSE)
   }
 }
 
@@ -869,7 +862,6 @@ projr_init_renviron <- function() {
   if (is.null(x)) {
     return(invisible(FALSE))
   }
-  .dep_install_only("usethis")
   .init_license_create_impl(x, nm_first, nm_last)
   invisible(x)
 }
@@ -886,20 +878,7 @@ projr_init_renviron <- function() {
     "Proprietary"
   )
   .assert_in(x, opt_vec, TRUE)
-  .dep_install_only("usethis")
-  switch(
-    x,
-    "ccby" = ,
-    "CC-BY" = usethis::use_ccby_license(),
-    "apache" = ,
-    "Apache 2.0" = usethis::use_apache_license(),
-    "cc0" = ,
-    "CC0" = usethis::use_cc0_license(),
-    "proprietary" = ,
-    "Proprietary" = {
-      usethis::use_proprietary_license(paste0(nm_first, " ", nm_last))
-    }
-  )
+  .init_license_write(x, paste0(nm_first, " ", nm_last))
 }
 
 # git

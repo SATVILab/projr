@@ -406,8 +406,6 @@
 # Used in tests that need a basic projr setup
 .init <- function() {
   .init_yml_std(TRUE)
-  # Set up usethis project
-  .init_usethis_std()
 
   # Create initial VERSION if needed
   if (
@@ -427,8 +425,6 @@
 # Used in tests that need a complete projr setup with all features
 .init_full <- function() {
   .init_yml_std(TRUE)
-  # Set up usethis project
-  .init_usethis_std()
 
   # Create initial VERSION if needed
   if (

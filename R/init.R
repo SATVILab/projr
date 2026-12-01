@@ -87,7 +87,6 @@ projr_init_prompt <- function(
   use_gitcreds_if_needed = TRUE
 ) {
   if (!.git_remote_check_exists()) {
-    .dep_install_only("usethis")
     if (
       !.git_gh_check_auth(
         use_gh_if_available = use_gh_if_available,
@@ -111,7 +110,6 @@ projr_init_license <- function(license, first_name, last_name) {
     .assert_string(first_name, TRUE)
     .assert_string(last_name, TRUE)
   }
-  .dep_install_only("usethis")
   .init_license_create_impl(license, first_name, last_name)
 }
 

@@ -169,7 +169,6 @@
 }
 
 .auth_get_github_pat_instr <- function() {
-  .dep_install_only("usethis")
   c(
     "GitHub authentication is required to create or use a GitHub ", # nolint
     "repository.\n", # nolint
@@ -177,8 +176,8 @@
     "You can set this up in under two minutes:\n", # nolint
     "1. If you do not have a GitHub account, create one at ", # nolint
     "https://github.com\n", # nolint
-    "2. In R, run usethis::create_github_token() and follow the ", # nolint
-    "   prompts in your browser to create a personal access token\n", # nolint
+    "2. Create a personal access token at ", # nolint
+    "https://github.com/settings/tokens\n", # nolint
     "3. In R, run gitcreds::gitcreds_set()\n", # nolint
     "4. Paste the token you copied from your browser into the R ", # nolint
     "   console and press Enter\n", # nolint
