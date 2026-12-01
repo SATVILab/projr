@@ -34,10 +34,10 @@
     return(noop)
   }
   canonical <- renv::paths$library(project = project)
-  previous <- xfun::set_envvar(c(RENV_PATHS_LIBRARY = analysis_root))
+  previous <- .set_envvar(c(RENV_PATHS_LIBRARY = analysis_root))
   analysis <- tryCatch(
     renv::paths$library(project = project),
-    finally = xfun::set_envvar(previous)
+    finally = .set_envvar(previous)
   )
   if (identical(canonical, analysis) || !dir.exists(analysis)) {
     return(noop)
@@ -69,13 +69,13 @@
     setdiff(libs, c(canonical, analysis))
   }
   paths <- unique(c(chosen, others, .Library))
-  env <- xfun::set_envvar(c(
+  env <- .set_envvar(c(
     RENV_PATHS_LIBRARY = if (use_analysis) analysis_root else NA_character_,
     R_LIBS_USER = paste(paths, collapse = .Platform$path.sep)
   ))
   .libPaths(paths, include.site = FALSE)
   function() {
-    xfun::set_envvar(env)
+    .set_envvar(env)
     .libPaths(libs, include.site = FALSE)
     invisible(NULL)
   }

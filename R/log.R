@@ -761,10 +761,11 @@ projr_log_view <- function(
 
   if (show_header) {
     fi <- file.info(log_file, extra_cols = FALSE)
-    cat(glue::glue("Log file: {cli::col_green(log_file)}"), "\n", sep = "")
+    cat("Log file: ", cli::col_green(log_file), "\n", sep = "")
     if (!is.na(fi$mtime)) {
       cat(
-        glue::glue("Modified: {format(fi$mtime, '%Y-%m-%d %H:%M:%S')}"),
+        "Modified: ",
+        format(fi$mtime, "%Y-%m-%d %H:%M:%S"),
         "\n",
         sep = ""
       )

@@ -1057,3 +1057,55 @@ init_engine_bookdown_contents_index <- function(nm_list = NULL) {
     )
   )
 }
+
+# Set environment variables, unsetting those whose value is NA, and return
+# the previous values (NA where unset) so they can be restored by passing
+# them back. Matches .set_envvar().
+.set_envvar <- function(vars) {
+  nms <- names(vars)
+  if (is.null(nms) || any(nms == "")) {
+    stop("The 'vars' argument must take a named character vector.")
+  }
+  vals <- Sys.getenv(nms, NA, names = TRUE)
+  unset <- is.na(vars)
+  suppressWarnings(Sys.unsetenv(nms[unset]))
+  if (length(vars <- vars[!unset])) {
+    do.call(Sys.setenv, as.list(vars))
+  }
+  invisible(vals)
+}
+
+# Call `fun` with `args` in a new R process from the current working
+# directory, showing its output and returning its value, as
+# xfun::Rscript_call() did. The child finds its libraries as Rscript would
+# (from the environment, not this session's library paths). `vanilla` is
+# `Rscript --vanilla`: no site or user profile or environment file.
+.rscript_call <- function(fun, args = list(), vanilla = FALSE) {
+  name <- deparse(substitute(fun))[1]
+  env <- callr::rcmd_safe_env()
+  if (vanilla) {
+    # Environment files would override variables set for the child.
+    none <- file.path(tempdir(), "projr-no-renviron")
+    env <- c(env, R_ENVIRON = none, R_ENVIRON_USER = none)
+  }
+  tryCatch(
+    callr::r(
+      fun,
+      args,
+      libpath = NULL,
+      show = TRUE,
+      system_profile = !vanilla,
+      user_profile = !vanilla,
+      env = env
+    ),
+    error = function(e) {
+      stop(
+        "Failed to run '",
+        name,
+        "' in a new R session: ",
+        conditionMessage(e$parent %||% e),
+        call. = FALSE
+      )
+    }
+  )
+}

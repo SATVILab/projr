@@ -140,13 +140,13 @@
 
 .reproduce_render <- function(version, profile = NULL) {
   if (!is.null(profile)) {
-    previous <- xfun::set_envvar(c(PROJR_PROFILE = profile))
-    on.exit(xfun::set_envvar(previous), add = TRUE)
+    previous <- .set_envvar(c(PROJR_PROFILE = profile))
+    on.exit(.set_envvar(previous), add = TRUE)
   }
   .env_set(unset = TRUE)
   on.exit(.env_unset(), add = TRUE, after = FALSE)
-  context <- xfun::set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
-  on.exit(xfun::set_envvar(context), add = TRUE, after = FALSE)
+  context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
+  on.exit(.set_envvar(context), add = TRUE, after = FALSE)
   if (.is_env_var_true("PROJR_REPRODUCE_ISOLATED")) {
     libs <- strsplit(Sys.getenv("R_LIBS"), .Platform$path.sep, fixed = TRUE)[[
       1L

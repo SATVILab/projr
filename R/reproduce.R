@@ -48,7 +48,7 @@ projr_reproduce <- function(
 ) {
   .assert_string(destination, TRUE)
   git_environment <- .reproduce_git_environment()
-  on.exit(xfun::set_envvar(git_environment), add = TRUE)
+  on.exit(.set_envvar(git_environment), add = TRUE)
   build <- .reproduce_checkout(repo, branch, commit, version, path)
   path <- build$path
   scratch <- tempfile("projr-reproduce-stage-")
@@ -78,10 +78,10 @@ projr_reproduce <- function(
   on.exit(restore_context(), add = TRUE)
   Sys.setenv(PROJR_BUILD_HEAD = paste0("ref: refs/heads/", build$branch))
   record <- .get_build_record(.buildlog_read(), build$version)
-  old_profile <- xfun::set_envvar(c(
+  old_profile <- .set_envvar(c(
     PROJR_PROFILE = paste(record$profile, collapse = ",")
   ))
-  on.exit(xfun::set_envvar(old_profile), add = TRUE)
+  on.exit(.set_envvar(old_profile), add = TRUE)
 
   baseline <- .reproduce_baseline(build$version, destination)
   dirs <- .reproduce_check_dirs()

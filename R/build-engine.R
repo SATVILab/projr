@@ -52,7 +52,7 @@
         try(do.call(bookdown::render_book, args), silent = TRUE)
       }
       environment(render) <- baseenv()
-      xfun::Rscript_call(render, list(args))
+      .rscript_call(render, list(args))
     },
     list(args_engine)
   ))
