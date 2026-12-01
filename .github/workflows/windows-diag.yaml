@@ -11,7 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        include:
+          - {file: test-integration-comprehensive.R, reporter: location, timeout: 1200}
+          - {file: test-build-renv-library.R, reporter: progress, timeout: 300}
     env:
       PROJR_TEST_LIVE_GITHUB: 'false'
       NOT_CRAN: 'true'
@@ -30,4 +32,4 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           tinytex: false
-      - run: Rscript .github/diag/per-file.R ${{ matrix.shard }} 4
+      - run: Rscript .github/diag/per-file.R ${{ matrix.file }} ${{ matrix.reporter }} ${{ matrix.timeout }}
