@@ -24,6 +24,8 @@ test_that("renv renders keep a populated library from the same checkout", {
   fs::dir_create(file.path(canonical, "renv"))
   writeLines("Package: renv", file.path(canonical, "renv", "DESCRIPTION"))
 
+  # The library paths are narrowed below, so load what expectations need first.
+  loadNamespace("waldo")
   before <- .libPaths()
   withr::defer(.libPaths(before, include.site = FALSE))
   vars <- c("RENV_PATHS_LIBRARY", "R_LIBS_USER")
