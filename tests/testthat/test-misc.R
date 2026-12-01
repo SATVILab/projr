@@ -470,28 +470,6 @@ test_that(".try_repeat works", {
 })
 
 # Init content functions
-test_that(".init_readme_std_contents_rmd works", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  content <- .init_readme_std_contents_rmd()
-  expect_true(is.character(content))
-  expect_true(length(content) > 0L)
-  expect_true(any(grepl("README", content)))
-  expect_true(any(grepl("projr", content)))
-})
-
-test_that(".init_readme_std_contents_md works", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  content <- .init_readme_std_contents_md()
-  expect_true(is.character(content))
-  expect_true(length(content) > 0L)
-  expect_true(any(grepl("README", content)))
-  expect_true(any(grepl("CHANGELOG", content)))
-})
-
 test_that(".init_desc_std_contents works", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())

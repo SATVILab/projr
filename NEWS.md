@@ -4,7 +4,15 @@
   `projr_init_license()` and the other `projr_init_*()` functions) no longer
   installs usethis. projr creates the GitHub repository, adds the `origin`
   remote and pushes the current branch itself, and writes the same licence
-  and README files as before.
+  files as before.
+
+* `projr_init()` and `projr_init_prompt()` write a new README, the same as
+  setupmjr's `repo readme`: a title, "This repository ...", up to two
+  contacts (name and email; `projr_init_prompt()` offers the author as the
+  first), and Links and Details sections to fill in. An R Markdown README has
+  the same content under a `github_document` header and is rendered to
+  README.md. projr no longer installs a Git pre-commit hook for README.Rmd,
+  and never overwrites an existing README.
 
 * New `hf` remote type for Hugging Face Hub dataset and model repositories.
   `projr_init_hf()` sets one up: it finds or installs the tools, registers

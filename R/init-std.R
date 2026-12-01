@@ -187,25 +187,11 @@ projr_init_git <- function(commit = TRUE) {
 
 .init_readme_std_impl <- function(readme_rmd) {
   .cli_info("Creating README file.")
-  path_readme <- paste0(
-    "README.",
-    if (readme_rmd) "Rmd" else "md"
-  ) |>
-    .path_get()
-
-  .init_readme_std_contents(readme_rmd) |>
-    writeLines(con = path_readme)
+  .init_readme_write(readme_rmd)
   .init_readme_std_impl_render()
   invisible(TRUE)
 }
 
-.init_readme_std_contents <- function(readme_rmd) {
-  if (readme_rmd) {
-    .init_readme_std_contents_rmd()
-  } else {
-    .init_readme_std_contents_md()
-  }
-}
 
 .init_readme_std_impl_render <- function() {
   if (file.exists(.path_get("README.Rmd"))) {
