@@ -256,6 +256,7 @@ nested source documents.
 | `build.clear-output` | `never` (default), `pre` or `post`: when production builds clear the final output directories. The `clear_output` argument and the `PROJR_CLEAR_OUTPUT` environment variable take precedence. |
 | `build.cite` | A boolean or a mapping of booleans `cff`, `inst-citation`, and `codemeta`. Selects citation files for production build updates. |
 | `settings.version-format` | Defaults to `major.minor.patch-dev`. Supported formats also allow `major.minor` or `major` before the development component, a dot separator before it, and a final `1` or `9000` in place of `dev`. The older location `metadata.version-format` is still read. |
+| `settings.self-contained-html` | Defaults to `true`: a standalone Quarto document rendered to HTML embeds its images and other resources, so the file opens offline. A document's own `embed-resources` or `self-contained` option, or one passed through `args_engine`, takes precedence. Set `false` to leave Quarto's default. R Markdown HTML is already self-contained by default; Quarto and Bookdown projects are unaffected. |
 | `parameters` | Project-specific values available inside scripts, for example `parameters: {seed: 42}` and `projr_par_get("seed")`. |
 
 Use `projr_build_dev()` to iterate. It preserves the current project version
@@ -440,6 +441,7 @@ several project versions.
 | `send.cue` | `if-change` (default) or `always`. |
 | `send.inspect` | `manifest` (default) compares recorded hashes, `file` inspects the files themselves, and `none` treats the destination as empty for comparison. |
 | `send.strategy` | `sync-diff` sends changes and removes obsolete files. `sync-purge` replaces the remote contents, `upload-all` sends every local file, and `upload-missing` sends only absent names. Defaults to `sync-diff`, or `upload-all` with `inspect: none`. |
+| `bucket`, `prefix`, `endpoint`, `region`, `aws-profile`, `path-style` | For `remotes.s3` (S3-compatible storage, including Hugging Face Storage Buckets): the bucket (required), key prefix, service URL, region, AWS credentials profile and path-style addressing. See `vignette("send-to-remotes")`. |
 
 For a one-off production archive, pass labels to `archive_local` or
 `archive_github`. `TRUE` chooses the available archive labels. `always_archive`

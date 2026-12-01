@@ -108,7 +108,7 @@
   names(available) <- names(archives)
   result <- list()
   for (ref in unique(selection)) {
-    parts <- regmatches(ref, regexec("^(local|github):(.+)$", ref))[[1L]]
+    parts <- regmatches(ref, regexec("^(local|github|s3):(.+)$", ref))[[1L]]
     title <- if (length(parts)) parts[[3L]] else ref
     types <- names(Filter(function(titles) title %in% titles, available))
     if (length(parts)) {
@@ -148,6 +148,16 @@
     names(assets) <- vapply(assets, `[[`, character(1), "name")
     source$assets <- names(assets)
     source$version_asset <- assets[["VERSION.zip"]]
+  } else if (type == "s3") {
+    source$root <- target$id
+    source$target <- target
+    empty <- .with_s3_target(target, {
+      !.s3_exists(.s3_key(source$root, "VERSION")) &&
+        !length(.s3_list(source$root))
+    })
+    if (empty) {
+      return(NULL)
+    }
   } else {
     source$root <- target$id
     if (!file.exists(file.path(source$root, "VERSION"))) {

@@ -52,7 +52,17 @@ projr_yml_check <- function(profile = NULL) {
     stop("settings must be a YAML mapping.", call. = FALSE)
   }
   if (length(settings)) {
-    .assert_in(names(settings), c("hashing", "version-format"), nm = "settings")
+    .assert_in(
+      names(settings),
+      c("hashing", "version-format", "self-contained-html"),
+      nm = "settings"
+    )
+  }
+  if ("self-contained-html" %in% names(settings)) {
+    .assert_flag(
+      settings[["self-contained-html"]],
+      nm = "settings.self-contained-html"
+    )
   }
   hashing <- settings[["hashing"]] %||% list()
   if (!is.list(hashing) || (length(hashing) && is.null(names(hashing)))) {
@@ -316,6 +326,7 @@ projr_yml_check <- function(profile = NULL) {
       "github",
       "package",
       "local",
+      "s3",
       "cite",
       "restrictions",
       "renv",
@@ -402,9 +413,24 @@ projr_yml_check <- function(profile = NULL) {
         "get",
         "path-append-label",
         "content",
-        if (type == "local") c("path", "ignore") else c("repo", "tag", "branch")
+        switch(
+          type,
+          "local" = c("path", "ignore"),
+          "github" = c("repo", "tag", "branch"),
+          "s3" = c(
+            "bucket",
+            "prefix",
+            "endpoint",
+            "region",
+            "aws-profile",
+            "path-style"
+          )
+        )
       )
       .yml_check_remote_mapping(settings, key, fields)
+      if (type == "s3") {
+        .yml_check_remote_s3(settings, key)
+      }
       # Declares what the remote already holds; build.dest chooses what is sent.
       if ("content" %in% names(settings)) {
         content <- unlist(settings[["content"]], use.names = FALSE)
@@ -837,6 +863,21 @@ projr_yml_check <- function(profile = NULL) {
         call. = FALSE
       )
     }
+  }
+  invisible(TRUE)
+}
+
+# An S3 remote needs a bucket; the other fields are strings, except
+# `path-style`. Credentials never belong in the configuration.
+.yml_check_remote_s3 <- function(settings, key) {
+  .assert_string(settings[["bucket"]], TRUE, nm = paste0(key, ".bucket"))
+  for (field in c("prefix", "endpoint", "region", "aws-profile")) {
+    .assert_string(settings[[field]], nm = paste0(key, ".", field))
+  }
+  .assert_flag(settings[["path-style"]], nm = paste0(key, ".path-style"))
+  endpoint <- settings[["endpoint"]]
+  if (!is.null(endpoint) && !grepl("^https?://", endpoint)) {
+    stop(key, ".endpoint must be an http(s) URL.", call. = FALSE)
   }
   invisible(TRUE)
 }

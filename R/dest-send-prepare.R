@@ -185,5 +185,15 @@
       .dest_github_target_key(repo, target[["id"]])
     ))
   }
+  if (type == "s3") {
+    return(paste0(
+      "s3:",
+      target[["endpoint"]] %||% "aws",
+      "/",
+      target[["bucket"]],
+      "/",
+      .s3_key(target[["id"]])
+    ))
+  }
   paste0("local:", as.character(fs::path_abs(target[["id"]])))
 }

@@ -103,7 +103,8 @@
   fn_vec <- .build_engine_doc_fn_get(scripts = scripts, type = "qmd")
   for (x in fn_vec) {
     .cli_step("Rendering Quarto document {fs::path_rel(x)}")
-    x_return <- try(.build_quarto_render(c(list(input = x), args_engine)))
+    args <- .build_quarto_embed_args(x, c(list(input = x), args_engine))
+    x_return <- try(.build_quarto_render(args))
     if (.is_try_error(x_return)) {
       break
     }
@@ -242,4 +243,39 @@
   }
 
   stop(error_msg, call. = FALSE)
+}
+
+# Standalone HTML should open offline, so a standalone Quarto document embeds
+# its resources unless it says otherwise, the caller passes the option, or
+# `settings.self-contained-html` is false. R Markdown's HTML formats already
+# embed by default. Projects (sites and books) are rendered as they are.
+.build_quarto_embed_args <- function(path, args) {
+  if (!.yml_settings_self_contained_html(NULL)) {
+    return(args)
+  }
+  quarto_args <- args[["quarto_args"]] %||% character()
+  if (any(grepl("embed-resources|self-contained", quarto_args))) {
+    return(args)
+  }
+  if (.build_doc_sets_embedding(path)) {
+    return(args)
+  }
+  args[["quarto_args"]] <- c(quarto_args, "-M", "embed-resources:true")
+  args
+}
+
+# Whether a document's front matter sets embedding itself, at any level
+# (for example under `format: html:`).
+.build_doc_sets_embedding <- function(path) {
+  lines <- readLines(path, warn = FALSE)
+  fences <- which(trimws(lines) == "---")
+  if (length(fences) < 2L || fences[[1L]] != 1L) {
+    return(FALSE)
+  }
+  front <- tryCatch(
+    yaml::yaml.load(paste(lines[2:(fences[[2L]] - 1L)], collapse = "\n")),
+    error = function(e) NULL
+  )
+  keys <- names(unlist(front))
+  any(grepl("(^|[.])(embed-resources|self-contained)$", keys))
 }

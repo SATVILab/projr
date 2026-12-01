@@ -66,6 +66,8 @@
   }
   template <- if (type == "local") {
     definition$path %||% "_archive"
+  } else if (type == "s3") {
+    definition$prefix %||% ""
   } else {
     definition$tag %||% definition$title %||% title
   }

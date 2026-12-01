@@ -743,7 +743,7 @@ projr_use_data <- function(
 }
 
 .opt_remote_get_type <- function() {
-  c("local", "github")
+  c("local", "github", "s3")
 }
 
 .opt_dir_get_label <- function(profile) {
