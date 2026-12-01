@@ -66,7 +66,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
     runs-on: ${{ matrix.config.os }}
     name: "All OS's - ${{ matrix.config.os }} (${{ matrix.config.r }})"
-    timeout-minutes: 45
+    # The Windows test run alone takes about 30 minutes.
+    timeout-minutes: 75
 
     strategy:
       fail-fast: false
@@ -102,6 +103,5 @@ jobs:
 
       - uses: r-lib/actions/check-r-package@v2
         with:
-          # The Windows test run currently hangs; check everything else there.
-          args: ${{ runner.os == 'Windows' && 'c("--no-manual", "--as-cran", "--no-tests")' || 'c("--no-manual", "--as-cran")' }}
+          args: 'c("--no-manual", "--as-cran")'
           upload-snapshots: true
