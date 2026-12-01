@@ -449,7 +449,10 @@ test_that("a history file changed by another writer is not replaced", {
 test_that("a local destination is claimed for the whole publication", {
   root <- withr::local_tempdir()
   release <- .pub_claim("local", root)
-  expect_error(.pub_claim("local", root), class = "projr_build_locked")
+  withr::with_envvar(
+    c(PROJR_BUILD_LOCK = NA),
+    expect_error(.pub_claim("local", root), class = "projr_build_locked")
+  )
   release()
   expect_false(file.exists(file.path(root, ".projr", "build.lock")))
   expect_false(dir.exists(file.path(root, ".projr")))
@@ -515,4 +518,41 @@ test_that("two remotes cannot publish one directory to the same place", {
   config$remotes$local$second$path <- "../elsewhere"
   yaml::write_yaml(config, "_projr.yml")
   expect_no_error(.dest_check_overlap("patch", FALSE, FALSE, FALSE))
+})
+
+test_that("damaged history at a destination stops the build before it runs", {
+  skip_if(.is_test_select())
+  project <- normalizePath(withr::local_tempdir(), winslash = "/")
+  archive <- normalizePath(withr::local_tempdir(), winslash = "/")
+  withr::local_dir(project)
+  yaml::write_yaml(
+    list(
+      directories = list("raw-data" = list(path = "_raw_data")),
+      remotes = list(local = list(store = list(path = archive))),
+      build = list(
+        git = FALSE,
+        scripts = list("analysis.R"),
+        dest = list(store = list(content = list("raw-data")))
+      )
+    ),
+    "_projr.yml"
+  )
+  writeLines("0.0.1", "VERSION")
+  writeLines('writeLines("ran", "analysis-ran")', "analysis.R")
+  fs::dir_create("_raw_data")
+  writeLines("a", file.path("_raw_data", "a.txt"))
+  .build_project_approve(project)
+  projr_build_patch(msg = "First", project = project)
+  unlink("analysis-ran")
+  buildlog <- readLines(".projr/BUILDLOG.md")
+
+  writeLines("not,a\nhistory", file.path(archive, "VERSION-history.csv"))
+  expect_error(
+    projr_build_patch(msg = "Blocked", project = project),
+    class = "projr_publication_history"
+  )
+  expect_identical(projr_version_get(), "0.0.2-1")
+  expect_false(file.exists("analysis-ran"))
+  expect_identical(readLines(".projr/BUILDLOG.md"), buildlog)
+  expect_false(file.exists(".projr/build.lock"))
 })

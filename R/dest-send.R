@@ -369,25 +369,17 @@
   .cli_info("Updating {type} destination '{target$id}'")
   .with_github_repo(target[["repo"]], branch = target[["branch"]], {
     # The destination root that every label's records share.
-    remote_pre <- .remote_final_get(
-      type,
-      target[["id"]],
-      content_vec[[1L]],
-      target[["structure"]],
-      target[["path"]],
-      target[["path-append-label"]],
-      NULL,
-      TRUE,
-      FALSE
-    )
+    remote_pre <- .pub_remote_pre(type, target, content_vec[[1L]])
     # Hold one claim for the whole publication, and check the history before
     # anything is sent.
-    release <- .pub_claim(type, remote_pre)
+    release <- .pub_claim(type, remote_pre, shared = TRUE)
     prepared <- NULL
     sent <- character()
     tryCatch(
       {
-        prepared <- .pub_prepare(type, remote_pre)
+        # Normally read and checked before the build (`.pub_check_destinations()`).
+        prepared <- .pub_take_prepared(type, title) %||%
+          .pub_prepare(type, remote_pre)
         records <- list()
         for (index in seq_along(content_vec)) {
           records[[index]] <- .dest_send_label(

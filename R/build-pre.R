@@ -56,6 +56,14 @@
     always_archive = always_archive,
     strict = TRUE
   )
+
+  # Damaged publication history stops the build before any analysis runs.
+  .pub_check_destinations(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
 }
 
 .build_git_check <- function(output_run) {

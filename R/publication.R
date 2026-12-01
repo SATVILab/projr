@@ -548,10 +548,11 @@
   out
 }
 
-# Claim a destination for a whole publication, as projcli does: GitHub's
-# `projr-manifest.lock` asset, or `<destination>/.projr/build.lock` locally.
-# Returns the release function.
-.pub_claim <- function(type, remote_pre) {
+# Claim a destination, as projcli does: GitHub's `projr-manifest.lock` asset,
+# or `<destination>/.projr/build.lock` locally. Returns the release function.
+# With `shared = TRUE` (a whole publication), this session's later metadata
+# writes to the same release use the claim instead of taking their own.
+.pub_claim <- function(type, remote_pre, shared = FALSE) {
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
     stage <- .dir_create_tmp_random()
@@ -578,9 +579,13 @@
       }
     )
     key <- paste(location$repo, location$tag)
-    .pub_state$claimed <- c(.pub_state$claimed, key)
+    if (shared) {
+      .pub_state$claimed <- c(.pub_state$claimed, key)
+    }
     return(function() {
-      .pub_state$claimed <- setdiff(.pub_state$claimed, key)
+      if (shared) {
+        .pub_state$claimed <- setdiff(.pub_state$claimed, key)
+      }
       .gh_release_asset_delete_id(location$repo, claim$id)
       invisible(NULL)
     })
@@ -608,6 +613,84 @@
     }
   )
   list(remote_pre = remote_pre, workspace = workspace, history = history)
+}
+
+# Read and check every publishing destination's history before the build
+# changes anything, so damaged history stops it before any analysis runs. The
+# reads are kept for `.dest_send_title()`, which compares them with the
+# destination again before replacing anything.
+.pub_check_destinations <- function(
+  bump_component,
+  archive_github,
+  archive_local,
+  always_archive
+) {
+  if (!.dest_send_check(bump_component)) {
+    return(invisible(FALSE))
+  }
+  .pub_clear_prepared()
+  for (type in .dest_send_get_type(archive_github, archive_local)) {
+    archive_type <- .dest_send_get_archive_type(
+      type,
+      archive_github,
+      archive_local
+    )
+    titles <- .dest_send_publish_titles(
+      type,
+      bump_component,
+      archive_type,
+      always_archive
+    )
+    for (title in titles) {
+      target <- .yml_dest_get_title_complete(
+        title,
+        type,
+        NULL,
+        archive_type,
+        always_archive
+      )
+      content <- .dest_send_title_get_content(title, type, archive_type)
+      .with_github_repo(target[["repo"]], branch = target[["branch"]], {
+        remote_pre <- .pub_remote_pre(type, target, content[[1L]])
+        .pub_state$prepared[[paste0(type, ":", title)]] <- .pub_prepare(
+          type,
+          remote_pre
+        )
+      })
+    }
+  }
+  invisible(TRUE)
+}
+
+# The destination root shared by every label's records.
+.pub_remote_pre <- function(type, target, label) {
+  .remote_final_get(
+    type,
+    target[["id"]],
+    label,
+    target[["structure"]],
+    target[["path"]],
+    target[["path-append-label"]],
+    NULL,
+    TRUE,
+    FALSE
+  )
+}
+
+# Hand over (and forget) the pre-build read for one destination.
+.pub_take_prepared <- function(type, title) {
+  key <- paste0(type, ":", title)
+  prepared <- .pub_state$prepared[[key]]
+  .pub_state$prepared[[key]] <- NULL
+  prepared
+}
+
+.pub_clear_prepared <- function() {
+  for (prepared in .pub_state$prepared) {
+    unlink(prepared$workspace, recursive = TRUE)
+  }
+  .pub_state$prepared <- list()
+  invisible(NULL)
 }
 
 # Record this publication: directory rows, then the build row, then VERSION.
