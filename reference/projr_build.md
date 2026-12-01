@@ -147,9 +147,10 @@ projr_build_patch(
 
 - clear_output:
 
-  character. When to clear output directories: "pre" (before build,
-  default), "post" (after build), or "never". Can also be set via
-  PROJR_CLEAR_OUTPUT environment variable.
+  character. When to clear output directories: "pre" (before build),
+  "post" (after build) or "never". The default `NULL` uses the
+  `PROJR_CLEAR_OUTPUT` environment variable, then `build.clear-output`
+  in `_projr.yml`, then "never".
 
 - project:
 

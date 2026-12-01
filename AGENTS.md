@@ -42,7 +42,9 @@ Key architectural patterns:
   `.projr/v<version>/` (`.projr/dev/` before a version exists), or in
   `<cache>/projr/` for the one cache label with `projr: true`. Remove
   only those build folders when clearing; the rest of `.projr/` is
-  project state. Require a docs directory when rendering documents.
+  project state. Production builds clear their build folders when they
+  finish; development builds only with `dev.clear-old-builds: true`
+  (default `false`). Require a docs directory when rendering documents.
   Resolve configured paths, safe build paths and ignore rules from the
   project root, including when called from a nested renderer working
   directory.
@@ -236,7 +238,10 @@ on exit.
   Preserve its original YAML bytes for both automatic and explicit
   project selections.
 - Development builds must leave `VERSION` and `DESCRIPTION` version
-  fields untouched on success and failure. They may use an existing
+  fields untouched on success and failure, with one exception: a
+  development build that starts on the version of the last completed
+  production build (per `.projr/BUILDLOG.md`) first sets its development
+  successor, as the post-build step would have. They may use an existing
   version in `@version` templates and must be able to run before the
   first version exists.
 - Production package checks include `rmarkdown` for a root `README.Rmd`,
@@ -740,7 +745,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 |----|----|----|
 | `PROJR_AUTO_INSTALL` | `TRUE` / `FALSE` | Auto-install missing R packages without prompting |
 | `PROJR_OUTPUT_LEVEL` | `none` / `std` / `debug` | Console verbosity |
-| `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs |
+| `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs (overrides `build.clear-output`; default `never`) |
 | `PROJR_LOG_DETAILED` | `TRUE` / `FALSE` | Create detailed log files |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |

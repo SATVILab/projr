@@ -138,7 +138,8 @@ milestone, or archive for posterity.
 
 Both build types follow the same phases:
 
-1.  Clear output directories (mode depends on `PROJR_CLEAR_OUTPUT`)
+1.  Clear output directories, if `build.clear-output` or
+    `PROJR_CLEAR_OUTPUT` asks for it
 2.  Run pre-build hooks
 3.  Hash input files for the manifest
 4.  Bump version (final builds only)

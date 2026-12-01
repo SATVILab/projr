@@ -344,6 +344,14 @@ initialization.</p>
 argument to <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code> takes precedence.</td>
 </tr>
 <tr class="odd">
+<td><code>dev.clear-old-builds</code></td>
+<td>
+<code>false</code> (default) or <code>true</code>: whether a
+development build deletes earlier build folders
+(<code>.projr/v&lt;version&gt;/</code>, <code>.projr/dev/</code>) after
+it succeeds. Production builds always clear theirs.</td>
+</tr>
+<tr class="even">
 <td>
 <code>build.hooks</code>, <code>dev.hooks</code>
 </td>
@@ -351,12 +359,12 @@ argument to <code><a href="../reference/projr_build_dev.html">projr_build_dev()<
 <code>both</code>. Supply R script paths under the stage. Dev and
 production hooks are configured independently.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>pipelines.&lt;name&gt;</code></td>
 <td>A named set of <code>scripts</code> and <code>hooks</code> with the
 same formats as the inline settings.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>build.pipeline</code>, <code>dev.pipeline</code>
 </td>
@@ -487,19 +495,29 @@ version. <code>target_version_not_behind</code> (or <code>target</code>)
 checks just the proposed version.</td>
 </tr>
 <tr class="odd">
+<td><code>build.clear-output</code></td>
+<td>
+<code>never</code> (default), <code>pre</code> or <code>post</code>:
+when production builds clear the final output directories. The
+<code>clear_output</code> argument and the
+<code>PROJR_CLEAR_OUTPUT</code> environment variable take
+precedence.</td>
+</tr>
+<tr class="even">
 <td><code>build.cite</code></td>
 <td>A boolean or a mapping of booleans <code>cff</code>,
 <code>inst-citation</code>, and <code>codemeta</code>. Selects citation
 files for production build updates.</td>
 </tr>
-<tr class="even">
-<td><code>metadata.version-format</code></td>
+<tr class="odd">
+<td><code>settings.version-format</code></td>
 <td>Defaults to <code>major.minor.patch-dev</code>. Supported formats
 also allow <code>major.minor</code> or <code>major</code> before the
 development component, a dot separator before it, and a final
-<code>1</code> or <code>9000</code> in place of <code>dev</code>.</td>
+<code>1</code> or <code>9000</code> in place of <code>dev</code>. The
+older location <code>metadata.version-format</code> is still read.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>parameters</code></td>
 <td>Project-specific values available inside scripts, for example
 <code>parameters: {seed: 42}</code> and
@@ -508,22 +526,25 @@ development component, a dot separator before it, and a final
 </tbody>
 </table>
 <p>Use <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code> to iterate. It preserves the
-current project version and can run before the project has one. An
-unversioned project stages its working files in
-<code>.projr/dev/</code>. The <code>@version</code> placeholder requires
-a version set by a production build or by
-<code><a href="../reference/projr_version_set.html">projr_version_set()</a></code>. Use
-<code>old_dev_remove = FALSE</code> to keep older working directories.
-Use <code><a href="../reference/projr_build.html">projr_build_patch()</a></code>, <code><a href="../reference/projr_build.html">projr_build_minor()</a></code>
-or <code><a href="../reference/projr_build.html">projr_build_major()</a></code> to choose the component for a
-versioned build. <code>msg</code> records a build description.
-<code>clear_output</code> accepts <code>"pre"</code>,
+current project version and can run before the project has one. If the
+version is that of the last completed production build, for example in a
+fresh clone, it first sets the development successor (such as
+<code>0.0.2-1</code>). An unversioned project stages its working files
+in <code>.projr/dev/</code>. The <code>@version</code> placeholder
+requires a version set by a production build or by
+<code><a href="../reference/projr_version_set.html">projr_version_set()</a></code>. Development builds keep earlier build
+folders; set <code>dev.clear-old-builds: true</code> to delete them
+after a successful build. Production builds always clear their build
+folders. Use <code><a href="../reference/projr_build.html">projr_build_patch()</a></code>,
+<code><a href="../reference/projr_build.html">projr_build_minor()</a></code> or <code><a href="../reference/projr_build.html">projr_build_major()</a></code> to
+choose the component for a versioned build. <code>msg</code> records a
+build description. <code>clear_output</code> accepts <code>"pre"</code>,
 <code>"post"</code> or <code>"never"</code>. Production builds default
-to <code>"pre"</code> and development builds to <code>"never"</code>.
-Pass <code>clear_output = NULL</code> to read
-<code>PROJR_CLEAR_OUTPUT</code>. For console and file logging, profile
-environment files, and authentication, see
-<code><a href="../articles/environment.html">vignette("environment")</a></code>.</p>
+to <code>build.clear-output</code>, or <code>"never"</code> when unset;
+development builds to <code>"never"</code>.
+<code>PROJR_CLEAR_OUTPUT</code> overrides the configured value. For
+console and file logging, profile environment files, and authentication,
+see <code><a href="../articles/environment.html">vignette("environment")</a></code>.</p>
 <p>If you add a package <code>DESCRIPTION</code> to an existing renv
 analysis, renv can choose a new library when the next R session starts.
 When that library is empty apart from renv, builds reuse the populated

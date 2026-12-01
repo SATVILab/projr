@@ -214,9 +214,10 @@ the <code>projr</code> configuration file.</p></dd>
 
 <dt id="arg-clear-output">clear_output<a class="anchor" aria-label="anchor" href="#arg-clear-output"></a></dt>
 <dd><p>character.
-When to clear output directories: "pre" (before build, default),
-"post" (after build), or "never".
-Can also be set via PROJR_CLEAR_OUTPUT environment variable.</p></dd>
+When to clear output directories: "pre" (before build), "post" (after
+build) or "never". The default <code>NULL</code> uses the <code>PROJR_CLEAR_OUTPUT</code>
+environment variable, then <code>build.clear-output</code> in <code>_projr.yml</code>, then
+"never".</p></dd>
 
 
 <dt id="arg-project">project<a class="anchor" aria-label="anchor" href="#arg-project"></a></dt>

@@ -2,8 +2,10 @@
 
 Runs the selected scripts and renders documents for development.
 Development builds preserve the project's version and can run before its
-first versioned build. Staged outputs are available in the build folder,
-`.projr/v<version>/` (see
+first versioned build. The exception: if the version is that of the last
+completed production build (for example in a fresh clone), the build
+first sets its development successor, such as `0.0.2-1`. Staged outputs
+are available in the build folder, `.projr/v<version>/` (see
 [`projr_path_get_cache_build()`](https://satvilab.github.io/projr/reference/projr_path_get_cache_build.md)).
 
 ## Usage
@@ -12,7 +14,6 @@ first versioned build. Staged outputs are available in the build folder,
 projr_build_dev(
   scripts = NULL,
   bump = FALSE,
-  old_dev_remove = TRUE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
@@ -49,11 +50,6 @@ projr_build_dev(
 
   logical. Retained for compatibility. Supplying `TRUE` warns and runs a
   development build with the project's existing version, if any.
-
-- old_dev_remove:
-
-  logical. If `TRUE`, then previous development builds are deleted after
-  a successful run.
 
 - args_engine:
 
@@ -92,8 +88,9 @@ projr_build_dev(
 - clear_output:
 
   character. When to clear output directories: "pre" (before build),
-  "post" (after build), or "never" (default for dev builds). Can also be
-  set via PROJR_CLEAR_OUTPUT environment variable.
+  "post" (after build), or "never". `NULL` uses the `PROJR_CLEAR_OUTPUT`
+  environment variable, then `build.clear-output` in `_projr.yml`, then
+  "never". Development builds pass "never" by default.
 
 - project:
 

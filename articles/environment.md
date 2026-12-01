@@ -107,7 +107,7 @@ automatically.
 | Variable             | Values                 | Default | Notes            |
 |----------------------|------------------------|---------|------------------|
 | `PROJR_OUTPUT_LEVEL` | `none`, `std`, `debug` | `std`   | Case-sensitive   |
-| `PROJR_CLEAR_OUTPUT` | `pre`, `post`, `never` | `pre`   | Case-sensitive   |
+| `PROJR_CLEAR_OUTPUT` | `pre`, `post`, `never` | `never` | Case-sensitive   |
 | `PROJR_LOG_DETAILED` | `TRUE`/`FALSE`         | `TRUE`  | Case-insensitive |
 | `PROJR_AUTO_INSTALL` | `TRUE`/`FALSE`         | Unset   | Case-insensitive |
 
@@ -116,7 +116,8 @@ messages including remote operations. Warnings and errors remain visible
 at every level.
 
 `PROJR_CLEAR_OUTPUT` controls when output directories are cleared: `pre`
-clears before build, `post` after, `never` skips clearing.
+clears before build, `post` after, `never` (the default) skips clearing.
+It takes precedence over `build.clear-output` in `_projr.yml`.
 
 `PROJR_LOG_DETAILED` controls detailed `.qmd` log files under
 `.projr/logs/` at the project root. Build history (`builds.md`) is
@@ -133,9 +134,10 @@ Sys.setenv(PROJR_LOG_DETAILED = "FALSE")
 projr_build_dev()
 ```
 
-An explicit `clear_output` overrides `PROJR_CLEAR_OUTPUT`. Development
-builds default to `"never"`; pass `clear_output = NULL` to use the
-environment setting. Set console verbosity with `PROJR_OUTPUT_LEVEL`.
+An explicit `clear_output` overrides `PROJR_CLEAR_OUTPUT`, which
+overrides `build.clear-output`. Development builds pass `"never"`; pass
+`clear_output = NULL` to use the environment or configuration setting.
+Set console verbosity with `PROJR_OUTPUT_LEVEL`.
 
 ### Profiles
 

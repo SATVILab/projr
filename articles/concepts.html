@@ -203,8 +203,8 @@ milestone, or archive for posterity.</p>
 </h4>
 <p>Both build types follow the same phases:</p>
 <ol style="list-style-type: decimal">
-<li>Clear output directories (mode depends on
-<code>PROJR_CLEAR_OUTPUT</code>)</li>
+<li>Clear output directories, if <code>build.clear-output</code> or
+<code>PROJR_CLEAR_OUTPUT</code> asks for it</li>
 <li>Run pre-build hooks</li>
 <li>Hash input files for the manifest</li>
 <li>Bump version (final builds only)</li>
