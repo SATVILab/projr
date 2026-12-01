@@ -5,6 +5,9 @@
   one saved with `gitcreds::gitcreds_set()`), and installing projr into a
   project library also installs gitcreds.
 
+* curl is now a required dependency too; it was already installed with
+  httr. The unused `credentials` package is no longer suggested.
+
 # projr 0.11.0
 
 * Builds now run Python (`.py`) scripts and hooks anywhere R scripts are
