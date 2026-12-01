@@ -140,6 +140,9 @@ projr_get_github <- function(
   workspace,
   metadata = NULL
 ) {
+  # Each GitHub remote below sets its own token name; restore it on exit.
+  previous_token <- options(projr.github.token_name = NULL)
+  on.exit(options(previous_token), add = TRUE)
   .assert_string(direct)
   .assert_string(remote)
   if (is.null(direct) == is.null(remote)) {
@@ -248,6 +251,10 @@ projr_get_github <- function(
         next
       }
     }
+    if (type == "github") {
+      # This remote's named token (remotes.github.<title>.token), if any.
+      options(projr.github.token_name = def$token)
+    }
     target <- .get_remote_target(
       type,
       key,
@@ -301,6 +308,7 @@ projr_get_github <- function(
       })
       source$csv <- file.path(metadata, "manifest.csv")
     } else {
+      source$token <- def$token
       source$repo <- def$repo %||% producer$repo %||% .gh_repo_get()
       .assert_string(source$repo, TRUE)
       if (
@@ -419,6 +427,8 @@ projr_get_github <- function(
 
 .get_archive_version <- function(source, workspace) {
   if (source$type == "github") {
+    previous <- options(projr.github.token_name = source$token)
+    on.exit(options(previous), add = TRUE)
     if (!"VERSION.zip" %in% source$assets) {
       return(NULL)
     }

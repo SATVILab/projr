@@ -212,14 +212,17 @@
           .get_hf_label(source, label, version, snap, dest, hashing)
         )
       } else if (source$type == "github") {
-        found <- .get_github_label(
-          source,
-          label,
-          version,
-          snap,
-          dest,
-          workspace,
-          hashing
+        found <- .with_github_token(
+          source$token,
+          .get_github_label(
+            source,
+            label,
+            version,
+            snap,
+            dest,
+            workspace,
+            hashing
+          )
         )
       } else {
         found <- .get_local_label(

@@ -34,13 +34,19 @@
 #'   Default (NULL) is "dataset".
 #' @param revision character or NULL. Hugging Face branch to publish to and
 #'   read from. Default (NULL) is "main".
-#' @param token character or NULL. For Hugging Face, the name of the token
-#'   this remote uses (not the token itself). projr reads the environment
-#'   variable `HF_TOKEN_<NAME>` (name in upper case, other characters as `_`),
-#'   else the token stored under that name by `projr_init_hf()` or
-#'   `hf auth login`, else falls back to `HF_TOKEN` and the active login.
-#'   Default (NULL) uses `HF_TOKEN` or the active login directly. Tokens are
-#'   never written to `_projr.yml`.
+#' @param token character or NULL. The name of the token this remote uses,
+#'   never the token itself, so `_projr.yml` can be shared: each person stores
+#'   their own token under the same name. The name is upper-cased, with other
+#'   characters as `_`, in the environment variables below.
+#'   * GitHub: `GITHUB_PAT_<NAME>`, else git's credential store entry for
+#'     `https://<name>@github.com` (saved by `projr_init_github()`), else the
+#'     usual lookup (`GITHUB_PAT`, gh, git's credential store, `GH_TOKEN`,
+#'     `GITHUB_TOKEN`).
+#'   * Hugging Face: `HF_TOKEN_<NAME>`, else the token stored under that name
+#'     by `projr_init_hf()` or `hf auth login`, else `HF_TOKEN` and the active
+#'     login.
+#'
+#'   Default (NULL) uses the usual lookup directly.
 #' @param endpoint character or NULL. Service URL of an S3-compatible
 #'   provider, such as `https://<namespace>.s3.hf.co` for Hugging Face. Omit
 #'   for AWS.
@@ -114,6 +120,7 @@ projr_yml_remote_add_github <- function(
   repo = NULL,
   tag = NULL,
   branch = NULL,
+  token = NULL,
   structure = NULL,
   content = NULL,
   send_cue = NULL,
@@ -126,10 +133,11 @@ projr_yml_remote_add_github <- function(
   .assert_string(repo)
   .assert_string(tag)
   .assert_string(branch)
+  .assert_string(token)
   .yml_remote_add_common(
     "github",
     title,
-    list(repo = repo, tag = tag, branch = branch),
+    list(repo = repo, tag = tag, branch = branch, token = token),
     structure,
     NULL,
     content,

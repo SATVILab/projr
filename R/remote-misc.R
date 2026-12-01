@@ -17,8 +17,12 @@
   intersect("github", .dest_send_get_type_yml())
 }
 
-.with_github_repo <- function(repo, code, branch = NULL) {
-  previous <- options(projr.github.repo = repo, projr.github.branch = branch)
+.with_github_repo <- function(repo, code, branch = NULL, token = NULL) {
+  previous <- options(
+    projr.github.repo = repo,
+    projr.github.branch = branch,
+    projr.github.token_name = token
+  )
   on.exit(options(previous))
   force(code)
 }
