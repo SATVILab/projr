@@ -122,6 +122,8 @@ automatically.
 | `PROJR_LOG_DETAILED` | `TRUE`/`FALSE` | `TRUE` | Case-insensitive |
 | `PROJR_AUTO_INSTALL` | `TRUE`/`FALSE` | Unset | Case-insensitive |
 | `PROJR_PYTHON` | Path or command | Unset | Python for `.py` scripts and hooks |
+| `PROJR_UV` | Path | Unset | uv for projr's Python helpers |
+| `PROJR_UV_VERSION` | uv release, such as `0.13.10` | Latest | Release `projr_uv_install()` downloads |
 
 `PROJR_OUTPUT_LEVEL` controls console verbosity. `debug` shows detailed
 messages including remote operations. Warnings and errors remain visible at every level.
@@ -132,12 +134,19 @@ clearing. It takes precedence over `build.clear-output` in `_projr.yml`.
 
 `PROJR_LOG_DETAILED` controls detailed `.qmd` log files under `.projr/logs/` at the project root. Build history (`builds.md`) is always maintained.
 
-`PROJR_AUTO_INSTALL` auto-installs missing R packages without prompting.
-When unset, interactive sessions prompt the user; non-interactive sessions
-error.
+`PROJR_AUTO_INSTALL` auto-installs missing R packages, and uv when projr
+needs it, without prompting. When unset, interactive sessions prompt the user;
+non-interactive sessions error.
 
 `PROJR_PYTHON` names the Python that runs `.py` build scripts and hooks.
 When unset, projr uses `python3`, then `python`, from the `PATH`.
+
+`PROJR_UV` names the uv executable projr uses to run its own Python helpers,
+such as the one for Hugging Face repositories. uv provides a suitable Python
+and the helper's packages in its own cache, so these helpers need no Python
+setup. When unset, projr looks for `uv` on the `PATH`, in `~/.local/bin` and
+`~/.cargo/bin`, and in its cache directory. If none is found, projr offers to
+download uv (see `projr_uv_install()`); `PROJR_UV_VERSION` picks the release.
 
 ```{r eval=FALSE}
 Sys.setenv(PROJR_OUTPUT_LEVEL = "debug")

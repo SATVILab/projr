@@ -51,6 +51,7 @@ reference:
   - projr_build_minor
   - projr_build_major
   - projr_build_check_packages
+  - projr_uv_install
   - projr_get
   - projr_get_local
   - projr_get_github
