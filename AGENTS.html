@@ -406,6 +406,12 @@
 </tr><tr><td><code>GITHUB_PAT</code></td>
 <td>token</td>
 <td>GitHub authentication (highest priority)</td>
+</tr><tr><td><code>GITHUB_PAT_&lt;NAME&gt;</code></td>
+<td>token</td>
+<td>Token for GitHub remotes with <code>token: &lt;name&gt;</code> (then git credential <code>https://&lt;name&gt;@github.com</code>, then the usual chain)</td>
+</tr><tr><td><code>HF_TOKEN_&lt;NAME&gt;</code></td>
+<td>token</td>
+<td>Token for hf remotes with <code>token: &lt;name&gt;</code> (then huggingface_hub’s stored token <code>&lt;name&gt;</code>, then <code>HF_TOKEN</code>/active login)</td>
 </tr><tr><td><code>OSF_PAT</code></td>
 <td>token</td>
 <td>OSF authentication</td>

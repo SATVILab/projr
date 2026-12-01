@@ -215,7 +215,15 @@ a particular step is skipped.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The <code>projr_init</code> function is a wrapper that calls several helper functions to
+    <p><code>projr_init_github()</code> also sets up GitHub tokens. Without a default token,
+an interactive session asks for one (input hidden), checks it with GitHub
+and stores it in git's credential store. Each GitHub remote whose <code>token</code>
+key names a token (see <code><a href="projr_yml_remote_add.html">projr_yml_remote_add_github()</a></code>) is checked the same
+way: a missing token is asked for and stored as <code>https://&lt;name&gt;@github.com</code>
+in git's credential store, and projr reports whether it can push to the
+remote's repository. Outside an interactive session it only reports what
+is missing.</p>
+<p>The <code>projr_init</code> function is a wrapper that calls several helper functions to
 perform the following tasks:</p><ul><li><p>Prevent working directory errors by ensuring the <span class="pkg">usethis</span> project is set.</p></li>
 <li><p>Create project directories.</p></li>
 <li><p>Generate a README file (in Markdown or R Markdown format).</p></li>

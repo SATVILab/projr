@@ -809,18 +809,26 @@ checkout’s named branch. Reusing a release preserves its tag
 target.</td>
 </tr>
 <tr class="even">
+<td><code>token</code></td>
+<td>For <code>remotes.github</code>: optional name of the token this
+remote uses, never the token itself. projr uses
+<code>GITHUB_PAT_&lt;NAME&gt;</code>, else git’s credential store entry
+for <code>https://&lt;name&gt;@github.com</code>, else the usual GitHub
+token. <code><a href="../reference/projr_init.html">projr_init_github()</a></code> stores missing tokens.</td>
+</tr>
+<tr class="odd">
 <td><code>send.cue</code></td>
 <td>
 <code>if-change</code> (default) or <code>always</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>send.inspect</code></td>
 <td>
 <code>manifest</code> (default) compares recorded hashes,
 <code>file</code> inspects the files themselves, and <code>none</code>
 treats the destination as empty for comparison.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>send.strategy</code></td>
 <td>
 <code>sync-diff</code> sends changes and removes obsolete files.
@@ -830,7 +838,7 @@ treats the destination as empty for comparison.</td>
 <code>sync-diff</code>, or <code>upload-all</code> with
 <code>inspect: none</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>bucket</code>, <code>prefix</code>, <code>endpoint</code>,
 <code>region</code>, <code>aws-profile</code>,
@@ -841,7 +849,7 @@ Hugging Face Storage Buckets): the bucket (required), key prefix,
 service URL, region, AWS credentials profile and path-style addressing.
 See <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>repo</code>, <code>repo-type</code>, <code>revision</code>,
 <code>prefix</code>, <code>token</code>

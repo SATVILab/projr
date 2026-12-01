@@ -33,6 +33,19 @@
   `repo.write`), `save` (`_save_token()`, falling back to writing
   `stored_tokens`) and `create`. `.yml_check_remote_hf()` rejects a
   `token` that looks like a token (`hf_...`).
+- Named GitHub tokens: `remotes.github.<title>.token`.
+  `.auth_get_github_pat_find()` first tries
+  `getOption("projr.github.token_name")` via
+  `.auth_github_named_token()` (`GITHUB_PAT_<NAME>`, then
+  `gitcreds_get("https://<name>@<host>", use_cache = FALSE)`). The
+  option is scoped by `.with_github_repo(token =)` (publishing, via
+  `.with_remote_target()` and `.dest_prepare_github_releases()`, whose
+  strict token check is now per target),
+  `.get_resolve()`/`.get_archive_version()` and `.with_github_token()`
+  around `.get_github_label()`. `R/init-github-token.R`: default and
+  per-remote token setup in
+  [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md),
+  stored with `gitcreds_approve()`.
 - [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
   (`R/init-hf.R`): runner, remote registration, token (askpass prompt,
   stored by name), repository creation and write check. askpass and curl

@@ -163,6 +163,16 @@ a particular step is skipped.
 
 ## Details
 
+`projr_init_github()` also sets up GitHub tokens. Without a default
+token, an interactive session asks for one (input hidden), checks it
+with GitHub and stores it in git's credential store. Each GitHub remote
+whose `token` key names a token (see
+[`projr_yml_remote_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md))
+is checked the same way: a missing token is asked for and stored as
+`https://<name>@github.com` in git's credential store, and projr reports
+whether it can push to the remote's repository. Outside an interactive
+session it only reports what is missing.
+
 The `projr_init` function is a wrapper that calls several helper
 functions to perform the following tasks:
 

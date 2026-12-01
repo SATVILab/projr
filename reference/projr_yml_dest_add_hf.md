@@ -62,14 +62,23 @@ projr_yml_dest_add_hf(
 
 - token:
 
-  character or NULL. For Hugging Face, the name of the token this remote
-  uses (not the token itself). projr reads the environment variable
-  `HF_TOKEN_<NAME>` (name in upper case, other characters as `_`), else
-  the token stored under that name by
-  [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
-  or `hf auth login`, else falls back to `HF_TOKEN` and the active
-  login. Default (NULL) uses `HF_TOKEN` or the active login directly.
-  Tokens are never written to `_projr.yml`.
+  character or NULL. The name of the token this remote uses, never the
+  token itself, so `_projr.yml` can be shared: each person stores their
+  own token under the same name. The name is upper-cased, with other
+  characters as `_`, in the environment variables below.
+
+  - GitHub: `GITHUB_PAT_<NAME>`, else git's credential store entry for
+    `https://<name>@github.com` (saved by
+    [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)),
+    else the usual lookup (`GITHUB_PAT`, gh, git's credential store,
+    `GH_TOKEN`, `GITHUB_TOKEN`).
+
+  - Hugging Face: `HF_TOKEN_<NAME>`, else the token stored under that
+    name by
+    [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
+    or `hf auth login`, else `HF_TOKEN` and the active login.
+
+  Default (NULL) uses the usual lookup directly.
 
 - structure:
 

@@ -325,6 +325,10 @@ environment or configuration setting. Set console verbosity with
 <h3 id="authentication">Authentication<a class="anchor" aria-label="anchor" href="#authentication"></a>
 </h3>
 <table class="table">
+<colgroup>
+<col width="52%">
+<col width="47%">
+</colgroup>
 <thead><tr class="header">
 <th>Variable</th>
 <th>Purpose</th>
@@ -338,11 +342,25 @@ environment or configuration setting. Set console verbosity with
 <td><code>GITHUB_TOKEN</code></td>
 <td>GitHub API fallback (checked after <code>GITHUB_PAT</code>)</td>
 </tr>
+<tr class="odd">
+<td><code>GITHUB_PAT_&lt;NAME&gt;</code></td>
+<td>The token for GitHub remotes with
+<code>token: &lt;name&gt;</code>
+</td>
+</tr>
+<tr class="even">
+<td><code>HF_TOKEN_&lt;NAME&gt;</code></td>
+<td>The token for Hugging Face remotes with
+<code>token: &lt;name&gt;</code>
+</td>
+</tr>
 </tbody>
 </table>
 <p>Falls back to <code>gitcreds</code> if neither GitHub variable is
 set. Store tokens in <code>_environment.local</code> only — never commit
-them.</p>
+them. A remote’s <code>token</code> key names its token so different
+remotes can use different accounts; see
+<code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/instr_auth.html">projr_instr_auth_github</a></span><span class="op">(</span><span class="op">)</span>  <span class="co"># setup instructions</span></span></code></pre></div>
 </div>

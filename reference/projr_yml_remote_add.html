@@ -88,6 +88,7 @@ remote in production builds. Set <code>dest</code> to choose without being asked
 <span>  repo <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tag <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  branch <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  token <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  structure <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  content <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  send_cue <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -198,6 +199,20 @@ the Hub repository (<code>namespace/name</code>), which must already exist.</p><
 <dd><p>character or NULL. Branch a new release tag targets.</p></dd>
 
 
+<dt id="arg-token">token<a class="anchor" aria-label="anchor" href="#arg-token"></a></dt>
+<dd><p>character or NULL. The name of the token this remote uses,
+never the token itself, so <code>_projr.yml</code> can be shared: each person stores
+their own token under the same name. The name is upper-cased, with other
+characters as <code>_</code>, in the environment variables below.</p><ul><li><p>GitHub: <code>GITHUB_PAT_&lt;NAME&gt;</code>, else git's credential store entry for
+<code>https://&lt;name&gt;@github.com</code> (saved by <code><a href="projr_init.html">projr_init_github()</a></code>), else the
+usual lookup (<code>GITHUB_PAT</code>, gh, git's credential store, <code>GH_TOKEN</code>,
+<code>GITHUB_TOKEN</code>).</p></li>
+<li><p>Hugging Face: <code>HF_TOKEN_&lt;NAME&gt;</code>, else the token stored under that name
+by <code><a href="projr_init_hf.html">projr_init_hf()</a></code> or <code>hf auth login</code>, else <code>HF_TOKEN</code> and the active
+login.</p></li>
+</ul><p>Default (NULL) uses the usual lookup directly.</p></dd>
+
+
 <dt id="arg-bucket">bucket<a class="anchor" aria-label="anchor" href="#arg-bucket"></a></dt>
 <dd><p>character. S3 bucket, which must already exist.</p></dd>
 
@@ -235,16 +250,6 @@ Default (NULL) is "dataset".</p></dd>
 <dt id="arg-revision">revision<a class="anchor" aria-label="anchor" href="#arg-revision"></a></dt>
 <dd><p>character or NULL. Hugging Face branch to publish to and
 read from. Default (NULL) is "main".</p></dd>
-
-
-<dt id="arg-token">token<a class="anchor" aria-label="anchor" href="#arg-token"></a></dt>
-<dd><p>character or NULL. For Hugging Face, the name of the token
-this remote uses (not the token itself). projr reads the environment
-variable <code>HF_TOKEN_&lt;NAME&gt;</code> (name in upper case, other characters as <code>_</code>),
-else the token stored under that name by <code><a href="projr_init_hf.html">projr_init_hf()</a></code> or
-<code>hf auth login</code>, else falls back to <code>HF_TOKEN</code> and the active login.
-Default (NULL) uses <code>HF_TOKEN</code> or the active login directly. Tokens are
-never written to <code>_projr.yml</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

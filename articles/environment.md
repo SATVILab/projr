@@ -163,13 +163,17 @@ Set console verbosity with `PROJR_OUTPUT_LEVEL`.
 
 ### Authentication
 
-| Variable       | Purpose                                          |
-|----------------|--------------------------------------------------|
-| `GITHUB_PAT`   | GitHub API operations (checked first)            |
+| Variable | Purpose |
+|----|----|
+| `GITHUB_PAT` | GitHub API operations (checked first) |
 | `GITHUB_TOKEN` | GitHub API fallback (checked after `GITHUB_PAT`) |
+| `GITHUB_PAT_<NAME>` | The token for GitHub remotes with `token: <name>` |
+| `HF_TOKEN_<NAME>` | The token for Hugging Face remotes with `token: <name>` |
 
 Falls back to `gitcreds` if neither GitHub variable is set. Store tokens
-in `_environment.local` only — never commit them.
+in `_environment.local` only — never commit them. A remote’s `token` key
+names its token so different remotes can use different accounts; see
+[`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md).
 
 ``` r
 

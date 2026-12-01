@@ -477,6 +477,7 @@ from several project versions.
 | `path-append-label` | Defaults to true. On a local destination, false lays out artifacts without the label subdirectory. A dedicated path per label avoids overlapping payloads. |
 | `tag` | GitHub release name, used for both the Git tag and the displayed release title. Defaults to the registered name. A literal `archive` shares one release across versions. |
 | `branch` | Optional GitHub target branch for a new tag. The branch must exist in the destination repository. `@branch` selects the checkout’s named branch. Reusing a release preserves its tag target. |
+| `token` | For `remotes.github`: optional name of the token this remote uses, never the token itself. projr uses `GITHUB_PAT_<NAME>`, else git’s credential store entry for `https://<name>@github.com`, else the usual GitHub token. [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md) stores missing tokens. |
 | `send.cue` | `if-change` (default) or `always`. |
 | `send.inspect` | `manifest` (default) compares recorded hashes, `file` inspects the files themselves, and `none` treats the destination as empty for comparison. |
 | `send.strategy` | `sync-diff` sends changes and removes obsolete files. `sync-purge` replaces the remote contents, `upload-all` sends every local file, and `upload-missing` sends only absent names. Defaults to `sync-diff`, or `upload-all` with `inspect: none`. |

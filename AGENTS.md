@@ -794,6 +794,8 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |
 | `R_PKG_TEST_SELECT` | set / unset | Enable SELECT test mode |
 | `GITHUB_PAT` | token | GitHub authentication (highest priority) |
+| `GITHUB_PAT_<NAME>` | token | Token for GitHub remotes with `token: <name>` (then git credential `https://<name>@github.com`, then the usual chain) |
+| `HF_TOKEN_<NAME>` | token | Token for hf remotes with `token: <name>` (then huggingface_hub’s stored token `<name>`, then `HF_TOKEN`/active login) |
 | `OSF_PAT` | token | OSF authentication |
 
 ## Ponytail
