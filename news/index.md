@@ -8,8 +8,21 @@
   [`projr_init_license()`](https://satvilab.github.io/projr/reference/projr_init.md)
   and the other `projr_init_*()` functions) no longer installs usethis.
   projr creates the GitHub repository, adds the `origin` remote and
-  pushes the current branch itself, and writes the same licence and
-  README files as before.
+  pushes the current branch itself, and writes the same licence files as
+  before.
+
+- [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
+  and
+  [`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md)
+  write a new README, laid out like setupmjr’s `repo readme`: a title,
+  an opening “This repository …” sentence, up to two contacts (the
+  second optional and left out when not given), and Links and Details
+  sections. In an interactive session projr asks for the title, the
+  opening sentence, the details and the contacts, offering the project
+  title and author as defaults. An R Markdown README has the same
+  content under a `github_document` header and is rendered to README.md.
+  projr no longer installs a Git pre-commit hook for README.Rmd, and
+  never overwrites an existing README.
 
 - New `hf` remote type for Hugging Face Hub dataset and model
   repositories.

@@ -26,9 +26,18 @@
     (`.init_template_write()`: unchanged files are left alone, a
     different existing file is overwritten only on interactive
     confirmation; DESCRIPTION line endings; `.Rbuildignore` entries;
-    `License` field for packages; README.Rmd pre-commit hook). Output is
-    byte-identical to usethis 3.2.2
-    (`tests/testthat/test-init-template.R`).
+    `License` field for packages). Licence output is byte-identical to
+    usethis 3.2.2 (`tests/testthat/test-init-template.R`).
+  - READMEs: `R/init-readme.R` (setupmjr’s `repo readme` layout:
+    `.init_readme_answers()` prompts with metadata defaults,
+    `.init_readme_lines()`, `.init_readme_write()` never overwrites) for
+    both
+    [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
+    and
+    [`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md);
+    the usethis README templates, the README.Rmd pre-commit hook, the
+    “The purpose of … is to” prompt and `.init_readme_std_contents_*()`
+    are gone.
   - `use_roxygen_md()` -\> `.init_desc_roxygen_md()` (desc);
     `proj_set()`/`proj_get()` dropped (`.init_usethis_std()` removed);
     `.usethis_use_scoped_path_r()` -\> `.path_scoped_r()`.
