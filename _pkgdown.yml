@@ -51,6 +51,8 @@ reference:
   - projr_build_minor
   - projr_build_major
   - projr_build_check_packages
+  - projr_uv_install
+  - projr_init_hf
   - projr_get
   - projr_get_local
   - projr_get_github
@@ -116,11 +118,13 @@ reference:
   - projr_yml_remote_add_local
   - projr_yml_remote_add_github
   - projr_yml_remote_add_s3
+  - projr_yml_remote_add_hf
   - projr_yml_dest_add
   - projr_yml_source_add
   - projr_yml_dest_add_github
   - projr_yml_dest_add_local
   - projr_yml_dest_add_s3
+  - projr_yml_dest_add_hf
   - projr_yml_par_add
   - projr_yml_script_add
   - projr_yml_script_add_pre

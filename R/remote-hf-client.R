@@ -1,0 +1,871 @@
+# Hugging Face Hub repositories
+# =============================
+#
+# An `hf` remote keeps the local and S3 remotes' hierarchical layout (see
+# `R/remote-local.R`) as paths in a Hugging Face dataset or model repository,
+# under an optional `prefix`: `<prefix>/<label>/v<version>/<file>` for an
+# archive, `<prefix>/<label>/...` for latest, with VERSION, manifests and the
+# publication history at the prefix root. As in S3, a "directory" exists when
+# a file exists under it, and an empty version is a `.projr-empty` file.
+#
+# Transport is the official Python `huggingface_hub` (with `hf_xet`), run
+# through the helper script `inst/python/projr_hf.py`. Every call goes through
+# `.hf_helper_run()`, which runs `.hf_helper_command()`; tests mock these.
+#
+# Reads are pinned to one commit: within a `.with_hf_target()` scope, the
+# first read resolves the revision's head and lists the files under the
+# prefix, and later reads use that snapshot.
+#
+# Writes are staged in a session and committed with `parent_commit`, so a
+# commit that lands in between stops projr (HTTP 412). A publication
+# (`.hf_publish_open()`, `.hf_publish_close()`) uses bookend commits: an
+# opening commit adds `<prefix>/.projr/publish.json`; payload goes up in
+# batches of data commits; one closing commit holds every deletion, the
+# manifests, VERSION, the publication records and the removal of
+# `publish.json`; the closing commit is then tagged. Outside a publication,
+# each backend operation commits once when it finishes.
+
+.hf_state <- new.env(parent = emptyenv())
+
+# Evaluate `code` with `target` (a completed `remotes.hf.<title>` entry) as the
+# repository that the backend functions address.
+.with_hf_target <- function(target, code) {
+  previous <- .hf_state$target
+  previous_snapshot <- .hf_state$snapshot
+  .hf_state$target <- target
+  .hf_state$snapshot <- NULL
+  on.exit(
+    {
+      .hf_state$target <- previous
+      .hf_state$snapshot <- previous_snapshot
+    },
+    add = TRUE
+  )
+  force(code)
+}
+
+.hf_target <- function() {
+  target <- .hf_state$target
+  if (is.null(target)) {
+    stop("No Hugging Face remote is selected.", call. = FALSE)
+  }
+  target
+}
+
+.hf_repo_type <- function(target = .hf_target()) {
+  target[["repo-type"]] %||% "dataset"
+}
+
+.hf_revision <- function(target = .hf_target()) {
+  target[["revision"]] %||% "main"
+}
+
+.hf_prefix <- function(target = .hf_target()) {
+  .hf_key(target[["prefix"]] %||% "")
+}
+
+.hf_target_key <- function(target = .hf_target()) {
+  paste(
+    target[["repo"]],
+    .hf_repo_type(target),
+    .hf_revision(target),
+    .hf_prefix(target),
+    sep = "\r"
+  )
+}
+
+# Repository paths use `/` and have no leading `/` or `./`, like S3 keys.
+.hf_key <- function(...) {
+  .s3_key(...)
+}
+
+.hf_key_vec <- function(keys) {
+  vapply(keys, .hf_key, character(1L), USE.NAMES = FALSE)
+}
+
+# Arguments that address the repository in every helper call. A remote's
+# `token` names its token, which the helper resolves (HF_TOKEN_<NAME>, then
+# the stored token of that name, then HF_TOKEN and the active login).
+.hf_args <- function(target = .hf_target()) {
+  list(
+    repo = target[["repo"]],
+    repo_type = .hf_repo_type(target),
+    revision = .hf_revision(target),
+    token_name = target[["token"]]
+  )
+}
+
+# `hf://` address of a path, for messages and publication links.
+.hf_where <- function(path = "", target = .hf_target()) {
+  base <- paste0(
+    "hf://",
+    if (.hf_repo_type(target) == "model") "" else "datasets/",
+    target[["repo"]]
+  )
+  if (!identical(.hf_revision(target), "main")) {
+    base <- paste0(base, "@", .hf_revision(target))
+  }
+  path <- .hf_key(path)
+  if (nzchar(path)) paste0(base, "/", path) else base
+}
+
+# ========================
+# The helper
+# ========================
+
+# The bundled helper script.
+.hf_script <- function() {
+  script <- system.file("python", "projr_hf.py", package = "projr")
+  if (!nzchar(script)) {
+    stop("projr's Hugging Face helper script is missing.", call. = FALSE)
+  }
+  script
+}
+
+# The command that runs the helper, chosen once per session: a Python that
+# already has huggingface_hub (>= 1.0) and hf_xet (`PROJR_PYTHON`, else
+# `python3`, else `python`), else uv, which provides a Python and the packages
+# named in the script's PEP 723 header from its own cache. Finding no uv, projr
+# offers to install one (see `.uv_ensure()`).
+.hf_helper_command <- function() {
+  if (!is.null(.hf_state$runner)) {
+    return(.hf_state$runner)
+  }
+  script <- .hf_script()
+  configured <- Sys.getenv("PROJR_PYTHON")
+  python <- .python_find(
+    if (nzchar(configured)) configured else c("python3", "python")
+  )
+  runner <- NULL
+  if (nzchar(python)) {
+    candidate <- list(command = python, args = script)
+    if (is.null(.hf_runner_problem(candidate))) {
+      runner <- candidate
+    }
+  }
+  if (is.null(runner)) {
+    uv <- .uv_ensure("use Hugging Face repositories")
+    runner <- list(
+      command = uv,
+      args = c("run", "--quiet", "--script", script)
+    )
+  }
+  .hf_state$runner <- runner
+  runner
+}
+
+# Run one helper subcommand with `args` as JSON on stdin; return its parsed
+# JSON result, or signal a classed error.
+.hf_helper_run <- function(subcommand, args = list(), runner = NULL) {
+  runner <- runner %||% .hf_helper_command()
+  input <- tempfile(fileext = ".json")
+  on.exit(unlink(input), add = TRUE)
+  args <- Filter(Negate(is.null), args)
+  json <- if (length(args)) {
+    jsonlite::toJSON(args, auto_unbox = TRUE, null = "null", digits = NA)
+  } else {
+    "{}"
+  }
+  writeLines(json, input, useBytes = TRUE)
+  result <- processx::run(
+    runner$command,
+    c(runner$args, subcommand),
+    stdin = input,
+    error_on_status = FALSE,
+    env = c(
+      "current",
+      HF_HUB_DISABLE_PROGRESS_BARS = "1",
+      HF_HUB_DISABLE_TELEMETRY = "1"
+    )
+  )
+  out <- tryCatch(
+    jsonlite::fromJSON(result$stdout, simplifyVector = FALSE),
+    error = function(e) NULL
+  )
+  if (!identical(as.integer(result$status), 0L) || !is.list(out)) {
+    error <- if (is.list(out)) out$error else NULL
+    .hf_error(
+      subcommand,
+      error$type %||% "HelperError",
+      error$status,
+      error$message %||%
+        paste0(
+          "The helper exited with status ",
+          result$status,
+          ". ",
+          trimws(result$stderr)
+        )
+    )
+  }
+  out
+}
+
+.hf_error <- function(subcommand, type, status, message) {
+  status <- if (is.numeric(status)) as.integer(status) else NA_integer_
+  class <- c(
+    if (identical(status, 412L)) "projr_hf_conflict",
+    if (identical(status, 404L) || grepl("NotFound", type)) {
+      "projr_hf_not_found"
+    },
+    if (status %in% c(401L, 403L)) "projr_hf_auth",
+    "projr_hf_error",
+    "projr_error"
+  )
+  stop(errorCondition(
+    paste0(
+      "Hugging Face request '",
+      subcommand,
+      "' failed",
+      if (!is.na(status)) paste0(" (HTTP ", status, ")"),
+      ": ",
+      type,
+      ": ",
+      message
+    ),
+    class = class,
+    status = status,
+    call = NULL
+  ))
+}
+
+# Why `runner` cannot run the helper, or NULL when it can: it must import
+# huggingface_hub (>= 1.0) and hf_xet.
+.hf_runner_problem <- function(runner) {
+  out <- tryCatch(
+    .hf_helper_run("check", runner = runner),
+    error = function(e) e
+  )
+  if (inherits(out, "error")) {
+    return(conditionMessage(out))
+  }
+  if (!.hf_version_at_least(out$huggingface_hub, "1.0")) {
+    return(paste0(
+      "huggingface_hub ",
+      out$huggingface_hub %||% "?",
+      " is too old; version 1.0 or later is needed."
+    ))
+  }
+  if (is.null(out$hf_xet)) {
+    return("hf_xet is not installed.")
+  }
+  NULL
+}
+
+# Check once per runner that the helper runs, so a build stops before it runs
+# rather than when it publishes.
+.hf_helper_check <- function() {
+  runner <- tryCatch(.hf_helper_command(), error = function(e) e)
+  key <- if (inherits(runner, "error")) "" else paste(unlist(runner), collapse = " ")
+  if (nzchar(key) && key %in% .hf_state$checked) {
+    return(invisible(TRUE))
+  }
+  problem <- if (inherits(runner, "error")) {
+    conditionMessage(runner)
+  } else {
+    .hf_runner_problem(runner)
+  }
+  if (!is.null(problem)) {
+    stop(errorCondition(
+      paste0(
+        "Hugging Face remotes need either uv (which provides Python and the ",
+        "packages itself; run projr_init_hf() or projr_uv_install()) or a ",
+        "Python with huggingface_hub (>= 1.0) and hf_xet ",
+        "(`pip install \"huggingface_hub[hf_xet]\"` for PROJR_PYTHON, else ",
+        "python3, else python). ",
+        problem
+      ),
+      class = c("projr_hf_python", "projr_error"),
+      call = NULL
+    ))
+  }
+  .hf_state$checked <- c(.hf_state$checked, key)
+  invisible(TRUE)
+}
+
+.hf_version_at_least <- function(version, minimum) {
+  version <- sub("[^0-9.].*$", "", version %||% "")
+  nzchar(version) &&
+    utils::compareVersion(version, minimum) >= 0L
+}
+
+# ========================
+# Reading: snapshots
+# ========================
+
+# The head of the revision and the files under the prefix at it.
+.hf_snapshot_fetch <- function(target = .hf_target()) {
+  out <- .hf_helper_run(
+    "snapshot",
+    c(.hf_args(target), list(path = .hf_prefix(target)))
+  )
+  files <- out$files
+  get <- function(field, default) {
+    vapply(
+      files,
+      function(x) {
+        value <- x[[field]]
+        if (is.null(value)) default else as.character(value)
+      },
+      character(1L)
+    )
+  }
+  list(
+    key = .hf_target_key(target),
+    oid = out$oid,
+    files = data.frame(
+      path = get("path", NA_character_),
+      blob_id = get("blob_id", NA_character_),
+      size = as.numeric(get("size", NA_character_)),
+      stringsAsFactors = FALSE
+    )
+  )
+}
+
+# This scope's snapshot, read on first use.
+.hf_snapshot <- function() {
+  target <- .hf_target()
+  snapshot <- .hf_state$snapshot
+  if (is.null(snapshot) || !identical(snapshot$key, .hf_target_key(target))) {
+    snapshot <- .hf_snapshot_fetch(target)
+    .hf_state$snapshot <- snapshot
+  }
+  snapshot
+}
+
+# The session writing to the selected repository, if any.
+.hf_session <- function() {
+  session <- .hf_state$session
+  if (
+    is.null(session) ||
+      !identical(session$key, .hf_target_key(.hf_target()))
+  ) {
+    return(NULL)
+  }
+  session
+}
+
+# Every file path under the prefix, including staged changes.
+.hf_paths <- function() {
+  session <- .hf_session()
+  if (!is.null(session)) {
+    return(union(
+      setdiff(session$remote$path, session$deletes),
+      names(session$meta)
+    ))
+  }
+  .hf_snapshot()$files$path
+}
+
+# All paths under `prefix` (a "directory").
+.hf_list <- function(prefix) {
+  prefix <- .hf_key(prefix)
+  paths <- .hf_paths()
+  if (nzchar(prefix)) {
+    paths <- paths[startsWith(paths, paste0(prefix, "/"))]
+  }
+  paths
+}
+
+.hf_list_rel <- function(prefix) {
+  keys <- .hf_list(prefix)
+  prefix <- .hf_key(prefix)
+  if (nzchar(prefix)) {
+    keys <- substring(keys, nchar(prefix) + 2L)
+  }
+  keys
+}
+
+.hf_dir_exists <- function(prefix) {
+  length(.hf_list(prefix)) > 0L
+}
+
+# An identifier of a file's current content (its Git blob ID, or a digest of
+# a staged copy), or NULL if it does not exist.
+.hf_blob <- function(key) {
+  key <- .hf_key(key)
+  session <- .hf_session()
+  if (!is.null(session)) {
+    if (key %in% names(session$meta)) {
+      return(paste0("staged:", unname(tools::md5sum(session$meta[[key]]))))
+    }
+    if (key %in% session$deletes) {
+      return(NULL)
+    }
+    files <- session$remote
+  } else {
+    files <- .hf_snapshot()$files
+  }
+  index <- match(key, files$path)
+  if (is.na(index)) {
+    return(NULL)
+  }
+  files$blob_id[[index]] %||% ""
+}
+
+.hf_exists <- function(key) {
+  .hf_key(key) %in% .hf_paths()
+}
+
+# Download `keys` to `paths` as regular files, at the snapshot's commit.
+# Staged files are copied from the stage.
+.hf_get_many <- function(keys, paths) {
+  keys <- .hf_key_vec(keys)
+  if (!length(keys)) {
+    return(invisible(paths))
+  }
+  missing <- setdiff(keys, .hf_paths())
+  if (length(missing)) {
+    stop(errorCondition(
+      paste0("Not found in ", .hf_where(missing[[1L]])),
+      class = c("projr_hf_not_found", "projr_hf_error", "projr_error"),
+      call = NULL
+    ))
+  }
+  session <- .hf_session()
+  staged <- if (is.null(session)) {
+    rep(FALSE, length(keys))
+  } else {
+    keys %in% names(session$meta)
+  }
+  for (i in which(staged)) {
+    fs::dir_create(dirname(paths[[i]]))
+    fs::file_copy(session$meta[[keys[[i]]]], paths[[i]], overwrite = TRUE)
+  }
+  if (any(!staged)) {
+    oid <- if (is.null(session)) .hf_snapshot()$oid else session$oid
+    args <- .hf_args()
+    args$revision <- oid
+    args$files <- lapply(which(!staged), function(i) {
+      list(
+        path_in_repo = keys[[i]],
+        dest = normalizePath(paths[[i]], winslash = "/", mustWork = FALSE)
+      )
+    })
+    .hf_helper_run("download", args)
+  }
+  invisible(paths)
+}
+
+.hf_get <- function(key, path) {
+  .hf_get_many(key, path)
+}
+
+# ========================
+# Writing: sessions
+# ========================
+
+.hf_session_new <- function(target, snapshot) {
+  session <- new.env(parent = emptyenv())
+  session$target <- target
+  session$key <- .hf_target_key(target)
+  session$oid <- snapshot$oid
+  session$remote <- snapshot$files
+  session$meta <- list()
+  session$deletes <- character()
+  session$stage <- .dir_create_tmp_random()
+  session$data_commits <- 0L
+  session$publish <- FALSE
+  session$closed <- FALSE
+  session
+}
+
+# Run a write. Within a session (a publication), changes accumulate there;
+# otherwise this write gets its own session, committed when it finishes.
+.hf_writing <- function(code) {
+  if (!is.null(.hf_session())) {
+    return(force(code))
+  }
+  session <- .hf_session_new(.hf_target(), .hf_snapshot())
+  previous <- .hf_state$session
+  .hf_state$session <- session
+  on.exit(
+    {
+      .hf_state$session <- previous
+      unlink(session$stage, recursive = TRUE)
+      # Later reads see the new head.
+      .hf_state$snapshot <- NULL
+    },
+    add = TRUE
+  )
+  out <- force(code)
+  .hf_commit_staged(session, "projr: update")
+  out
+}
+
+# Limits on one data commit, so very many or very large files go up in
+# several commits.
+.hf_commit_caps <- function() {
+  c(
+    files = as.numeric(Sys.getenv("PROJR_HF_COMMIT_FILES", "500")),
+    bytes = as.numeric(Sys.getenv("PROJR_HF_COMMIT_BYTES", 2 * 1024^3))
+  )
+}
+
+# One commit on top of the session's last commit. A 412 means another commit
+# landed in between.
+.hf_session_commit <- function(session, operations, message) {
+  args <- c(
+    .hf_args(session$target),
+    list(parent = session$oid, message = message, operations = operations)
+  )
+  out <- tryCatch(
+    .hf_helper_run("commit", args),
+    projr_hf_conflict = function(e) {
+      stop(errorCondition(
+        paste0(
+          .hf_where("", session$target),
+          " changed while projr was writing to it: another commit landed on ",
+          .hf_revision(session$target),
+          ". Another writer may be active. Check the repository, then ",
+          "publish again."
+        ),
+        class = c("projr_publication_conflict", "projr_error"),
+        parent = e,
+        call = NULL
+      ))
+    }
+  )
+  session$oid <- out$oid
+  invisible(out$oid)
+}
+
+.hf_op_add <- function(key, path) {
+  list(
+    op = "add",
+    path_in_repo = key,
+    path = normalizePath(path, winslash = "/", mustWork = TRUE)
+  )
+}
+
+.hf_op_delete <- function(key) {
+  list(op = "delete", path_in_repo = key)
+}
+
+.hf_remote_add <- function(session, keys, sizes = NA_real_) {
+  keep <- !session$remote$path %in% keys
+  session$remote <- rbind(
+    session$remote[keep, , drop = FALSE],
+    data.frame(
+      path = keys,
+      blob_id = rep(NA_character_, length(keys)),
+      size = rep_len(as.numeric(sizes), length(keys)),
+      stringsAsFactors = FALSE
+    )
+  )
+  invisible(session)
+}
+
+# Stage a small metadata file for the session's final commit.
+.hf_put <- function(path, key) {
+  key <- .hf_key(key)
+  .hf_writing({
+    session <- .hf_session()
+    copy <- file.path(session$stage, uuid::UUIDgenerate())
+    fs::file_copy(path, copy)
+    session$meta[[key]] <- copy
+    session$deletes <- setdiff(session$deletes, key)
+  })
+  invisible(TRUE)
+}
+
+# Upload payload files now, in data commits capped in files and bytes.
+.hf_put_data <- function(paths, keys) {
+  keys <- .hf_key_vec(keys)
+  if (!length(keys)) {
+    return(invisible(FALSE))
+  }
+  .hf_writing({
+    session <- .hf_session()
+    caps <- .hf_commit_caps()
+    sizes <- file.size(paths)
+    start <- 1L
+    while (start <= length(keys)) {
+      end <- start
+      total <- sizes[[start]]
+      while (
+        end < length(keys) &&
+          end - start + 1L < caps[["files"]] &&
+          total + sizes[[end + 1L]] <= caps[["bytes"]]
+      ) {
+        end <- end + 1L
+        total <- total + sizes[[end]]
+      }
+      batch <- start:end
+      operations <- Map(.hf_op_add, keys[batch], paths[batch])
+      .hf_session_commit(
+        session,
+        unname(operations),
+        paste0("projr: upload ", length(batch), " file(s)")
+      )
+      session$data_commits <- session$data_commits + 1L
+      .hf_remote_add(session, keys[batch], sizes[batch])
+      session$deletes <- setdiff(session$deletes, keys[batch])
+      session$meta[intersect(keys[batch], names(session$meta))] <- NULL
+      start <- end + 1L
+    }
+  })
+  invisible(TRUE)
+}
+
+# Stage deletions for the session's final commit.
+.hf_delete <- function(keys) {
+  keys <- .hf_key_vec(keys)
+  if (!length(keys)) {
+    return(invisible(FALSE))
+  }
+  .hf_writing({
+    session <- .hf_session()
+    session$meta[intersect(keys, names(session$meta))] <- NULL
+    session$deletes <- union(
+      session$deletes,
+      intersect(keys, session$remote$path)
+    )
+  })
+  invisible(TRUE)
+}
+
+.hf_delete_prefix <- function(prefix) {
+  .hf_delete(.hf_list(prefix))
+}
+
+# Commit the staged deletions and metadata (and `extra` operations) at once.
+.hf_commit_staged <- function(session, message, extra = list()) {
+  deletes <- intersect(session$deletes, session$remote$path)
+  operations <- c(
+    lapply(deletes, .hf_op_delete),
+    unname(Map(.hf_op_add, names(session$meta), unlist(session$meta))),
+    extra
+  )
+  if (!length(operations)) {
+    return(invisible(FALSE))
+  }
+  .hf_session_commit(session, operations, message)
+  session$remote <- session$remote[
+    !session$remote$path %in% deletes,
+    ,
+    drop = FALSE
+  ]
+  .hf_remote_add(session, names(session$meta))
+  session$meta <- list()
+  session$deletes <- character()
+  invisible(TRUE)
+}
+
+# ========================
+# Tags
+# ========================
+
+.hf_tags <- function(target = .hf_target()) {
+  args <- .hf_args(target)
+  args$revision <- NULL
+  tags <- .hf_helper_run("tags", args)$tags
+  vapply(tags, function(x) x$name, character(1L))
+}
+
+# `v<version>` at the repository root, else `<prefix>/v<version>`, so
+# projects sharing a repository under different prefixes do not collide.
+.hf_tag_name <- function(remote_pre, version) {
+  root <- .hf_key(remote_pre)
+  paste0(if (nzchar(root)) paste0(root, "/"), "v", version)
+}
+
+# ========================
+# Publication
+# ========================
+
+.hf_publish_lock <- function(remote_pre) {
+  .hf_key(remote_pre, ".projr", "publish.json")
+}
+
+.hf_publish_locked <- function(lock) {
+  stop(errorCondition(
+    paste0(
+      "Another publication may be running at ",
+      .hf_where(),
+      ": ",
+      lock,
+      " exists. If no publication is running, for example after a crash, ",
+      "delete ",
+      lock,
+      " from the repository and retry."
+    ),
+    class = c("projr_build_locked", "projr_error"),
+    call = NULL
+  ))
+}
+
+# Refuse to read or publish while another publication is under way: the
+# repository may be partly updated.
+.hf_check_not_publishing <- function(remote_pre) {
+  session <- .hf_session()
+  if (!is.null(session) && isTRUE(session$publish)) {
+    return(invisible(TRUE))
+  }
+  lock <- .hf_publish_lock(remote_pre)
+  if (.hf_exists(lock)) {
+    .hf_publish_locked(lock)
+  }
+  invisible(TRUE)
+}
+
+# Open a publication: the opening commit adds `publish.json`, on top of the
+# head read now. Returns the function that ends the session.
+.hf_publish_open <- function(remote_pre, labels = NULL) {
+  target <- .hf_target()
+  .hf_state$snapshot <- NULL
+  snapshot <- .hf_snapshot()
+  lock <- .hf_publish_lock(remote_pre)
+  if (lock %in% snapshot$files$path) {
+    .hf_publish_locked(lock)
+  }
+  version <- .version_get()
+  tag <- .hf_tag_name(remote_pre, version)
+  if (
+    identical(target[["structure"]] %||% "archive", "archive") &&
+      !paste(.hf_target_key(target), tag) %in% .hf_state$tags_made &&
+      tag %in% .hf_tags(target)
+  ) {
+    stop(errorCondition(
+      paste0(
+        "Tag ",
+        tag,
+        " already exists in ",
+        .hf_where(),
+        ", so version ",
+        version,
+        " was already published to this archive. Bump the version, or ",
+        "delete the tag if that publication should be replaced."
+      ),
+      class = c("projr_hf_tag_exists", "projr_error"),
+      call = NULL
+    ))
+  }
+  session <- .hf_session_new(target, snapshot)
+  session$publish <- TRUE
+  session$root <- .hf_key(remote_pre)
+  session$lock <- lock
+  session$tag <- tag
+  attempt <- paste0(
+    "attempt-",
+    gsub("-", "", uuid::UUIDgenerate(use.time = FALSE))
+  )
+  path <- file.path(session$stage, "publish.json")
+  writeLines(
+    as.character(jsonlite::toJSON(
+      list(
+        attempt_id = attempt,
+        version = version,
+        labels = as.list(labels),
+        started_at = .pub_time_utc()
+      ),
+      auto_unbox = TRUE,
+      pretty = TRUE
+    )),
+    path
+  )
+  tryCatch(
+    .hf_session_commit(
+      session,
+      list(.hf_op_add(lock, path)),
+      paste0("projr: start publishing ", tag)
+    ),
+    error = function(e) {
+      unlink(session$stage, recursive = TRUE)
+      stop(e)
+    }
+  )
+  .hf_remote_add(session, lock)
+  .hf_state$session <- session
+  function() {
+    if (!session$closed) {
+      .with_hf_target(target, .hf_publish_abort(session))
+    }
+    if (identical(.hf_state$session, session)) {
+      .hf_state$session <- NULL
+    }
+    unlink(session$stage, recursive = TRUE)
+    invisible(NULL)
+  }
+}
+
+# Close the publication: one commit with every deletion, the metadata and the
+# removal of `publish.json`, then tag it.
+.hf_publish_close <- function() {
+  session <- .hf_session()
+  if (is.null(session) || !isTRUE(session$publish) || session$closed) {
+    return(invisible(FALSE))
+  }
+  session$deletes <- union(session$deletes, session$lock)
+  .hf_commit_staged(session, paste0("projr: publish ", session$tag))
+  session$closed <- TRUE
+  .hf_state$snapshot <- NULL
+  tagged <- tryCatch(
+    {
+      if (session$tag %in% .hf_tags(session$target)) {
+        args <- .hf_args(session$target)
+        args$tag <- session$tag
+        .hf_helper_run("untag", args)
+      }
+      args <- .hf_args(session$target)
+      args$tag <- session$tag
+      args$revision <- session$oid
+      .hf_helper_run("tag", args)
+      TRUE
+    },
+    error = function(e) {
+      msg <- paste0(
+        "Published to ",
+        .hf_where(),
+        " but could not tag commit ",
+        session$oid,
+        " as ",
+        session$tag,
+        ": ",
+        conditionMessage(e)
+      )
+      .cli_info("{msg}")
+      FALSE
+    }
+  )
+  if (tagged) {
+    .hf_state$tags_made <- union(
+      .hf_state$tags_made,
+      paste(session$key, session$tag)
+    )
+  }
+  invisible(TRUE)
+}
+
+# A failed publication. If only the opening commit landed, remove
+# `publish.json` again. Otherwise the repository is partly updated, so leave
+# it to warn readers and later publications.
+.hf_publish_abort <- function(session) {
+  if (session$data_commits == 0L) {
+    removed <- tryCatch(
+      {
+        .hf_session_commit(
+          session,
+          list(.hf_op_delete(session$lock)),
+          paste0("projr: abandon publishing ", session$tag)
+        )
+        TRUE
+      },
+      error = function(e) FALSE
+    )
+    if (removed) {
+      return(invisible(TRUE))
+    }
+  }
+  msg <- paste0(
+    "The publication to ",
+    .hf_where(),
+    " did not finish, so ",
+    session$lock,
+    " stays in the repository to mark it as partly updated. Earlier tags ",
+    "still point at complete publications. Check the repository, delete ",
+    session$lock,
+    ", then publish again."
+  )
+  .cli_info("{msg}")
+  invisible(FALSE)
+}

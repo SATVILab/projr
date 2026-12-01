@@ -1,5 +1,44 @@
 # Technical changelog
 
+## Development
+
+* Add the `hf` remote type (`R/remote-hf.R`, mirroring `R/remote-s3.R`;
+  transport in `R/remote-hf-client.R`). Every call goes through
+  `.hf_helper_run()` -> `.hf_helper_command()` (runner chosen once per
+  session: a Python passing `.hf_runner_problem()`, else `uv run --script`
+  via `.uv_ensure()`; `inst/python/projr_hf.py`, PEP 723 header, JSON in on
+  stdin and out on stdout); `.hf_helper_check()` runs in the pre-build
+  history read and in readers. Reads are pinned to one `snapshot` (head oid + tree under the
+  prefix) per `.with_hf_target()` scope. Writes stage in a session
+  (`.hf_put()` metadata copies, `.hf_delete()`, `.hf_put_data()` capped data
+  commits) chained by `parent_commit`; HTTP 412 becomes
+  `projr_publication_conflict`. Outside a publication, each backend
+  operation commits once (`.hf_writing()`).
+* Publication hooks: `.pub_claim("hf")` is the opening commit
+  (`.hf_publish_open()`, `publish.json`, archive tag collision check);
+  new `.pub_finish(type, remote_pre)` after `.pub_write()` in
+  `.dest_send_title()` makes the closing commit and tag
+  (`.hf_publish_close()`), then refreshes other prepared reads of the same
+  destination; the release function removes `publish.json` only if no data
+  commit landed. `.hf_check_not_publishing()` guards `.pub_read()`, the
+  remote version check and `projr_get()`/restore/source readers.
+* Named tokens: `remotes.hf.<title>.token` is a name resolved inside the
+  helper (`_resolve_token()`: `HF_TOKEN_<NAME>`, `get_stored_tokens()[name]`,
+  then huggingface_hub's default). Helper subcommands `whoami`, `access`
+  (exists + write permission from `whoami().auth.accessToken`, classic role or
+  fine-grained scoped `repo.write`), `save` (`_save_token()`, falling back to
+  writing `stored_tokens`) and `create`. `.yml_check_remote_hf()` rejects a
+  `token` that looks like a token (`hf_...`).
+* `projr_init_hf()` (`R/init-hf.R`): runner, remote registration, token
+  (askpass prompt, stored by name), repository creation and write check.
+  askpass and curl join Imports (both already installed with httr).
+* `R/uv.R`: `.uv_find()`/`.uv_ensure()`/`projr_uv_install()` (GitHub release
+  archive verified against its `.sha256`, kept in
+  `tools::R_user_dir("projr", "cache")/uv`).
+* Tests: `tests/testthat/helper-hf.R` fakes the helper seam with an in-process
+  repository (parents, 412/404, tags); live tests need `PROJR_TEST_HF_REPO`
+  and `HF_TOKEN`.
+
 ## 0.11.0
 
 * Add the `s3` remote type (`R/remote-s3.R`, transport in

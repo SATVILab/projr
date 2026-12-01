@@ -1,0 +1,459 @@
+# Most tests use the fake repository in `helper-hf.R`. The live tests at the
+# end need PROJR_TEST_HF_REPO (a repository the token can write to), a token
+# (HF_TOKEN), and a Python with huggingface_hub and hf_xet (PROJR_PYTHON).
+
+test_that("hf remote settings are validated and registered", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("0.0.1", "VERSION")
+  write <- function(settings) {
+    yaml::write_yaml(
+      list(directories = list(), remotes = list(hf = list(hub = settings))),
+      "_projr.yml"
+    )
+  }
+  write(list(repo = "ns/data", "repo-type" = "model", prefix = "p"))
+  expect_true(projr_yml_check())
+  write(list(prefix = "p"))
+  expect_error(projr_yml_check(), "repo")
+  write(list(repo = "not-a-repo"))
+  expect_error(projr_yml_check(), "namespace/name")
+  write(list(repo = "ns/data", "repo-type" = "space"))
+  expect_error(projr_yml_check())
+  write(list(repo = "ns/data", token = "hf_x"))
+  expect_error(projr_yml_check(), class = "projr_config_error")
+
+  yaml::write_yaml(
+    list(directories = list("raw-data" = list(path = "_raw_data"))),
+    "_projr.yml"
+  )
+  projr_yml_dest_add_hf(
+    "hub",
+    content = "raw-data",
+    repo = "ns/data",
+    prefix = "study",
+    token = "lab"
+  )
+  yml <- yaml::read_yaml("_projr.yml")
+  expect_identical(
+    yml$remotes$hf$hub,
+    list(repo = "ns/data", prefix = "study", token = "lab")
+  )
+  expect_true("hub" %in% names(yml$build$dest))
+  target <- .yml_dest_get_title_complete("hub", "hf", NULL, NULL, NULL)
+  expect_identical(target$id, "study")
+  expect_identical(target$structure, "archive")
+})
+
+test_that("the helper check explains how to install huggingface_hub", {
+  skip_if(.is_test_select())
+  local_mocked_bindings(
+    .hf_helper_command = function() list(command = "python3", args = "x.py"),
+    .hf_helper_run = function(subcommand, args = list(), ...) {
+      list(huggingface_hub = "1.2.0", hf_xet = NULL)
+    }
+  )
+  .hf_state$checked <- NULL
+  expect_error(.hf_helper_check(), class = "projr_hf_python")
+  expect_error(.hf_helper_check(), "pip install")
+  local_mocked_bindings(
+    .hf_helper_run = function(subcommand, args = list(), ...) {
+      list(huggingface_hub = "0.36.0", hf_xet = "1.0")
+    }
+  )
+  expect_error(.hf_helper_check(), "too old")
+  local_mocked_bindings(
+    .hf_helper_run = function(subcommand, args = list(), ...) {
+      list(huggingface_hub = "2.5.0", hf_xet = "1.0")
+    }
+  )
+  expect_true(.hf_helper_check())
+  .hf_state$checked <- NULL
+})
+
+test_that("the bundled helper is found and reports a missing package", {
+  skip_if(.is_test_select())
+  script <- system.file("python", "projr_hf.py", package = "projr")
+  expect_true(nzchar(script))
+  expect_identical(
+    readLines(script, n = 4L),
+    c(
+      "# /// script",
+      "# requires-python = \">=3.9\"",
+      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0\"]",
+      "# ///"
+    )
+  )
+  python <- .python_find(c("python3", "python"))
+  skip_if(!nzchar(python), "Python is not available")
+  has_hub <- identical(
+    suppressWarnings(system2(
+      python,
+      c("-c", shQuote("import huggingface_hub")),
+      stdout = FALSE,
+      stderr = FALSE
+    )),
+    0L
+  )
+  skip_if(has_hub, "huggingface_hub is installed")
+  # No uv either, so neither runner works.
+  withr::local_envvar(
+    PROJR_PYTHON = python,
+    PROJR_UV = file.path(withr::local_tempdir(), "uv"),
+    PROJR_AUTO_INSTALL = NA
+  )
+  .hf_state$checked <- NULL
+  .hf_state$runner <- NULL
+  withr::defer(.hf_state$runner <- NULL)
+  expect_error(.hf_helper_check(), class = "projr_hf_python")
+  expect_error(.hf_helper_check(), "uv")
+  # Errors from the helper come back as classed conditions.
+  expect_error(
+    .hf_helper_run("nope", runner = list(command = python, args = script)),
+    class = "projr_hf_error"
+  )
+})
+
+test_that("the helper runs with a ready Python, else with uv", {
+  skip_if(.is_test_select())
+  ready <- TRUE
+  local_mocked_bindings(
+    .python_find = function(candidates) "/usr/bin/python3",
+    .hf_runner_problem = function(runner) if (ready) NULL else "missing",
+    .uv_ensure = function(reason) "/cache/uv"
+  )
+  .hf_state$runner <- NULL
+  withr::defer(.hf_state$runner <- NULL)
+  runner <- .hf_helper_command()
+  expect_identical(runner$command, "/usr/bin/python3")
+  expect_match(runner$args, "projr_hf[.]py$")
+
+  # The choice is kept for the session.
+  ready <- FALSE
+  expect_identical(.hf_helper_command(), runner)
+
+  .hf_state$runner <- NULL
+  runner <- .hf_helper_command()
+  expect_identical(runner$command, "/cache/uv")
+  expect_identical(runner$args[1:3], c("run", "--quiet", "--script"))
+  expect_match(runner$args[[4]], "projr_hf[.]py$")
+})
+
+test_that("a token in the configuration is refused", {
+  skip_if(.is_test_select())
+  expect_error(
+    .yml_check_remote_hf(list(repo = "ns/data", token = "hf_abc"), "remotes.hf.x"),
+    "looks like a token"
+  )
+  expect_true(
+    .yml_check_remote_hf(list(repo = "ns/data", token = "lab"), "remotes.hf.x")
+  )
+})
+
+test_that("production builds publish to an hf archive with bookend commits", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  withr::local_envvar(PROJR_HF_COMMIT_FILES = "2")
+  project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
+  for (i in 1:4) writeLines(as.character(i), file.path("_raw_data", paste0(i, ".txt")))
+  expect_true(projr_yml_check())
+
+  projr_build_patch(msg = "First", project = project)
+  files <- fake$files()
+  expect_true(all(
+    c(
+      paste0("study/raw-data/v0.0.2/", c("a.txt", paste0(1:4, ".txt"))),
+      "study/VERSION",
+      "study/VERSION-history.csv",
+      "study/BUILD-history.csv",
+      "study/manifests/FORMAT"
+    ) %in%
+      files
+  ))
+  expect_false(any(grepl("[.]projr/", files)))
+  expect_true("Project: 0.0.2" %in% fake$read("study/VERSION"))
+
+  # Opening commit, three data commits of at most two files, closing commit.
+  commits <- fake$commits()
+  expect_length(commits, 5L)
+  ops <- lapply(commits, function(x) x$args$operations)
+  expect_identical(ops[[1L]][[1L]]$path_in_repo, "study/.projr/publish.json")
+  expect_identical(lengths(ops[2:4]), c(2L, 2L, 1L))
+  expect_true(all(vapply(
+    unlist(ops[2:4], recursive = FALSE),
+    function(op) startsWith(op$path_in_repo, "study/raw-data/v0.0.2/"),
+    logical(1L)
+  )))
+  closing <- ops[[5L]]
+  expect_true(any(vapply(
+    closing,
+    function(op) {
+      identical(op$op, "delete") &&
+        identical(op$path_in_repo, "study/.projr/publish.json")
+    },
+    logical(1L)
+  )))
+  expect_true(all(
+    c("study/VERSION", "study/BUILD-history.csv", "study/manifests/FORMAT") %in%
+      vapply(closing, `[[`, character(1L), "path_in_repo")
+  ))
+  # Each commit is on top of the previous one.
+  parents <- vapply(commits, function(x) x$args$parent, character(1L))
+  expect_identical(parents, paste0("c", 0:4))
+  # The closing commit is tagged.
+  expect_identical(fake$tags[["study/v0.0.2"]], "c5")
+
+  # Unchanged raw data reuses its copy; a change publishes a new one.
+  projr_build_patch(msg = "Second", project = project)
+  expect_false(any(startsWith(fake$files(), "study/raw-data/v0.0.3")))
+  expect_identical(fake$tags[["study/v0.0.3"]], fake$head)
+  writeLines("b", file.path("_raw_data", "a.txt"))
+  projr_build_patch(msg = "Third", project = project)
+  expect_true("study/raw-data/v0.0.4/a.txt" %in% fake$files())
+  manifest <- .with_hf_target(
+    list(repo = "ns/data", prefix = "study"),
+    .remote_get_manifest("hf", "study", "raw-data")
+  )
+  expect_setequal(manifest$version, c("v0.0.2", "v0.0.3", "v0.0.4"))
+  history <- utils::read.csv(text = fake$read("study/BUILD-history.csv"))
+  expect_identical(nrow(history), 3L)
+})
+
+test_that("a latest hf destination replaces its files in one closing commit", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
+  writeLines("x", file.path("_raw_data", "old.txt"))
+  projr_build_patch(msg = "First", project = project)
+  expect_true(all(c("raw-data/a.txt", "raw-data/old.txt") %in% fake$files()))
+  expect_identical(fake$tags[["v0.0.2"]], fake$head)
+  unlink(file.path("_raw_data", "old.txt"))
+  writeLines("new", file.path("_raw_data", "a.txt"))
+  fake$calls <- list()
+  projr_build_patch(msg = "Second", project = project)
+  expect_true("raw-data/a.txt" %in% fake$files())
+  expect_false("raw-data/old.txt" %in% fake$files())
+  # The deletion is in the closing commit, with the records.
+  closing <- fake$commits()[[length(fake$commits())]]$args$operations
+  deleted <- vapply(
+    Filter(function(op) identical(op$op, "delete"), closing),
+    `[[`,
+    character(1L),
+    "path_in_repo"
+  )
+  expect_true("raw-data/old.txt" %in% deleted)
+})
+
+test_that("an outside commit stops an hf publication and leaves the marker", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
+  writeLines("b", file.path("_raw_data", "b.txt"))
+  withr::local_envvar(PROJR_HF_COMMIT_FILES = "1")
+  data_commits <- 0L
+  fake$hook <- function(subcommand, args) {
+    is_data <- identical(subcommand, "commit") &&
+      grepl("upload", args$message %||% "")
+    if (is_data) {
+      data_commits <<- data_commits + 1L
+      if (data_commits == 2L) fake$commit_outside("other.txt")
+    }
+  }
+  expect_error(
+    projr_build_patch(msg = "First", project = project),
+    class = "projr_publication_conflict"
+  )
+  # Data had landed, so publish.json stays to mark the partial update.
+  expect_true("study/.projr/publish.json" %in% fake$files())
+  expect_null(fake$tags[["study/v0.0.2"]])
+  fake$hook <- NULL
+
+  # Readers and later publications refuse until it is deleted.
+  expect_error(
+    projr_get("hf", remote = "hub", label = "raw-data", out = withr::local_tempdir()),
+    class = "projr_build_locked"
+  )
+  expect_error(
+    projr_build_patch(msg = "Again", project = project),
+    "delete study/.projr/publish.json"
+  )
+})
+
+test_that("a failure before any data commit removes publish.json again", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data"))
+  fake$hook <- function(subcommand, args) {
+    if (identical(subcommand, "commit") && grepl("upload", args$message)) {
+      .hf_error("commit", "HfHubHTTPError", 500L, "Server error")
+    }
+  }
+  expect_error(projr_build_patch(msg = "First", project = project))
+  expect_false(".projr/publish.json" %in% fake$files())
+  expect_length(fake$tags, 0L)
+  fake$hook <- NULL
+  projr_build_patch(msg = "Second", project = project)
+  expect_true(any(grepl("^raw-data/v[0-9.]+/a[.]txt$", fake$files())))
+})
+
+test_that("a stale parent at the opening commit is a conflict", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  .test_hf_project(list(repo = "ns/data"))
+  target <- list(repo = "ns/data", prefix = "", structure = "archive")
+  fake$hook <- function(subcommand, args) {
+    if (identical(subcommand, "commit") && is.null(fake$raced)) {
+      fake$raced <- TRUE
+      fake$commit_outside("x.txt")
+    }
+  }
+  .with_hf_target(target, {
+    expect_error(
+      .hf_publish_open(".", "raw-data"),
+      class = "projr_publication_conflict"
+    )
+  })
+  expect_false(".projr/publish.json" %in% fake$files())
+})
+
+test_that("leftover publish.json and existing archive tags stop the build early", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
+  fake$commit_outside("study/.projr/publish.json", "{}")
+  expect_error(
+    projr_build_patch(msg = "First", project = project),
+    "delete study/.projr/publish.json"
+  )
+  # Stopped before the build: the version is unchanged.
+  expect_identical(projr_version_get(), "0.0.1")
+  expect_length(fake$commits(), 0L)
+  fake$commit(list(list(op = "delete", path_in_repo = "study/.projr/publish.json")))
+
+  # An archive version whose tag exists was already published there; this is
+  # found before anything is committed.
+  fake$tags[["study/v0.0.2"]] <- fake$head
+  head <- fake$head
+  expect_error(
+    projr_build_patch(msg = "First", project = project),
+    class = "projr_hf_tag_exists"
+  )
+  expect_identical(fake$head, head)
+})
+
+test_that("projr_get, projr_restore and projr_source read plain files from hf", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
+  fs::dir_create(file.path("_raw_data", "sub"))
+  writeLines("s", file.path("_raw_data", "sub", "s.txt"))
+  projr_build_patch(msg = "First", project = project)
+  writeLines("b", file.path("_raw_data", "a.txt"))
+  projr_build_patch(msg = "Second", project = project)
+
+  out <- withr::local_tempdir()
+  projr_get("hf", remote = "hub", label = "raw-data", out = out)
+  expect_identical(readLines(file.path(out, "raw-data", "a.txt")), "b")
+  .test_hf_expect_plain(out)
+  old <- withr::local_tempdir()
+  projr_get("hf", remote = "hub", label = "raw-data", version = "0.0.2", out = old)
+  expect_identical(readLines(file.path(old, "raw-data", "a.txt")), "a")
+
+  unlink("_raw_data", recursive = TRUE)
+  projr_restore("raw-data", destination = "hf:hub")
+  expect_identical(readLines(file.path("_raw_data", "a.txt")), "b")
+  expect_identical(readLines(file.path("_raw_data", "sub", "s.txt")), "s")
+  expect_setequal(
+    list.files("_raw_data", recursive = TRUE, all.files = TRUE),
+    c("a.txt", "sub/s.txt")
+  )
+  .test_hf_expect_plain("_raw_data")
+
+  unlink("_raw_data", recursive = TRUE)
+  projr_source("raw-data", remote = "hub", conflict = "remote")
+  expect_identical(readLines(file.path("_raw_data", "a.txt")), "b")
+  .test_hf_expect_plain("_raw_data")
+})
+
+# Live tests
+# ----------
+
+.test_hf_live <- function(env = parent.frame()) {
+  repo <- Sys.getenv("PROJR_TEST_HF_REPO")
+  testthat::skip_if(!nzchar(repo), "PROJR_TEST_HF_REPO is not set")
+  testthat::skip_if(!nzchar(Sys.getenv("HF_TOKEN")), "HF_TOKEN is not set")
+  .hf_state$checked <- NULL
+  ok <- tryCatch(.hf_helper_check(), error = function(e) FALSE)
+  testthat::skip_if(!isTRUE(ok), "huggingface_hub is not available")
+  prefix <- paste0("projr-test/", gsub("-", "", uuid::UUIDgenerate()))
+  target <- list(repo = repo, prefix = prefix)
+  withr::defer(
+    .with_hf_target(target, {
+      tags <- .hf_tags()
+      for (tag in tags[startsWith(tags, paste0(prefix, "/"))]) {
+        args <- .hf_args()
+        args$tag <- tag
+        try(.hf_helper_run("untag", args), silent = TRUE)
+      }
+      try(.hf_writing(.hf_delete_prefix(prefix)), silent = TRUE)
+    }),
+    envir = env
+  )
+  target
+}
+
+test_that("live: publish to and restore from a Hugging Face repository", {
+  skip_if(.is_test_select())
+  target <- .test_hf_live()
+  project <- .test_hf_project(target)
+  projr_build_patch(msg = "First", project = project)
+  writeLines("b", file.path("_raw_data", "a.txt"))
+  projr_build_patch(msg = "Second", project = project)
+  files <- .with_hf_target(target, .hf_list_rel(target$prefix))
+  expect_true(all(
+    c(
+      "raw-data/v0.0.2/a.txt",
+      "raw-data/v0.0.3/a.txt",
+      "VERSION",
+      "BUILD-history.csv",
+      "manifests/FORMAT"
+    ) %in%
+      files
+  ))
+  expect_false(any(startsWith(files, ".projr/")))
+  tags <- .with_hf_target(target, .hf_tags())
+  expect_true(all(paste0(target$prefix, c("/v0.0.2", "/v0.0.3")) %in% tags))
+
+  unlink("_raw_data", recursive = TRUE)
+  projr_restore("raw-data", destination = "hf:hub")
+  expect_identical(readLines(file.path("_raw_data", "a.txt")), "b")
+  .test_hf_expect_plain("_raw_data")
+  expect_identical(
+    list.files("_raw_data", recursive = TRUE, all.files = TRUE),
+    "a.txt"
+  )
+  old <- withr::local_tempdir()
+  projr_get("hf", remote = "hub", label = "raw-data", version = "0.0.2", out = old)
+  expect_identical(readLines(file.path(old, "raw-data", "a.txt")), "a")
+  .test_hf_expect_plain(old)
+})
+
+test_that("live: a stale parent commit is refused with HTTP 412", {
+  skip_if(.is_test_select())
+  target <- .test_hf_live()
+  path <- withr::local_tempfile()
+  writeLines("x", path)
+  .with_hf_target(target, {
+    stale <- .hf_snapshot()$oid
+    .hf_writing(.hf_put(path, .hf_key(target$prefix, "one.txt")))
+    args <- c(
+      .hf_args(),
+      list(
+        parent = stale,
+        message = "projr test",
+        operations = list(.hf_op_add(.hf_key(target$prefix, "two.txt"), path))
+      )
+    )
+    expect_error(.hf_helper_run("commit", args), class = "projr_hf_conflict")
+  })
+})

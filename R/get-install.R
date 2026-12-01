@@ -206,6 +206,11 @@
           source$target,
           .get_s3_label(source, label, version, snap, dest, hashing)
         )
+      } else if (source$type == "hf") {
+        found <- .with_hf_target(
+          source$target,
+          .get_hf_label(source, label, version, snap, dest, hashing)
+        )
       } else if (source$type == "github") {
         found <- .get_github_label(
           source,
@@ -435,6 +440,41 @@
     for (file in files) {
       .s3_get(.s3_key(key, file), file.path(dest, file))
     }
+    if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
+      return(TRUE)
+    }
+    unlink(
+      file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),
+      recursive = TRUE
+    )
+  }
+  FALSE
+}
+
+# As `.get_s3_label()`, for a Hugging Face repository.
+.get_hf_label <- function(source, label, version, snap, dest, hashing) {
+  if (!length(snap$files)) {
+    return(TRUE)
+  }
+  .hf_check_not_publishing(source$root)
+  for (v in unique(c(version, snap$versions))) {
+    key <- .hf_key(.remote_get_path_rel_hierarchy(
+      source$root,
+      source$append,
+      label,
+      source$structure,
+      v,
+      pre = FALSE,
+      empty = FALSE
+    ))
+    if (!source$append && source$structure == "latest") {
+      attr(key, "label_at_root") <- TRUE
+    }
+    files <- .remote_file_ls_hf(if (nzchar(key)) key else ".")
+    if (!setequal(files, names(snap$files))) {
+      next
+    }
+    .hf_get_many(.hf_key_vec(file.path(key, files)), file.path(dest, files))
     if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
       return(TRUE)
     }

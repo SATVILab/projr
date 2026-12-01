@@ -372,7 +372,7 @@
     remote_pre <- .pub_remote_pre(type, target, content_vec[[1L]])
     # Hold one claim for the whole publication, and check the history before
     # anything is sent.
-    release <- .pub_claim(type, remote_pre, shared = TRUE)
+    release <- .pub_claim(type, remote_pre, shared = TRUE, labels = content_vec)
     prepared <- NULL
     sent <- character()
     tryCatch(
@@ -395,6 +395,7 @@
         }
         # Every selected label reached the destination: record the publication.
         .pub_write(type, target, records, prepared)
+        .pub_finish(type, remote_pre)
       },
       error = function(e) {
         if (inherits(e, "projr_publication_history") || !length(sent)) {

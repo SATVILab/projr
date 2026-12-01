@@ -149,7 +149,7 @@
   if (!length(path) || !nzchar(path)) {
     return("")
   }
-  if (type == "s3") {
+  if (type %in% c("s3", "hf")) {
     root <- .s3_key(root)
     path <- .s3_key(path)
     return(if (nzchar(root)) sub(paste0("^", root, "/"), "", path) else path)
@@ -310,6 +310,11 @@
 # `seen` records what was read, so `.pub_upload()` can refuse to replace a file
 # another writer changed in the meantime.
 .pub_read <- function(type, remote_pre, workspace) {
+  if (type == "hf") {
+    # Stop before the build if another publication is under way there.
+    .hf_helper_check()
+    .hf_check_not_publishing(remote_pre)
+  }
   files <- .pub_files()
   seen <- .pub_seen(type, remote_pre)
   present <- intersect(files, names(seen))
@@ -327,6 +332,11 @@
     for (fn in present) {
       .s3_get(.s3_key(remote_pre, fn), file.path(workspace, fn))
     }
+  } else if (type == "hf") {
+    .hf_get_many(
+      .hf_key_vec(file.path(remote_pre, present)),
+      file.path(workspace, present)
+    )
   } else {
     for (fn in present) {
       fs::file_copy(file.path(remote_pre, fn), file.path(workspace, fn))
@@ -390,6 +400,9 @@
     root <- .s3_key(remote_pre)
     return(paste0("s3://", .s3_bucket(), if (nzchar(root)) paste0("/", root)))
   }
+  if (type == "hf") {
+    return(.hf_where(remote_pre))
+  }
   as.character(remote_pre)
 }
 
@@ -424,6 +437,11 @@
     etags <- lapply(files, function(fn) .s3_etag(.s3_key(remote_pre, fn)))
     names(etags) <- files
     return(Filter(Negate(is.null), etags))
+  }
+  if (type == "hf") {
+    blobs <- lapply(files, function(fn) .hf_blob(.hf_key(remote_pre, fn)))
+    names(blobs) <- files
+    return(Filter(Negate(is.null), blobs))
   }
   paths <- file.path(remote_pre, files)
   present <- files[file.exists(paths)]
@@ -570,7 +588,9 @@
 # or `<destination>/.projr/build.lock` locally. Returns the release function.
 # With `shared = TRUE` (a whole publication), this session's later metadata
 # writes to the same release use the claim instead of taking their own.
-.pub_claim <- function(type, remote_pre, shared = FALSE) {
+# For a Hugging Face repository, the claim is the publication's opening commit
+# (`.hf_publish_open()`), and `.pub_finish()` makes its closing commit.
+.pub_claim <- function(type, remote_pre, shared = FALSE, labels = NULL) {
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
     stage <- .dir_create_tmp_random()
@@ -611,9 +631,25 @@
   if (type == "s3") {
     return(.s3_claim(remote_pre))
   }
+  if (type == "hf") {
+    return(.hf_publish_open(remote_pre, labels))
+  }
   root <- as.character(remote_pre)
   fs::dir_create(root)
   .build_lock_acquire(root, what = paste0("local destination ", root))
+}
+
+# Complete a publication whose files and records are all written. Only a
+# Hugging Face repository has anything left to do: its closing commit and tag.
+.pub_finish <- function(type, remote_pre) {
+  if (type == "hf") {
+    .hf_publish_close()
+    # Another title publishing here later in this build compares the records
+    # with the repository as this publication left it.
+    .hf_state$session <- NULL
+    .pub_refresh_prepared(type, remote_pre)
+  }
+  invisible(TRUE)
 }
 
 # Publications this session currently holds a GitHub claim for.
@@ -807,6 +843,9 @@
   } else if (type == "s3") {
     # A single PUT replaces an object atomically.
     .s3_put(file.path(dir_new, fn), .s3_key(remote_pre, fn))
+  } else if (type == "hf") {
+    # Staged for the publication's closing commit.
+    .hf_put(file.path(dir_new, fn), .hf_key(remote_pre, fn))
   } else {
     .pub_write_atomic(file.path(dir_new, fn), file.path(remote_pre, fn))
   }
@@ -850,6 +889,17 @@
     keys <- .s3_key_vec(paste0(remote_pre, "/", files))
     return(stats::setNames(
       paste0("s3://", .s3_bucket(), "/", keys),
+      names(files)
+    ))
+  }
+  if (type == "hf") {
+    return(stats::setNames(
+      vapply(
+        paste0(remote_pre, "/", files),
+        .hf_where,
+        character(1L),
+        USE.NAMES = FALSE
+      ),
       names(files)
     ))
   }

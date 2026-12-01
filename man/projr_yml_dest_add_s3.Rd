@@ -29,8 +29,8 @@ projr_yml_dest_add_s3(
 
 \item{bucket}{character. S3 bucket, which must already exist.}
 
-\item{prefix}{character or NULL. Key prefix in the bucket; the bucket root
-by default.}
+\item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
+in the Hugging Face repository; the root by default.}
 
 \item{endpoint}{character or NULL. Service URL of an S3-compatible
 provider, such as \verb{https://<namespace>.s3.hf.co} for Hugging Face. Omit

@@ -255,7 +255,8 @@
     type,
     "local" = .change_get_file_dir_local(remote),
     "github" = .change_get_file_dir_github(remote),
-    "s3" = .change_get_file_dir_s3(remote)
+    "s3" = .change_get_file_dir_s3(remote),
+    "hf" = .change_get_file_dir_hf(remote)
   )
 }
 
@@ -264,6 +265,12 @@
 .change_get_file_dir_s3 <- function(remote) {
   path_dir <- .dir_create_tmp_random()
   .remote_file_get_all("s3", remote, path_dir)
+  path_dir
+}
+
+.change_get_file_dir_hf <- function(remote) {
+  path_dir <- .dir_create_tmp_random()
+  .remote_file_get_all("hf", remote, path_dir)
   path_dir
 }
 

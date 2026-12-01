@@ -28,12 +28,13 @@ projr_get_github(
 )
 }
 \arguments{
-\item{type}{A source type, \code{"local"}, \code{"github"} or \code{"s3"}. For \code{"s3"},
-pass \code{remote} (a title under \code{remotes.s3} in the current project) and
-optionally \code{label}, \code{version}, \code{out} and \code{overwrite}.}
+\item{type}{A source type, \code{"local"}, \code{"github"}, \code{"s3"} or \code{"hf"}. For
+\code{"s3"} and \code{"hf"}, pass \code{remote} (a title under \code{remotes.s3} or
+\code{remotes.hf} in the current project) and optionally \code{label}, \code{version},
+\code{out} and \code{overwrite}.}
 
 \item{...}{Arguments for \code{projr_get_local()} or \code{projr_get_github()}, or for
-an S3 remote as described for \code{type}.}
+an S3 or Hugging Face remote as described for \code{type}.}
 
 \item{path}{Path to the local analysis that produced the files.}
 

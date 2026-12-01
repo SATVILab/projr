@@ -43,7 +43,7 @@
     archive_type,
     always_archive
   )
-  if (type %in% c("local", "s3")) {
+  if (type %in% c("local", "s3", "hf")) {
     if (yml_title[["path-append-label"]] && tolower(label) == "manifests") {
       stop(
         "The ",
@@ -67,6 +67,21 @@
       empty = FALSE
     )
     .remote_s3_check_payload(path_dir_local, root)
+  }
+  if (
+    type == "hf" &&
+      !yml_title[["path-append-label"]] &&
+      yml_title[["structure"]] == "latest"
+  ) {
+    root <- .remote_final_get_hf(
+      yml_title$id,
+      FALSE,
+      label,
+      "latest",
+      pre = TRUE,
+      empty = FALSE
+    )
+    .remote_hf_check_payload(path_dir_local, root)
   }
   if (type == "local") {
     if (
