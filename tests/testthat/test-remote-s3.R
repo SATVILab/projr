@@ -263,3 +263,44 @@ test_that("large S3 uploads go in parts and downloads stream to disk", {
     )
   })
 })
+
+test_that("a remote's aws-profile wins over credentials in the environment", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("paws.storage")
+  dir <- withr::local_tempdir()
+  writeLines(
+    c(
+      "[other]",
+      "aws_access_key_id = OTHERKEY",
+      "aws_secret_access_key = othersecret",
+      "",
+      "[hf]",
+      "aws_access_key_id = PROFILEKEY",
+      "aws_secret_access_key = profilesecret"
+    ),
+    file.path(dir, "credentials")
+  )
+  withr::local_envvar(
+    AWS_SHARED_CREDENTIALS_FILE = file.path(dir, "credentials"),
+    AWS_ACCESS_KEY_ID = "ENVKEY",
+    AWS_SECRET_ACCESS_KEY = "envsecret"
+  )
+  key_used <- function(target) {
+    url <- .s3_client(target)$generate_presigned_url(
+      "get_object",
+      list(Bucket = "b", Key = "k")
+    )
+    sub(".*X-Amz-Credential=([A-Z]+).*", "\\1", url)
+  }
+  base <- list(
+    bucket = "b",
+    endpoint = "http://localhost:9",
+    region = "us-east-1"
+  )
+  expect_identical(key_used(base), "ENVKEY")
+  expect_identical(key_used(c(base, list("aws-profile" = "hf"))), "PROFILEKEY")
+  expect_error(
+    .s3_profile_credentials("missing"),
+    "needs aws_access_key_id"
+  )
+})

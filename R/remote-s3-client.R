@@ -61,13 +61,18 @@
   if (!is.null(target[["endpoint"]])) {
     config$endpoint <- target[["endpoint"]]
   }
-  if (!is.null(target[["profile"]])) {
-    config$credentials <- list(profile = target[["profile"]])
+  if (!is.null(target[["aws-profile"]])) {
+    # paws lets AWS_ACCESS_KEY_ID override a named profile; read the profile's
+    # keys so that a remote naming one always uses it, and several remotes
+    # can use different services' credentials in one project.
+    config$credentials <- list(
+      creds = .s3_profile_credentials(target[["aws-profile"]])
+    )
   }
   key <- paste(
     target[["endpoint"]] %||% "",
     config$region,
-    target[["profile"]] %||% "",
+    target[["aws-profile"]] %||% "",
     sep = "\r"
   )
   .s3_state$clients <- .s3_state$clients %||% list()
@@ -279,4 +284,59 @@
   )
   done <- TRUE
   invisible(TRUE)
+}
+
+# Keys for `profile` from the shared credentials file
+# (`AWS_SHARED_CREDENTIALS_FILE`, else `~/.aws/credentials`).
+.s3_profile_credentials <- function(profile) {
+  path <- Sys.getenv(
+    "AWS_SHARED_CREDENTIALS_FILE",
+    file.path(path.expand("~"), ".aws", "credentials")
+  )
+  if (!file.exists(path)) {
+    stop(
+      "AWS credentials profile '",
+      profile,
+      "' was requested, but ",
+      path,
+      " does not exist.",
+      call. = FALSE
+    )
+  }
+  lines <- trimws(readLines(path, warn = FALSE))
+  lines <- lines[
+    nzchar(lines) & !startsWith(lines, "#") & !startsWith(lines, ";")
+  ]
+  section <- NA_character_
+  values <- list()
+  for (line in lines) {
+    if (grepl("^\\[.*\\]$", line)) {
+      section <- trimws(substr(line, 2L, nchar(line) - 1L))
+      next
+    }
+    if (identical(section, profile) && grepl("=", line, fixed = TRUE)) {
+      key <- trimws(sub("=.*$", "", line))
+      values[[key]] <- trimws(sub("^[^=]*=", "", line))
+    }
+  }
+  if (
+    is.null(values$aws_access_key_id) || is.null(values$aws_secret_access_key)
+  ) {
+    stop(
+      "AWS credentials profile '",
+      profile,
+      "' in ",
+      path,
+      " needs aws_access_key_id and aws_secret_access_key.",
+      call. = FALSE
+    )
+  }
+  creds <- list(
+    access_key_id = values$aws_access_key_id,
+    secret_access_key = values$aws_secret_access_key
+  )
+  if (!is.null(values$aws_session_token)) {
+    creds$session_token <- values$aws_session_token
+  }
+  creds
 }

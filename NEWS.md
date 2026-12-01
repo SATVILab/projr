@@ -1,9 +1,17 @@
 # projr (development version)
 
+* Register a remote without selecting it with `projr_yml_remote_add_local()`,
+  `projr_yml_remote_add_github()` or `projr_yml_remote_add_s3()`; in an
+  interactive session they ask whether to also publish to it. Select a
+  registered remote with `projr_yml_dest_add()` (publishing, `build.dest`) or
+  `projr_yml_source_add()` (raw inputs, `build.source`).
+  `projr_yml_dest_add_local()` and `projr_yml_dest_add_github()` still
+  register and select in one call, joined by `projr_yml_dest_add_s3()`.
+
 * New `s3` remote type for S3-compatible object storage: AWS S3, Hugging Face
   Storage Buckets, Cloudflare R2, Backblaze B2, MinIO and others (#1089).
   Register one under `remotes.s3.<title>` with a `bucket` (and optionally a
-  `prefix`, `endpoint`, `region` and credentials `profile`) and select it
+  `prefix`, `endpoint`, `region` and AWS credentials `aws-profile`) and select it
   under `build.dest`. It uses the local destination's layout, archive and
   latest structures, manifests, VERSION and publication records, with files
   stored as individual objects. Credentials come from the standard AWS

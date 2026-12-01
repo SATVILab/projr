@@ -47,8 +47,11 @@ get previously published reports with
 where that name is registered. See the
 [configuration reference](configuration.html#saving-artifacts) for local
 archives, separate GitHub repositories, and the all-label selection.
-The helpers below write both the `remotes` entry and the `build.dest`
-selection.
+The `projr_yml_dest_add_*()` helpers below write both the `remotes` entry and
+the `build.dest` selection. To register a remote without publishing to it, use
+`projr_yml_remote_add_local()`, `projr_yml_remote_add_github()` or
+`projr_yml_remote_add_s3()`; select it later with `projr_yml_dest_add()`, or as
+a source of raw inputs with `projr_yml_source_add()`.
 
 ## GitHub Destinations
 
@@ -160,15 +163,41 @@ build:
 | `prefix` | Key prefix for this destination; accepts `@branch`, `@version` and `@uuid`. |
 | `endpoint` | Service URL for an S3-compatible provider. Omit for AWS. |
 | `region` | Defaults to `us-east-1`. |
-| `profile` | A named profile in your AWS credentials file. |
+| `aws-profile` | A named profile in your AWS credentials file (not a projr profile). |
 | `path-style` | Path-style requests; on by default when `endpoint` is set. |
+
+Register it from R with `projr_yml_remote_add_s3()`, then select it with
+`projr_yml_dest_add()`, or do both at once with `projr_yml_dest_add_s3()`:
+
+```{r eval=FALSE}
+projr_yml_remote_add_s3(
+  "archive",
+  bucket = "my-analysis",
+  endpoint = "https://<namespace>.s3.hf.co",
+  aws_profile = "hf"
+)
+projr_yml_dest_add("archive", content = c("raw-data", "output"))
+```
 
 Credentials never go in `_projr.yml`. projr uses the standard AWS mechanisms:
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (for example in
-`_environment.local`), or a profile in `~/.aws/credentials` named by `profile`.
+`_environment.local`), or a profile in `~/.aws/credentials` named by `aws-profile`.
+
+A remote's `aws-profile` always takes precedence over the `AWS_*` environment
+variables, so one project can use different credentials for different
+services, for example a Hugging Face profile for one remote and the
+environment's AWS keys for another:
+
+```ini
+# ~/.aws/credentials
+[hf]
+aws_access_key_id = HFAK...
+aws_secret_access_key = ...
+```
 
 For a Hugging Face Storage Bucket, use your namespace's endpoint and S3 keys
-generated from a Hugging Face token:
+generated from a Hugging Face token (on the token's menu in your Access
+Tokens settings, choose **Generate S3 credentials**):
 
 ```yaml
 remotes:

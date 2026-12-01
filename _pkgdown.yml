@@ -113,8 +113,14 @@ reference:
   - projr_yml_dir_license_get
   - projr_yml_dir_license_rm
   - projr_yml_dir_license_update
+  - projr_yml_remote_add_local
+  - projr_yml_remote_add_github
+  - projr_yml_remote_add_s3
+  - projr_yml_dest_add
+  - projr_yml_source_add
   - projr_yml_dest_add_github
   - projr_yml_dest_add_local
+  - projr_yml_dest_add_s3
   - projr_yml_par_add
   - projr_yml_script_add
   - projr_yml_script_add_pre

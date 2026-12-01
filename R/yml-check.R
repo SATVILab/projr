@@ -422,7 +422,7 @@ projr_yml_check <- function(profile = NULL) {
             "prefix",
             "endpoint",
             "region",
-            "profile",
+            "aws-profile",
             "path-style"
           )
         )
@@ -871,7 +871,7 @@ projr_yml_check <- function(profile = NULL) {
 # `path-style`. Credentials never belong in the configuration.
 .yml_check_remote_s3 <- function(settings, key) {
   .assert_string(settings[["bucket"]], TRUE, nm = paste0(key, ".bucket"))
-  for (field in c("prefix", "endpoint", "region", "profile")) {
+  for (field in c("prefix", "endpoint", "region", "aws-profile")) {
     .assert_string(settings[[field]], nm = paste0(key, ".", field))
   }
   .assert_flag(settings[["path-style"]], nm = paste0(key, ".path-style"))
