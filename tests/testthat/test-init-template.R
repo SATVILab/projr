@@ -1,4 +1,4 @@
-# Licence, README and DESCRIPTION writers that replaced usethis
+# Licence and DESCRIPTION writers that replaced usethis (README: test-init-readme.R)
 # ============================================================
 
 # A temporary project directory; `package` adds a DESCRIPTION, `origin` a Git
@@ -56,12 +56,6 @@
   for (f in names(files_usethis)) {
     expect_identical(files_projr[[f]], files_usethis[[f]], label = f)
   }
-  if (!is.null(origin) && "README.Rmd" %in% names(files_projr)) {
-    expect_identical(
-      file.info(file.path(dir_projr, ".git/hooks/pre-commit"))$mode,
-      file.info(file.path(dir_usethis, ".git/hooks/pre-commit"))$mode
-    )
-  }
   invisible(files_projr)
 }
 
@@ -89,30 +83,6 @@ test_that("licence files match usethis", {
       .init_license_write("proprietary", "Jo Doe"),
       package = package
     )
-  }
-})
-
-test_that("README files match usethis", {
-  skip_if(.is_test_cran())
-  skip_if_not_installed("usethis")
-  skip_if_not_installed("gert")
-  skip_if_not_installed("rmarkdown")
-  origins <- list(NULL, "https://github.com/someone/tmplpkg.git")
-  for (package in c(FALSE, TRUE)) {
-    for (origin in origins) {
-      .test_template_compare(
-        usethis::use_readme_md(open = FALSE),
-        .init_readme_write(rmd = FALSE),
-        package = package,
-        origin = origin
-      )
-      .test_template_compare(
-        usethis::use_readme_rmd(open = FALSE),
-        .init_readme_write(rmd = TRUE),
-        package = package,
-        origin = origin
-      )
-    }
   }
 })
 
@@ -157,9 +127,7 @@ test_that("licence and README writers work without usethis", {
 
       expect_true(.init_readme_write(rmd = FALSE))
       readme <- readLines("README.md")
-      expect_true("# tmplpkg" %in% readme)
-      expect_true(any(grepl("FILL THIS IN", readme, fixed = TRUE)))
-      expect_true("library(tmplpkg)" %in% readme)
+      expect_identical(readme[[1]], "# tmplpkg")
       # unchanged on a second call
       expect_false(.init_readme_write(rmd = FALSE))
 
@@ -179,6 +147,7 @@ test_that("licence and README writers work without usethis", {
       expect_identical(readme[[1]], "---")
       expect_true(paste0("# ", basename(path)) %in% readme)
       expect_false(file.exists(".Rbuildignore"))
+      expect_false(file.exists(".git/hooks/pre-commit"))
     },
     force = TRUE,
     quiet = TRUE

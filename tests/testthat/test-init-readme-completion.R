@@ -1,4 +1,4 @@
-test_that("README placeholders are replaced after .init_prompt_readme", {
+test_that(".init_prompt_readme writes the README from the metadata", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
@@ -31,17 +31,11 @@ test_that("README placeholders are replaced after .init_prompt_readme", {
       # Read README content
       readme <- readLines("README.md", warn = FALSE)
 
-      # Check that placeholders are replaced
-      has_placeholders <- any(grepl("\\{\\{", readme))
-      expect_false(has_placeholders)
-
-      # Check that package name appears in README
-      has_package_name <- any(grepl("mytestpackage", readme))
-      expect_true(has_package_name)
-
-      # Check that the purpose line is correct
-      has_purpose <- any(grepl("The purpose of mytestpackage is to", readme))
-      expect_true(has_purpose)
+      # The setupmjr-style README, with the metadata as defaults
+      expect_identical(readme[[1]], "# My Test Project")
+      expect_true("This repository [describe what this repository contains and why]" %in% readme)
+      expect_true("- Test User: test@example.com" %in% readme)
+      expect_false(any(grepl("\\{\\{", readme)))
 
       # Check that answer_readme is numeric, not a list
       expect_true(is.numeric(nm_list_readme$answer_readme))

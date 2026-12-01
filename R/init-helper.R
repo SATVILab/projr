@@ -492,32 +492,13 @@
 # readme
 .init_prompt_readme <- function(nm_list_metadata) {
   answer_readme <- .init_prompt_readme_create()
-  desc_exists_pre <- .desc_tmp_create()
-  .init_readme_create(answer_readme)
-  .desc_tmp_remove(desc_exists_pre)
-  readme <- .init_prompt_readme_description(
-    answer_readme,
-    nm_list_metadata
-  )
+  .init_readme_create(answer_readme, nm_list_metadata)
+  readme <- if (answer_readme != 3) .readme_read()
+  .readme_render()
   list(
     answer_readme = answer_readme,
     readme = readme
   )
-}
-
-.desc_tmp_create <- function() {
-  path_desc <- .path_get("DESCRIPTION")
-  desc_exists_pre <- file.exists(path_desc)
-  if (!desc_exists_pre) {
-    desc::description$new("!new")$write(file = path_desc)
-  }
-  desc_exists_pre
-}
-
-.desc_tmp_remove <- function(desc_exists_pre) {
-  if (!desc_exists_pre) {
-    .file_rm(.path_get("DESCRIPTION"))
-  }
 }
 
 .init_prompt_readme_create <- function() {
@@ -537,31 +518,6 @@
   any(grepl("README\\.md|README\\.Rmd", list.files()))
 }
 
-.init_prompt_readme_description <- function(answer_readme, nm_list) {
-  # no changes if README already exists
-  if (answer_readme == 3) {
-    return(.readme_render())
-  }
-
-  # get fn_readme and path_readme
-  readme <- .readme_read() |>
-    .readme_filter_example() |>
-    .readme_add_description(answer_readme, nm_list[["pkg"]])
-  readme |> .readme_write()
-  .readme_render()
-  readme
-}
-
-.readme_filter_example <- function(readme) {
-  # get where to add to
-  readme_ind_example <- which(grepl("^## Example", readme))
-  if (.is_len_0(readme_ind_example)) {
-    return(readme)
-  }
-  # exclude the example section
-  readme[seq_len(readme_ind_example - 1)]
-}
-
 .readme_read <- function() {
   .readme_get_path() |>
     readLines(warn = FALSE)
@@ -573,30 +529,6 @@
     "md" = .path_get("README.md"),
     "Rmd" = .path_get("README.Rmd")
   )
-}
-
-.readme_add_description <- function(readme, answer_readme, pkg) {
-  # Replace {{ Package }} placeholders with actual package name
-  readme <- gsub("\\{\\{ Package \\}\\}", pkg, readme)
-
-  readme_rep <- .init_prompt_readme_description_get(pkg, answer_readme)
-  answer_readme_correct <-
-    .init_prompt_readme_description_check(readme_rep)
-
-  while (answer_readme_correct == 2) {
-    readme_rep <- .init_prompt_readme_description_get(
-      pkg,
-      answer_readme
-    )
-    answer_readme_correct <-
-      .init_prompt_readme_description_check(readme_rep)
-  }
-
-  if (answer_readme_correct != 3) {
-    readme[length(readme)] <- readme_rep
-    readme <- c(readme, "")
-  }
-  readme
 }
 
 .readme_get_type <- function() {
@@ -611,34 +543,6 @@
   readme |> writeLines(.readme_get_path())
 }
 
-.init_prompt_readme_description_get <- function(pkg, answer_readme) {
-  cat(
-    "Please finish the following sentence:\n",
-    paste0("The purpose of ", pkg, " is to...")
-  )
-  if (.is_test()) {
-    return(paste0(
-      "The purpose of ",
-      pkg,
-      " is to facilitate reproducible and archived projects"
-    )) # nolint
-  }
-  readme_add <- readline(prompt = ">> ")
-  paste0("The purpose of ", pkg, " is to ", readme_add)
-}
-
-.init_prompt_readme_description_check <- function(readme_rep) {
-  if (.is_test()) {
-    return(1)
-  }
-  utils::menu(
-    c("Yes", "No", "Complete later"),
-    title = paste0(
-      "Is the following completed sentence/paragraph correct:\n",
-      readme_rep
-    )
-  )
-}
 .readme_render <- function() {
   if (!file.exists(.path_get("README.Rmd"))) {
     return(invisible(FALSE))
@@ -823,7 +727,7 @@ projr_init_renviron <- function() {
   }
   # create afresh
   answer_readme <- .init_prompt_readme_create()
-  .init_readme_create(answer_readme)
+  .init_readme_create(answer_readme, nm_list)
   fn_readme <- paste0("README.", if (answer_readme == 1) "Rmd" else "md")
   path_readme <- .path_get(fn_readme)
   list(readme = readLines(path_readme, warn = FALSE), path_readme = path_readme)
@@ -854,11 +758,12 @@ projr_init_renviron <- function() {
   list(readme = NULL, path_readme = NULL)
 }
 
-.init_readme_create <- function(answer_readme) {
-  if (answer_readme == 1) {
-    .init_readme_write(rmd = TRUE)
-  } else if (answer_readme == 2) {
-    .init_readme_write(rmd = FALSE)
+.init_readme_create <- function(answer_readme, nm_list = list()) {
+  if (answer_readme %in% c(1, 2)) {
+    .init_readme_write(
+      rmd = answer_readme == 1,
+      answers = .init_readme_answers(nm_list)
+    )
   }
 }
 
