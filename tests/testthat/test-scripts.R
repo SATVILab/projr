@@ -553,9 +553,9 @@ test_that("script discovery and globs use the same order in every locale", {
     writeLines("x <- 1", fn)
   }
   # Byte order puts capitals first, whatever the collation locale says.
-  expect_identical(.scripts_get_inc_all(), c("B.R", "a.R", "b.R"))
+  expect_identical(basename(.scripts_get_inc_all()), c("B.R", "a.R", "b.R"))
   expect_identical(
-    .scripts_expand_patterns("*.R"),
+    basename(.scripts_expand_patterns("*.R")),
     c("B.R", "a.R", "b.R")
   )
 })
