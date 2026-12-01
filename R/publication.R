@@ -612,7 +612,34 @@
       stop(e)
     }
   )
-  list(remote_pre = remote_pre, workspace = workspace, history = history)
+  list(
+    type = type,
+    remote_pre = remote_pre,
+    workspace = workspace,
+    history = history
+  )
+}
+
+# After this build writes a destination's history, refresh the pre-build read
+# of any other remote in the build that publishes to the same place: its
+# change is ours, not another writer's.
+.pub_refresh_prepared <- function(type, remote_pre) {
+  for (key in names(.pub_state$prepared)) {
+    prepared <- .pub_state$prepared[[key]]
+    if (
+      !identical(prepared$type, type) ||
+        !identical(
+          .pub_where(type, prepared$remote_pre),
+          .pub_where(type, remote_pre)
+        )
+    ) {
+      next
+    }
+    unlink(list.files(prepared$workspace, full.names = TRUE), recursive = TRUE)
+    prepared$history <- .pub_read(type, prepared$remote_pre, prepared$workspace)
+    .pub_state$prepared[[key]] <- prepared
+  }
+  invisible(NULL)
 }
 
 # Read and check every publishing destination's history before the build
@@ -726,6 +753,7 @@
     legacy
   )
   .remote_write_version_file(type, remote_pre, version_file)
+  .pub_refresh_prepared(type, remote_pre)
   invisible(TRUE)
 }
 
