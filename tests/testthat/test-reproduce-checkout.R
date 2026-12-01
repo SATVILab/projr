@@ -125,7 +125,7 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
         {
           copy <- local({
             previous <- .reproduce_git_environment()
-            on.exit(xfun::set_envvar(previous))
+            on.exit(.set_envvar(previous))
             expect_identical(Sys.getenv("GIT_ALLOW_PROTOCOL"), "file")
             expect_identical(Sys.getenv("GIT_CONFIG_GLOBAL"), config)
             reproduce(version = "0.0.1")

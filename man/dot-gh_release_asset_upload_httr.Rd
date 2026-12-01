@@ -2,7 +2,7 @@
 % Please edit documentation in R/remote-github-httr.R
 \name{.gh_release_asset_upload_httr}
 \alias{.gh_release_asset_upload_httr}
-\title{Upload an asset to a GitHub release using httr}
+\title{Upload an asset to a GitHub release}
 \usage{
 .gh_release_asset_upload_httr(
   repo,

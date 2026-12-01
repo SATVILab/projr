@@ -2,7 +2,7 @@
 % Please edit documentation in R/remote-github-httr.R
 \name{.remote_check_exists_github_httr}
 \alias{.remote_check_exists_github_httr}
-\title{Check if a GitHub release exists using httr}
+\title{Check if a GitHub release exists}
 \usage{
 .remote_check_exists_github_httr(repo, tag, api_url = NULL, token = NULL)
 }

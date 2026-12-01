@@ -2,7 +2,7 @@
 % Please edit documentation in R/remote-github-httr.R
 \name{.gh_release_create_httr}
 \alias{.gh_release_create_httr}
-\title{Create a GitHub release using httr}
+\title{Create a GitHub release}
 \usage{
 .gh_release_create_httr(
   repo,

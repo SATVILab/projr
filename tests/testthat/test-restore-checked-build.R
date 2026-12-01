@@ -1,7 +1,6 @@
 test_that("a clone restores the checked-out build from its implicit GitHub archive", {
   skip_if(.is_test_select())
   skip_if_not_installed("gert")
-  skip_if_not_installed("httr")
   .test_local_github_releases("archive")
   project <- .test_setup_project(rm_engine = TRUE)
   clone <- file.path(withr::local_tempdir(), "clone")
@@ -67,7 +66,6 @@ test_that("a development build inside the README preserves the production archiv
   skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("rmarkdown")
-  skip_if_not_installed("httr")
   skip_if_not(rmarkdown::pandoc_available())
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
@@ -288,7 +286,6 @@ test_that("a later upload restores an older checkout only when its recorded snap
 test_that("a first build archives literal starter paths and restores them into a clone", {
   skip_if(.is_test_select())
   skip_if_not_installed("gert")
-  skip_if_not_installed("httr")
   .test_local_github_releases("archive")
   project <- withr::local_tempdir()
   clone <- file.path(withr::local_tempdir(), "clone")
@@ -357,7 +354,6 @@ test_that("a first build archives literal starter paths and restores them into a
 
 test_that("existing restore functions can read registered destinations after publishing stops", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {

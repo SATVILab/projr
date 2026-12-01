@@ -12,7 +12,7 @@
     c("rev-parse", "--local-env-vars"),
     stdout = TRUE
   )
-  xfun::set_envvar(stats::setNames(
+  .set_envvar(stats::setNames(
     rep(NA_character_, length(local_vars)),
     local_vars
   ))

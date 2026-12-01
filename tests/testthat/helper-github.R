@@ -20,19 +20,57 @@
   )
 }
 
+# A response as `.gh_request()` returns it.
 .test_github_response <- function(status, body = list()) {
-  structure(
-    list(
-      status_code = as.integer(status),
-      headers = list("Content-Type" = "application/json"),
-      content = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))
-    ),
-    class = "response"
+  list(
+    status = as.integer(status),
+    headers = list("content-type" = "application/json"),
+    body_raw = charToRaw(jsonlite::toJSON(body, auto_unbox = TRUE))
   )
 }
 
-# Each fixture has its own releases and monotonically assigned asset IDs. Intercept
-# httr before transport so unknown routes fail without opening a connection.
+# Answer `.gh_request()` with `handle(req)`, where `req` lists the call's
+# arguments (method, url, headers, body_json, body_file, dest_file). Returns
+# a function that passes a request on to the `.gh_request()` in place before.
+.test_github_request <- function(handle, env = parent.frame()) {
+  previous <- get(".gh_request", envir = asNamespace("projr"))
+  testthat::local_mocked_bindings(
+    .gh_request = function(
+      method,
+      url,
+      headers = character(),
+      body_json = NULL,
+      body_file = NULL,
+      dest_file = NULL
+    ) {
+      handle(list(
+        method = toupper(method),
+        url = url,
+        headers = headers,
+        body_json = body_json,
+        body_file = body_file,
+        dest_file = dest_file
+      ))
+    },
+    .package = "projr",
+    .env = env
+  )
+  invisible(function(req) do.call(previous, req))
+}
+
+# The decoded value of query parameter `name` in `url`, or NULL.
+.test_url_query <- function(url, name) {
+  query <- strsplit(sub("^[^?]*[?]?", "", url), "&", fixed = TRUE)[[1]]
+  pattern <- paste0("^", name, "=")
+  value <- grep(pattern, query, value = TRUE)
+  if (length(value) == 0L) {
+    return(NULL)
+  }
+  utils::URLdecode(sub(pattern, "", value[[1]]))
+}
+
+# Each fixture has its own releases and monotonically assigned asset IDs. Mock
+# `.gh_request()` so unknown routes fail without opening a connection.
 .test_local_github_releases <- function(
   tags,
   env = parent.frame(),
@@ -101,8 +139,8 @@
     }
     index <- match(url, upload_urls)
     if (req$method == "POST" && !is.na(index)) {
-      bytes <- req$options$readfunction(req$options$postfieldsize_large + 1)
-      name <- httr::parse_url(req$url)$query$name
+      bytes <- readBin(req$body_file, "raw", file.size(req$body_file) + 1)
+      name <- .test_url_query(req$url, "name")
       failing <- identical(name, fail$name) && fail$times > 0L
       if (failing) {
         fail$times <<- fail$times - 1L
@@ -132,7 +170,7 @@
     if (!is.na(index)) {
       file <- file.path(directory, assets$id[index])
       if (req$method == "GET") {
-        file.copy(file, req$output$path, overwrite = TRUE)
+        file.copy(file, req$dest_file, overwrite = TRUE)
         return(.test_github_response(200))
       }
       if (req$method == "DELETE") {
@@ -150,8 +188,7 @@
     }
     stop("Unexpected fixture request: ", req$method, " ", req$url)
   }
-  previous <- httr::set_callback("request", handle)
-  withr::defer(httr::set_callback("request", previous), envir = env)
+  .test_github_request(handle, env = env)
   invisible(function(name, times = 1L, stored = FALSE) {
     fail <<- list(name = name, times = times, stored = stored)
   })

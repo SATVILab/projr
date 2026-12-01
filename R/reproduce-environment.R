@@ -42,11 +42,11 @@
     value = TRUE
   )
   clear <- setdiff(inherited, names(vars))
-  old <- xfun::set_envvar(c(
+  old <- .set_envvar(c(
     vars,
     stats::setNames(rep(NA_character_, length(clear)), clear)
   ))
-  on.exit(xfun::set_envvar(old))
+  on.exit(.set_envvar(old))
 
   # Development checkouts have no installed namespace for child renderers.
   if (!file.exists(file.path(driver, "Meta", "package.rds"))) {
@@ -91,7 +91,7 @@
 
   call <- function(fun, args) {
     environment(fun) <- baseenv()
-    xfun::Rscript_call(fun, args, options = "--vanilla")
+    .rscript_call(fun, args, vanilla = TRUE)
   }
   analysis_libs <- libs
   if (method != "session") {

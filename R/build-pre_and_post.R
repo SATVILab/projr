@@ -26,10 +26,10 @@
   environment(write_snapshot) <- baseenv()
   opts <- options()
   opts <- opts[startsWith(names(opts), "renv.") | names(opts) == "repos"]
-  xfun::Rscript_call(
+  .rscript_call(
     write_snapshot,
     list(project, packages, .libPaths(), opts),
-    options = "--vanilla"
+    vanilla = TRUE
   )
   invisible(TRUE)
 }

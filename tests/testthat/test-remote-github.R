@@ -32,7 +32,6 @@ for (labels in list("raw-data", c("raw-data", "output-figures"))) {
     paste("a GitHub archive round-trips", paste(labels, collapse = " and ")),
     {
       skip_if(.is_test_select())
-      skip_if_not_installed("httr")
       .test_local_github_releases("archive")
       project <- withr::local_tempdir()
       input <- as.raw(c(0, 10, 128, 255))
@@ -80,7 +79,6 @@ for (labels in list("raw-data", c("raw-data", "output-figures"))) {
 
 test_that("a failed second upload preserves the previous completed release version", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   fail_upload <- .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -114,7 +112,6 @@ test_that("a failed second upload preserves the previous completed release versi
 
 test_that("same-named GitHub assets stay independent throughout cleanup", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   tags <- basename(c(tempfile("fixture-a-"), tempfile("fixture-b-")))
   .test_local_github_releases(tags)
   remotes <- lapply(tags, function(tag) c(tag = tag, fn = "raw-data.zip"))
@@ -171,7 +168,6 @@ test_that("same-named GitHub assets stay independent throughout cleanup", {
 
 test_that("GitHub manifest and VERSION archives round-trip offline", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   tags <- basename(c(tempfile("manifest-"), tempfile("version-")))
   fail_next_upload <- .test_local_github_releases(tags)
   dir_test <- .test_setup_project(git = FALSE)
@@ -322,7 +318,6 @@ test_that("GitHub manifest and VERSION archives round-trip offline", {
 
 test_that("overlapping writes to one release preserve both directory histories on retry", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   tags <- basename(c(tempfile("shared-"), tempfile("independent-")))
   .test_local_github_releases(tags)
   shared <- c(tag = tags[1])
@@ -363,7 +358,6 @@ test_that("overlapping writes to one release preserve both directory histories o
 
 test_that("detailed metadata logs retain the read error and omit project no-ops", {
   skip_if(.is_test_select())
-  skip_if_not_installed("httr")
   .test_local_github_releases("archive")
   log <- withr::local_tempfile()
   file.create(log)

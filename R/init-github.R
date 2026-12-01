@@ -131,7 +131,7 @@ projr_init_github <- function(
   .init_github_create(repo = repo_name, org = NULL, public = public)
 }
 
-#' Check if GitHub repository exists using httr
+#' Check if GitHub repository exists
 #'
 #' @description
 #' Uses the GitHub API to check if a repository exists for a given owner.
@@ -149,8 +149,6 @@ projr_init_github <- function(
   api_url = NULL,
   token = NULL
 ) {
-  .dep_install_only("httr")
-
   .assert_string(owner, required = TRUE)
   .assert_string(repo, required = TRUE)
 
@@ -163,8 +161,8 @@ projr_init_github <- function(
     headers["Authorization"] <- paste("token", tok)
   }
 
-  resp <- httr::GET(url, httr::add_headers(.headers = headers))
-  status <- httr::status_code(resp)
+  resp <- .gh_request("GET", url, headers)
+  status <- resp$status
 
   if (status == 200L) {
     TRUE
@@ -362,7 +360,7 @@ projr_init_github <- function(
   gsub("\n", " ", title)
 }
 
-#' Create a GitHub repository using httr
+#' Create a GitHub repository
 #'
 #' @description
 #' Creates a repository for the authenticated user (`POST /user/repos`) or for
@@ -426,18 +424,17 @@ projr_init_github <- function(
 
 # POST `body` as JSON to a GitHub API `url`; the request seam for tests.
 .gh_api_post <- function(url, body, token) {
-  .dep_install_only("httr")
-  resp <- httr::POST(
+  resp <- .gh_request(
+    "POST",
     url,
-    httr::add_headers(
+    c(
       Accept = "application/vnd.github+json",
       Authorization = paste("token", token)
     ),
-    body = body,
-    encode = "json"
+    body_json = body
   )
   list(
-    status = httr::status_code(resp),
-    body = tryCatch(httr::content(resp, as = "parsed"), error = function(e) NULL)
+    status = resp$status,
+    body = tryCatch(.gh_response_json(resp), error = function(e) NULL)
   )
 }

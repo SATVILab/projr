@@ -158,10 +158,10 @@
   # Use the project's new version even if the caller already loaded an older one.
   render <- .build_readme_rmd_render_impl
   environment(render) <- baseenv()
-  invisible(xfun::Rscript_call(
+  invisible(.rscript_call(
     render,
     list(readme, .libPaths()),
-    options = "--vanilla"
+    vanilla = TRUE
   ))
 }
 

@@ -78,15 +78,77 @@
     eval_env[[name]] <- named_args[[name]]
   }
 
-  # Evaluate glue expressions in the combined environment
+  # Evaluate {expressions} in the combined environment
   tryCatch(
-    as.character(glue::glue(message_text, .envir = eval_env)),
+    .cli_interpolate(message_text, eval_env),
     error = function(e) {
-      # If glue fails, return the original text
-      # This handles cases where there are no glue expressions
+      # If interpolation fails, return the original text
       message_text
     }
   )
+}
+
+# Replace each `{expr}` in `text` with its value evaluated in `envir`, as
+# glue::glue() does: `{{` and `}}` are literal braces, braces inside quoted
+# strings in an expression do not count, values are recycled, and a
+# zero-length value gives character(0).
+.cli_interpolate <- function(text, envir) {
+  chars <- strsplit(text, "", fixed = TRUE)[[1]]
+  n <- length(chars)
+  parts <- list()
+  literal <- character()
+  i <- 1L
+  while (i <= n) {
+    ch <- chars[[i]]
+    if (ch %in% c("{", "}") && i < n && chars[[i + 1L]] == ch) {
+      literal <- c(literal, ch)
+      i <- i + 2L
+      next
+    }
+    if (ch != "{") {
+      literal <- c(literal, ch)
+      i <- i + 1L
+      next
+    }
+    # Find the matching close brace, skipping quoted strings.
+    depth <- 1L
+    quote <- NULL
+    j <- i + 1L
+    while (j <= n && depth > 0L) {
+      cj <- chars[[j]]
+      if (!is.null(quote)) {
+        if (cj == "\\") {
+          j <- j + 1L
+        } else if (cj == quote) {
+          quote <- NULL
+        }
+      } else if (cj %in% c("'", "\"", "`")) {
+        quote <- cj
+      } else if (cj == "{") {
+        depth <- depth + 1L
+      } else if (cj == "}") {
+        depth <- depth - 1L
+      }
+      j <- j + 1L
+    }
+    if (depth > 0L || j - 2L < i + 1L) {
+      stop("Expecting an expression between '{' and '}'", call. = FALSE)
+    }
+    parts <- c(parts, list(paste(literal, collapse = "")))
+    literal <- character()
+    code <- paste(chars[(i + 1L):(j - 2L)], collapse = "")
+    value <- NULL
+    for (expr in parse(text = code, keep.source = FALSE)) {
+      value <- eval(expr, envir)
+    }
+    if (length(value) == 0L) {
+      return(character())
+    }
+    parts <- c(parts, list(as.character(value)))
+    i <- j
+  }
+  parts <- c(parts, list(paste(literal, collapse = "")))
+  do.call(paste0, parts)
 }
 
 #' Show a stage header
