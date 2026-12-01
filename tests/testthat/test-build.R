@@ -447,11 +447,12 @@ test_that("projr_build_dev runs and collects only scripts selected by the caller
       expect_true(file.exists(file.path(docs, "selected.html")))
       expect_true(dir.exists(file.path(docs, "selected_files")))
       expect_true(file.exists(file.path(docs, "quarto-report.html")))
-      expect_true(file.exists(file.path(
-        docs,
-        "figure_files",
-        "figure-html",
-        "unnamed-chunk-1-1.png"
+      # Standalone Quarto HTML embeds its figure rather than using figure_files/.
+      expect_false(dir.exists(file.path(docs, "figure_files")))
+      expect_true(any(grepl(
+        "data:image/png;base64",
+        readLines(file.path(docs, "figure.html"), warn = FALSE),
+        fixed = TRUE
       )))
       expect_false(file.exists(file.path(docs, "excluded.html")))
       expect_identical(readLines("reports/excluded.html"), "Old output.")

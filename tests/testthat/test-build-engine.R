@@ -12,12 +12,14 @@ test_that("Quarto projects and documents finish in the foreground with their ren
     quarto_render = function(
       input = NULL,
       as_job = "auto",
-      execute_dir = NULL
+      execute_dir = NULL,
+      quarto_args = NULL
     ) {
       calls[[length(calls) + 1L]] <<- list(
         input = input,
         as_job = as_job,
-        execute_dir = execute_dir
+        execute_dir = execute_dir,
+        quarto_args = quarto_args
       )
       invisible(NULL)
     },
@@ -36,6 +38,9 @@ test_that("Quarto projects and documents finish in the foreground with their ren
   )
   expect_null(calls[[1L]]$input)
   expect_identical(basename(calls[[2L]]$input), "index.qmd")
+  # A standalone document embeds its resources; the project is left alone.
+  expect_null(calls[[1L]]$quarto_args)
+  expect_identical(calls[[2L]]$quarto_args, c("-M", "embed-resources:true"))
 })
 
 test_that(".build_engine works with bookdown projects", {
