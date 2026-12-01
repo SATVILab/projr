@@ -19,7 +19,7 @@
   if (automatic) {
     excluded <- if (length(scripts)) .scripts_get_exc(scripts) else character()
     scripts <- if (automatic_project) {
-      .scripts_get_inc_all_r()
+      .scripts_get_inc_all_code()
     } else {
       .scripts_get_inc_all()
     }
@@ -29,7 +29,12 @@
     !scripts %in% c("README.Rmd", as.character(.path_get("README.Rmd")))
   ]
 
-  engine_by_extension <- c(qmd = "quarto_document", rmd = "rmd", r = "r")
+  engine_by_extension <- c(
+    qmd = "quarto_document",
+    rmd = "rmd",
+    r = "r",
+    py = "python"
+  )
   extensions <- tolower(tools::file_ext(scripts))
   engines <- unname(engine_by_extension[extensions])
   if (anyNA(engines)) {

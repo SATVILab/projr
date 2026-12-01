@@ -4,7 +4,14 @@
     return(list())
   }
   selected <- unique(names(engines))
-  known <- c("quarto_project", "quarto_document", "bookdown", "rmd", "r")
+  known <- c(
+    "quarto_project",
+    "quarto_document",
+    "bookdown",
+    "rmd",
+    "r",
+    "python"
+  )
   keys <- names(args_engine)
   if (length(selected) == 1L && !any(keys %in% known)) {
     return(stats::setNames(list(args_engine), selected))
@@ -79,7 +86,7 @@
 
 .build_document_sources <- function(engines) {
   documents <- as.character(unlist(
-    engines[names(engines) != "r"],
+    engines[!names(engines) %in% c("r", "python")],
     use.names = FALSE
   ))
   if (

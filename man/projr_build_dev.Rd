@@ -17,19 +17,22 @@ projr_build_dev(
 \arguments{
 \item{scripts}{character vector.
 Paths or glob patterns for scripts to build, relative to the project root
-or absolute. Prefix a pattern with \code{!} to exclude matches. Use an empty
+or absolute. Supported types are \code{.R} and \code{.py} scripts and \code{.Rmd} and
+\code{.qmd} documents. Python scripts run with \code{PROJR_PYTHON}, \code{python3} or
+\code{python}. Prefix a pattern with \code{!} to exclude matches. Use an empty
 character vector or \code{""} to skip running scripts. With a pipeline
 selected, these scripts take the place of \code{dev.scripts} and combine with
 the pipeline's; add \code{pipeline = FALSE} to run only them. The default, \code{NULL},
 checks \code{dev.scripts} and then \code{build.scripts}. If neither is set, a
-Quarto or Bookdown project renders before automatically detected R scripts.
+Quarto or Bookdown project renders before automatically detected R and
+Python scripts.
 Without a project, scripts are detected in the project root and run
 alphabetically. When every entry is an exclusion, use these automatic rules
 and skip the matching files. In a YAML scripts list, use an entry such
 as \code{- exclude: scratch.R} or a quoted string such as \code{"!scratch.R"}.
 
-Explicit selections run in order, with each glob expanded alphabetically. Listing an R script or
-standalone document twice runs it twice. A repeated project document is an error.
+Explicit selections run in order, with each glob expanded alphabetically. Listing an R or Python
+script or standalone document twice runs it twice. A repeated project document is an error.
 If a selection includes Quarto or Bookdown project documents, those
 documents render together at the position of the last selected project
 document. The project YAML is restored after rendering and post-build hooks.}
@@ -45,7 +48,7 @@ group options by engine, e.g.
 \code{list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))}.
 Use \code{quarto_project} or \code{quarto_document} for \code{\link[quarto:quarto_render]{quarto::quarto_render()}},
 \code{rmd} for \code{\link[rmarkdown:render]{rmarkdown::render()}} and \code{bookdown} for \code{\link[bookdown:render_book]{bookdown::render_book()}}.
-Plain R scripts (\code{r}) take no render options. Omit any engine to use its
+Plain R (\code{r}) and Python (\code{python}) scripts take no render options. Omit any engine to use its
 defaults. The default \code{list()} works for any selection.
 Quarto renders in the foreground so later scripts and hooks see its output.}
 
