@@ -6,10 +6,12 @@
   remote and pushes the current branch itself, and writes the same licence
   files as before.
 
-* `projr_init()` and `projr_init_prompt()` write a new README, the same as
-  setupmjr's `repo readme`: a title, "This repository ...", up to two
-  contacts (name and email; `projr_init_prompt()` offers the author as the
-  first), and Links and Details sections to fill in. An R Markdown README has
+* `projr_init()` and `projr_init_prompt()` write a new README, laid out like
+  setupmjr's `repo readme`: a title, an opening "This repository ..."
+  sentence, up to two contacts (the second optional and left out when not
+  given), and Links and Details sections. In an interactive session projr
+  asks for the title, the opening sentence, the details and the contacts,
+  offering the project title and author as defaults. An R Markdown README has
   the same content under a `github_document` header and is rendered to
   README.md. projr no longer installs a Git pre-commit hook for README.Rmd,
   and never overwrites an existing README.

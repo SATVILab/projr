@@ -1,12 +1,13 @@
 # The README projr_init() and projr_init_prompt() write: the same layout as
 # setupmjr's `repo readme`.
 
-.test_readme_answers <- function(purpose = "holds the analysis of X.",
+.test_readme_answers <- function(purpose = "holds the analysis of the TB cohort.",
+                                 details = "Cohort of 500 adults, 2020-2024.",
                                  contacts = list(
                                    list(name = "Jo Doe", email = "jo@example.org"),
                                    list(name = "", email = "")
                                  )) {
-  list(title = "Study X", purpose = purpose, contacts = contacts)
+  list(title = "Study X", purpose = purpose, details = details, contacts = contacts)
 }
 
 test_that("the README has the setupmjr layout", {
@@ -16,7 +17,7 @@ test_that("the README has the setupmjr layout", {
     c(
       "# Study X",
       "",
-      "This repository holds the analysis of X.",
+      "This repository holds the analysis of the TB cohort.",
       "",
       "## Contact",
       "",
@@ -30,7 +31,7 @@ test_that("the README has the setupmjr layout", {
       "",
       "## Details",
       "",
-      "[Methods, timeline, team, data sources, software/tools, etc.]"
+      "Cohort of 500 adults, 2020-2024."
     )
   )
 })
@@ -51,9 +52,13 @@ test_that("contacts may be name-only or email-only, and are dropped when blank",
   expect_identical(lines[[4]], "")
   expect_identical(lines[[5]], "## Links")
 
-  # A blank purpose gets a placeholder.
-  lines <- .init_readme_lines(.test_readme_answers(purpose = ""))
-  expect_match(lines[[3]], "^This repository \\[")
+  # Blank purpose and details get placeholders; a typed "This repository" is
+  # not doubled.
+  lines <- .init_readme_lines(.test_readme_answers(purpose = "", details = ""))
+  expect_identical(lines[[3]], "This repository [describe what this repository contains and why]")
+  expect_identical(lines[[length(lines)]], "[Methods, timeline, team, data sources, software/tools, etc.]")
+  lines <- .init_readme_lines(.test_readme_answers(purpose = "This repository maps X."))
+  expect_identical(lines[[3]], "This repository maps X.")
 })
 
 test_that("an R Markdown README has the same content under a github_document header", {
@@ -79,7 +84,7 @@ test_that("README answers default to the project metadata", {
 
 test_that("README answers come from the prompts in an interactive session", {
   skip_if(.is_test_select())
-  replies <- c("", "collects survey data.", "", "", "Sam Roe", "sam@example.org")
+  replies <- c("", "collects survey data.", "Fieldwork in 2025.", "", "", "Sam Roe", "sam@example.org")
   i <- 0L
   local_mocked_bindings(
     .is_interactive_and_not_test = function() TRUE,
@@ -92,6 +97,7 @@ test_that("README answers come from the prompts in an interactive session", {
   # Blank answers keep the defaults shown in brackets.
   expect_identical(answers$title, "Survey")
   expect_identical(answers$purpose, "collects survey data.")
+  expect_identical(answers$details, "Fieldwork in 2025.")
   expect_identical(answers$contacts[[1]], list(name = "Jo Doe", email = "jo@example.org"))
   expect_identical(answers$contacts[[2]], list(name = "Sam Roe", email = "sam@example.org"))
 })

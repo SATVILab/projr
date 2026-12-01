@@ -1,8 +1,9 @@
 # README for projr_init() and projr_init_prompt()
 # ===============================================
 #
-# The same README as setupmjr's `repo readme`: a title, "This repository ...",
-# up to two contacts, and Links and Details sections to fill in. An R Markdown
+# Laid out like setupmjr's `repo readme`: a title, "This repository ...", up
+# to two contacts, and Links and Details sections. The opening sentence and
+# the details are asked for in an interactive session. An R Markdown
 # README has the same content under a `github_document` header; projr renders
 # it to README.md, and installs no Git hooks. An existing README is never
 # overwritten.
@@ -14,7 +15,8 @@
   name <- trimws(paste(nm_list[["first"]] %||% "", nm_list[["last"]] %||% ""))
   defaults <- list(
     title = gsub("\\.$", "", nm_list[["title"]] %||% .init_project_name()),
-    purpose = "[describe what this repository contains and why]",
+    purpose = "",
+    details = "",
     contacts = list(
       list(name = name, email = nm_list[["email"]] %||% ""),
       list(name = "", email = "")
@@ -28,9 +30,13 @@
     answer <- trimws(.init_readme_readline(shown))
     if (nzchar(answer)) answer else default
   }
+  title <- ask("Enter title", defaults$title)
   list(
-    title = ask("Enter title", defaults$title),
-    purpose = ask("Complete \"This repository ...\"", ""),
+    title = title,
+    purpose = ask("Complete \"This repository ...\""),
+    details = ask(
+      "Details (methods, timeline, team, data sources, software; optional)"
+    ),
     contacts = list(
       list(
         name = ask("Contact 1 name", defaults$contacts[[1]]$name),
@@ -50,9 +56,13 @@
 
 # The README's lines.
 .init_readme_lines <- function(answers, rmd = FALSE) {
-  purpose <- answers$purpose
+  purpose <- sub("^This repository ", "", answers$purpose %||% "")
   if (!nzchar(purpose)) {
     purpose <- "[describe what this repository contains and why]"
+  }
+  details <- answers$details %||% ""
+  if (!nzchar(details)) {
+    details <- "[Methods, timeline, team, data sources, software/tools, etc.]"
   }
   contacts <- character()
   for (contact in answers$contacts) {
@@ -95,7 +105,7 @@
     "",
     "## Details",
     "",
-    "[Methods, timeline, team, data sources, software/tools, etc.]"
+    details
   )
 }
 
