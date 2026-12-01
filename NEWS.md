@@ -1,3 +1,10 @@
+# projr (development version)
+
+* gitcreds is now a required dependency rather than a suggested one, so
+  projr always reads GitHub tokens from git's credential store (for example
+  one saved with `gitcreds::gitcreds_set()`), and installing projr into a
+  project library also installs gitcreds.
+
 # projr 0.11.0
 
 * Builds now run Python (`.py`) scripts and hooks anywhere R scripts are

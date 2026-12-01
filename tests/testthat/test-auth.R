@@ -236,7 +236,6 @@ test_that(".auth_token_normalize handles various inputs correctly", {
 
 test_that(".auth_get_github_pat_find_gitcreds derives correct host from URL", {
   skip_if(.is_test_select())
-  skip_if_not_installed("gitcreds")
   hosts <- character()
   local_mocked_bindings(
     gitcreds_get = function(url, ...) {
