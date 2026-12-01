@@ -1,5 +1,12 @@
 # projr (development version)
 
+* A production build that fails before its post-build commit now restores
+  what it manages: `VERSION`, `DESCRIPTION`, the final output and docs
+  directories, and package `data/` and `R/sysdata.rda`. Before, only the
+  version was reverted, and only when a script or renderer failed; a failing
+  hook or post-build step could leave outputs cleared or half-replaced. The
+  build keeps a temporary copy of those directories in `.projr/recovery/`.
+
 * Standalone Quarto documents rendered to HTML now embed their resources by
   default, so the file opens offline, as R Markdown HTML already does. A
   document's own `embed-resources` or `self-contained` option takes
