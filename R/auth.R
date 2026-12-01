@@ -21,6 +21,15 @@
   use_gh_if_available = TRUE,
   use_gitcreds_if_needed = TRUE
 ) {
+  # 0. The named token of the remote in scope (`remotes.github.<title>.token`)
+  name <- getOption("projr.github.token_name")
+  if (.is_string(name)) {
+    pat <- .auth_github_named_token(name, api_url)
+    if (.is_string(pat)) {
+      return(pat)
+    }
+  }
+
   # 1. Direct env vars we explicitly honour
   pat <- .auth_token_normalize(Sys.getenv("GITHUB_PAT", unset = ""))
   if (.is_string(pat)) {
@@ -60,19 +69,29 @@
 }
 
 
-.auth_get_github_pat_find_gitcreds <- function(api_url = NULL) {
+# The web host for an API URL: github.com, or a GitHub Enterprise host.
+.auth_github_host <- function(api_url = NULL) {
   url <- api_url %||% Sys.getenv("GITHUB_API_URL", "https://api.github.com")
-
-  # Logic update: Robustly handle Standard vs Enterprise GitHub hosts
   if (grepl("api.github.com", url, fixed = TRUE)) {
-    host <- "https://github.com"
+    "https://github.com"
   } else {
     # For Enterprise, strip the /api/v3 suffix (and optional trailing slash)
-    host <- sub("/api/v3/?$", "", url)
+    sub("/api/v3/?$", "", url)
   }
+}
 
+.auth_get_github_pat_find_gitcreds <- function(api_url = NULL, name = NULL) {
+  host <- .auth_github_host(api_url)
+  # A named token is the credential stored for that user name on the host,
+  # https://<name>@github.com. Skip gitcreds' per-host cache, which does not
+  # distinguish user names.
+  url <- if (is.null(name)) host else sub("://", paste0("://", name, "@"), host)
   creds <- tryCatch(
-    suppressWarnings(gitcreds::gitcreds_get(host)),
+    suppressWarnings(gitcreds::gitcreds_get(
+      url,
+      use_cache = is.null(name),
+      set_cache = is.null(name)
+    )),
     gitcreds_nogit_error = function(e) NULL,
     gitcreds_no_credentials = function(e) NULL,
     error = function(e) NULL,
@@ -81,6 +100,49 @@
   )
 
   if (is.null(creds)) "" else .auth_token_normalize(creds$password)
+}
+
+# Named GitHub tokens
+# -------------------
+#
+# A GitHub remote's `token` names the token it uses, so `_projr.yml` holds no
+# secret and each person stores their own token under the same name. projr
+# uses the environment variable GITHUB_PAT_<NAME> (name in upper case, other
+# characters as `_`; for CI), else git's credential store entry for
+# https://<name>@github.com, else the usual chain (GITHUB_PAT, gh, gitcreds,
+# GH_TOKEN, GITHUB_TOKEN).
+
+.auth_github_token_env_name <- function(name) {
+  paste0("GITHUB_PAT_", toupper(gsub("[^A-Za-z0-9]", "_", name)))
+}
+
+.auth_github_named_token <- function(name, api_url = NULL) {
+  pat <- .auth_token_normalize(Sys.getenv(.auth_github_token_env_name(name)))
+  if (.is_string(pat)) {
+    return(pat)
+  }
+  .auth_get_github_pat_find_gitcreds(api_url, name = name)
+}
+
+# Run `code` with `name` as the GitHub token name for API calls.
+.with_github_token <- function(name, code) {
+  previous <- options(projr.github.token_name = name)
+  on.exit(options(previous))
+  force(code)
+}
+
+# Store `token` in git's credential store as https://<name>@<host>, or for
+# the host itself when `name` is NULL.
+.auth_github_store_token <- function(token, name = NULL, api_url = NULL) {
+  host <- sub("^https?://", "", .auth_github_host(api_url))
+  creds <- list(
+    protocol = "https",
+    host = host,
+    username = name %||% "PersonalAccessToken",
+    password = token
+  )
+  gitcreds::gitcreds_approve(creds)
+  invisible(TRUE)
 }
 
 # Helper function to normalize authentication tokens

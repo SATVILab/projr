@@ -35,6 +35,7 @@
     "github" = .with_github_repo(
       target[["repo"]],
       branch = target[["branch"]],
+      token = target[["token"]],
       code
     ),
     "s3" = .with_s3_target(target, code),

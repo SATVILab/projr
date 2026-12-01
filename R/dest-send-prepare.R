@@ -34,15 +34,30 @@
     return(invisible(FALSE))
   }
 
-  if (strict && !nzchar(.auth_get_github_pat_find())) {
-    stop(
-      "Publishing a GitHub release requires a token with write access to the destination repository.",
-      call. = FALSE
+  for (target in targets) {
+    found <- .with_github_token(
+      target[["token"]],
+      nzchar(.auth_get_github_pat_find())
     )
+    if (strict && !found) {
+      stop(
+        "Publishing a GitHub release requires a token with write access to ",
+        "the destination repository",
+        if (.is_string(target[["token"]])) {
+          paste0(
+            ". The remote's token '", target[["token"]], "' was not found: ",
+            "set ", .auth_github_token_env_name(target[["token"]]),
+            " or run projr_init_github()"
+          )
+        },
+        ".",
+        call. = FALSE
+      )
+    }
   }
 
   for (target in targets) {
-    .with_github_repo(target[["repo"]], {
+    .with_github_repo(target[["repo"]], token = target[["token"]], {
       tag <- target[["tag"]]
       if (!.remote_check_exists("github", id = tag)) {
         .cli_debug("GitHub release preparation: Creating missing tag '{tag}'")
@@ -93,7 +108,12 @@
     tag <- yml_title[["id"]]
     repo <- yml_title[["repo"]]
     key <- .dest_github_target_key(repo, tag)
-    target <- list(tag = tag, repo = repo, branch = yml_title[["branch"]])
+    target <- list(
+      tag = tag,
+      repo = repo,
+      branch = yml_title[["branch"]],
+      token = yml_title[["token"]]
+    )
     if (
       key %in%
         names(targets) &&

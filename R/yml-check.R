@@ -417,7 +417,7 @@ projr_yml_check <- function(profile = NULL) {
         switch(
           type,
           "local" = c("path", "ignore"),
-          "github" = c("repo", "tag", "branch"),
+          "github" = c("repo", "tag", "branch", "token"),
           "s3" = c(
             "bucket",
             "prefix",
@@ -435,6 +435,9 @@ projr_yml_check <- function(profile = NULL) {
       }
       if (type == "hf") {
         .yml_check_remote_hf(settings, key)
+      }
+      if (type == "github") {
+        .yml_check_remote_token_name(settings[["token"]], key, "^(gh[pousr]_|github_pat_)")
       }
       # Declares what the remote already holds; build.dest chooses what is sent.
       if ("content" %in% names(settings)) {
@@ -908,11 +911,19 @@ projr_yml_check <- function(profile = NULL) {
     c("dataset", "model"),
     nm = paste0(key, ".repo-type")
   )
-  if (is.character(settings[["token"]]) && grepl("^hf_", settings[["token"]])) {
+  .yml_check_remote_token_name(settings[["token"]], key, "^hf_")
+  invisible(TRUE)
+}
+
+# A remote's `token` names a token; the token itself never goes in the
+# configuration.
+.yml_check_remote_token_name <- function(token, key, secret_pattern) {
+  .assert_string(token, nm = paste0(key, ".token"))
+  if (is.character(token) && grepl(secret_pattern, token)) {
     stop(
       key, ".token looks like a token itself. Give the token a name instead ",
-      "and store the token with projr_init_hf(); never put tokens in ",
-      "_projr.yml.",
+      "and store the token under that name (projr_init_hf() or ",
+      "projr_init_github()); never put tokens in _projr.yml.",
       call. = FALSE
     )
   }

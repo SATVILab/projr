@@ -93,6 +93,38 @@ Parameters:
 - `title` names the archive under `remotes.github` and sets both the release name and the Git tag. For version 1.2.3, `"archive-@version"` produces `archive-v1.2.3`. The literal `"archive"` shares one release across versions.
 - `branch` optionally sets the branch in the GitHub repository whose commit a newly created release should target. Use `branch: "@branch"` for the current checkout's branch. A missing branch or a conflicting existing Git tag stops release creation.
 - `content` -- directory label to archive (for example, `raw-data` or `output`).
+- `token` optionally names the token this remote uses (see below).
+
+### Tokens for GitHub remotes
+
+By default every GitHub remote uses your usual GitHub token: `GITHUB_PAT`,
+then the gh package's token, then the one in git's credential store, then
+`GH_TOKEN` and `GITHUB_TOKEN`. To publish one remote under a different
+account, such as a lab organisation's bot, give it a `token` name. The name
+goes in `_projr.yml`, never the token:
+
+```yaml
+remotes:
+  github:
+    lab-archive:
+      repo: my-lab/study-archive
+      tag: archive
+      token: lab-bot
+```
+
+For a remote with `token: lab-bot`, projr uses the first of:
+
+1. the environment variable `GITHUB_PAT_LAB_BOT` (the name in upper case,
+   with other characters as `_`), for example a CI secret;
+2. the token in git's credential store for `https://lab-bot@github.com`;
+3. your usual GitHub token.
+
+Each person stores their own token under the same name, so the configuration
+can be shared. `projr_init_github()` does this: it asks for a missing token
+without showing it, checks it with GitHub, stores it in git's credential
+store (where git and other tools find it too) and reports whether it can push
+to the remote's repository. To store one yourself, run
+`gitcreds::gitcreds_set("https://lab-bot@github.com")`.
 
 ## Local Destinations
 

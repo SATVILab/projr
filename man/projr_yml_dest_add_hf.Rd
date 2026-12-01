@@ -39,13 +39,21 @@ read from. Default (NULL) is "main".}
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
 in the Hugging Face repository; the root by default.}
 
-\item{token}{character or NULL. For Hugging Face, the name of the token
-this remote uses (not the token itself). projr reads the environment
-variable \verb{HF_TOKEN_<NAME>} (name in upper case, other characters as \verb{_}),
-else the token stored under that name by \code{projr_init_hf()} or
-\verb{hf auth login}, else falls back to \code{HF_TOKEN} and the active login.
-Default (NULL) uses \code{HF_TOKEN} or the active login directly. Tokens are
-never written to \verb{_projr.yml}.}
+\item{token}{character or NULL. The name of the token this remote uses,
+never the token itself, so \verb{_projr.yml} can be shared: each person stores
+their own token under the same name. The name is upper-cased, with other
+characters as \verb{_}, in the environment variables below.
+\itemize{
+\item GitHub: \verb{GITHUB_PAT_<NAME>}, else git's credential store entry for
+\verb{https://<name>@github.com} (saved by \code{projr_init_github()}), else the
+usual lookup (\code{GITHUB_PAT}, gh, git's credential store, \code{GH_TOKEN},
+\code{GITHUB_TOKEN}).
+\item Hugging Face: \verb{HF_TOKEN_<NAME>}, else the token stored under that name
+by \code{projr_init_hf()} or \verb{hf auth login}, else \code{HF_TOKEN} and the active
+login.
+}
+
+Default (NULL) uses the usual lookup directly.}
 
 \item{structure}{"archive" or "latest". Default (NULL) is "archive".}
 

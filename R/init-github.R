@@ -5,6 +5,15 @@
 #'   remote. Defaults to the authenticated user.
 #' @param org Character or `NULL`. GitHub organisation that will own the
 #'   repository. If supplied, it takes precedence over `user`.
+#' @details
+#' `projr_init_github()` also sets up GitHub tokens. Without a default token,
+#' an interactive session asks for one (input hidden), checks it with GitHub
+#' and stores it in git's credential store. Each GitHub remote whose `token`
+#' key names a token (see `projr_yml_remote_add_github()`) is checked the same
+#' way: a missing token is asked for and stored as `https://<name>@github.com`
+#' in git's credential store, and projr reports whether it can push to the
+#' remote's repository. Outside an interactive session it only reports what
+#' is missing.
 #' @export
 projr_init_github <- function(
   user = NULL,
@@ -24,7 +33,10 @@ projr_init_github <- function(
       projr_init_git(git_commit)
     }
   }
-  .init_github(TRUE, user, org, public)
+  .init_github_token_default()
+  result <- .init_github(TRUE, user, org, public)
+  .init_github_token_remotes()
+  invisible(result)
 }
 
 .git_gh_check_auth <- function(

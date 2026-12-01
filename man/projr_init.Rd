@@ -127,6 +127,15 @@ setting up citation files, creating a projr configuration YAML file, establishin
 and configuring both Git and GitHub repositories.
 }
 \details{
+\code{projr_init_github()} also sets up GitHub tokens. Without a default token,
+an interactive session asks for one (input hidden), checks it with GitHub
+and stores it in git's credential store. Each GitHub remote whose \code{token}
+key names a token (see \code{projr_yml_remote_add_github()}) is checked the same
+way: a missing token is asked for and stored as \verb{https://<name>@github.com}
+in git's credential store, and projr reports whether it can push to the
+remote's repository. Outside an interactive session it only reports what
+is missing.
+
 The \code{projr_init} function is a wrapper that calls several helper functions to
 perform the following tasks:
 \itemize{

@@ -18,6 +18,15 @@
   read plain files from it, and refuse a repository whose `publish.json`
   shows an unfinished publication.
 
+* GitHub remotes accept a `token` key naming the token they use, so one
+  project can publish to repositories under different accounts: projr uses
+  `GITHUB_PAT_<NAME>`, else git's credential store entry for
+  `https://<name>@github.com`, else the usual GitHub token. Remotes without
+  one behave as before. `projr_init_github()` now asks for a missing default
+  or named token (input hidden), checks it with GitHub, stores it in git's
+  credential store and reports whether each remote's repository accepts
+  pushes. A value that looks like a token itself is rejected.
+
 * A remote's `token` key names its Hugging Face token instead of holding it,
   so `_projr.yml` can be shared: projr uses `HF_TOKEN_<NAME>`, else the token
   stored under that name in `huggingface_hub`'s token store, else `HF_TOKEN`
