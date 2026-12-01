@@ -822,7 +822,11 @@ projr_init_renviron <- function() {
     return(readme_list)
   }
   # create afresh
-  .init_readme_create()
+  answer_readme <- .init_prompt_readme_create()
+  .init_readme_create(answer_readme)
+  fn_readme <- paste0("README.", if (answer_readme == 1) "Rmd" else "md")
+  path_readme <- .path_get(fn_readme)
+  list(readme = readLines(path_readme, warn = FALSE), path_readme = path_readme)
 }
 
 .init_readme_auto <- function() {

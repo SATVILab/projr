@@ -89,7 +89,6 @@ projr_init_github <- function(
     .cli_info("GitHub remote already set, so skipping creation of GitHub repo.") # nolint
     return(invisible(FALSE))
   }
-  .dep_install_only("gh")
   .init_github_impl(user, org, public)
 }
 
@@ -107,7 +106,7 @@ projr_init_github <- function(
   user <- user %||%
     tryCatch(
       {
-        gh::gh_whoami()$login
+        .init_github_token_login(.auth_get_github_pat_find())
       },
       error = function(e) {
         NULL
