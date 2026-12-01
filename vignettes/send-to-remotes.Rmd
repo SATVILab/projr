@@ -24,6 +24,7 @@ Supported remote types:
 - Local directories -- local, network-mounted, or cloud-synced folders
 - S3-compatible object storage -- AWS S3, Hugging Face Storage Buckets,
   Cloudflare R2, Backblaze B2, MinIO and others
+- Hugging Face Hub dataset and model repositories
 
 Archive directories by their configured labels, such as `raw-data`, `output`, or `docs`. Select `cache` explicitly to include it. GitHub supplies its own source-code download for the commit at the release tag.
 
@@ -49,8 +50,8 @@ where that name is registered. See the
 archives, separate GitHub repositories, and the all-label selection.
 The `projr_yml_dest_add_*()` helpers below write both the `remotes` entry and
 the `build.dest` selection. To register a remote without publishing to it, use
-`projr_yml_remote_add_local()`, `projr_yml_remote_add_github()` or
-`projr_yml_remote_add_s3()`; select it later with `projr_yml_dest_add()`, or as
+`projr_yml_remote_add_local()`, `projr_yml_remote_add_github()`,
+`projr_yml_remote_add_s3()` or `projr_yml_remote_add_hf()`; select it later with `projr_yml_dest_add()`, or as
 a source of raw inputs with `projr_yml_source_add()`.
 
 ## GitHub Destinations
@@ -212,6 +213,92 @@ only if it does not already exist, so two builds cannot publish there at
 once. After a crash, delete that object once no build is running. S3 deletions
 are permanent; projr only removes objects under the label and version it is
 updating.
+
+## Hugging Face Hub repositories
+
+An `hf` remote stores files in a Hugging Face dataset or model repository, with
+the same layout as a local or S3 destination: `<prefix>/<label>/v1.2.3/...` for
+an archive and `<prefix>/<label>/...` for latest, with `VERSION`, the directory
+histories and the publication records at the prefix root. Files are stored
+individually, not zipped, and every publication is a set of Git commits, so the
+repository keeps the full history.
+
+```yaml
+remotes:
+  hf:
+    hub:
+      repo: my-namespace/my-analysis-data
+      prefix: study           # optional; the repository root by default
+build:
+  dest:
+    hub:
+      content: [raw-data, output]
+```
+
+| Field under `remotes.hf.<title>` | Meaning |
+|---|---|
+| `repo` | Required. `namespace/name` of an existing repository. |
+| `repo-type` | `dataset` (default) or `model`. |
+| `revision` | Branch to publish to and read from. Defaults to `main`. |
+| `prefix` | Path prefix in the repository; accepts `@branch`, `@version` and `@uuid`. |
+| `token-env` | Name of the environment variable holding this remote's token. |
+
+Register it from R with `projr_yml_remote_add_hf()`, then select it with
+`projr_yml_dest_add()`, or do both at once with `projr_yml_dest_add_hf()`:
+
+```{r eval=FALSE}
+projr_yml_dest_add_hf(
+  "hub",
+  content = c("raw-data", "output"),
+  repo = "my-namespace/my-analysis-data"
+)
+```
+
+projr talks to the Hub through the official Python client. Install it, with
+the Xet storage backend, for the Python projr uses (`PROJR_PYTHON`, else
+`python3`, else `python`):
+
+```sh
+pip install "huggingface_hub[hf_xet]"
+```
+
+A build that publishes to an `hf` remote checks this before it runs. Tokens
+never go in `_projr.yml`: `huggingface_hub` uses `HF_TOKEN` or the login
+saved by `hf auth login`. To use a different token for one remote, put it in
+another environment variable (for example in `_environment.local`) and name
+that variable in `token-env`.
+
+Each publication is a short sequence of commits, each made on top of the
+previous one, so a commit by anyone else in between stops projr:
+
+1. An opening commit adds `<prefix>/.projr/publish.json`, recording the
+   version and labels being published.
+2. New and changed files go up in data commits of at most 500 files or 2 GB
+   each (set `PROJR_HF_COMMIT_FILES` and `PROJR_HF_COMMIT_BYTES` to change
+   this).
+3. One closing commit removes obsolete files, writes the manifests, `VERSION`
+   and publication records, and deletes `publish.json`.
+4. projr tags the closing commit `v<version>` (`<prefix>/v<version>` when a
+   prefix is set). An existing tag for an archive version stops the
+   publication before anything is committed.
+
+`projr_get("hf", remote = ...)`, `projr_source()` and
+`projr_restore(destination = "hf:<title>")` read from the head of `revision`,
+verify names and hashes against the manifest, and write plain files: no
+links into the Hugging Face cache, and no cache folders.
+
+While `publish.json` exists, the repository is being published or a
+publication did not finish, so it may be partly updated. Builds and readers
+refuse to use it. If a publication fails before any data commit, projr removes
+`publish.json` again; after that, it stays. Once no publication is running,
+check the repository, delete `<prefix>/.projr/publish.json`, and publish
+again. Tags still point at complete publications.
+
+Choose an `hf` repository for versioned, browsable releases that people find
+and download on the Hub, with a dataset card and Git history. For a large or
+frequently replaced scratch store, a Hugging Face Storage Bucket through the
+`s3` remote type avoids a commit per publication and the per-repository
+limits on files and commits.
 
 ## Customization Options
 

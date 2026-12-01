@@ -1,3 +1,21 @@
+# projr (development version)
+
+* New `hf` remote type for Hugging Face Hub dataset and model repositories.
+  Register one under `remotes.hf.<title>` with a `repo` (and optionally
+  `repo-type`, `revision`, `prefix` and `token-env`) using
+  `projr_yml_remote_add_hf()` or `projr_yml_dest_add_hf()`. It uses the local
+  and S3 destinations' layout, archive and latest structures, manifests,
+  VERSION and publication records. projr publishes through the Python
+  `huggingface_hub` client (`pip install "huggingface_hub[hf_xet]"`) in a
+  short sequence of commits: an opening commit adds
+  `<prefix>/.projr/publish.json`, files go up in capped data commits, and one
+  closing commit writes the deletions and metadata and removes
+  `publish.json`; the closing commit is tagged `v<version>`. A commit by
+  anyone else in between stops the publication. `projr_get("hf", remote =
+  ...)`, `projr_source()` and `projr_restore(destination = "hf:<title>")`
+  read plain files from it, and refuse a repository whose `publish.json`
+  shows an unfinished publication.
+
 # projr 0.11.0
 
 * Builds now run Python (`.py`) scripts and hooks anywhere R scripts are
