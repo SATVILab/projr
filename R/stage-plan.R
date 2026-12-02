@@ -1,6 +1,6 @@
 # Plain pipelines and inline scripts retain their place between dependency graphs.
 .stage_barrier <- function(id, scripts) {
-  list(id = id, barrier = TRUE, scripts = as.character(scripts))
+  list(id = id, barrier = TRUE, scripts = scripts %||% character())
 }
 
 .pipeline_nodes <- function(name, pipeline) {
@@ -52,7 +52,8 @@
       barrier = FALSE,
       scripts = .yml_scripts_normalize(
         stage[["scripts"]],
-        paste0(field, ".scripts")
+        paste0(field, ".scripts"),
+        stage_outputs = outputs
       ),
       inputs = .stage_strings(stage[["inputs"]], paste0(field, ".inputs")),
       outputs = outputs,

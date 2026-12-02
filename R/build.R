@@ -227,7 +227,7 @@ projr_build_patch <- function(
 #' sets its development successor, such as `0.0.2-1`. Staged outputs are available in the build folder,
 #' `.projr/v<version>/` (see [projr_path_get_cache_build()]).
 #'
-#' @param scripts character vector.
+#' @param scripts Character vector of paths or a list of script selections.
 #' Paths or glob patterns for scripts to build, relative to the project root
 #' or absolute. Supported types are `.R` and `.py` scripts and `.Rmd` and
 #' `.qmd` documents. Python scripts run with `PROJR_PYTHON`, `python3` or
@@ -242,6 +242,9 @@ projr_build_patch <- function(
 #' alphabetically. When every entry is an exclusion, use these automatic rules
 #' and skip the matching files. In a YAML scripts list, use an entry such
 #' as `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`.
+#' A `parallel` list entry groups independent branches of R or Python scripts.
+#' Each branch runs its scripts in order. Enable concurrent branches with
+#' `settings.parallel.enabled` and set their limit with `settings.parallel.workers`.
 #'
 #' Explicit selections run in order, with each glob expanded alphabetically. Listing an R or Python
 #' script or standalone document twice runs it twice. A repeated project document is an error.
@@ -265,6 +268,7 @@ projr_build_patch <- function(
 #' @examples
 #' \dontrun{
 #' projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
+#' projr_build_dev(scripts = list(list(parallel = c("fit.R", "check.py"))))
 #' }
 #'
 #' @export
@@ -376,8 +380,6 @@ projr_build_dev <- function(
       after = FALSE
     )
   }
-  mode <- .pipeline_mode(bump_component)
-  pipeline_plan <- .pipeline_plan(mode, scripts)
   # set and unset environment variables
   .env_set(unset = TRUE)
   on.exit(.env_unset(), add = TRUE, after = FALSE)
@@ -398,6 +400,8 @@ projr_build_dev <- function(
   on.exit(restore_config(), add = TRUE, after = FALSE)
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
+  mode <- .pipeline_mode(bump_component)
+  pipeline_plan <- .pipeline_plan(mode, scripts)
   stages <- .stage_plan(pipeline_plan)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
