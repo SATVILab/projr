@@ -17,7 +17,8 @@ projr_build(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 
 projr_build_major(
@@ -29,7 +30,8 @@ projr_build_major(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 
 projr_build_minor(
@@ -41,7 +43,8 @@ projr_build_minor(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 
 projr_build_patch(
@@ -53,7 +56,8 @@ projr_build_patch(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 }
 \arguments{
@@ -149,6 +153,10 @@ outputs. projr remembers approval for this checkout in the user's R
 configuration directory. In a noninteractive session, pass the root
 explicitly (for example, \code{project = "."}) to authorize this build without
 saving approval.}
+
+\item{force_stages}{Run all selected stages afresh with \code{TRUE}, or supply
+exact pipeline-qualified names such as \code{"primary:fit"}. The default
+\code{FALSE} reuses stages whose declared inputs and outputs still match.}
 }
 \description{
 .build_output` Builds project to output, which

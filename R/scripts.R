@@ -101,7 +101,9 @@
     unlist(.yml_hooks_get(NULL), use.names = FALSE),
     unlist(.yml_dev_get_hooks(NULL), use.names = FALSE),
     unlist(
-      lapply(.yml_get(NULL)[["pipelines"]], `[[`, "hooks"),
+      lapply(.yml_get(NULL)[["pipelines"]], function(pipeline) {
+        c(pipeline[["hooks"]], lapply(pipeline[["stages"]], `[[`, "hooks"))
+      }),
       use.names = FALSE
     ),
     unlist(lapply(.yml_script_get(NULL), `[[`, "path"), use.names = FALSE)

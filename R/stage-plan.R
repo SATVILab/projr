@@ -1,0 +1,264 @@
+# Plain pipelines and inline scripts retain their place between dependency graphs.
+.stage_barrier <- function(id, scripts) {
+  list(id = id, barrier = TRUE, scripts = as.character(scripts))
+}
+
+.pipeline_nodes <- function(name, pipeline) {
+  key <- paste0("pipelines.", name)
+  if (!"stages" %in% names(pipeline)) {
+    scripts <- .yml_scripts_normalize(
+      pipeline[["scripts"]],
+      paste0(key, ".scripts")
+    )
+    return(list(.stage_barrier(name, scripts)))
+  }
+  if ("scripts" %in% names(pipeline)) {
+    stop(key, " must choose either scripts or stages.", call. = FALSE)
+  }
+  stages <- pipeline[["stages"]]
+  key <- paste0(key, ".stages")
+  .yml_check_remote_mapping(stages, key)
+  if (!length(stages) || any(grepl("[:,]", names(stages)))) {
+    stop(key, " requires stage names without ':' or ','.", call. = FALSE)
+  }
+  lapply(names(stages), function(nm) {
+    stage <- stages[[nm]]
+    field <- paste(key, nm, sep = ".")
+    .yml_check_remote_mapping(
+      stage,
+      field,
+      c("scripts", "hooks", "inputs", "outputs", "files", "always-run")
+    )
+    if (is.null(stage[["scripts"]])) {
+      stop(field, ".scripts must declare the stage's scripts.", call. = FALSE)
+    }
+    hooks <- stage[["hooks"]]
+    .yml_check_remote_mapping(
+      hooks,
+      paste0(field, ".hooks"),
+      c("pre", "post", "both")
+    )
+    for (phase in names(hooks)) {
+      .stage_strings(hooks[[phase]], paste(field, "hooks", phase, sep = "."))
+    }
+    always_run <- stage[["always-run"]] %||% FALSE
+    .assert_flag(always_run, nm = paste0(field, ".always-run"))
+    outputs <- .stage_strings(stage[["outputs"]], paste0(field, ".outputs"))
+    if (!length(outputs) && !always_run) {
+      stop(field, " requires output labels or always-run: true.", call. = FALSE)
+    }
+    list(
+      id = paste(name, nm, sep = ":"),
+      barrier = FALSE,
+      scripts = .yml_scripts_normalize(
+        stage[["scripts"]],
+        paste0(field, ".scripts")
+      ),
+      inputs = .stage_strings(stage[["inputs"]], paste0(field, ".inputs")),
+      outputs = outputs,
+      files = .stage_strings(stage[["files"]], paste0(field, ".files")),
+      pre = unique(.pipeline_hooks_stage(hooks, "pre")),
+      post = unique(.pipeline_hooks_stage(hooks, "post")),
+      always_run = always_run
+    )
+  })
+}
+
+.stage_strings <- function(entries, key) {
+  if (!length(entries)) {
+    return(character())
+  }
+  if (
+    !is.character(entries) ||
+      !is.null(names(entries)) ||
+      anyNA(entries) ||
+      any(!nzchar(trimws(entries)))
+  ) {
+    stop(key, " must list non-empty strings.", call. = FALSE)
+  }
+  unique(entries)
+}
+
+# Bind only selected nodes to this checkout. Existing paths are read here;
+# stage inputs may arrive from build.source, hooks or a producer later.
+.stage_plan <- function(plan) {
+  nodes <- plan[["stages"]]
+  if (!length(nodes)) {
+    return(NULL)
+  }
+  outputs <- unlist(lapply(nodes, `[[`, "outputs"), use.names = FALSE)
+  inputs <- unlist(lapply(nodes, `[[`, "inputs"), use.names = FALSE)
+  raw <- .yml_dir_get_label_raw(NULL)
+  labels <- unique(c(outputs, inputs, raw))
+  unknown <- setdiff(labels, c("data", names(.yml_dir_get(NULL))))
+  if (length(unknown)) {
+    stop(
+      "Unknown stage directory labels: ",
+      paste(unknown, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  if (length(intersect(outputs, raw))) {
+    stop(
+      "Raw inputs cannot be stage outputs: ",
+      paste(intersect(outputs, raw), collapse = ", "),
+      call. = FALSE
+    )
+  }
+  if (anyDuplicated(outputs)) {
+    stop(
+      "Multiple stages produce ",
+      outputs[[anyDuplicated(outputs)]],
+      ".",
+      call. = FALSE
+    )
+  }
+  # Validate configured publication directories and the build's safe paths.
+  paths <- unlist(lapply(c(FALSE, TRUE), function(safe) {
+    vapply(
+      labels,
+      function(label) {
+        path <- projr_path_get_dir(
+          label,
+          safe = safe,
+          format = "absolute",
+          create = FALSE
+        )
+        .path_resolve_links(path)
+      },
+      character(1)
+    )
+  }))
+  for (i in which(names(paths) %in% outputs)) {
+    label <- names(paths)[[i]]
+    others <- paths[names(paths) != label]
+    overlap <- fs::path_has_parent(others, paths[[i]]) |
+      fs::path_has_parent(paths[[i]], others)
+    if (any(overlap)) {
+      stop(
+        "Overlapping stage directory paths: ",
+        label,
+        " and ",
+        names(others)[which(overlap)[[1L]]],
+        ".",
+        call. = FALSE
+      )
+    }
+  }
+
+  nodes <- lapply(.stage_order(nodes), function(node) {
+    scripts <- .scripts_get_final(node$scripts)
+    engines <- .engines_get(scripts)
+    node$engines <- engines
+    if (!node$barrier) {
+      for (phase in c("pre", "post")) {
+        hooks <- .stage_files(node[[phase]], node$id, glob = FALSE)
+        if (any(!tolower(tools::file_ext(hooks)) %in% c("r", "py"))) {
+          stop(node$id, " hooks must be R or Python scripts.", call. = FALSE)
+        }
+        node[[phase]] <- hooks
+      }
+      node$file_patterns <- node$files
+      node$files <- .stage_files(node$files, node$id, glob = TRUE)
+    }
+    node$scripts <- as.character(.path_get(as.character(unlist(
+      engines,
+      use.names = FALSE
+    ))))
+    node
+  })
+  projects <- vapply(
+    nodes,
+    function(node) {
+      any(names(node$engines) %in% c("quarto_project", "bookdown"))
+    },
+    logical(1)
+  )
+  if (sum(projects) > 1L) {
+    ids <- vapply(nodes[projects], `[[`, character(1), "id")
+    stop(
+      "A project render cannot be split across stages: ",
+      paste(ids, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+  # A renderer also writes to docs when its stage does not name that label.
+  # Collection and its cleanup happen after every stage has finished.
+  renders <- vapply(
+    nodes,
+    function(node) {
+      any(!names(node$engines) %in% c("r", "python"))
+    },
+    logical(1)
+  )
+  owners <- which(vapply(
+    nodes,
+    function(node) "docs" %in% node$outputs,
+    logical(1)
+  ))
+  if (any(renders) && "docs" %in% inputs) {
+    stop(
+      nodes[[which(renders)[[1L]]]]$id,
+      " produces rendered docs, which are collected after all stages. A stage cannot consume those docs.",
+      call. = FALSE
+    )
+  }
+  if (length(owners) && any(which(renders) != owners)) {
+    stop(
+      "Rendered documents and stage ",
+      nodes[[owners]]$id,
+      " would both write docs. Put them in one stage.",
+      call. = FALSE
+    )
+  }
+  nodes
+}
+
+.stage_files <- function(entries, id, glob) {
+  matches <- lapply(entries, function(entry) {
+    path <- as.character(.path_get(path.expand(entry)))
+    files <- if (glob && !file.exists(path)) Sys.glob(path) else path
+    files <- files[file.exists(files) & fs::is_file(files)]
+    if (!length(files)) {
+      stop(id, ": missing declared file '", entry, "'.", call. = FALSE)
+    }
+    sort(files, method = "radix")
+  })
+  unique(as.character(unlist(matches, use.names = FALSE)))
+}
+
+# Take the earliest currently ready node, including newly ready predecessors
+# of later declarations. Barriers depend on earlier nodes and block later ones.
+.stage_order <- function(nodes) {
+  producer <- rep(seq_along(nodes), lengths(lapply(nodes, `[[`, "outputs")))
+  names(producer) <- unlist(lapply(nodes, `[[`, "outputs"), use.names = FALSE)
+  barriers <- which(vapply(nodes, `[[`, logical(1), "barrier"))
+  dependencies <- lapply(seq_along(nodes), function(i) {
+    before <- if (i %in% barriers) seq_len(i - 1L) else barriers[barriers < i]
+    upstream <- producer[intersect(nodes[[i]]$inputs, names(producer))]
+    c(before, upstream)
+  })
+  order <- integer()
+  remaining <- seq_along(nodes)
+  while (length(remaining)) {
+    ready <- vapply(
+      dependencies[remaining],
+      function(deps) all(deps %in% order),
+      logical(1)
+    )
+    if (!any(ready)) {
+      ids <- vapply(nodes[remaining], `[[`, character(1), "id")
+      stop(
+        "Stage dependency cycle or conflicting ordered barrier involving ",
+        paste(ids, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+    next_node <- remaining[which(ready)[[1L]]]
+    order <- c(order, next_node)
+    remaining <- remaining[remaining != next_node]
+  }
+  nodes[order]
+}

@@ -496,3 +496,28 @@ test_that(".build_buildlog_add returns FALSE for dev builds", {
     }
   )
 })
+
+test_that("recorded builds read inline and historical multiline profiles in order", {
+  skip_if(.is_test_select())
+  record <- function(lines) {
+    .get_build_record(
+      c("#### v1.0.0: Built", "**Metadata**", "", lines, "", "**Pipeline**"),
+      "v1.0.0"
+    )$profile
+  }
+  key <- "- `projr` profile:"
+  expect_identical(record(c(key, "research", "print")), c("research", "print"))
+  expect_identical(
+    record(paste(key, c("research", "print"))),
+    c("research", "print")
+  )
+  expect_identical(record(character()), character())
+})
+
+test_that("missing and explicitly empty pipeline records remain distinct", {
+  skip_if(.is_test_select())
+  header <- "#### v1.0.0: Completed"
+  expect_null(.get_build_record(header, "v1.0.0")$pipeline)
+  log <- c(header, "**Pipeline**", "", "```yaml", "name: []", "```")
+  expect_identical(.get_build_record(log, "v1.0.0")$pipeline, character())
+})

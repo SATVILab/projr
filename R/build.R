@@ -46,6 +46,9 @@
 #' this build. Inline `scripts` and `hooks`, and the `scripts` argument of
 #' `projr_build_dev()`, still combine with it. Default is `NULL`, using the
 #' configured selection.
+#' @param force_stages Run all selected stages afresh with `TRUE`, or supply
+#'   exact pipeline-qualified names such as `"primary:fit"`. The default
+#'   `FALSE` reuses stages whose declared inputs and outputs still match.
 #' @param archive_github `TRUE`,`FALSE` orcharacter vector of
 #' directory labels.
 #' If `TRUE`, then all directories (`raw-data`, `output`, etc)
@@ -106,7 +109,8 @@ projr_build <- function(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 ) {
   old_wd <- setwd(.build_prepare_project(project))
   on.exit(setwd(old_wd), add = TRUE)
@@ -121,7 +125,8 @@ projr_build <- function(
     archive_github = archive_github,
     archive_local = archive_local,
     always_archive = always_archive,
-    clear_output = clear_output
+    clear_output = clear_output,
+    force_stages = force_stages
   )
 }
 
@@ -136,7 +141,8 @@ projr_build_major <- function(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 ) {
   projr_build(
     bump_component = "major",
@@ -148,7 +154,8 @@ projr_build_major <- function(
     archive_local = archive_local,
     always_archive = always_archive,
     clear_output = clear_output,
-    project = project
+    project = project,
+    force_stages = force_stages
   )
 }
 
@@ -163,7 +170,8 @@ projr_build_minor <- function(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 ) {
   projr_build(
     bump_component = "minor",
@@ -175,7 +183,8 @@ projr_build_minor <- function(
     archive_local = archive_local,
     always_archive = always_archive,
     clear_output = clear_output,
-    project = project
+    project = project,
+    force_stages = force_stages
   )
 }
 
@@ -190,7 +199,8 @@ projr_build_patch <- function(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 ) {
   projr_build(
     bump_component = "patch",
@@ -202,7 +212,8 @@ projr_build_patch <- function(
     archive_local = archive_local,
     always_archive = always_archive,
     clear_output = clear_output,
-    project = project
+    project = project,
+    force_stages = force_stages
   )
 }
 
@@ -264,7 +275,8 @@ projr_build_dev <- function(
   profile = NULL,
   pipeline = NULL,
   clear_output = "never",
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 ) {
   .assert_flag(bump, TRUE)
   if (bump) {
@@ -281,7 +293,8 @@ projr_build_dev <- function(
     args_engine = args_engine,
     profile = profile,
     pipeline = pipeline,
-    clear_output = clear_output
+    clear_output = clear_output,
+    force_stages = force_stages
   )
 }
 
@@ -325,7 +338,8 @@ projr_build_dev <- function(
   archive_github = FALSE,
   archive_local = FALSE,
   always_archive = TRUE,
-  clear_output = NULL
+  clear_output = NULL,
+  force_stages = FALSE
 ) {
   # One build writer per project, shared with projcli. Released last.
   # A build started from inside a build (README, hook, script) shares its
@@ -343,9 +357,6 @@ projr_build_dev <- function(
     on.exit(Sys.setenv(PROJR_PROFILE = old_profile), add = TRUE, after = FALSE)
   }
   bump_component <- .build_output_get_bump_component(bump_component)
-  if (!nested && !.build_get_output_run(bump_component)) {
-    .build_dev_version_guard()
-  }
   if (!is.null(pipeline)) {
     if (isFALSE(pipeline)) {
       pipeline <- .pipeline_none
@@ -365,12 +376,39 @@ projr_build_dev <- function(
       after = FALSE
     )
   }
-  .pipeline_report(.pipeline_plan(.pipeline_mode(bump_component)))
+  mode <- .pipeline_mode(bump_component)
+  pipeline_plan <- .pipeline_plan(mode, scripts)
   # set and unset environment variables
   .env_set(unset = TRUE)
   on.exit(.env_unset(), add = TRUE, after = FALSE)
+  output_run <- .build_get_output_run(bump_component)
+  version_run_on_list <- if (output_run) {
+    .version_run_onwards_get(bump_component, initial = "0.0.1")
+  }
+  dev_successor <- if (!nested && !output_run) .build_pending_dev_version()
+  version <- if (output_run) {
+    version_run_on_list$desc[["run"]]
+  } else {
+    dev_successor %||% .version_get_v(required = FALSE)
+  }
+  if (!is.null(version)) {
+    Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
+  }
+  restore_config <- .config_start_run()
+  on.exit(restore_config(), add = TRUE, after = FALSE)
+  # Physical stage paths depend on this build's version, including the
+  # versioned staging folder. Validate them before changing the checkout.
+  stages <- .stage_plan(pipeline_plan)
+  forced <- .stage_forced(stages, force_stages)
+  .pipeline_report(pipeline_plan)
+  if (!is.null(dev_successor)) {
+    .cli_step(
+      "{.version_get_v()} is a completed build; setting development version to {dev_successor}"
+    )
+    projr_version_set(dev_successor)
+  }
   engines <- tryCatch(
-    .engines_get(.scripts_get(scripts, bump_component, profile = NULL)),
+    .build_planned_engines(stages, scripts, bump_component, profile = NULL),
     error = identity
   )
   if (!inherits(engines, "error")) {
@@ -378,20 +416,6 @@ projr_build_dev <- function(
   }
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
-  output_run <- .build_get_output_run(bump_component)
-  version_run_on_list <- if (output_run) {
-    .version_run_onwards_get(bump_component, initial = "0.0.1")
-  }
-  version <- if (output_run) {
-    version_run_on_list$desc[["run"]]
-  } else {
-    .version_get_v(required = FALSE)
-  }
-  if (!is.null(version)) {
-    Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
-  }
-  restore_config <- .config_start_run()
-  on.exit(restore_config(), add = TRUE, after = FALSE)
   clear_output <- .build_get_clear_output(clear_output)
 
   build_type <- if (output_run) "output" else "dev"
@@ -471,7 +495,8 @@ projr_build_dev <- function(
           always_archive,
           engines,
           documents,
-          version_run_on_list
+          version_run_on_list,
+          stages
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
           unique(c(.path_get(), dirname(documents)))
@@ -491,19 +516,23 @@ projr_build_dev <- function(
           add = TRUE,
           after = FALSE
         )
-        engines <- .build_engines_override_project(
-          engines,
-          restore_project,
-          args_by_engine[["quarto_project"]][["profile"]]
-        )
-
         # Build stage
         if (length(engines)) {
           .cli_stage_header("Build", build_type)
         } else {
           .cli_info("No scripts or documents selected")
         }
-        rendered <- .build_engines(engines, version_run_on_list, args_by_engine)
+        stage_state <- if (length(stages)) .stage_state(mode)
+        rendered <- .build_run_plan(
+          engines,
+          stages,
+          stage_state,
+          forced,
+          restore_project,
+          version_run_on_list,
+          args_by_engine,
+          clear_output
+        )
 
         # Post-build stage
         .cli_stage_header("Post-Build", build_type)
@@ -519,9 +548,13 @@ projr_build_dev <- function(
           clear_output,
           total_time,
           rendered,
-          restore_project
+          restore_project,
+          .buildlog_get_pipeline(stage_state$decisions, pipeline_plan)
         )
 
+        if (!nested) {
+          .stage_save(stage_state)
+        }
         build_success <- TRUE
       },
       warning = function(w) {
@@ -573,13 +606,14 @@ projr_build_dev <- function(
   always_archive,
   engines,
   documents,
-  version_run_on_list
+  version_run_on_list,
+  stages = NULL
 ) {
   .cli_step("Checking project configuration")
 
   projr_yml_check(NULL)
   .yml_hooks_check_exist(NULL)
-  .build_python_check(engines, .is_dev_build(bump_component))
+  .build_python_check(engines, .is_dev_build(bump_component), stages)
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
   # Record the managed files before anything changes them (`.build_recovery_*`).
@@ -668,7 +702,8 @@ projr_build_dev <- function(
   clear_output,
   total_time,
   engines,
-  restore_project
+  restore_project,
+  pipeline_log = .buildlog_get_pipeline()
 ) {
   output_run <- .build_get_output_run(bump_component)
 
@@ -686,7 +721,8 @@ projr_build_dev <- function(
     version_run_on_list,
     msg,
     total_time,
-    .buildlog_get_destinations(archive_github, archive_local)
+    .buildlog_get_destinations(archive_github, archive_local),
+    pipeline_log
   )
 
   # record (version, rmd, git)
@@ -724,7 +760,8 @@ projr_build_dev <- function(
   version_run_on_list,
   msg,
   total_time,
-  destinations = .buildlog_get_destinations()
+  destinations = .buildlog_get_destinations(),
+  pipeline_log = .buildlog_get_pipeline()
 ) {
   output_run <- .build_get_output_run(bump_component)
   if (!output_run) {
@@ -752,7 +789,8 @@ projr_build_dev <- function(
     bump_component = bump_component,
     version_run_on_list = version_run_on_list,
     total_time = total_time,
-    destinations = destinations
+    destinations = destinations,
+    pipeline_log = pipeline_log
   )
 
   # update README
@@ -857,17 +895,11 @@ projr_build_dev <- function(
 # A development build that starts on a completed production build's version
 # first moves to its development successor, which the post-build step sets
 # but leaves uncommitted, so a fresh clone or a reset can lose it.
-.build_dev_version_guard <- function() {
+.build_pending_dev_version <- function() {
   released <- .version_completed_file()
-  if (is.null(released) || !identical(.buildlog_last_version(), released)) {
-    return(invisible(FALSE))
+  if (!is.null(released) && identical(.buildlog_last_version(), released)) {
+    .version_dev_successor()
   }
-  version_dev <- .version_dev_successor()
-  .cli_step(
-    "{released} is a completed build; setting development version to {version_dev}"
-  )
-  projr_version_set(version_dev)
-  invisible(TRUE)
 }
 
 .build_post_dev <- function(bump_component, version_run_on_list, msg) {

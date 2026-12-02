@@ -491,7 +491,7 @@ projr_version_get <- function() {
 .version_append <- function(path) {
   .assert_string(path, required = TRUE)
   run <- .config_run()
-  version <- if (is.null(run)) .version_get_v(required = FALSE) else run$version
+  version <- if (is.null(run)) .template_version() else run$version
   file.path(path, version %||% "dev")
 }
 

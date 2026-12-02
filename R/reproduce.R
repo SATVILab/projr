@@ -82,10 +82,17 @@ projr_reproduce <- function(
   on.exit(restore_context(), add = TRUE)
   Sys.setenv(PROJR_BUILD_HEAD = paste0("ref: refs/heads/", build$branch))
   record <- .get_build_record(.buildlog_read(), build$version)
-  old_profile <- .set_envvar(c(
-    PROJR_PROFILE = paste(record$profile, collapse = ",")
-  ))
-  on.exit(.set_envvar(old_profile), add = TRUE)
+  selection <- c(PROJR_PROFILE = paste(record$profile, collapse = ","))
+  if (!is.null(record$pipeline)) {
+    selection["PROJR_PIPELINE"] <- if (length(record$pipeline)) {
+      paste(record$pipeline, collapse = ",")
+    } else {
+      .pipeline_none
+    }
+    selection["PROJR_REPRODUCE_PIPELINE"] <- selection["PROJR_PIPELINE"]
+  }
+  old_selection <- .set_envvar(selection)
+  on.exit(.set_envvar(old_selection), add = TRUE)
 
   baseline <- .reproduce_baseline(build$version, destination)
   dirs <- .reproduce_check_dirs()

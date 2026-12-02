@@ -39,8 +39,12 @@
 projr_build_check_packages <- function(profile = NULL) {
   restore_library <- .build_renv_library_start()
   on.exit(restore_library())
-  scripts <- .scripts_get(NULL, "patch", profile)
-  engines <- .engines_get(scripts)
+  if (!is.null(profile)) {
+    previous <- .set_envvar(c(PROJR_PROFILE = paste(profile, collapse = ",")))
+    on.exit(.set_envvar(previous), add = TRUE)
+  }
+  stages <- .stage_plan(.pipeline_plan("build"))
+  engines <- .build_planned_engines(stages, NULL, "patch", profile)
   missing <- .build_renv_missing_renderers(engines, inspect = FALSE)
   .build_check_packages(profile, names(engines), missing)
 }

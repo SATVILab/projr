@@ -93,6 +93,7 @@ The `.projr/` folder belongs to the project. Git can track its configuration
 and manifests so a fresh checkout knows which files belonged to a build.
 The production build history goes in `.projr/BUILDLOG.md` and can be committed
 with the analysis. Detailed logs for individual runs stay local in `.projr/logs/`.
+Reusable stage records stay local in `.projr/stages/` across build-folder cleanup.
 
 A build or restore moves recognized configuration files and manifests from
 the earlier `_projr/` layout. Read-only queries still work on older checkouts.
@@ -193,7 +194,10 @@ and `Thumbs.db`. You can delete those defaults after initialization.
 | `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to `projr_build_dev()` takes precedence. |
 | `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`, `.projr/dev/`) after it succeeds. Production builds always clear theirs. |
 | `build.hooks`, `dev.hooks` | Each accepts `pre`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
-| `pipelines.<name>` | A named set of `scripts` and `hooks` with the same formats as the inline settings. |
+| `pipelines.<name>` | Define an ordered `scripts` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
+| `pipelines.<name>.stages.<stage>` | Specify `scripts`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
+| `pipelines.<name>.stages.<stage>.files` | File paths or globs from the project root for additional dependencies, such as a sourced R file or a parameter file. Each entry must match an existing file. |
+| `pipelines.<name>.stages.<stage>.always-run` | Set to `true` for work with external effects or dependencies that cannot be fingerprinted. Defaults to `false`. |
 | `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds fall back to `build.pipeline`. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
 A script selection accepts `.R`, `.py`, `.Rmd` and `.qmd` paths or glob patterns.
@@ -214,6 +218,10 @@ With a pipeline selected, inline `scripts` and `hooks` under `build` or
 entries. Their key position relative to `pipeline`
 decides whether they run before or after the pipeline's entries. See
 [named pipelines](scripts-and-hooks.html#named-pipelines).
+For an analysis that feeds a report, declare the analysis output as a report
+input. Pass `force_stages = TRUE` to run all selected stages once, or pass
+qualified names such as `"primary:fit"` to force specific stages. See the
+[worked stage example](scripts-and-hooks.html#dependency-aware-stages).
 
 For example, suppose a Quarto project has the following selection.
 

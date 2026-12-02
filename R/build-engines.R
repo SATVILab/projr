@@ -60,9 +60,9 @@
 .build_engines <- function(
   engines,
   version_run_on_list,
-  args_by_engine = list()
+  args_by_engine = list(),
+  collected = new.env(parent = emptyenv())
 ) {
-  collected <- list()
   for (index in seq_along(engines)) {
     engine <- names(engines)[[index]]
     standalone <- engine %in% c("quarto_document", "rmd")

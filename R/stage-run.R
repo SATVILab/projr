@@ -1,0 +1,318 @@
+# Successful, checkout-local stage records. A build accumulates its changes in
+# memory and installs them together only after all build work succeeds.
+.stage_digest <- function(x) {
+  digest::digest(x, algo = "sha256", serializeVersion = 2)
+}
+
+.stage_state <- function(mode, profile = .profile_get(), root = .path_get()) {
+  state <- new.env(parent = emptyenv())
+  state$root <- root
+  state$file <- file.path(
+    root,
+    ".projr",
+    "stages",
+    paste0(.stage_digest(list(mode, profile)), ".json")
+  )
+  previous <- if (file.exists(state$file)) {
+    tryCatch(jsonlite::read_json(state$file), error = function(e) NULL)
+  }
+  state$records <- if (
+    is.list(previous) &&
+      identical(previous$format, 1L) &&
+      is.list(previous$stages)
+  ) {
+    previous$stages
+  } else {
+    list()
+  }
+  state$decisions <- list()
+  state$changed <- FALSE
+  state
+}
+
+.stage_save <- function(state) {
+  if (is.null(state) || !state$changed) {
+    return(invisible(FALSE))
+  }
+  dir <- dirname(state$file)
+  fs::dir_create(dir)
+  tmp <- tempfile(tmpdir = dir)
+  on.exit(unlink(tmp), add = TRUE)
+  jsonlite::write_json(
+    list(format = 1L, stages = state$records),
+    tmp,
+    auto_unbox = TRUE
+  )
+  fs::file_move(tmp, state$file)
+  invisible(TRUE)
+}
+
+# Include empty directories, hidden files and the distinction between an empty
+# and a missing root. Links and special files have no portable byte snapshot.
+.stage_directory <- function(path) {
+  if (!dir.exists(path)) {
+    if (file.exists(path) || fs::is_link(path)) {
+      return(NA_character_)
+    }
+    return(NULL)
+  }
+  if (fs::is_link(path)) {
+    return(NA_character_)
+  }
+  entries <- sort(
+    as.character(fs::dir_ls(path, recurse = TRUE, all = TRUE)),
+    method = "radix"
+  )
+  types <- as.character(fs::file_info(entries, follow = FALSE)$type)
+  if (!all(types %in% c("file", "directory"))) {
+    return(NA_character_)
+  }
+  .stage_digest(list(
+    names = as.character(fs::path_rel(entries, start = path)),
+    types = types,
+    hashes = unname(.hash_file(entries[types == "file"]))
+  ))
+}
+
+.stage_directories <- function(labels, staged_only = character()) {
+  snapshots <- lapply(labels, function(label) {
+    path <- function(safe) {
+      as.character(projr_path_get_dir(
+        label,
+        safe = safe,
+        format = "absolute",
+        create = FALSE
+      ))
+    }
+    configured <- path(FALSE)
+    safe <- path(TRUE)
+    # The staged location can change with the version. Keep its role in the
+    # fingerprint and compare the actual files available to this build.
+    paths <- if (label %in% staged_only) safe else unique(c(configured, safe))
+    values <- lapply(paths, .stage_directory)
+    list(path = configured, present = any(dir.exists(paths)), values = values)
+  })
+  absent <- vapply(
+    snapshots,
+    function(x) !x$present,
+    logical(1)
+  )
+  list(
+    signature = .stage_digest(stats::setNames(snapshots, labels)),
+    missing = labels[absent],
+    complete = !anyNA(unlist(
+      lapply(snapshots, `[[`, "values"),
+      use.names = FALSE
+    ))
+  )
+}
+
+.stage_file_hashes <- function(paths) {
+  paths <- as.character(paths)
+  if (!length(paths)) {
+    return(character())
+  }
+  missing <- paths[!fs::is_file(paths)]
+  if (length(missing)) {
+    stop(
+      "Missing stage file: ",
+      missing[[1L]],
+      call. = FALSE
+    )
+  }
+  .hash_file(paths)
+}
+
+.stage_software <- function(stage, root) {
+  scripts <- c(stage$scripts, stage$pre, stage$post)
+  python <- any(.script_is_python(scripts))
+  r <- any(!.script_is_python(scripts))
+  locks <- c(if (r) "renv.lock", if (python) "uv.lock")
+  env_files <- file.path(
+    root,
+    c(
+      "_environment",
+      "_environment.local",
+      "_environment.required",
+      paste0("_environment-", .env_profile_get(), recycle0 = TRUE)
+    )
+  )
+  env_files <- env_files[file.exists(env_files)]
+  entries <- unlist(
+    lapply(env_files, readLines, warn = FALSE),
+    use.names = FALSE
+  )
+  variables <- .env_var_nm_get(entries)
+  variables <- unique(grep("^[A-Za-z_][A-Za-z0-9_]*$", variables, value = TRUE))
+  files <- c(env_files, file.path(root, c(locks, ".Renviron", ".Rprofile")))
+  pinned <- all(file.exists(file.path(root, locks)))
+  packages <- if (r && pinned) {
+    utils::installed.packages(fields = "RemoteSha")[,
+      c("Package", "Version", "Built", "LibPath", "RemoteSha"),
+      drop = FALSE
+    ]
+  }
+  interpreter <- if (python && pinned) {
+    # A lockfile alone cannot tell which interpreter and installed packages a
+    # plain Python script will actually see.
+    command <- paste(
+      "import importlib.metadata as md, json, sys",
+      "packages = sorted((d.metadata.get('Name') or '', d.version or '') for d in md.distributions())",
+      "print(json.dumps([sys.executable, sys.version, sys.path, packages]))",
+      sep = "\n"
+    )
+    info <- processx::run(
+      .python_get(),
+      c("-c", command),
+      error_on_status = FALSE
+    )
+    if (info$status == 0L) info$stdout
+  }
+  list(
+    pinned = pinned && (!python || !is.null(interpreter)),
+    files = .stage_file_hashes(files[file.exists(files)]),
+    runtime = c(
+      R.version.string,
+      R.version$platform,
+      Sys.getlocale(),
+      .libPaths()
+    ),
+    environment = if (length(variables)) {
+      Sys.getenv(variables, unset = NA_character_)
+    },
+    packages = packages,
+    python = interpreter
+  )
+}
+
+.stage_run <- function(
+  stage,
+  state,
+  run,
+  context = list(),
+  force = FALSE,
+  clear_output = "never"
+) {
+  if (stage$barrier) {
+    return(run())
+  }
+  id <- stage$id
+  completed <- FALSE
+  on.exit(
+    {
+      if (!completed) {
+        .log_build_append(paste("Stage", id, "did not complete."), "error")
+      }
+    },
+    add = TRUE
+  )
+  inputs <- .stage_directories(stage$inputs)
+  if (length(inputs$missing)) {
+    stop(
+      "Stage ",
+      id,
+      " is missing input directories: ",
+      paste(inputs$missing, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+  software <- .stage_software(stage, state$root)
+  signature <- .stage_digest(list(
+    inputs = inputs$signature,
+    scripts = .stage_file_hashes(stage$scripts),
+    pre = .stage_file_hashes(stage$pre),
+    post = .stage_file_hashes(stage$post),
+    # A pre-hook or predecessor may have added or removed glob matches.
+    files = .stage_file_hashes(.stage_files(
+      stage$file_patterns %||% stage$files,
+      id,
+      glob = TRUE
+    )),
+    engines = stage$engines,
+    outputs = stage$outputs,
+    context = context,
+    software = software
+  ))
+  prior <- state$records[[id]]
+  render <- any(!names(stage$engines) %in% c("r", "python"))
+  # With post clearing, configured output directories are purged before the
+  # staged bytes are installed, so only the staged copy can satisfy the build.
+  staged_only <- if (identical(clear_output, "post")) {
+    .yml_dir_get_label_output(NULL)
+  }
+  outputs <- NULL
+  reason <- if (force) {
+    "forced"
+  } else if (stage$always_run) {
+    "configured to always run"
+  } else if (!length(stage$outputs)) {
+    "no declared outputs"
+  } else if (!software$pinned) {
+    "software environment is unpinned"
+  } else if (!inputs$complete) {
+    "input contains a link or special file"
+  } else if (render) {
+    "document outputs are collected after rendering"
+  } else if (!is.list(prior)) {
+    "no successful record"
+  } else if (!identical(signature, prior$signature)) {
+    "stage signature changed"
+  } else {
+    outputs <- .stage_directories(stage$outputs, staged_only)
+    if (
+      length(outputs$missing) ||
+        !outputs$complete ||
+        !identical(outputs$signature, prior$outputs)
+    ) {
+      "outputs missing or changed"
+    }
+  }
+  skip <- is.null(reason)
+  action <- if (skip) "skip" else "run"
+  if (skip) {
+    reason <- "signature and outputs match"
+  }
+  .cli_info("Stage {id}: {action} ({reason})")
+  result <- NULL
+  if (!skip) {
+    result <- run()
+    outputs <- .stage_directories(stage$outputs, staged_only)
+    # The ordinary build collector installs rendered documents after the stage.
+    missing <- if (render) setdiff(outputs$missing, "docs") else outputs$missing
+    if (length(missing)) {
+      stop(
+        "Stage ",
+        id,
+        " did not produce: ",
+        paste(missing, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+    record <- if (
+      outputs$complete &&
+        inputs$complete &&
+        software$pinned &&
+        length(stage$outputs) &&
+        !stage$always_run &&
+        !render
+    ) {
+      list(signature = signature, outputs = outputs$signature)
+    }
+    state$records[[id]] <- record
+    state$changed <- state$changed || !identical(prior, record)
+  }
+  state$decisions[[id]] <- list(
+    action = action,
+    reason = reason,
+    signature = signature,
+    inputs = inputs$signature,
+    outputs = outputs$signature
+  )
+  .cli_debug(
+    "Stage {id}: signature {signature}, inputs {inputs$signature}, outputs {outputs$signature}"
+  )
+  completed <- TRUE
+  invisible(result)
+}
