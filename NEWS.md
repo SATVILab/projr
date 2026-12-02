@@ -1,4 +1,4 @@
-# Development version
+# projr 0.15.0
 
 * `projr_comp_clone()` and `projr_comp_run()` clone and build the projects of
   a compendium. List repos.list lines under `comp.repos` and projects under
