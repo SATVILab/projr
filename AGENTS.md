@@ -68,6 +68,10 @@ Production builds use `build.renv: pre-and-post` by default. Accept `pre`, `post
 - Keep source documents and their directories trackable. Ignore renderer-generated output and intermediates at their project-relative paths, including beside nested documents. Install predictable rules before rendering and retain ignore rules for newly created intermediates after a failed render. The root `README.Rmd` renders to `README.md`. Keep that Markdown and its `README_files/` figures trackable, and predict `README.html` only when another document produces it.
 - Collect project outputs from the configured safe documentation directory. Collect standalone outputs and their companion assets together in the configured documentation directory. When names collide, keep the affected documents in their project-relative subdirectories and report any remaining conflicts before collecting outputs.
 
+### Compendiums
+
+- Top-level `comp` holds `repos` (repos.list lines, passed verbatim to `repos clone --file` by `projr_comp_clone()`) and `projects` (each a directory name, or a mapping with `project`, `profile` and `build`: `dev` (default), `patch`, `minor` or `major`). A profile replaces either list whole. `projr_comp_run()` builds them sequentially, each through `callr` in its own directory with `PROJR_PROFILE` and `PROJR_RUN_CONFIG` cleared, passing `project = <root>`. Inputs between projects come from each project's `build.source` (`R/comp.R`).
+
 ### Including directories in an output
 
 - Set `directories.<receiving output>.include` to declared raw, docs or output labels. Copy each complete directory to a subdirectory named for its source label, including nested outputs in dependency order.

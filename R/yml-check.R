@@ -39,6 +39,7 @@ projr_yml_check <- function(profile = NULL) {
       .yml_dir_check(profile)
       .yml_build_check(profile)
       .yml_dev_check(profile)
+      .comp_check(.yml_get(profile)[["comp"]])
       .yml_metadata_check(profile)
       .yml_scripts_check(profile)
       .yml_hooks_check_config(profile)

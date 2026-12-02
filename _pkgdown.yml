@@ -51,6 +51,7 @@ reference:
   - projr_build_minor
   - projr_build_major
   - projr_build_check_packages
+  - projr_comp_clone
   - projr_uv_install
   - projr_init_hf
   - projr_get

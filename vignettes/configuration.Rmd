@@ -684,6 +684,34 @@ and the local files still match the record, `if-change` downloads nothing.
 An unpinned URL is downloaded again on each `if-change` check. These remotes
 keep no history, so only what the URL or record serves now is available.
 
+### Building several projects in order
+
+A compendium's `_projr.yml` can list its repositories under `comp.repos`
+(repos.list lines, used as written) and the projects to build, in order,
+under `comp.projects`:
+
+```yaml
+comp:
+  repos:
+    - SATVILab/AnalysisPrimary@primary AnalysisPrimary
+    - SATVILab/ReportPrimary ReportPrimary
+  projects:
+    - project: AnalysisPrimary
+      profile: storeacscytof
+      build: dev
+    - ReportPrimary
+```
+
+`projr_comp_clone()` clones them with the `repos` tool. `projr_comp_run()`
+builds each project in a fresh R session started in its directory, so its own
+renv library applies. projr must be installed there. `build` is `dev` (the
+default), `patch`, `minor` or `major`, and `profile` is that project's projr
+profile(s). The run stops at the first failure and names the projects that
+were completed and those not started. A compendium profile can replace
+`comp.projects`, so `projr_comp_run(profile = "report-only")` can run a
+shorter chain. Each project takes its inputs from its own `build.source`,
+for example a `project` remote with `stage: dev`.
+
 `directories.<label>.source` and a `source` field under `remotes` are no
 longer supported. Use `build.source` instead.
 
