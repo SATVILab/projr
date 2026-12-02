@@ -399,22 +399,46 @@
   }
   locator <- if (!is.null(project)) .cas_gh_locator(project, title, snapshot)
   original <- .cas_gh_locator_bytes(locator)
+  key <- digest::digest(list(repo, api, tag, title), algo = "sha256")
+  recovery <- if (!is.null(project)) {
+    .cas_local_path(
+      fs::path_real(project),
+      paste0(".projr/recovery/cas-github/", key, ".json")
+    )
+  }
   reference <- if (!is.null(original)) {
     .cas_gh_reference(jsonlite::parse_json(rawToChar(original)), repo, api, tag)
+  }
+  release <- .gh_read_release(repo, tag, token, api)
+  exports <- grep("^proj-cas-store-", names(release$assets), value = TRUE)
+  recovered <- NULL
+  base <- original
+  if (is.null(reference) && length(exports)) {
+    intent <- .cas_gh_locator_bytes(recovery)
+    if (!is.null(intent)) {
+      intent <- .cas_fields(
+        jsonlite::parse_json(rawToChar(intent)),
+        c("snapshot", "binding")
+      )
+      .cas_digests(.cas_string(intent$snapshot))
+      reference <- .cas_gh_reference(intent$binding, repo, api, tag)
+    }
+    if (
+      is.null(reference) ||
+        !identical(exports, reference$asset) ||
+        !intent$snapshot %in% names(reference$snapshots)
+    ) {
+      stop(
+        "GitHub CAS exports exist without a trusted checkout locator. Recover the locator from Git.",
+        call. = FALSE
+      )
+    }
+    recovered <- intent$snapshot
+    base <- .cas_encode(intent$binding)
   }
   if (!is.null(snapshot) && !snapshot %in% names(reference$snapshots)) {
     stop(
       "Trusted checkout locator for the requested CAS snapshot is missing.",
-      call. = FALSE
-    )
-  }
-  release <- .gh_read_release(repo, tag, token, api)
-  if (
-    is.null(reference) &&
-      any(startsWith(names(release$assets) %||% character(), "proj-cas-store-"))
-  ) {
-    stop(
-      "GitHub CAS exports exist without a trusted checkout locator. Recover the locator from Git.",
       call. = FALSE
     )
   }
@@ -424,7 +448,6 @@
   run <- if (!is.null(project) && is.null(snapshot)) .config_run(project)
   store <- tempfile("cas-store-", tmpdir = workspace)
   if (!is.null(run)) {
-    key <- digest::digest(list(repo, api, tag, title), algo = "sha256")
     cache <- file.path(dirname(run$path), "github-cas", key)
     stamp <- file.path(cache, "base")
     fs::dir_create(cache, mode = "0700")
@@ -438,7 +461,7 @@
         call. = FALSE
       )
     }
-    observed <- digest::digest(list(original, asset$id), algo = "sha256")
+    observed <- digest::digest(list(base, asset$id), algo = "sha256")
     if (
       file.exists(stamp) && !identical(readLines(stamp, warn = FALSE), observed)
     ) {
@@ -466,13 +489,44 @@
     fs::file_move(store, writer)
     store <- writer
   }
+  save <- function(snapshot, bytes, previous) {
+    history <- .cas_gh_locator(project, title, snapshot)
+    existing <- .cas_gh_locator_bytes(history)
+    if (!is.null(existing)) {
+      old <- .cas_gh_reference(
+        jsonlite::parse_json(rawToChar(existing)),
+        repo,
+        api,
+        tag
+      )
+      if (!snapshot %in% names(old$snapshots)) {
+        stop("GitHub CAS snapshot locator conflicts.", call. = FALSE)
+      }
+    }
+    if (!identical(.cas_gh_locator_bytes(locator), previous)) {
+      stop("GitHub CAS base locator changed during publication.", call. = FALSE)
+    }
+    if (is.null(existing)) {
+      .cas_gh_save_locator(history, bytes)
+    }
+    .cas_gh_save_locator(locator, bytes)
+    if (is.null(previous)) {
+      unlink(recovery)
+    }
+    invisible(snapshot)
+  }
+  if (write && !is.null(recovered)) {
+    # Only the writer holding the publication claim promotes the recovered,
+    # verified ZIP. Preflight and ordinary retrieval leave the checkout alone.
+    save(recovered, base, original)
+    original <- base
+  }
   publish <- function(snapshot) {
     if (!write) {
       stop("GitHub CAS store was opened for reading.", call. = FALSE)
     }
     .cas_digests(.cas_string(snapshot))
-    current <- function() .cas_gh_locator_bytes(.cas_gh_locator(project, title))
-    if (!identical(current(), original)) {
+    if (!identical(.cas_gh_locator_bytes(locator), original)) {
       stop("GitHub CAS base locator changed during publication.", call. = FALSE)
     }
     export <- .cas_gh_export(store, tag, workspace)
@@ -520,6 +574,15 @@
         call. = FALSE
       )
     }
+    bytes <- .cas_encode(binding)
+    if (is.null(original)) {
+      # Save the locally computed identity before even the first upload. An
+      # acknowledged upload and its readback can fail independently.
+      .cas_gh_save_locator(
+        recovery,
+        .cas_encode(list(snapshot = snapshot, binding = binding))
+      )
+    }
     if (is.null(.cas_gh_asset(release, ref$asset))) {
       .gh_release_asset_upload_httr(
         repo,
@@ -535,36 +598,7 @@
     on.exit(unlink(checked, recursive = TRUE), add = TRUE)
     release <- .gh_read_release(repo, tag, token, api)
     .cas_gh_download(repo, api, token, release, ref, workspace, checked)
-    bytes <- .cas_encode(binding)
-    if (length(bytes) > 16 * 1024^2) {
-      stop("Oversized GitHub CAS project locator.", call. = FALSE)
-    }
-    function() {
-      history <- .cas_gh_locator(project, title, snapshot)
-      existing <- .cas_gh_locator_bytes(history)
-      if (!is.null(existing)) {
-        old <- .cas_gh_reference(
-          jsonlite::parse_json(rawToChar(existing)),
-          repo,
-          api,
-          tag
-        )
-        if (!snapshot %in% names(old$snapshots)) {
-          stop("GitHub CAS snapshot locator conflicts.", call. = FALSE)
-        }
-      }
-      if (!identical(current(), original)) {
-        stop(
-          "GitHub CAS base locator changed during publication.",
-          call. = FALSE
-        )
-      }
-      if (is.null(existing)) {
-        .cas_gh_save_locator(history, bytes)
-      }
-      .cas_gh_save_locator(.cas_gh_locator(project, title), bytes)
-      invisible(snapshot)
-    }
+    function() save(snapshot, bytes, original)
   }
   list(store = store, publish = publish)
 }

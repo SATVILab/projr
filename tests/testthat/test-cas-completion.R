@@ -159,3 +159,75 @@ test_that("GitHub CAS hides interrupted builds until a build row reaches the rel
     force = TRUE
   )
 })
+
+test_that("the publishing checkout recovers an interrupted first GitHub CAS upload", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("zip", "3.0.0")
+  .test_local_github_releases("archive")
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  download <- .cas_gh_download
+  failed_id <- NULL
+  local_mocked_bindings(.cas_gh_download = function(
+    repo,
+    api,
+    token,
+    release,
+    reference,
+    ...
+  ) {
+    if (is.null(failed_id)) {
+      failed_id <<- names(reference$snapshots)
+      stop("injected first readback failure")
+    }
+    download(repo, api, token, release, reference, ...)
+  })
+  usethis::with_project(
+    project,
+    {
+      .yml_set(
+        list(
+          directories = list(`raw-data` = list(path = "_raw_data")),
+          remotes = list(github = list(archive = list(structure = "cas"))),
+          build = list(
+            git = FALSE,
+            scripts = list(),
+            dest = list(archive = list(content = "raw-data"))
+          )
+        ),
+        "default"
+      )
+      projr_version_set("0.1.0-1")
+      path <- projr_path_get("raw-data", "input")
+      writeLines("first", path)
+      expect_error(
+        projr_build_patch(project = project),
+        "first readback failure"
+      )
+      target <- list(id = "archive", repo = "fixture/project")
+      scratch <- withr::local_tempdir()
+      expect_error(
+        .cas_github_store(target, "archive", scratch, withr::local_tempdir()),
+        "without a trusted"
+      )
+      first <- projr_get_github(
+        remote = "archive",
+        label = "raw-data",
+        snapshot = failed_id,
+        out = withr::local_tempdir()
+      )
+      expect_identical(readLines(file.path(first, "input")), "first")
+      expect_false(file.exists(.cas_gh_locator(project, "archive")))
+      writeLines("retry", path)
+      projr_build_patch(project = project)
+      result <- projr_get_github(
+        remote = "archive",
+        label = "raw-data",
+        out = scratch
+      )
+      expect_identical(readLines(file.path(result, "input")), "retry")
+      expect_true(file.exists(.cas_gh_locator(project, "archive", failed_id)))
+      expect_length(fs::dir_ls(".projr/recovery/cas-github"), 0L)
+    },
+    force = TRUE
+  )
+})
