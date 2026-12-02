@@ -367,6 +367,19 @@
     always_archive
   )
   .cli_info("Updating {type} destination '{target$id}'")
+  if (identical(target$structure, "cas")) {
+    return(.with_remote_target(
+      type,
+      target,
+      .cas_send_title(
+        type,
+        title,
+        target,
+        content_vec,
+        .build_get_output_run(bump_component)
+      )
+    ))
+  }
   .with_remote_target(type, target, {
     # The destination root that every label's records share.
     remote_pre <- .pub_remote_pre(type, target, content_vec[[1L]])

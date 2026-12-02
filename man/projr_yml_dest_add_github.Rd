@@ -27,7 +27,7 @@ Options are the labels of directories
 in the active \code{projr} configuration,
 or \code{code} for the source archive GitHub provides with a release tag.}
 
-\item{structure}{"latest" or "archive".
+\item{structure}{"archive" (default), "latest", or "cas" for a content-addressed tree archive.
 Structure of the remote. Default is NULL.}
 
 \item{overwrite}{logical.

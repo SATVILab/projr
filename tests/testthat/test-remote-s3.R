@@ -304,3 +304,30 @@ test_that("a remote's aws-profile wins over credentials in the environment", {
     "needs aws_access_key_id"
   )
 })
+
+test_that("S3 CAS uploads each distinct object and restores historical labels", {
+  skip_if(.is_test_select())
+  target <- .test_s3_bucket()
+  prefix <- .test_s3_k(target, "tree-store")
+  project <- .test_s3_project(target, list(prefix = prefix, structure = "cas"))
+  fs::dir_create("_raw_data/nested-empty")
+  projr_build_patch(project = project, msg = "First")
+  keys <- function() .test_s3_keys(target, prefix)
+  objects <- grep("^objects/", keys(), value = TRUE)
+  expect_gte(length(objects), 1L)
+  projr_build_patch(project = project, msg = "Same")
+  expect_setequal(grep("^objects/", keys(), value = TRUE), objects)
+  writeLines("changed", "_raw_data/a.txt")
+  projr_build_patch(project = project, msg = "Changed")
+  expect_length(setdiff(grep("^objects/", keys(), value = TRUE), objects), 1L)
+  expect_length(grep("^tree-snapshots/v1/", keys()), 3L)
+  path <- projr_get(
+    "s3",
+    remote = "store",
+    label = "raw-data",
+    version = "0.0.2",
+    out = withr::local_tempdir()
+  )
+  expect_identical(readLines(file.path(path, "a.txt")), "a")
+  expect_true(dir.exists(file.path(path, "nested-empty")))
+})

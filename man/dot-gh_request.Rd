@@ -10,7 +10,8 @@
   headers = character(),
   body_json = NULL,
   body_file = NULL,
-  dest_file = NULL
+  dest_file = NULL,
+  max_bytes = NULL
 )
 }
 \arguments{
@@ -28,6 +29,8 @@ disk as the raw request body.}
 
 \item{dest_file}{Character string or \code{NULL}. Write the response body to
 this file instead of keeping it in memory.}
+
+\item{max_bytes}{Optional upper bound on bytes written to \code{dest_file}.}
 }
 \value{
 A list with \code{status} (integer), \code{headers} (named list, lower-case

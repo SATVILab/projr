@@ -739,7 +739,7 @@ projr_use_data <- function(
 # -------
 
 .opt_remote_get_structure <- function() {
-  c("archive", "latest")
+  c("archive", "latest", "cas")
 }
 
 .opt_remote_get_type <- function() {

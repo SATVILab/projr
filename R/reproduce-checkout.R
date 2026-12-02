@@ -206,6 +206,77 @@
     branch = branch,
     version = version,
     build_commit = build_commit,
+    metadata_commit = .reproduce_cas_commit(run, build_commit, limit, version),
     code_commit = code_commit
   )
+}
+
+
+# A build's post-build commit records its results before archives publish. Only
+# follow direct, locator-only successors for that same version, within the
+# selected branch/commit limit. Analysis code stays at its original commit.
+.reproduce_cas_commit <- function(run, build, limit, version) {
+  if (identical(build, limit)) {
+    return(build)
+  }
+  pattern <- paste0(
+    "^Record CAS snapshot [0-9a-f]{64} for ",
+    gsub(".", "[.]", version, fixed = TRUE),
+    "$"
+  )
+  log <- run(
+    "log",
+    "--ancestry-path",
+    "--extended-regexp",
+    paste0("--grep=", pattern),
+    "--format=%H%x09%P%x09%s",
+    paste0(build, "..", limit)
+  )
+  if (!length(log)) {
+    return(build)
+  }
+  rows <- strsplit(log, "\t")
+  rows <- Filter(
+    function(row) length(row) == 3L && grepl(pattern, row[3L]),
+    rows
+  )
+  current <- build
+  repeat {
+    children <- Filter(function(row) row[2L] == current, rows)
+    if (!length(children)) {
+      return(current)
+    }
+    if (length(children) > 1L) {
+      stop("Ambiguous CAS locator history for ", version, ".", call. = FALSE)
+    }
+    child <- children[[1L]]
+    paths <- run(
+      "diff-tree",
+      "--no-commit-id",
+      "--name-only",
+      "--no-renames",
+      "-r",
+      child[1L]
+    )
+    shard <- "[a-f0-9]{2}/[a-f0-9]{62}"
+    allowed <- paste0(
+      "^\\.projr/remotes/",
+      shard,
+      "/((hf/|s3/)?(references|trees|tree-snapshots)/v1/",
+      shard,
+      "[.]json|cas-github/v1/(current[.]json|snapshots/",
+      shard,
+      "[.]json))$"
+    )
+    id <- strsplit(child[3L], " ", fixed = TRUE)[[1L]][4L]
+    exact <- paste0("/", substr(id, 1L, 2L), "/", substring(id, 3L), ".json")
+    if (
+      !length(paths) ||
+        !all(grepl(allowed, paths)) ||
+        !any(endsWith(paths, exact))
+    ) {
+      return(current)
+    }
+    current <- child[1L]
+  }
 }

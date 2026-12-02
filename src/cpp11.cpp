@@ -5,6 +5,13 @@
 #include "cpp11/declarations.hpp"
 #include <R_ext/Visibility.h>
 
+// cas.cpp
+std::string cas_blake3_derive(std::string context, cpp11::raws bytes);
+extern "C" SEXP _projr_cas_blake3_derive(SEXP context, SEXP bytes) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(cas_blake3_derive(cpp11::as_cpp<cpp11::decay_t<std::string>>(context), cpp11::as_cpp<cpp11::decay_t<cpp11::raws>>(bytes)));
+  END_CPP11
+}
 // claim.cpp
 bool claim_file_create(cpp11::strings paths, cpp11::strings contents);
 extern "C" SEXP _projr_claim_file_create(SEXP paths, SEXP contents) {
@@ -36,6 +43,7 @@ extern "C" SEXP _projr_manifest_file_bytes(SEXP files, SEXP hashes, SEXP indices
 
 extern "C" {
 static const R_CallMethodDef CallEntries[] = {
+    {"_projr_cas_blake3_derive",   (DL_FUNC) &_projr_cas_blake3_derive,   2},
     {"_projr_claim_file_create",   (DL_FUNC) &_projr_claim_file_create,   2},
     {"_projr_hash_files_cpp",      (DL_FUNC) &_projr_hash_files_cpp,      1},
     {"_projr_manifest_file_bytes", (DL_FUNC) &_projr_manifest_file_bytes, 3},

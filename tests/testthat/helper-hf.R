@@ -91,6 +91,7 @@
             list(
               path = p,
               blob_id = unname(tools::md5sum(tree[[p]])),
+              sha256 = digest::digest(file = tree[[p]], algo = "sha256"),
               size = file.size(tree[[p]])
             )
           })

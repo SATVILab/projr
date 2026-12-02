@@ -17,6 +17,12 @@
   paths <- stats::setNames(as.character(paths), labels)
   protected <- character()
   for (source in sources) {
+    if (!is.null(source$cas) && !is.null(source$project)) {
+      protected <- c(
+        protected,
+        file.path(source$project, c(".projr", "_projr", ".git"))
+      )
+    }
     if (source$type == "local") {
       protected <- c(protected, source$root)
     }
@@ -101,6 +107,102 @@
     }
     existing <- existing_hashes[[label]] %||%
       .restore_build_hashes(path, hashing)
+    # CAS records directory shape as well as file membership. Verify the
+    # selected remote before an empty or matching MD5 list can bypass it.
+    archives <- Filter(function(source) !is.null(source$cas), sources)
+    cas <- Filter(
+      function(source) !is.null(.cas_get_reference(source, version, label)),
+      archives
+    )
+    if (length(cas)) {
+      roots <- vapply(
+        cas,
+        function(source) {
+          id <- .cas_get_reference(source, version, label)
+          index <- source$index
+          index$tree[index$reference == id & index$label == label][[1L]]
+        },
+        ""
+      )
+      if (length(unique(roots)) > 1L) {
+        stop(
+          "CAS sources disagree about ",
+          label,
+          " at ",
+          version,
+          ".",
+          call. = FALSE
+        )
+      }
+      source <- cas[[1L]]
+      fs::dir_create(dirname(path))
+      stages[[label]] <- tempfile(".projr-get-", tmpdir = dirname(path))
+      dest <- file.path(stages[[label]], "new")
+      snap <- .cas_get_stage(source, label, version, dest, hashing)
+      for (project in Filter(
+        function(s) s$type %in% c("metadata", "project"),
+        sources
+      )) {
+        expected <- .restore_build_snapshot(
+          project$store,
+          project$csv,
+          label,
+          version
+        )
+        if (
+          (!is.null(expected$id) && !identical(expected$id, snap$id)) ||
+            (!is.null(expected$files) && !identical(expected$files, snap$files))
+        ) {
+          stop(
+            "Sources disagree about ",
+            label,
+            " at ",
+            version,
+            ".",
+            call. = FALSE
+          )
+        }
+      }
+      dirs <- .cas_read_dirs(path)
+      selected <- .cas_read_dirs(dest)
+      if (
+        identical(existing, snap$files) &&
+          identical(dirs, selected) &&
+          dir.exists(path)
+      ) {
+        unlink(dest, recursive = TRUE)
+      } else if (
+        !overwrite &&
+          ((length(existing) &&
+            !identical(
+              unname(existing),
+              unname(snap$files[names(existing)])
+            )) ||
+            length(setdiff(dirs, selected)))
+      ) {
+        stop(
+          "Local files in ",
+          path,
+          " differ from ",
+          version,
+          ". Use ",
+          option,
+          " = TRUE to replace them.",
+          call. = FALSE
+        )
+      }
+      next
+    }
+    if (
+      length(archives) &&
+        all(vapply(
+          sources,
+          function(s) !is.null(s$cas) || s$type == "metadata",
+          TRUE
+        ))
+    ) {
+      stop("No CAS snapshot for ", label, " at ", version, ".", call. = FALSE)
+    }
     expected <- NULL
     project_snapshot <- NULL
     found <- FALSE
@@ -128,6 +230,9 @@
       integer(1)
     )
     for (source in sources[order(priority)]) {
+      if (!is.null(source$cas)) {
+        next
+      }
       snap <- .restore_build_snapshot(source$store, source$csv, label, version)
       if (source$type %in% c("metadata", "project")) {
         project_snapshot <- snap

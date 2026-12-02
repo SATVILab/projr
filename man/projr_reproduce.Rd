@@ -28,16 +28,16 @@ version's inputs and expected outputs.}
 \item{path}{New or empty directory for the clone. By default it is created
 in the R session's temporary directory. Supply a path to keep the results.}
 
-\item{destination}{GitHub archive title or release tag for recovering missing
-snapshots and inputs. Defaults to \code{"archive"}.}
+\item{destination}{Registered archive name or GitHub release tag for recovering
+missing snapshots and inputs. Defaults to \code{"archive"}.}
 }
 \value{
 A list with \code{exact} for the whole comparison, a \code{directories} data
 frame with one row per output or documentation directory and counts of
 identical, changed, missing and extra files, and a \code{files} data frame
 with each label, relative path and status. The result also identifies the
-checkout path, version, code commit, build record commit and dependency
-method. \code{dependencies$packages} lists package names and versions and
+checkout path, version, code commit, build record commit, archive metadata
+commit and dependency method. \code{dependencies$packages} lists package names and versions and
 \code{dependencies$pinned} indicates whether the run used a lockfile.
 A missing baseline cannot produce an exact match.
 }

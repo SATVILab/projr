@@ -13,20 +13,24 @@
 #' @param type A source type, `"local"`, `"github"`, `"s3"` or `"hf"`. For
 #'   `"s3"` and `"hf"`, pass `remote` (a title under `remotes.s3` or
 #'   `remotes.hf` in the current project) and optionally `label`, `version`,
-#'   `out` and `overwrite`.
+#'   `snapshot`, `out` and `overwrite`.
 #' @param ... Arguments for `projr_get_local()` or `projr_get_github()`, or for
 #'   an S3 or Hugging Face remote as described for `type`.
-#' @param path Path to the local analysis that produced the files.
+#' @param path Path to the producing analysis or a local tree-v1 CAS store.
 #' @param repo A producing GitHub project in `owner/repo` or
 #'   `owner/repo@branch` form. Without a branch, use its default branch.
 #' @param remote Title of a remote in the current project's configuration.
 #'   Supply exactly one of this title and the direct source (`path` or `repo`).
 #' @param tag Concrete GitHub release tag. With a direct repository, a tag
-#'   identifies the release without looking up the producer's configuration.
+#'   identifies an ordinary release directly. For a CAS release, omit `tag`
+#'   or supply it alongside `snapshot` to use the producer's tracked locator.
 #' @param label Directory labels to copy. By default, copy the labels recorded
 #'   for the selected build at the source.
 #' @param version Exact build version, with or without a leading `v`. Defaults
 #'   to the producer's completed build or the release's recorded project version.
+#' @param snapshot Optional 64-character, lowercase BLAKE3 identifier of an
+#'   exact tree-v1 CAS snapshot. It selects one immutable reference even when
+#'   multiple references share a version. If supplied, `version` must match.
 #' @param out Directory to receive a subdirectory for each label.
 #' @param overwrite Allow replacement of changed or extra files in the selected
 #'   output directories. Matching files can be reused with either setting.
@@ -34,6 +38,8 @@
 #' @examples
 #' \dontrun{
 #' projr_get_local(path = "../analysis", label = "output", out = "downloads")
+#' # An exact snapshot from a local tree-v1 store
+#' projr_get_local(path = "../cas-store", snapshot = snapshot_id, out = "downloads")
 #' projr_get_github(repo = "owner/analysis@main", label = "raw-data")
 #' projr_get("github", remote = "reports", version = "1.2.0", out = "downloads")
 #' }
@@ -57,9 +63,20 @@ projr_get_local <- function(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 ) {
-  .get_content("local", path, remote, NULL, label, version, out, overwrite)
+  .get_content(
+    "local",
+    path,
+    remote,
+    NULL,
+    label,
+    version,
+    out,
+    overwrite,
+    snapshot
+  )
 }
 
 #' @rdname projr_get
@@ -71,9 +88,20 @@ projr_get_github <- function(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 ) {
-  .get_content("github", repo, remote, tag, label, version, out, overwrite)
+  .get_content(
+    "github",
+    repo,
+    remote,
+    tag,
+    label,
+    version,
+    out,
+    overwrite,
+    snapshot
+  )
 }
 
 # S3 reads a remote registered under `remotes.s3` by name.
@@ -82,10 +110,21 @@ projr_get_github <- function(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 ) {
   .assert_string(remote, TRUE)
-  .get_content("s3", NULL, remote, NULL, label, version, out, overwrite)
+  .get_content(
+    "s3",
+    NULL,
+    remote,
+    NULL,
+    label,
+    version,
+    out,
+    overwrite,
+    snapshot
+  )
 }
 
 # Hugging Face reads a remote registered under `remotes.hf` by name.
@@ -94,10 +133,21 @@ projr_get_github <- function(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 ) {
   .assert_string(remote, TRUE)
-  .get_content("hf", NULL, remote, NULL, label, version, out, overwrite)
+  .get_content(
+    "hf",
+    NULL,
+    remote,
+    NULL,
+    label,
+    version,
+    out,
+    overwrite,
+    snapshot
+  )
 }
 
 .get_content <- function(
@@ -108,14 +158,24 @@ projr_get_github <- function(
   label,
   version,
   out,
-  overwrite
+  overwrite,
+  snapshot = NULL
 ) {
   .assert_string(out, TRUE)
   .assert_flag(overwrite, TRUE)
   workspace <- tempfile("projr-get-")
   fs::dir_create(workspace)
   on.exit(unlink(workspace, recursive = TRUE), add = TRUE)
-  resolved <- .get_resolve(type, direct, remote, tag, label, version, workspace)
+  resolved <- .get_resolve(
+    type,
+    direct,
+    remote,
+    tag,
+    label,
+    version,
+    workspace,
+    snapshot = snapshot
+  )
   .get_install(
     resolved$sources,
     resolved$label,
@@ -140,7 +200,8 @@ projr_get_github <- function(
   workspace,
   metadata = NULL,
   all_versions = FALSE,
-  reads = new.env(parent = emptyenv())
+  reads = new.env(parent = emptyenv()),
+  snapshot = NULL
 ) {
   # Each GitHub remote below sets its own token name; restore it on exit.
   previous_token <- options(projr.github.token_name = NULL)
@@ -155,18 +216,55 @@ projr_get_github <- function(
       call. = FALSE
     )
   }
+  if (!is.null(snapshot)) {
+    .cas_digests(.cas_string(snapshot))
+  }
   .assert_string(tag)
   .assert_directory_labels(label)
   .assert_string(version)
   if (!is.null(version)) {
-    .assert_detect_single(version, "^v?[0-9]+([.-][0-9]+)*$", TRUE)
-    version <- .version_v_add(version)
+    if (is.null(snapshot)) {
+      .assert_detect_single(version, "^v?[0-9]+([.-][0-9]+)*$", TRUE)
+    }
+    version <- .cas_version(version)
   }
   # A pin on build.source names a build in the input archive. The consumer's
   # own build log can have an unrelated entry with the same version number.
   archive_version <- if (all_versions) version
   if (all_versions) {
     version <- NULL
+  }
+  if (
+    type == "local" &&
+      !is.null(direct) &&
+      dir.exists(file.path(direct, "tree-snapshots", "v1"))
+  ) {
+    source <- .cas_get_source(
+      "local",
+      "archive",
+      list(),
+      direct,
+      list(),
+      workspace,
+      project = NULL,
+      snapshot = snapshot
+    )
+    if (!is.null(snapshot)) {
+      version <- .cas_pinned_version(source, version)
+    }
+    version <- version %||% .get_archive_version(source, workspace)
+    labels <- label %||%
+      unique(source$index$label[source$index$version == version])
+    if (!length(labels)) {
+      stop("No published CAS labels for this build.", call. = FALSE)
+    }
+    .assert_directory_labels(labels)
+    return(list(
+      sources = list(source),
+      label = labels,
+      version = version,
+      producer = list()
+    ))
   }
   if (!is.null(remote) || type == "local") {
     root <- if (is.null(remote)) fs::path_real(direct) else .path_get()
@@ -200,7 +298,7 @@ projr_get_github <- function(
       stop("repo must be owner/repo or owner/repo@branch.", call. = FALSE)
     }
     repo <- sub("@.*$", "", direct)
-    if (is.null(tag)) {
+    if (is.null(tag) || !is.null(snapshot)) {
       branch <- if (repo != direct) substring(direct, nchar(repo) + 2L)
       producer <- .get_github_project(
         repo,
@@ -218,7 +316,7 @@ projr_get_github <- function(
 
   sources <- list()
   record <- producer$record
-  if (is.null(remote) && is.null(tag)) {
+  if (is.null(snapshot) && is.null(remote) && is.null(tag)) {
     version <- version %||% producer$version
   }
   if (type == "local" && is.null(remote)) {
@@ -236,7 +334,7 @@ projr_get_github <- function(
   yml <- if (is.null(remote)) record$yml %||% producer$yml else producer$yml
   titles <- if (!is.null(remote)) {
     remote
-  } else if (!is.null(tag)) {
+  } else if (!is.null(tag) && is.null(snapshot)) {
     tag
   } else {
     unique(c(
@@ -252,6 +350,17 @@ projr_get_github <- function(
     if (!is.null(remote) && !is.null(version)) {
       def <- .yml_remote_definition(type, key, record$yml) %||% def
     }
+    if (!is.null(snapshot) && !identical(def$structure, "cas")) {
+      if (!is.null(remote)) {
+        stop("snapshot requires a CAS remote.", call. = FALSE)
+      }
+      next
+    }
+    if (
+      !is.null(snapshot) && !is.null(tag) && !identical(def$tag %||% key, tag)
+    ) {
+      next
+    }
     if (is.null(def) && !is.null(remote)) {
       stop("Unknown ", type, " remote: ", remote, call. = FALSE)
     }
@@ -261,6 +370,9 @@ projr_get_github <- function(
     # Skip a remote whose declared content cannot supply the labels.
     held <- .yml_remote_definition(type, key, yml = producer$yml)
     if (is.null(remote) && is.null(tag) && "content" %in% names(held)) {
+      if (identical(held$structure, "cas") && isTRUE(held$content)) {
+        held$content <- label %||% TRUE
+      }
       held <- unlist(held[["content"]], use.names = FALSE)
       if (!length(held) || (!is.null(label) && !any(label %in% held))) {
         next
@@ -281,6 +393,21 @@ projr_get_github <- function(
       optional = is.null(remote) && is.null(tag)
     )
     if (is.null(target)) {
+      next
+    }
+    if (identical(def$structure, "cas")) {
+      source <- .cas_get_source(
+        type,
+        key,
+        def,
+        target,
+        producer,
+        workspace,
+        snapshot = snapshot
+      )
+      if (length(source$refs) || !is.null(remote)) {
+        sources[[length(sources) + 1L]] <- source
+      }
       next
     }
     source <- list(
@@ -345,6 +472,17 @@ projr_get_github <- function(
         next
       }
       source$assets <- names(source$release$assets)
+      if (
+        isTRUE(source$direct_tag) &&
+          any(startsWith(source$assets %||% character(), "proj-cas-store-")) &&
+          !any(c("manifest.zip", "manifest.csv") %in% source$assets)
+      ) {
+        stop(
+          "For a CAS release, supply the producer repository and branch without a tag, ",
+          "or pass snapshot with the tag to select its tracked locator.",
+          call. = FALSE
+        )
+      }
       metadata <- tempfile(tmpdir = workspace)
       fs::dir_create(metadata)
       source$store <- file.path(metadata, "manifests")
@@ -381,6 +519,23 @@ projr_get_github <- function(
   if (!length(sources)) {
     stop("No published manifest found for the selected source.", call. = FALSE)
   }
+  if (!is.null(snapshot)) {
+    archives <- Filter(function(s) !is.null(s$cas), sources)
+    if (!length(archives)) {
+      stop("No CAS remote found for this snapshot.", call. = FALSE)
+    }
+    version <- .cas_pinned_version(archives[[1L]], version)
+    available <- archives[[1L]]$index$label
+    label <- label %||% available
+    if (!all(label %in% available)) {
+      stop(
+        "No such directory in the requested CAS snapshot: ",
+        paste(setdiff(label, available), collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+  }
   version <- archive_version %||%
     version %||%
     .get_archive_version(sources[[1L]], workspace)
@@ -391,13 +546,7 @@ projr_get_github <- function(
     )
   }
   if (is.null(label)) {
-    indexes <- lapply(sources, function(source) {
-      if (.manifest_store_ready(source$store)) {
-        .manifest_store_index(source$store)
-      } else {
-        .manifest_read(source$csv)
-      }
-    })
+    indexes <- lapply(sources, .get_source_index)
     actual <- indexes[vapply(
       sources,
       function(s) s$type != "metadata",
@@ -462,6 +611,13 @@ projr_get_github <- function(
 }
 
 .get_archive_version <- function(source, workspace) {
+  if (!is.null(source$cas)) {
+    id <- .cas_store_select(source$cas, snapshots = source$refs)
+    if (is.null(id)) {
+      return(NULL)
+    }
+    return(.cas_version(source$refs[[id]]$version))
+  }
   if (source$type == "github") {
     previous <- options(projr.github.token_name = source$token)
     on.exit(options(previous), add = TRUE)

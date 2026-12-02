@@ -96,6 +96,10 @@ Store package bookkeeping under `.projr/` (optional configuration in `config/`, 
 - `projr_get_local()` accepts a local analysis path or a current-project remote name. `projr_get_github()` accepts a producer repository (optionally qualified with `@branch`) or a registered remote name, and an optional release tag. Direct reads work outside a project. Local reads require neither Git nor a network connection.
 - Use the source manifest and available files to retrieve labels from a completed build, independently of the current publishing selection. Default to the latest completed build, accept an exact version and verify filenames and hashes before installing files under `out/<label>/`. Require `overwrite = TRUE` to replace conflicting contents. Return the absolute output paths named by label.
 
+### Content-addressed archives
+
+`structure: cas` uses projcli tree-v1 metadata and BLAKE3. Store file objects, directory trees and completed snapshot references separately. Preserve recorded empty directories and verify restored bytes before making them visible. Local stores default to remote metadata and support project or both placement. S3 and Hugging Face store individual objects. GitHub stores immutable full-store ZIPs and verifies them against checkout locators. Keep projr accounting under `.projr/publication/` on hierarchical CAS remotes so projcli can export the store. Keep the default ordinary archive layout and its existing histories readable.
+
 ### Reproducing a completed build
 
 - `projr_reproduce()` clones into a new or empty directory. Use the latest completed build on the selected branch, an exact version, or the last completed build reachable as of a commit. When both a commit and version are specified, use that commit's code with the named version's inputs and expected outputs.

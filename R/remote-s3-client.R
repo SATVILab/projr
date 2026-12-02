@@ -159,6 +159,50 @@
   !is.null(.s3_etag(key))
 }
 
+# Prefer a service-verified full-object SHA-256 for immutable payload reuse.
+# An endpoint without checksum support falls back to checking the object bytes.
+.s3_cas_head <- function(key) {
+  client <- .s3_client()
+  tryCatch(
+    client$head_object(
+      Bucket = .s3_bucket(),
+      Key = key,
+      ChecksumMode = "ENABLED"
+    ),
+    error = function(e) {
+      if (.s3_is_not_found(e)) {
+        return(NULL)
+      }
+      if (
+        grepl(
+          "NotImplemented|InvalidRequest|HTTP (400|403|501)|unused argument",
+          conditionMessage(e)
+        )
+      ) {
+        return(tryCatch(
+          client$head_object(Bucket = .s3_bucket(), Key = key),
+          error = function(e) if (.s3_is_not_found(e)) NULL else stop(e)
+        ))
+      }
+      stop(e)
+    }
+  )
+}
+
+.s3_cas_checksum_matches <- function(head, path) {
+  checksum <- head$ChecksumSHA256
+  length(checksum) == 1L &&
+    !identical(head$ChecksumType, "COMPOSITE") &&
+    identical(
+      checksum,
+      as.character(jsonlite::base64_enc(digest::digest(
+        file = path,
+        algo = "sha256",
+        raw = TRUE
+      )))
+    )
+}
+
 # Download through a short-lived presigned URL, streamed to disk. Some
 # services (Hugging Face) redirect downloads to a CDN; a presigned URL carries
 # no credentials, so following the redirect is safe, and large objects are
@@ -182,9 +226,9 @@
 
 # Upload a local file. With `if_none_match`, the upload fails if the key
 # already exists (an exclusive create), and returns FALSE in that case.
-.s3_put <- function(path, key, if_none_match = FALSE) {
-  if (!if_none_match && file.size(path) > .s3_part_size()) {
-    return(.s3_put_multipart(path, key))
+.s3_put <- function(path, key, if_none_match = FALSE, checksum = FALSE) {
+  if (file.size(path) > .s3_part_size()) {
+    return(.s3_put_multipart(path, key, if_none_match))
   }
   args <- list(
     Bucket = .s3_bucket(),
@@ -194,12 +238,30 @@
   if (if_none_match) {
     args$IfNoneMatch <- "*"
   }
+  if (checksum) {
+    args$ChecksumSHA256 <- jsonlite::base64_enc(digest::digest(
+      args$Body,
+      algo = "sha256",
+      serialize = FALSE,
+      raw = TRUE
+    ))
+  }
   tryCatch(
     {
       do.call(.s3_client()$put_object, args)
       invisible(TRUE)
     },
     error = function(e) {
+      if (
+        checksum &&
+          grepl(
+            "NotImplemented|unsupported.{0,30}checksum|checksum.{0,30}not supported",
+            conditionMessage(e),
+            ignore.case = TRUE
+          )
+      ) {
+        return(.s3_put(path, key, if_none_match = if_none_match))
+      }
       if (
         if_none_match &&
           grepl("HTTP 412|PreconditionFailed", conditionMessage(e))
@@ -236,7 +298,7 @@
 
 # Multipart upload, one part in memory at a time; an incomplete upload is
 # aborted so it leaves nothing behind.
-.s3_put_multipart <- function(path, key) {
+.s3_put_multipart <- function(path, key, if_none_match = FALSE) {
   client <- .s3_client()
   key <- .s3_key(key)
   upload <- client$create_multipart_upload(Bucket = .s3_bucket(), Key = key)
@@ -277,14 +339,31 @@
       break
     }
   }
-  client$complete_multipart_upload(
+  args <- list(
     Bucket = .s3_bucket(),
     Key = key,
     UploadId = id,
     MultipartUpload = list(Parts = parts)
   )
-  done <- TRUE
-  invisible(TRUE)
+  if (if_none_match) {
+    args$IfNoneMatch <- "*"
+  }
+  done <- tryCatch(
+    {
+      do.call(client$complete_multipart_upload, args)
+      TRUE
+    },
+    error = function(e) {
+      if (
+        if_none_match &&
+          grepl("HTTP 412|PreconditionFailed", conditionMessage(e))
+      ) {
+        return(FALSE)
+      }
+      stop(e)
+    }
+  )
+  invisible(done)
 }
 
 # Keys for `profile` from the shared credentials file

@@ -14,8 +14,8 @@
 #'   version's inputs and expected outputs.
 #' @param path New or empty directory for the clone. By default it is created
 #'   in the R session's temporary directory. Supply a path to keep the results.
-#' @param destination GitHub archive title or release tag for recovering missing
-#'   snapshots and inputs. Defaults to `"archive"`.
+#' @param destination Registered archive name or GitHub release tag for recovering
+#'   missing snapshots and inputs. Defaults to `"archive"`.
 #' @details With neither selector, reproduce the latest completed build on the
 #'   branch. A version on its own selects that build and its code.
 #'   With a lockfile, projr restores its package versions with renv. With only
@@ -27,8 +27,8 @@
 #'   frame with one row per output or documentation directory and counts of
 #'   identical, changed, missing and extra files, and a `files` data frame
 #'   with each label, relative path and status. The result also identifies the
-#'   checkout path, version, code commit, build record commit and dependency
-#'   method. `dependencies$packages` lists package names and versions and
+#'   checkout path, version, code commit, build record commit, archive metadata
+#'   commit and dependency method. `dependencies$packages` lists package names and versions and
 #'   `dependencies$pinned` indicates whether the run used a lockfile.
 #'   A missing baseline cannot produce an exact match.
 #' @examples
@@ -60,7 +60,7 @@ projr_reproduce <- function(
   on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
 
   baseline_path <- path
-  if (build$code_commit != build$build_commit) {
+  if (build$code_commit != build$metadata_commit) {
     baseline_path <- file.path(scratch, "baseline")
     worktree <- function(...) {
       .git_run_write(
@@ -69,7 +69,7 @@ projr_reproduce <- function(
         stderr = TRUE
       )
     }
-    worktree("add", "--quiet", "--detach", baseline_path, build$build_commit)
+    worktree("add", "--quiet", "--detach", baseline_path, build$metadata_commit)
     on.exit(
       worktree("remove", "--force", baseline_path),
       add = TRUE,

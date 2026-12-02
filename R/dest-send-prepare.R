@@ -150,7 +150,7 @@
   if (!.dest_send_check(bump_component)) {
     return(invisible(TRUE))
   }
-  seen <- list()
+  seen <- places <- list()
   for (type in .dest_send_get_type(archive_github, archive_local)) {
     archive_type <- .dest_send_get_archive_type(
       type,
@@ -173,6 +173,81 @@
       )
       place <- .dest_overlap_place(type, target)
       content <- .dest_send_title_get_content(title, type, archive_type)
+      address <- if (type %in% c("s3", "hf")) {
+        .dest_overlap_place(type, utils::modifyList(target, list(id = ".")))
+      } else if (type == "github") {
+        place
+      } else {
+        "local"
+      }
+      path <- switch(
+        type,
+        local = .path_resolve_links(target$id),
+        github = "/",
+        paste0("/", .s3_key(target$id))
+      )
+      for (other in places[[address]]) {
+        if (
+          (identical(target$structure, "cas") || other$cas) &&
+            (fs::path_has_parent(path, other$path) ||
+              fs::path_has_parent(other$path, path))
+        ) {
+          stop(
+            "The CAS destination overlaps another selected archive: ",
+            place,
+            " and ",
+            other$place,
+            ". Use disjoint paths or releases.",
+            call. = FALSE
+          )
+        }
+      }
+      places[[address]] <- c(
+        places[[address]],
+        list(list(
+          path = path,
+          place = place,
+          cas = identical(target$structure, "cas")
+        ))
+      )
+      if (
+        identical(target$structure, "cas") &&
+          (!target$send$strategy %in% c("sync-diff", "sync-purge") ||
+            identical(target$send$inspect, "none"))
+      ) {
+        stop(
+          "CAS records a verified full snapshot. Use sync-diff or sync-purge with manifest or file inspection for ",
+          title,
+          ".",
+          call. = FALSE
+        )
+      }
+      if (identical(target$structure, "cas") && type == "local") {
+        directories <- names(.yml_get(NULL)$directories)
+        paths <- vapply(
+          directories,
+          projr_path_get_dir,
+          "",
+          create = FALSE,
+          safe = FALSE
+        )
+        .cas_store_preflight(target$id, paths, .path_get())
+        if (dir.exists(target$id)) {
+          allowed <- c(".projr", "objects", "trees", "tree-snapshots")
+          other <- setdiff(
+            list.files(target$id, all.files = TRUE, no.. = TRUE),
+            allowed
+          )
+          if (length(other)) {
+            stop(
+              "Cannot publish a tree CAS into a directory containing other files or archive formats (",
+              other[[1L]],
+              "). Choose a separate CAS path.",
+              call. = FALSE
+            )
+          }
+        }
+      }
       for (label in content) {
         key <- paste(place, label, sep = "\r")
         other <- seen[[key]]

@@ -12,7 +12,8 @@
   api_url = NULL,
   token = NULL,
   overwrite = TRUE,
-  asset = NULL
+  asset = NULL,
+  ...
 )
 }
 \arguments{
@@ -32,7 +33,9 @@ Created if it does not exist.}
 
 \item{overwrite}{Logical. If FALSE, existing files are left untouched.}
 
-\item{asset}{Optional asset metadata from an existing release listing.}
+\item{asset}{An already captured release asset, if available.}
+
+\item{...}{Optional transfer arguments for \code{.gh_request()}, such as \code{max_bytes}.}
 }
 \value{
 Character vector of downloaded file paths (invisibly).

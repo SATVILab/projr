@@ -349,7 +349,7 @@ test_that(".opt_remote_get_structure works", {
   skip_if(.is_test_select())
 
   structures <- .opt_remote_get_structure()
-  expect_identical(structures, c("archive", "latest"))
+  expect_identical(structures, c("archive", "latest", "cas"))
 })
 
 test_that(".opt_remote_get_type works", {

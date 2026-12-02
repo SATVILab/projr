@@ -592,6 +592,8 @@
 #'   `.auth_get_github_pat_find()` is used.
 #' @param overwrite Logical. If FALSE, existing files are left untouched.
 #'
+#' @param asset An already captured release asset, if available.
+#' @param ... Optional transfer arguments for `.gh_request()`, such as `max_bytes`.
 #' @return Character vector of downloaded file paths (invisibly).
 #' @keywords internal
 .remote_file_get_all_github_httr <- function(
@@ -602,7 +604,8 @@
   api_url = NULL,
   token = NULL,
   overwrite = TRUE,
-  asset = NULL
+  asset = NULL,
+  ...
 ) {
   # Get release info (includes assets) using existing helper
   asset <- asset %||%
@@ -644,7 +647,7 @@
     "GitHub release: Downloading asset '{asset_name}' from tag '{tag}' to '{dest_file}'"
   )
 
-  resp <- .gh_get(download_url, headers, dest_file = dest_file)
+  resp <- .gh_get(download_url, headers, dest_file = dest_file, ...)
 
   status <- resp$status
 

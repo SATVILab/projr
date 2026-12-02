@@ -22,7 +22,7 @@
 #' If a relative path is given, then it is taken as
 #' relative to the project home directory.
 #' Must be supplied.
-#' @param structure "latest" or "archive".
+#' @param structure "archive" (default), "latest", or "cas" for a content-addressed tree archive.
 #' Structure of the remote.
 #' If "latest", then `path` simply contains
 #' the latest versions of the contents.
@@ -108,7 +108,7 @@ projr_yml_dest_add_local <- function(
 #' Options are the labels of directories
 #' in the active `projr` configuration,
 #' or `code` for the source archive GitHub provides with a release tag.
-#' @param structure "latest" or "archive".
+#' @param structure "archive" (default), "latest", or "cas" for a content-addressed tree archive.
 #' Structure of the remote. Default is NULL.
 #' @param overwrite logical.
 #' Whether to rewrite an existing entry. Default is TRUE.

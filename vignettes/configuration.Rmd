@@ -442,7 +442,8 @@ several project versions.
 |---|---|
 | `path` | Local archive path, relative to the project root or absolute. |
 | `repo` | GitHub repository in `owner/repo` form. Defaults to the repository where the analysis is built. |
-| `structure` | `archive` (default) stores versioned payloads. `latest` keeps the current payload for each label. |
+| `structure` | `archive` (default) stores versioned payloads. `latest` keeps the current payload for each label. `cas` stores immutable BLAKE3 objects and a tree snapshot for each completed build. |
+| `manifest-style`, `manifest` (CAS) | `tree` selects the projcli tree-v1 format. `manifest: remote` (also `auto`, the default) keeps full recovery metadata with the objects. A local CAS also accepts `project` and `both`. |
 | `content` | Labels the remote already holds. Does not select the remote for sending, but supplies what is sent when `build.dest` lists the remote without `content`. `projr_source()` and `projr_restore()` use it to choose a remote without checking it. `[]` means the remote holds nothing. |
 | `path-append-label` | Defaults to true. On a local destination, false lays out artifacts without the label subdirectory. A dedicated path per label avoids overlapping payloads. |
 | `tag` | GitHub release name, used for both the Git tag and the displayed release title. Defaults to the registered name. A literal `archive` shares one release across versions. |

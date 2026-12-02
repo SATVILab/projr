@@ -55,7 +55,7 @@ login.
 
 Default (NULL) uses the usual lookup directly.}
 
-\item{structure}{"archive" or "latest". Default (NULL) is "archive".}
+\item{structure}{"archive" (default), "latest", or "cas" for a content-addressed tree archive.}
 
 \item{path_append_label}{logical or NULL. Whether each label gets its own
 directory. Default (NULL) is TRUE.}

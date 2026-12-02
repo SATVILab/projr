@@ -773,10 +773,40 @@
       content <- .dest_send_title_get_content(title, type, archive_type)
       .with_remote_target(type, target, {
         remote_pre <- .pub_remote_pre(type, target, content[[1L]])
-        .pub_state$prepared[[paste0(type, ":", title)]] <- .pub_prepare(
-          type,
-          remote_pre
-        )
+        if (identical(target$structure, "cas")) {
+          remote_pre <- .cas_accounting(type, remote_pre)
+        }
+        prepared <- .pub_prepare(type, remote_pre)
+        .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
+        if (identical(target$structure, "cas")) {
+          opened <- .cas_open(
+            type,
+            target,
+            title,
+            prepared$workspace,
+            .path_get()
+          )
+          prepared$cas_keys <- as.character(.cas_store_access(
+            opened$store
+          )$list())
+          # All earlier projr publication rows must still be reachable from the
+          # trusted base, even if the selected checkout is behind another writer.
+          history <- prepared$history$dirs
+          published <- history$asset[
+            history$run_id %in% prepared$history$builds$run_id
+          ]
+          required <- unique(published[startsWith(
+            published,
+            "tree-snapshots/v1/"
+          )])
+          if (length(setdiff(required, prepared$cas_keys))) {
+            stop(
+              "CAS publication history names a snapshot missing from the selected store or checkout locator. Restore the latest verified store and locator before publishing.",
+              call. = FALSE
+            )
+          }
+          .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
+        }
       })
     }
   }
@@ -815,7 +845,13 @@
 }
 
 # Record this publication: directory rows, then the build row, then VERSION.
-.pub_write <- function(type, target, records, prepared) {
+.pub_write <- function(
+  type,
+  target,
+  records,
+  prepared,
+  publish_snapshot = NULL
+) {
   records <- Filter(
     function(x) is.list(x) && !is.null(x[["remote_pre"]]),
     records
@@ -839,6 +875,9 @@
   builds <- .pub_builds_update(history$builds, run)
   files <- .pub_files()
   .pub_upload(type, remote_pre, workspace, files[["dirs"]], dirs, history$seen)
+  if (!is.null(publish_snapshot)) {
+    publish_snapshot()
+  }
   .pub_upload(
     type,
     remote_pre,

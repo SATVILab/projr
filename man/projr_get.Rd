@@ -14,7 +14,8 @@ projr_get_local(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 )
 
 projr_get_github(
@@ -24,19 +25,20 @@ projr_get_github(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 )
 }
 \arguments{
 \item{type}{A source type, \code{"local"}, \code{"github"}, \code{"s3"} or \code{"hf"}. For
 \code{"s3"} and \code{"hf"}, pass \code{remote} (a title under \code{remotes.s3} or
 \code{remotes.hf} in the current project) and optionally \code{label}, \code{version},
-\code{out} and \code{overwrite}.}
+\code{snapshot}, \code{out} and \code{overwrite}.}
 
 \item{...}{Arguments for \code{projr_get_local()} or \code{projr_get_github()}, or for
 an S3 or Hugging Face remote as described for \code{type}.}
 
-\item{path}{Path to the local analysis that produced the files.}
+\item{path}{Path to the producing analysis or a local tree-v1 CAS store.}
 
 \item{remote}{Title of a remote in the current project's configuration.
 Supply exactly one of this title and the direct source (\code{path} or \code{repo}).}
@@ -52,11 +54,16 @@ to the producer's completed build or the release's recorded project version.}
 \item{overwrite}{Allow replacement of changed or extra files in the selected
 output directories. Matching files can be reused with either setting.}
 
+\item{snapshot}{Optional 64-character, lowercase BLAKE3 identifier of an
+exact tree-v1 CAS snapshot. It selects one immutable reference even when
+multiple references share a version. If supplied, \code{version} must match.}
+
 \item{repo}{A producing GitHub project in \code{owner/repo} or
 \code{owner/repo@branch} form. Without a branch, use its default branch.}
 
 \item{tag}{Concrete GitHub release tag. With a direct repository, a tag
-identifies the release without looking up the producer's configuration.}
+identifies an ordinary release directly. For a CAS release, omit \code{tag}
+or supply it alongside \code{snapshot} to use the producer's tracked locator.}
 }
 \value{
 A named character vector of absolute paths to the verified directories.
@@ -78,6 +85,8 @@ To query build history in a checkout, use \code{\link[=projr_manifest_changes]{p
 \examples{
 \dontrun{
 projr_get_local(path = "../analysis", label = "output", out = "downloads")
+# An exact snapshot from a local tree-v1 store
+projr_get_local(path = "../cas-store", snapshot = snapshot_id, out = "downloads")
 projr_get_github(repo = "owner/analysis@main", label = "raw-data")
 projr_get("github", remote = "reports", version = "1.2.0", out = "downloads")
 }
