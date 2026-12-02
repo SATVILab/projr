@@ -1,4 +1,4 @@
-# Development version
+# projr 0.13.0
 
 * Local, GitHub, S3 and Hugging Face archives support `structure: cas`.
   Builds share immutable file and directory objects across versions, and
