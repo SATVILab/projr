@@ -710,7 +710,7 @@
 .yml_remote_ref_resolve <- function(ref, remotes, key) {
   parts <- regmatches(
     ref,
-    regexec("^(local|github|s3|hf|project):(.+)$", ref)
+    regexec("^(local|github|s3|hf|project|url|zenodo):(.+)$", ref)
   )[[1L]]
   if (length(parts)) {
     title <- parts[[3L]]
@@ -719,7 +719,7 @@
     title <- ref
     types <- Filter(
       function(type) title %in% names(remotes[[type]]),
-      c(.opt_remote_get_type(), "project")
+      c(.opt_remote_get_type(), .opt_remote_source_type())
     )
   }
   if (!length(types)) {
@@ -744,11 +744,13 @@
       call. = FALSE
     )
   }
-  if (key == "build.dest" && types == "project") {
+  if (key == "build.dest" && types %in% .opt_remote_source_type()) {
     stop(
-      "build.dest names project remote ",
+      "build.dest names ",
+      types,
+      " remote ",
       ref,
-      ". Project remotes are read-only; select them with build.source.",
+      ". It is read-only; select it with build.source.",
       call. = FALSE
     )
   }
