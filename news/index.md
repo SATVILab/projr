@@ -1,5 +1,21 @@
 # Changelog
 
+## projr 0.14.0
+
+- Script selections, including staged pipelines, accept explicit
+  parallel groups of ordered R and Python branches.
+  `settings.parallel.enabled` opts in and `settings.parallel.workers`
+  limits concurrent branches.
+
+- Named pipelines can declare dependency-aware stages. A report edit can
+  reuse a verified model fit. Missing or edited outputs rerun their
+  producer. Use `force_stages` to rerun a stage for one build.
+
+- [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
+  uses the recorded profiles and pipeline selection, including one-build
+  overrides, when running the selected checkout’s scripts. Older logs
+  with profile names on separate lines are also supported.
+
 ## projr 0.13.0
 
 - Local, GitHub, S3 and Hugging Face archives support `structure: cas`.

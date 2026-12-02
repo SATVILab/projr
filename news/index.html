@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.14.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,12 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.14.0" id="projr-0140">projr 0.14.0<a class="anchor" aria-label="anchor" href="#projr-0140"></a></h2>
+<ul><li><p>Script selections, including staged pipelines, accept explicit parallel groups of ordered R and Python branches. <code>settings.parallel.enabled</code> opts in and <code>settings.parallel.workers</code> limits concurrent branches.</p></li>
+<li><p>Named pipelines can declare dependency-aware stages. A report edit can reuse a verified model fit. Missing or edited outputs rerun their producer. Use <code>force_stages</code> to rerun a stage for one build.</p></li>
+<li><p><code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code> uses the recorded profiles and pipeline selection, including one-build overrides, when running the selected checkout’s scripts. Older logs with profile names on separate lines are also supported.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.13.0" id="projr-0130">projr 0.13.0<a class="anchor" aria-label="anchor" href="#projr-0130"></a></h2>
 <ul><li><p>Local, GitHub, S3 and Hugging Face archives support <code>structure: cas</code>. Builds share immutable file and directory objects across versions, and restores verify the selected tree before replacing any files. Local tree stores and GitHub CAS export ZIPs use projcli’s tree-v1 format.</p></li>
