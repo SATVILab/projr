@@ -51,7 +51,11 @@ projr_reproduce <- function(
   on.exit(.set_envvar(git_environment), add = TRUE)
   build <- .reproduce_checkout(repo, branch, commit, version, path)
   path <- build$path
-  scratch <- tempfile("projr-reproduce-stage-")
+  parent <- dirname(path)
+  scratch <- tempfile(
+    "projr-reproduce-stage-",
+    tmpdir = if (file.access(parent, 2L) == 0L) parent else tempdir()
+  )
   fs::dir_create(scratch)
   on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
 
@@ -86,7 +90,7 @@ projr_reproduce <- function(
   baseline <- .reproduce_baseline(build$version, destination)
   dirs <- .reproduce_check_dirs()
   raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
-  inputs <- .reproduce_inputs(raw, build$version, destination, scratch)
+  inputs <- .reproduce_inputs(dirs[raw], build$version, destination, scratch)
 
   setwd(path)
   dirs <- .reproduce_check_dirs()
@@ -100,17 +104,23 @@ projr_reproduce <- function(
   for (label in raw) {
     target <- dirs[[label]]
     if (dir.exists(target)) {
+      if (identical(fs::path_real(inputs[[label]]), fs::path_real(target))) {
+        next
+      }
       fs::dir_delete(target)
     }
     fs::dir_create(dirname(target))
-    fs::dir_copy(inputs[[label]], target)
+    if (!suppressWarnings(file.rename(inputs[[label]], target))) {
+      fs::dir_copy(inputs[[label]], target)
+    }
   }
   dependencies <- .reproduce_run(build$version, scratch)
   result <- .reproduce_compare(baseline)
   c(result, build, list(dependencies = dependencies))
 }
 
-.reproduce_inputs <- function(labels, version, destination, scratch) {
+.reproduce_inputs <- function(paths, version, destination, scratch) {
+  labels <- names(paths)
   if (!length(labels)) {
     return(character())
   }
@@ -132,12 +142,9 @@ projr_reproduce <- function(
         destination = destination,
         clear = TRUE
       )
-      projr_get_local(
-        path = getwd(),
-        label = labels,
-        version = version,
-        out = stage
-      )
+      # Restore verified the files in this checkout. They can be used in place
+      # or moved to the selected code worktree.
+      paths
     }
   )
 }

@@ -422,53 +422,6 @@ test_that(".opt_remote_transfer_names_get works", {
   expect_true("strategy" %in% names)
 })
 
-# Retry function
-test_that(".try_repeat works", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  # Success case
-  counter <- 0
-  result <- .try_repeat(
-    fn = function(x) {
-      counter <<- counter + 1
-      x + 1
-    },
-    args = list(x = 5),
-    n_try = 3,
-    n_sleep = 0
-  )
-  expect_identical(result, 6)
-
-  # Retry until success
-  counter2 <- 0
-  result2 <- .try_repeat(
-    fn = function() {
-      counter2 <<- counter2 + 1
-      if (counter2 < 3) {
-        stop("Not yet")
-      }
-      "success"
-    },
-    args = list(),
-    n_try = 5,
-    n_sleep = 0
-  )
-  expect_identical(result2, "success")
-  expect_true(counter2 >= 3)
-
-  # All attempts fail
-  expect_error(
-    .try_repeat(
-      fn = function() stop("Always fail"),
-      args = list(),
-      n_try = 2,
-      n_sleep = 0
-    ),
-    "All attempts failed"
-  )
-})
-
 # Init content functions
 test_that(".init_desc_std_contents works", {
   skip_if(.is_test_cran())

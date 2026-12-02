@@ -24,6 +24,9 @@
   api_url = NULL,
   token = NULL
 ) {
+  if (!is.null(.pub_github_scope(repo, tag, api_url, token))) {
+    return(TRUE)
+  }
   base <- .github_api_base(api_url)
 
   # Encode tag safely (handles slashes, spaces, etc.)
@@ -294,6 +297,10 @@
   token = NULL,
   missing_ok = FALSE
 ) {
+  scope <- .pub_github_scope(repo, tag, api_url, token)
+  if (!is.null(scope)) {
+    return(unname(scope$release$assets))
+  }
   base <- .github_api_base(api_url)
   tag_enc <- utils::URLencode(tag, reserved = TRUE)
   url <- sprintf("%s/repos/%s/releases/tags/%s", base, repo, tag_enc)
@@ -515,7 +522,17 @@
   base <- .github_api_base(api_url)
   url <- sprintf("%s/repos/%s/releases/assets/%s", base, repo, assetid)
 
-  tok <- token %||% .auth_get_github_pat_find(api_url = api_url)
+  scope <- .pub_state$github
+  if (
+    !is.null(scope) &&
+      (!identical(scope$repo, repo) ||
+        !identical(scope$api, base))
+  ) {
+    scope <- NULL
+  }
+  tok <- token %||%
+    scope$token %||%
+    .auth_get_github_pat_find(api_url = api_url)
   headers <- c("Accept" = "application/vnd.github+json")
   if (.is_string(tok)) {
     headers["Authorization"] <- paste("token", tok)
@@ -525,7 +542,22 @@
   status <- resp$status
 
   if (status == 204L) {
+    if (!is.null(scope)) {
+      scope$release$assets <- Filter(
+        function(x) !identical(x$id, assetid),
+        scope$release$assets
+      )
+    }
     TRUE
+  } else if (status == 404L && !is.null(scope)) {
+    stop(errorCondition(
+      paste0(
+        "GitHub asset ",
+        assetid,
+        " changed during publication (HTTP 404)."
+      ),
+      class = c("projr_publication_conflict", "projr_error")
+    ))
   } else {
     stop(
       "Failed to delete asset: HTTP ",
@@ -588,7 +620,9 @@
   }
 
   # Prepare headers for authenticated download if needed
-  tok <- token %||% .auth_get_github_pat_find(api_url = api_url)
+  tok <- token %||%
+    .pub_github_scope(repo, tag, api_url)$token %||%
+    .auth_get_github_pat_find(api_url = api_url)
   headers <- c("Accept" = "application/octet-stream")
   if (.is_string(tok)) {
     headers["Authorization"] <- paste("token", tok)
@@ -610,7 +644,7 @@
     "GitHub release: Downloading asset '{asset_name}' from tag '{tag}' to '{dest_file}'"
   )
 
-  resp <- .gh_request("GET", download_url, headers, dest_file = dest_file)
+  resp <- .gh_get(download_url, headers, dest_file = dest_file)
 
   status <- resp$status
 
@@ -684,42 +718,17 @@
   }
   .assert_string(asset_name, TRUE)
 
-  # Check that release exists
-  if (
-    !.remote_check_exists_github_httr(
-      repo = repo,
-      tag = tag,
-      api_url = api_url,
-      token = token
-    )
-  ) {
-    stop("Release '", tag, "' not found in repo '", repo, "'.", call. = FALSE)
-  }
-
-  # If asset exists, optionally delete it first when overwrite = TRUE
-  if (
-    .remote_final_check_exists_github_httr(
-      repo = repo,
-      tag = tag,
-      asset = asset_name,
-      api_url = api_url,
-      token = token
-    )
-  ) {
-    if (isTRUE(overwrite)) {
-      .cli_debug(
-        "GitHub release: Asset '{asset_name}' exists in release '{tag}', deleting before upload",
-        asset_name = asset_name,
-        tag = tag
-      )
-      .remote_final_rm_github_httr(
-        repo = repo,
-        tag = tag,
-        fn = asset_name,
-        api_url = api_url,
-        token = token
-      )
-    } else {
+  scope <- .pub_github_scope(repo, tag, api_url, token)
+  tok <- token %||%
+    scope$token %||%
+    .auth_get_github_pat_find(api_url = api_url)
+  release <- scope$release %||% .gh_release_for_upload(repo, tag, api_url, tok)
+  existing <- Find(
+    function(asset) identical(asset$name, asset_name),
+    release$assets
+  )
+  if (!is.null(existing)) {
+    if (!overwrite) {
       stop(
         "Asset '",
         asset_name,
@@ -729,51 +738,12 @@
         call. = FALSE
       )
     }
+    # Delete exactly the observed ID. A concurrent replacement has another ID
+    # and survives even if it arrives immediately before the DELETE.
+    .gh_release_asset_delete_id(repo, existing$id, api_url, tok)
   }
-  # Always fetch release object to obtain upload_url (works for public and enterprise)
-  base <- .github_api_base(api_url)
-  tag_enc <- utils::URLencode(tag, reserved = TRUE)
-  release_url <- sprintf("%s/repos/%s/releases/tags/%s", base, repo, tag_enc)
-
-  tok <- token %||% .auth_get_github_pat_find(api_url = api_url)
-  headers_release <- c("Accept" = "application/vnd.github+json")
-  if (.is_string(tok)) {
-    headers_release["Authorization"] <- paste("token", tok)
-  }
-
-  resp_release <- .gh_request("GET", release_url, headers_release)
-  status_release <- resp_release$status
-
-  if (status_release == 200L) {
-    release_obj <- .gh_response_json(resp_release)
-    upload_url <- release_obj$upload_url %||% ""
-    if (!nzchar(upload_url)) {
-      stop(
-        "Could not obtain upload_url for release '",
-        tag,
-        "' in repo '",
-        repo,
-        "'.",
-        call. = FALSE
-      )
-    }
-    # strip template placeholder and add name
-    upload_url <- sub("\\{\\?name,label\\}$", "", upload_url)
-    # Escape the name once, so GitHub stores exactly `asset_name`. (httr
-    # escaped it twice, storing "a b.zip" as "a%20b.zip".)
-    upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))
-  } else if (status_release == 404L) {
-    stop("Release not found: ", tag, " in ", repo, call. = FALSE)
-  } else {
-    stop(
-      "Failed to get release: HTTP ",
-      status_release,
-      " (url: ",
-      release_url,
-      ")",
-      call. = FALSE
-    )
-  }
+  upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
+  upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))
 
   # Prepare headers for upload
   headers_upload <- c(
@@ -804,7 +774,11 @@
       resp$status
     }
     if (identical(status, 201L)) {
-      return(.gh_response_json(resp))
+      asset <- .gh_response_json(resp)
+      if (!is.null(scope)) {
+        scope$release$assets[[asset$name]] <- asset
+      }
+      return(asset)
     }
     # A 422 on the retry may be our earlier attempt, visible only now.
     if (!is.na(status) && status < 500L && !(status == 422L && attempt == 2L)) {
@@ -832,6 +806,9 @@
           paste("HTTP", status)
         }
       )
+      if (!is.null(scope)) {
+        scope$release$assets[[asset$name]] <- asset
+      }
       return(asset)
     }
   }
@@ -873,26 +850,36 @@
   api_url = NULL,
   token = NULL
 ) {
-  assets <- tryCatch(
-    .remote_get_info_github_httr(repo, tag, api_url = api_url, token = token),
-    error = function(e) list()
-  )
+  scope <- .pub_github_scope(repo, tag, api_url, token)
+  if (is.null(scope)) {
+    assets <- .remote_get_info_github_httr(repo, tag, api_url, token)
+  } else {
+    # Keep all other observed IDs pinned; another writer's unrelated change
+    # during recovery must still conflict on its subsequent replacement.
+    assets <- .gh_release_for_upload(repo, tag, api_url, scope$token)$assets
+  }
   asset <- Find(function(x) identical(x$name, asset_name), assets)
   if (is.null(asset)) {
     return(NULL)
   }
-  if (
-    !identical(as.numeric(asset$size), as.numeric(file.size(file_path))) ||
-      !identical(asset$state %||% "uploaded", "uploaded")
-  ) {
+  if (!identical(asset$state %||% "uploaded", "uploaded")) {
+    if (!overwrite) {
+      return(TRUE)
+    }
     .gh_release_asset_delete_id(repo, asset$id, api_url, token)
     return(NULL)
   }
-  if (isTRUE(overwrite)) {
-    return(asset)
+  if (!identical(as.numeric(asset$size), as.numeric(file.size(file_path)))) {
+    return(TRUE)
   }
-  # Exclusive claims, such as the manifest lock, have equal sizes across
-  # writers, so compare the bytes before taking ownership.
+  if (.is_string(asset$digest) && startsWith(asset$digest, "sha256:")) {
+    expected <- paste0(
+      "sha256:",
+      digest::digest(file = file_path, algo = "sha256")
+    )
+    return(if (identical(asset$digest, expected)) asset else TRUE)
+  }
+  # Size alone cannot distinguish a concurrent upload, including for locks.
   stage <- .dir_create_tmp_random()
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   stored <- .remote_file_get_all_github_httr(

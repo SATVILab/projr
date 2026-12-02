@@ -350,7 +350,11 @@ projr_init_github <- function(
     return("")
   }
   title <- tryCatch(
-    desc::desc_get_field("Title", default = "", file = .path_get("DESCRIPTION")),
+    desc::desc_get_field(
+      "Title",
+      default = "",
+      file = .path_get("DESCRIPTION")
+    ),
     error = function(e) ""
   )
   # skip the unfilled placeholder in projr's DESCRIPTION template

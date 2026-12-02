@@ -97,7 +97,9 @@
   if (file.exists(path_desc)) {
     bytes <- readBin(path_desc, "raw", file.size(path_desc))
     if (length(bytes) > 0L) {
-      return(if (grepl("\r\n", rawToChar(bytes), fixed = TRUE)) "\r\n" else "\n")
+      return(
+        if (grepl("\r\n", rawToChar(bytes), fixed = TRUE)) "\r\n" else "\n"
+      )
     }
   }
   if (.is_windows()) "\r\n" else "\n"
@@ -105,7 +107,11 @@
 
 # Add files to .Rbuildignore as anchored, escaped patterns.
 .init_buildignore_add <- function(files) {
-  entries <- paste0("^", gsub("/$", "", gsub(".", "\\.", files, fixed = TRUE)), "$")
+  entries <- paste0(
+    "^",
+    gsub("/$", "", gsub(".", "\\.", files, fixed = TRUE)),
+    "$"
+  )
   path <- .path_get(".Rbuildignore")
   existing <- if (file.exists(path)) {
     readLines(path, warn = FALSE, encoding = "UTF-8")
@@ -158,7 +164,9 @@
 .init_desc_roxygen_md <- function() {
   descrptn <- desc::description$new(file = .path_get("DESCRIPTION"))
   version_fields <- c("RoxygenNote", "Config/roxygen2/version")
-  if (any(descrptn$has_fields(version_fields)) || descrptn$has_fields("Roxygen")) {
+  if (
+    any(descrptn$has_fields(version_fields)) || descrptn$has_fields("Roxygen")
+  ) {
     if (!descrptn$has_fields("Roxygen")) {
       descrptn$set("Roxygen", "list(markdown = TRUE)")
       descrptn$write()
@@ -168,7 +176,11 @@
   descrptn$set("Roxygen", "list(markdown = TRUE)")
   if (requireNamespace("roxygen2", quietly = TRUE)) {
     version <- utils::packageVersion("roxygen2")
-    field <- if (version >= "8.0.0") version_fields[[2]] else version_fields[[1]]
+    field <- if (version >= "8.0.0") {
+      version_fields[[2]]
+    } else {
+      version_fields[[1]]
+    }
     descrptn$set(field, as.character(version))
   }
   descrptn$write()
@@ -218,4 +230,3 @@
   .init_buildignore_add("LICENSE.md")
   invisible(new)
 }
-

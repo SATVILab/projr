@@ -276,6 +276,22 @@
 )
 
 .path_project_root <- function(required = TRUE) {
+  # A validated scope and the build root remain fixed within the same call.
+  wd <- getwd()
+  if (!is.null(wd)) {
+    if (identical(.config_state$scoped$root, wd)) {
+      return(wd)
+    }
+    run <- .config_state$run
+    if (
+      identical(run$root, wd) &&
+        identical(run$path, Sys.getenv("PROJR_RUN_CONFIG")) &&
+        identical(run$uuid, Sys.getenv("PROJR_BUILD_UUID")) &&
+        file.exists(run$path)
+    ) {
+      return(wd)
+    }
+  }
   root <- tryCatch(
     rprojroot::find_root(.projr_root_criterion),
     error = function(e) NULL
@@ -365,28 +381,10 @@
     .assert_string(path_dir_base)
   }
 
-  # Get unremovable directories (already normalized with path_real)
-  unremovable <- .dir_ls_unremovable(path_dir_base)
-
-  # For each path, check if it's removable
-  # Use path_real for existing paths to match the normalization in .dir_ls_unremovable
-  # Use path_abs for non-existing paths (can't use path_real on non-existing paths)
-  is_removable <- vapply(
-    path,
-    function(p) {
-      if (file.exists(p)) {
-        # For existing paths, normalize the same way as .dir_ls_unremovable
-        normalized <- as.character(fs::path_real(fs::path_abs(p)))
-      } else {
-        # For non-existing paths, just use path_abs
-        normalized <- as.character(fs::path_abs(p))
-      }
-      !normalized %in% unremovable
-    },
-    logical(1)
-  )
-
-  path[is_removable]
+  normalized <- fs::path_abs(path)
+  existing <- file.exists(normalized)
+  normalized[existing] <- fs::path_real(normalized[existing])
+  path[!normalized %in% .dir_ls_unremovable(path_dir_base)]
 }
 
 # ---------------------
@@ -433,17 +431,8 @@
   }
 
   .cli_debug("Clearing directory {path_dir}")
-  .dir_clear_file(
-    path_dir,
-    delete_hidden = delete_hidden,
-    recursive = recursive_file,
-    dir_exc = dir_exc
-  )
-  .dir_clear_dir(
-    path_dir,
-    recursive = recursive_dir,
-    dir_exc = dir_exc
-  )
+  .dir_clear_entries(path_dir, FALSE, recursive_file, delete_hidden, dir_exc)
+  .dir_clear_entries(path_dir, TRUE, recursive_dir, TRUE, dir_exc)
   invisible(TRUE)
 }
 
@@ -454,25 +443,16 @@
   if (!dir.exists(path_dir)) {
     return(invisible(FALSE))
   }
-  # nothing to do if it doesn't exist
-  # don't do if it it's the project directory
-  if (.dir_check_identical(path_dir)) {
-    stop("Cannot clear the entire project", call. = FALSE)
+  target <- fs::path_real(path_dir)
+  root <- fs::path_real(.path_get())
+  if (.path_can_relativise(root, target) && fs::path_has_parent(root, target)) {
+    stop(
+      "Cannot clear the entire project or a directory containing it: ",
+      target,
+      call. = FALSE
+    )
   }
   invisible(TRUE)
-}
-
-.dir_check_identical <- function(path_dir_one, path_dir_two = NULL) {
-  .assert_string(path_dir_one, TRUE)
-  .assert_dir_exists(path_dir_one, TRUE)
-  if (is.null(path_dir_two)) {
-    path_dir_two <- .path_get()
-  }
-  .assert_dir_exists(path_dir_two, TRUE)
-  identical(
-    .file_ls(path_dir_one) |> sort(),
-    .file_ls(path_dir_two) |> sort()
-  )
 }
 
 .dir_clear_file <- function(
@@ -481,75 +461,37 @@
   recursive = TRUE,
   dir_exc = NULL
 ) {
-  # delete all files within a directory
-
-  # Validate inputs
-  .assert_string(path, required = TRUE)
-  .assert_flag(delete_hidden, required = TRUE)
-  .assert_flag(recursive, required = TRUE)
-  if (!is.null(dir_exc)) {
-    .assert_chr(dir_exc, required = TRUE)
-  }
-
   if (!.dir_clear_check(path)) {
     return(invisible(FALSE))
   }
-
-  # Get files with full paths
-  files_full <- .file_ls(
-    path,
-    recursive,
-    all.files = delete_hidden,
-    full.names = TRUE
-  ) |>
-    .file_filter_dir_non()
-
-  # Convert to relative paths for filtering (dir_exc expects relative paths)
-  files_rel <- .path_force_rel(files_full, path)
-
-  # Filter using relative paths
-  files_rel_filtered <- files_rel |>
-    .path_filter_spec(dir_exc) |>
-    .path_filter_spec_add_back_file(path, dir_exc)
-
-  # Convert back to full paths for removal
-  files_full_filtered <- file.path(path, files_rel_filtered)
-
-  # Remove files
-  .file_rm(files_full_filtered)
-  invisible(TRUE)
+  .dir_clear_entries(path, FALSE, recursive, delete_hidden, dir_exc)
 }
 
 .dir_clear_dir <- function(path, recursive = FALSE, dir_exc = NULL) {
-  # Validate inputs
-  .assert_string(path, required = TRUE)
-  .assert_flag(recursive, required = TRUE)
-  if (!is.null(dir_exc)) {
-    .assert_chr(dir_exc, required = TRUE)
-  }
-
   if (!.dir_clear_check(path)) {
     return(invisible(FALSE))
   }
+  .dir_clear_entries(path, TRUE, recursive, TRUE, dir_exc)
+}
 
-  # Get directories with full paths
-  dirs_full <- .dir_ls(path, recursive = recursive, full.names = TRUE) |>
-    .dir_filter_removable()
-
-  # Convert to relative paths for filtering (dir_exc expects relative paths)
-  dirs_rel <- .path_force_rel(dirs_full, path)
-
-  # Filter using relative paths
-  dirs_rel_filtered <- dirs_rel |>
-    .path_filter_spec(dir_exc) |>
-    .path_filter_spec_add_back_file(path, dir_exc)
-
-  # Convert back to full paths for removal
-  dirs_full_filtered <- file.path(path, dirs_rel_filtered)
-
-  # Remove directories
-  for (i in seq_along(dirs_full_filtered)) {
-    unlink(dirs_full_filtered[i], recursive = TRUE)
+.dir_clear_entries <- function(path, directories, recursive, hidden, dir_exc) {
+  .assert_flag(recursive, required = TRUE)
+  .assert_flag(hidden, required = TRUE)
+  if (!is.null(dir_exc)) {
+    .assert_chr(dir_exc, required = TRUE)
+  }
+  # fs lists directory links without traversing them during a recursive clear.
+  entries <- fs::dir_ls(path, all = hidden, recurse = recursive)
+  entries <- entries[dir.exists(entries) == directories]
+  entries <- .dir_filter_removable(as.character(entries), path)
+  relative <- .path_force_rel(entries, path)
+  selected <- .path_filter_spec(relative, dir_exc)
+  if (!directories) {
+    # An exclusion names a directory. A listed file of the same name is removable.
+    selected <- union(selected, intersect(relative, dir_exc))
+  }
+  if (length(selected)) {
+    unlink(file.path(path, selected), recursive = directories, expand = FALSE)
   }
   invisible(TRUE)
 }

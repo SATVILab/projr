@@ -793,40 +793,6 @@ projr_use_data <- function(
   )
 }
 
-.try_repeat <- function(fn, args, n_try = NULL, n_sleep = 3) {
-  last_error <- NULL
-
-  if (is.null(n_try)) {
-    if (.is_env_var_true("TESTTHAT")) {
-      n_try <- 10
-    } else {
-      n_try <- 3
-    }
-  }
-
-  for (i in seq_len(n_try)) {
-    result_obj <- tryCatch(
-      {
-        list(success = TRUE, result = do.call(fn, args))
-      },
-      error = function(err) {
-        Sys.sleep(n_sleep)
-        list(success = FALSE, result = err)
-      }
-    )
-
-    if (result_obj$success) {
-      return(result_obj$result)
-    }
-
-    last_error <- result_obj$result
-  }
-
-  stop("All attempts failed with the following error: ", last_error)
-}
-
-
-
 .init_desc_std_contents <- function() {
   c(
     "Package: {{ Package }}",

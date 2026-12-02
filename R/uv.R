@@ -71,9 +71,12 @@
   configured <- Sys.getenv("PROJR_UV")
   if (nzchar(configured) && is.null(.uv_version(configured))) {
     stop(
-      "PROJR_UV is set to '", configured, "', which is not a working uv ",
+      "PROJR_UV is set to '",
+      configured,
+      "', which is not a working uv ",
       "executable. Fix or unset PROJR_UV.",
-      call. = FALSE, class = "projr_uv_unavailable"
+      call. = FALSE,
+      class = "projr_uv_unavailable"
     )
   }
   for (path in unique(.uv_candidates())) {
@@ -98,9 +101,12 @@
     choice <- utils::menu(
       c("Yes", "No"),
       title = paste0(
-        "uv is needed to ", reason, ", and it was not found.\n",
+        "uv is needed to ",
+        reason,
+        ", and it was not found.\n",
         "Download it from GitHub (astral-sh/uv releases) into ",
-        .uv_managed_dir(), "?\n",
+        .uv_managed_dir(),
+        "?\n",
         "This needs no administrator rights and does not change your PATH."
       )
     )
@@ -108,13 +114,18 @@
       return(.uv_install())
     }
   }
-  stop(.uv_missing_message(reason), call. = FALSE,
-       class = "projr_uv_unavailable")
+  stop(
+    .uv_missing_message(reason),
+    call. = FALSE,
+    class = "projr_uv_unavailable"
+  )
 }
 
 .uv_missing_message <- function(reason) {
   paste0(
-    "uv is needed to ", reason, ", and it was not found.\n",
+    "uv is needed to ",
+    reason,
+    ", and it was not found.\n",
     "Install it in one of these ways:\n",
     "  * from R: projr_uv_install()\n",
     "  * set PROJR_AUTO_INSTALL=TRUE to let projr install it when needed\n",
@@ -124,9 +135,12 @@
 }
 
 # GitHub release asset for this platform.
-.uv_asset <- function(sysname = Sys.info()[["sysname"]],
-                      machine = Sys.info()[["machine"]]) {
-  arch <- switch(tolower(machine),
+.uv_asset <- function(
+  sysname = Sys.info()[["sysname"]],
+  machine = Sys.info()[["machine"]]
+) {
+  arch <- switch(
+    tolower(machine),
     "x86_64" = ,
     "amd64" = ,
     "x86-64" = ,
@@ -135,7 +149,8 @@
     "aarch64" = "aarch64",
     NULL
   )
-  target <- switch(sysname,
+  target <- switch(
+    sysname,
     "Linux" = "unknown-linux-gnu",
     "Darwin" = "apple-darwin",
     "Windows" = "pc-windows-msvc",
@@ -143,10 +158,15 @@
   )
   if (is.null(arch) || is.null(target)) {
     stop(
-      "projr cannot install uv for ", sysname, " (", machine, "). ",
+      "projr cannot install uv for ",
+      sysname,
+      " (",
+      machine,
+      "). ",
       "Install it yourself (https://docs.astral.sh/uv/getting-started/",
       "installation/) and set PROJR_UV if it is not on the PATH.",
-      call. = FALSE, class = "projr_uv_unavailable"
+      call. = FALSE,
+      class = "projr_uv_unavailable"
     )
   }
   ext <- if (identical(sysname, "Windows")) ".zip" else ".tar.gz"
@@ -166,16 +186,22 @@
   ok <- tryCatch(
     identical(
       suppressWarnings(utils::download.file(
-        url, dest,
-        mode = "wb", quiet = TRUE
+        url,
+        dest,
+        mode = "wb",
+        quiet = TRUE
       )),
       0L
     ),
     error = function(e) FALSE
   )
   if (!ok || !file.exists(dest)) {
-    stop("Could not download ", url, call. = FALSE,
-         class = "projr_uv_unavailable")
+    stop(
+      "Could not download ",
+      url,
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
   }
   invisible(dest)
 }
@@ -236,11 +262,19 @@ projr_uv_install <- function(overwrite = FALSE) {
   exe <- list.files(
     unpacked,
     pattern = paste0("^", gsub(".", "\\.", .uv_exe_name(), fixed = TRUE), "$"),
-    recursive = TRUE, full.names = TRUE
+    recursive = TRUE,
+    full.names = TRUE
   )
   if (length(exe) != 1L) {
-    stop("The uv archive ", asset, " has no single ", .uv_exe_name(), ".",
-         call. = FALSE, class = "projr_uv_unavailable")
+    stop(
+      "The uv archive ",
+      asset,
+      " has no single ",
+      .uv_exe_name(),
+      ".",
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
   }
 
   dir <- .uv_managed_dir()
@@ -248,21 +282,32 @@ projr_uv_install <- function(overwrite = FALSE) {
   dest <- .uv_managed_path()
   staged <- file.path(dir, paste0(".", .uv_exe_name(), ".new"))
   if (!file.copy(exe, staged, overwrite = TRUE)) {
-    stop("Could not write ", staged, call. = FALSE,
-         class = "projr_uv_unavailable")
+    stop(
+      "Could not write ",
+      staged,
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
   }
   Sys.chmod(staged, "755")
   unlink(dest)
   if (!file.rename(staged, dest)) {
     unlink(staged)
-    stop("Could not write ", dest, call. = FALSE,
-         class = "projr_uv_unavailable")
+    stop(
+      "Could not write ",
+      dest,
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
   }
   version <- .uv_version(dest)
   if (is.null(version)) {
     unlink(dest)
-    stop("The downloaded uv does not run on this system.",
-         call. = FALSE, class = "projr_uv_unavailable")
+    stop(
+      "The downloaded uv does not run on this system.",
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
   }
   .cli_success("Installed {version} at {dest}")
   dest
@@ -271,13 +316,20 @@ projr_uv_install <- function(overwrite = FALSE) {
 # Compare the archive's SHA-256 with the published `<asset>.sha256` file
 # ("<hex>  <name>" or "<hex> *<name>").
 .uv_verify <- function(archive, checksum, asset) {
-  expected <- tolower(strsplit(trimws(readLines(checksum, warn = FALSE)[1]),
-                               "[[:space:]]+")[[1]][1])
+  expected <- tolower(strsplit(
+    trimws(readLines(checksum, warn = FALSE)[1]),
+    "[[:space:]]+"
+  )[[1]][1])
   actual <- digest::digest(file = archive, algo = "sha256")
   if (!grepl("^[0-9a-f]{64}$", expected) || !identical(actual, expected)) {
-    stop("The SHA-256 of ", asset, " does not match its published checksum; ",
-         "nothing was installed.", call. = FALSE,
-         class = "projr_uv_unavailable")
+    stop(
+      "The SHA-256 of ",
+      asset,
+      " does not match its published checksum; ",
+      "nothing was installed.",
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
   }
   invisible(TRUE)
 }

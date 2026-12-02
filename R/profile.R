@@ -96,6 +96,7 @@ projr_profile_create_local <- function() {
 
   # Create the file
   file.create(path_file)
+  .config_state$live <- NULL
 
   if (!silent) {
     .cli_info("Added the following profile: {profile}")
@@ -119,6 +120,7 @@ projr_profile_create_local <- function() {
 
   # Write the file
   yaml::write_yaml(yml_local, path_file)
+  .config_state$live <- NULL
 
   # Add to gitignore and rbuildignore
   .profile_create_local_ignore_git()
@@ -203,9 +205,10 @@ projr_profile_get <- function() {
 }
 
 .profile_get_var <- function() {
-  # get explicitly specified.PROFILES
-  # (other than "default")
-  profile <- .profile_get_var_unsplit()
+  .profile_split(.profile_get_raw())
+}
+
+.profile_split <- function(profile) {
   if (!length(profile) || !nzchar(profile)) {
     return(character())
   }
@@ -215,12 +218,11 @@ projr_profile_get <- function() {
     stats::setNames(NULL)
 }
 
-.profile_get_var_unsplit <- function() {
-  .profile_get_raw() |>
-    setdiff(c("default", "local"))
-}
-
 .profile_get_raw <- function() {
+  run <- .config_run()
+  if (!is.null(run)) {
+    return(paste(run$profiles, collapse = ","))
+  }
   profile <- Sys.getenv("PROJR_PROFILE")
   if (nzchar(profile)) {
     return(profile)
@@ -238,6 +240,10 @@ projr_profile_get <- function() {
 # Profiles named by the `profile` key, local file first. Read the raw files:
 # the merged reader needs the resolved profiles.
 .profile_config <- function(kind = "projr") {
+  run <- .config_run()
+  if (!is.null(run)) {
+    return(run$profile_settings[[kind]])
+  }
   files <- if (length(.path_project_root(required = FALSE))) {
     c("local", "default")
   }
@@ -252,7 +258,10 @@ projr_profile_get <- function() {
 }
 
 .profile_config_read <- function(file) {
-  value <- .yml_get_profile_ind_raw(file)[["profile"]]
+  .profile_config_value(.yml_get_profile_ind_raw(file)[["profile"]])
+}
+
+.profile_config_value <- function(value) {
   if (is.null(value)) {
     return(list())
   }
@@ -299,6 +308,7 @@ projr_profile_delete <- function(profile) {
     .cli_info("No such profile detected: {profile}")
     return(invisible(FALSE))
   }
+  .config_state$live <- NULL
   invisible(file.remove(path_fn))
 }
 

@@ -383,3 +383,19 @@ test_that("Git CLI reports rejected writes and can retry without an empty commit
     expect_true(all(files %in% gert::git_ls()$path))
   }
 })
+
+
+test_that("a branch without an upstream does not fetch a configured remote", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  writeLines("{}", "_projr.yml")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  expect_equal(system2("git", c("init", "--quiet")), 0L)
+  expect_equal(
+    system2("git", c("remote", "add", "origin", "../unavailable")),
+    0L
+  )
+  expect_false(.git_check_behind())
+})

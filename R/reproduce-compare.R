@@ -131,17 +131,41 @@
     head,
     optional = TRUE
   )
-  if (is.null(tag) || !.remote_check_exists_github_httr(repo, tag)) {
+  if (is.null(tag)) {
     return(NULL)
   }
-  assets <- .remote_ls_final_github_httr(repo, tag)
+  token <- .with_github_token(github$token, .auth_get_github_pat_find())
+  release <- .gh_read_release(repo, tag, token)
+  if (is.null(release)) {
+    return(NULL)
+  }
+  assets <- release$assets
   store <- file.path(stage, "manifests")
   csv <- file.path(store, "manifest.csv")
   fs::dir_create(store)
-  if ("manifest.zip" %in% assets) {
-    .remote_manifest_download(repo, tag, store, label = labels)
-  } else if ("manifest.csv" %in% assets) {
-    .remote_file_get_all_github_httr(repo, tag, "manifest.csv", store)
+  if ("manifest.zip" %in% names(assets)) {
+    source <- list(
+      repo = repo,
+      tag = tag,
+      release = release,
+      credential = token
+    )
+    .remote_manifest_download(
+      repo,
+      tag,
+      store,
+      label = labels,
+      archive = .get_github_metadata(source, "manifest.zip", stage)
+    )
+  } else if ("manifest.csv" %in% names(assets)) {
+    .remote_file_get_all_github_httr(
+      repo,
+      tag,
+      "manifest.csv",
+      store,
+      token = token,
+      asset = assets[["manifest.csv"]]
+    )
   }
   list(store = store, csv = csv)
 }

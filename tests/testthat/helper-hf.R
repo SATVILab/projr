@@ -54,7 +54,11 @@
   fake$commit_outside <- function(path_in_repo, text = "outside") {
     path <- tempfile()
     writeLines(text, path)
-    fake$commit(list(list(op = "add", path_in_repo = path_in_repo, path = path)))
+    fake$commit(list(list(
+      op = "add",
+      path_in_repo = path_in_repo,
+      path = path
+    )))
   }
   fake$files <- function(revision = fake$head) {
     sort(names(fake$trees[[resolve(revision)]]) %||% character())

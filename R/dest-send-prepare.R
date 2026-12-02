@@ -45,8 +45,11 @@
         "the destination repository",
         if (.is_string(target[["token"]])) {
           paste0(
-            ". The remote's token '", target[["token"]], "' was not found: ",
-            "set ", .auth_github_token_env_name(target[["token"]]),
+            ". The remote's token '",
+            target[["token"]],
+            "' was not found: ",
+            "set ",
+            .auth_github_token_env_name(target[["token"]]),
             " or run projr_init_github()"
           )
         },

@@ -26,7 +26,11 @@
     return(defaults)
   }
   ask <- function(prompt, default = "") {
-    shown <- if (nzchar(default)) paste0(prompt, " [", default, "]: ") else paste0(prompt, ": ")
+    shown <- if (nzchar(default)) {
+      paste0(prompt, " [", default, "]: ")
+    } else {
+      paste0(prompt, ": ")
+    }
     answer <- trimws(.init_readme_readline(shown))
     if (nzchar(answer)) answer else default
   }

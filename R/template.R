@@ -49,13 +49,20 @@
   })
 }
 
+.template_run_value <- function(name, unset = "") {
+  if (nzchar(Sys.getenv("PROJR_RUN_CONFIG")) && is.null(.config_run())) {
+    return(unset)
+  }
+  Sys.getenv(name, unset = unset)
+}
+
 .template_version <- function() {
-  version <- Sys.getenv("PROJR_BUILD_VERSION")
+  version <- .template_run_value("PROJR_BUILD_VERSION")
   if (nzchar(version)) version else .version_get_v(required = FALSE)
 }
 
 .template_uuid <- function() {
-  uuid <- Sys.getenv("PROJR_BUILD_UUID")
+  uuid <- .template_run_value("PROJR_BUILD_UUID")
   if (nzchar(uuid)) {
     return(uuid)
   }
@@ -90,7 +97,7 @@
 }
 
 .template_head <- function() {
-  head <- Sys.getenv("PROJR_BUILD_HEAD", unset = NA_character_)
+  head <- .template_run_value("PROJR_BUILD_HEAD", unset = NA_character_)
   if (is.na(head)) .template_checkout_head() else head
 }
 
@@ -134,6 +141,7 @@
 .template_context_start <- function(version = NULL) {
   values <- c(
     PROJR_BUILD_UUID = uuid::UUIDgenerate(use.time = FALSE),
+    PROJR_RUN_CONFIG = "",
     PROJR_BUILD_LOG = "",
     PROJR_BUILD_HEAD = .template_checkout_head(),
     PROJR_BUILD_VERSION = if (is.null(version)) "" else .version_v_add(version),

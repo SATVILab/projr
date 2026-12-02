@@ -151,6 +151,7 @@
   cli::cli_inform("Disabling Git handling by projr.")
   cli::cli_inform("You can re-enable it by running `projr_yml_git_set(TRUE)`.")
   projr_yml_git_set(FALSE)
+  .config_update_run(list(build = list(git = FALSE)))
   invisible(TRUE)
 }
 
@@ -198,6 +199,7 @@
         "You can re-enable it by running `projr_yml_git_set(push = TRUE)`."
       ) # nolint
       projr_yml_git_set(push = FALSE)
+      .config_update_run(list(build = list(git = .yml_git_get("default"))))
       return(FALSE)
     }
     TRUE
@@ -395,15 +397,37 @@
 #'
 #' @keywords internal
 .build_debug_git_info <- function() {
-  if (!.git_repo_check_exists()) {
-    .cli_debug(
-      "Git repository: Not a Git repository"
-    )
+  if (!.cli_should_show("debug") && is.null(.log_build_file())) {
     return(invisible(NULL))
   }
-
-  # Get branch name
-  branch <- .git_branch_get()
+  if (!.git_repo_check_exists()) {
+    .cli_debug("Git repository: Not a Git repository")
+    return(invisible(NULL))
+  }
+  if (.git_system_get() == "git") {
+    status <- suppressWarnings(system2(
+      "git",
+      c("status", "--porcelain=v1", "--branch", "--untracked-files=all"),
+      stdout = TRUE,
+      stderr = FALSE
+    ))
+    if (!is.null(attr(status, "status"))) {
+      .cli_debug("Git status unavailable")
+      return(invisible(NULL))
+    }
+    branch <- sub("^## ", "", status[[1L]])
+    commit_info <- .git_last_commit_get_git()
+    modified_files <- substring(
+      status[!startsWith(status, "##") & !startsWith(status, "??")],
+      4L
+    )
+    untracked_files <- substring(status[startsWith(status, "??")], 4L)
+  } else {
+    branch <- .git_branch_get_gert()
+    commit_info <- .git_last_commit_get_gert()
+    modified_files <- .git_modified_get_gert()
+    untracked_files <- .git_untracked_not_ignored_get_gert()
+  }
   if (!is.null(branch)) {
     .cli_debug(
       "Git branch: {branch}"
@@ -411,7 +435,6 @@
   }
 
   # Get last commit info
-  commit_info <- .git_last_commit_get()
   if (!is.null(commit_info)) {
     .cli_debug(
       "Last commit: {commit_info$sha} - {commit_info$message}"
@@ -419,7 +442,6 @@
   }
 
   # Get modified tracked files (after pre-build commit)
-  modified_files <- .git_modified_get()
   if (length(modified_files) > 0) {
     .cli_debug(
       "Modified tracked files ({length(modified_files)}): {paste(head(modified_files, 10), collapse = ', ')}{if (length(modified_files) > 10) '...' else ''}"
@@ -429,7 +451,6 @@
   }
 
   # Get untracked files that are not ignored
-  untracked_files <- .git_untracked_not_ignored_get()
   if (length(untracked_files) > 0) {
     .cli_debug(
       "Untracked files (not ignored) ({length(untracked_files)}): {paste(head(untracked_files, 10), collapse = ', ')}{if (length(untracked_files) > 10) '...' else ''}"
@@ -583,6 +604,7 @@
   }
   config <- .yml_get("default")
   added <- character()
+  remotes <- list()
   for (type in .opt_remote_get_type()) {
     archive_type <- .dest_send_get_archive_type(
       type,
@@ -600,12 +622,14 @@
     } else {
       structure(list(), names = character())
     }
+    remotes[[type]] <- config[["remotes"]][[type]]["archive"]
     added <- c(added, paste0(type, ":archive"))
   }
   if (!length(added)) {
     return(invisible(FALSE))
   }
   .yml_set(config, "default")
+  .config_update_run(list(remotes = remotes))
   .cli_info("Registered one-off archive{?s} under remotes: {added}")
   invisible(TRUE)
 }

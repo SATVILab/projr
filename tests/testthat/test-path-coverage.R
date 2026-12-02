@@ -5,63 +5,28 @@
 # Directory checking functions
 # ==============================================================================
 
-test_that(".dir_check_identical works correctly", {
-  skip_if(.is_test_cran())
+test_that("clearing checks the real target and never descends through directory links", {
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create two identical directories
-      dir1 <- .dir_create_tmp_random()
-      dir2 <- .dir_create_tmp_random()
-
-      # Both empty - should be identical
-      expect_true(.dir_check_identical(dir1, dir2))
-
-      # Add same file to both
-      file.create(file.path(dir1, "test.txt"))
-      writeLines("content", file.path(dir1, "test.txt"))
-      file.create(file.path(dir2, "test.txt"))
-      writeLines("content", file.path(dir2, "test.txt"))
-      expect_true(.dir_check_identical(dir1, dir2))
-
-      # Add different file to dir2
-      file.create(file.path(dir2, "other.txt"))
-      expect_false(.dir_check_identical(dir1, dir2))
-
-      # Test with NULL path_dir_two (uses .path_get())
-      expect_false(.dir_check_identical(dir1, NULL))
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
-test_that(".dir_check_identical validates inputs", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      dir_tmp <- .dir_create_tmp_random()
-
-      # Invalid inputs should error
-      expect_error(.dir_check_identical(NULL))
-      expect_error(.dir_check_identical(NA))
-      expect_error(.dir_check_identical(123))
-      expect_error(.dir_check_identical(character(0)))
-      expect_error(.dir_check_identical(c("a", "b")))
-
-      # Nonexistent directory should error
-      expect_error(.dir_check_identical("nonexistent/path"))
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
+  parent <- withr::local_tempdir()
+  project <- file.path(parent, "project")
+  dir.create(project)
+  withr::local_dir(project)
+  writeLines("{}", "_projr.yml")
+  dir.create("out")
+  dir.create("keep")
+  writeLines("keep me", "keep/data")
+  expect_error(.dir_clear("."), "entire project")
+  expect_error(.dir_clear_dir(parent), "containing")
+  # Two different empty directories are safe to clear.
+  expect_true(.dir_clear("out", dir_exc = "../keep/data"))
+  expect_identical(readLines("keep/data"), "keep me")
+  if (.Platform$OS.type != "windows") {
+    expect_true(file.symlink(project, "project-link"))
+    expect_error(.dir_clear_file("project-link"), "entire project")
+    expect_true(file.symlink(file.path(project, "keep"), "out/linked"))
+    expect_true(.dir_clear("out", recursive_file = TRUE, recursive_dir = TRUE))
+    expect_identical(readLines("keep/data"), "keep me")
+  }
 })
 
 # ==============================================================================

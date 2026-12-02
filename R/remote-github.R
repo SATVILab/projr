@@ -669,39 +669,35 @@
     )
     return(invisible(path_dir_save_local))
   }
-  dir_save_zip <- .dir_get_tmp_random_path()
-  path_vec_zip <- .remote_file_get_all_github_httr(
-    repo = .gh_repo_get(),
-    tag = remote[["tag"]],
-    fn = remote[["fn"]],
-    dest_dir = dir_save_zip,
-    overwrite = overwrite,
-    api_url = api_url,
-    token = token
-  )
-
-  for (path_zip in path_vec_zip) {
-    # unzip
-    if (file.exists(path_zip)) {
-      .cli_debug(
-        "GitHub release: Unzipping {basename(path_zip)} to {path_dir_save_local}"
-      )
-      tryCatch(
-        utils::unzip(path_zip, exdir = path_dir_save_local),
-        error = function(e) {
-          .cli_debug(
-            "GitHub release: Failed to unzip {basename(path_zip)}: {e$message}"
-          )
-        }
-      )
-      file.remove(path_zip)
-    } else {
-      .cli_debug(
-        "GitHub release: Zip file {basename(path_zip)} does not exist, cannot unzip."
-      )
-    }
+  repo <- .gh_repo_get()
+  scope <- .pub_github_scope(repo, remote[["tag"]], api_url, token)
+  if (is.null(scope$workspace)) {
+    dir_save_zip <- .dir_create_tmp_random()
+    on.exit(unlink(dir_save_zip, recursive = TRUE), add = TRUE)
+  } else {
+    # Reuse a download already made to inspect or hash this immutable asset.
+    asset <- .remote_final_get_info_github_httr(
+      repo,
+      remote[["tag"]],
+      remote[["fn"]]
+    )
+    dir_save_zip <- file.path(scope$workspace, "assets", as.character(asset$id))
+    token <- scope$token
+    overwrite <- FALSE
   }
-  unlink(dir_save_zip, recursive = TRUE, force = TRUE)
+  path_zip <- .remote_file_get_all_github_httr(
+    repo,
+    remote[["tag"]],
+    remote[["fn"]],
+    dir_save_zip,
+    api_url = api_url,
+    token = token,
+    overwrite = overwrite
+  )
+  withCallingHandlers(
+    utils::unzip(path_zip, exdir = path_dir_save_local),
+    warning = function(w) stop(conditionMessage(w), call. = FALSE)
+  )
   invisible(path_dir_save_local)
 }
 
@@ -773,44 +769,26 @@
 # Delete individual files
 # ========================
 
-.remote_file_rm_github <- function(fn, remote) {
+.remote_file_rm_github <- function(fn, remote, report_remaining = FALSE) {
   .assert_chr_min(fn, TRUE)
-  if (.is_len_0(fn)) {
+  if (!length(fn)) {
     return(invisible(FALSE))
   }
   .assert_given_full(remote)
-  path_dir_save_local <- .dir_create_tmp_random()
-  .remote_file_get_all(
-    "github",
-    remote = remote,
-    path_dir_save_local = path_dir_save_local
-  )
-  fn_vec <- .remote_file_ls("local", path_dir_save_local)
-  fn_vec_to_rm <- fn_vec[fn_vec %in% fn]
-  if (length(fn_vec_to_rm) == 0L) {
-    return(invisible(FALSE))
+  stage <- .dir_create_tmp_random()
+  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+  .remote_file_get_all("github", remote, stage)
+  files <- .remote_file_ls("local", stage)
+  remaining <- setdiff(files, fn)
+  changed <- length(remaining) != length(files)
+  if (changed) {
+    if (length(remaining)) {
+      .remote_file_add_github(remaining, stage, remote, replace = TRUE)
+    } else {
+      .remote_final_empty("github", remote)
+    }
   }
-
-  fn_vec_to_upload <- setdiff(fn_vec, fn_vec_to_rm)
-  .remote_final_empty(
-    "github",
-    remote = remote
-  )
-  if (!.is_len_0(fn_vec_to_upload)) {
-    .remote_file_rm(
-      "local",
-      fn = fn_vec_to_rm,
-      remote = path_dir_save_local
-    )
-    .remote_file_add(
-      "github",
-      fn = fn_vec_to_upload,
-      path_dir_local = path_dir_save_local,
-      remote = remote
-    )
-  }
-  unlink(path_dir_save_local, recursive = TRUE)
-  invisible(TRUE)
+  invisible(if (report_remaining) length(remaining) > 0L else changed)
 }
 
 # ========================
@@ -822,87 +800,38 @@
   path_dir_local,
   remote,
   api_url = NULL,
-  token = NULL
+  token = NULL,
+  replace = FALSE
 ) {
   .assert_chr_min(fn, TRUE)
-  if (.is_len_0(fn)) {
-    return(invisible(FALSE))
-  }
   .assert_given_full(remote)
-  label <- gsub("\\.zip", "", remote[["fn"]])
-  if (length(fn) == 0L && label != "code") {
-    return(invisible(FALSE))
-  }
   .assert_string(path_dir_local, TRUE)
-  .assert_path_not_file(path_dir_local)
-
-  path_zip <- .zip_file(
-    fn_rel = fn,
-    path_dir_fn_rel = path_dir_local,
-    fn_rel_zip = remote[["fn"]]
-  )
-  if (length(path_zip) == 0L && label != "code") {
+  stage <- .dir_create_tmp_random()
+  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+  tag <- .remote_misc_github_tag_format(remote[["tag"]])
+  repo <- .gh_repo_get()
+  if (!length(fn)) {
     return(invisible(FALSE))
   }
-  tag <- .remote_misc_github_tag_format(remote[["tag"]])
-
-  # Just check that the release exists
-  if (!.remote_check_exists("github", tag, api_url = api_url, token = token)) {
-    stop(paste0(
-      "GitHub release '",
-      tag,
-      "' does not exist. "
-    ))
+  if (
+    !replace && .remote_final_check_exists_direct_github(remote, api_url, token)
+  ) {
+    merged <- file.path(stage, "merged")
+    fs::dir_create(merged)
+    .remote_file_get_all_github(remote, merged, api_url, token)
+    .dir_copy_file(fn, path_dir_local, merged)
+    path_dir_local <- merged
+    fn <- list.files(merged, recursive = TRUE, all.files = TRUE)
   }
-
-  # create a folder that has all the original
-  # files, plus the new ones (that overwrite
-  # any old ones)
-  path_dir_tmp_save <- .dir_create_tmp_random()
-  on.exit(
-    try(unlink(path_dir_tmp_save, recursive = TRUE), silent = TRUE),
-    add = TRUE
-  )
-  remote_exists <- .remote_final_check_exists_direct(
-    "github",
-    remote = remote,
-    api_url = api_url,
-    token = token
-  )
-  if (remote_exists) {
-    .remote_file_get_all(
-      "github",
-      remote,
-      path_dir_tmp_save,
-      api_url = api_url,
-      token = token
-    )
+  archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
+  if (!length(archive) || !file.exists(archive)) {
+    return(invisible(FALSE))
   }
-
-  for (fn_curr in fn) {
-    path_fn_curr <- file.path(path_dir_local, fn_curr)
-    path_fn_curr_to <- file.path(path_dir_tmp_save, fn_curr)
-    if (!dir.exists(dirname(path_fn_curr_to))) {
-      dir.create(dirname(path_fn_curr_to), recursive = TRUE)
-    }
-    fs::file_copy(
-      path = path_fn_curr,
-      new_path = path_fn_curr_to,
-      overwrite = TRUE
-    )
-  }
-
-  path_zip <- .zip_dir(
-    path_dir = path_dir_tmp_save,
-    path_zip = file.path(tempdir(), remote[["fn"]])
-  )
-
   .gh_release_asset_upload_httr(
-    repo = .gh_repo_get(),
-    tag = tag,
-    file_path = path_zip,
+    repo,
+    tag,
+    archive,
     asset_name = remote[["fn"]],
-    overwrite = TRUE,
     api_url = api_url,
     token = token
   )

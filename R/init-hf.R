@@ -98,9 +98,13 @@ projr_init_hf <- function(
       )
     } else if (!identical(existing[["repo"]], repo)) {
       stop(
-        "remotes.hf.", title, " already points to ", existing[["repo"]],
+        "remotes.hf.",
+        title,
+        " already points to ",
+        existing[["repo"]],
         ". Choose another title.",
-        call. = FALSE, class = "projr_invalid_input"
+        call. = FALSE,
+        class = "projr_invalid_input"
       )
     }
   }
@@ -115,7 +119,8 @@ projr_init_hf <- function(
         "No hf remotes are registered. "
       },
       "Give `repo` to register one.",
-      call. = FALSE, class = "projr_invalid_input"
+      call. = FALSE,
+      class = "projr_invalid_input"
     )
   }
 
@@ -146,7 +151,9 @@ projr_init_hf <- function(
   # 3. A token that works and can write.
   who <- tryCatch(.hf_helper_run("whoami", args), error = function(e) e)
   access <- if (!inherits(who, "error")) .hf_helper_run("access", args)
-  if (inherits(who, "error") || isFALSE(access$write) && isTRUE(access$exists)) {
+  if (
+    inherits(who, "error") || isFALSE(access$write) && isTRUE(access$exists)
+  ) {
     problem <- if (inherits(who, "error")) {
       "no working token was found"
     } else {
@@ -154,10 +161,19 @@ projr_init_hf <- function(
     }
     if (!.is_interactive_and_not_test()) {
       stop(
-        "hf remote '", title, "': ", problem, ". Run projr_init_hf() in an ",
-        "interactive session to store a token named '", token_name, "', or ",
-        "set the environment variable ", .hf_token_env_name(token_name), ".",
-        call. = FALSE, class = c("projr_hf_auth", "projr_hf_error")
+        "hf remote '",
+        title,
+        "': ",
+        problem,
+        ". Run projr_init_hf() in an ",
+        "interactive session to store a token named '",
+        token_name,
+        "', or ",
+        "set the environment variable ",
+        .hf_token_env_name(token_name),
+        ".",
+        call. = FALSE,
+        class = c("projr_hf_auth", "projr_hf_error")
       )
     }
     .cli_info("hf remote '{title}': {problem}.")
@@ -173,11 +189,19 @@ projr_init_hf <- function(
   }
   if (!isTRUE(access$write)) {
     stop(
-      "hf remote '", title, "': the token (", who$source, ") cannot write ",
-      "to ", repo, ". Give it write access to that repository on ",
+      "hf remote '",
+      title,
+      "': the token (",
+      who$source,
+      ") cannot write ",
+      "to ",
+      repo,
+      ". Give it write access to that repository on ",
       "huggingface.co/settings/tokens, or store another token named '",
-      token_name, "'.",
-      call. = FALSE, class = c("projr_hf_auth", "projr_hf_error")
+      token_name,
+      "'.",
+      call. = FALSE,
+      class = c("projr_hf_auth", "projr_hf_error")
     )
   }
   .cli_success(
@@ -206,7 +230,8 @@ projr_init_hf <- function(
 # Ask for a token without echoing it, check it and store it under its name.
 .hf_init_store_token <- function(token_name, repo) {
   prompt <- paste0(
-    "Paste a Hugging Face token with write access to ", repo,
+    "Paste a Hugging Face token with write access to ",
+    repo,
     " (input is hidden; create one at huggingface.co/settings/tokens): "
   )
   value <- .hf_init_read_secret(prompt)
@@ -232,8 +257,11 @@ projr_init_hf <- function(
         utils::menu(
           c("Yes", "No"),
           title = paste0(
-            args$repo, " does not exist. Create it as a ",
-            if (private) "private " else "public ", args$repo_type, "?"
+            args$repo,
+            " does not exist. Create it as a ",
+            if (private) "private " else "public ",
+            args$repo_type,
+            "?"
           )
         ),
         1L
@@ -241,9 +269,14 @@ projr_init_hf <- function(
   }
   if (!isTRUE(create)) {
     stop(
-      "hf remote '", title, "': ", args$repo, " does not exist. Create it ",
+      "hf remote '",
+      title,
+      "': ",
+      args$repo,
+      " does not exist. Create it ",
       "on huggingface.co or run projr_init_hf(create = TRUE).",
-      call. = FALSE, class = c("projr_hf_not_found", "projr_hf_error")
+      call. = FALSE,
+      class = c("projr_hf_not_found", "projr_hf_error")
     )
   }
   .hf_helper_run("create", c(args, list(private = private)))

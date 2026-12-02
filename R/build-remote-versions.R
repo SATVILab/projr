@@ -137,17 +137,34 @@
   if (type == "github") {
     source$repo <- target$repo %||% .gh_repo_get()
     source$tag <- target$id
-    assets <- .remote_get_info_github_httr(
+    source$token <- target$token
+    source$credential <- .with_remote_target(
+      type,
+      target,
+      .auth_get_github_pat_find()
+    )
+    source$release <- .gh_read_release(
       source$repo,
       source$tag,
-      missing_ok = TRUE
+      source$credential
     )
-    if (!length(assets)) {
-      return(NULL)
+    if (
+      is.null(source$release) &&
+        !.gh_repo_check_exists_httr(
+          dirname(source$repo),
+          basename(source$repo),
+          token = source$credential
+        )
+    ) {
+      stop(
+        "Cannot read GitHub repository '",
+        source$repo,
+        "'. Check its name and access.",
+        call. = FALSE
+      )
     }
-    names(assets) <- vapply(assets, `[[`, character(1), "name")
-    source$assets <- names(assets)
-    source$version_asset <- assets[["VERSION.zip"]]
+    source$assets <- names(source$release$assets)
+    if (!length(source$assets)) return(NULL)
   } else if (type == "s3") {
     source$root <- target$id
     source$target <- target

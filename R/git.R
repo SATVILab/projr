@@ -281,14 +281,7 @@
 
 
 .git_system_check_git <- function() {
-  git_version_try <- try(
-    system2("git", args = "--version", stdout = TRUE),
-    silent = TRUE
-  )
-  if (!inherits(git_version_try, "try-error")) {
-    return(TRUE)
-  }
-  invisible(FALSE)
+  nzchar(Sys.which("git"))
 }
 
 # set up system
@@ -356,19 +349,21 @@
   )
 }
 
-.git_remote_check_upstream_git <- function() {
-  upstream_branch <- system2(
+.git_remote_check_upstream_git <- function(root = ".") {
+  system2(
     "git",
-    args = c(
+    c(
+      "-C",
+      shQuote(root),
       "rev-parse",
-      "--abbrev-ref",
-      "--symbolic-full-name",
-      paste0("HEAD", "@{upstream}")
+      "--verify",
+      "--quiet",
+      shQuote("@{upstream}")
     ),
-    stdout = TRUE,
-    stderr = TRUE
-  )
-  !grepl("no upstream configured", upstream_branch)
+    stdout = FALSE,
+    stderr = FALSE
+  ) ==
+    0L
 }
 
 # push
@@ -584,18 +579,25 @@
 }
 
 .git_check_behind_git <- function() {
-  commit_vec_local <- .git_get_commit_hash_local()
-  commit_vec_remote <- .git_get_commit_hash_remote()
-  length(setdiff(commit_vec_remote, commit_vec_local)) > 0L
+  if (!.git_remote_check_upstream_git()) {
+    return(FALSE)
+  }
+  .git_fetch_git()
+  count <- suppressWarnings(system2(
+    "git",
+    c("rev-list", "--count", "HEAD..@{u}"),
+    stdout = TRUE,
+    stderr = FALSE
+  ))
+  if (!is.null(attr(count, "status"))) {
+    stop("Git could not compare HEAD with its upstream.", call. = FALSE)
+  }
+  as.numeric(count) > 0
 }
 
 .git_check_behind_gert <- function() {
   .git_fetch()
   gert::git_ahead_behind()$behind != 0L
-}
-
-.git_get_commit_hash_local <- function() {
-  system2("git", args = c("log", "--pretty=format:'%H'"), stdout = TRUE)
 }
 
 .git_fetch <- function() {
@@ -607,26 +609,11 @@
 }
 
 .git_fetch_git <- function() {
-  system2("git", args = c("fetch", .git_quiet_flag()))
+  .git_run_write(c("fetch", .git_quiet_flag()))
 }
 .git_fetch_gert <- function() {
   gert::git_fetch(verbose = interactive() && .cli_should_show("std"))
 }
-
-.git_get_commit_hash_remote <- function() {
-  .git_fetch()
-  remote_branch_name <- system2(
-    "git",
-    args = c("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"),
-    stdout = TRUE
-  )
-  system2(
-    "git",
-    args = c("log", "--pretty=format:'%H'", remote_branch_name),
-    stdout = TRUE
-  )
-}
-
 
 .git_clone <- function(repo, path = NULL) {
   .assert_string(repo, TRUE)
@@ -742,25 +729,16 @@
 }
 
 .git_last_commit_get_git <- function() {
-  sha <- system2(
+  commit <- suppressWarnings(system2(
     "git",
-    args = c("rev-parse", "--short", "HEAD"),
+    args = c("log", "-1", "--format=%h%n%s"),
     stdout = TRUE,
     stderr = FALSE
-  )
-
-  message <- system2(
-    "git",
-    args = c("log", "-1", "--pretty=format:%s"),
-    stdout = TRUE,
-    stderr = FALSE
-  )
-
-  if (length(sha) == 0 || length(message) == 0) {
+  ))
+  if (length(commit) < 2L) {
     return(NULL)
   }
-
-  list(sha = sha, message = message)
+  list(sha = commit[[1L]], message = commit[[2L]])
 }
 
 .git_last_commit_get_gert <- function() {

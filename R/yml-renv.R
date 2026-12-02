@@ -11,16 +11,17 @@
 #' The option controls whether `renv::snapshot()` is called
 #' before and after production rendering.
 #'
-#' @param renv Logical or `"auto"`. The default, `"auto"`, snapshots projects
-#' with a renv lockfile or activation script. `TRUE` also allows a first
-#' lockfile using the current libraries. `FALSE` skips both snapshots.
+#' @param renv Snapshot phase in a project with a renv lockfile or activation
+#' script. Use `"pre"`, `"post"`, `"pre-and-post"` (the default), or `"never"`.
+#' `TRUE` and `"auto"` select both phases. `FALSE` selects neither.
+#' Initialize renv separately before building.
 #' If `NULL`, then setting is not changed.
 #' Default is `NULL`.
 #' @param simplify_default logical.
 #' If `TRUE`, then if the setting is the same as the default
-#' (which is `"auto"`),
+#' (`"pre-and-post"`),
 #' then the setting is removed from the default profile. Named profiles
-#' retain an explicit `"auto"` override.
+#' retain an explicit override.
 #' Default is `TRUE`.
 #' @param profile character.
 #' Profile to add the setting to.
@@ -35,14 +36,14 @@
 #'
 #' @examples
 #' \dontrun{
-#' # require renv snapshots
-#' projr_yml_renv_set(TRUE)
+#' # snapshot after rendering
+#' projr_yml_renv_set("post")
 #'
 #' # disable renv snapshots
 #' projr_yml_renv_set(FALSE)
 #'
 #' # revert to default (removes setting from YAML)
-#' projr_yml_renv_set("auto", simplify_default = TRUE)
+#' projr_yml_renv_set("pre-and-post", simplify_default = TRUE)
 #' }
 #' @export
 projr_yml_renv_set <- function(
@@ -50,55 +51,39 @@ projr_yml_renv_set <- function(
   simplify_default = TRUE,
   profile = "default"
 ) {
-  .yml_renv_set_check(
-    renv = renv,
-    simplify_default = simplify_default,
-    profile = profile
-  )
-
-  if (!is.null(renv)) {
-    .yml_renv_set_impl(renv, simplify_default, profile)
-  }
-
-  invisible(TRUE)
-}
-
-.yml_renv_set_check <- function(renv, simplify_default, profile) {
-  .yml_renv_check_value(renv)
   .assert_flag(simplify_default, TRUE)
   .assert_string(profile)
-}
-
-.yml_renv_set_impl <- function(renv, simplify_default, profile) {
+  if (is.null(renv)) {
+    return(invisible(TRUE))
+  }
+  mode <- .yml_renv_mode(renv)
   if (
-    identical(renv, "auto") &&
-      simplify_default &&
+    simplify_default &&
+      mode == "pre-and-post" &&
       (is.null(profile) || identical(profile, "default"))
   ) {
-    .yml_renv_set(NULL, profile)
-    return(invisible(FALSE))
+    renv <- NULL
   }
-
-  .yml_renv_set(renv, profile)
+  .yml_build_set_nm(renv, "renv", profile)
   invisible(TRUE)
 }
 
 .yml_renv_get <- function(profile) {
-  .yml_build_get(profile)[["renv"]] %||% "auto"
+  .yml_renv_mode(.yml_build_get(profile)[["renv"]])
 }
 
-.yml_renv_set <- function(yml_renv, profile) {
-  .yml_build_set_nm(yml_renv, "renv", profile)
-}
-
-.yml_renv_check_value <- function(value) {
-  if (
-    !is.null(value) &&
-      !identical(value, "auto") &&
-      !isTRUE(value) &&
-      !isFALSE(value)
-  ) {
-    stop('build.renv must be "auto", TRUE, or FALSE.', call. = FALSE)
+.yml_renv_mode <- function(value) {
+  if (isFALSE(value)) {
+    return("never")
   }
-  invisible(TRUE)
+  if (is.null(value) || isTRUE(value) || identical(value, "auto")) {
+    return("pre-and-post")
+  }
+  .assert_in_single(
+    value,
+    c("pre", "post", "pre-and-post", "never"),
+    TRUE,
+    nm = "build.renv"
+  )
+  value
 }

@@ -316,7 +316,29 @@ test_that("build.source fetches from a GitHub release", {
   writeLines("0.0.1-1", file.path(consumer, "VERSION"))
   usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
     x <- file.path("inputs", "x.txt")
-    .test_source_run()
+    config <- .yml_get("default")
+    config$build$source <- NULL
+    .yml_set(config)
+    requests <- downloads <- character()
+    previous <- get(".gh_request", envir = asNamespace("projr"))
+    local_mocked_bindings(.gh_request = function(method, url, ...) {
+      requests <<- c(requests, url)
+      dest <- list(...)[["dest_file"]]
+      if (!is.null(dest)) {
+        downloads <<- c(downloads, basename(dest))
+      }
+      previous(method, url, ...)
+    })
+    projr_source(inspect = "manifest")
+    expect_identical(sum(grepl("/releases/tags/", requests)), 1L)
+    expect_setequal(
+      downloads,
+      c("manifest.zip", "VERSION.zip", "raw-data-v0.1.2.zip")
+    )
+    requests <- downloads <- character()
+    projr_source(inspect = "manifest")
+    expect_length(requests, 1L)
+    expect_length(downloads, 0L)
     expect_identical(readLines(x), "a2")
     expect_false(file.exists(file.path("inputs", "y.txt")))
     expect_identical(.source_record_read("raw-data")$version, "v0.1.2")
@@ -326,10 +348,15 @@ test_that("build.source fetches from a GitHub release", {
       upstream = list(version = "0.1.1", cue = "if-change")
     )
     .yml_set(config)
+    local_mocked_bindings(.get_archive_version = function(...) {
+      stop("pin requested VERSION")
+    })
     .test_source_run()
     expect_identical(readLines(x), "a")
     expect_identical(readLines(file.path("inputs", "y.txt")), "b")
+    requests <- downloads <- character()
     expect_identical(.source_plan(withr::local_tempdir())[[1]]$status, "pinned")
+    expect_length(requests, 0L)
   })
 })
 
@@ -474,4 +501,81 @@ test_that("projr_restore picks its remote from declared content", {
       "Choose one with destination"
     )
   })
+})
+
+test_that("a failed source install restores file and directory swaps and the fetch record", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  yaml::write_yaml(
+    list(directories = list(`raw-data` = list(path = "raw"))),
+    "_projr.yml"
+  )
+  fs::dir_create("raw/dir")
+  writeLines("old directory", "raw/dir/child.txt")
+  writeLines("old file", "raw/file")
+  stage <- withr::local_tempdir()
+  fs::dir_create(file.path(stage, "file"))
+  writeLines("new directory", file.path(stage, "file", "child.txt"))
+  writeLines("new file", file.path(stage, "dir"))
+  plan <- list(
+    label = "raw-data",
+    path = "raw",
+    status = "update",
+    delete = c("dir/child.txt", "file"),
+    write = c("file/child.txt", "dir"),
+    staging = stage,
+    files = character()
+  )
+  record <- .source_record_path(plan$label)
+  fs::dir_create(dirname(record))
+  writeLines("original record", record)
+  local_mocked_bindings(.source_record_write = function(plan) {
+    writeLines("partial", record)
+    stop("simulated failure")
+  })
+  expect_error(.source_install(list(plan)), "simulated failure")
+  expect_identical(readLines("raw/file"), "old file")
+  expect_identical(readLines("raw/dir/child.txt"), "old directory")
+  expect_identical(readLines(record), "original record")
+  expect_length(
+    list.files(
+      ".",
+      all.files = TRUE,
+      recursive = TRUE,
+      pattern = "[.]projr-source-"
+    ),
+    0L
+  )
+})
+
+test_that("standalone installs respect the build claim and matching pins remain readable", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, NULL)
+  withr::local_dir(project)
+  projr_source(version = "0.2.0")
+  fs::dir_copy(
+    file.path(archive, "manifests"),
+    file.path(".projr", "manifests")
+  )
+  writeLines('{"attempt_id":"another-build"}', .build_lock_path(project))
+  # Neither a locally present pin nor a matching checkout needs to write.
+  expect_true(projr_source(version = "0.2.0"))
+  expect_true(projr_restore(version = "0.2.0", destination = "local:upstream"))
+  expect_error(
+    projr_source(version = "0.1.0", conflict = "remote"),
+    class = "projr_build_locked"
+  )
+  expect_error(
+    projr_restore(
+      version = "0.1.0",
+      destination = "local:upstream",
+      clear = TRUE
+    ),
+    class = "projr_build_locked"
+  )
+  expect_identical(readLines("inputs/x.txt"), "a2")
+  expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
 })

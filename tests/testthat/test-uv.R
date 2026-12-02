@@ -1,10 +1,28 @@
 test_that("uv release assets match each supported platform", {
-  expect_identical(.uv_asset("Linux", "x86_64"), "uv-x86_64-unknown-linux-gnu.tar.gz")
-  expect_identical(.uv_asset("Linux", "aarch64"), "uv-aarch64-unknown-linux-gnu.tar.gz")
-  expect_identical(.uv_asset("Darwin", "arm64"), "uv-aarch64-apple-darwin.tar.gz")
-  expect_identical(.uv_asset("Darwin", "x86_64"), "uv-x86_64-apple-darwin.tar.gz")
-  expect_identical(.uv_asset("Windows", "x86-64"), "uv-x86_64-pc-windows-msvc.zip")
-  expect_identical(.uv_asset("Windows", "AMD64"), "uv-x86_64-pc-windows-msvc.zip")
+  expect_identical(
+    .uv_asset("Linux", "x86_64"),
+    "uv-x86_64-unknown-linux-gnu.tar.gz"
+  )
+  expect_identical(
+    .uv_asset("Linux", "aarch64"),
+    "uv-aarch64-unknown-linux-gnu.tar.gz"
+  )
+  expect_identical(
+    .uv_asset("Darwin", "arm64"),
+    "uv-aarch64-apple-darwin.tar.gz"
+  )
+  expect_identical(
+    .uv_asset("Darwin", "x86_64"),
+    "uv-x86_64-apple-darwin.tar.gz"
+  )
+  expect_identical(
+    .uv_asset("Windows", "x86-64"),
+    "uv-x86_64-pc-windows-msvc.zip"
+  )
+  expect_identical(
+    .uv_asset("Windows", "AMD64"),
+    "uv-x86_64-pc-windows-msvc.zip"
+  )
   expect_error(.uv_asset("SunOS", "sparc"), class = "projr_uv_unavailable")
   expect_error(.uv_asset("Linux", "ppc64le"), class = "projr_uv_unavailable")
 })
@@ -35,11 +53,16 @@ test_that("uv archives must match their published checksum", {
   expect_true(.uv_verify(archive, checksum, "uv-x.tar.gz"))
 
   writeLines(paste0(strrep("0", 64), "  uv-x.tar.gz"), checksum)
-  expect_error(.uv_verify(archive, checksum, "uv-x.tar.gz"), "does not match",
-               class = "projr_uv_unavailable")
+  expect_error(
+    .uv_verify(archive, checksum, "uv-x.tar.gz"),
+    "does not match",
+    class = "projr_uv_unavailable"
+  )
   writeLines("not a checksum", checksum)
-  expect_error(.uv_verify(archive, checksum, "uv-x.tar.gz"),
-               class = "projr_uv_unavailable")
+  expect_error(
+    .uv_verify(archive, checksum, "uv-x.tar.gz"),
+    class = "projr_uv_unavailable"
+  )
 })
 
 test_that("a PROJR_UV that does not run uv is an error", {
@@ -65,8 +88,11 @@ test_that("a missing uv is installed only when allowed", {
     }
   )
   withr::local_envvar(PROJR_AUTO_INSTALL = NA)
-  expect_error(.uv_ensure("publish to Hugging Face"),
-               "publish to Hugging Face", class = "projr_uv_unavailable")
+  expect_error(
+    .uv_ensure("publish to Hugging Face"),
+    "publish to Hugging Face",
+    class = "projr_uv_unavailable"
+  )
   expect_false(installed)
 
   withr::local_envvar(PROJR_AUTO_INSTALL = "TRUE")
@@ -93,8 +119,10 @@ test_that("projr_uv_install downloads, verifies and runs uv", {
   path <- projr_uv_install()
   expect_identical(path, .uv_managed_path())
   expect_match(.uv_version(path), "^uv [0-9]")
-  expect_identical(list.files(.uv_managed_dir(), all.files = TRUE, no.. = TRUE),
-                   .uv_exe_name())
+  expect_identical(
+    list.files(.uv_managed_dir(), all.files = TRUE, no.. = TRUE),
+    .uv_exe_name()
+  )
   # A second call keeps the installed copy.
   mtime <- file.mtime(path)
   expect_identical(projr_uv_install(), path)

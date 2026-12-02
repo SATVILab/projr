@@ -110,9 +110,6 @@ projr_build <- function(
 ) {
   old_wd <- setwd(.build_prepare_project(project))
   on.exit(setwd(old_wd), add = TRUE)
-  bump_component <- .build_output_get_bump_component(
-    bump_component
-  )
   msg <- .build_output_get_msg(msg)
 
   .build(
@@ -312,15 +309,7 @@ projr_build_dev <- function(
 
 .build_has_upstream <- function(root) {
   if (.git_system_get() == "git") {
-    args <- c(
-      "-C",
-      shQuote(root),
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      shQuote("@{upstream}")
-    )
-    return(system2("git", args, stdout = FALSE, stderr = FALSE) == 0L)
+    return(.git_remote_check_upstream_git(root))
   }
   upstream <- gert::git_info(repo = root)$upstream
   length(upstream) == 1L && !is.na(upstream) && nzchar(upstream)
@@ -345,13 +334,17 @@ projr_build_dev <- function(
   release_lock <- .build_lock_acquire()
   on.exit(release_lock(), add = TRUE)
   on.exit(.pub_clear_prepared(), add = TRUE)
-  if (!nested && !.build_get_output_run(bump_component)) {
-    .build_dev_version_guard()
-  }
+  # Nested builds must select scripts and version settings with their own profile.
+  restore_context <- .template_context_start()
+  on.exit(restore_context(), add = TRUE, after = FALSE)
   if (!is.null(profile)) {
     old_profile <- Sys.getenv("PROJR_PROFILE")
     Sys.setenv(PROJR_PROFILE = profile)
     on.exit(Sys.setenv(PROJR_PROFILE = old_profile), add = TRUE, after = FALSE)
+  }
+  bump_component <- .build_output_get_bump_component(bump_component)
+  if (!nested && !.build_get_output_run(bump_component)) {
+    .build_dev_version_guard()
   }
   if (!is.null(pipeline)) {
     if (isFALSE(pipeline)) {
@@ -394,8 +387,11 @@ projr_build_dev <- function(
   } else {
     .version_get_v(required = FALSE)
   }
-  restore_context <- .template_context_start(version)
-  on.exit(restore_context(), add = TRUE, after = FALSE)
+  if (!is.null(version)) {
+    Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
+  }
+  restore_config <- .config_start_run()
+  on.exit(restore_config(), add = TRUE, after = FALSE)
   clear_output <- .build_get_clear_output(clear_output)
 
   build_type <- if (output_run) "output" else "dev"
@@ -595,6 +591,7 @@ projr_build_dev <- function(
   source_workspace <- .dir_create_tmp_random()
   on.exit(unlink(source_workspace, recursive = TRUE), add = TRUE)
   source_plan <- .source_plan(source_workspace)
+  on.exit(.source_stages_clear(source_plan), add = TRUE)
 
   if (output_run) {
     .build_check_remote_versions(
@@ -736,7 +733,7 @@ projr_build_dev <- function(
   }
 
   .cli_step("Recording build metadata")
-  .build_renv_snapshot(output_run)
+  .build_renv_snapshot(output_run, phase = "post")
   .build_roxygenise(output_run)
   .build_cite(output_run)
   .cli_debug("Updating CHANGELOG.md")

@@ -211,3 +211,69 @@
   reason <- unname(reasons[as.character(status)])
   if (is.na(reason)) "Unknown HTTP status" else reason
 }
+
+# Retry reads only. A reply can be lost after a successful write, so callers
+# that send data must reconcile it themselves.
+.gh_get <- function(url, headers, dest_file = NULL) {
+  for (attempt in seq_len(4L)) {
+    response <- tryCatch(
+      .gh_request("GET", url, headers, dest_file = dest_file),
+      curl_error = identity
+    )
+    failed <- inherits(response, "curl_error")
+    if (failed) {
+      # DNS, connection, timeout, partial transfer and send/receive errors.
+      retry <- inherits(
+        response,
+        c(
+          "curl_error_couldnt_resolve_proxy",
+          "curl_error_couldnt_resolve_host",
+          "curl_error_couldnt_connect",
+          "curl_error_operation_timedout",
+          "curl_error_partial_file",
+          "curl_error_send_error",
+          "curl_error_recv_error",
+          "curl_error_got_nothing",
+          "curl_error_http2",
+          "curl_error_http2_stream"
+        )
+      )
+    } else {
+      retry <- response$status >= 500L ||
+        response$status == 429L ||
+        (response$status == 403L &&
+          (identical(response$headers[["x-ratelimit-remaining"]], "0") ||
+            !is.null(response$headers[["retry-after"]])))
+    }
+    if (!retry || attempt == 4L) {
+      if (failed) {
+        stop(response)
+      }
+      return(response)
+    }
+    # Network retries must leave the analysis's R random-number stream intact.
+    jitter <- strtoi(
+      substr(uuid::UUIDgenerate(use.time = FALSE), 1L, 2L),
+      16L
+    ) /
+      255
+    delay <- (0.5 + jitter / 2) * 2^(attempt - 1L)
+    after <- response$headers[["retry-after"]]
+    if (!is.null(after)) {
+      seconds <- suppressWarnings(as.numeric(after))
+      if (is.na(seconds)) {
+        seconds <- as.numeric(curl::parse_date(after)) - as.numeric(Sys.time())
+      }
+      delay <- max(delay, seconds, na.rm = TRUE)
+    }
+    if (identical(response$headers[["x-ratelimit-remaining"]], "0")) {
+      reset <- suppressWarnings(as.numeric(response$headers[[
+        "x-ratelimit-reset"
+      ]]))
+      delay <- max(delay, reset - as.numeric(Sys.time()), na.rm = TRUE)
+    }
+    .gh_read_sleep(delay)
+  }
+}
+
+.gh_read_sleep <- function(seconds) Sys.sleep(seconds)

@@ -76,14 +76,36 @@ projr_source <- function(
       conflict = conflict
     )
   )
-  sources <- lapply(.source_targets(label, remote), function(source) {
-    utils::modifyList(source, overrides)
-  })
   workspace <- tempfile("projr-source-")
   fs::dir_create(workspace)
   on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
+  reads <- new.env(parent = emptyenv())
+  sources <- lapply(
+    .source_targets(label, remote, workspace, version, reads),
+    function(source) {
+      utils::modifyList(source, overrides)
+    }
+  )
+  # The two offline cues can succeed in a read-only checkout. If any write is
+  # possible, plan again under the build claim using the current local files.
+  sources <- Filter(function(source) source[["cue"]] != "never", sources)
+  if (
+    all(vapply(
+      names(sources),
+      function(ref) {
+        source <- sources[[ref]]
+        !is.null(.source_offline_status(source, ref, .source_hashes(source)))
+      },
+      logical(1L)
+    ))
+  ) {
+    .source_check_paths(sources)
+    return(invisible(TRUE))
+  }
+  release <- .build_lock_acquire(.path_get())
+  on.exit(release(), add = TRUE)
   plans <- tryCatch(
-    .source_plan(workspace, sources),
+    .source_plan(workspace, sources, reads),
     projr_source_conflict = function(e) {
       if (!is.null(conflict) || !.is_interactive_and_not_test()) {
         stop(e)
@@ -95,9 +117,10 @@ projr_source <- function(
       sources <- lapply(sources, function(source) {
         utils::modifyList(source, list(conflict = choice))
       })
-      .source_plan(file.path(workspace, "resolved"), sources)
+      .source_plan(file.path(workspace, "resolved"), sources, reads)
     }
   )
+  on.exit(.source_stages_clear(plans), add = TRUE)
   .source_install(plans)
   invisible(TRUE)
 }
@@ -137,7 +160,7 @@ projr_source <- function(
 }
 
 # The sources a call fetches from, in the shape `.yml_build_source_get()` returns.
-.source_targets <- function(label, remote) {
+.source_targets <- function(label, remote, workspace, version, reads) {
   yml <- .yml_get(NULL)
   configured <- .yml_build_source_get(NULL)
   if (!is.null(remote)) {
@@ -172,12 +195,18 @@ projr_source <- function(
     }
     return(sources)
   }
-  .source_targets_discover(label, yml)
+  .source_targets_discover(label, yml, workspace, version, reads)
 }
 
 # Without build.source, assign each label to the one registered remote that
 # has published it.
-.source_targets_discover <- function(label, yml) {
+.source_targets_discover <- function(
+  label,
+  yml,
+  workspace = NULL,
+  version = NULL,
+  reads = new.env(parent = emptyenv())
+) {
   declared <- names(yml[["directories"]])
   labels <- label %||% declared[.yml_dir_label_class_detect_raw(declared)]
   ids <- unlist(lapply(.opt_remote_get_type(), function(type) {
@@ -188,8 +217,11 @@ projr_source <- function(
   if (!length(ids)) {
     stop("No remotes are registered under remotes.", call. = FALSE)
   }
-  workspace <- tempfile("projr-source-discover-")
-  on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
+  if (is.null(workspace)) {
+    workspace <- tempfile("projr-source-discover-")
+    on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
+  }
+  resolved <- list()
   holders <- list()
   for (id in ids) {
     ref <- .yml_remote_ref_resolve(id, yml[["remotes"]], "remote")
@@ -202,14 +234,47 @@ projr_source <- function(
       }
       next
     }
+    requested <- version %||% definition$get$version
+    exact <- length(requested) && grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
+    # A recorded pin already identifies its publisher when this is the sole
+    # registered remote. Planning still verifies the local files before use.
+    if (
+      exact &&
+        length(ids) == 1L &&
+        all(vapply(
+          labels,
+          function(label) {
+            record <- .source_record_read(label)
+            identical(record$remote, id) &&
+              identical(record$version, .version_v_add(requested))
+          },
+          logical(1L)
+        ))
+    ) {
+      for (key in labels) {
+        holders[[key]] <- id
+      }
+      next
+    }
     ws <- file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", id))
     fs::dir_create(ws)
-    published <- tryCatch(
-      .get_resolve(ref[["type"]], NULL, ref[["title"]], NULL, NULL, NULL, ws)[[
-        "label"
-      ]],
-      error = function(e) character()
+    resolved[[id]] <- tryCatch(
+      .get_resolve(
+        ref[["type"]],
+        NULL,
+        ref[["title"]],
+        NULL,
+        NULL,
+        if (exact) requested,
+        ws,
+        all_versions = TRUE,
+        reads = reads
+      ),
+      error = function(e) {
+        stop("Cannot inspect ", id, ": ", conditionMessage(e), call. = FALSE)
+      }
     )
+    published <- resolved[[id]][["label"]]
     for (x in intersect(labels, published)) {
       holders[[x]] <- c(holders[[x]], id)
     }
@@ -244,6 +309,7 @@ projr_source <- function(
     value <- stats::setNames(list(list(content = as.list(assigned[[id]]))), id)
     source <- .yml_build_source_get(NULL, value)[[id]]
     source[["explicit"]] <- !is.null(label)
+    source[["resolved"]] <- resolved[[id]]
     source
   })
   stats::setNames(sources, names(assigned))
@@ -256,20 +322,34 @@ projr_source <- function(
 # stops on conflicts. It changes nothing locally. `.source_install()` then
 # applies the plan and writes the fetch records.
 
-.source_plan <- function(workspace, sources = .yml_build_source_get(NULL)) {
+.source_plan <- function(
+  workspace,
+  sources = .yml_build_source_get(NULL),
+  reads = new.env(parent = emptyenv())
+) {
   sources <- Filter(function(source) source[["cue"]] != "never", sources)
   if (!length(sources)) {
     return(list())
   }
   .cli_step("Checking raw-input sources")
   .source_check_paths(sources)
+  stages <- character()
+  complete <- FALSE
+  on.exit(if (!complete) unlink(stages, recursive = TRUE, expand = FALSE))
+  stage <- function(path) {
+    dir <- .source_stage_dir(path)
+    stages <<- c(stages, dir)
+    dir
+  }
   plans <- list()
   conflicts <- character()
   for (ref in names(sources)) {
     remote <- .source_plan_remote(
       sources[[ref]],
       ref,
-      file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", ref))
+      file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", ref)),
+      stage,
+      reads
     )
     plans <- c(plans, remote[["plans"]])
     conflicts <- c(conflicts, remote[["conflicts"]])
@@ -284,7 +364,38 @@ projr_source <- function(
       class = "projr_source_conflict"
     ))
   }
+  complete <- TRUE
+  attr(plans, "stages") <- stages
   plans
+}
+
+.source_stages_clear <- function(plans) {
+  unlink(
+    attr(plans, "stages") %||% character(),
+    recursive = TRUE,
+    expand = FALSE
+  )
+}
+
+.source_stage_dir <- function(path) {
+  parent <- dirname(fs::path_abs(path))
+  while (!dir.exists(parent)) {
+    parent <- dirname(parent)
+  }
+  # A raw directory can itself be a mount point.
+  if (
+    dir.exists(path) &&
+      (file.access(parent, 2L) != 0L ||
+        !identical(
+          fs::file_info(path)$device_id,
+          fs::file_info(parent)$device_id
+        ))
+  ) {
+    parent <- path
+  }
+  path <- tempfile(".projr-source-", tmpdir = parent)
+  fs::dir_create(path)
+  path
 }
 
 # One label per directory, and no directory inside another.
@@ -332,56 +443,64 @@ projr_source <- function(
   invisible(TRUE)
 }
 
-.source_plan_remote <- function(source, ref, workspace) {
-  if (source[["cue"]] == "if-empty") {
-    # Folders with files are left alone, so skip the remote (works offline).
-    present <- vapply(
-      source[["content"]],
-      function(label) {
-        length(.source_local_hashes(label)) > 0L
-      },
-      logical(1L)
-    )
-    if (all(present)) {
-      plans <- lapply(source[["content"]], function(label) {
-        list(label = label, remote = ref, status = "present")
-      })
-      return(list(plans = stats::setNames(plans, source[["content"]])))
-    }
+.source_hashes <- function(source) {
+  labels <- source[["content"]]
+  lapply(stats::setNames(labels, labels), .source_local_hashes)
+}
+
+.source_offline_status <- function(source, ref, local) {
+  if (source[["cue"]] == "if-empty" && all(lengths(local) > 0L)) {
+    return("present")
   }
   requested <- source[["version"]]
-  exact <- grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", requested)
-  if (exact && source[["cue"]] != "always") {
-    # A pinned build already in place needs no network access.
-    current <- vapply(
-      source[["content"]],
-      function(label) {
-        record <- .source_record_read(label)
-        local <- .source_local_hashes(label)
-        files <- record[["files"]]
-        identical(record[["version"]], .version_v_add(requested)) &&
-          identical(local[sort(names(local))], files[sort(names(files))])
-      },
-      logical(1L)
-    )
-    if (all(current)) {
-      plans <- lapply(source[["content"]], function(label) {
-        list(label = label, remote = ref, status = "pinned")
-      })
-      return(list(plans = stats::setNames(plans, source[["content"]])))
-    }
+  if (
+    source[["cue"]] == "always" ||
+      !grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
+  ) {
+    return(NULL)
   }
+  matches <- vapply(
+    source[["content"]],
+    function(label) {
+      record <- .source_record_read(label)
+      files <- record[["files"]]
+      identical(record[["remote"]], ref) &&
+        identical(record[["version"]], .version_v_add(requested)) &&
+        identical(
+          local[[label]][sort(names(local[[label]]))],
+          files[sort(names(files))]
+        )
+    },
+    logical(1L)
+  )
+  if (all(matches)) "pinned"
+}
+
+.source_plan_remote <- function(source, ref, workspace, stage, reads) {
+  local <- .source_hashes(source)
+  status <- .source_offline_status(source, ref, local)
+  if (!is.null(status)) {
+    plans <- lapply(source[["content"]], function(label) {
+      list(label = label, remote = ref, status = status)
+    })
+    return(list(plans = stats::setNames(plans, source[["content"]])))
+  }
+  requested <- source[["version"]]
+  exact <- grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
   fs::dir_create(workspace)
   # Read the whole history so an earlier row can stand for an unchanged label.
-  resolved <- .get_resolve(
-    source[["type"]],
-    NULL,
-    source[["title"]],
-    NULL,
-    source[["content"]],
-    NULL,
-    workspace
-  )
+  resolved <- source[["resolved"]] %||%
+    .get_resolve(
+      source[["type"]],
+      NULL,
+      source[["title"]],
+      NULL,
+      source[["content"]],
+      if (exact) requested,
+      workspace,
+      all_versions = TRUE,
+      reads = reads
+    )
   store <- resolved[["sources"]][[1L]]
   version <- if (requested == "latest") {
     resolved[["version"]]
@@ -420,11 +539,14 @@ projr_source <- function(
       label_version,
       store,
       resolved,
-      workspace
+      workspace,
+      local[[label]],
+      stage
     )
     if (!is.null(plan[["conflict"]])) {
       conflicts <- c(conflicts, plan[["conflict"]])
     }
+    plan[["version"]] <- version
     plans[[label]] <- plan
   }
   list(plans = plans, conflicts = conflicts)
@@ -495,10 +617,11 @@ projr_source <- function(
   version,
   store,
   resolved,
-  workspace
+  workspace,
+  local,
+  stage
 ) {
   path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
-  local <- .source_local_hashes(label)
   record <- .source_record_read(label)
   base <- record[["files"]]
   plan <- list(
@@ -526,7 +649,7 @@ projr_source <- function(
   staging <- NULL
   download <- function() {
     if (is.null(staging)) {
-      out <- file.path(workspace, "files")
+      out <- stage(path)
       .get_install(
         resolved[["sources"]],
         label,
@@ -541,10 +664,9 @@ projr_source <- function(
     staging
   }
   if (is.null(remote)) {
-    remote <- .restore_build_hashes(
-      download(),
-      resolved[["producer"]][["hashing"]]
-    )
+    download()
+    # All installation backends have verified the staged bytes against this list.
+    remote <- snapshot[["files"]]
   }
   remote <- remote[setdiff(names(remote), .source_managed_files(label))]
   plan[["files"]] <- remote
@@ -607,33 +729,141 @@ projr_source <- function(
   plan
 }
 
+# A raw directory or a directory inside it may be a separate filesystem.
+# Leave the original in place if copying it to another device fails.
+.source_move <- function(from, to) {
+  if (suppressWarnings(file.rename(from, to))) {
+    return(invisible(TRUE))
+  }
+  if (file.exists(to) || fs::link_exists(to)) {
+    stop("Could not move ", from, " to ", to, ".", call. = FALSE)
+  }
+  if (dir.exists(from)) {
+    if (length(list.files(from, all.files = TRUE, no.. = TRUE))) {
+      stop("Cannot move nonempty directory ", from, call. = FALSE)
+    }
+    fs::dir_create(to, mode = fs::file_info(from)$permissions)
+    Sys.setFileTime(to, file.mtime(from))
+    fs::dir_delete(from)
+  } else {
+    if (!file.copy(from, to, copy.date = TRUE)) {
+      stop("Could not copy ", from, " to ", to, ".", call. = FALSE)
+    }
+    fs::file_delete(from)
+  }
+  invisible(TRUE)
+}
+
 .source_install <- function(plans) {
+  # Record every rename, including fetch records, so a later label can fail
+  # without leaving earlier labels partly updated.
+  journal <- list()
+  backups <- character()
+  complete <- FALSE
+  on.exit({
+    keep <- character()
+    if (!complete) {
+      for (entry in rev(journal)) {
+        path <- entry$path
+        if (file.exists(path) || fs::link_exists(path)) {
+          # The only directories installed here are empty after later writes
+          # have been undone. Never recursively remove unexpected contents.
+          if (dir.exists(path)) {
+            if (!length(list.files(path, all.files = TRUE, no.. = TRUE))) {
+              unlink(path, recursive = TRUE, expand = FALSE)
+            }
+          } else {
+            unlink(path, expand = FALSE)
+          }
+        }
+        if (
+          !is.null(entry$original) &&
+            !tryCatch(.source_move(entry$original, path), error = function(e) {
+              FALSE
+            })
+        ) {
+          keep <- c(keep, dirname(entry$original))
+          warning("Original retained at ", entry$original, call. = FALSE)
+        }
+      }
+    }
+    unlink(setdiff(backups, keep), recursive = TRUE, expand = FALSE)
+    .source_stages_clear(plans)
+  })
+  remember <- function(path, original = NULL) {
+    journal[[length(journal) + 1L]] <<- list(path = path, original = original)
+  }
+  make_dir <- function(path) {
+    if (dir.exists(path)) {
+      return()
+    }
+    make_dir(dirname(path))
+    if (!dir.create(path)) {
+      stop("Could not create ", path, call. = FALSE)
+    }
+    remember(path)
+  }
+  save_path <- function(path, backup) {
+    original <- NULL
+    if (file.exists(path) || fs::link_exists(path)) {
+      if (
+        dir.exists(path) &&
+          length(list.files(path, all.files = TRUE, no.. = TRUE))
+      ) {
+        stop("Cannot replace nonempty directory ", path, call. = FALSE)
+      }
+      original <- tempfile(tmpdir = backup)
+      .source_move(path, original)
+    }
+    remember(path, original)
+  }
   for (plan in plans) {
     if (plan[["status"]] %in% c("present", "pinned")) {
       next
     }
     path <- plan[["path"]]
-    unlink(file.path(path, plan[["delete"]]), expand = FALSE)
-    # Drop folders the deletions emptied, so a file can take a folder's place.
-    for (dir in unique(dirname(as.character(plan[["delete"]])))) {
-      while (
-        !dir %in% c(".", "") &&
-          !length(dir(file.path(path, dir), all.files = TRUE, no.. = TRUE))
-      ) {
-        unlink(file.path(path, dir), recursive = TRUE, expand = FALSE)
-        dir <- dirname(dir)
+    if (length(plan[["write"]]) || length(plan[["delete"]])) {
+      backup <- .source_stage_dir(path)
+      backups <- c(backups, backup)
+      for (file in plan[["delete"]]) {
+        target <- file.path(path, file)
+        if (!file.exists(target)) {
+          next
+        }
+        save_path(target, backup)
+        dir <- dirname(file)
+        while (
+          dir != "." &&
+            !length(list.files(
+              file.path(path, dir),
+              all.files = TRUE,
+              no.. = TRUE
+            ))
+        ) {
+          save_path(file.path(path, dir), backup)
+          dir <- dirname(dir)
+        }
+      }
+      for (file in plan[["write"]]) {
+        target <- file.path(path, file)
+        make_dir(dirname(target))
+        save_path(target, backup)
+        source <- file.path(plan[["staging"]], file)
+        .source_move(source, target)
       }
     }
-    for (file in plan[["write"]]) {
-      target <- file.path(path, file)
-      fs::dir_create(dirname(target))
-      fs::file_copy(
-        file.path(plan[["staging"]], file),
-        target,
-        overwrite = TRUE
-      )
-    }
+    record <- .source_record_path(plan[["label"]])
+    make_dir(dirname(record))
+    backup <- .source_stage_dir(record)
+    backups <- c(backups, backup)
+    save_path(record, backup)
     .source_record_write(plan)
+  }
+  complete <- TRUE
+  for (plan in plans) {
+    if (plan[["status"]] %in% c("present", "pinned")) {
+      next
+    }
     if (identical(plan[["status"]], "update")) {
       update <- paste0(
         "Updated ",
