@@ -14,7 +14,8 @@
 #'
 #' @export
 projr_yml_check <- function(profile = NULL) {
-  if (!is.null(profile)) {
+  explicit <- !is.null(profile)
+  if (explicit) {
     .assert_string(profile)
     old_profile <- Sys.getenv("PROJR_PROFILE", unset = NA_character_)
     Sys.setenv(PROJR_PROFILE = profile)
@@ -29,8 +30,10 @@ projr_yml_check <- function(profile = NULL) {
   }
   .with_error_class(
     {
-      lapply(c("default", "local"), .profile_config_read)
-      .yml_check_top_level()
+      value <- if (explicit) .config_live() else .config_current()
+      restore_config <- .config_scope(value)
+      on.exit(restore_config(), add = TRUE)
+      .yml_check_top_level(value)
       .yml_settings_hashing(profile)
       .yml_dir_check(profile)
       .yml_build_check(profile)
@@ -370,7 +373,8 @@ projr_yml_check <- function(profile = NULL) {
 # ----------------------
 
 .yml_build_check_renv <- function(profile) {
-  .yml_renv_check_value(.yml_renv_get(profile))
+  .yml_renv_get(profile)
+  invisible(TRUE)
 }
 
 # build: local
@@ -437,7 +441,11 @@ projr_yml_check <- function(profile = NULL) {
         .yml_check_remote_hf(settings, key)
       }
       if (type == "github") {
-        .yml_check_remote_token_name(settings[["token"]], key, "^(gh[pousr]_|github_pat_)")
+        .yml_check_remote_token_name(
+          settings[["token"]],
+          key,
+          "^(gh[pousr]_|github_pat_)"
+        )
       }
       # Declares what the remote already holds; build.dest chooses what is sent.
       if ("content" %in% names(settings)) {
@@ -853,10 +861,10 @@ projr_yml_check <- function(profile = NULL) {
 }
 
 # A typo such as `buid:` would otherwise be dropped silently when reading.
-.yml_check_top_level <- function() {
+.yml_check_top_level <- function(value = .config_current()) {
   allowed <- unlist(.yml_top_level_names())
-  for (file in unique(c("default", "local", .profile_get_var()))) {
-    unknown <- setdiff(names(.yml_get_profile_ind_raw(file)), allowed)
+  for (file in names(value$layers)) {
+    unknown <- setdiff(names(value$layers[[file]]), allowed)
     if (length(unknown)) {
       stop(
         "Unknown top-level key",
@@ -921,7 +929,8 @@ projr_yml_check <- function(profile = NULL) {
   .assert_string(token, nm = paste0(key, ".token"))
   if (is.character(token) && grepl(secret_pattern, token)) {
     stop(
-      key, ".token looks like a token itself. Give the token a name instead ",
+      key,
+      ".token looks like a token itself. Give the token a name instead ",
       "and store the token under that name (projr_init_hf() or ",
       "projr_init_github()); never put tokens in _projr.yml.",
       call. = FALSE

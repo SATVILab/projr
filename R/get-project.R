@@ -100,9 +100,15 @@
 
 # Read metadata from one commit. An update to the producer's branch while a
 # download is in progress cannot change which configuration describes the build.
-.get_github_project <- function(repo, branch, version, label, workspace) {
+.get_github_project <- function(
+  repo,
+  branch,
+  version,
+  label,
+  workspace,
+  token = .auth_get_github_pat_find()
+) {
   url <- paste0(.github_api_base(NULL), "/repos/", repo)
-  token <- .auth_get_github_pat_find()
   get <- function(endpoint, file = FALSE, ref = NULL, optional = file) {
     headers <- c(
       Accept = if (file) {
@@ -115,7 +121,7 @@
       headers["Authorization"] <- paste("Bearer", token)
     }
     query <- if (!is.null(ref)) paste0("?ref=", curl::curl_escape(ref))
-    response <- .gh_request("GET", paste0(url, endpoint, query), headers)
+    response <- .gh_get(paste0(url, endpoint, query), headers)
     if (optional && response$status == 404L) {
       return(NULL)
     }

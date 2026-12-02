@@ -1,16 +1,16 @@
-test_that("build.renv defaults to auto and accepts profile overrides", {
+test_that("build.renv defaults to pre-and-post and accepts profile overrides", {
   skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,
     {
-      expect_identical(.yml_renv_get(NULL), "auto")
+      expect_identical(.yml_renv_get(NULL), "pre-and-post")
       projr_yml_renv_set(TRUE)
-      expect_true(.yml_renv_get(NULL))
+      expect_identical(.yml_renv_get(NULL), "pre-and-post")
       projr_yml_renv_set(FALSE, profile = "local")
-      expect_false(.yml_renv_get(NULL))
+      expect_identical(.yml_renv_get(NULL), "never")
       projr_yml_renv_set("auto", profile = "local")
-      expect_identical(.yml_renv_get(NULL), "auto")
+      expect_identical(.yml_renv_get(NULL), "pre-and-post")
       projr_yml_renv_set("auto")
       expect_null(.yml_get("default")$build$renv)
       expect_true(projr_yml_check())
@@ -31,8 +31,12 @@ test_that("snapshot modes use project indicators and production builds", {
       writeLines("build: {}", "_projr.yml")
       testthat::local_mocked_bindings(.is_test = function() FALSE)
       expect_false(.build_renv_snapshot_check(TRUE))
-      projr_yml_renv_set(TRUE)
-      expect_true(.build_renv_snapshot_check(TRUE))
+      for (mode in list(TRUE, "auto", "pre", "post", "pre-and-post", "never")) {
+        projr_yml_renv_set(mode)
+        expect_false(.build_renv_snapshot(TRUE, "pre"))
+        expect_false(.build_renv_snapshot(TRUE, "post"))
+      }
+      expect_false(file.exists("renv.lock"))
       expect_false(.build_renv_snapshot_check(FALSE))
       projr_yml_renv_set("auto")
       dir.create("renv")
@@ -51,7 +55,7 @@ test_that("snapshot modes use project indicators and production builds", {
   )
 })
 
-test_that("snapshots create a first lockfile and report missing render dependencies without replacing it", {
+test_that("snapshots in an activated project create a lockfile and report missing render dependencies without replacing it", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
@@ -62,13 +66,15 @@ test_that("snapshots create a first lockfile and report missing render dependenc
         RENV_PATHS_ROOT = file.path(tempdir(), "build-snapshot-cache")
       ))
       writeLines("build: {renv: true}", "_projr.yml")
+      dir.create("renv")
+      file.create("renv/activate.R")
       writeLines("digest::digest('x')", "analysis.R")
       expect_true(.build_renv_snapshot(TRUE))
       expect_true(
         "digest" %in% names(renv::lockfile_read("renv.lock")$Packages)
       )
       expect_false(file.exists(".Rprofile"))
-      projr_yml_renv_set("auto")
+      projr_yml_renv_set("post")
       before <- readBin("renv.lock", "raw", n = file.size("renv.lock"))
       writeLines("library(projrAbsentSnapshotFixture)", "analysis.R")
       expect_error(
@@ -76,7 +82,10 @@ test_that("snapshots create a first lockfile and report missing render dependenc
         "Missing renv snapshot dependencies: projrAbsentSnapshotFixture"
       )
       # A dependency introduced while rendering also aborts the post-build snapshot.
-      expect_error(.build_renv_snapshot(TRUE), "projrAbsentSnapshotFixture")
+      expect_error(
+        .build_renv_snapshot(TRUE, "post"),
+        "projrAbsentSnapshotFixture"
+      )
       expect_identical(
         readBin("renv.lock", "raw", n = file.size("renv.lock")),
         before
@@ -85,7 +94,15 @@ test_that("snapshots create a first lockfile and report missing render dependenc
         "projrAbsentSnapshotFixture",
         project = project
       )
-      expect_true(.build_renv_snapshot(TRUE))
+      for (mode in c("pre", "post", "pre-and-post", "never")) {
+        projr_yml_renv_set(mode)
+        for (phase in c("pre", "post")) {
+          expect_identical(
+            .build_renv_snapshot(TRUE, phase),
+            mode %in% c(phase, "pre-and-post")
+          )
+        }
+      }
     },
     force = TRUE
   )

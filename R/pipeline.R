@@ -113,11 +113,8 @@
 # Inline entries run first unless the highest-precedence file that sets
 # `pipeline` places `key` after it.
 .pipeline_inline_first <- function(key, mode) {
-  layers <- c(
-    list(.yml_get_local()),
-    lapply(.profile_get_var(), .yml_get_profile_ind),
-    list(.yml_get_default())
-  )
+  config <- .config_current()
+  layers <- config$layers[c("local", config$profiles, "default")]
   for (block in unique(c(mode, "build"))) {
     for (layer in layers) {
       keys <- names(layer[[block]])

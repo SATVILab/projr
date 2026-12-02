@@ -149,7 +149,10 @@
     yml_title[["path-append-label"]],
     path_dir_local,
     remote_list[["remote_pre"]],
-    yml_title[["send"]][["cue"]]
+    yml_title[["send"]][["cue"]],
+    replace = type == "github" &&
+      yml_title[["structure"]] == "latest" &&
+      yml_title[["send"]][["strategy"]] %in% c("sync-diff", "sync-purge")
   )
 
   # What a publication record needs to know about this directory.
@@ -441,6 +444,17 @@
     !is.null(remote_dest_empty)
   if (!remote_exists_either) {
     return(NULL)
+  }
+  if (
+    type == "github" &&
+      inspect == "manifest" &&
+      !is.null(.pub_state$github$workspace)
+  ) {
+    scope <- .pub_state$github
+    handle <- remote_dest_full %||% remote_dest_empty
+    id <- scope$release$assets[[handle[["fn"]]]]$id
+    marker <- paste("# GitHub asset", curl::curl_escape(label), id)
+    if (is.null(id) || !marker %in% scope$version) return(NULL)
   }
   switch(
     inspect,
@@ -1821,41 +1835,69 @@
   path_append_label,
   path_dir_local,
   remote_pre,
-  cue
+  cue,
+  replace = FALSE
 ) {
-  # purge
-  remote_dest_full <- .dsl_ip_purge(
-    purge,
-    type,
-    remote_dest_full
-  )
+  if (replace && (purge || length(fn_rm) || length(fn_add))) {
+    # Sync plans have a complete local copy. Keep the old asset in place
+    # until the replacement ZIP is ready, including a removal-only sync.
+    fn_add <- .dsl_get_fn_source(label)
+    if (length(fn_add)) {
+      remote_dest_full <- .dsl_ip_a_get_remote_add(
+        remote_dest_full,
+        type,
+        id,
+        label,
+        structure,
+        path,
+        path_append_label,
+        projr_version_get()
+      )
+      .remote_file_add_github(
+        fn_add,
+        path_dir_local,
+        remote_dest_full,
+        replace = TRUE
+      )
+    } else if (!is.null(remote_dest_full)) {
+      .remote_final_rm(type, remote_dest_full)
+      remote_dest_full <- NULL
+    }
+  } else {
+    # purge
+    remote_dest_full <- .dsl_ip_purge(
+      purge,
+      type,
+      remote_dest_full
+    )
 
-  # add files
-  remote_dest_full <- .dsl_ip_add(
-    fn_add,
-    remote_dest_full,
-    type,
-    id,
-    label,
-    structure,
-    path,
-    path_append_label,
-    projr_version_get(),
-    path_dir_local
-  )
+    # add files
+    remote_dest_full <- .dsl_ip_add(
+      fn_add,
+      remote_dest_full,
+      type,
+      id,
+      label,
+      structure,
+      path,
+      path_append_label,
+      projr_version_get(),
+      path_dir_local
+    )
 
-  # remove files
-  remote_dest_full <- .dsl_ip_rm(
-    fn_rm,
-    remote_dest_full,
-    type,
-    id,
-    label,
-    structure,
-    path,
-    path_append_label,
-    projr_version_get()
-  )
+    # remove files
+    remote_dest_full <- .dsl_ip_rm(
+      fn_rm,
+      remote_dest_full,
+      type,
+      id,
+      label,
+      structure,
+      path,
+      path_append_label,
+      projr_version_get()
+    )
+  }
 
   # remove unncecessary empty remote
   # or ensure at least an empty remote exists
@@ -1992,8 +2034,18 @@
     )
     return(remote_dest_full)
   }
+  if (type == "github") {
+    remaining <- .remote_file_rm_github(
+      fn_rm,
+      remote_rm,
+      report_remaining = TRUE
+    )
+    return(if (remaining) remote_rm)
+  }
   .remote_file_rm(type, fn_rm, remote_rm)
-  Sys.sleep(1) # ensure remote consistency
+  if (type == "local") {
+    return(if (.remote_final_check_exists_direct_local(remote_rm)) remote_rm)
+  }
 
   # Check if remote still exists after removal
   # (may have been automatically deleted if it became empty)
@@ -2038,6 +2090,15 @@
 }
 
 .dsl_ip_log <- function(version_file, manifest, type, remote_pre, changelog) {
+  if (type == "github" && !is.null(.pub_state$github$workspace)) {
+    scope <- .pub_state$github
+    scope$manifests <- c(scope$manifests, list(manifest))
+    if (changelog) {
+      version_file <- .version_file_update_project_version(version_file)
+    }
+    scope$version <- version_file
+    return(invisible(version_file))
+  }
   .cli_debug("Updating {type} destination manifest")
   .remote_write_manifest(type, remote_pre, manifest)
   if (changelog) {

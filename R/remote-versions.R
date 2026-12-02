@@ -44,7 +44,12 @@
     release <- .pub_claim("github", c(tag = remote[["tag"]]))
     on.exit(release(), add = TRUE)
   }
-  .remote_manifest_download(repo, tag, store)
+  scope <- .pub_github_scope(repo, tag)
+  if (!is.null(scope$store)) {
+    store <- scope$store
+  } else {
+    .remote_manifest_download(repo, tag, store)
+  }
   .manifest_store_write(manifest, store, file.path(store, "manifest.csv"))
 
   # Each release publishes a single archive, including all labels and versions.
@@ -69,7 +74,7 @@
     repo,
     tag,
     zip_path,
-    file.path(stage, "manifest.zip")
+    file.path(dirname(store), "manifest.zip")
   )
   invisible(TRUE)
 }
@@ -88,8 +93,19 @@
     error = function(e) {
       # GitHub deletes the old asset before accepting its replacement. Only
       # restore it into a vacant slot; a concurrent upload may have succeeded.
-      if (replacing && !name %in% .remote_ls_final_github_httr(repo, tag)) {
-        .gh_release_asset_upload_httr(repo, tag, previous, overwrite = FALSE)
+      if (replacing) {
+        scope <- .pub_github_scope(repo, tag)
+        token <- scope$token %||% .auth_get_github_pat_find()
+        current <- .gh_read_release(repo, tag, token)
+        if (!is.null(current) && is.null(current$assets[[name]])) {
+          .gh_release_asset_upload_httr(
+            repo,
+            tag,
+            previous,
+            overwrite = FALSE,
+            token = token
+          )
+        }
       }
       stop(e)
     }
@@ -114,20 +130,24 @@
   tag,
   store,
   label = NULL,
-  version = NULL
+  version = NULL,
+  archive = NULL,
+  all_indexes = FALSE
 ) {
-  if (
-    !.remote_check_exists_github_httr(repo, tag) ||
-      !"manifest.zip" %in% .remote_ls_final_github_httr(repo, tag)
-  ) {
-    return(invisible(FALSE))
+  if (is.null(archive)) {
+    if (
+      !.remote_check_exists_github_httr(repo, tag) ||
+        !"manifest.zip" %in% .remote_ls_final_github_httr(repo, tag)
+    ) {
+      return(invisible(FALSE))
+    }
+    archive <- .remote_file_get_all_github_httr(
+      repo,
+      tag,
+      "manifest.zip",
+      dirname(store)
+    )
   }
-  archive <- .remote_file_get_all_github_httr(
-    repo,
-    tag,
-    "manifest.zip",
-    dirname(store)
-  )
   entries <- utils::unzip(archive, list = TRUE)$Name
   fs::dir_create(store)
   extract <- function(files) {
@@ -145,7 +165,7 @@
 
   if ("FORMAT" %in% entries) {
     indexes <- grep("^[a-z0-9_-]+/versions[.]csv$", entries, value = TRUE)
-    if (!is.null(label)) {
+    if (!all_indexes && !is.null(label)) {
       labels <- vapply(label, .path_encode_component, character(1))
       indexes <- intersect(indexes, file.path(labels, "versions.csv"))
     }
@@ -183,13 +203,17 @@
   if (type == "project") {
     return(invisible(TRUE))
   }
-  remote <- if (type == "github") {
+  if (type == "github") {
     remote_pre[["fn"]] <- "CHANGELOG.zip"
-    remote_pre
+    .remote_file_add_github(
+      "CHANGELOG.md",
+      .path_get(),
+      remote_pre,
+      replace = TRUE
+    )
   } else {
-    remote_pre
+    .remote_file_add(type, remote_pre, .path_get(), "CHANGELOG.md")
   }
-  .remote_file_add(type, remote, .path_get(), "CHANGELOG.md")
   invisible(TRUE)
 }
 
@@ -221,7 +245,17 @@
     previous <- file.path(path_dir_save, "VERSION.zip")
     replacement <- file.path(path_dir_save, "new-version.zip")
     if ("VERSION.zip" %in% .remote_ls_final_github_httr(repo, tag)) {
-      .remote_file_get_all_github_httr(repo, tag, "VERSION.zip", path_dir_save)
+      scope <- .pub_github_scope(repo, tag)
+      if (!is.null(scope$workspace)) {
+        previous <- file.path(scope$workspace, "VERSION.zip")
+      } else {
+        .remote_file_get_all_github_httr(
+          repo,
+          tag,
+          "VERSION.zip",
+          path_dir_save
+        )
+      }
       # Replace just VERSION, retaining any other entries in the original ZIP.
       fs::file_copy(previous, replacement)
     }
@@ -314,7 +348,10 @@
     on.exit(unlink(stage, recursive = TRUE), add = TRUE)
     store <- file.path(stage, "manifests")
     tag <- .remote_misc_github_tag_format(remote_pre[["tag"]])
-    if (
+    scope <- .pub_github_scope(.gh_repo_get(), tag)
+    if (!is.null(scope$store)) {
+      store <- scope$store
+    } else if (
       !.remote_manifest_download(.gh_repo_get(), tag, store, label, version)
     ) {
       return(.zero_tbl_get_manifest())
@@ -348,6 +385,13 @@
 .remote_get_version_file <- function(type, remote_pre) {
   if (type == "project") {
     return(character())
+  }
+  if (type == "github" && !is.null(remote_pre)) {
+    scope <- .pub_github_scope(
+      .gh_repo_get(),
+      .remote_misc_github_tag_format(remote_pre[["tag"]])
+    )
+    if (!is.null(scope$version)) return(scope$version)
   }
   .remote_get_version_file_non_project(type, remote_pre)
 }

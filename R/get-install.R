@@ -10,7 +10,8 @@
   overwrite,
   workspace,
   paths = file.path(out, labels),
-  option = "overwrite"
+  option = "overwrite",
+  existing_hashes = NULL
 ) {
   hashing <- producer$hashing %||% list(approach = "cpp", cores = 1L)
   paths <- stats::setNames(as.character(paths), labels)
@@ -98,7 +99,8 @@
     if (fs::link_exists(path) || (file.exists(path) && !dir.exists(path))) {
       stop("Destination is a file or link: ", path, call. = FALSE)
     }
-    existing <- .restore_build_hashes(path, hashing)
+    existing <- existing_hashes[[label]] %||%
+      .restore_build_hashes(path, hashing)
     expected <- NULL
     project_snapshot <- NULL
     found <- FALSE
@@ -410,7 +412,9 @@
     source$repo,
     source$tag,
     asset[1L],
-    workspace
+    workspace,
+    token = source$credential,
+    asset = source$release$assets[[asset[1L]]]
   )
   .restore_build_unpack(zip, dest, snap$files, hashing)
   TRUE

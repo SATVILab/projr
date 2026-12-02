@@ -17,6 +17,7 @@
 #' @export
 projr_version_set <- function(version, only_if_exists = TRUE) {
   .assert_flag(only_if_exists, TRUE)
+  .config_state$description <- NULL
   if (!is.null(.version_current_vec_get_init_desc())) {
     .version_set_desc(version)
     .version_set_file(version, only_if_exists = only_if_exists)
@@ -130,11 +131,11 @@ projr_name_get <- function() basename(.path_get())
     .version_current_vec_get_init()
   }
 
-  version_format <- .version_format_list_get(NULL)[["component"]]
   # if not forcing there to be a dev version
   if (!dev_force) {
     return(version_vec_init |> as.integer())
   }
+  version_format <- .version_format_list_get(NULL)[["component"]]
   if (length(version_format) == length(version_vec_init)) {
     return(version_vec_init |> as.integer())
   }
@@ -159,14 +160,30 @@ projr_name_get <- function() basename(.path_get())
 
 .version_current_vec_get_init_desc <- function() {
   path <- .path_get("DESCRIPTION")
-  if (!file.exists(path)) {
+  bytes <- .config_file_bytes(path)
+  if (is.null(bytes)) {
     return(NULL)
   }
-  version <- read.dcf(path, fields = "Version")[, "Version"]
-  if (!length(version) || is.na(version[[1L]]) || !nzchar(version[[1L]])) {
-    return(NULL)
+  previous <- if (isTRUE(getOption("projr.cache", TRUE))) {
+    .config_state$description
   }
-  strsplit(version[[1L]], "[.-]")[[1L]]
+  if (identical(previous$path, path) && identical(previous$bytes, bytes)) {
+    return(previous$version)
+  }
+  input <- rawConnection(bytes)
+  on.exit(close(input))
+  field <- read.dcf(input, fields = "Version")[, "Version"]
+  version <- if (length(field) && !is.na(field[[1L]]) && nzchar(field[[1L]])) {
+    strsplit(field[[1L]], "[.-]")[[1L]]
+  }
+  if (isTRUE(getOption("projr.cache", TRUE))) {
+    .config_state$description <- list(
+      path = path,
+      bytes = bytes,
+      version = version
+    )
+  }
+  version
 }
 
 .version_current_vec_get_init_file <- function() {
@@ -473,7 +490,9 @@ projr_version_get <- function() {
 
 .version_append <- function(path) {
   .assert_string(path, required = TRUE)
-  file.path(path, .version_get_v(required = FALSE) %||% "dev")
+  run <- .config_run()
+  version <- if (is.null(run)) .version_get_v(required = FALSE) else run$version
+  file.path(path, version %||% "dev")
 }
 
 .version_exists <- function() {

@@ -7,17 +7,18 @@
 projr_yml_renv_set(renv = NULL, simplify_default = TRUE, profile = "default")
 }
 \arguments{
-\item{renv}{Logical or \code{"auto"}. The default, \code{"auto"}, snapshots projects
-with a renv lockfile or activation script. \code{TRUE} also allows a first
-lockfile using the current libraries. \code{FALSE} skips both snapshots.
+\item{renv}{Snapshot phase in a project with a renv lockfile or activation
+script. Use \code{"pre"}, \code{"post"}, \code{"pre-and-post"} (the default), or \code{"never"}.
+\code{TRUE} and \code{"auto"} select both phases. \code{FALSE} selects neither.
+Initialize renv separately before building.
 If \code{NULL}, then setting is not changed.
 Default is \code{NULL}.}
 
 \item{simplify_default}{logical.
 If \code{TRUE}, then if the setting is the same as the default
-(which is \code{"auto"}),
+(\code{"pre-and-post"}),
 then the setting is removed from the default profile. Named profiles
-retain an explicit \code{"auto"} override.
+retain an explicit override.
 Default is \code{TRUE}.}
 
 \item{profile}{character.
@@ -39,13 +40,13 @@ before and after production rendering.
 }
 \examples{
 \dontrun{
-# require renv snapshots
-projr_yml_renv_set(TRUE)
+# snapshot after rendering
+projr_yml_renv_set("post")
 
 # disable renv snapshots
 projr_yml_renv_set(FALSE)
 
 # revert to default (removes setting from YAML)
-projr_yml_renv_set("auto", simplify_default = TRUE)
+projr_yml_renv_set("pre-and-post", simplify_default = TRUE)
 }
 }

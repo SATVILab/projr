@@ -43,6 +43,9 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 }
 
 .yml_get_null <- function(profile = NULL) {
+  if (is.null(profile)) {
+    return(.config_current()$merged)
+  }
   yml_projr_root <- .yml_get_default()
   yml_projr_profile <- .yml_get_profile_spec(profile)
   yml_projr_local <- .yml_get_local()
@@ -158,15 +161,19 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
       setdiff(c("default", "local", "")) |>
       stats::setNames(NULL)
   }
-  if (!all(nzchar(profile_vec))) {
+  .yml_profiles_merge(profile_vec, .yml_get_profile_ind)
+}
+
+.yml_profiles_merge <- function(profile_vec, read_profile) {
+  if (!length(profile_vec)) {
     return(list())
   }
   if (length(profile_vec) == 1L) {
-    return(.yml_get_profile_ind(profile_vec))
+    return(read_profile(profile_vec))
   }
 
   # read in with at least 3
-  profile_list <- .yml_get_profile_list_min_3(profile_vec)
+  profile_list <- .yml_get_profile_list_min_3(profile_vec, read_profile)
 
   yml_projr_profile <- .yml_merge_list(profile_list[1:3])
 
@@ -193,7 +200,10 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 }
 
 .yml_get_profile_ind <- function(profile) {
-  yml <- .yml_get_profile_ind_raw(profile)
+  .yml_normalize_profile(.yml_get_profile_ind_raw(profile), profile)
+}
+
+.yml_normalize_profile <- function(yml, profile) {
   if ("profile" %in% names(yml) && !profile %in% c("default", "local")) {
     stop(
       "The profile key is read only from the default and local files, ",
@@ -238,8 +248,11 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   yaml::read_yaml(path_profile)
 }
 
-.yml_get_profile_list_min_3 <- function(profile_vec) {
-  profile_list <- lapply(profile_vec, .yml_get_profile_ind)
+.yml_get_profile_list_min_3 <- function(
+  profile_vec,
+  read_profile = .yml_get_profile_ind
+) {
+  profile_list <- lapply(profile_vec, read_profile)
   if (length(profile_list) == 3L) {
     return(profile_list)
   }
@@ -307,13 +320,14 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   path_yml <- .yml_get_path(profile)
   yaml::write_yaml(list_save, path_yml)
   .newline_append(path_yml)
+  .config_state$live <- NULL
   invisible(TRUE)
 }
 
 # Root files take precedence. New configurations are created at the root.
 # Inside a config directory, `<profile>.yml` (`default.yml` for the base
 # file) is accepted beside `_projr-<profile>.yml`.
-.yml_get_path <- function(profile) {
+.yml_get_path <- function(profile, root = .path_get()) {
   if (!.is_given_mid(profile)) {
     profile <- "default"
   }
@@ -322,7 +336,6 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   } else {
     paste0("_projr-", profile, ".yml")
   }
-  root <- .path_get()
   paths <- file.path(root, filename)
   for (dir in c(".projr/config", "_projr/config")) {
     candidates <- file.path(root, dir, c(filename, paste0(profile, ".yml")))
@@ -367,6 +380,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   path_yml <- .yml_get_path("default")
   yaml::write_yaml(list_save, path_yml)
   .newline_append(path_yml)
+  .config_state$live <- NULL
   invisible(TRUE)
 }
 

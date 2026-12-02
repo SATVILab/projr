@@ -380,6 +380,9 @@
         # Normally read and checked before the build (`.pub_check_destinations()`).
         prepared <- .pub_take_prepared(type, title) %||%
           .pub_prepare(type, remote_pre)
+        if (type == "github") {
+          .pub_github_stage(remote_pre, prepared)
+        }
         records <- list()
         for (index in seq_along(content_vec)) {
           records[[index]] <- .dest_send_label(

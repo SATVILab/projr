@@ -78,6 +78,11 @@
   checkout_repo = repo
 ) {
   api <- "https://fixture.invalid"
+  # Each fake repository has its own namespace of immutable asset IDs.
+  withr::local_envvar(
+    c(R_USER_CACHE_DIR = withr::local_tempdir(.local_envir = env)),
+    .local_envir = env
+  )
   withr::local_envvar(
     c(GITHUB_API_URL = api, GITHUB_PAT = "fixture-token"),
     .local_envir = env

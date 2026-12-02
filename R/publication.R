@@ -316,16 +316,26 @@
     .hf_check_not_publishing(remote_pre)
   }
   files <- .pub_files()
-  seen <- .pub_seen(type, remote_pre)
-  present <- intersect(files, names(seen))
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
+    scope <- .pub_github_scope(location$repo, location$tag)
+    token <- scope$token %||% .auth_get_github_pat_find()
+    release <- scope$release %||%
+      .gh_release_for_upload(location$repo, location$tag, NULL, token)
+    seen <- .pub_github_ids(release$assets)
+  } else {
+    seen <- .pub_seen(type, remote_pre)
+  }
+  present <- intersect(files, names(seen))
+  if (type == "github") {
     for (fn in present) {
       .remote_file_get_all_github_httr(
         location$repo,
         location$tag,
         fn,
-        workspace
+        workspace,
+        token = token,
+        asset = release$assets[[fn]]
       )
     }
   } else if (type == "s3") {
@@ -427,11 +437,7 @@
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
     assets <- .remote_get_info_github_httr(location$repo, location$tag)
-    assets <- Filter(function(x) x$name %in% files, assets)
-    return(stats::setNames(
-      lapply(assets, function(x) as.character(x$id)),
-      vapply(assets, function(x) x$name, character(1L))
-    ))
+    return(.pub_github_ids(assets))
   }
   if (type == "s3") {
     etags <- lapply(files, function(fn) .s3_etag(.s3_key(remote_pre, fn)))
@@ -448,6 +454,15 @@
   stats::setNames(
     lapply(file.path(remote_pre, present), .pub_file_bytes),
     present
+  )
+}
+
+.pub_github_ids <- function(assets) {
+  files <- c(.pub_files(), "VERSION.zip", "manifest.zip", "CHANGELOG.zip")
+  assets <- Filter(function(x) x$name %in% files, assets)
+  stats::setNames(
+    lapply(assets, function(x) as.character(x$id)),
+    vapply(assets, function(x) x$name, character(1L))
   )
 }
 
@@ -597,12 +612,14 @@
     on.exit(unlink(stage, recursive = TRUE), add = TRUE)
     lock_file <- file.path(stage, "projr-manifest.lock")
     writeLines(uuid::UUIDgenerate(), lock_file)
+    token <- .auth_get_github_pat_find()
     claim <- tryCatch(
       .gh_release_asset_upload_httr(
         location$repo,
         location$tag,
         lock_file,
-        overwrite = FALSE
+        overwrite = FALSE,
+        token = token
       ),
       error = function(e) {
         stop(
@@ -617,14 +634,34 @@
       }
     )
     key <- paste(location$repo, location$tag)
+    previous <- .pub_state$github
     if (shared) {
+      scope <- list2env(
+        list(
+          repo = location$repo,
+          tag = location$tag,
+          api = .github_api_base(),
+          token = token
+        ),
+        parent = emptyenv()
+      )
+      # Observe the release after acquiring the claim. Delete by ID thereafter.
+      scope$release <- tryCatch(
+        .gh_release_for_upload(scope$repo, scope$tag, scope$api, token),
+        error = function(e) {
+          .gh_release_asset_delete_id(scope$repo, claim$id, token = token)
+          stop(e)
+        }
+      )
+      .pub_state$github <- scope
       .pub_state$claimed <- c(.pub_state$claimed, key)
     }
     return(function() {
       if (shared) {
+        on.exit(.pub_state$github <- previous, add = TRUE)
         .pub_state$claimed <- setdiff(.pub_state$claimed, key)
       }
-      .gh_release_asset_delete_id(location$repo, claim$id)
+      .gh_release_asset_delete_id(location$repo, claim$id, token = token)
       invisible(NULL)
     })
   }
@@ -789,6 +826,14 @@
   remote_pre <- prepared$remote_pre
   workspace <- prepared$workspace
   history <- prepared$history
+  if (type == "github" && !is.null(.pub_state$github$workspace)) {
+    .remote_write_manifest(
+      type,
+      remote_pre,
+      do.call(rbind, .pub_state$github$manifests)
+    )
+    .remote_write_changelog(type, remote_pre)
+  }
   run <- .pub_run_context()
   dirs <- .pub_dirs_update(history$dirs, history$builds, records, run)
   builds <- .pub_builds_update(history$builds, run)
@@ -809,6 +854,26 @@
     .pub_links(type, remote_pre),
     legacy
   )
+  scope <- .pub_state$github
+  if (type == "github" && !is.null(scope$workspace)) {
+    # A failed latest publication may have already replaced the payload
+    # while VERSION and its manifest still describe the previous bytes.
+    markers <- grep("^# GitHub asset ", scope$version, value = TRUE)
+    for (record in records) {
+      if (record$structure != "latest") {
+        next
+      }
+      prefix <- paste0(
+        "# GitHub asset ",
+        curl::curl_escape(record$directory),
+        " "
+      )
+      markers <- markers[!startsWith(markers, prefix)]
+      asset <- if (nzchar(record$asset)) scope$release$assets[[record$asset]]
+      if (!is.null(asset$id)) markers <- c(markers, paste0(prefix, asset$id))
+    }
+    version_file <- c(version_file, markers)
+  }
   .remote_write_version_file(type, remote_pre, version_file)
   .pub_refresh_prepared(type, remote_pre)
   invisible(TRUE)
@@ -915,4 +980,85 @@
   )
   project <- grep("^Project: ", lines, value = TRUE)
   c(project[1L][!is.na(project[1L])], setdiff(lines, project))
+}
+
+# The observed release is only reusable during this destination's publication.
+.pub_github_scope <- function(repo, tag, api_url = NULL, token = NULL) {
+  scope <- .pub_state$github
+  if (
+    !is.null(scope) &&
+      identical(scope$repo, repo) &&
+      identical(scope$tag, tag) &&
+      identical(scope$api, .github_api_base(api_url)) &&
+      (is.null(token) || identical(scope$token, token))
+  ) {
+    scope
+  }
+}
+
+.gh_release_for_upload <- function(repo, tag, api_url, token) {
+  release <- .gh_read_release(repo, tag, token, api_url)
+  if (is.null(release)) {
+    stop("Release not found: ", tag, " in ", repo, call. = FALSE)
+  }
+  if (!.is_string(release$upload_url)) {
+    stop(
+      "Invalid GitHub release upload URL for ",
+      repo,
+      " at ",
+      tag,
+      ".",
+      call. = FALSE
+    )
+  }
+  release
+}
+
+# Load the original archives once, keeping their bytes for metadata rollback.
+.pub_github_stage <- function(remote_pre, prepared) {
+  scope <- .pub_state$github
+  if (is.null(scope)) {
+    return(invisible(NULL))
+  }
+  observed <- .pub_seen("github", remote_pre)
+  names_to_check <- union(names(observed), names(prepared$history$seen))
+  for (name in names_to_check) {
+    if (!identical(observed[[name]], prepared$history$seen[[name]])) {
+      stop(errorCondition(
+        paste(
+          name,
+          "changed since this build was prepared for",
+          scope$repo,
+          "at",
+          scope$tag
+        ),
+        class = c("projr_publication_conflict", "projr_error")
+      ))
+    }
+  }
+  scope$workspace <- prepared$workspace
+  scope$store <- file.path(scope$workspace, "manifests")
+  .remote_manifest_download(scope$repo, scope$tag, scope$store)
+  scope$version <- character()
+  if ("VERSION.zip" %in% names(observed)) {
+    source <- list(
+      release = scope$release,
+      repo = scope$repo,
+      tag = scope$tag,
+      credential = scope$token
+    )
+    archive <- .get_github_metadata(source, "VERSION.zip", scope$workspace)
+    previous <- file.path(scope$workspace, "VERSION.zip")
+    if (!identical(archive, previous)) {
+      fs::file_copy(archive, previous)
+    }
+    if ("VERSION" %in% utils::unzip(archive, list = TRUE)$Name) {
+      utils::unzip(archive, files = "VERSION", exdir = scope$workspace)
+      scope$version <- readLines(
+        file.path(scope$workspace, "VERSION"),
+        warn = FALSE
+      )
+    }
+  }
+  invisible(NULL)
 }

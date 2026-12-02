@@ -1,0 +1,198 @@
+# Keep the most recently used checkout bounded in memory. Resolve paths afresh
+# because a root configuration can replace the same profile under .projr/config.
+.config_state <- new.env(parent = emptyenv())
+
+.config_inputs <- function(profiles, root) {
+  paths <- vapply(profiles, .yml_get_path, character(1), root = root)
+  bytes <- lapply(paths, .config_file_bytes)
+  list(paths = paths, bytes = bytes)
+}
+
+.config_file_bytes <- function(path) {
+  size <- file.size(path)
+  if (!is.na(size)) readBin(path, "raw", n = size)
+}
+
+.config_parse <- function(inputs) {
+  Map(
+    function(bytes, path) {
+      if (is.null(bytes)) {
+        return(list())
+      }
+      text <- rawToChar(bytes)
+      Encoding(text) <- "UTF-8"
+      yaml::yaml.load(text, error.label = path)
+    },
+    inputs$bytes,
+    inputs$paths
+  )
+}
+
+.config_live <- function(root = .path_project_root()) {
+  env_profile <- Sys.getenv("PROJR_PROFILE")
+  previous <- if (isTRUE(getOption("projr.cache", TRUE))) .config_state$live
+  base <- .config_inputs(c("default", "local"), root)
+  if (
+    identical(previous$root, root) &&
+      identical(previous$env_profile, env_profile) &&
+      identical(base, previous$base)
+  ) {
+    named <- .config_inputs(previous$profiles, root)
+    if (identical(previous$named, named)) return(previous)
+  }
+  layers <- .config_parse(base)
+  settings <- lapply(layers, function(layer) {
+    .profile_config_value(layer[["profile"]])
+  })
+  profile_settings <- lapply(
+    c(projr = "projr", quarto = "quarto"),
+    function(kind) {
+      for (file in c("local", "default")) {
+        if (length(settings[[file]][[kind]])) {
+          return(list(
+            profile = settings[[file]][[kind]],
+            source = paste0(
+              "profile in ",
+              fs::path_rel(base$paths[[file]], root)
+            )
+          ))
+        }
+      }
+      list(profile = character(), source = "default")
+    }
+  )
+  selection <- if (nzchar(env_profile)) {
+    env_profile
+  } else {
+    paste(profile_settings$projr$profile, collapse = ",")
+  }
+  profiles <- .profile_split(selection)
+  named <- .config_inputs(profiles, root)
+  layers <- c(layers, .config_parse(named))
+  merged <- .config_merge_layers(layers, profiles)
+  value <- list(
+    root = root,
+    env_profile = env_profile,
+    profiles = profiles,
+    profile_settings = profile_settings,
+    layers = layers,
+    merged = merged,
+    base = base,
+    named = named
+  )
+  if (isTRUE(getOption("projr.cache", TRUE))) {
+    .config_state$live <- value
+  }
+  value
+}
+
+.config_merge_layers <- function(layers, profiles) {
+  normalized <- Map(.yml_normalize_profile, layers, names(layers))
+  .yml_merge(
+    normalized$default,
+    .yml_profiles_merge(profiles, function(name) normalized[[name]]),
+    normalized$local
+  ) |>
+    .yml_build_dest_resolve()
+}
+
+# A build child loads the parent's immutable snapshot once. A nested call in
+# another checkout must resolve that checkout's configuration.
+.config_run <- function(root = .path_project_root(required = FALSE)) {
+  path <- Sys.getenv("PROJR_RUN_CONFIG")
+  if (!nzchar(path) || is.null(root)) {
+    return(NULL)
+  }
+  run <- .config_state$run
+  if (!file.exists(path)) {
+    .cli_debug(
+      "The build configuration snapshot is missing; reading the project files."
+    )
+    return(NULL)
+  }
+  if (!identical(run$path, path)) {
+    run <- tryCatch(readRDS(path), error = function(e) NULL)
+    if (!is.list(run) || !identical(run$path, path)) {
+      .cli_debug(
+        "The build configuration snapshot could not be read; reading the project files."
+      )
+      return(NULL)
+    }
+    .config_state$run <- run
+  }
+  if (
+    identical(run$root, root) &&
+      identical(run$uuid, Sys.getenv("PROJR_BUILD_UUID"))
+  ) {
+    return(run)
+  }
+  .cli_debug(
+    "The configuration snapshot belongs to another checkout or build; reading the project files."
+  )
+  NULL
+}
+
+.config_current <- function() {
+  root <- .path_project_root()
+  scoped <- .config_state$scoped
+  if (identical(scoped$root, root)) {
+    return(scoped)
+  }
+  .config_run(root) %||% .config_live(root)
+}
+
+# Validation and path resolution each consume one view of the settings.
+.config_scope <- function(value) {
+  old <- .config_state$scoped
+  .config_state$scoped <- value
+  function() {
+    .config_state$scoped <- old
+  }
+}
+
+.config_start_run <- function() {
+  previous <- Sys.getenv("PROJR_RUN_CONFIG", unset = NA_character_)
+  run <- .config_live()
+  version <- Sys.getenv("PROJR_BUILD_VERSION")
+  run$version <- if (nzchar(version)) version
+  run$uuid <- Sys.getenv("PROJR_BUILD_UUID")
+  folder <- tempfile("projr-config-")
+  dir.create(folder, mode = "0700")
+  tryCatch(.config_publish_run(run, folder), error = function(e) {
+    unlink(folder, recursive = TRUE)
+    stop(e)
+  })
+  function() {
+    unlink(folder, recursive = TRUE)
+    .config_state$run <- NULL
+    if (is.na(previous)) {
+      Sys.unsetenv("PROJR_RUN_CONFIG")
+    } else {
+      Sys.setenv(PROJR_RUN_CONFIG = previous)
+    }
+  }
+}
+
+# Startup can disable Git operations or register a one-off archive. Apply only
+# those edits to the captured default layer, keeping other edits for the next run.
+.config_update_run <- function(update) {
+  run <- .config_run()
+  if (is.null(run)) {
+    return(invisible(NULL))
+  }
+  run$layers$default <- utils::modifyList(
+    run$layers$default %||% list(),
+    update
+  )
+  run$merged <- .config_merge_layers(run$layers, run$profiles)
+  .config_publish_run(run, dirname(run$path))
+}
+
+# Hand children a new filename only after the complete snapshot is on disk.
+.config_publish_run <- function(run, folder) {
+  run$path <- tempfile(tmpdir = folder, fileext = ".rds")
+  saveRDS(run, run$path)
+  .config_state$run <- run
+  Sys.setenv(PROJR_RUN_CONFIG = run$path)
+  invisible(NULL)
+}

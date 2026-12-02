@@ -3,13 +3,21 @@
 # ============================
 
 # renv
-.build_renv_snapshot <- function(output_run) {
-  if (!.build_renv_snapshot_check(output_run)) {
+.build_renv_snapshot <- function(output_run, phase = "pre") {
+  mode <- if (output_run) .yml_renv_get(NULL)
+  if (!.build_renv_snapshot_check(output_run, mode)) {
+    return(invisible(FALSE))
+  }
+  project <- as.character(.path_get())
+  # A post-only snapshot still needs a dependency check before scripts run.
+  if (phase == "post" && mode == "pre") {
+    return(invisible(FALSE))
+  }
+  packages <- .build_renv_packages(project)
+  if (phase == "pre" && mode == "post") {
     return(invisible(FALSE))
   }
   .cli_step("Snapshotting renv dependencies")
-  project <- as.character(.path_get())
-  packages <- .build_renv_packages(project)
   # renv's missing-package menu can be interactive even with prompt = FALSE.
   # Carry the caller's libraries and renv options into a noninteractive R.
   write_snapshot <- function(project, packages, libraries, opts) {
@@ -34,15 +42,12 @@
   invisible(TRUE)
 }
 
-.build_renv_snapshot_check <- function(output_run) {
+.build_renv_snapshot_check <- function(output_run, mode = .yml_renv_get(NULL)) {
   if (!output_run || .is_test()) {
     return(FALSE)
   }
-  setting <- .yml_renv_get(NULL)
-  if (!identical(setting, "auto")) {
-    return(setting)
-  }
-  .renv_detect() || file.exists(.path_get("renv", "activate.R"))
+  mode != "never" &&
+    (.renv_detect() || file.exists(.path_get("renv", "activate.R")))
 }
 
 .build_renv_packages <- function(project) {

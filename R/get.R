@@ -138,7 +138,9 @@ projr_get_github <- function(
   label,
   version,
   workspace,
-  metadata = NULL
+  metadata = NULL,
+  all_versions = FALSE,
+  reads = new.env(parent = emptyenv())
 ) {
   # Each GitHub remote below sets its own token name; restore it on exit.
   previous_token <- options(projr.github.token_name = NULL)
@@ -159,6 +161,12 @@ projr_get_github <- function(
   if (!is.null(version)) {
     .assert_detect_single(version, "^v?[0-9]+([.-][0-9]+)*$", TRUE)
     version <- .version_v_add(version)
+  }
+  # A pin on build.source names a build in the input archive. The consumer's
+  # own build log can have an unrelated entry with the same version number.
+  archive_version <- if (all_versions) version
+  if (all_versions) {
+    version <- NULL
   }
   if (!is.null(remote) || type == "local") {
     root <- if (is.null(remote)) fs::path_real(direct) else .path_get()
@@ -194,7 +202,14 @@ projr_get_github <- function(
     repo <- sub("@.*$", "", direct)
     if (is.null(tag)) {
       branch <- if (repo != direct) substring(direct, nchar(repo) + 2L)
-      producer <- .get_github_project(repo, branch, version, label, workspace)
+      producer <- .get_github_project(
+        repo,
+        branch,
+        version,
+        label,
+        workspace,
+        .gh_read_token(reads)
+      )
     } else {
       producer <- list(repo = repo)
     }
@@ -319,10 +334,17 @@ projr_get_github <- function(
       }
       source$tag <- target
       source$direct_tag <- !is.null(tag) && is.null(remote)
-      if (!.remote_check_exists_github_httr(source$repo, target)) {
+      source$credential <- .gh_read_token(reads)
+      source$release <- .gh_read_release(
+        source$repo,
+        target,
+        source$credential,
+        reads = reads
+      )
+      if (is.null(source$release)) {
         next
       }
-      source$assets <- .remote_ls_final_github_httr(source$repo, target)
+      source$assets <- names(source$release$assets)
       metadata <- tempfile(tmpdir = workspace)
       fs::dir_create(metadata)
       source$store <- file.path(metadata, "manifests")
@@ -333,14 +355,18 @@ projr_get_github <- function(
           target,
           source$store,
           label,
-          version
+          if (!all_versions) version,
+          archive = .get_github_metadata(source, "manifest.zip", metadata),
+          all_indexes = all_versions
         )
       } else if ("manifest.csv" %in% source$assets) {
         .remote_file_get_all_github_httr(
           source$repo,
           target,
           "manifest.csv",
-          source$store
+          source$store,
+          token = source$credential,
+          asset = source$release$assets[["manifest.csv"]]
         )
       }
     }
@@ -355,7 +381,9 @@ projr_get_github <- function(
   if (!length(sources)) {
     stop("No published manifest found for the selected source.", call. = FALSE)
   }
-  version <- version %||% .get_archive_version(sources[[1L]], workspace)
+  version <- archive_version %||%
+    version %||%
+    .get_archive_version(sources[[1L]], workspace)
   if (is.null(version)) {
     stop(
       "No completed build recorded at this source. Supply version.",
@@ -376,7 +404,15 @@ projr_get_github <- function(
       logical(1)
     )]
     label <- unique(unlist(
-      lapply(actual, function(index) index$label[index$version == version]),
+      lapply(actual, function(index) {
+        keep <- if (all_versions) {
+          numeric_version(sub("^v", "", index$version)) <=
+            numeric_version(sub("^v", "", version))
+        } else {
+          index$version == version
+        }
+        index$label[keep]
+      }),
       use.names = FALSE
     ))
     if (!is.null(producer$metadata)) {
@@ -432,13 +468,7 @@ projr_get_github <- function(
     if (!"VERSION.zip" %in% source$assets) {
       return(NULL)
     }
-    zip <- .remote_file_get_all_github_httr(
-      source$repo,
-      source$tag,
-      "VERSION.zip",
-      workspace,
-      asset = source$version_asset
-    )
+    zip <- .get_github_metadata(source, "VERSION.zip", workspace)
     if (sum(utils::unzip(zip, list = TRUE)$Name == "VERSION") != 1L) {
       return(NULL)
     }

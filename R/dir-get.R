@@ -11,12 +11,11 @@
 }
 
 .dir_get_label <- function(label, safe) {
-  switch(
-    as.character(safe),
-    "TRUE" = .dir_get_label_safe(label),
-    "FALSE" = .dir_get_label_unsafe(label)
-  ) |>
-    .dir_get_label_check_not_root(label = label)
+  path <- .dir_get_label_unsafe(label)
+  if (safe) {
+    path <- .dir_get_label_safe(label, path)
+  }
+  .dir_get_label_check_not_root(path, label)
 }
 
 .dir_get_label_check_not_root <- function(path, label) {
@@ -40,12 +39,15 @@
   path
 }
 
-.dir_get_label_safe <- function(label) {
+.dir_get_label_safe <- function(
+  label,
+  configured = .dir_get_label_unsafe(label)
+) {
   if (!.dir_get_label_safe_check_unsafe(label)) {
-    return(.dir_get_label_unsafe(label))
+    return(configured)
   }
 
-  .dir_get_label_safe_path(label)
+  .dir_get_label_safe_path(label, configured)
 }
 
 .dir_get_label_safe_check_unsafe <- function(label) {
@@ -53,18 +55,24 @@
     (\(x) grepl("^output|^docs$|^data$", x))()
 }
 
-.dir_get_label_safe_path <- function(label) {
+.dir_get_label_safe_path <- function(
+  label,
+  configured = .yml_dir_get_path(label, NULL)
+) {
   .dir_get_cache_auto_version(profile = NULL) |>
     file.path(
-      .dir_get_label_safe_path_get_label(label)
+      .dir_get_label_safe_path_get_label(label, configured)
     )
 }
 
-.dir_get_label_safe_path_get_label <- function(label) {
+.dir_get_label_safe_path_get_label <- function(
+  label,
+  configured = .yml_dir_get_path(label, NULL)
+) {
   if (label != "docs") {
     return(label)
   }
-  docs <- .path_resolve_root(.yml_dir_get_path("docs", NULL))
+  docs <- .path_resolve_root(configured)
   root <- .path_get()
   if (fs::path_has_parent(docs, root) && docs != root) {
     return(as.character(fs::path_rel(docs, root)))

@@ -39,7 +39,24 @@ projr_restore <- function(
   .assert_chr(label)
   .assert_string(destination)
   .assert_flag(clear, TRUE)
-  .project_state_upgrade(.path_get())
+  root <- .path_get()
+  if (!.build_lock_is_own(.build_lock_path(root))) {
+    current <- .restore_checkout(
+      label,
+      version,
+      destination,
+      clear,
+      check_only = TRUE
+    )
+    if (!is.null(current)) return(invisible(current))
+  }
+  release <- .build_lock_acquire(root)
+  on.exit(release())
+  .project_state_upgrade(root)
+  .restore_checkout(label, version, destination, clear, check_only = FALSE)
+}
+
+.restore_checkout <- function(label, version, destination, clear, check_only) {
   directories <- .yml_get(NULL)[["directories"]]
   declared <- names(directories)
   if (is.null(label)) {
@@ -65,14 +82,11 @@ projr_restore <- function(
     Sys.setenv(PROJR_BUILD_VERSION = version)
     on.exit(Sys.unsetenv("PROJR_BUILD_VERSION"), add = TRUE)
   }
-  workspace <- tempfile("projr-restore-")
-  fs::dir_create(workspace)
-  on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
 
   # The checkout's own manifest records what each label should contain.
   project <- list(
     type = "metadata",
-    store = .path_get(".projr", "manifests"),
+    store = .manifest_project_dir(),
     csv = .path_get("manifest.csv")
   )
   snapshots <- lapply(labels, function(label) {
@@ -87,13 +101,35 @@ projr_restore <- function(
     create = FALSE
   )
   .restore_build_check_paths(paths)
+  if (check_only) {
+    if (missing_version || !all(dir.exists(paths))) {
+      return(NULL)
+    }
+    for (i in seq_along(labels)) {
+      files <- snapshots[[i]]$files
+      if (
+        is.null(files) ||
+          (length(files) &&
+            !all(file.exists(file.path(paths[[i]], names(files))))) ||
+          !identical(.restore_build_hashes(paths[[i]]), files)
+      ) {
+        return(NULL)
+      }
+    }
+    .cli_success(
+      "Verified {paste(labels, collapse = ', ')} for build {version}"
+    )
+    return(TRUE)
+  }
+  workspace <- tempfile("projr-restore-")
+  fs::dir_create(workspace)
+  on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
   .cli_info("Checking {paste(labels, collapse = ', ')} against build {version}")
+  existing <- stats::setNames(lapply(paths, .restore_build_hashes), labels)
   todo <- !vapply(
     seq_along(labels),
     function(i) {
-      !is.null(snapshots[[i]]$files) &&
-        dir.exists(paths[i]) &&
-        identical(.restore_build_hashes(paths[i]), snapshots[[i]]$files)
+      dir.exists(paths[i]) && identical(existing[[i]], snapshots[[i]]$files)
     },
     logical(1)
   )
@@ -146,7 +182,8 @@ projr_restore <- function(
       clear,
       workspace,
       paths = paths[todo],
-      option = "clear"
+      option = "clear",
+      existing_hashes = existing
     )
   }
   # Record snapshots recovered from the release in the checkout's manifest.

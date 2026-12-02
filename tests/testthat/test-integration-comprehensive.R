@@ -212,7 +212,10 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
           setwd(clone_dir)
           # The partial clone has a manifest but no copied local archives.
           expect_true(.manifest_store_ready(file.path(".projr", "manifests")))
-          expect_error(projr_source("raw-data"), "No registered remote")
+          expect_error(
+            projr_source("raw-data"),
+            "Cannot inspect local:raw-archive: No published manifest"
+          )
         },
         finally = {
           setwd(old_wd)

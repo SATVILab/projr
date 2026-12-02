@@ -1,0 +1,150 @@
+test_that("merged reads notice content, file location and profile changes", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
+  dir.create(".projr/config", recursive = TRUE)
+  writeLines("profile: first", "_projr.yml")
+  nested <- ".projr/config/first.yml"
+  writeLines("directories: {output: {path: one}}", nested)
+  path <- function() projr_path_get("output", safe = FALSE, create = FALSE)
+  expect_identical(path(), "one")
+  old_time <- file.mtime(nested)
+  writeLines("directories: {output: {path: two}}", nested)
+  Sys.setFileTime(nested, old_time)
+  expect_identical(path(), "two")
+  writeLines("directories: {output: {path: three}}", "_projr-first.yml")
+  expect_identical(path(), "three")
+  writeLines("directories: {output: {path: four}}", "_projr-second.yml")
+  withr::local_envvar(PROJR_PROFILE = "second,first")
+  expect_identical(path(), "four")
+  writeLines("directories: {output: {path: five}}", "_projr-local.yml")
+  expect_identical(path(), "five")
+  projr_profile_delete_local()
+  expect_identical(path(), "four")
+
+  writeLines("1.2.3", "VERSION")
+  expect_identical(
+    projr_path_get("output", create = FALSE),
+    ".projr/v1.2.3/output"
+  )
+  writeLines("Package: pkg\nVersion: 1.2.4", "DESCRIPTION")
+  old_time <- file.mtime("DESCRIPTION")
+  expect_identical(projr_version_get(), "1.2.4")
+  writeLines("Package: pkg\nVersion: 1.2.5", "DESCRIPTION")
+  Sys.setFileTime("DESCRIPTION", old_time)
+  expect_identical(projr_version_get(), "1.2.5")
+})
+
+test_that("the build snapshot is readable from a renderer directory and isolated by checkout", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
+  writeLines("directories: {output: {path: from-build}}", "_projr.yml")
+  done <- .template_context_start("v1.2.3")
+  withr::defer(done())
+  finish <- .config_start_run()
+  snapshot <- Sys.getenv("PROJR_RUN_CONFIG")
+  withr::defer(finish())
+  writeLines("directories: {output: {path: edited}}", "_projr.yml")
+  expect_identical(projr_yml_get()$directories$output$path, "from-build")
+  expect_identical(projr_yml_get("default")$directories$output$path, "edited")
+  # Startup's own Git change must reach children without incorporating
+  # unrelated edits to the default layer.
+  .build_git_depends_disable()
+  expect_identical(projr_yml_get()$build$git, FALSE)
+  # Drop the in-memory copy to exercise the reader used in a fresh R process.
+  dir.create("report")
+  withr::with_dir("report", {
+    .config_state$run <- NULL
+    expect_identical(projr_yml_get()$directories$output$path, "from-build")
+    expect_identical(
+      projr_path_get("output", create = FALSE),
+      "../.projr/v1.2.3/output"
+    )
+  })
+  dir.create("other")
+  writeLines("directories: {output: {path: other}}", "other/_projr.yml")
+  withr::with_dir("other", {
+    expect_identical(projr_yml_get()$directories$output$path, "other")
+    expect_identical(
+      projr_path_get("output", create = FALSE),
+      ".projr/dev/output"
+    )
+  })
+  withr::with_envvar(c(PROJR_BUILD_UUID = "other-run"), {
+    expect_identical(projr_yml_get()$directories$output$path, "edited")
+  })
+  withr::with_envvar(c(PROJR_RUN_CONFIG = tempfile()), {
+    expect_identical(projr_yml_get()$directories$output$path, "edited")
+  })
+  finish()
+  expect_false(file.exists(snapshot))
+  expect_identical(projr_yml_get()$directories$output$path, "edited")
+})
+
+test_that("a failed development build releases its configuration snapshot", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(PROJR_RUN_CONFIG = NA)
+  writeLines("build: {git: false}", "_projr.yml")
+  writeLines(
+    c(
+      "writeLines(Sys.getenv('PROJR_RUN_CONFIG'), 'snapshot.txt')",
+      "stop('script failed')"
+    ),
+    "analysis.R"
+  )
+  expect_error(projr_build_dev(project = root), "script failed")
+  expect_false(file.exists(readLines("snapshot.txt")))
+  expect_identical(Sys.getenv("PROJR_RUN_CONFIG"), "")
+})
+
+test_that("a nested build selects its own profile and restores the outer snapshot", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(PROJR_PROFILE = "outer", PROJR_RUN_CONFIG = NA)
+  writeLines("build: {git: false}", "_projr.yml")
+  writeLines("dev: {scripts: [outer.R]}", "_projr-outer.yml")
+  writeLines("dev: {scripts: [inner.R]}", "_projr-inner.yml")
+  writeLines("stop('ran outer script')", "outer.R")
+  writeLines("writeLines('inner', 'ran.txt')", "inner.R")
+
+  release <- .build_lock_acquire(root)
+  withr::defer(release())
+  restore <- .template_context_start()
+  withr::defer(restore())
+  finish <- .config_start_run()
+  withr::defer(finish())
+  snapshot <- Sys.getenv("PROJR_RUN_CONFIG")
+  writeLines("dev: {scripts: []}", "_projr-outer.yml")
+
+  projr_build_dev(project = root, profile = "inner")
+  expect_identical(readLines("ran.txt"), "inner")
+  expect_identical(Sys.getenv("PROJR_RUN_CONFIG"), snapshot)
+  expect_identical(projr_profile_get(), "outer")
+  expect_identical(projr_yml_get()$dev$scripts, "outer.R")
+})
+
+test_that("the cache can be disabled between independent reads", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
+  writeLines("{}", "_projr.yml")
+  original <- .config_parse
+  count <- 0L
+  local_mocked_bindings(.config_parse = function(inputs) {
+    count <<- count + length(inputs$paths)
+    original(inputs)
+  })
+  projr_yml_get()
+  parsed <- count
+  expect_true(parsed > 0L)
+  projr_yml_get()
+  expect_identical(count, parsed)
+  withr::local_options(projr.cache = FALSE)
+  projr_yml_get()
+  expect_gt(count, parsed)
+})

@@ -36,11 +36,13 @@ projr_path_get_dir <- function(
   format = c("auto", "relative", "absolute"),
   safe = TRUE
 ) {
-  dots_vec <- .dots_get_chr_vec(...)
   format <- match.arg(format)
 
   .assert_flag(create, TRUE)
-  .dir_get_check(label, dots_vec, safe)
+  .assert_flag(safe, TRUE)
+  .assert_string(label, TRUE)
+  restore_config <- .config_scope(.config_current())
+  on.exit(restore_config(), add = TRUE)
 
   # Get the raw path (inheriting the format from config)
   path_raw <- .dir_get(label = label, ..., safe = safe)
@@ -164,17 +166,6 @@ projr_path_get <- function(
     tolower()
 }
 
-
-.dir_get_check <- function(label, dots_list, safe) {
-  if (.is_len_pos(dots_list)) {
-    dots_list |>
-      unlist() |>
-      .assert_chr()
-  }
-  .assert_string(label, TRUE)
-  .assert_flag(safe, TRUE)
-  .yml_dir_get_path(label, NULL)
-}
 
 .dir_get_create <- function(path, create) {
   if (create) {
