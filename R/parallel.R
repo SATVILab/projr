@@ -260,7 +260,11 @@
         error = function(e) child$kill(),
         finally = {
           child$wait()
-          if (length(handles)) ps::ps_wait(handles)
+          # The Windows batch wait can pass an invalid handle to the OS
+          # when some processes have already exited. Join each one separately.
+          for (handle in handles) {
+            ps::ps_wait(handle)
+          }
         }
       )
     )
