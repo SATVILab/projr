@@ -51,9 +51,13 @@
 }
 
 # Find Python before any hook or script runs, if the build needs it.
-.build_python_check <- function(engines, is_dev_build = FALSE) {
+.build_python_check <- function(engines, is_dev_build = FALSE, stages = NULL) {
   paths <- c(
     as.character(unlist(engines[names(engines) == "python"])),
+    unlist(
+      lapply(stages, \(stage) c(stage$pre, stage$post)),
+      use.names = FALSE
+    ),
     .build_hooks_paths("pre", is_dev_build),
     .build_hooks_paths("post", is_dev_build)
   )

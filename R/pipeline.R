@@ -37,11 +37,16 @@
 .pipeline_resolve <- function(
   selection,
   yml = .yml_get(NULL),
-  key = "pipeline"
+  key = "pipeline",
+  exact = FALSE
 ) {
   defined <- names(yml[["pipelines"]])
   names <- unlist(lapply(selection, function(entry) {
-    matched <- defined[grepl(utils::glob2rx(entry), defined)]
+    matched <- if (exact) {
+      intersect(entry, defined)
+    } else {
+      defined[grepl(utils::glob2rx(entry), defined)]
+    }
     if (!length(matched)) {
       stop(
         key,
@@ -65,7 +70,11 @@
   if (is.null(selection)) {
     return(NULL)
   }
-  names <- .pipeline_resolve(selection, yml)
+  # New code may add pipelines that match a glob in the original invocation.
+  # Replay the recorded names literally, including metacharacters in names.
+  recorded <- Sys.getenv("PROJR_REPRODUCE_PIPELINE")
+  exact <- nzchar(recorded) && identical(recorded, Sys.getenv("PROJR_PIPELINE"))
+  names <- .pipeline_resolve(selection, yml, exact = exact)
   pipelines <- yml[["pipelines"]][names]
   inline_scripts <- scripts %||%
     if (mode == "dev") {
@@ -78,17 +87,16 @@
   } else {
     .yml_build_get_hooks(NULL)
   }
-  own_scripts <- unlist(lapply(names, function(name) {
-    .yml_scripts_normalize(
-      pipelines[[name]][["scripts"]],
-      paste0("pipelines.", name, ".scripts")
-    )
-  }))
-  scripts <- if (.pipeline_inline_first("scripts", mode)) {
-    c(inline_scripts, own_scripts)
-  } else {
-    c(own_scripts, inline_scripts)
+  nodes <- do.call(c, unname(Map(.pipeline_nodes, names, pipelines)))
+  if (length(inline_scripts)) {
+    inline <- list(.stage_barrier(":inline", inline_scripts))
+    nodes <- if (.pipeline_inline_first("scripts", mode)) {
+      c(inline, nodes)
+    } else {
+      c(nodes, inline)
+    }
   }
+  scripts <- unlist(lapply(nodes, `[[`, "scripts"), use.names = FALSE)
   hooks_first <- .pipeline_inline_first("hooks", mode)
   hooks <- lapply(c(pre = "pre", post = "post"), function(stage) {
     own <- unlist(lapply(pipelines, function(pipeline) {
@@ -102,7 +110,8 @@
     name = names,
     scripts = as.character(scripts),
     pre = hooks[["pre"]],
-    post = hooks[["post"]]
+    post = hooks[["post"]],
+    stages = if (any(!vapply(nodes, `[[`, logical(1), "barrier"))) nodes
   )
 }
 
@@ -143,8 +152,8 @@
       stop(key, ": pipeline names cannot contain ':' or ','.", call. = FALSE)
     }
     pipeline <- pipelines[[name]]
-    .yml_check_remote_mapping(pipeline, key, c("scripts", "hooks"))
-    .yml_scripts_normalize(pipeline[["scripts"]], paste0(key, ".scripts"))
+    .yml_check_remote_mapping(pipeline, key, c("scripts", "hooks", "stages"))
+    .pipeline_nodes(name, pipeline)
     hooks <- pipeline[["hooks"]]
     .yml_check_remote_mapping(
       hooks,
@@ -193,15 +202,20 @@
 }
 
 # The resolved plan for production build history.
-.buildlog_get_pipeline <- function() {
-  plan <- tryCatch(.pipeline_plan("build"), error = function(e) NULL)
+.buildlog_get_pipeline <- function(
+  decisions = NULL,
+  plan = tryCatch(.pipeline_plan("build"), error = function(e) NULL)
+) {
   if (is.null(plan)) {
-    return(character())
+    return(c("**Pipeline**", "", "```yaml", "name: []", "```", ""))
   }
   entry <- list(
     name = plan[["name"]],
     scripts = plan[["scripts"]],
     hooks = list(pre = plan[["pre"]], post = plan[["post"]])
   )
+  if (length(decisions)) {
+    entry$stages <- decisions
+  }
   c("**Pipeline**", "", "```yaml", yaml::as.yaml(entry), "```", "")
 }

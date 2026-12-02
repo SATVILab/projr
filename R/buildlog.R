@@ -3,7 +3,8 @@
   bump_component,
   version_run_on_list,
   total_time,
-  destinations = .buildlog_get_destinations()
+  destinations = .buildlog_get_destinations(),
+  pipeline_log = .buildlog_get_pipeline()
 ) {
   if (!.build_buildlog_check(bump_component)) {
     return(invisible(FALSE))
@@ -16,7 +17,8 @@
     version_run_on_list,
     total_time,
     summary,
-    destinations
+    destinations,
+    pipeline_log
   )
 }
 .build_buildlog_check <- function(bump_component) {
@@ -29,7 +31,8 @@
   version_run_on_list,
   total_time,
   summary = .buildlog_get_change_summary(bump_component),
-  destinations = .buildlog_get_destinations()
+  destinations = .buildlog_get_destinations(),
+  pipeline_log = .buildlog_get_pipeline()
 ) {
   init_txt <- c("# BUILDLOG", "")
   add_txt <- .buildlog_get_add(
@@ -38,7 +41,8 @@
     version_run_on_list,
     total_time,
     summary,
-    destinations
+    destinations,
+    pipeline_log
   )
   append_txt <- .buildlog_read()[-c(1, 2)]
   c(init_txt, add_txt, append_txt) |>
@@ -53,7 +57,8 @@
   version_run_on_list,
   total_time,
   summary = .buildlog_get_change_summary(bump_component),
-  destinations = .buildlog_get_destinations()
+  destinations = .buildlog_get_destinations(),
+  pipeline_log = .buildlog_get_pipeline()
 ) {
   header_txt <- .buildlog_get_header(
     version_run_on_list,
@@ -71,7 +76,7 @@
     summary,
     destinations,
     .buildlog_get_sources(),
-    .buildlog_get_pipeline(),
+    pipeline_log,
     system_resources_txt,
     projr_yml_txt,
     session_info_txt,
@@ -113,8 +118,7 @@
     "",
     "- Total time: ",
     .buildlog_get_metadata_time(total_time),
-    "- `projr` profile: ",
-    projr_profile_get(),
+    paste0("- `projr` profile: ", projr_profile_get()),
     ""
   )
 }

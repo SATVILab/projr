@@ -74,7 +74,10 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     if (
       nm == "scripts" &&
         ((length(parents) == 1L && parents %in% c("build", "dev")) ||
-          (length(parents) == 2L && parents[[1L]] == "pipelines"))
+          (length(parents) == 2L && parents[[1L]] == "pipelines") ||
+          (length(parents) == 4L &&
+            parents[[1L]] == "pipelines" &&
+            parents[[3L]] == "stages"))
     ) {
       # A profile chooses one ordered script sequence, including an explicit [].
       return(elem_local %||% elem_profile %||% elem_default)

@@ -35,14 +35,27 @@
       eval.expr = FALSE
     )
   }
+  profile_key <- "^- `projr` profile:[[:space:]]*"
+  profile_lines <- grep(profile_key, entry)
+  profiles <- sub(profile_key, "", entry[profile_lines])
+  if (identical(profiles, "")) {
+    # Older builds wrote the label, then one profile per line and a blank line.
+    following <- utils::tail(entry, -profile_lines)
+    end <- match(
+      TRUE,
+      !nzchar(trimws(following)) | startsWith(following, "**"),
+      nomatch = length(following) + 1L
+    )
+    profiles <- utils::head(following, end - 1L)
+  }
+  pipeline <- block("**Pipeline**")
   list(
     version = versions[pos],
     yml = block("**`projr` config**"),
-    profile = sub(
-      "^- `projr` profile: ",
-      "",
-      grep("^- `projr` profile: ", entry, value = TRUE)
-    ),
+    profile = profiles,
+    pipeline = if (!is.null(pipeline)) {
+      as.character(unlist(pipeline$name, use.names = FALSE))
+    },
     destinations = block("**Resolved archive destinations**")
   )
 }

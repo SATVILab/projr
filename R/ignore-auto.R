@@ -129,6 +129,7 @@ projr_ignore_auto <- function() {
     "/.projr/recovery/",
     "/.projr/logs/**",
     "/.projr/source/**",
+    "/.projr/stages/",
     "/.projr/v*/",
     "/.projr/dev/"
   ))

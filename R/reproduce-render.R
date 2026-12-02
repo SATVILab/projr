@@ -35,7 +35,7 @@
   # `.projr/` is project state.
   state <- file.path(
     ".projr",
-    c("config", "manifests", "logs", "source", "BUILDLOG.md")
+    c("config", "manifests", "logs", "source", "stages", "BUILDLOG.md")
   )
   protected <- c(
     .path_get(c(".git", state, "_projr", "renv", "DESCRIPTION", "VERSION")),
@@ -63,7 +63,8 @@
 }
 
 .reproduce_sources <- function(
-  engines = .engines_get(.scripts_get(NULL, "patch", NULL))
+  engines = .build_planned_engines(stages, NULL, "patch", NULL),
+  stages = .stage_plan(.pipeline_plan("build"))
 ) {
   plan <- .pipeline_plan("build")
   hooks <- if (is.null(plan)) {
@@ -74,7 +75,11 @@
   sources <- unique(c(
     unlist(engines, use.names = FALSE),
     .build_document_sources(engines),
-    unlist(hooks, use.names = FALSE)
+    unlist(hooks, use.names = FALSE),
+    unlist(
+      lapply(stages, function(x) c(x$pre, x$post, x$files)),
+      use.names = FALSE
+    )
   ))
   sources <- as.character(fs::path_abs(
     as.character(sources),
@@ -160,9 +165,10 @@
   }
   projr_yml_check()
   .yml_hooks_check_exist(NULL)
-  engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
-  .build_python_check(engines)
-  sources <- .reproduce_sources(engines)
+  stages <- .stage_plan(.pipeline_plan("build"))
+  engines <- .build_planned_engines(stages, NULL, "patch", NULL)
+  .build_python_check(engines, stages = stages)
+  sources <- .reproduce_sources(engines, stages)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (
     any(names(engines) %in% c("quarto_project", "bookdown")) &&
@@ -196,8 +202,15 @@
     for (cache in .yml_dir_get_label_cache(NULL)) {
       .license_dir_create(cache, safe = FALSE)
     }
-    engines <- .build_engines_override_project(engines, restore_project)
-    rendered <- .build_engines(engines, version_run_on_list = NULL)
+    rendered <- .build_run_plan(
+      engines,
+      stages,
+      if (length(stages)) .stage_state("reproduce"),
+      .stage_forced(stages, TRUE),
+      restore_project,
+      version_run_on_list = NULL,
+      args_by_engine = .build_args_quarto_profile(list(), names(engines))
+    )
     # Validate again before collecting files from native renderer output paths.
     dirs <- .reproduce_check_dirs(sources, native_cache)
     products <- .build_copy_docs_targets(rendered)$source
