@@ -6,6 +6,10 @@
   of projects can run without committing. `profile` selects the producer's
   configuration.
 
+* `url` and `zenodo` remotes download files into raw directories through
+  `build.source`, verifying `sha256` pins or Zenodo checksums and optionally
+  unzipping. A Zenodo `record` pins a version; `concept` follows the latest.
+
 * `content` under `build.source` or `remotes.<type>.<title>.get` can map our
   label to the remote's, e.g. `{raw-data: output}`.
 

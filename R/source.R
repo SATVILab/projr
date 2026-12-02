@@ -499,6 +499,9 @@ projr_source <- function(
   if (identical(.source_project_def(source)[["stage"]], "dev")) {
     return(.source_plan_dev(source, ref, stage, local))
   }
+  if (source[["type"]] %in% c("url", "zenodo")) {
+    return(.source_plan_download(source, ref, workspace, stage, local))
+  }
   requested <- source[["version"]]
   exact <- grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
   fs::dir_create(workspace)
@@ -647,8 +650,8 @@ projr_source <- function(
   download <- function() {
     if (is.null(staging)) {
       out <- stage(path)
-      if (!is.null(store$dev)) {
-        fs::dir_copy(store$dev, file.path(out, from))
+      if (!is.null(store[["dir"]])) {
+        fs::dir_copy(store[["dir"]], file.path(out, from))
       } else {
         .get_install(
           resolved$sources,
@@ -710,8 +713,8 @@ projr_source <- function(
       )
     }
   }
-  snapshot <- if (!is.null(store$dev)) {
-    .source_dev_snapshot(store$dev)
+  snapshot <- if (!is.null(store[["dir"]])) {
+    .source_dir_snapshot(store[["dir"]])
   } else {
     .restore_build_snapshot(store$store, store$csv, from, version)
   }
@@ -879,7 +882,7 @@ projr_source <- function(
       ref,
       label,
       producer$version,
-      list(dev = dir),
+      list(dir = dir),
       NULL,
       NULL,
       local[[label]],
@@ -891,8 +894,58 @@ projr_source <- function(
   list(plans = plans, conflicts = conflicts)
 }
 
+# url and zenodo: one download serves every selected label. A pinned URL or a
+# Zenodo record already fetched, with local files unchanged, needs no download.
+.source_plan_download <- function(source, ref, workspace, stage, local) {
+  def <- .yml_get(NULL)[["remotes"]][[source[["type"]]]][[source[["title"]]]]
+  target <- .download_target(source[["type"]], def)
+  version <- target$id %||% "latest"
+  current <- !is.null(target$id) &&
+    source[["cue"]] != "always" &&
+    all(vapply(
+      source[["content"]],
+      function(label) {
+        record <- .source_record_read(label)
+        identical(record$remote, ref) &&
+          identical(record$version, version) &&
+          identical(
+            local[[label]][sort(names(local[[label]]))],
+            record$files[sort(names(record$files))]
+          )
+      },
+      logical(1L)
+    ))
+  if (current) {
+    plans <- lapply(source[["content"]], function(label) {
+      list(label = label, remote = ref, status = "pinned")
+    })
+    return(list(plans = stats::setNames(plans, source[["content"]])))
+  }
+  dir <- file.path(workspace, "download")
+  .download_fetch(target, dir, def[["extract"]])
+  plans <- list()
+  conflicts <- character()
+  for (label in source[["content"]]) {
+    plan <- .source_plan_label(
+      source,
+      ref,
+      label,
+      version,
+      list(dir = dir),
+      NULL,
+      NULL,
+      local[[label]],
+      stage
+    )
+    plan$from <- NULL
+    conflicts <- c(conflicts, plan[["conflict"]])
+    plans[[label]] <- plan
+  }
+  list(plans = plans, conflicts = conflicts)
+}
+
 # The file list and snapshot ID a manifest would record for `path`.
-.source_dev_snapshot <- function(path) {
+.source_dir_snapshot <- function(path) {
   files <- .restore_build_hashes(path)
   canonical <- tempfile()
   on.exit(unlink(canonical))

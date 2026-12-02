@@ -391,9 +391,11 @@ projr_yml_check <- function(profile = NULL) {
   .yml_check_remote_mapping(
     registry,
     "remotes",
-    c(.opt_remote_get_type(), "project")
+    c(.opt_remote_get_type(), .opt_remote_source_type())
   )
   .yml_check_remote_project(registry[["project"]])
+  .yml_check_remote_download("url", registry[["url"]])
+  .yml_check_remote_download("zenodo", registry[["zenodo"]])
   for (type in .opt_remote_get_type()) {
     definitions <- registry[[type]]
     selectors <- yml[["build"]][[type]]
@@ -624,6 +626,69 @@ projr_yml_check <- function(profile = NULL) {
   }
 }
 
+# remotes.url.<title> and remotes.zenodo.<title>: read-only downloads.
+.yml_check_remote_download <- function(type, definitions) {
+  .yml_check_remote_mapping(definitions, paste0("remotes.", type))
+  for (title in names(definitions)) {
+    key <- paste0("remotes.", type, ".", title)
+    settings <- definitions[[title]]
+    if (title %in% .opt_remote_reserved_titles()) {
+      stop(
+        key,
+        ": ",
+        title,
+        " is a reserved option name. Rename the remote.",
+        call. = FALSE
+      )
+    }
+    fields <- if (type == "url") {
+      c("url", "path", "sha256")
+    } else {
+      c("record", "concept", "files", "token")
+    }
+    .yml_check_remote_mapping(settings, key, c(fields, "extract", "get"))
+    .assert_flag(settings[["extract"]], nm = paste0(key, ".extract"))
+    if (type == "url") {
+      .assert_detect_single(
+        settings[["url"]],
+        "^https?://",
+        TRUE,
+        nm = paste0(key, ".url")
+      )
+      .assert_string(settings[["path"]], nm = paste0(key, ".path"))
+      .assert_detect_single(
+        settings[["sha256"]],
+        "^[0-9a-fA-F]{64}$",
+        nm = paste0(key, ".sha256")
+      )
+    } else {
+      if (is.null(settings[["record"]]) == is.null(settings[["concept"]])) {
+        stop(key, " needs exactly one of record and concept.", call. = FALSE)
+      }
+      for (field in c("record", "concept")) {
+        value <- settings[[field]]
+        if (!is.null(value) && !grepl("^[0-9]+$", as.character(value))) {
+          stop(
+            key,
+            ".",
+            field,
+            " must be a Zenodo record number.",
+            call. = FALSE
+          )
+        }
+      }
+      .assert_chr(unlist(settings[["files"]]), nm = paste0(key, ".files"))
+      .assert_string(settings[["token"]], nm = paste0(key, ".token"))
+    }
+    .yml_check_remote_mapping(
+      settings[["get"]],
+      paste0(key, ".get"),
+      c("content", names(.opt_remote_fetch_get()))
+    )
+    .yml_check_remote_fetch(settings[["get"]], paste0(key, ".get"))
+  }
+}
+
 .yml_build_check_source <- function(profile) {
   yml <- .yml_get(profile)
   sources <- .yml_build_source_get(profile)
@@ -633,13 +698,14 @@ projr_yml_check <- function(profile = NULL) {
     key <- paste0("build.source.", ref)
     .yml_check_remote_fetch(remote, key)
     if (
-      identical(.source_project_def(remote)[["stage"]], "dev") &&
+      (identical(.source_project_def(remote)[["stage"]], "dev") ||
+        remote[["type"]] %in% c("url", "zenodo")) &&
         remote[["version"]] != "latest"
     ) {
       stop(
         key,
-        ": a dev-stage project remote reads the producer's current dev ",
-        "build, so version must be latest.",
+        ": this remote has no build versions, so version must be latest. ",
+        "Pin a url with sha256 or a Zenodo record with record.",
         call. = FALSE
       )
     }

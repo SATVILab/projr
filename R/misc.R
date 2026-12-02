@@ -746,6 +746,11 @@ projr_use_data <- function(
   c("local", "github", "s3", "hf")
 }
 
+# Read-only remote types, selectable only in build.source.
+.opt_remote_source_type <- function() {
+  c("project", "url", "zenodo")
+}
+
 .opt_dir_get_label <- function(profile) {
   names(.yml_dir_get(profile))
 }
