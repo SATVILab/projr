@@ -1,4 +1,4 @@
-# projr 0.13.0
+# Development version
 
 * Named pipelines can declare dependency-aware stages. A report edit can reuse
   a verified model fit. Missing or edited outputs rerun their producer.
@@ -7,6 +7,8 @@
 * `projr_reproduce()` uses the recorded profiles and pipeline selection,
   including one-build overrides, when running the selected checkout's scripts.
   Older logs with profile names on separate lines are also supported.
+
+# projr 0.13.0
 
 * Local, GitHub, S3 and Hugging Face archives support `structure: cas`.
   Builds share immutable file and directory objects across versions, and
