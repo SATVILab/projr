@@ -173,6 +173,15 @@ session on exit.
   `"!path-or-glob"` entries remain supported. Apply exclusions to the
   whole selection, including automatic discovery when only exclusions
   are supplied.
+- Allow `parallel` entries in script selections. Each branch is one
+  R/Python script, an ordered list, or a mapping with `scripts` and
+  optional exclusive output/cache directory labels under `writes`. With
+  `settings.parallel.enabled: true` and more than one worker, execute
+  ready branches up to `settings.parallel.workers` (default two).
+  Otherwise execute branches in declaration order. Finish all branches
+  before the next step. Validate directory collisions and renderer
+  boundaries before hooks. Keep the build claim and recovery in the
+  parent and terminate worker process trees on failure.
 - Define named pipelines under top-level `pipelines.<name>` with
   `scripts` (same entries as `build.scripts`) and `hooks` (`pre`,
   `post`, `both`). Reject names containing `:` or `,`. Select with

@@ -406,6 +406,16 @@ and <code>pipeline = FALSE</code> selects none.</td>
 </tr>
 </tbody>
 </table>
+<p>Use a <code>parallel</code> entry in a script list to group
+independent branches. Each branch contains a script or a sequence of
+scripts that run in order. An optional branch mapping accepts
+<code>scripts</code> and <code>writes</code> for exclusive output or
+cache directory labels. <code>settings.parallel.enabled</code> defaults
+to <code>false</code>. With <code>true</code>,
+<code>settings.parallel.workers</code> limits concurrent scripts
+(default two). The hashing worker limit is configured separately. A
+local profile can choose the limit for one machine. See the <a href="scripts-and-hooks.html#parallel-script-groups">parallel script
+group example</a>.</p>
 <p>A script selection accepts <code>.R</code>, <code>.py</code>,
 <code>.Rmd</code> and <code>.qmd</code> paths or glob patterns. To skip
 files, add an item such as <code>- exclude: reports/draft.Rmd</code> to

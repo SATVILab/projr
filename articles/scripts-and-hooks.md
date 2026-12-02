@@ -33,6 +33,53 @@ dev:
     - quick-test.qmd
 ```
 
+### Parallel script groups
+
+Suppose your analysis fits two models and summarises each. Group their
+scripts in `_projr.yml` and opt in to two workers on a machine with
+enough memory.
+
+``` yaml
+settings:
+  parallel: {enabled: true, workers: 2}
+build:
+  scripts:
+    - prepare.R
+    - parallel:
+        - [fit-primary.R, summarise-primary.R]
+        - [fit-sensitivity.py, summarise-sensitivity.R]
+    - report.qmd
+```
+
+Each summary starts when its own fit succeeds and a worker is available.
+The report waits for both summaries. With the default `enabled: false`
+or with `workers: 1`, the primary fit and summary finish before the
+sensitivity fit. A scalar branch is one script. A glob in a branch
+expands in the usual order. The same syntax works in `dev.scripts` and
+in a named pipeline’s `scripts`. For one development build you can also
+pass
+`scripts = list(list(parallel = c("fit-primary.R", "fit-sensitivity.py")))`.
+
+Use separate branches for scripts that can run independently. Concurrent
+scripts run in fresh processes from the checkout root, with the build’s
+environment and the selected R libraries or Python interpreter. Pass
+results between scripts through files, load the packages each R script
+needs and set a seed when a branch needs reproducible random numbers.
+Keep renderers and hooks in their usual serial positions. A Quarto or
+Bookdown project must be able to render on one side of a parallel group.
+
+Two branches can write different files in the same output directory. If
+a branch requires exclusive use of a whole output or cache directory,
+declare the directory label in a branch mapping, for example
+`{scripts: [fit-primary.R, summarise-primary.R], writes: [output-primary]}`.
+Projr checks declared directories for collisions before hooks run.
+Choose distinct files for any further writes your scripts perform. A
+failed script stops its successors. The parent ends its other workers
+and their children before build recovery starts. Each script must wait
+for any external job it launches. A detached job that discards its
+inherited process environment can outlive its originating script and
+escape process-tree cleanup.
+
 ### Priority
 
 Production builds use this order:
@@ -533,6 +580,10 @@ the fit. Removing or editing the saved fit also reruns it. Use a
 persistent cache label for an intermediate you want to reuse after build
 cleanup. Reuse requires the expected files to be present for the current
 build.
+
+A stage’s script list can include [parallel
+groups](#parallel-script-groups). Include every branch’s declared
+`writes` label in the stage’s `outputs`.
 
 Each selected stage runs after the stages that produce its input labels.
 Declaration order breaks ties between ready stages. Inline scripts and

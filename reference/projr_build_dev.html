@@ -80,7 +80,7 @@ sets its development successor, such as <code>0.0.2-1</code>. Staged outputs are
 
 
 <dl><dt id="arg-scripts">scripts<a class="anchor" aria-label="anchor" href="#arg-scripts"></a></dt>
-<dd><p>character vector.
+<dd><p>Character vector of paths or a list of script selections.
 Paths or glob patterns for scripts to build, relative to the project root
 or absolute. Supported types are <code>.R</code> and <code>.py</code> scripts and <code>.Rmd</code> and
 <code>.qmd</code> documents. Python scripts run with <code>PROJR_PYTHON</code>, <code>python3</code> or
@@ -94,7 +94,10 @@ Python scripts.
 Without a project, scripts are detected in the project root and run
 alphabetically. When every entry is an exclusion, use these automatic rules
 and skip the matching files. In a YAML scripts list, use an entry such
-as <code>- exclude: scratch.R</code> or a quoted string such as <code>"!scratch.R"</code>.</p>
+as <code>- exclude: scratch.R</code> or a quoted string such as <code>"!scratch.R"</code>.
+A <code>parallel</code> list entry groups independent branches of R or Python scripts.
+Each branch runs its scripts in order. Enable concurrent branches with
+<code>settings.parallel.enabled</code> and set their limit with <code>settings.parallel.workers</code>.</p>
 <p>Explicit selections run in order, with each glob expanded alphabetically. Listing an R or Python
 script or standalone document twice runs it twice. A repeated project document is an error.
 If a selection includes Quarto or Bookdown project documents, those
@@ -172,6 +175,7 @@ exact pipeline-qualified names such as <code>"primary:fit"</code>. The default
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="fu">projr_build_dev</span><span class="op">(</span>scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reports/*.Rmd"</span>, <span class="st">"!reports/draft.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">projr_build_dev</span><span class="op">(</span>scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>parallel <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fit.R"</span>, <span class="st">"check.py"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

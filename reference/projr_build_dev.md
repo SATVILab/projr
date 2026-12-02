@@ -27,21 +27,25 @@ projr_build_dev(
 
 - scripts:
 
-  character vector. Paths or glob patterns for scripts to build,
-  relative to the project root or absolute. Supported types are `.R` and
-  `.py` scripts and `.Rmd` and `.qmd` documents. Python scripts run with
-  `PROJR_PYTHON`, `python3` or `python`. Prefix a pattern with `!` to
-  exclude matches. Use an empty character vector or `""` to skip running
-  scripts. With a pipeline selected, these scripts take the place of
-  `dev.scripts` and combine with the pipeline's; add `pipeline = FALSE`
-  to run only them. The default, `NULL`, checks `dev.scripts` and then
-  `build.scripts`. If neither is set, a Quarto or Bookdown project
-  renders before automatically detected R and Python scripts. Without a
-  project, scripts are detected in the project root and run
-  alphabetically. When every entry is an exclusion, use these automatic
-  rules and skip the matching files. In a YAML scripts list, use an
-  entry such as `- exclude: scratch.R` or a quoted string such as
-  `"!scratch.R"`.
+  Character vector of paths or a list of script selections. Paths or
+  glob patterns for scripts to build, relative to the project root or
+  absolute. Supported types are `.R` and `.py` scripts and `.Rmd` and
+  `.qmd` documents. Python scripts run with `PROJR_PYTHON`, `python3` or
+  `python`. Prefix a pattern with `!` to exclude matches. Use an empty
+  character vector or `""` to skip running scripts. With a pipeline
+  selected, these scripts take the place of `dev.scripts` and combine
+  with the pipeline's; add `pipeline = FALSE` to run only them. The
+  default, `NULL`, checks `dev.scripts` and then `build.scripts`. If
+  neither is set, a Quarto or Bookdown project renders before
+  automatically detected R and Python scripts. Without a project,
+  scripts are detected in the project root and run alphabetically. When
+  every entry is an exclusion, use these automatic rules and skip the
+  matching files. In a YAML scripts list, use an entry such as
+  `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`. A
+  `parallel` list entry groups independent branches of R or Python
+  scripts. Each branch runs its scripts in order. Enable concurrent
+  branches with `settings.parallel.enabled` and set their limit with
+  `settings.parallel.workers`.
 
   Explicit selections run in order, with each glob expanded
   alphabetically. Listing an R or Python script or standalone document
@@ -123,5 +127,6 @@ Invisibly returns `TRUE` after a successful build.
 ``` r
 if (FALSE) { # \dontrun{
 projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
+projr_build_dev(scripts = list(list(parallel = c("fit.R", "check.py"))))
 } # }
 ```
