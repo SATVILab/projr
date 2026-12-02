@@ -37,8 +37,8 @@ jobs:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::devtools
+          extra-packages: any::devtools, any::decor
           needs: check
       - name: Test script groups
         shell: Rscript {0}
-        run: devtools::test(filter = "^parallel(-stages)?$", stop_on_failure = TRUE)
+        run: devtools::test(filter = "^parallel(-stages)?$", reporter = "summary", stop_on_failure = TRUE)
