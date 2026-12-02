@@ -62,9 +62,10 @@ before and after production rendering.</p>
 
 
 <dl><dt id="arg-renv">renv<a class="anchor" aria-label="anchor" href="#arg-renv"></a></dt>
-<dd><p>Logical or <code>"auto"</code>. The default, <code>"auto"</code>, snapshots projects
-with a renv lockfile or activation script. <code>TRUE</code> also allows a first
-lockfile using the current libraries. <code>FALSE</code> skips both snapshots.
+<dd><p>Snapshot phase in a project with a renv lockfile or activation
+script. Use <code>"pre"</code>, <code>"post"</code>, <code>"pre-and-post"</code> (the default), or <code>"never"</code>.
+<code>TRUE</code> and <code>"auto"</code> select both phases. <code>FALSE</code> selects neither.
+Initialize renv separately before building.
 If <code>NULL</code>, then setting is not changed.
 Default is <code>NULL</code>.</p></dd>
 
@@ -72,9 +73,9 @@ Default is <code>NULL</code>.</p></dd>
 <dt id="arg-simplify-default">simplify_default<a class="anchor" aria-label="anchor" href="#arg-simplify-default"></a></dt>
 <dd><p>logical.
 If <code>TRUE</code>, then if the setting is the same as the default
-(which is <code>"auto"</code>),
+(<code>"pre-and-post"</code>),
 then the setting is removed from the default profile. Named profiles
-retain an explicit <code>"auto"</code> override.
+retain an explicit override.
 Default is <code>TRUE</code>.</p></dd>
 
 
@@ -95,14 +96,14 @@ and written to <code>_projr-&lt;profile&gt;.yml</code>.</p></dd>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># require renv snapshots</span></span></span>
-<span class="r-in"><span><span class="fu">projr_yml_renv_set</span><span class="op">(</span><span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># snapshot after rendering</span></span></span>
+<span class="r-in"><span><span class="fu">projr_yml_renv_set</span><span class="op">(</span><span class="st">"post"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># disable renv snapshots</span></span></span>
 <span class="r-in"><span><span class="fu">projr_yml_renv_set</span><span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># revert to default (removes setting from YAML)</span></span></span>
-<span class="r-in"><span><span class="fu">projr_yml_renv_set</span><span class="op">(</span><span class="st">"auto"</span>, simplify_default <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">projr_yml_renv_set</span><span class="op">(</span><span class="st">"pre-and-post"</span>, simplify_default <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

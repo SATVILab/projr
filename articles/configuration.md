@@ -57,6 +57,14 @@ profiles without editing a tracked file, and
 can restore a build’s recorded profiles. A named profile file cannot
 contain `profile`, and renv profiles are not supported yet.
 
+Builds freeze the merged settings for their checkout. Scripts, hooks and
+child renderers see those settings throughout the run, including after a
+script edits a configuration file. Read a specific profile with, for
+example, `projr_yml_get("default")` to inspect the file on disk. Outside
+a build, projr checks the selected files’ contents on each lookup and
+reuses the parsed settings until an input changes. Set
+`options(projr.cache = FALSE)` to disable reuse between calls.
+
 Use
 [`projr_yml_get()`](https://satvilab.github.io/projr/reference/projr_yml_get.md)
 to inspect the merged settings, `projr_yml_get("default")` to inspect
@@ -266,7 +274,7 @@ nested source documents.
 
 | Setting | Values and effect |
 |----|----|
-| `build.renv` | `auto` (default) snapshots when the project has `renv.lock` or `renv/activate.R`. `true` requests snapshots even for a first lockfile. `false` disables build snapshots. A production build checks dependencies before rendering and snapshots again without prompting afterward. |
+| `build.renv` | For projects with a renv lockfile or activation script, snapshot before rendering (`pre`), after (`post`), at both phases (`pre-and-post`, the default), or skip snapshots (`never`). `true` and `auto` select both phases. `false` selects neither. Initialize renv separately. |
 | `build.git` | A boolean, or a mapping with booleans `commit`, `add-untracked`, and `push`. The first build writes `false` when there is no Git checkout, or disables push when the branch has no upstream. For an existing configuration with these settings omitted the normal production defaults enable all three. |
 | `build.restrictions.branch` | `true` allows any branch (default), a name or list allows those branches, and `false` or `[]` allows none. |
 | `build.restrictions.not_behind_git` | Defaults to `true`. Checks whether the local Git branch is behind its upstream. Existing configurations can use `not_behind`. |
@@ -525,6 +533,13 @@ have an explicit empty marker. In a flat local latest destination the
 names `manifests`, `manifest.csv`, `VERSION`, `VERSION-history.csv`,
 `BUILD-history.csv` and `CHANGELOG.md` at its root belong to projr.
 
+For a GitHub destination using `latest`, the release’s `VERSION` also
+records the GitHub asset ID for each published label. When a previous
+build stopped after replacing a ZIP, the new ID tells the next build to
+check its contents before trusting the manifest. A release written by an
+older version of projr receives the same content check on its first
+manifest-based sync.
+
 To reproduce a checked-out build published to GitHub, run
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
 in the checkout. It uses the release named `archive` by default and
@@ -630,6 +645,13 @@ version and snapshot under **Raw-input sources** in
 
 `directories.<label>.source` and a `source` field under `remotes` are no
 longer supported. Use `build.source` instead.
+
+GitHub reads check the release for the current asset IDs and reuse
+downloaded manifest and version archives. Builds keep these in the
+session’s temporary directory. Standalone retrieval uses the user’s
+projr cache. Replacing either asset gives it a new ID and triggers a
+fresh download. Projr verifies downloaded input files against the
+requested snapshot before installing them.
 
 Run
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)

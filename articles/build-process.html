@@ -193,11 +193,12 @@ for this production build. A destination listed only under
 </h4>
 <ul>
 <li>Records dependencies in <code>renv.lock</code> before rendering and
-again afterward. The default <code>build.renv: auto</code> detects an
-existing lockfile or <code>renv/activate.R</code>. Set
-<code>build.renv: true</code> to create the first lockfile from
-installed packages, or <code>false</code> to skip both snapshots. A
-missing dependency stops the build with its name.</li>
+again afterward. The default <code>build.renv: pre-and-post</code>
+detects an existing lockfile or <code>renv/activate.R</code>. Choose
+<code>pre</code> or <code>post</code> to snapshot once, or
+<code>never</code> to skip both snapshots. Builds skip this step if the
+checkout has neither renv file. A missing dependency stops the build
+with its name.</li>
 <li>Updates <code>.gitignore</code> and <code>.Rbuildignore</code>
 </li>
 <li>Sets up docs directory paths</li>

@@ -133,10 +133,11 @@ available for reading.
 #### Documentation and dependency snapshot
 
 - Records dependencies in `renv.lock` before rendering and again
-  afterward. The default `build.renv: auto` detects an existing lockfile
-  or `renv/activate.R`. Set `build.renv: true` to create the first
-  lockfile from installed packages, or `false` to skip both snapshots. A
-  missing dependency stops the build with its name.
+  afterward. The default `build.renv: pre-and-post` detects an existing
+  lockfile or `renv/activate.R`. Choose `pre` or `post` to snapshot
+  once, or `never` to skip both snapshots. Builds skip this step if the
+  checkout has neither renv file. A missing dependency stops the build
+  with its name.
 - Updates `.gitignore` and `.Rbuildignore`
 - Sets up docs directory paths
 

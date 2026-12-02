@@ -16,17 +16,18 @@ projr_yml_renv_set(renv = NULL, simplify_default = TRUE, profile = "default")
 
 - renv:
 
-  Logical or `"auto"`. The default, `"auto"`, snapshots projects with a
-  renv lockfile or activation script. `TRUE` also allows a first
-  lockfile using the current libraries. `FALSE` skips both snapshots. If
-  `NULL`, then setting is not changed. Default is `NULL`.
+  Snapshot phase in a project with a renv lockfile or activation script.
+  Use `"pre"`, `"post"`, `"pre-and-post"` (the default), or `"never"`.
+  `TRUE` and `"auto"` select both phases. `FALSE` selects neither.
+  Initialize renv separately before building. If `NULL`, then setting is
+  not changed. Default is `NULL`.
 
 - simplify_default:
 
   logical. If `TRUE`, then if the setting is the same as the default
-  (which is `"auto"`), then the setting is removed from the default
-  profile. Named profiles retain an explicit `"auto"` override. Default
-  is `TRUE`.
+  (`"pre-and-post"`), then the setting is removed from the default
+  profile. Named profiles retain an explicit override. Default is
+  `TRUE`.
 
 - profile:
 
@@ -41,13 +42,13 @@ projr_yml_renv_set(renv = NULL, simplify_default = TRUE, profile = "default")
 
 ``` r
 if (FALSE) { # \dontrun{
-# require renv snapshots
-projr_yml_renv_set(TRUE)
+# snapshot after rendering
+projr_yml_renv_set("post")
 
 # disable renv snapshots
 projr_yml_renv_set(FALSE)
 
 # revert to default (removes setting from YAML)
-projr_yml_renv_set("auto", simplify_default = TRUE)
+projr_yml_renv_set("pre-and-post", simplify_default = TRUE)
 } # }
 ```
