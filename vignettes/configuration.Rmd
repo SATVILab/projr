@@ -528,8 +528,9 @@ stop the restore unless you explicitly allow replacement with `clear = TRUE`.
 Run `projr_source()` to fetch the raw labels from their latest builds on the
 remotes registered under `remotes`. Supply `label` to fetch other directories
 and `remote` (a title, or `<type>:<title>`) to choose the remote. Without
-`remote`, projr uses `build.source`, or else the single registered remote that
-published each label. `conflict = "remote"` replaces local changes, including
+`remote`, projr uses `build.source`, or else the single registered archive
+that published each label. `project`, `url` and `zenodo` remotes are used only
+when `build.source` or `remote` names them. `conflict = "remote"` replaces local changes, including
 when the archive records an empty version. `projr_content_update()` is
 deprecated and now calls `projr_source()`.
 
