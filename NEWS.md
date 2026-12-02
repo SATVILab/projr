@@ -1,5 +1,12 @@
 # Development version
 
+* `projr_comp_clone()` and `projr_comp_run()` clone and build the projects of
+  a compendium. List repos.list lines under `comp.repos` and projects under
+  `comp.projects`, each with its own profile and build (dev, patch, minor or
+  major). Each project builds in a fresh R session in its directory, in
+  order, stopping at the first failure. Compendium profiles can replace either
+  list.
+
 * A `project` remote reads another projr project's outputs through
   `build.source`, from a local checkout (`path`) or GitHub (`repo`).
   `stage: dev` copies a local producer's latest dev build output, so a chain

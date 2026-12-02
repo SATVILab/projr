@@ -1,0 +1,194 @@
+#' @title Clone and build the projects of a compendium
+#' @description
+#' A compendium's `_projr.yml` can list the repositories it is made of under
+#' `comp.repos` and the projects to build, in order, under `comp.projects`:
+#'
+#' ```yaml
+#' comp:
+#'   repos:                          # repos.list lines, verbatim
+#'     - SATVILab/AnalysisPrimary@primary AnalysisPrimary
+#'     - SATVILab/ReportPrimary ReportPrimary
+#'   projects:                       # built in this order
+#'     - project: AnalysisPrimary    # directory relative to the compendium
+#'       profile: storeacscytof      # projr profile(s) for that project
+#'       build: dev                  # dev (default), patch, minor or major
+#'     - ReportPrimary               # default profile, dev build
+#' ```
+#'
+#' `projr_comp_clone()` passes `comp.repos` to `repos clone`, so every option
+#' `repos` supports works. It needs the `repos` command-line tool.
+#'
+#' `projr_comp_run()` builds each project in a fresh R session started in its
+#' directory, so its own `.Rprofile` (and renv library) applies. Each project
+#' needs projr installed in that library. It calls `projr_build_dev()` or
+#' `projr_build()` with the project's root as `project`, which authorizes that
+#' build without asking. It stops at the first failure. Projects get their
+#' inputs from their own `build.source`, for example a `project` remote with
+#' `stage: dev` pointing at the previous project.
+#'
+#' A compendium profile can replace `comp.repos` or `comp.projects`, so each
+#' entry point (e.g. "build the report only") can be a profile.
+#'
+#' @param profile character. Compendium profile(s) to read `comp` from.
+#'   `NULL` uses the usual profile selection.
+#' @return `projr_comp_clone()` and `projr_comp_run()` invisibly return the
+#'   cloned or built project directories.
+#' @examples
+#' \dontrun{
+#' projr_comp_clone()
+#' projr_comp_run(profile = "report-primary")
+#' }
+#' @export
+projr_comp_clone <- function(profile = NULL) {
+  .assert_chr(profile)
+  comp <- .comp_get(profile)
+  if (!length(comp$repos)) {
+    stop("comp.repos lists no repositories.", call. = FALSE)
+  }
+  if (!nzchar(Sys.which("repos"))) {
+    stop(
+      "projr_comp_clone() needs the repos command-line tool on the PATH.",
+      call. = FALSE
+    )
+  }
+  root <- .path_get()
+  # In the compendium root, so lines such as `@branch dir` resolve as they
+  # would from a repos.list there.
+  file <- tempfile(".projr-repos-", tmpdir = root, fileext = ".list")
+  on.exit(unlink(file), add = TRUE)
+  writeLines(comp$repos, file)
+  processx::run(
+    "repos",
+    c("clone", "--file", file),
+    wd = root,
+    echo = TRUE
+  )
+  invisible(root)
+}
+
+#' @rdname projr_comp_clone
+#' @export
+projr_comp_run <- function(profile = NULL) {
+  .assert_chr(profile)
+  comp <- .comp_get(profile)
+  if (!length(comp$projects)) {
+    stop("comp.projects lists no projects.", call. = FALSE)
+  }
+  root <- .path_get()
+  roots <- vapply(
+    comp$projects,
+    function(x) as.character(fs::path_abs(x$project, start = root)),
+    character(1L)
+  )
+  missing <- roots[!dir.exists(roots)]
+  if (length(missing)) {
+    stop(
+      "Missing project director",
+      if (length(missing) > 1L) "ies" else "y",
+      ": ",
+      paste(missing, collapse = ", "),
+      ". Run projr_comp_clone() first.",
+      call. = FALSE
+    )
+  }
+  names <- vapply(comp$projects, `[[`, character(1L), "project")
+  listed <- function(x) if (length(x)) paste(x, collapse = ", ") else "none"
+  for (i in seq_along(comp$projects)) {
+    entry <- comp$projects[[i]]
+    step <- paste0(
+      "Building ",
+      entry$project,
+      " (",
+      entry$build,
+      if (length(entry$profile)) {
+        paste0(", profile ", paste(entry$profile, collapse = ","))
+      },
+      ")"
+    )
+    .cli_step("{step}")
+    tryCatch(
+      .comp_build_project(roots[[i]], entry$build, entry$profile),
+      error = function(e) {
+        stop(
+          "Compendium build failed at ",
+          entry$project,
+          ": ",
+          conditionMessage(e),
+          "\nCompleted: ",
+          listed(utils::head(names, i - 1L)),
+          ". Not started: ",
+          listed(utils::tail(names, -i)),
+          ".",
+          call. = FALSE
+        )
+      }
+    )
+    .cli_success("Built {entry$project}")
+  }
+  invisible(unname(roots))
+}
+
+# One project's build in a fresh R session in its own directory. Clear the
+# variables a calling build sets, so its profile and configuration snapshot
+# cannot leak into the child.
+.comp_build_project <- function(root, build, profile) {
+  env <- c(
+    callr::rcmd_safe_env(),
+    PROJR_PROFILE = "",
+    PROJR_RUN_CONFIG = ""
+  )
+  profile <- if (length(profile)) paste(profile, collapse = ",")
+  callr::r(
+    function(root, build, profile) {
+      if (build == "dev") {
+        projr::projr_build_dev(profile = profile, project = root)
+      } else {
+        projr::projr_build(build, profile = profile, project = root)
+      }
+      invisible(TRUE)
+    },
+    list(root = root, build = build, profile = profile),
+    wd = root,
+    libpath = NULL,
+    show = TRUE,
+    env = env
+  )
+}
+
+# `comp` from the compendium's configuration, validated and normalized.
+.comp_get <- function(profile = NULL) {
+  if (length(profile)) {
+    previous <- .set_envvar(c(PROJR_PROFILE = paste(profile, collapse = ",")))
+    on.exit(.set_envvar(previous), add = TRUE)
+  }
+  .comp_check(.yml_get(NULL)[["comp"]])
+}
+
+.comp_check <- function(comp) {
+  .yml_check_remote_mapping(comp, "comp", c("repos", "projects"))
+  repos <- unlist(comp[["repos"]])
+  if (length(comp[["repos"]]) && !is.character(repos)) {
+    stop("comp.repos must list repos.list lines.", call. = FALSE)
+  }
+  projects <- lapply(seq_along(comp[["projects"]]), function(i) {
+    entry <- comp[["projects"]][[i]]
+    key <- paste0("comp.projects[", i, "]")
+    if (is.character(entry) && length(entry) == 1L) {
+      entry <- list(project = entry)
+    }
+    .yml_check_remote_mapping(entry, key, c("project", "profile", "build"))
+    .assert_string(entry[["project"]], TRUE, nm = paste0(key, ".project"))
+    .assert_chr(unlist(entry[["profile"]]), nm = paste0(key, ".profile"))
+    .assert_in_single(
+      entry[["build"]],
+      c("dev", "patch", "minor", "major"),
+      nm = paste0(key, ".build")
+    )
+    list(
+      project = entry[["project"]],
+      profile = unlist(entry[["profile"]]),
+      build = entry[["build"]] %||% "dev"
+    )
+  })
+  list(repos = repos, projects = projects)
+}

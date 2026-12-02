@@ -86,6 +86,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
       (nm == "not_behind_remote" &&
         identical(parents, c("build", "restrictions"))) ||
         (nm %in% c("dest", "source") && identical(parents, "build")) ||
+        (nm %in% c("repos", "projects") && identical(parents, "comp")) ||
         (nm == "pipeline" &&
           length(parents) == 1L &&
           parents %in% c("build", "dev"))
@@ -297,7 +298,8 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     par_nm_vec,
     "metadata",
     "profile",
-    "pipelines"
+    "pipelines",
+    "comp"
   )
 }
 
