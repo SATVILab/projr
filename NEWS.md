@@ -1,4 +1,4 @@
-# Development version
+# projr 0.14.0
 
 * Script selections, including staged pipelines, accept explicit parallel
   groups of ordered R and Python branches. `settings.parallel.enabled` opts in
