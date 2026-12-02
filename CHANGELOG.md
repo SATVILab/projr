@@ -1,5 +1,12 @@
 # Technical changelog
 
+## 0.14.0
+
+* Reuse verified results in dependency-aware pipeline stages, and replay the
+  recorded pipeline and profile for completed builds (#1112).
+* Run explicit R and Python branches in parallel with a configurable worker
+  limit. Scripts run in order by default (#1113).
+
 ## 0.13.0
 
 * Publish content-addressed archives with shared BLAKE3 objects and verified
