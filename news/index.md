@@ -1,5 +1,30 @@
 # Changelog
 
+## projr 0.13.0
+
+- Local, GitHub, S3 and Hugging Face archives support `structure: cas`.
+  Builds share immutable file and directory objects across versions, and
+  restores verify the selected tree before replacing any files. Local
+  tree stores and GitHub CAS export ZIPs use projcli’s tree-v1 format.
+
+- `build.renv` accepts `pre`, `post`, `pre-and-post` (the default), or
+  `never`. Existing `auto` and `true` settings select both phases, and
+  `false` skips both. Builds now skip snapshots in projects without a
+  renv lockfile or activation script, including projects with
+  `build.renv: true`. Initialize renv separately to opt into snapshots.
+
+- Builds reuse their merged configuration across scripts and renderers.
+  Outside a build, editing a configuration file invalidates the cached
+  settings on the next lookup.
+
+- Clearing output checks the target’s real path against the checkout. A
+  build refuses to clear the checkout or a directory containing it. Git
+  checks also perform fewer subprocess calls.
+
+- GitHub archives batch publication metadata across directory labels.
+  Retrieval reuses release metadata and retries transient download
+  failures.
+
 ## projr 0.12.0
 
 - Setting up a project

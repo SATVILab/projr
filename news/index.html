@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,14 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.13.0" id="projr-0130">projr 0.13.0<a class="anchor" aria-label="anchor" href="#projr-0130"></a></h2>
+<ul><li><p>Local, GitHub, S3 and Hugging Face archives support <code>structure: cas</code>. Builds share immutable file and directory objects across versions, and restores verify the selected tree before replacing any files. Local tree stores and GitHub CAS export ZIPs use projcli’s tree-v1 format.</p></li>
+<li><p><code>build.renv</code> accepts <code>pre</code>, <code>post</code>, <code>pre-and-post</code> (the default), or <code>never</code>. Existing <code>auto</code> and <code>true</code> settings select both phases, and <code>false</code> skips both. Builds now skip snapshots in projects without a renv lockfile or activation script, including projects with <code>build.renv: true</code>. Initialize renv separately to opt into snapshots.</p></li>
+<li><p>Builds reuse their merged configuration across scripts and renderers. Outside a build, editing a configuration file invalidates the cached settings on the next lookup.</p></li>
+<li><p>Clearing output checks the target’s real path against the checkout. A build refuses to clear the checkout or a directory containing it. Git checks also perform fewer subprocess calls.</p></li>
+<li><p>GitHub archives batch publication metadata across directory labels. Retrieval reuses release metadata and retries transient download failures.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.12.0" id="projr-0120">projr 0.12.0<a class="anchor" aria-label="anchor" href="#projr-0120"></a></h2>
 <ul><li><p>Setting up a project (<code><a href="../reference/projr_init.html">projr_init()</a></code>, <code><a href="../reference/projr_init.html">projr_init_github()</a></code>, <code><a href="../reference/projr_init.html">projr_init_license()</a></code> and the other <code>projr_init_*()</code> functions) no longer installs usethis. projr creates the GitHub repository, adds the <code>origin</code> remote and pushes the current branch itself, and writes the same licence files as before.</p></li>

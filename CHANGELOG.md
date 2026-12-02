@@ -1,5 +1,14 @@
 # Technical changelog
 
+## 0.13.0
+
+- Publish content-addressed archives with shared BLAKE3 objects and
+  verified restores. Local stores and GitHub release ZIPs use the
+  projcli tree-v1 format (#1110).
+- Reuse configuration and GitHub release metadata during builds and
+  retrieval. Configure the renv snapshot phases independently of project
+  initialization (#1109).
+
 ## 0.12.0
 
 - Drop httr, glue and xfun from Imports (#1102); the recursive non-base
