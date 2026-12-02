@@ -82,22 +82,26 @@ test_that("projr creates a user repository through the GitHub API and pushes", {
   skip_if_not_installed("gert")
   project <- .test_setup_project()
   calls <- .test_github_create_mock()
-  usethis::with_project(project, {
-    expect_true(.init_github_impl_user("fixture-user", public = FALSE))
-    expect_length(calls$requests, 1L)
-    request <- calls$requests[[1]]
-    expect_match(request$url, "/user/repos$")
-    expect_identical(request$body$name, .init_project_name())
-    expect_true(request$body$private)
-    expect_identical(request$token, "fixture-token")
-    expect_identical(.git_remote_url_get("origin"), calls$bare)
-    branch <- .git_branch_get()
-    expect_identical(.test_github_upstream(), paste0("origin/", branch))
-    expect_identical(
-      gert::git_commit_id(branch, repo = calls$bare),
-      gert::git_commit_id("HEAD")
-    )
-  }, quiet = TRUE)
+  usethis::with_project(
+    project,
+    {
+      expect_true(.init_github_impl_user("fixture-user", public = FALSE))
+      expect_length(calls$requests, 1L)
+      request <- calls$requests[[1]]
+      expect_match(request$url, "/user/repos$")
+      expect_identical(request$body$name, .init_project_name())
+      expect_true(request$body$private)
+      expect_identical(request$token, "fixture-token")
+      expect_identical(.git_remote_url_get("origin"), calls$bare)
+      branch <- .git_branch_get()
+      expect_identical(.test_github_upstream(), paste0("origin/", branch))
+      expect_identical(
+        gert::git_commit_id(branch, repo = calls$bare),
+        gert::git_commit_id("HEAD")
+      )
+    },
+    quiet = TRUE
+  )
 })
 
 test_that("projr creates an organisation repository through the GitHub API with gert", {
@@ -107,20 +111,24 @@ test_that("projr creates an organisation repository through the GitHub API with 
   withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
   project <- .test_setup_project()
   calls <- .test_github_create_mock()
-  usethis::with_project(project, {
-    .init_github_impl_org(public = TRUE, org = "fixture-org")
-    expect_length(calls$requests, 1L)
-    request <- calls$requests[[1]]
-    expect_match(request$url, "/orgs/fixture-org/repos$")
-    expect_false(request$body$private)
-    expect_identical(.git_remote_url_get("origin"), calls$bare)
-    branch <- .git_branch_get()
-    expect_identical(gert::git_info()$upstream, paste0("origin/", branch))
-    expect_identical(
-      gert::git_commit_id(branch, repo = calls$bare),
-      gert::git_commit_id("HEAD")
-    )
-  }, quiet = TRUE)
+  usethis::with_project(
+    project,
+    {
+      .init_github_impl_org(public = TRUE, org = "fixture-org")
+      expect_length(calls$requests, 1L)
+      request <- calls$requests[[1]]
+      expect_match(request$url, "/orgs/fixture-org/repos$")
+      expect_false(request$body$private)
+      expect_identical(.git_remote_url_get("origin"), calls$bare)
+      branch <- .git_branch_get()
+      expect_identical(gert::git_info()$upstream, paste0("origin/", branch))
+      expect_identical(
+        gert::git_commit_id(branch, repo = calls$bare),
+        gert::git_commit_id("HEAD")
+      )
+    },
+    quiet = TRUE
+  )
 })
 
 test_that("a GitHub API error leaves the project without a remote", {
@@ -129,13 +137,17 @@ test_that("a GitHub API error leaves the project without a remote", {
   skip_if_not_installed("gert")
   project <- .test_setup_project()
   calls <- .test_github_create_mock(status = 422L)
-  usethis::with_project(project, {
-    expect_false(.init_github_impl_org(public = FALSE, org = "fixture-org"))
-    expect_length(calls$requests, 1L)
-    expect_null(.git_remote_url_get("origin"))
-    expect_error(
-      .gh_repo_create_httr("x", org = "fixture-org"),
-      "HTTP 422.*name already exists",
-    )
-  }, quiet = TRUE)
+  usethis::with_project(
+    project,
+    {
+      expect_false(.init_github_impl_org(public = FALSE, org = "fixture-org"))
+      expect_length(calls$requests, 1L)
+      expect_null(.git_remote_url_get("origin"))
+      expect_error(
+        .gh_repo_create_httr("x", org = "fixture-org"),
+        "HTTP 422.*name already exists",
+      )
+    },
+    quiet = TRUE
+  )
 })

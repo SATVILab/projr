@@ -255,7 +255,11 @@
 # rather than when it publishes.
 .hf_helper_check <- function() {
   runner <- tryCatch(.hf_helper_command(), error = function(e) e)
-  key <- if (inherits(runner, "error")) "" else paste(unlist(runner), collapse = " ")
+  key <- if (inherits(runner, "error")) {
+    ""
+  } else {
+    paste(unlist(runner), collapse = " ")
+  }
   if (nzchar(key) && key %in% .hf_state$checked) {
     return(invisible(TRUE))
   }

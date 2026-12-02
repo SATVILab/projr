@@ -8,7 +8,8 @@
       state$calls <- c(state$calls, subcommand)
       name <- args$token_name
       token <- state$stored[[name %||% ""]]
-      switch(subcommand,
+      switch(
+        subcommand,
         whoami = {
           if (is.null(token)) {
             .hf_error("whoami", "LocalTokenNotFoundError", NULL, "no token")

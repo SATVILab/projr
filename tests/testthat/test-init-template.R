@@ -35,7 +35,9 @@
 # Every file under `path` (with .git hooks, without the rest of .git).
 .test_template_files <- function(path) {
   files <- list.files(path, recursive = TRUE, all.files = TRUE)
-  files <- files[!grepl("^\\.git/", files) | grepl("^\\.git/hooks/pre-commit$", files)]
+  files <- files[
+    !grepl("^\\.git/", files) | grepl("^\\.git/hooks/pre-commit$", files)
+  ]
   files <- sort(files)
   stats::setNames(
     lapply(files, function(f) readBin(file.path(path, f), "raw", 1e6)),
@@ -44,8 +46,12 @@
 }
 
 # Run usethis in one copy of a project and projr in another; compare all files.
-.test_template_compare <- function(usethis_code, projr_code, package = FALSE,
-                                   origin = NULL) {
+.test_template_compare <- function(
+  usethis_code,
+  projr_code,
+  package = FALSE,
+  origin = NULL
+) {
   dir_usethis <- .test_template_dir(package, origin)
   dir_projr <- .test_template_dir(package, origin)
   usethis::with_project(dir_usethis, usethis_code, force = TRUE, quiet = TRUE)
@@ -121,7 +127,11 @@ test_that("licence and README writers work without usethis", {
       .init_license_write("proprietary", "Jo Doe")
       expect_identical(
         readLines("LICENSE"),
-        paste0("Copyright ", format(Sys.Date(), "%Y"), " Jo Doe. All rights reserved.")
+        paste0(
+          "Copyright ",
+          format(Sys.Date(), "%Y"),
+          " Jo Doe. All rights reserved."
+        )
       )
       expect_identical(desc::desc_get_field("License"), "file LICENSE")
 

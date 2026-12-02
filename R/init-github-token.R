@@ -54,7 +54,10 @@
       return(.init_github_token_row(title, repo, name, NA, FALSE))
     }
     token <- .init_github_token_read(paste0(
-      "Paste the GitHub token to store as '", name, "' for remote '", title,
+      "Paste the GitHub token to store as '",
+      name,
+      "' for remote '",
+      title,
       "' (input is hidden): "
     ))
     .init_github_token_login(token)
@@ -115,8 +118,11 @@
   out <- .init_github_token_get("/user", token)
   if (!identical(out$status, 200L)) {
     stop(
-      "GitHub rejected the token (HTTP ", out$status, ").",
-      call. = FALSE, class = "projr_invalid_input"
+      "GitHub rejected the token (HTTP ",
+      out$status,
+      ").",
+      call. = FALSE,
+      class = "projr_invalid_input"
     )
   }
   out$body$login

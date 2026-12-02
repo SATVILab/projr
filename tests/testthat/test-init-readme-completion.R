@@ -33,7 +33,10 @@ test_that(".init_prompt_readme writes the README from the metadata", {
 
       # The setupmjr-style README, with the metadata as defaults
       expect_identical(readme[[1]], "# My Test Project")
-      expect_true("This repository [describe what this repository contains and why]" %in% readme)
+      expect_true(
+        "This repository [describe what this repository contains and why]" %in%
+          readme
+      )
       expect_true("- Test User: test@example.com" %in% readme)
       expect_false(any(grepl("\\{\\{", readme)))
 

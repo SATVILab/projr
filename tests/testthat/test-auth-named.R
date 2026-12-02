@@ -1,7 +1,10 @@
 test_that("named GitHub token environment variables follow GITHUB_PAT_<NAME>", {
   skip_if(.is_test_select())
   expect_identical(.auth_github_token_env_name("lab-bot"), "GITHUB_PAT_LAB_BOT")
-  expect_identical(.auth_github_token_env_name("SATVILab.ci"), "GITHUB_PAT_SATVILAB_CI")
+  expect_identical(
+    .auth_github_token_env_name("SATVILab.ci"),
+    "GITHUB_PAT_SATVILAB_CI"
+  )
 })
 
 test_that("a remote's named token comes before the usual GitHub token chain", {
@@ -16,18 +19,30 @@ test_that("a remote's named token comes before the usual GitHub token chain", {
     GITHUB_PAT_ENV_BOT = "tok-env",
     GITHUB_PAT_STORED_BOT = NA
   )
-  expect_identical(.auth_get_github_pat_find(use_gh_if_available = FALSE), "tok-default")
   expect_identical(
-    .with_github_token("env-bot", .auth_get_github_pat_find(use_gh_if_available = FALSE)),
+    .auth_get_github_pat_find(use_gh_if_available = FALSE),
+    "tok-default"
+  )
+  expect_identical(
+    .with_github_token(
+      "env-bot",
+      .auth_get_github_pat_find(use_gh_if_available = FALSE)
+    ),
     "tok-env"
   )
   expect_identical(
-    .with_github_token("stored-bot", .auth_get_github_pat_find(use_gh_if_available = FALSE)),
+    .with_github_token(
+      "stored-bot",
+      .auth_get_github_pat_find(use_gh_if_available = FALSE)
+    ),
     "tok-stored"
   )
   # A name with no token falls back to the usual chain.
   expect_identical(
-    .with_github_token("missing", .auth_get_github_pat_find(use_gh_if_available = FALSE)),
+    .with_github_token(
+      "missing",
+      .auth_get_github_pat_find(use_gh_if_available = FALSE)
+    ),
     "tok-default"
   )
   # The scope ends with the call.
@@ -45,7 +60,10 @@ test_that("named tokens are looked up as https://<name>@<host> without gitcreds'
     .package = "gitcreds"
   )
   .auth_get_github_pat_find_gitcreds(name = "lab-bot")
-  .auth_get_github_pat_find_gitcreds("https://ghe.example.org/api/v3", name = "lab-bot")
+  .auth_get_github_pat_find_gitcreds(
+    "https://ghe.example.org/api/v3",
+    name = "lab-bot"
+  )
   .auth_get_github_pat_find_gitcreds()
   expect_identical(calls[[1]]$url, "https://lab-bot@github.com")
   expect_false(calls[[1]]$cache)
@@ -62,7 +80,9 @@ test_that("GitHub remotes accept a token name but not a token", {
     yaml::write_yaml(
       list(
         directories = list(),
-        remotes = list(github = list(archive = list(tag = "archive", token = token)))
+        remotes = list(
+          github = list(archive = list(tag = "archive", token = token))
+        )
       ),
       "_projr.yml"
     )

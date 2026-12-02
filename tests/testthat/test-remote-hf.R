@@ -142,7 +142,10 @@ test_that("the helper runs with a ready Python, else with uv", {
 test_that("a token in the configuration is refused", {
   skip_if(.is_test_select())
   expect_error(
-    .yml_check_remote_hf(list(repo = "ns/data", token = "hf_abc"), "remotes.hf.x"),
+    .yml_check_remote_hf(
+      list(repo = "ns/data", token = "hf_abc"),
+      "remotes.hf.x"
+    ),
     "looks like a token"
   )
   expect_true(
@@ -155,7 +158,9 @@ test_that("production builds publish to an hf archive with bookend commits", {
   fake <- .test_hf_fake()
   withr::local_envvar(PROJR_HF_COMMIT_FILES = "2")
   project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
-  for (i in 1:4) writeLines(as.character(i), file.path("_raw_data", paste0(i, ".txt")))
+  for (i in 1:4) {
+    writeLines(as.character(i), file.path("_raw_data", paste0(i, ".txt")))
+  }
   expect_true(projr_yml_check())
 
   projr_build_patch(msg = "First", project = project)
@@ -270,7 +275,12 @@ test_that("an outside commit stops an hf publication and leaves the marker", {
 
   # Readers and later publications refuse until it is deleted.
   expect_error(
-    projr_get("hf", remote = "hub", label = "raw-data", out = withr::local_tempdir()),
+    projr_get(
+      "hf",
+      remote = "hub",
+      label = "raw-data",
+      out = withr::local_tempdir()
+    ),
     class = "projr_build_locked"
   )
   expect_error(
@@ -328,7 +338,10 @@ test_that("leftover publish.json and existing archive tags stop the build early"
   # Stopped before the build: the version is unchanged.
   expect_identical(projr_version_get(), "0.0.1")
   expect_length(fake$commits(), 0L)
-  fake$commit(list(list(op = "delete", path_in_repo = "study/.projr/publish.json")))
+  fake$commit(list(list(
+    op = "delete",
+    path_in_repo = "study/.projr/publish.json"
+  )))
 
   # An archive version whose tag exists was already published there; this is
   # found before anything is committed.
@@ -356,7 +369,13 @@ test_that("projr_get, projr_restore and projr_source read plain files from hf", 
   expect_identical(readLines(file.path(out, "raw-data", "a.txt")), "b")
   .test_hf_expect_plain(out)
   old <- withr::local_tempdir()
-  projr_get("hf", remote = "hub", label = "raw-data", version = "0.0.2", out = old)
+  projr_get(
+    "hf",
+    remote = "hub",
+    label = "raw-data",
+    version = "0.0.2",
+    out = old
+  )
   expect_identical(readLines(file.path(old, "raw-data", "a.txt")), "a")
 
   unlink("_raw_data", recursive = TRUE)
@@ -433,7 +452,13 @@ test_that("live: publish to and restore from a Hugging Face repository", {
     "a.txt"
   )
   old <- withr::local_tempdir()
-  projr_get("hf", remote = "hub", label = "raw-data", version = "0.0.2", out = old)
+  projr_get(
+    "hf",
+    remote = "hub",
+    label = "raw-data",
+    version = "0.0.2",
+    out = old
+  )
   expect_identical(readLines(file.path(old, "raw-data", "a.txt")), "a")
   .test_hf_expect_plain(old)
 })
