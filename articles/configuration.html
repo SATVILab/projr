@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.14.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -1015,9 +1015,11 @@ Supply <code>label</code> to fetch other directories and
 <code>remote</code> (a title, or
 <code>&lt;type&gt;:&lt;title&gt;</code>) to choose the remote. Without
 <code>remote</code>, projr uses <code>build.source</code>, or else the
-single registered remote that published each label.
-<code>conflict = "remote"</code> replaces local changes, including when
-the archive records an empty version.
+single registered archive that published each label.
+<code>project</code>, <code>url</code> and <code>zenodo</code> remotes
+are used only when <code>build.source</code> or <code>remote</code>
+names them. <code>conflict = "remote"</code> replaces local changes,
+including when the archive records an empty version.
 <code><a href="../reference/projr_content_update.html">projr_content_update()</a></code> is deprecated and now calls
 <code><a href="../reference/projr_source.html">projr_source()</a></code>.</p>
 <p>If a destination contained <code>@uuid</code>, find its concrete path
@@ -1177,6 +1179,69 @@ Without it, the producer’s default configuration applies, whatever
 <code>PROJR_PROFILE</code> this build uses. Production builds also
 record the producer’s label under <strong>Raw-input
 sources</strong>.</p>
+</div>
+<div class="section level3">
+<h3 id="inputs-from-a-url-or-zenodo">Inputs from a URL or Zenodo<a class="anchor" aria-label="anchor" href="#inputs-from-a-url-or-zenodo"></a>
+</h3>
+<p><code>url</code> and <code>zenodo</code> remotes download files into
+a raw directory. Like <code>project</code>, they are read-only.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="at">    </span><span class="fu">codebook</span><span class="kw">:</span></span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a><span class="at">      </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/data/codebook.csv</span></span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a><span class="at">      </span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> 3f2a...</span><span class="co">        # optional; verifies the download</span></span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="at">  </span><span class="fu">zenodo</span><span class="kw">:</span></span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a><span class="at">    </span><span class="fu">cytof</span><span class="kw">:</span></span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="at">      </span><span class="fu">record</span><span class="kw">:</span><span class="at"> </span><span class="dv">1234567</span><span class="co">        # an exact version; or concept: &lt;id&gt; for the latest</span></span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="at">      </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">fcs.zip</span><span class="kw">]</span><span class="co">       # optional subset</span></span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="at">      </span><span class="fu">extract</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">          # unzip ZIP files into the directory</span></span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">             # optional; reads ZENODO_TOKEN_LAB, else ZENODO_TOKEN</span></span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a></span>
+<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
+<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="at">    </span><span class="fu">cytof</span><span class="kw">:</span></span>
+<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-fcs</span><span class="kw">]</span></span>
+<span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a><span class="at">      </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span></code></pre></div>
+<p><code>url</code> also takes <code>path</code>, the file name inside
+the directory (by default the URL’s last component).
+<code>version</code> must be <code>latest</code>. Downloads land in
+staging and are checked against the <code>sha256</code> pin or Zenodo’s
+checksum, then planned and installed like any other source. projr
+records the Zenodo record ID, or the URL’s <code>sha256</code>, as the
+version. When that version is already installed and the local files
+still match the record, <code>if-change</code> downloads nothing. An
+unpinned URL is downloaded again on each <code>if-change</code> check.
+These remotes keep no history, so only what the URL or record serves now
+is available.</p>
+</div>
+<div class="section level3">
+<h3 id="building-several-projects-in-order">Building several projects in order<a class="anchor" aria-label="anchor" href="#building-several-projects-in-order"></a>
+</h3>
+<p>A compendium’s <code>_projr.yml</code> can list its repositories
+under <code>comp.repos</code> (repos.list lines, used as written) and
+the projects to build, in order, under <code>comp.projects</code>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/AnalysisPrimary@primary AnalysisPrimary</span></span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/ReportPrimary ReportPrimary</span></span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span></span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
+<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
+<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span></span>
+<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
+<p><code><a href="../reference/projr_comp_clone.html">projr_comp_clone()</a></code> clones them with the
+<code>repos</code> tool. <code><a href="../reference/projr_comp_clone.html">projr_comp_run()</a></code> builds each
+project in a fresh R session started in its directory, so its own renv
+library applies. projr must be installed there. <code>build</code> is
+<code>dev</code> (the default), <code>patch</code>, <code>minor</code>
+or <code>major</code>, and <code>profile</code> is that project’s projr
+profile(s). The run stops at the first failure and names the projects
+that were completed and those not started. A compendium profile can
+replace <code>comp.projects</code>, so
+<code>projr_comp_run(profile = "report-only")</code> can run a shorter
+chain. Each project takes its inputs from its own
+<code>build.source</code>, for example a <code>project</code> remote
+with <code>stage: dev</code>.</p>
 <p><code>directories.&lt;label&gt;.source</code> and a
 <code>source</code> field under <code>remotes</code> are no longer
 supported. Use <code>build.source</code> instead.</p>
@@ -1197,7 +1262,7 @@ whether to keep the local files, replace them or cancel. Otherwise
 same label and <code>build.source</code> does not choose one, name it
 with <code>remote</code>. <code>version = "current"</code> restores this
 checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-survey"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>

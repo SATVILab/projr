@@ -130,6 +130,11 @@ builds), `inspect`, `strategy` and `conflict`.
   `stage`) reads another projr project: `stage: output` via the producer
   resolution in `.get_resolve()`, `stage: dev` (local only) by copying
   `projr_path_get(label)` inside the producer with its profile.
+  `remotes.url.<title>` (`url`, `path`, `sha256`, `extract`) and
+  `remotes.zenodo.<title>` (`record` or `concept`, `files`, `extract`,
+  `token` → `ZENODO_TOKEN_<NAME>`) are read-only downloads
+  (`R/remote-download.R`) planned through the same plain-directory path;
+  `version` must be `latest`.
 
 Set the file hashing approach and worker limit under `settings.hashing`.
 The defaults are `approach: cpp` and `cores: 1`. A positive whole-number
@@ -323,6 +328,20 @@ session on exit.
   collide, keep the affected documents in their project-relative
   subdirectories and report any remaining conflicts before collecting
   outputs.
+
+### Compendiums
+
+- Top-level `comp` holds `repos` (repos.list lines, passed verbatim to
+  `repos clone --file` by
+  [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md))
+  and `projects` (each a directory name, or a mapping with `project`,
+  `profile` and `build`: `dev` (default), `patch`, `minor` or `major`).
+  A profile replaces either list whole.
+  [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  builds them sequentially, each through `callr` in its own directory
+  with `PROJR_PROFILE` and `PROJR_RUN_CONFIG` cleared, passing
+  `project = <root>`. Inputs between projects come from each project’s
+  `build.source` (`R/comp.R`).
 
 ### Including directories in an output
 

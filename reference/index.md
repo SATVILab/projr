@@ -24,6 +24,9 @@ Main functions for project workflow
   : Build dev project
 - [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
   : Check if required packages for build are available
+- [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  : Clone and build the projects of a compendium
 - [`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md)
   : Install uv for projr
 - [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)

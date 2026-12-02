@@ -1,5 +1,30 @@
 # Changelog
 
+## projr 0.15.0
+
+- [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  and
+  [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  clone and build the projects of a compendium. List repos.list lines
+  under `comp.repos` and projects under `comp.projects`, each with its
+  own profile and build (dev, patch, minor or major). Each project
+  builds in a fresh R session in its directory, in order, stopping at
+  the first failure. Compendium profiles can replace either list.
+
+- A `project` remote reads another projr project’s outputs through
+  `build.source`, from a local checkout (`path`) or GitHub (`repo`).
+  `stage: dev` copies a local producer’s latest dev build output, so a
+  chain of projects can run without committing. `profile` selects the
+  producer’s configuration.
+
+- `url` and `zenodo` remotes download files into raw directories through
+  `build.source`, verifying `sha256` pins or Zenodo checksums and
+  optionally unzipping. A Zenodo `record` pins a version; `concept`
+  follows the latest.
+
+- `content` under `build.source` or `remotes.<type>.<title>.get` can map
+  our label to the remote’s, e.g. `{raw-data: output}`.
+
 ## projr 0.14.0
 
 - Script selections, including staged pipelines, accept explicit

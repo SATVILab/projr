@@ -210,6 +210,11 @@ build:
   source: [backup]
 ```
 
+A source can also be another projr project (including its latest dev
+build), a URL or a Zenodo record. See “Inputs from another projr
+project” and “Inputs from a URL or Zenodo” in
+[`vignette("configuration")`](https://satvilab.github.io/projr/articles/configuration.md).
+
 ------------------------------------------------------------------------
 
 ## 6. Define directories and labels

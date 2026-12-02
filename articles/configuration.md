@@ -577,9 +577,10 @@ to fetch the raw labels from their latest builds on the remotes
 registered under `remotes`. Supply `label` to fetch other directories
 and `remote` (a title, or `<type>:<title>`) to choose the remote.
 Without `remote`, projr uses `build.source`, or else the single
-registered remote that published each label. `conflict = "remote"`
-replaces local changes, including when the archive records an empty
-version.
+registered archive that published each label. `project`, `url` and
+`zenodo` remotes are used only when `build.source` or `remote` names
+them. `conflict = "remote"` replaces local changes, including when the
+archive records an empty version.
 [`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md)
 is deprecated and now calls
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md).
@@ -707,6 +708,72 @@ while projr reads it, and requires `path`. Without it, the producer’s
 default configuration applies, whatever `PROJR_PROFILE` this build uses.
 Production builds also record the producer’s label under **Raw-input
 sources**.
+
+### Inputs from a URL or Zenodo
+
+`url` and `zenodo` remotes download files into a raw directory. Like
+`project`, they are read-only.
+
+``` yaml
+remotes:
+  url:
+    codebook:
+      url: https://example.org/data/codebook.csv
+      sha256: 3f2a...        # optional; verifies the download
+  zenodo:
+    cytof:
+      record: 1234567        # an exact version; or concept: <id> for the latest
+      files: [fcs.zip]       # optional subset
+      extract: true          # unzip ZIP files into the directory
+      token: lab             # optional; reads ZENODO_TOKEN_LAB, else ZENODO_TOKEN
+
+build:
+  source:
+    cytof:
+      content: [raw-fcs]
+      cue: if-change
+```
+
+`url` also takes `path`, the file name inside the directory (by default
+the URL’s last component). `version` must be `latest`. Downloads land in
+staging and are checked against the `sha256` pin or Zenodo’s checksum,
+then planned and installed like any other source. projr records the
+Zenodo record ID, or the URL’s `sha256`, as the version. When that
+version is already installed and the local files still match the record,
+`if-change` downloads nothing. An unpinned URL is downloaded again on
+each `if-change` check. These remotes keep no history, so only what the
+URL or record serves now is available.
+
+### Building several projects in order
+
+A compendium’s `_projr.yml` can list its repositories under `comp.repos`
+(repos.list lines, used as written) and the projects to build, in order,
+under `comp.projects`:
+
+``` yaml
+comp:
+  repos:
+    - SATVILab/AnalysisPrimary@primary AnalysisPrimary
+    - SATVILab/ReportPrimary ReportPrimary
+  projects:
+    - project: AnalysisPrimary
+      profile: storeacscytof
+      build: dev
+    - ReportPrimary
+```
+
+[`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+clones them with the `repos` tool.
+[`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+builds each project in a fresh R session started in its directory, so
+its own renv library applies. projr must be installed there. `build` is
+`dev` (the default), `patch`, `minor` or `major`, and `profile` is that
+project’s projr profile(s). The run stops at the first failure and names
+the projects that were completed and those not started. A compendium
+profile can replace `comp.projects`, so
+`projr_comp_run(profile = "report-only")` can run a shorter chain. Each
+project takes its inputs from its own `build.source`, for example a
+`project` remote with `stage: dev`.
 
 `directories.<label>.source` and a `source` field under `remotes` are no
 longer supported. Use `build.source` instead.

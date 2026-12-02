@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.14.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -73,7 +73,7 @@
 <li>
 <code>directories.&lt;label&gt;.source</code> and a remote’s <code>source:</code> field are errors; use <code>build.source</code>.</li>
 <li>
-<code>content</code> may map our label to the remote’s (<code>{raw-data: output}</code>). <code>remotes.project.&lt;title&gt;</code> (read-only; <code>path</code> or <code>repo</code>, <code>profile</code>, <code>stage</code>) reads another projr project: <code>stage: output</code> via the producer resolution in <code>.get_resolve()</code>, <code>stage: dev</code> (local only) by copying <code>projr_path_get(label)</code> inside the producer with its profile.</li>
+<code>content</code> may map our label to the remote’s (<code>{raw-data: output}</code>). <code>remotes.project.&lt;title&gt;</code> (read-only; <code>path</code> or <code>repo</code>, <code>profile</code>, <code>stage</code>) reads another projr project: <code>stage: output</code> via the producer resolution in <code>.get_resolve()</code>, <code>stage: dev</code> (local only) by copying <code>projr_path_get(label)</code> inside the producer with its profile. <code>remotes.url.&lt;title&gt;</code> (<code>url</code>, <code>path</code>, <code>sha256</code>, <code>extract</code>) and <code>remotes.zenodo.&lt;title&gt;</code> (<code>record</code> or <code>concept</code>, <code>files</code>, <code>extract</code>, <code>token</code> → <code>ZENODO_TOKEN_&lt;NAME&gt;</code>) are read-only downloads (<code>R/remote-download.R</code>) planned through the same plain-directory path; <code>version</code> must be <code>latest</code>.</li>
 </ul><p>Set the file hashing approach and worker limit under <code>settings.hashing</code>. The defaults are <code>approach: cpp</code> and <code>cores: 1</code>. A positive whole-number core count can parallelize file hashing with either the C++ or historical <code>legacy</code> approach. Both preserve file ordering, identical MD5s and per-directory histories. Existing <code>settings.hash-engine</code> configurations remain readable.</p>
 <p>Production builds use <code>build.renv: pre-and-post</code> by default. Accept <code>pre</code>, <code>post</code>, <code>pre-and-post</code>, and <code>never</code>. Historical <code>auto</code> and <code>true</code> select both phases and <code>false</code> disables snapshots. Only snapshot a project with its renv lockfile or activation script. Builds never initialize renv. Check dependencies before remote preparation and rendering. Take the post-render snapshot noninteractively and report missing package names before modifying the lockfile. When adding DESCRIPTION makes renv choose an empty package library, builds may reuse the same checkout’s populated analysis library. Keep parent checks and render processes on the chosen project library and restore the calling session on exit.</p>
 <div class="section level3">
@@ -109,6 +109,10 @@
 <li>Keep ordinary build writes in the project, its configured paths or the R session’s temporary directory. User-wide R settings belong to explicit setup commands.</li>
 <li>Keep source documents and their directories trackable. Ignore renderer-generated output and intermediates at their project-relative paths, including beside nested documents. Install predictable rules before rendering and retain ignore rules for newly created intermediates after a failed render. The root <code>README.Rmd</code> renders to <code>README.md</code>. Keep that Markdown and its <code>README_files/</code> figures trackable, and predict <code>README.html</code> only when another document produces it.</li>
 <li>Collect project outputs from the configured safe documentation directory. Collect standalone outputs and their companion assets together in the configured documentation directory. When names collide, keep the affected documents in their project-relative subdirectories and report any remaining conflicts before collecting outputs.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="compendiums">Compendiums<a class="anchor" aria-label="anchor" href="#compendiums"></a></h3>
+<ul><li>Top-level <code>comp</code> holds <code>repos</code> (repos.list lines, passed verbatim to <code>repos clone --file</code> by <code><a href="reference/projr_comp_clone.html">projr_comp_clone()</a></code>) and <code>projects</code> (each a directory name, or a mapping with <code>project</code>, <code>profile</code> and <code>build</code>: <code>dev</code> (default), <code>patch</code>, <code>minor</code> or <code>major</code>). A profile replaces either list whole. <code><a href="reference/projr_comp_clone.html">projr_comp_run()</a></code> builds them sequentially, each through <code>callr</code> in its own directory with <code>PROJR_PROFILE</code> and <code>PROJR_RUN_CONFIG</code> cleared, passing <code>project = &lt;root&gt;</code>. Inputs between projects come from each project’s <code>build.source</code> (<code>R/comp.R</code>).</li>
 </ul></div>
 <div class="section level3">
 <h3 id="including-directories-in-an-output">Including directories in an output<a class="anchor" aria-label="anchor" href="#including-directories-in-an-output"></a></h3>

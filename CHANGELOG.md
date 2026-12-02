@@ -1,5 +1,17 @@
 # Technical changelog
 
+## 0.15.0
+
+- Read other projr projects’ outputs with a `project` remote, including
+  a local producer’s dev build, and map labels between projects (#1118).
+- Clone and build a compendium’s projects in order with
+  [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  and
+  [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  (#1119).
+- Download raw inputs from `url` and `zenodo` remotes with checksum
+  verification (#1120).
+
 ## 0.14.0
 
 - Reuse verified results in dependency-aware pipeline stages, and replay
