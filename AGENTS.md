@@ -182,6 +182,25 @@ session on exit.
   the bump helpers and
   [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
   overrides the configured selection for one build.
+- A pipeline may define `stages.<name>` in place of `scripts`. Each
+  stage has an ordered script selection, optional pre/post/both hooks,
+  input/output directory labels, optional project-relative `files`
+  (paths or globs for code and parameters), and an optional `always-run`
+  flag. Require at least one output for a reusable stage. Compile the
+  selected graph before hooks and file changes, ordering producers
+  before consumers and breaking ties by declaration order. Plain
+  pipelines and inline scripts keep their positions. Reject cycles,
+  unknown labels, multiple producers, overlapping paths, a renderer
+  project split across stages, and consumption of a renderer’s collected
+  docs inside the graph.
+- Check inputs after outer pre-hooks and predecessors. Reuse only
+  successful stages whose complete signatures and available physical
+  outputs match. Commit reusable records under Git-ignored
+  `.projr/stages/` at build success, separately per build mode and
+  profile. Honor the one-build `force_stages` override (true or exact
+  qualified stage IDs). Report each decision, preserve build-wide hooks,
+  always render document stages for the final collection, and rerun all
+  selected stages during reproduction.
 - Accept one pipeline name or a list, with glob entries. Run entries in
   the given order and a glob’s matches in their order under `pipelines`;
   run each pipeline once, at its first position. Concatenate scripts and

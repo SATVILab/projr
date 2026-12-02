@@ -22,7 +22,8 @@ projr_build(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 
 projr_build_major(
@@ -34,7 +35,8 @@ projr_build_major(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 
 projr_build_minor(
@@ -46,7 +48,8 @@ projr_build_minor(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 
 projr_build_patch(
@@ -58,7 +61,8 @@ projr_build_patch(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  project = NULL
+  project = NULL,
+  force_stages = FALSE
 )
 ```
 
@@ -162,3 +166,9 @@ projr_build_patch(
   configuration directory. In a noninteractive session, pass the root
   explicitly (for example, `project = "."`) to authorize this build
   without saving approval.
+
+- force_stages:
+
+  Run all selected stages afresh with `TRUE`, or supply exact
+  pipeline-qualified names such as `"primary:fit"`. The default `FALSE`
+  reuses stages whose declared inputs and outputs still match.

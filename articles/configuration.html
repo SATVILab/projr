@@ -170,7 +170,8 @@ its configuration and manifests so a fresh checkout knows which files
 belonged to a build. The production build history goes in
 <code>.projr/BUILDLOG.md</code> and can be committed with the analysis.
 Detailed logs for individual runs stay local in
-<code>.projr/logs/</code>.</p>
+<code>.projr/logs/</code>. Reusable stage records stay local in
+<code>.projr/stages/</code> across build-folder cleanup.</p>
 <p>A build or restore moves recognized configuration files and manifests
 from the earlier <code>_projr/</code> layout. Read-only queries still
 work on older checkouts. If both locations contain the same
@@ -369,10 +370,31 @@ and production hooks are configured independently.</td>
 </tr>
 <tr class="odd">
 <td><code>pipelines.&lt;name&gt;</code></td>
-<td>A named set of <code>scripts</code> and <code>hooks</code> with the
-same formats as the inline settings.</td>
+<td>Define an ordered <code>scripts</code> list or a <code>stages</code>
+mapping. Optional <code>hooks</code> run in their usual build-wide
+phases.</td>
 </tr>
 <tr class="even">
+<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;</code></td>
+<td>Specify <code>scripts</code>, optional stage <code>hooks</code>
+(<code>pre</code>, <code>post</code>, <code>both</code>), and
+<code>inputs</code> and <code>outputs</code> as labels from
+<code>directories</code>. At least one output is required unless
+<code>always-run: true</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.files</code></td>
+<td>File paths or globs from the project root for additional
+dependencies, such as a sourced R file or a parameter file. Each entry
+must match an existing file.</td>
+</tr>
+<tr class="even">
+<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.always-run</code></td>
+<td>Set to <code>true</code> for work with external effects or
+dependencies that cannot be fingerprinted. Defaults to
+<code>false</code>.</td>
+</tr>
+<tr class="odd">
 <td>
 <code>build.pipeline</code>, <code>dev.pipeline</code>
 </td>
@@ -404,7 +426,12 @@ script execution.</p>
 <code>hooks</code> under <code>build</code> or <code>dev</code>, and the
 <code>scripts</code> argument of <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>, combine
 with its entries. Their key position relative to <code>pipeline</code>
-decides whether they run before or after the pipeline’s entries. See <a href="scripts-and-hooks.html#named-pipelines">named pipelines</a>.</p>
+decides whether they run before or after the pipeline’s entries. See <a href="scripts-and-hooks.html#named-pipelines">named pipelines</a>. For
+an analysis that feeds a report, declare the analysis output as a report
+input. Pass <code>force_stages = TRUE</code> to run all selected stages
+once, or pass qualified names such as <code>"primary:fit"</code> to
+force specific stages. See the <a href="scripts-and-hooks.html#dependency-aware-stages">worked stage
+example</a>.</p>
 <p>For example, suppose a Quarto project has the following
 selection.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>

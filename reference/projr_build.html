@@ -73,7 +73,8 @@ bumped set automatically, e.g. projr_build_major()<code> is equivalent projr_bui
 <span>  archive_local <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  project <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">projr_build_major</span><span class="op">(</span></span>
@@ -85,7 +86,8 @@ bumped set automatically, e.g. projr_build_major()<code> is equivalent projr_bui
 <span>  archive_local <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  project <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">projr_build_minor</span><span class="op">(</span></span>
@@ -97,7 +99,8 @@ bumped set automatically, e.g. projr_build_major()<code> is equivalent projr_bui
 <span>  archive_local <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  project <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">projr_build_patch</span><span class="op">(</span></span>
@@ -109,7 +112,8 @@ bumped set automatically, e.g. projr_build_major()<code> is equivalent projr_bui
 <span>  archive_local <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  project <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -228,6 +232,12 @@ outputs. projr remembers approval for this checkout in the user's R
 configuration directory. In a noninteractive session, pass the root
 explicitly (for example, <code>project = "."</code>) to authorize this build without
 saving approval.</p></dd>
+
+
+<dt id="arg-force-stages">force_stages<a class="anchor" aria-label="anchor" href="#arg-force-stages"></a></dt>
+<dd><p>Run all selected stages afresh with <code>TRUE</code>, or supply
+exact pipeline-qualified names such as <code>"primary:fit"</code>. The default
+<code>FALSE</code> reuses stages whose declared inputs and outputs still match.</p></dd>
 
 </dl></div>
 

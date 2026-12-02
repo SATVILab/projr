@@ -506,6 +506,86 @@ configured position still applies.</p>
 <p>A profile’s <code>pipelines.&lt;name&gt;.scripts</code> replaces the
 list from <code>_projr.yml</code> rather than adding to it.</p>
 </div>
+<div class="section level3">
+<h3 id="dependency-aware-stages">Dependency-aware stages<a class="anchor" aria-label="anchor" href="#dependency-aware-stages"></a>
+</h3>
+<p>If fitting a model takes an hour and rendering its report takes a
+minute, give the fitted model its own directory. A change to the report
+can then reuse the fit. In this example the project has a restored R
+environment with a <code>renv.lock</code>, <code>fit.R</code> fits the
+model, and <code>report.qmd</code> reads it.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
+<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data</span><span class="kw">}</span></span>
+<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a><span class="at">  </span><span class="fu">cache</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> _tmp</span><span class="kw">}</span></span>
+<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a><span class="at">  </span><span class="fu">cache-fit</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> _fits</span><span class="kw">}</span></span>
+<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a><span class="at">  </span><span class="fu">docs</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> docs</span><span class="kw">}</span></span>
+<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
+<span id="cb20-7"><a href="#cb20-7" tabindex="-1"></a><span class="at">  </span><span class="fu">primary</span><span class="kw">:</span></span>
+<span id="cb20-8"><a href="#cb20-8" tabindex="-1"></a><span class="at">    </span><span class="fu">stages</span><span class="kw">:</span></span>
+<span id="cb20-9"><a href="#cb20-9" tabindex="-1"></a><span class="at">      </span><span class="fu">fit</span><span class="kw">:</span></span>
+<span id="cb20-10"><a href="#cb20-10" tabindex="-1"></a><span class="at">        </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> fit.R</span></span>
+<span id="cb20-11"><a href="#cb20-11" tabindex="-1"></a><span class="at">        </span><span class="fu">inputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">]</span></span>
+<span id="cb20-12"><a href="#cb20-12" tabindex="-1"></a><span class="at">        </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">R/model.R</span><span class="kw">,</span><span class="at"> parameters.yml</span><span class="kw">]</span></span>
+<span id="cb20-13"><a href="#cb20-13" tabindex="-1"></a><span class="at">        </span><span class="fu">outputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cache-fit</span><span class="kw">]</span></span>
+<span id="cb20-14"><a href="#cb20-14" tabindex="-1"></a><span class="at">      </span><span class="fu">report</span><span class="kw">:</span></span>
+<span id="cb20-15"><a href="#cb20-15" tabindex="-1"></a><span class="at">        </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> report.qmd</span></span>
+<span id="cb20-16"><a href="#cb20-16" tabindex="-1"></a><span class="at">        </span><span class="fu">inputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cache-fit</span><span class="kw">]</span></span>
+<span id="cb20-17"><a href="#cb20-17" tabindex="-1"></a><span class="at">        </span><span class="fu">outputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">docs</span><span class="kw">]</span></span>
+<span id="cb20-18"><a href="#cb20-18" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb20-19"><a href="#cb20-19" tabindex="-1"></a><span class="at">  </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> primary</span></span></code></pre></div>
+<p>For a small example, put <code>predictors: [age, baseline]</code> in
+<code>parameters.yml</code> and the columns <code>outcome</code>,
+<code>age</code> and <code>baseline</code> in
+<code>_raw_data/observations.csv</code>. Define the model in
+<code>R/model.R</code>.</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_model</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">observations</span>, <span class="va">parameters</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">formula</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/delete.response.html" class="external-link">reformulate</a></span><span class="op">(</span><span class="va">parameters</span><span class="op">$</span><span class="va">predictors</span>, response <span class="op">=</span> <span class="st">"outcome"</span><span class="op">)</span></span>
+<span>  <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">formula</span>, data <span class="op">=</span> <span class="va">observations</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p>Load the model definition, read its inputs and save the result in
+<code>fit.R</code>.</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="st">"R/model.R"</span><span class="op">)</span>  <span class="co"># defines fit_model()</span></span>
+<span><span class="va">parameters</span> <span class="op">&lt;-</span> <span class="fu">yaml</span><span class="fu">::</span><span class="fu"><a href="https://yaml.r-lib.org/reference/read_yaml.html" class="external-link">read_yaml</a></span><span class="op">(</span><span class="st">"parameters.yml"</span><span class="op">)</span></span>
+<span><span class="va">observations</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"raw-data"</span>, <span class="st">"observations.csv"</span>, create <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">fit_model</span><span class="op">(</span><span class="va">observations</span>, <span class="va">parameters</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"cache-fit"</span>, <span class="st">"fit.rds"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>In <code>report.qmd</code>, read the fit with
+<code>readRDS(projr::projr_path_get("cache-fit", "fit.rds", create = FALSE))</code>.
+Run <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>, edit the report text and run it
+again. The second build checks the fit’s recorded inputs, scripts,
+parameters and output bytes, then renders the updated report. Editing
+<code>R/model.R</code> or changing an observation reruns the fit.
+Removing or editing the saved fit also reruns it. Use a persistent cache
+label for an intermediate you want to reuse after build cleanup. Reuse
+requires the expected files to be present for the current build.</p>
+<p>Each selected stage runs after the stages that produce its input
+labels. Declaration order breaks ties between ready stages. Inline
+scripts and plain pipelines keep their positions. A stage’s
+<code>hooks.pre</code> and <code>hooks.post</code> surround its scripts
+and are skipped with the stage. <code>hooks.both</code> runs in each
+phase. Pipeline and build hooks keep their existing phases.</p>
+<p>A stage owns its entire output directory. Give stages separate,
+non-overlapping directories. Place the members of a Quarto or Bookdown
+project in a single stage. Document stages render on every build, and
+projr collects their documents after all stages have finished. Give the
+render stage ownership of <code>docs</code> when declaring that output.
+Raw labels are inputs. Use a cache or output label for material that
+another stage needs during the build.</p>
+<p>List every additional file that affects your result under
+<code>files</code>. A stage that reads the current build version or
+UUID, the clock, a live service, unseeded random numbers or other
+unrecorded state should set <code>always-run: true</code>. R stages need
+a pinned R environment with <code>renv.lock</code> for reuse. Python
+stages need <code>uv.lock</code>. Stage records are local to the
+checkout, build mode and profiles. Use
+<code>projr_build_dev(force_stages = TRUE)</code> to execute all stages
+on the next development build or
+<code>projr_build_dev(force_stages = "primary:fit")</code> to rerun the
+fit. The production helpers accept the same argument.
+<code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code> runs every selected stage afresh.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="tips">Tips<a class="anchor" aria-label="anchor" href="#tips"></a>

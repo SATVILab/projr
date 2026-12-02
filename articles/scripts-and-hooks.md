@@ -468,6 +468,99 @@ still applies.
 A profile’s `pipelines.<name>.scripts` replaces the list from
 `_projr.yml` rather than adding to it.
 
+### Dependency-aware stages
+
+If fitting a model takes an hour and rendering its report takes a
+minute, give the fitted model its own directory. A change to the report
+can then reuse the fit. In this example the project has a restored R
+environment with a `renv.lock`, `fit.R` fits the model, and `report.qmd`
+reads it.
+
+``` yaml
+directories:
+  raw-data: {path: _raw_data}
+  cache: {path: _tmp}
+  cache-fit: {path: _fits}
+  docs: {path: docs}
+pipelines:
+  primary:
+    stages:
+      fit:
+        scripts: fit.R
+        inputs: [raw-data]
+        files: [R/model.R, parameters.yml]
+        outputs: [cache-fit]
+      report:
+        scripts: report.qmd
+        inputs: [cache-fit]
+        outputs: [docs]
+build:
+  pipeline: primary
+```
+
+For a small example, put `predictors: [age, baseline]` in
+`parameters.yml` and the columns `outcome`, `age` and `baseline` in
+`_raw_data/observations.csv`. Define the model in `R/model.R`.
+
+``` r
+
+fit_model <- function(observations, parameters) {
+  formula <- stats::reformulate(parameters$predictors, response = "outcome")
+  stats::lm(formula, data = observations)
+}
+```
+
+Load the model definition, read its inputs and save the result in
+`fit.R`.
+
+``` r
+
+source("R/model.R")  # defines fit_model()
+parameters <- yaml::read_yaml("parameters.yml")
+observations <- read.csv(projr::projr_path_get("raw-data", "observations.csv", create = FALSE))
+fit <- fit_model(observations, parameters)
+saveRDS(fit, projr::projr_path_get("cache-fit", "fit.rds"))
+```
+
+In `report.qmd`, read the fit with
+`readRDS(projr::projr_path_get("cache-fit", "fit.rds", create = FALSE))`.
+Run
+[`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md),
+edit the report text and run it again. The second build checks the fit’s
+recorded inputs, scripts, parameters and output bytes, then renders the
+updated report. Editing `R/model.R` or changing an observation reruns
+the fit. Removing or editing the saved fit also reruns it. Use a
+persistent cache label for an intermediate you want to reuse after build
+cleanup. Reuse requires the expected files to be present for the current
+build.
+
+Each selected stage runs after the stages that produce its input labels.
+Declaration order breaks ties between ready stages. Inline scripts and
+plain pipelines keep their positions. A stage’s `hooks.pre` and
+`hooks.post` surround its scripts and are skipped with the stage.
+`hooks.both` runs in each phase. Pipeline and build hooks keep their
+existing phases.
+
+A stage owns its entire output directory. Give stages separate,
+non-overlapping directories. Place the members of a Quarto or Bookdown
+project in a single stage. Document stages render on every build, and
+projr collects their documents after all stages have finished. Give the
+render stage ownership of `docs` when declaring that output. Raw labels
+are inputs. Use a cache or output label for material that another stage
+needs during the build.
+
+List every additional file that affects your result under `files`. A
+stage that reads the current build version or UUID, the clock, a live
+service, unseeded random numbers or other unrecorded state should set
+`always-run: true`. R stages need a pinned R environment with
+`renv.lock` for reuse. Python stages need `uv.lock`. Stage records are
+local to the checkout, build mode and profiles. Use
+`projr_build_dev(force_stages = TRUE)` to execute all stages on the next
+development build or `projr_build_dev(force_stages = "primary:fit")` to
+rerun the fit. The production helpers accept the same argument.
+[`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
+runs every selected stage afresh.
+
 ## Tips
 
 - Use relative paths for portability.
