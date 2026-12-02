@@ -125,6 +125,11 @@ builds), `inspect`, `strategy` and `conflict`.
   and `projr_get_*()` share the get backend.
 - `directories.<label>.source` and a remote’s `source:` field are
   errors; use `build.source`.
+- `content` may map our label to the remote’s (`{raw-data: output}`).
+  `remotes.project.<title>` (read-only; `path` or `repo`, `profile`,
+  `stage`) reads another projr project: `stage: output` via the producer
+  resolution in `.get_resolve()`, `stage: dev` (local only) by copying
+  `projr_path_get(label)` inside the producer with its profile.
 
 Set the file hashing approach and worker limit under `settings.hashing`.
 The defaults are `approach: cpp` and `cores: 1`. A positive whole-number

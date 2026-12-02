@@ -663,6 +663,51 @@ is not a local change. Production builds record each label’s remote,
 version and snapshot under **Raw-input sources** in
 `.projr/BUILDLOG.md`, and the console reports each update.
 
+To store a label under a different name, map ours to theirs in
+`content`, under `build.source` or `remotes.<type>.<title>.get`. A
+mapping replaces a lower one whole.
+
+### Inputs from another projr project
+
+A `project` remote reads another projr project’s outputs. Give exactly
+one of `path`, a local checkout relative to this project, or `repo`
+(`owner/repo[@branch]`). It is read-only, so it cannot appear in
+`build.dest`.
+
+``` yaml
+remotes:
+  project:
+    analysis:
+      path: ../AnalysisPrimary
+      profile: storeacscytof
+      stage: dev
+
+build:
+  source:
+    analysis:
+      content: {raw-data: output}
+      cue: if-change
+```
+
+With `stage: output` (the default), projr reads the producer’s completed
+production builds the way `projr_get_local(path = )` and
+`projr_get_github(repo = )` do. It uses the configuration recorded in
+the producer’s build log to find its archives, and verifies the files.
+
+With `stage: dev` (local `path` only), projr copies the producer’s
+latest dev build output, from `projr_path_get(label)` inside the
+producer. This lets a chain of projects run end to end without
+committing anything. A dev build has no manifest, so projr records the
+producer’s version and a snapshot ID computed from the copied files.
+`version` must be `latest`. Files from a failed or unfinished dev build
+are not detected.
+
+`profile` (one profile or a list) selects the producer’s configuration
+while projr reads it, and requires `path`. Without it, the producer’s
+default configuration applies, whatever `PROJR_PROFILE` this build uses.
+Production builds also record the producer’s label under **Raw-input
+sources**.
+
 `directories.<label>.source` and a `source` field under `remotes` are no
 longer supported. Use `build.source` instead.
 

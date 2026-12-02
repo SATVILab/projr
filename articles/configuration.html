@@ -1134,6 +1134,49 @@ writes into a licensed raw folder is not a local change. Production
 builds record each label’s remote, version and snapshot under
 <strong>Raw-input sources</strong> in <code>.projr/BUILDLOG.md</code>,
 and the console reports each update.</p>
+<p>To store a label under a different name, map ours to theirs in
+<code>content</code>, under <code>build.source</code> or
+<code>remotes.&lt;type&gt;.&lt;title&gt;.get</code>. A mapping replaces
+a lower one whole.</p>
+<div class="section level3">
+<h3 id="inputs-from-another-projr-project">Inputs from another projr project<a class="anchor" aria-label="anchor" href="#inputs-from-another-projr-project"></a>
+</h3>
+<p>A <code>project</code> remote reads another projr project’s outputs.
+Give exactly one of <code>path</code>, a local checkout relative to this
+project, or <code>repo</code> (<code>owner/repo[@branch]</code>). It is
+read-only, so it cannot appear in <code>build.dest</code>.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">project</span><span class="kw">:</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../AnalysisPrimary</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="at">      </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> dev</span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
+<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> output</span><span class="kw">}</span></span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="at">      </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span></code></pre></div>
+<p>With <code>stage: output</code> (the default), projr reads the
+producer’s completed production builds the way
+<code>projr_get_local(path = )</code> and
+<code>projr_get_github(repo = )</code> do. It uses the configuration
+recorded in the producer’s build log to find its archives, and verifies
+the files.</p>
+<p>With <code>stage: dev</code> (local <code>path</code> only), projr
+copies the producer’s latest dev build output, from
+<code>projr_path_get(label)</code> inside the producer. This lets a
+chain of projects run end to end without committing anything. A dev
+build has no manifest, so projr records the producer’s version and a
+snapshot ID computed from the copied files. <code>version</code> must be
+<code>latest</code>. Files from a failed or unfinished dev build are not
+detected.</p>
+<p><code>profile</code> (one profile or a list) selects the producer’s
+configuration while projr reads it, and requires <code>path</code>.
+Without it, the producer’s default configuration applies, whatever
+<code>PROJR_PROFILE</code> this build uses. Production builds also
+record the producer’s label under <strong>Raw-input
+sources</strong>.</p>
 <p><code>directories.&lt;label&gt;.source</code> and a
 <code>source</code> field under <code>remotes</code> are no longer
 supported. Use <code>build.source</code> instead.</p>
@@ -1154,8 +1197,9 @@ whether to keep the local files, replace them or cancel. Otherwise
 same label and <code>build.source</code> does not choose one, name it
 with <code>remote</code>. <code>version = "current"</code> restores this
 checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-survey"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span></span></code></pre></div>
+</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
