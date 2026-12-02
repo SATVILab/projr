@@ -10,7 +10,7 @@
   .yml_scripts_normalize(.yml_build_get_nm("scripts", profile), "build.scripts")
 }
 
-.yml_scripts_normalize <- function(scripts, field) {
+.yml_scripts_normalize <- function(scripts, field, stage_outputs = NULL) {
   if (is.null(scripts)) {
     return(NULL)
   }
@@ -23,39 +23,46 @@
       call. = FALSE
     )
   }
-  vapply(
-    scripts,
-    function(entry) {
-      if (.is_string_min(entry)) {
-        if (is.na(entry) || !nzchar(trimws(entry))) {
-          stop(
-            "Empty YAML script entry in ",
-            field,
-            '. Quote exclusions such as "!skip.R", ',
-            "use '- exclude: skip.R', or use scripts: [] to run nothing.",
-            call. = FALSE
-          )
-        }
-        return(entry)
+  entries <- lapply(seq_along(scripts), function(index) {
+    entry <- scripts[[index]]
+    if (is.list(entry) && identical(names(entry), "parallel")) {
+      return(.parallel_entries(
+        entry[["parallel"]],
+        paste(field, index, sep = ":"),
+        stage_outputs
+      ))
+    }
+    if (.is_string_min(entry)) {
+      if (is.na(entry) || !nzchar(trimws(entry))) {
+        stop(
+          "Empty YAML script entry in ",
+          field,
+          '. Quote exclusions such as "!skip.R", ',
+          "use '- exclude: skip.R', or use scripts: [] to run nothing.",
+          call. = FALSE
+        )
       }
-      if (
-        is.list(entry) &&
-          identical(names(entry), "exclude") &&
-          .is_string(entry$exclude) &&
-          nzchar(trimws(entry$exclude))
-      ) {
-        return(paste0("!", trimws(entry$exclude)))
-      }
-      stop(
-        "Each entry in ",
-        field,
-        " must be a script path or an 'exclude' mapping with one non-empty path or glob.",
-        call. = FALSE
-      )
-    },
-    character(1),
-    USE.NAMES = FALSE
-  )
+      return(entry)
+    }
+    if (
+      is.list(entry) &&
+        identical(names(entry), "exclude") &&
+        .is_string(entry$exclude) &&
+        nzchar(trimws(entry$exclude))
+    ) {
+      return(paste0("!", trimws(entry$exclude)))
+    }
+    stop(
+      "Each entry in ",
+      field,
+      " must be a script path, an 'exclude' mapping with one non-empty path or glob, or a 'parallel' group.",
+      call. = FALSE
+    )
+  })
+  if (!length(entries)) {
+    return(character())
+  }
+  unlist(entries, use.names = TRUE)
 }
 
 #' Get list of scripts to build for production builds

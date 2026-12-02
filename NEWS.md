@@ -1,5 +1,9 @@
 # Development version
 
+* Script selections, including staged pipelines, accept explicit parallel
+  groups of ordered R and Python branches. `settings.parallel.enabled` opts in
+  and `settings.parallel.workers` limits concurrent branches.
+
 * Named pipelines can declare dependency-aware stages. A report edit can reuse
   a verified model fit. Missing or edited outputs rerun their producer.
   Use `force_stages` to rerun a stage for one build.

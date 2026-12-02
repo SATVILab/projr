@@ -76,7 +76,7 @@
   exact <- nzchar(recorded) && identical(recorded, Sys.getenv("PROJR_PIPELINE"))
   names <- .pipeline_resolve(selection, yml, exact = exact)
   pipelines <- yml[["pipelines"]][names]
-  inline_scripts <- scripts %||%
+  inline_scripts <- .scripts_argument(scripts) %||%
     if (mode == "dev") {
       .yml_dev_get_scripts(NULL) %||% .yml_scripts_get(NULL)
     } else {
@@ -96,7 +96,7 @@
       c(nodes, inline)
     }
   }
-  scripts <- unlist(lapply(nodes, `[[`, "scripts"), use.names = FALSE)
+  scripts <- unlist(lapply(nodes, `[[`, "scripts"), use.names = TRUE)
   hooks_first <- .pipeline_inline_first("hooks", mode)
   hooks <- lapply(c(pre = "pre", post = "post"), function(stage) {
     own <- unlist(lapply(pipelines, function(pipeline) {
@@ -108,7 +108,7 @@
   })
   list(
     name = names,
-    scripts = as.character(scripts),
+    scripts = scripts %||% character(),
     pre = hooks[["pre"]],
     post = hooks[["post"]],
     stages = if (any(!vapply(nodes, `[[`, logical(1), "barrier"))) nodes
@@ -211,7 +211,7 @@
   }
   entry <- list(
     name = plan[["name"]],
-    scripts = plan[["scripts"]],
+    scripts = unname(plan[["scripts"]]),
     hooks = list(pre = plan[["pre"]], post = plan[["post"]])
   )
   if (length(decisions)) {

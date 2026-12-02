@@ -35,6 +35,7 @@ projr_yml_check <- function(profile = NULL) {
       on.exit(restore_config(), add = TRUE)
       .yml_check_top_level(value)
       .yml_settings_hashing(profile)
+      .parallel_settings(profile)
       .yml_dir_check(profile)
       .yml_build_check(profile)
       .yml_dev_check(profile)
@@ -57,7 +58,7 @@ projr_yml_check <- function(profile = NULL) {
   if (length(settings)) {
     .assert_in(
       names(settings),
-      c("hashing", "version-format", "self-contained-html"),
+      c("hashing", "parallel", "version-format", "self-contained-html"),
       nm = "settings"
     )
   }

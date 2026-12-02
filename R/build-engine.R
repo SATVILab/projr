@@ -24,7 +24,18 @@
       "quarto_document" = .build_engine_qmd(scripts, args_engine),
       "rmd" = .build_engine_rmd(scripts, args_engine, collect_paths),
       "r" = ,
-      "python" = tryCatch(.script_run(scripts), error = conditionMessage)
+      "python" = tryCatch(.script_run(scripts), error = function(e) {
+        message <- conditionMessage(e)
+        if (!is.null(attr(scripts, "parallel_group", exact = TRUE))) {
+          message <- paste0(
+            "Script '",
+            fs::path_rel(scripts, start = .path_get()),
+            "' failed: ",
+            message
+          )
+        }
+        message
+      })
     )
   }
 

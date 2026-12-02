@@ -200,6 +200,14 @@ and `Thumbs.db`. You can delete those defaults after initialization.
 | `pipelines.<name>.stages.<stage>.always-run` | Set to `true` for work with external effects or dependencies that cannot be fingerprinted. Defaults to `false`. |
 | `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds fall back to `build.pipeline`. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
+Use a `parallel` entry in a script list to group independent branches. Each
+branch contains a script or a sequence of scripts that run in order. An
+optional branch mapping accepts `scripts` and `writes` for exclusive output
+or cache directory labels. `settings.parallel.enabled` defaults to `false`.
+With `true`, `settings.parallel.workers` limits concurrent scripts (default
+two). The hashing worker limit is configured separately. A local profile
+can choose the limit for one machine. See the [parallel script group example](scripts-and-hooks.html#parallel-script-groups).
+
 A script selection accepts `.R`, `.py`, `.Rmd` and `.qmd` paths or glob patterns.
 To skip files, add an item such as `- exclude: reports/draft.Rmd` to either
 scripts list. Each `exclude` takes one path or glob pattern. Quoted strings

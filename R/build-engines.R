@@ -63,7 +63,25 @@
   args_by_engine = list(),
   collected = new.env(parent = emptyenv())
 ) {
+  groups <- .parallel_groups(engines)
+  workers <- if (any(nzchar(groups))) .parallel_settings() else 1L
+  finished <- rep(FALSE, length(engines))
   for (index in seq_along(engines)) {
+    if (finished[[index]]) {
+      next
+    }
+    if (workers > 1L && nzchar(groups[[index]])) {
+      members <- which(groups == groups[[index]])
+      if (length(members) > 1L) {
+        error <- tryCatch(
+          .parallel_run(engines[members], workers),
+          error = conditionMessage
+        )
+        .build_engine_error(error, version_run_on_list)
+        finished[members] <- TRUE
+        next
+      }
+    }
     engine <- names(engines)[[index]]
     standalone <- engine %in% c("quarto_document", "rmd")
     outputs <- .build_engine(

@@ -74,18 +74,22 @@
       }
       result
     }
+    context <- list(
+      profile = .profile_get(),
+      options = args_by_engine[intersect(
+        names(stage$engines),
+        names(args_by_engine)
+      )],
+      directories = .yml_dir_get(NULL)[union(stage$inputs, stage$outputs)]
+    )
+    if (any(nzchar(.parallel_groups(stage$engines)))) {
+      context$parallel_workers <- .parallel_settings()
+    }
     result <- .stage_run(
       stage,
       state,
       run,
-      context = list(
-        profile = .profile_get(),
-        options = args_by_engine[intersect(
-          names(stage$engines),
-          names(args_by_engine)
-        )],
-        directories = .yml_dir_get(NULL)[union(stage$inputs, stage$outputs)]
-      ),
+      context = context,
       force = stage$id %in% forced,
       clear_output = clear_output
     )

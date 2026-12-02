@@ -7,17 +7,24 @@
   .scripts_get_final(scripts_vec_specified)
 }
 
-.scripts_get_specified <- function(scripts, bump_component, profile) {
-  if (!is.null(scripts) && !identical(scripts, character())) {
+.scripts_argument <- function(scripts) {
+  if (is.list(scripts)) {
+    return(.yml_scripts_normalize(scripts, "scripts"))
+  }
+  if (!is.null(scripts) && !identical(unname(scripts), character())) {
     .assert_chr_mid(scripts)
   }
+  unname(scripts)
+}
+
+.scripts_get_specified <- function(scripts, bump_component, profile) {
   # The scripts argument adds to a selected pipeline like inline scripts.
   plan <- .pipeline_plan(.pipeline_mode(bump_component), scripts)
   if (!is.null(plan)) {
     return(plan[["scripts"]])
   }
   if (!is.null(scripts)) {
-    return(scripts)
+    return(.scripts_argument(scripts))
   }
   if (.is_dev_build(bump_component)) {
     return(.yml_dev_get_scripts(profile) %||% .yml_scripts_get(profile))
@@ -142,7 +149,18 @@
     sort(matched, method = "radix")
   })
   files <- as.character(unlist(matches, use.names = FALSE))
+  branches <- names(patterns)
   keep <- !duplicated(files)
+  if (!is.null(branches)) {
+    names(files) <- rep(branches, lengths(matches))
+    grouped <- nzchar(names(files))
+    # Retain matches from different branches for conflict checking after
+    # exclusions. Within each branch an overlapping glob still runs once.
+    keep[grouped] <- !duplicated(data.frame(
+      file = files[grouped],
+      branch = names(files)[grouped]
+    ))
+  }
   explicit <- rep(literal, lengths(matches))
   keep[explicit] <- keep[explicit] | duplicated(files[explicit])
   files[keep]

@@ -16,7 +16,7 @@ projr_build_dev(
 )
 }
 \arguments{
-\item{scripts}{character vector.
+\item{scripts}{Character vector of paths or a list of script selections.
 Paths or glob patterns for scripts to build, relative to the project root
 or absolute. Supported types are \code{.R} and \code{.py} scripts and \code{.Rmd} and
 \code{.qmd} documents. Python scripts run with \code{PROJR_PYTHON}, \code{python3} or
@@ -31,6 +31,9 @@ Without a project, scripts are detected in the project root and run
 alphabetically. When every entry is an exclusion, use these automatic rules
 and skip the matching files. In a YAML scripts list, use an entry such
 as \code{- exclude: scratch.R} or a quoted string such as \code{"!scratch.R"}.
+A \code{parallel} list entry groups independent branches of R or Python scripts.
+Each branch runs its scripts in order. Enable concurrent branches with
+\code{settings.parallel.enabled} and set their limit with \code{settings.parallel.workers}.
 
 Explicit selections run in order, with each glob expanded alphabetically. Listing an R or Python
 script or standalone document twice runs it twice. A repeated project document is an error.
@@ -99,6 +102,7 @@ sets its development successor, such as \verb{0.0.2-1}. Staged outputs are avail
 \examples{
 \dontrun{
 projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
+projr_build_dev(scripts = list(list(parallel = c("fit.R", "check.py"))))
 }
 
 }

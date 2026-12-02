@@ -44,7 +44,43 @@
       call. = FALSE
     )
   }
-  steps <- stats::setNames(as.list(scripts), engines)
+  steps <- stats::setNames(as.list(unname(scripts)), engines)
+  branches <- names(scripts)
+  groups <- sub(":[0-9]+$", "", branches)
+  grouped <- which(nzchar(groups))
+  for (group in unique(groups[grouped])) {
+    members <- which(groups == group)
+    if (any(!engines[members] %in% c("r", "python"))) {
+      stop(
+        "Parallel group ",
+        group,
+        " accepts only R and Python scripts. ",
+        "Keep document renders in the ordered sequence.",
+        call. = FALSE
+      )
+    }
+    files <- normalizePath(
+      unname(scripts[members]),
+      winslash = "/",
+      mustWork = TRUE
+    )
+    # Repetition inside one ordered branch is valid.
+    owners <- unique(data.frame(file = files, branch = branches[members]))
+    if (anyDuplicated(owners$file)) {
+      stop(
+        "Parallel group ",
+        group,
+        " repeats script ",
+        owners$file[[anyDuplicated(owners$file)]],
+        ".",
+        call. = FALSE
+      )
+    }
+    for (i in members) {
+      attr(steps[[i]], "parallel_group") <- group
+      attr(steps[[i]], "parallel_branch") <- branches[[i]]
+    }
+  }
 
   if (automatic_project) {
     steps <- c(stats::setNames(list(NULL), project), steps)
@@ -63,6 +99,12 @@
     extension <- if (project == "quarto_project") "qmd" else "rmd"
     chapters <- which(extensions == extension)
     if (length(chapters) > 0L) {
+      if (any(grouped > min(chapters) & grouped < max(chapters))) {
+        stop(
+          "A renderer project cannot be split across a parallel group.",
+          call. = FALSE
+        )
+      }
       project_scripts <- as.character(fs::path_rel(
         scripts[chapters],
         start = .path_get()
