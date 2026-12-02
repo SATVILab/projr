@@ -433,6 +433,24 @@ projr_yml_check <- function(profile = NULL) {
           "hf" = c("repo", "repo-type", "revision", "prefix", "token")
         )
       )
+      if (identical(settings[["structure"]], "cas")) {
+        fields <- c(fields, "manifest", "manifest-style")
+        placements <- c(
+          "auto",
+          "remote",
+          if (type == "local") c("project", "both")
+        )
+        .assert_in_single(
+          settings[["manifest"]],
+          placements,
+          nm = paste0(key, ".manifest")
+        )
+        .assert_in_single(
+          settings[["manifest-style"]],
+          "tree",
+          nm = paste0(key, ".manifest-style")
+        )
+      }
       .yml_check_remote_mapping(settings, key, fields)
       if (type == "s3") {
         .yml_check_remote_s3(settings, key)

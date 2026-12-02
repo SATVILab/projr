@@ -55,7 +55,7 @@
 #'   Credentials are never written to `_projr.yml`.
 #' @param path_style logical or NULL. Path-style requests; on by default when
 #'   `endpoint` is set.
-#' @param structure "archive" or "latest". Default (NULL) is "archive".
+#' @param structure "archive" (default), "latest", or "cas" for a content-addressed tree archive.
 #' @param path_append_label logical or NULL. Whether each label gets its own
 #'   directory. Default (NULL) is TRUE.
 #' @param content character vector or NULL. Labels the remote already holds

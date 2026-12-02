@@ -13,20 +13,20 @@ Description: Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown'
     an analysis, archive its inputs and outputs locally or in 'GitHub'
     releases, and restore the inputs for a checked-out version.
 License: MIT + file LICENSE
-Copyright: 2022 projr authors. See COPYRIGHTS for the bundled MD5 code.
+Copyright: 2022 projr authors. See COPYRIGHTS for the bundled MD5 and BLAKE3 code.
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1.0)
 Imports:
-    renv (>= 1.1.6), jsonlite, yaml, rprojroot, desc, fs, digest, cli,
-    uuid, filelock, callr, processx, gitcreds, curl, askpass
+    renv (>= 1.1.6), jsonlite, yaml, rprojroot, desc, fs, digest (>= 0.6.26), cli,
+    uuid, filelock, callr, processx, gitcreds, curl, askpass, stringi
 LinkingTo: cpp11
 Suggests:
     remotes, roxygen2, usethis, gert, gh, codemeta,
     cffr, pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.0.0),
     devtools, covr, htmltools, DT, rlang, withr, BiocManager,
-    pak, paws.storage, waldo
+    pak, paws.storage, waldo, zip (>= 3.0.0)
 Config/testthat/edition: 3
 URL: https://satvilab.github.io/projr/, https://github.com/SATVILab/projr
 BugReports: https://github.com/SATVILab/projr/issues

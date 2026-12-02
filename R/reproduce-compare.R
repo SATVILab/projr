@@ -84,6 +84,48 @@
   labels,
   stage
 ) {
+  # A CLI-produced CAS archive can be the only source of the expected file
+  # list. Derive it from the same verified tree used for ordinary retrieval.
+  cas <- unlist(
+    lapply(names(yml$remotes), function(type) {
+      remotes <- yml$remotes[[type]]
+      titles <- names(Filter(
+        function(def) identical(def$structure, "cas"),
+        remotes
+      ))
+      if (length(titles)) c(titles, paste0(type, ":", titles))
+    }),
+    use.names = FALSE
+  )
+  if (destination %in% cas) {
+    ref <- .yml_remote_ref_resolve(destination, yml$remotes, "destination")
+    def <- .yml_remote_definition(ref$type, ref$title, yml)
+    if (identical(def$structure, "cas")) {
+      fs::dir_create(stage)
+      resolved <- .get_resolve(
+        ref$type,
+        NULL,
+        ref$title,
+        NULL,
+        labels,
+        record$version,
+        stage
+      )
+      source <- resolved$sources[[1L]]
+      for (label in labels) {
+        if (!is.null(.cas_get_reference(source, record$version, label))) {
+          .cas_get_stage(
+            source,
+            label,
+            record$version,
+            tempfile(tmpdir = stage),
+            resolved$producer$hashing
+          )
+        }
+      }
+      return(source)
+    }
+  }
   head <- .template_head()
   github <- .yml_remote_definition("github", destination, yml)
   repo <- github$repo %||% getOption("projr.github.repo")

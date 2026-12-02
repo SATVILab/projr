@@ -319,6 +319,7 @@
     files = data.frame(
       path = get("path", NA_character_),
       blob_id = get("blob_id", NA_character_),
+      sha256 = get("sha256", NA_character_),
       size = as.numeric(get("size", NA_character_)),
       stringsAsFactors = FALSE
     )
@@ -552,6 +553,7 @@
     data.frame(
       path = keys,
       blob_id = rep(NA_character_, length(keys)),
+      sha256 = rep(NA_character_, length(keys)),
       size = rep_len(as.numeric(sizes), length(keys)),
       stringsAsFactors = FALSE
     )

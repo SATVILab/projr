@@ -58,6 +58,7 @@
             archives[[type]],
             .dest_send_get_always_archive(type, always_archive)
           )
+          target$config_title <- title
           .build_remote_version(type, target, workspace)
         },
         error = identity
@@ -133,6 +134,21 @@
 }
 
 .build_remote_version <- function(type, target, workspace) {
+  if (identical(target$structure, "cas")) {
+    if (type == "local") {
+      .cas_store_preflight(target$id, character(), .path_get())
+    }
+    opened <- .cas_open(
+      type,
+      target,
+      target$config_title,
+      workspace,
+      .path_get()
+    )
+    snapshots <- .cas_store_list(opened$store)
+    id <- .cas_store_select(opened$store, snapshots = snapshots)
+    return(if (!is.null(id)) .version_v_add(snapshots[[id]]$version))
+  }
   source <- list(type = type)
   if (type == "github") {
     source$repo <- target$repo %||% .gh_repo_get()

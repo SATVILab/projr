@@ -1,5 +1,10 @@
 # Development version
 
+* Local, GitHub, S3 and Hugging Face archives support `structure: cas`.
+  Builds share immutable file and directory objects across versions, and
+  restores verify the selected tree before replacing any files. Local tree
+  stores and GitHub CAS export ZIPs use projcli's tree-v1 format.
+
 * `build.renv` accepts `pre`, `post`, `pre-and-post` (the default), or
   `never`. Existing `auto` and `true` settings select both phases, and
   `false` skips both. Builds now skip snapshots in projects without a renv

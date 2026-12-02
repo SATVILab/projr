@@ -41,7 +41,8 @@
       headers = character(),
       body_json = NULL,
       body_file = NULL,
-      dest_file = NULL
+      dest_file = NULL,
+      ...
     ) {
       handle(list(
         method = toupper(method),
@@ -49,7 +50,8 @@
         headers = headers,
         body_json = body_json,
         body_file = body_file,
-        dest_file = dest_file
+        dest_file = dest_file,
+        ...
       ))
     },
     .package = "projr",

@@ -19,6 +19,7 @@
 #'   disk as the raw request body.
 #' @param dest_file Character string or `NULL`. Write the response body to
 #'   this file instead of keeping it in memory.
+#' @param max_bytes Optional upper bound on bytes written to `dest_file`.
 #'
 #' @return A list with `status` (integer), `headers` (named list, lower-case
 #'   names) and `body_raw` (raw vector; empty when `dest_file` is used).
@@ -29,7 +30,8 @@
   headers = character(),
   body_json = NULL,
   body_file = NULL,
-  dest_file = NULL
+  dest_file = NULL,
+  max_bytes = NULL
 ) {
   method <- toupper(method)
   handle <- curl::new_handle()
@@ -63,9 +65,36 @@
     curl::handle_setheaders(handle, .list = as.list(headers))
   }
 
+  if (!is.null(max_bytes)) {
+    curl::handle_setopt(
+      handle,
+      maxfilesize_large = max_bytes,
+      http_content_decoding = FALSE
+    )
+  }
   if (is.null(dest_file)) {
     resp <- curl::curl_fetch_memory(url, handle = handle)
     body_raw <- resp$content
+  } else if (
+    !is.null(max_bytes) &&
+      numeric_version(curl::curl_version()$version) < "8.4.0"
+  ) {
+    # Older libcurl checks Content-Length only. Bound chunked downloads too.
+    con <- file(dest_file, "wb")
+    on.exit(close(con), add = TRUE)
+    remaining <- as.numeric(max_bytes)
+    resp <- curl::curl_fetch_stream(
+      url,
+      function(bytes) {
+        remaining <<- remaining - length(bytes)
+        if (remaining < 0) {
+          stop("GitHub download exceeds its byte limit.", call. = FALSE)
+        }
+        writeBin(bytes, con)
+      },
+      handle = handle
+    )
+    body_raw <- raw()
   } else {
     resp <- curl::curl_fetch_disk(url, dest_file, handle = handle)
     body_raw <- raw()
@@ -214,10 +243,10 @@
 
 # Retry reads only. A reply can be lost after a successful write, so callers
 # that send data must reconcile it themselves.
-.gh_get <- function(url, headers, dest_file = NULL) {
+.gh_get <- function(url, headers, dest_file = NULL, ...) {
   for (attempt in seq_len(4L)) {
     response <- tryCatch(
-      .gh_request("GET", url, headers, dest_file = dest_file),
+      .gh_request("GET", url, headers, dest_file = dest_file, ...),
       curl_error = identity
     )
     failed <- inherits(response, "curl_error")

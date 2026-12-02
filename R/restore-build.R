@@ -68,11 +68,15 @@ projr_restore <- function(
   labels <- unique(label)
   .assert_in(labels, declared, TRUE)
   version <- .restore_build_version(version)
+  recorded <- .get_build_record(.buildlog_read(), version)$yml$remotes
   destination <- .restore_destination(
     labels,
     destination,
-    .get_build_record(.buildlog_read(), version)$yml$remotes
+    recorded
   )
+  archive <- recorded[[destination$type]][[destination$title]] %||%
+    .yml_get(NULL)$remotes[[destination$type]][[destination$title]]
+  cas <- identical(archive$structure, "cas")
   missing_version <- !.version_exists()
   if (
     missing_version &&
@@ -102,7 +106,7 @@ projr_restore <- function(
   )
   .restore_build_check_paths(paths)
   if (check_only) {
-    if (missing_version || !all(dir.exists(paths))) {
+    if (cas || missing_version || !all(dir.exists(paths))) {
       return(NULL)
     }
     for (i in seq_along(labels)) {
@@ -126,22 +130,24 @@ projr_restore <- function(
   on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
   .cli_info("Checking {paste(labels, collapse = ', ')} against build {version}")
   existing <- stats::setNames(lapply(paths, .restore_build_hashes), labels)
-  todo <- !vapply(
-    seq_along(labels),
-    function(i) {
-      dir.exists(paths[i]) && identical(existing[[i]], snapshots[[i]]$files)
-    },
-    logical(1)
-  )
-  # Recorded empty directories need no release access.
-  release <- todo &
-    vapply(
-      snapshots,
-      function(snapshot) {
-        is.null(snapshot$files) || length(snapshot$files) > 0L
+  todo <- cas |
+    !vapply(
+      seq_along(labels),
+      function(i) {
+        dir.exists(paths[i]) && identical(existing[[i]], snapshots[[i]]$files)
       },
       logical(1)
     )
+  # Recorded empty directories need no release access.
+  release <- cas |
+    todo &
+      vapply(
+        snapshots,
+        function(snapshot) {
+          is.null(snapshot$files) || length(snapshot$files) > 0L
+        },
+        logical(1)
+      )
   sources <- list(project)
   producer <- list()
   if (any(release)) {
@@ -456,7 +462,12 @@ projr_restore <- function(
   declared <- Filter(function(id) "content" %in% names(definition(id)), ids)
   held <- stats::setNames(
     lapply(declared, function(id) {
-      unlist(definition(id)[["content"]], use.names = FALSE)
+      def <- definition(id)
+      if (identical(def$structure, "cas") && isTRUE(def$content)) {
+        labels
+      } else {
+        unlist(def$content, use.names = FALSE)
+      }
     }),
     declared
   )

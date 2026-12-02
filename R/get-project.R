@@ -225,6 +225,7 @@
   }
   list(
     repo = repo,
+    read = read,
     metadata = metadata,
     head = paste0("ref: refs/heads/", branch),
     yml = yml,

@@ -227,7 +227,11 @@ projr_source <- function(
     ref <- .yml_remote_ref_resolve(id, yml[["remotes"]], "remote")
     definition <- yml[["remotes"]][[ref[["type"]]]][[ref[["title"]]]]
     # A remote that declares its content is trusted; others are checked.
-    if ("content" %in% names(definition)) {
+    if (
+      "content" %in%
+        names(definition) &&
+        !(identical(definition$structure, "cas") && isTRUE(definition$content))
+    ) {
       published <- unlist(definition[["content"]], use.names = FALSE)
       for (x in intersect(labels, published)) {
         holders[[x]] <- c(holders[[x]], id)
@@ -464,7 +468,14 @@ projr_source <- function(
     function(label) {
       record <- .source_record_read(label)
       files <- record[["files"]]
-      identical(record[["remote"]], ref) &&
+      shape_ok <- !isTRUE(record$cas) ||
+        {
+          path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
+          dir.exists(path) &&
+            all(unlist(record$directories) %in% .cas_read_dirs(path))
+        }
+      shape_ok &&
+        identical(record[["remote"]], ref) &&
         identical(record[["version"]], .version_v_add(requested)) &&
         identical(
           local[[label]][sort(names(local[[label]]))],
@@ -554,12 +565,7 @@ projr_source <- function(
 
 # The latest completed version within a requested major (`x`) or minor (`x.y`).
 .source_version_match <- function(store, requested, ref) {
-  versions <- if (.manifest_store_ready(store[["store"]])) {
-    .manifest_store_index(store[["store"]])[["version"]]
-  } else {
-    .manifest_read(store[["csv"]])[["version"]]
-  }
-  versions <- unique(versions)
+  versions <- unique(.get_source_index(store)$version)
   numbers <- numeric_version(sub("^v", "", versions), strict = FALSE)
   prefix <- as.integer(strsplit(requested, ".", fixed = TRUE)[[1L]])
   exact <- length(prefix) == 3L
@@ -591,13 +597,7 @@ projr_source <- function(
 # The label's state at `version`: its own row, or the latest earlier row when
 # that build did not resend an unchanged label.
 .source_label_version <- function(store, label, version) {
-  versions <- if (.manifest_store_ready(store[["store"]])) {
-    .manifest_store_index(store[["store"]], label)[["version"]]
-  } else {
-    history <- .manifest_read(store[["csv"]])
-    history[["version"]][history[["label"]] == label]
-  }
-  versions <- unique(versions)
+  versions <- unique(.get_source_index(store, label)$version)
   numbers <- numeric_version(sub("^v", "", versions), strict = FALSE)
   earlier <- versions[numbers <= numeric_version(.version_v_rm(version))]
   if (!length(earlier)) {
@@ -637,24 +637,15 @@ projr_source <- function(
     plan[["status"]] <- "present"
     return(plan)
   }
-  snapshot <- .restore_build_snapshot(
-    store[["store"]],
-    store[["csv"]],
-    label,
-    version
-  )
-  plan[["snapshot"]] <- snapshot[["id"]]
-  # inspect: file confirms even an empty build from the remote's own files.
-  remote <- if (source[["inspect"]] == "manifest") snapshot[["files"]]
   staging <- NULL
   download <- function() {
     if (is.null(staging)) {
       out <- stage(path)
       .get_install(
-        resolved[["sources"]],
+        resolved$sources,
         label,
         version,
-        resolved[["producer"]],
+        resolved$producer,
         out,
         TRUE,
         workspace
@@ -663,16 +654,68 @@ projr_source <- function(
     }
     staging
   }
-  if (is.null(remote)) {
+  if (!is.null(store$cas)) {
+    .cas_store_preflight(store$cas, path)
+    id <- .cas_get_reference(store, version, label)
+    tree <- store$index$tree[
+      store$index$reference == id & store$index$label == label
+    ]
+    if (!length(tree)) {
+      stop(
+        "CAS archive has no directory ",
+        label,
+        " at ",
+        version,
+        ".",
+        call. = FALSE
+      )
+    }
+    plan$snapshot <- tree[[1L]]
+    plan$cas <- TRUE
+    if (
+      source$inspect == "manifest" &&
+        isTRUE(record$cas) &&
+        identical(record$remote, ref) &&
+        identical(record$snapshot, plan$snapshot) &&
+        identical(local, base) &&
+        dir.exists(path) &&
+        all(unlist(record$directories) %in% .cas_read_dirs(path))
+    ) {
+      plan$files <- base
+      plan$directories <- unlist(record$directories, use.names = FALSE)
+      plan$status <- "current"
+      return(plan)
+    }
     download()
-    # All installation backends have verified the staged bytes against this list.
-    remote <- snapshot[["files"]]
+    plan$directories <- .cas_read_dirs(staging)
+    plan$make_dirs <- if (!dir.exists(path)) {
+      c(".", plan$directories)
+    } else {
+      setdiff(plan$directories, .cas_read_dirs(path))
+    }
+    if (startsWith(source$strategy, "sync-")) {
+      plan$prune_dirs <- intersect(
+        setdiff(unlist(record$directories), plan$directories),
+        .cas_read_dirs(path)
+      )
+    }
   }
+  snapshot <- .restore_build_snapshot(store$store, store$csv, label, version)
+  if (!isTRUE(plan$cas)) {
+    plan$snapshot <- snapshot$id
+  }
+  # Ordinary file inspection verifies the archive even for an empty label.
+  if (source$inspect != "manifest") {
+    download()
+  }
+  remote <- snapshot$files
   remote <- remote[setdiff(names(remote), .source_managed_files(label))]
   plan[["files"]] <- remote
   if (
     source[["cue"]] == "if-change" &&
       source[["inspect"]] != "none" &&
+      !length(plan$make_dirs) &&
+      !length(plan$prune_dirs) &&
       identical(local, remote)
   ) {
     plan[["status"]] <- "current"
@@ -716,9 +759,26 @@ projr_source <- function(
       plan[["kept"]] <- edited
     }
   }
+  if (length(plan$make_dirs)) {
+    # download-missing and local conflict resolution retain blocking local files.
+    retained <- setdiff(names(local), delete)
+    plan$make_dirs <- Filter(
+      function(dir) {
+        !any(
+          dir == retained | startsWith(dir, paste0(retained, "/"))
+        )
+      },
+      plan$make_dirs
+    )
+  }
   plan[["write"]] <- write
   plan[["delete"]] <- delete
-  plan[["status"]] <- if (length(write) || length(delete)) {
+  plan[["status"]] <- if (
+    length(write) ||
+      length(delete) ||
+      length(plan$make_dirs) ||
+      length(plan$prune_dirs)
+  ) {
     "update"
   } else {
     "current"
@@ -822,7 +882,12 @@ projr_source <- function(
       next
     }
     path <- plan[["path"]]
-    if (length(plan[["write"]]) || length(plan[["delete"]])) {
+    if (
+      length(plan[["write"]]) ||
+        length(plan[["delete"]]) ||
+        length(plan$make_dirs) ||
+        length(plan$prune_dirs)
+    ) {
       backup <- .source_stage_dir(path)
       backups <- c(backups, backup)
       for (file in plan[["delete"]]) {
@@ -843,6 +908,15 @@ projr_source <- function(
           save_path(file.path(path, dir), backup)
           dir <- dirname(dir)
         }
+      }
+      for (dir in rev(plan$prune_dirs)) {
+        target <- file.path(path, dir)
+        if (dir.exists(target) && !length(fs::dir_ls(target, all = TRUE))) {
+          save_path(target, backup)
+        }
+      }
+      for (dir in plan$make_dirs) {
+        make_dir(if (dir == ".") path else file.path(path, dir))
       }
       for (file in plan[["write"]]) {
         target <- file.path(path, file)
@@ -943,7 +1017,12 @@ projr_source <- function(
       fetched = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
       kept = plan[["kept"]],
       files = as.list(plan[["files"]])
-    ),
+    ) |>
+      c(
+        if (isTRUE(plan$cas)) {
+          list(cas = TRUE, directories = as.list(plan$directories))
+        }
+      ),
     path,
     auto_unbox = TRUE,
     pretty = TRUE,

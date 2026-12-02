@@ -32,7 +32,7 @@ If a relative path is given, then it is taken as
 relative to the project home directory.
 Must be supplied.}
 
-\item{structure}{"latest" or "archive".
+\item{structure}{"archive" (default), "latest", or "cas" for a content-addressed tree archive.
 Structure of the remote.
 If "latest", then \code{path} simply contains
 the latest versions of the contents.
