@@ -98,7 +98,8 @@ projr_yml_remote_add_hf(
 
 - structure:
 
-  "archive" or "latest". Default (NULL) is "archive".
+  "archive" (default), "latest", or "cas" for a content-addressed tree
+  archive.
 
 - path_append_label:
 

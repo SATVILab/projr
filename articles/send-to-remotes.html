@@ -548,10 +548,69 @@ Unchanged files can be retrieved from a matching earlier upload.</td>
 <td align="left"><code>"latest"</code></td>
 <td align="left">Overwrites the same location each build</td>
 </tr>
+<tr class="odd">
+<td align="left"><code>"cas"</code></td>
+<td align="left">Keeps an immutable file once per content hash and
+stores a separate reference for each build.</td>
+</tr>
 </tbody>
 </table>
-<p>Use <code>"archive"</code> for reproducibility; <code>"latest"</code>
-for always-current snapshots.</p>
+</div>
+<div class="section level3">
+<h3 id="content-addressed-archives">Content-addressed archives<a class="anchor" aria-label="anchor" href="#content-addressed-archives"></a>
+</h3>
+<p>Choose <code>structure: cas</code> when versions share large files
+and you need exact historical restores. Each file has a BLAKE3 identity.
+A directory tree records filenames, child trees and empty directories.
+Each completed snapshot associates a version and its selected labels
+with their trees. Two builds can share the same tree while keeping
+separate references. Editing one file adds its new bytes and the trees
+on its path. Earlier versions remain available.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hf</span><span class="kw">:</span></span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="at">    </span><span class="fu">surveys</span><span class="kw">:</span></span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> my-team/surveys</span></span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span></span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> cas</span></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="at">      </span><span class="fu">manifest-style</span><span class="kw">:</span><span class="at"> tree</span></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a><span class="at">    </span><span class="fu">surveys</span><span class="kw">:</span></span>
+<span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_get.html">projr_get</a></span><span class="op">(</span><span class="st">"hf"</span>, remote <span class="op">=</span> <span class="st">"surveys"</span>, label <span class="op">=</span> <span class="st">"raw-data"</span>,</span>
+<span>          version <span class="op">=</span> <span class="st">"1.2.0"</span>, out <span class="op">=</span> <span class="st">"recovered"</span><span class="op">)</span></span></code></pre></div>
+<p>Use the same settings under <code>remotes.local</code> with a
+<code>path</code>, or under <code>remotes.s3</code> with a
+<code>bucket</code> and optional <code>prefix</code>. Give the store its
+own path, prefix or release. Projr verifies the file contents before
+installing a restore. A missing or corrupt object stops installation. A
+published snapshot covers the complete selected directories, including
+empty directories. Version-based reads select completed builds. After an
+interrupted publication, an exact snapshot ID can still retrieve a fully
+verified tree for recovery. Use the default sending options or
+<code>sync-purge</code>. Symlinks, special files and names that collide
+on another supported platform cause publication to stop.</p>
+<p>With the default <code>manifest: remote</code>, the store holds file
+objects, tree metadata and snapshot records. A local archive can use
+<code>manifest: project</code> to keep full tree metadata in the
+checkout or <code>manifest: both</code> for an additional copy. Preserve
+the checkout when it holds the only metadata copy. Local CAS stores and
+checkout references require a filesystem that supports hard links so
+concurrent writers can install a complete object without overwriting
+another writer’s file. Projr also saves a small reference under
+<code>.projr/remotes/</code>. In local and object-store CAS archives,
+projr’s publication histories and changelog live under
+<code>.projr/publication/</code>.</p>
+<p>Local tree stores use projcli’s tree-v1 format. On Hugging Face and
+S3, the same objects are separate repository files or bucket keys.
+Hugging Face readers pin one commit, and the closing publication commit
+makes the new snapshot visible. On GitHub Releases, the shared projcli
+format uses a complete, immutable store ZIP per publication and a
+trusted locator in the checkout. GitHub CAS consequently transfers the
+whole ZIP; choose Hugging Face or S3 when transferring only changed
+objects matters. Changes to the GitHub CAS archive require the optional
+<code>zip</code> package (3.0.0 or later), as do reads.</p>
 </div>
 <div class="section level3">
 <h3 id="send_cue">send_cue<a class="anchor" aria-label="anchor" href="#send_cue"></a>
@@ -662,7 +721,7 @@ it has stopped before removing its lock asset.</p>
 <div class="section level3">
 <h3 id="comprehensive-github-setup">Comprehensive GitHub setup<a class="anchor" aria-label="anchor" href="#comprehensive-github-setup"></a>
 </h3>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data: reuse the earlier upload on the same release when unchanged</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data"</span>,</span>
@@ -696,7 +755,7 @@ it has stopped before removing its lock asset.</p>
 <div class="section level3">
 <h3 id="local-archive-setup">Local archive setup<a class="anchor" aria-label="anchor" href="#local-archive-setup"></a>
 </h3>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data to local archive</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add.html">projr_yml_dest_add_local</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data-archive"</span>,</span>
@@ -724,7 +783,7 @@ it has stopped before removing its lock asset.</p>
 </h3>
 <p>projr uploads to every archive selected under <code>build.dest</code>
 during each production build.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># GitHub for public sharing</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>
@@ -755,7 +814,7 @@ during each production build.</p>
 <p>Production builds publish to the archives selected under
 <code>build.dest</code> and to any one-off archive requested in the
 call.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># does NOT upload to remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.1.1)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_minor</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.2.0)</span></span>
@@ -779,7 +838,7 @@ and which commit and branch produced it. See
 stops before rendering if two remotes would publish the same directory
 to the same release or path.</p>
 <p>Check and validate your configuration:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_get.html">projr_yml_get</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>If a destination has no new files, check its configured labels and
@@ -814,7 +873,7 @@ uploads).</li>
 <div class="section level2">
 <h2 id="quick-reference">Quick Reference<a class="anchor" aria-label="anchor" href="#quick-reference"></a>
 </h2>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Minimal GitHub remote</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>

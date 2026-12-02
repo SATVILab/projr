@@ -16,7 +16,8 @@ and supports GitHub Enterprise via `api_url`.
   api_url = NULL,
   token = NULL,
   overwrite = TRUE,
-  asset = NULL
+  asset = NULL,
+  ...
 )
 ```
 
@@ -54,7 +55,13 @@ and supports GitHub Enterprise via `api_url`.
 
 - asset:
 
-  Optional asset metadata from an existing release listing.
+  An already captured release asset, if available.
+
+- ...:
+
+  Optional transfer arguments for
+  [`.gh_request()`](https://satvilab.github.io/projr/reference/dot-gh_request.md),
+  such as `max_bytes`.
 
 ## Value
 

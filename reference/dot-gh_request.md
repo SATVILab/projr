@@ -13,7 +13,8 @@ asset storage) after a redirect.
   headers = character(),
   body_json = NULL,
   body_file = NULL,
-  dest_file = NULL
+  dest_file = NULL,
+  max_bytes = NULL
 )
 ```
 
@@ -44,6 +45,10 @@ asset storage) after a redirect.
 
   Character string or `NULL`. Write the response body to this file
   instead of keeping it in memory.
+
+- max_bytes:
+
+  Optional upper bound on bytes written to `dest_file`.
 
 ## Value
 

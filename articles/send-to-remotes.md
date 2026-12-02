@@ -430,9 +430,69 @@ How versions are organized on the remote.
 |:---|:---|
 | `"archive"` (default) | Keeps uploaded files under their build version. Unchanged files can be retrieved from a matching earlier upload. |
 | `"latest"` | Overwrites the same location each build |
+| `"cas"` | Keeps an immutable file once per content hash and stores a separate reference for each build. |
 
-Use `"archive"` for reproducibility; `"latest"` for always-current
-snapshots.
+### Content-addressed archives
+
+Choose `structure: cas` when versions share large files and you need
+exact historical restores. Each file has a BLAKE3 identity. A directory
+tree records filenames, child trees and empty directories. Each
+completed snapshot associates a version and its selected labels with
+their trees. Two builds can share the same tree while keeping separate
+references. Editing one file adds its new bytes and the trees on its
+path. Earlier versions remain available.
+
+``` yaml
+remotes:
+  hf:
+    surveys:
+      repo: my-team/surveys
+      prefix: study
+      structure: cas
+      manifest-style: tree
+build:
+  dest:
+    surveys:
+      content: [raw-data, output]
+```
+
+``` r
+
+projr_get("hf", remote = "surveys", label = "raw-data",
+          version = "1.2.0", out = "recovered")
+```
+
+Use the same settings under `remotes.local` with a `path`, or under
+`remotes.s3` with a `bucket` and optional `prefix`. Give the store its
+own path, prefix or release. Projr verifies the file contents before
+installing a restore. A missing or corrupt object stops installation. A
+published snapshot covers the complete selected directories, including
+empty directories. Version-based reads select completed builds. After an
+interrupted publication, an exact snapshot ID can still retrieve a fully
+verified tree for recovery. Use the default sending options or
+`sync-purge`. Symlinks, special files and names that collide on another
+supported platform cause publication to stop.
+
+With the default `manifest: remote`, the store holds file objects, tree
+metadata and snapshot records. A local archive can use
+`manifest: project` to keep full tree metadata in the checkout or
+`manifest: both` for an additional copy. Preserve the checkout when it
+holds the only metadata copy. Local CAS stores and checkout references
+require a filesystem that supports hard links so concurrent writers can
+install a complete object without overwriting another writer’s file.
+Projr also saves a small reference under `.projr/remotes/`. In local and
+object-store CAS archives, projr’s publication histories and changelog
+live under `.projr/publication/`.
+
+Local tree stores use projcli’s tree-v1 format. On Hugging Face and S3,
+the same objects are separate repository files or bucket keys. Hugging
+Face readers pin one commit, and the closing publication commit makes
+the new snapshot visible. On GitHub Releases, the shared projcli format
+uses a complete, immutable store ZIP per publication and a trusted
+locator in the checkout. GitHub CAS consequently transfers the whole
+ZIP; choose Hugging Face or S3 when transferring only changed objects
+matters. Changes to the GitHub CAS archive require the optional `zip`
+package (3.0.0 or later), as do reads.
 
 ### send_cue
 

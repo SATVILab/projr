@@ -62,7 +62,8 @@ GitHub Enterprise via <code>api_url</code>.</p>
 <span>  api_url <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  token <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  asset <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  asset <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -101,7 +102,11 @@ Created if it does not exist.</p></dd>
 
 
 <dt id="arg-asset">asset<a class="anchor" aria-label="anchor" href="#arg-asset"></a></dt>
-<dd><p>Optional asset metadata from an existing release listing.</p></dd>
+<dd><p>An already captured release asset, if available.</p></dd>
+
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Optional transfer arguments for <code><a href="dot-gh_request.html">.gh_request()</a></code>, such as <code>max_bytes</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -96,8 +96,8 @@ in the R session's temporary directory. Supply a path to keep the results.</p></
 
 
 <dt id="arg-destination">destination<a class="anchor" aria-label="anchor" href="#arg-destination"></a></dt>
-<dd><p>GitHub archive title or release tag for recovering missing
-snapshots and inputs. Defaults to <code>"archive"</code>.</p></dd>
+<dd><p>Registered archive name or GitHub release tag for recovering
+missing snapshots and inputs. Defaults to <code>"archive"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -106,8 +106,8 @@ snapshots and inputs. Defaults to <code>"archive"</code>.</p></dd>
 frame with one row per output or documentation directory and counts of
 identical, changed, missing and extra files, and a <code>files</code> data frame
 with each label, relative path and status. The result also identifies the
-checkout path, version, code commit, build record commit and dependency
-method. <code>dependencies$packages</code> lists package names and versions and
+checkout path, version, code commit, build record commit, archive metadata
+commit and dependency method. <code>dependencies$packages</code> lists package names and versions and
 <code>dependencies$pinned</code> indicates whether the run used a lockfile.
 A missing baseline cannot produce an exact match.</p>
     </div>

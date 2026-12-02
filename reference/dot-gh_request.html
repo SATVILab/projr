@@ -60,7 +60,8 @@ storage) after a redirect.</p>
 <span>  headers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  body_json <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  body_file <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  dest_file <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  dest_file <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  max_bytes <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -93,6 +94,10 @@ disk as the raw request body.</p></dd>
 <dt id="arg-dest-file">dest_file<a class="anchor" aria-label="anchor" href="#arg-dest-file"></a></dt>
 <dd><p>Character string or <code>NULL</code>. Write the response body to
 this file instead of keeping it in memory.</p></dd>
+
+
+<dt id="arg-max-bytes">max_bytes<a class="anchor" aria-label="anchor" href="#arg-max-bytes"></a></dt>
+<dd><p>Optional upper bound on bytes written to <code>dest_file</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

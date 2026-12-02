@@ -48,8 +48,8 @@ projr_reproduce(
 
 - destination:
 
-  GitHub archive title or release tag for recovering missing snapshots
-  and inputs. Defaults to `"archive"`.
+  Registered archive name or GitHub release tag for recovering missing
+  snapshots and inputs. Defaults to `"archive"`.
 
 ## Value
 
@@ -57,10 +57,11 @@ A list with `exact` for the whole comparison, a `directories` data frame
 with one row per output or documentation directory and counts of
 identical, changed, missing and extra files, and a `files` data frame
 with each label, relative path and status. The result also identifies
-the checkout path, version, code commit, build record commit and
-dependency method. `dependencies$packages` lists package names and
-versions and `dependencies$pinned` indicates whether the run used a
-lockfile. A missing baseline cannot produce an exact match.
+the checkout path, version, code commit, build record commit, archive
+metadata commit and dependency method. `dependencies$packages` lists
+package names and versions and `dependencies$pinned` indicates whether
+the run used a lockfile. A missing baseline cannot produce an exact
+match.
 
 ## Details
 

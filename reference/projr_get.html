@@ -62,7 +62,8 @@ before installing any of the selected directories.</p>
 <span>  label <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  version <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  out <span class="op">=</span> <span class="st">"."</span>,</span>
-<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  snapshot <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">projr_get_github</span><span class="op">(</span></span>
@@ -72,7 +73,8 @@ before installing any of the selected directories.</p>
 <span>  label <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  version <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  out <span class="op">=</span> <span class="st">"."</span>,</span>
-<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  snapshot <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -84,7 +86,7 @@ before installing any of the selected directories.</p>
 <dd><p>A source type, <code>"local"</code>, <code>"github"</code>, <code>"s3"</code> or <code>"hf"</code>. For
 <code>"s3"</code> and <code>"hf"</code>, pass <code>remote</code> (a title under <code>remotes.s3</code> or
 <code>remotes.hf</code> in the current project) and optionally <code>label</code>, <code>version</code>,
-<code>out</code> and <code>overwrite</code>.</p></dd>
+<code>snapshot</code>, <code>out</code> and <code>overwrite</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -93,7 +95,7 @@ an S3 or Hugging Face remote as described for <code>type</code>.</p></dd>
 
 
 <dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Path to the local analysis that produced the files.</p></dd>
+<dd><p>Path to the producing analysis or a local tree-v1 CAS store.</p></dd>
 
 
 <dt id="arg-remote">remote<a class="anchor" aria-label="anchor" href="#arg-remote"></a></dt>
@@ -120,6 +122,12 @@ to the producer's completed build or the release's recorded project version.</p>
 output directories. Matching files can be reused with either setting.</p></dd>
 
 
+<dt id="arg-snapshot">snapshot<a class="anchor" aria-label="anchor" href="#arg-snapshot"></a></dt>
+<dd><p>Optional 64-character, lowercase BLAKE3 identifier of an
+exact tree-v1 CAS snapshot. It selects one immutable reference even when
+multiple references share a version. If supplied, <code>version</code> must match.</p></dd>
+
+
 <dt id="arg-repo">repo<a class="anchor" aria-label="anchor" href="#arg-repo"></a></dt>
 <dd><p>A producing GitHub project in <code>owner/repo</code> or
 <code>owner/repo@branch</code> form. Without a branch, use its default branch.</p></dd>
@@ -127,7 +135,8 @@ output directories. Matching files can be reused with either setting.</p></dd>
 
 <dt id="arg-tag">tag<a class="anchor" aria-label="anchor" href="#arg-tag"></a></dt>
 <dd><p>Concrete GitHub release tag. With a direct repository, a tag
-identifies the release without looking up the producer's configuration.</p></dd>
+identifies an ordinary release directly. For a CAS release, omit <code>tag</code>
+or supply it alongside <code>snapshot</code> to use the producer's tracked locator.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -149,6 +158,8 @@ To query build history in a checkout, use <code><a href="projr_manifest_query.ht
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="fu">projr_get_local</span><span class="op">(</span>path <span class="op">=</span> <span class="st">"../analysis"</span>, label <span class="op">=</span> <span class="st">"output"</span>, out <span class="op">=</span> <span class="st">"downloads"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># An exact snapshot from a local tree-v1 store</span></span></span>
+<span class="r-in"><span><span class="fu">projr_get_local</span><span class="op">(</span>path <span class="op">=</span> <span class="st">"../cas-store"</span>, snapshot <span class="op">=</span> <span class="va">snapshot_id</span>, out <span class="op">=</span> <span class="st">"downloads"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">projr_get_github</span><span class="op">(</span>repo <span class="op">=</span> <span class="st">"owner/analysis@main"</span>, label <span class="op">=</span> <span class="st">"raw-data"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">projr_get</span><span class="op">(</span><span class="st">"github"</span>, remote <span class="op">=</span> <span class="st">"reports"</span>, version <span class="op">=</span> <span class="st">"1.2.0"</span>, out <span class="op">=</span> <span class="st">"downloads"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>

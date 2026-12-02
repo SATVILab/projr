@@ -438,6 +438,18 @@ older root `BUILDLOG.md`. Ordinary reads must work without moving files.
   `out/<label>/`. Require `overwrite = TRUE` to replace conflicting
   contents. Return the absolute output paths named by label.
 
+### Content-addressed archives
+
+`structure: cas` uses projcli tree-v1 metadata and BLAKE3. Store file
+objects, directory trees and completed snapshot references separately.
+Preserve recorded empty directories and verify restored bytes before
+making them visible. Local stores default to remote metadata and support
+project or both placement. S3 and Hugging Face store individual objects.
+GitHub stores immutable full-store ZIPs and verifies them against
+checkout locators. Keep projr accounting under `.projr/publication/` on
+hierarchical CAS remotes so projcli can export the store. Keep the
+default ordinary archive layout and its existing histories readable.
+
 ### Reproducing a completed build
 
 - [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)

@@ -15,7 +15,8 @@ projr_get_local(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 )
 
 projr_get_github(
@@ -25,7 +26,8 @@ projr_get_github(
   label = NULL,
   version = NULL,
   out = ".",
-  overwrite = FALSE
+  overwrite = FALSE,
+  snapshot = NULL
 )
 ```
 
@@ -35,8 +37,8 @@ projr_get_github(
 
   A source type, `"local"`, `"github"`, `"s3"` or `"hf"`. For `"s3"` and
   `"hf"`, pass `remote` (a title under `remotes.s3` or `remotes.hf` in
-  the current project) and optionally `label`, `version`, `out` and
-  `overwrite`.
+  the current project) and optionally `label`, `version`, `snapshot`,
+  `out` and `overwrite`.
 
 - ...:
 
@@ -45,7 +47,7 @@ projr_get_github(
 
 - path:
 
-  Path to the local analysis that produced the files.
+  Path to the producing analysis or a local tree-v1 CAS store.
 
 - remote:
 
@@ -71,6 +73,12 @@ projr_get_github(
   Allow replacement of changed or extra files in the selected output
   directories. Matching files can be reused with either setting.
 
+- snapshot:
+
+  Optional 64-character, lowercase BLAKE3 identifier of an exact tree-v1
+  CAS snapshot. It selects one immutable reference even when multiple
+  references share a version. If supplied, `version` must match.
+
 - repo:
 
   A producing GitHub project in `owner/repo` or `owner/repo@branch`
@@ -79,8 +87,9 @@ projr_get_github(
 - tag:
 
   Concrete GitHub release tag. With a direct repository, a tag
-  identifies the release without looking up the producer's
-  configuration.
+  identifies an ordinary release directly. For a CAS release, omit `tag`
+  or supply it alongside `snapshot` to use the producer's tracked
+  locator.
 
 ## Value
 
@@ -103,6 +112,8 @@ or
 ``` r
 if (FALSE) { # \dontrun{
 projr_get_local(path = "../analysis", label = "output", out = "downloads")
+# An exact snapshot from a local tree-v1 store
+projr_get_local(path = "../cas-store", snapshot = snapshot_id, out = "downloads")
 projr_get_github(repo = "owner/analysis@main", label = "raw-data")
 projr_get("github", remote = "reports", version = "1.2.0", out = "downloads")
 } # }

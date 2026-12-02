@@ -42,10 +42,11 @@ projr_yml_dest_add_local(
 
 - structure:
 
-  "latest" or "archive". Structure of the remote. If "latest", then
-  `path` simply contains the latest versions of the contents. If
-  "archive", then `path` will contain a directory for each version. If
-  not supplied, will be `archive`.
+  "archive" (default), "latest", or "cas" for a content-addressed tree
+  archive. Structure of the remote. If "latest", then `path` simply
+  contains the latest versions of the contents. If "archive", then
+  `path` will contain a directory for each version. If not supplied,
+  will be `archive`.
 
 - overwrite:
 

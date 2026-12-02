@@ -786,9 +786,20 @@ repository where the analysis is built.</td>
 <td><code>structure</code></td>
 <td>
 <code>archive</code> (default) stores versioned payloads.
-<code>latest</code> keeps the current payload for each label.</td>
+<code>latest</code> keeps the current payload for each label.
+<code>cas</code> stores immutable BLAKE3 objects and a tree snapshot for
+each completed build.</td>
 </tr>
 <tr class="even">
+<td>
+<code>manifest-style</code>, <code>manifest</code> (CAS)</td>
+<td>
+<code>tree</code> selects the projcli tree-v1 format.
+<code>manifest: remote</code> (also <code>auto</code>, the default)
+keeps full recovery metadata with the objects. A local CAS also accepts
+<code>project</code> and <code>both</code>.</td>
+</tr>
+<tr class="odd">
 <td><code>content</code></td>
 <td>Labels the remote already holds. Does not select the remote for
 sending, but supplies what is sent when <code>build.dest</code> lists
@@ -796,26 +807,26 @@ the remote without <code>content</code>. <code><a href="../reference/projr_sourc
 <code><a href="../reference/projr_restore.html">projr_restore()</a></code> use it to choose a remote without checking
 it. <code>[]</code> means the remote holds nothing.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>path-append-label</code></td>
 <td>Defaults to true. On a local destination, false lays out artifacts
 without the label subdirectory. A dedicated path per label avoids
 overlapping payloads.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>tag</code></td>
 <td>GitHub release name, used for both the Git tag and the displayed
 release title. Defaults to the registered name. A literal
 <code>archive</code> shares one release across versions.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>branch</code></td>
 <td>Optional GitHub target branch for a new tag. The branch must exist
 in the destination repository. <code>@branch</code> selects the
 checkout’s named branch. Reusing a release preserves its tag
 target.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>token</code></td>
 <td>For <code>remotes.github</code>: optional name of the token this
 remote uses, never the token itself. projr uses
@@ -823,19 +834,19 @@ remote uses, never the token itself. projr uses
 for <code>https://&lt;name&gt;@github.com</code>, else the usual GitHub
 token. <code><a href="../reference/projr_init.html">projr_init_github()</a></code> stores missing tokens.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>send.cue</code></td>
 <td>
 <code>if-change</code> (default) or <code>always</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>send.inspect</code></td>
 <td>
 <code>manifest</code> (default) compares recorded hashes,
 <code>file</code> inspects the files themselves, and <code>none</code>
 treats the destination as empty for comparison.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>send.strategy</code></td>
 <td>
 <code>sync-diff</code> sends changes and removes obsolete files.
@@ -845,7 +856,7 @@ treats the destination as empty for comparison.</td>
 <code>sync-diff</code>, or <code>upload-all</code> with
 <code>inspect: none</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>bucket</code>, <code>prefix</code>, <code>endpoint</code>,
 <code>region</code>, <code>aws-profile</code>,
@@ -856,7 +867,7 @@ Hugging Face Storage Buckets): the bucket (required), key prefix,
 service URL, region, AWS credentials profile and path-style addressing.
 See <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>repo</code>, <code>repo-type</code>, <code>revision</code>,
 <code>prefix</code>, <code>token</code>

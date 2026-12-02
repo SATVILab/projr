@@ -37,7 +37,8 @@ projr_yml_dest_add_github(
 
 - structure:
 
-  "latest" or "archive". Structure of the remote. Default is NULL.
+  "archive" (default), "latest", or "cas" for a content-addressed tree
+  archive. Structure of the remote. Default is NULL.
 
 - overwrite:
 
