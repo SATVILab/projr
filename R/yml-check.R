@@ -388,7 +388,12 @@ projr_yml_check <- function(profile = NULL) {
     .yml_build_legacy_stop(yml[["build"]])
   }
   registry <- yml[["remotes"]]
-  .yml_check_remote_mapping(registry, "remotes", .opt_remote_get_type())
+  .yml_check_remote_mapping(
+    registry,
+    "remotes",
+    c(.opt_remote_get_type(), "project")
+  )
+  .yml_check_remote_project(registry[["project"]])
   for (type in .opt_remote_get_type()) {
     definitions <- registry[[type]]
     selectors <- yml[["build"]][[type]]
@@ -507,7 +512,7 @@ projr_yml_check <- function(profile = NULL) {
       .yml_check_remote_mapping(
         settings[["get"]],
         paste0(key, ".get"),
-        names(.opt_remote_fetch_get())
+        c("content", names(.opt_remote_fetch_get()))
       )
       .yml_check_remote_fetch(settings[["get"]], paste0(key, ".get"))
       .yml_build_check_dest_title(settings, title, type, registered = TRUE)
@@ -561,6 +566,64 @@ projr_yml_check <- function(profile = NULL) {
   }
 }
 
+# remotes.project.<title>: another projr project, read-only.
+.yml_check_remote_project <- function(definitions) {
+  .yml_check_remote_mapping(definitions, "remotes.project")
+  for (title in names(definitions)) {
+    key <- paste0("remotes.project.", title)
+    settings <- definitions[[title]]
+    if (title %in% .opt_remote_reserved_titles()) {
+      stop(
+        key,
+        ": ",
+        title,
+        " is a reserved option name. Rename the remote.",
+        call. = FALSE
+      )
+    }
+    .yml_check_remote_mapping(
+      settings,
+      key,
+      c("path", "repo", "profile", "stage", "get")
+    )
+    if (is.null(settings[["path"]]) == is.null(settings[["repo"]])) {
+      stop(key, " needs exactly one of path and repo.", call. = FALSE)
+    }
+    .assert_string(settings[["path"]], nm = paste0(key, ".path"))
+    .assert_string(settings[["repo"]], nm = paste0(key, ".repo"))
+    if (
+      !is.null(settings[["repo"]]) &&
+        !grepl(
+          "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+(@[^[:space:]]+)?$",
+          settings[["repo"]]
+        )
+    ) {
+      stop(key, ".repo must be owner/repo or owner/repo@branch.", call. = FALSE)
+    }
+    .assert_chr(unlist(settings[["profile"]]), nm = paste0(key, ".profile"))
+    .assert_in_single(
+      settings[["stage"]],
+      c("output", "dev"),
+      nm = paste0(key, ".stage")
+    )
+    # ponytail: GitHub producers are read with the configuration recorded for
+    # the build, so profile is local-only. Read profile files from the repo if
+    # that falls short.
+    if (!is.null(settings[["repo"]]) && !is.null(settings[["profile"]])) {
+      stop(key, ".profile requires path.", call. = FALSE)
+    }
+    if (!is.null(settings[["repo"]]) && identical(settings[["stage"]], "dev")) {
+      stop(key, ": stage dev requires path.", call. = FALSE)
+    }
+    .yml_check_remote_mapping(
+      settings[["get"]],
+      paste0(key, ".get"),
+      c("content", names(.opt_remote_fetch_get()))
+    )
+    .yml_check_remote_fetch(settings[["get"]], paste0(key, ".get"))
+  }
+}
+
 .yml_build_check_source <- function(profile) {
   yml <- .yml_get(profile)
   sources <- .yml_build_source_get(profile)
@@ -569,6 +632,17 @@ projr_yml_check <- function(profile = NULL) {
     remote <- sources[[ref]]
     key <- paste0("build.source.", ref)
     .yml_check_remote_fetch(remote, key)
+    if (
+      identical(.source_project_def(remote)[["stage"]], "dev") &&
+        remote[["version"]] != "latest"
+    ) {
+      stop(
+        key,
+        ": a dev-stage project remote reads the producer's current dev ",
+        "build, so version must be latest.",
+        call. = FALSE
+      )
+    }
     if (length(remote[["content"]])) {
       .assert_in(
         remote[["content"]],

@@ -30,6 +30,7 @@ Use `projr_restore()` inside an existing checkout to restore its recorded inputs
 - A conflict is a local edit since the last fetch. Keep fetch records in the Git-ignored, machine-local `.projr/source/<label>.json`; without one, differing files conflict. A projr-written raw `LICENSE` is not a local change. Production builds record each label's remote, version and snapshot under "Raw-input sources" in `.projr/BUILDLOG.md`.
 - `projr_source()` fetches outside a build (default `cue: if-change`), using `build.source` or the single registered remote publishing each label. Interactive conflicts ask keep/replace/cancel. `version = "current"` delegates to `projr_restore()`. `projr_source()`, `projr_restore()` and `projr_get_*()` share the get backend.
 - `directories.<label>.source` and a remote's `source:` field are errors; use `build.source`.
+- `content` may map our label to the remote's (`{raw-data: output}`). `remotes.project.<title>` (read-only; `path` or `repo`, `profile`, `stage`) reads another projr project: `stage: output` via the producer resolution in `.get_resolve()`, `stage: dev` (local only) by copying `projr_path_get(label)` inside the producer with its profile.
 
 Set the file hashing approach and worker limit under `settings.hashing`. The defaults are `approach: cpp` and `cores: 1`. A positive whole-number core count can parallelize file hashing with either the C++ or historical `legacy` approach. Both preserve file ordering, identical MD5s and per-directory histories. Existing `settings.hash-engine` configurations remain readable.
 

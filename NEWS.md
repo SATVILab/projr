@@ -1,3 +1,14 @@
+# Development version
+
+* A `project` remote reads another projr project's outputs through
+  `build.source`, from a local checkout (`path`) or GitHub (`repo`).
+  `stage: dev` copies a local producer's latest dev build output, so a chain
+  of projects can run without committing. `profile` selects the producer's
+  configuration.
+
+* `content` under `build.source` or `remotes.<type>.<title>.get` can map our
+  label to the remote's, e.g. `{raw-data: output}`.
+
 # projr 0.14.0
 
 * Script selections, including staged pipelines, accept explicit parallel
