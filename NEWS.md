@@ -1,4 +1,4 @@
-# Development version
+# projr 0.13.0
 
 * Named pipelines can declare dependency-aware stages. A report edit can reuse
   a verified model fit. Missing or edited outputs rerun their producer.

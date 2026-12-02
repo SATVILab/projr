@@ -8,7 +8,7 @@
   "codeRepository": "https://github.com/SATVILab/projr",
   "issueTracker": "https://github.com/SATVILab/projr/issues",
   "license": "https://spdx.org/licenses/MIT",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "programmingLanguage": {
     "@type": "ComputerLanguage",
     "name": "R",
@@ -317,6 +317,19 @@
         "url": "https://cran.r-project.org"
       },
       "sameAs": "https://CRAN.R-project.org/package=waldo"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "identifier": "zip",
+      "name": "zip",
+      "version": ">= 3.0.0",
+      "provider": {
+        "@id": "https://cran.r-project.org",
+        "@type": "Organization",
+        "name": "Comprehensive R Archive Network (CRAN)",
+        "url": "https://cran.r-project.org"
+      },
+      "sameAs": "https://CRAN.R-project.org/package=zip"
     }
   ],
   "softwareRequirements": [
@@ -403,6 +416,7 @@
       "@type": "SoftwareApplication",
       "identifier": "digest",
       "name": "digest",
+      "version": ">= 0.6.26",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -506,6 +520,18 @@
         "url": "https://cran.r-project.org"
       },
       "sameAs": "https://CRAN.R-project.org/package=askpass"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "identifier": "stringi",
+      "name": "stringi",
+      "provider": {
+        "@id": "https://cran.r-project.org",
+        "@type": "Organization",
+        "name": "Comprehensive R Archive Network (CRAN)",
+        "url": "https://cran.r-project.org"
+      },
+      "sameAs": "https://CRAN.R-project.org/package=stringi"
     }
   ],
   "citation": [
@@ -524,7 +550,7 @@
       "name": "projr: Facilitate Reproducible and Archived Projects",
       "identifier": "10.5281/zenodo.18402379",
       "url": "https://satvilab.github.io/projr/",
-      "description": "R package version 0.12.0",
+      "description": "R package version 0.13.0",
       "@id": "https://doi.org/10.5281/zenodo.18402379",
       "sameAs": "https://doi.org/10.5281/zenodo.18402379"
     }
