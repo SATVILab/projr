@@ -708,7 +708,10 @@
 
 # Resolve `title` or `<type>:<title>` to a remote declared under `remotes`.
 .yml_remote_ref_resolve <- function(ref, remotes, key) {
-  parts <- regmatches(ref, regexec("^(local|github|s3|hf):(.+)$", ref))[[1L]]
+  parts <- regmatches(
+    ref,
+    regexec("^(local|github|s3|hf|project):(.+)$", ref)
+  )[[1L]]
   if (length(parts)) {
     title <- parts[[3L]]
     types <- parts[[2L]][title %in% names(remotes[[parts[[2L]]]])]
@@ -716,7 +719,7 @@
     title <- ref
     types <- Filter(
       function(type) title %in% names(remotes[[type]]),
-      .opt_remote_get_type()
+      c(.opt_remote_get_type(), "project")
     )
   }
   if (!length(types)) {
@@ -738,6 +741,14 @@
       ". Use ",
       paste0(types, ":", ref, collapse = " or "),
       ".",
+      call. = FALSE
+    )
+  }
+  if (key == "build.dest" && types == "project") {
+    stop(
+      "build.dest names project remote ",
+      ref,
+      ". Project remotes are read-only; select them with build.source.",
       call. = FALSE
     )
   }
@@ -770,27 +781,43 @@
     if (id %in% names(out)) {
       stop("build.source names remote ", id, " more than once.", call. = FALSE)
     }
+    layers <- list(
+      lapply(fetch, `[[`, 1L),
+      yml[["remotes"]][[remote[["type"]]]][[remote[["title"]]]][["get"]] %||%
+        list(),
+      parsed[["global"]],
+      parsed[["remotes"]][[ref]]
+    )
     settings <- Reduce(
       function(x, y) utils::modifyList(x, Filter(Negate(is.null), y)),
-      list(
-        lapply(fetch, `[[`, 1L),
-        yml[["remotes"]][[remote[["type"]]]][[remote[["title"]]]][["get"]] %||%
-          list(),
-        parsed[["global"]],
-        parsed[["remotes"]][[ref]]
-      )
+      layers
     )
+    # A content mapping replaces a lower one whole rather than merging.
+    content <- Reduce(function(x, y) y[["content"]] %||% x, layers, NULL)
+    raw <- labels[.yml_dir_label_class_detect_raw(labels)]
+    from <- .yml_source_content_map(content) %||% stats::setNames(raw, raw)
     out[[id]] <- c(
       remote,
       list(
-        content = unlist(settings[["content"]]) %||%
-          labels[.yml_dir_label_class_detect_raw(labels)],
-        explicit = !is.null(settings[["content"]])
+        content = names(from),
+        from = from,
+        explicit = !is.null(content)
       ),
       settings[names(fetch)]
     )
   }
   out
+}
+
+# `content` lists labels, or maps our label to the remote's (`ours: theirs`).
+# Returns the remote's labels named by ours.
+.yml_source_content_map <- function(content) {
+  content <- unlist(content)
+  if (is.null(content)) {
+    return(NULL)
+  }
+  ours <- names(content) %||% rep("", length(content))
+  stats::setNames(unname(content), ifelse(nzchar(ours), ours, content))
 }
 
 # Archives used to be defined inline under `build.local`/`build.github`.

@@ -203,6 +203,16 @@ projr_get_github <- function(
   reads = new.env(parent = emptyenv()),
   snapshot = NULL
 ) {
+  if (type == "project") {
+    return(.get_resolve_project(
+      remote,
+      label,
+      version,
+      workspace,
+      all_versions,
+      reads
+    ))
+  }
   # Each GitHub remote below sets its own token name; restore it on exit.
   previous_token <- options(projr.github.token_name = NULL)
   on.exit(options(previous_token), add = TRUE)
@@ -607,6 +617,49 @@ projr_get_github <- function(
     label = unique(label),
     version = version,
     producer = producer
+  )
+}
+
+# A project remote reads its producer as projr_get_local(path = ) or
+# projr_get_github(repo = ) would, with its profile(s) active for a local path.
+.get_resolve_project <- function(
+  title,
+  label,
+  version,
+  workspace,
+  all_versions,
+  reads
+) {
+  def <- .yml_get(NULL)[["remotes"]][["project"]][[title]]
+  if (is.null(def)) {
+    stop("Unknown project remote: ", title, call. = FALSE)
+  }
+  if (!is.null(def[["repo"]])) {
+    return(.get_resolve(
+      "github",
+      def[["repo"]],
+      NULL,
+      NULL,
+      label,
+      version,
+      workspace,
+      all_versions = all_versions,
+      reads = reads
+    ))
+  }
+  .project_remote_with(
+    def,
+    .get_resolve(
+      "local",
+      .path_get(),
+      NULL,
+      NULL,
+      label,
+      version,
+      workspace,
+      all_versions = all_versions,
+      reads = reads
+    )
   )
 }
 

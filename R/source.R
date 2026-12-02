@@ -496,6 +496,9 @@ projr_source <- function(
     })
     return(list(plans = stats::setNames(plans, source[["content"]])))
   }
+  if (identical(.source_project_def(source)[["stage"]], "dev")) {
+    return(.source_plan_dev(source, ref, stage, local))
+  }
   requested <- source[["version"]]
   exact <- grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
   fs::dir_create(workspace)
@@ -506,7 +509,7 @@ projr_source <- function(
       NULL,
       source[["title"]],
       NULL,
-      source[["content"]],
+      .source_from(source),
       if (exact) requested,
       workspace,
       all_versions = TRUE,
@@ -522,12 +525,13 @@ projr_source <- function(
   plans <- list()
   conflicts <- character()
   for (label in source[["content"]]) {
-    label_version <- .source_label_version(store, label, version)
+    from <- .source_from(source, label)
+    label_version <- .source_label_version(store, from, version)
     if (is.null(label_version)) {
       message <- paste0(
         ref,
         " has no ",
-        label,
+        from,
         " in build ",
         version,
         "."
@@ -540,7 +544,7 @@ projr_source <- function(
     }
     if (label_version != version) {
       .cli_info(
-        "{ref} last published {label} in {label_version}; using it for build {version}."
+        "{ref} last published {from} in {label_version}; using it for build {version}."
       )
     }
     plan <- .source_plan_label(
@@ -624,8 +628,10 @@ projr_source <- function(
   path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
   record <- .source_record_read(label)
   base <- record[["files"]]
+  from <- .source_from(source, label)
   plan <- list(
     label = label,
+    from = if (from != label) from,
     remote = ref,
     path = path,
     version = version,
@@ -641,29 +647,33 @@ projr_source <- function(
   download <- function() {
     if (is.null(staging)) {
       out <- stage(path)
-      .get_install(
-        resolved$sources,
-        label,
-        version,
-        resolved$producer,
-        out,
-        TRUE,
-        workspace
-      )
-      staging <<- file.path(out, label)
+      if (!is.null(store$dev)) {
+        fs::dir_copy(store$dev, file.path(out, from))
+      } else {
+        .get_install(
+          resolved$sources,
+          from,
+          version,
+          resolved$producer,
+          out,
+          TRUE,
+          workspace
+        )
+      }
+      staging <<- file.path(out, from)
     }
     staging
   }
   if (!is.null(store$cas)) {
     .cas_store_preflight(store$cas, path)
-    id <- .cas_get_reference(store, version, label)
+    id <- .cas_get_reference(store, version, from)
     tree <- store$index$tree[
-      store$index$reference == id & store$index$label == label
+      store$index$reference == id & store$index$label == from
     ]
     if (!length(tree)) {
       stop(
         "CAS archive has no directory ",
-        label,
+        from,
         " at ",
         version,
         ".",
@@ -700,7 +710,11 @@ projr_source <- function(
       )
     }
   }
-  snapshot <- .restore_build_snapshot(store$store, store$csv, label, version)
+  snapshot <- if (!is.null(store$dev)) {
+    .source_dev_snapshot(store$dev)
+  } else {
+    .restore_build_snapshot(store$store, store$csv, from, version)
+  }
   if (!isTRUE(plan$cas)) {
     plan$snapshot <- snapshot$id
   }
@@ -787,6 +801,106 @@ projr_source <- function(
     plan[["staging"]] <- download()
   }
   plan
+}
+
+# The remote's label for each of ours (`content: {ours: theirs}`).
+.source_from <- function(source, labels = source[["content"]]) {
+  from <- unname(source[["from"]][labels])
+  if (is.null(from)) labels else ifelse(is.na(from), labels, from)
+}
+
+.source_project_def <- function(source) {
+  if (identical(source[["type"]], "project")) {
+    .yml_get(NULL)[["remotes"]][["project"]][[source[["title"]]]]
+  }
+}
+
+# Run `code` in a local producer's root with the remote's profile(s) active,
+# and nothing of the consumer's PROJR_PROFILE.
+.project_remote_with <- function(def, code) {
+  root <- fs::path_abs(def[["path"]], start = .path_get())
+  if (!dir.exists(root)) {
+    stop("Producer project not found: ", root, call. = FALSE)
+  }
+  profile <- if (length(def[["profile"]])) {
+    paste(unlist(def[["profile"]]), collapse = ",")
+  } else {
+    NA
+  }
+  previous <- .set_envvar(c(PROJR_PROFILE = profile))
+  on.exit(.set_envvar(previous), add = TRUE)
+  with_dir(root, {
+    if (!identical(fs::path_real(.path_get()), fs::path_real(root))) {
+      stop(root, " is not the root of a projr project.", call. = FALSE)
+    }
+    code
+  })
+}
+
+# stage: dev copies a local producer's latest dev build output. There is no
+# manifest, so the files are hashed as found.
+# ponytail: a failed or running dev build can leave partial files; add a
+# completion marker to dev builds if that bites.
+.source_plan_dev <- function(source, ref, stage, local) {
+  from <- .source_from(source)
+  producer <- .project_remote_with(.source_project_def(source), {
+    list(
+      version = .version_v_add(projr_version_get()),
+      dirs = vapply(
+        from,
+        function(label) {
+          as.character(fs::path_abs(
+            projr_path_get_dir(label, create = FALSE, safe = TRUE)
+          ))
+        },
+        character(1L)
+      )
+    )
+  })
+  plans <- list()
+  conflicts <- character()
+  for (i in seq_along(from)) {
+    label <- source[["content"]][[i]]
+    dir <- producer$dirs[[i]]
+    if (!dir.exists(dir)) {
+      stop(
+        "build.source: ",
+        ref,
+        " has no dev build of ",
+        from[[i]],
+        " (expected ",
+        dir,
+        "). Run projr_build_dev() there first.",
+        call. = FALSE
+      )
+    }
+    plan <- .source_plan_label(
+      source,
+      ref,
+      label,
+      producer$version,
+      list(dev = dir),
+      NULL,
+      NULL,
+      local[[label]],
+      stage
+    )
+    conflicts <- c(conflicts, plan[["conflict"]])
+    plans[[label]] <- plan
+  }
+  list(plans = plans, conflicts = conflicts)
+}
+
+# The file list and snapshot ID a manifest would record for `path`.
+.source_dev_snapshot <- function(path) {
+  files <- .restore_build_hashes(path)
+  canonical <- tempfile()
+  on.exit(unlink(canonical))
+  .manifest_store_write_files(
+    data.frame(fn = names(files), hash = unname(files)),
+    canonical
+  )
+  list(files = files, id = digest::digest(file = canonical, algo = "sha256"))
 }
 
 # A raw directory or a directory inside it may be a separate filesystem.
@@ -1011,6 +1125,7 @@ projr_source <- function(
   jsonlite::write_json(
     list(
       label = plan[["label"]],
+      from = plan[["from"]],
       remote = plan[["remote"]],
       version = plan[["version"]],
       snapshot = plan[["snapshot"]],
@@ -1040,10 +1155,14 @@ projr_source <- function(
     return(character())
   }
   entries <- lapply(records, function(record) {
-    list(
-      remote = record[["remote"]],
-      version = record[["version"]],
-      snapshot = record[["snapshot"]]
+    Filter(
+      Negate(is.null),
+      list(
+        remote = record[["remote"]],
+        from = record[["from"]],
+        version = record[["version"]],
+        snapshot = record[["snapshot"]]
+      )
     )
   })
   names(entries) <- vapply(records, `[[`, character(1L), "label")
