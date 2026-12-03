@@ -82,6 +82,9 @@
 }
 
 .auth_get_github_pat_find_gitcreds <- function(api_url = NULL, name = NULL) {
+  if (!is.null(name) && !.auth_token_name_valid(name)) {
+    stop("Invalid token name: ", name, call. = FALSE)
+  }
   host <- .auth_github_host(api_url)
   # A named token is the credential stored for that user name on the host,
   # https://<name>@github.com. Skip gitcreds' per-host cache, which does not
@@ -249,4 +252,9 @@ projr_instr_auth_github <- function() {
     paste(.auth_get_github_pat_instr(), collapse = ""),
     call. = FALSE
   )
+}
+
+# Token names select environment variables and stored credentials.
+.auth_token_name_valid <- function(name) {
+  grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", name)
 }

@@ -404,7 +404,11 @@
   txt_vec_frontmatter <- txt_vec[
     seq(ind_vec_frontmatter[1] + 1, ind_vec_frontmatter[2] - 1)
   ]
-  yaml::yaml.load(paste(txt_vec_frontmatter, collapse = "\n")) %||% list()
+  yaml::yaml.load(
+    paste(txt_vec_frontmatter, collapse = "\n"),
+    eval.expr = FALSE
+  ) %||%
+    list()
 }
 
 .build_copy_docs_paths <- function(path, output_run, target = basename(path)) {

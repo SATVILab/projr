@@ -680,7 +680,7 @@ projr_yml_check <- function(profile = NULL) {
         }
       }
       .assert_chr(unlist(settings[["files"]]), nm = paste0(key, ".files"))
-      .assert_string(settings[["token"]], nm = paste0(key, ".token"))
+      .yml_check_remote_token_name(settings[["token"]], key)
     }
     .yml_check_remote_mapping(
       settings[["get"]],
@@ -1096,14 +1096,27 @@ projr_yml_check <- function(profile = NULL) {
 
 # A remote's `token` names a token; the token itself never goes in the
 # configuration.
-.yml_check_remote_token_name <- function(token, key, secret_pattern) {
+.yml_check_remote_token_name <- function(token, key, secret_pattern = NULL) {
   .assert_string(token, nm = paste0(key, ".token"))
-  if (is.character(token) && grepl(secret_pattern, token)) {
+  if (
+    is.character(token) &&
+      !is.null(secret_pattern) &&
+      grepl(secret_pattern, token)
+  ) {
     stop(
       key,
       ".token looks like a token itself. Give the token a name instead ",
       "and store the token under that name (projr_init_hf() or ",
       "projr_init_github()); never put tokens in _projr.yml.",
+      call. = FALSE
+    )
+  }
+  # The name selects an environment variable or a stored credential: keep it
+  # to a plain identifier so it cannot reach another host's credential.
+  if (is.character(token) && !.auth_token_name_valid(token)) {
+    stop(
+      key,
+      ".token must be a plain name: letters, digits, '.', '_' or '-'.",
       call. = FALSE
     )
   }

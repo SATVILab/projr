@@ -50,6 +50,7 @@ test_that("comp entries are validated, normalized and replaced by profiles", {
 test_that("projr_comp_run builds in order and stops at the first failure", {
   skip_if(.is_test_select())
   root <- .test_comp()
+  .build_project_approve(root)
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
     calls <- list()
@@ -83,5 +84,25 @@ test_that("projr_comp_run builds in order and stops at the first failure", {
 
     fs::dir_delete(file.path(root, "B"))
     expect_error(projr_comp_run(), "projr_comp_clone")
+  })
+})
+
+test_that("projr_comp_run needs approval and keeps to the compendium", {
+  skip_if(.is_test_select())
+  root <- .test_comp()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    local_mocked_bindings(
+      .comp_build_project = function(root, build, profile) NULL,
+      .build_is_interactive = function() FALSE
+    )
+    expect_error(projr_comp_run(), "no saved build approval")
+    .build_project_approve(root)
+    expect_no_error(projr_comp_run())
+    writeLines(
+      c("comp:", "  projects:", "    - ../elsewhere"),
+      file.path(root, "_projr.yml")
+    )
+    expect_error(projr_comp_run(), "inside the compendium")
   })
 })

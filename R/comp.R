@@ -80,6 +80,7 @@ projr_comp_run <- function(profile = NULL) {
     function(x) as.character(fs::path_abs(x$project, start = root)),
     character(1L)
   )
+  .comp_check_projects(root, roots)
   missing <- roots[!dir.exists(roots)]
   if (length(missing)) {
     stop(
@@ -126,6 +127,52 @@ projr_comp_run <- function(profile = NULL) {
     .cli_success("Built {entry$project}")
   }
   invisible(unname(roots))
+}
+
+# Each child build authorizes its own project, so the compendium's
+# configuration must not reach projects elsewhere, and the compendium itself
+# needs the same approval as a build there.
+.comp_check_projects <- function(root, roots) {
+  root <- as.character(fs::path_real(root))
+  resolved <- vapply(
+    roots,
+    .path_resolve_links,
+    character(1L),
+    allow_broken = TRUE
+  )
+  outside <- roots[!.path_within(resolved, root)]
+  if (length(outside)) {
+    stop(
+      "comp.projects must be inside the compendium (",
+      root,
+      "): ",
+      paste(outside, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  marker <- .build_project_approval_file(root)
+  if (!is.null(marker) && utils::file_test("-f", marker)) {
+    return(invisible(TRUE))
+  }
+  if (!.build_is_interactive()) {
+    stop(
+      "This compendium has no saved build approval: ",
+      root,
+      ". Run projr_comp_run() interactively once to approve it.",
+      call. = FALSE
+    )
+  }
+  prompt <- paste0(
+    "Allow projr_comp_run() to build these projects?\n",
+    paste(roots, collapse = "\n"),
+    "\nEach build runs the project's scripts and may commit, push and ",
+    "publish as its configuration says."
+  )
+  if (!isTRUE(.path_ask(prompt))) {
+    stop("Compendium build cancelled.", call. = FALSE)
+  }
+  .build_project_approve(root)
+  invisible(TRUE)
 }
 
 # One project's build in a fresh R session in its own directory. Clear the

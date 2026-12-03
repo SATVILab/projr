@@ -28,7 +28,12 @@
   if (!file.exists(path)) {
     stop(paste0("yml_path_from does not exist: ", path))
   }
-  if (inherits(try(yaml::read_yaml(path), silent = TRUE), "try-error")) {
+  if (
+    inherits(
+      try(yaml::read_yaml(path, eval.expr = FALSE), silent = TRUE),
+      "try-error"
+    )
+  ) {
     stop(paste0("yml_path_from is not a valid YAML file: ", path))
   }
   invisible(TRUE)
@@ -48,7 +53,7 @@
     return(invisible(FALSE))
   }
   path_yml <- .yml_get_path("default")
-  yml_projr <- yaml::read_yaml(path_yml)
+  yml_projr <- yaml::read_yaml(path_yml, eval.expr = FALSE)
   if (!"build" %in% names(yml_projr)) {
     return(invisible(FALSE))
   }

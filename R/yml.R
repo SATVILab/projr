@@ -147,7 +147,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   if (!file.exists(path_yml)) {
     return(list())
   }
-  yaml::read_yaml(path_yml)
+  yaml::read_yaml(path_yml, eval.expr = FALSE)
 }
 
 .yml_get_default <- function() {
@@ -249,7 +249,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   if (!file.exists(path_profile)) {
     return(list())
   }
-  yaml::read_yaml(path_profile)
+  yaml::read_yaml(path_profile, eval.expr = FALSE)
 }
 
 .yml_get_profile_list_min_3 <- function(
