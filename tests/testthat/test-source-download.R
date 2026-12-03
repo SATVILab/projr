@@ -131,7 +131,7 @@ test_that("url and zenodo remotes are validated and read-only", {
   usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
     expect_error(
       .yml_build_check_dest(NULL),
-      "exactly one of record and concept"
+      "exactly one of record, concept or draft"
     )
     config <- .yml_get("default")
     config$remotes <- list(url = list(src = list(url = "ftp://x")))
@@ -196,5 +196,101 @@ test_that("restoring a Zenodo-sourced build uses its exact verified record", {
       "recorded version"
     )
     expect_identical(readLines(input), "local change")
+  })
+})
+
+test_that("Zenodo drafts are verified on each fetch and historical restore", {
+  skip_if(.is_test_select())
+  sample <- withr::local_tempfile()
+  writeLines("original", sample)
+  consumer <- .test_download_consumer(list(
+    zenodo = list(
+      src = list(draft = 123, files = list("data.txt"), token = "lab")
+    )
+  ))
+  withr::local_envvar(c(
+    ZENODO_TOKEN_LAB = "test-token",
+    PROJR_ZENODO_API = "https://zenodo.org/api"
+  ))
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    denied <- FALSE
+    checksum <- function() unname(tools::md5sum(sample))
+    pinned <- NULL
+    received <- character()
+    local_mocked_bindings(
+      .zenodo_record_get = function(path, token = NULL) {
+        expect_identical(path, "deposit/depositions/123")
+        expect_identical(token, "test-token")
+        if (denied) {
+          stop("Zenodo returned HTTP 403", call. = FALSE)
+        }
+        list(
+          id = 123,
+          submitted = FALSE,
+          files = list(
+            list(
+              filename = "data.txt",
+              checksum = pinned %||% checksum(),
+              links = list(
+                download = "https://zenodo.org/api/records/123/draft/files/data.txt/content"
+              )
+            ),
+            list(filename = "ignored.csv")
+          )
+        )
+      },
+      .download_file = function(url, dest, token = NULL) {
+        expect_identical(token, "test-token")
+        received <<- c(received, url)
+        file.copy(sample, dest)
+      },
+      .gh_repo_get = function(...) stop("No GitHub archive")
+    )
+    config <- .yml_get("default")
+    config$build$git <- FALSE
+    config$build$scripts <- list()
+    .yml_set(config)
+    projr_build_minor(project = consumer)
+    version <- .buildlog_last_version()
+    input <- file.path("inputs", "data.txt")
+    original <- .source_record_read("raw-data")
+    expect_identical(readLines(input), "original")
+    expect_identical(original$version, "draft:123")
+    expect_match(original$snapshot, "^[0-9a-f]{64}$")
+    expect_identical(
+      received,
+      "https://zenodo.org/api/records/123/draft/files/data.txt/content"
+    )
+
+    denied <- TRUE
+    expect_error(projr_source(), "HTTP 403")
+    expect_identical(readLines(input), "original")
+    denied <- FALSE
+    checksum_before <- checksum()
+    writeLines("replacement", sample)
+    pinned <- paste0("md5:", checksum_before)
+    expect_error(projr_source(), "Checksum mismatch")
+    expect_identical(readLines(input), "original")
+    pinned <- NULL
+
+    projr_build_minor(project = consumer)
+    expect_identical(readLines(input), "replacement")
+    updated <- .source_record_read("raw-data")
+    expect_identical(updated$version, original$version)
+    expect_false(identical(updated$snapshot, original$snapshot))
+    expect_error(
+      projr_restore(version = version, clear = TRUE),
+      "draft:123.*do not match"
+    )
+    expect_identical(readLines(input), "replacement")
+
+    writeLines("local edit", input)
+    writeLines("third version", sample)
+    expect_error(projr_source(conflict = "error"), "local changes")
+    expect_identical(readLines(input), "local edit")
+
+    writeLines("original", sample)
+    expect_true(projr_restore(version = version, clear = TRUE))
+    expect_identical(readLines(input), "original")
   })
 })

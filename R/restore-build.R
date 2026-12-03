@@ -6,7 +6,7 @@
 #' Run it inside the checked-out project. It verifies file paths and MD5s before
 #' installing the inputs. Files already matching the recorded snapshot are kept.
 #' With no explicit destination, it can also retrieve inputs from the exact
-#' Zenodo record logged by the build. The downloaded files must match the
+#' Zenodo record or draft logged by the build. The downloaded files must match the
 #' checkout's manifest.
 #'
 #' @inheritParams projr_content_update
@@ -267,7 +267,7 @@ projr_restore <- function(
       !.is_string(origin$remote) ||
         !startsWith(origin$remote, "zenodo:") ||
         !.is_string(origin$version) ||
-        !grepl("^[0-9]+$", origin$version)
+        !grepl("^(draft:)?[0-9]+$", origin$version)
     ) {
       next
     }
@@ -276,12 +276,22 @@ projr_restore <- function(
     if (is.null(definition)) {
       next
     }
-    definition$record <- origin$version
+    if (startsWith(origin$version, "draft:")) {
+      draft <- sub("^draft:", "", origin$version)
+      if (!identical(as.character(definition$draft), draft)) {
+        next
+      }
+      definition$draft <- draft
+    } else {
+      definition$record <- origin$version
+      definition$draft <- NULL
+    }
     definition$concept <- NULL
     sources[[label]] <- list(
       type = "zenodo",
       label = label,
       definition = definition,
+      version = origin$version,
       store = project$store,
       csv = project$csv
     )

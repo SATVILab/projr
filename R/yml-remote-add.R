@@ -250,6 +250,8 @@ projr_yml_remote_add_hf <- function(
 #' @param extract Extract downloaded archives when TRUE.
 #' @param record Exact Zenodo record number.
 #' @param concept Zenodo concept number, used instead of `record`.
+#' @param draft Unpublished Zenodo deposition ID, used instead of `record` or
+#'   `concept`. Requires a token with access to the draft.
 #' @param files Zenodo file names to download. NULL downloads every file.
 #' @param token Name of the Zenodo token, supplied through `ZENODO_TOKEN_<NAME>`.
 #' @param repo GitHub producer as `owner/repo` or `owner/repo@branch`,
@@ -293,7 +295,8 @@ projr_yml_remote_add_zenodo <- function(
   extract = NULL,
   token = NULL,
   profile = "default",
-  overwrite = FALSE
+  overwrite = FALSE,
+  draft = NULL
 ) {
   .assert_chr(files)
   .yml_register_source(
@@ -302,6 +305,7 @@ projr_yml_remote_add_zenodo <- function(
     list(
       record = record,
       concept = concept,
+      draft = draft,
       files = files,
       extract = extract,
       token = token
