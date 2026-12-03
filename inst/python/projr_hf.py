@@ -1,6 +1,9 @@
 # /// script
 # requires-python = ">=3.9"
-# dependencies = ["huggingface_hub[hf_xet]>=1.0"]
+# dependencies = ["huggingface_hub[hf_xet]>=1.0,<2"]
+#
+# [tool.uv]
+# exclude-newer = "2026-12-01T00:00:00Z"
 # ///
 """Hugging Face Hub transport for projr's `hf` remotes.
 
@@ -178,9 +181,11 @@ def cmd_save(args):
             config.add_section(name)
         config.set(name, "hf_token", token)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
-            config.write(f)
+        # Create the file readable by its owner only, before the token is in it.
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         os.chmod(path, 0o600)
+        with os.fdopen(fd, "w") as f:
+            config.write(f)
     return {"token_name": name}
 
 

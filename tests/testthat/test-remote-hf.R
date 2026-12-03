@@ -76,11 +76,14 @@ test_that("the bundled helper is found and reports a missing package", {
   script <- system.file("python", "projr_hf.py", package = "projr")
   expect_true(nzchar(script))
   expect_identical(
-    readLines(script, n = 4L),
+    readLines(script, n = 7L),
     c(
       "# /// script",
       "# requires-python = \">=3.9\"",
-      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0\"]",
+      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0,<2\"]",
+      "#",
+      "# [tool.uv]",
+      "# exclude-newer = \"2026-12-01T00:00:00Z\"",
       "# ///"
     )
   )
@@ -126,7 +129,8 @@ test_that("the helper runs with a ready Python, else with uv", {
   withr::defer(.hf_state$runner <- NULL)
   runner <- .hf_helper_command()
   expect_identical(runner$command, "/usr/bin/python3")
-  expect_match(runner$args, "projr_hf[.]py$")
+  expect_identical(runner$args[[1]], "-I")
+  expect_match(runner$args[[2]], "projr_hf[.]py$")
 
   # The choice is kept for the session.
   ready <- FALSE
@@ -135,8 +139,36 @@ test_that("the helper runs with a ready Python, else with uv", {
   .hf_state$runner <- NULL
   runner <- .hf_helper_command()
   expect_identical(runner$command, "/cache/uv")
-  expect_identical(runner$args[1:3], c("run", "--quiet", "--script"))
-  expect_match(runner$args[[4]], "projr_hf[.]py$")
+  expect_identical(
+    runner$args[1:4],
+    c("run", "--quiet", "--no-config", "--script")
+  )
+  expect_match(runner$args[[5]], "projr_hf[.]py$")
+})
+
+test_that("the helper gets no credentials for other services", {
+  skip_if(.is_test_select())
+  withr::local_envvar(
+    GITHUB_PAT = "gh",
+    GH_TOKEN = "gh",
+    AWS_SECRET_ACCESS_KEY = "aws",
+    ZENODO_TOKEN_X = "z",
+    OSF_PAT = "osf",
+    HF_TOKEN_X = "hf"
+  )
+  env <- .hf_helper_env()
+  expect_false(any(
+    c(
+      "GITHUB_PAT",
+      "GH_TOKEN",
+      "AWS_SECRET_ACCESS_KEY",
+      "ZENODO_TOKEN_X",
+      "OSF_PAT"
+    ) %in%
+      names(env)
+  ))
+  expect_identical(env[["HF_TOKEN_X"]], "hf")
+  expect_identical(env[["HF_HUB_DISABLE_TELEMETRY"]], "1")
 })
 
 test_that("a token in the configuration is refused", {

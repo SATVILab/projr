@@ -138,7 +138,8 @@
   )
   runner <- NULL
   if (nzchar(python)) {
-    candidate <- list(command = python, args = script)
+    # -I: ignore PYTHON* variables, user site-packages and the working directory.
+    candidate <- list(command = python, args = c("-I", script))
     if (is.null(.hf_runner_problem(candidate))) {
       runner <- candidate
     }
@@ -147,11 +148,27 @@
     uv <- .uv_ensure("use Hugging Face repositories")
     runner <- list(
       command = uv,
-      args = c("run", "--quiet", "--script", script)
+      # --no-config: ignore uv.toml and pyproject.toml settings (for example
+      # another package index) in the working directory and its parents.
+      args = c("run", "--quiet", "--no-config", "--script", script)
     )
   }
   .hf_state$runner <- runner
   runner
+}
+
+# The helper's environment: the session's, without credentials for other
+# services, which the helper (and the packages it loads) never needs.
+.hf_helper_env <- function() {
+  env <- Sys.getenv()
+  other <- "^(GITHUB_PAT|GITHUB_TOKEN|GH_TOKEN|GH_ENTERPRISE_TOKEN|AWS_|ZENODO_|OSF_)"
+  env <- env[!grepl(other, names(env))]
+  c(
+    as.list(env),
+    HF_HUB_DISABLE_PROGRESS_BARS = "1",
+    HF_HUB_DISABLE_TELEMETRY = "1"
+  ) |>
+    unlist()
 }
 
 # Run one helper subcommand with `args` as JSON on stdin; return its parsed
@@ -172,11 +189,8 @@
     c(runner$args, subcommand),
     stdin = input,
     error_on_status = FALSE,
-    env = c(
-      "current",
-      HF_HUB_DISABLE_PROGRESS_BARS = "1",
-      HF_HUB_DISABLE_TELEMETRY = "1"
-    )
+    wd = tempdir(),
+    env = .hf_helper_env()
   )
   out <- tryCatch(
     jsonlite::fromJSON(result$stdout, simplifyVector = FALSE),
