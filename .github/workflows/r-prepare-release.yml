@@ -1,0 +1,86 @@
+name: Prepare release branch
+
+# Pushes release/projr-X.Y.Z with the new DESCRIPTION version. Open the pull
+# request from the link in the run summary; merging it publishes the release.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version component to bump'
+        required: true
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+      version:
+        description: 'Exact version (X.Y.Z); overrides bump when set'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Push release branch
+        shell: bash
+        env:
+          BUMP: ${{ inputs.bump }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          current=$(awk '$1 == "Version:" {print $2; exit}' DESCRIPTION)
+          IFS=. read -r major minor patch _ <<< "$current"
+          if [[ -n "$VERSION" ]]; then
+            new="${VERSION#v}"
+          elif [[ "$BUMP" == major ]]; then
+            new="$((major + 1)).0.0"
+          elif [[ "$BUMP" == minor ]]; then
+            new="$major.$((minor + 1)).0"
+          else
+            new="$major.$minor.$((patch + 1))"
+          fi
+          [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must be X.Y.Z: $new" >&2; exit 1; }
+          newest=$(git tag --list | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
+          if [[ -n "$newest" && "$(printf '%s\n' "$newest" "v$new" | sort -V | tail -1)" != "v$new" || "$newest" == "v$new" ]]; then
+            echo "v$new is not newer than the latest release ($newest)." >&2
+            exit 1
+          fi
+          branch="release/projr-$new"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch $branch already exists." >&2
+            exit 1
+          fi
+
+          git switch -c "$branch"
+          sed -i "s/^Version: .*/Version: $new/" DESCRIPTION
+          # Name the release in NEWS.md, replacing a development heading.
+          if [[ -f NEWS.md ]] && ! head -n 1 NEWS.md | grep -qx "# projr $new"; then
+            if head -n 1 NEWS.md | grep -q '^# projr .*development'; then
+              sed -i "1s/.*/# projr $new/" NEWS.md
+            else
+              sed -i "1i # projr $new\n" NEWS.md
+            fi
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release projr $new"
+          git push origin "$branch"
+
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1&title=Release%20projr%20$new"
+          {
+            echo "### Release branch \`$branch\` pushed ($current → $new)"
+            echo
+            echo "[Open the pull request]($url). Merging it publishes v$new."
+          } >> "$GITHUB_STEP_SUMMARY"
