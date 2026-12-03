@@ -367,6 +367,7 @@ projr_restore <- function(
 }
 
 .restore_build_check_paths <- function(paths) {
+  .path_write_require(paths, "restore files into")
   root <- as.character(fs::path_real(.path_get()))
   paths <- vapply(
     paths,

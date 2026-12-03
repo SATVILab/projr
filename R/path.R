@@ -481,19 +481,15 @@
 }
 
 # Clear a configured output or docs directory before or after a build. A
-# configuration can name any path, so leave directories outside the checkout
-# alone rather than deleting files there.
+# configuration can name any path, so leave unapproved directories outside the
+# checkout alone rather than deleting files there.
 .dir_clear_build <- function(path_dir) {
   if (!dir.exists(path_dir)) {
     return(invisible(FALSE))
   }
-  target <- fs::path_real(path_dir)
-  root <- fs::path_real(.path_get())
-  if (
-    !.path_can_relativise(root, target) || !fs::path_has_parent(target, root)
-  ) {
+  if (!.path_write_allowed(path_dir, "clear")) {
     cli::cli_warn(
-      "Not clearing {.path {path_dir}}: it is outside the project. Clear it yourself if needed."
+      "Not clearing {.path {path_dir}}: it is outside the project and not approved (see {.fn projr_path_allow})."
     )
     return(invisible(FALSE))
   }

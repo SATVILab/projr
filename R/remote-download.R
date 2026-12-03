@@ -88,6 +88,13 @@
           call. = FALSE
         )
       }
+    } else {
+      warning(
+        "Downloaded ",
+        file$url,
+        " without a checksum. Set sha256 on the remote to verify it.",
+        call. = FALSE
+      )
     }
     if (isTRUE(extract) && grepl("[.]zip$", dest, ignore.case = TRUE)) {
       utils::unzip(dest, exdir = dirname(dest))
@@ -98,7 +105,7 @@
 }
 
 .download_file <- function(url, dest, token = NULL) {
-  handle <- curl::new_handle()
+  handle <- .http_handle()
   if (!is.null(token)) {
     curl::handle_setheaders(handle, Authorization = paste("Bearer", token))
   }
@@ -113,7 +120,7 @@
       path
     ),
     handle = curl::handle_setheaders(
-      curl::new_handle(),
+      .http_handle(),
       Accept = "application/json",
       .list = if (!is.null(token)) {
         list(Authorization = paste("Bearer", token))

@@ -423,6 +423,7 @@ projr_source <- function(
     },
     character(1L)
   )
+  .path_write_require(paths, "fetch raw inputs into")
   for (i in seq_along(paths)) {
     for (j in seq_along(paths)[-seq_len(i)]) {
       if (
