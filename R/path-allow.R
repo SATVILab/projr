@@ -81,11 +81,38 @@ projr_path_allow_rm <- function(paths = "*", projects = NULL) {
       if (identical(path, "*")) {
         return("*")
       }
-      .path_resolve_links(fs::path_abs(path.expand(path)), allow_broken = TRUE)
+      .path_allow_resolve(path)
     },
     character(1L),
     USE.NAMES = FALSE
   )
+}
+
+# Check the path that filesystem operations receive. Normalizing ".." before
+# resolving a directory link can select a different parent. Refuse ambiguous
+# spellings so base R and fs operations always use the same approved target.
+.path_allow_resolve <- function(path) {
+  path <- path.expand(path)
+  if (!fs::is_absolute_path(path)) {
+    path <- file.path(getwd(), path)
+  }
+  actual <- .path_resolve_links(path)
+  if (".." %in% fs::path_split(path)[[1L]]) {
+    normalized <- .path_resolve_links(fs::path_abs(path))
+    if (
+      ".." %in%
+        fs::path_split(actual)[[1L]] ||
+        !.path_within(actual, normalized) ||
+        !.path_within(normalized, actual)
+    ) {
+      stop(
+        "Cannot approve an ambiguous path containing '..': ",
+        path,
+        call. = FALSE
+      )
+    }
+  }
+  as.character(fs::path_norm(actual))
 }
 
 .path_allow_empty <- function() {
@@ -96,8 +123,8 @@ projr_path_allow_rm <- function(paths = "*", projects = NULL) {
 # checkout (a project cannot approve itself with its own files).
 .path_allow_file <- function(root = .path_get()) {
   file <- file.path(tools::R_user_dir("projr", "config"), "path-approvals.csv")
-  actual <- .path_resolve_links(fs::path_abs(file), allow_broken = TRUE)
-  if (!.path_within(actual, fs::path_real(root))) file
+  actual <- .path_allow_resolve(file)
+  if (!.path_within(actual, fs::path_real(root))) actual
 }
 
 .path_allow_read <- function() {
@@ -187,7 +214,7 @@ projr_path_allow_rm <- function(paths = "*", projects = NULL) {
 # interactive session and saving a yes for this checkout and directory.
 .path_write_allowed <- function(path, action) {
   root <- as.character(fs::path_real(.path_get()))
-  target <- .path_resolve_links(fs::path_abs(path), allow_broken = TRUE)
+  target <- .path_allow_resolve(path)
   if (.path_write_default(target, root) || .path_write_approved(target, root)) {
     return(TRUE)
   }

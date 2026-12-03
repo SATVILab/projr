@@ -382,8 +382,8 @@ projr_build_dev <- function(
     )
   }
   # set and unset environment variables
-  .env_set(unset = TRUE)
-  on.exit(.env_unset(), add = TRUE, after = FALSE)
+  restore_environment <- .build_env_start()
+  on.exit(restore_environment(), add = TRUE, after = FALSE)
   output_run <- .build_get_output_run(bump_component)
   version_run_on_list <- if (output_run) {
     .version_run_onwards_get(bump_component, initial = "0.0.1")

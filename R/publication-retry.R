@@ -13,16 +13,59 @@
   root
 }
 
+.pub_pending_read <- function(path) {
+  file <- .path_join_remote(path, "publication.json")
+  if (!fs::is_file(file, follow = FALSE)) {
+    stop("Invalid pending publication receipt file.", call. = FALSE)
+  }
+  record <- jsonlite::read_json(file)
+  if (
+    !is.list(record) ||
+      !is.list(record$target) ||
+      !identical(record$format, 1L) ||
+      !identical(record$id, basename(path)) ||
+      !.is_string(record$version) ||
+      !.is_string(record$target$commit) ||
+      !grepl("^([a-f0-9]{40}|[a-f0-9]{64})$", record$target$commit) ||
+      !length(record$destinations) ||
+      !all(vapply(
+        record$destinations,
+        function(dest) {
+          is.list(dest) &&
+            .is_string(dest$key) &&
+            .is_flag(dest$done) &&
+            all(vapply(
+              dest[c("expected", "builds", "cas", "place")],
+              function(x) {
+                .is_string(x) && grepl("^[a-f0-9]{64}$", x)
+              },
+              logical(1)
+            ))
+        },
+        logical(1)
+      ))
+  ) {
+    stop("Invalid pending publication receipt.", call. = FALSE)
+  }
+  record
+}
+
 .pub_pending_save <- function(path, receipt) {
+  file <- .path_join_remote(path, "publication.json")
+  if (file.exists(file) && !fs::is_file(file, follow = FALSE)) {
+    stop("Invalid pending publication receipt file.", call. = FALSE)
+  }
   tmp <- tempfile(tmpdir = path)
-  on.exit(unlink(tmp))
+  on.exit(unlink(tmp, expand = FALSE))
   jsonlite::write_json(receipt, tmp, auto_unbox = TRUE, null = "null")
-  fs::file_move(tmp, file.path(path, "publication.json"))
+  if (!file.rename(tmp, file)) {
+    stop("Could not save pending publication receipt.", call. = FALSE)
+  }
 }
 
 .pub_pending_remove <- function(path) {
   if (!is.null(path)) {
-    unlink(path, recursive = TRUE)
+    unlink(path, recursive = TRUE, expand = FALSE)
   }
   invisible(NULL)
 }
@@ -40,6 +83,46 @@
     seen = as.list(seen[sort(names(seen) %||% character(), method = "radix")]),
     cas = sort(prepared$cas_keys %||% character(), method = "radix")
   ))
+}
+
+.pub_pending_copy_cas <- function(source, dest, label) {
+  .path_check_no_links(source)
+  # A cache label excludes projr's own build folders from its manifest.
+  # Leave that subtree out of the frozen CAS tree, including its directories.
+  excluded <- .build_label_get_dir_exc(label)
+  from <- source
+  to <- dest
+  if (length(excluded)) {
+    entries <- .path_filter_spec(
+      list.files(source, all.files = TRUE, no.. = TRUE),
+      excluded
+    )
+    from <- file.path(source, entries)
+    to <- file.path(dest, entries)
+  }
+  directories <- fs::is_dir(from, follow = FALSE)
+  files <- fs::is_file(from, follow = FALSE)
+  if (!all(files | directories)) {
+    stop("Cannot freeze a linked or special CAS entry in ", source)
+  }
+  if (any(files)) {
+    fs::file_copy(from[files], to[files])
+    if (
+      !identical(unname(.hash_file(from[files])), unname(.hash_file(to[files])))
+    ) {
+      stop("The CAS source changed while freezing ", label, call. = FALSE)
+    }
+  }
+  for (i in which(directories)) {
+    original <- .stage_directory(from[i])
+    if (is.na(original)) {
+      stop("Cannot freeze a linked or special CAS entry in ", from[i])
+    }
+    fs::dir_copy(from[i], to[i], overwrite = TRUE)
+    if (!identical(original, .stage_directory(to[i]))) {
+      stop("The CAS source changed while freezing ", label, call. = FALSE)
+    }
+  }
 }
 
 .pub_pending_start <- function(
@@ -62,14 +145,13 @@
   root <- .pub_pending_root()
   fs::dir_create(root, mode = "0700")
   id <- Sys.getenv("PROJR_BUILD_UUID")
-  path <- file.path(root, id)
+  path <- .path_join_remote(root, id)
   if (!grepl("^[a-fA-F0-9-]{36}$", id) || file.exists(path)) {
     stop("Invalid or duplicate publication run ID.", call. = FALSE)
   }
   # Only complete receipts become visible to the retry command.
-  stage <- tempfile(".preparing-", tmpdir = root)
-  fs::dir_create(stage, mode = "0700")
-  on.exit(unlink(stage, recursive = TRUE))
+  stage <- .dir_create_private(".preparing-", root)
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
   payload <- file.path(stage, "files")
   fs::dir_create(payload)
   cas_labels <- unique(unlist(
@@ -89,6 +171,7 @@
     dest <- file.path(payload, .stage_digest(label))
     fs::dir_create(dest)
     rows <- .dsl_get_manifest_source(label)
+    recorded <- nrow(rows) > 0L
     rows <- rows[!is.na(rows$fn) & nzchar(rows$fn), , drop = FALSE]
     if (label %in% cas_labels && dir.exists(source)) {
       if (
@@ -100,35 +183,17 @@
           call. = FALSE
         )
       }
-      original <- .stage_directory(source)
-      if (is.na(original)) {
-        stop("Cannot freeze a linked or special CAS entry in ", source)
-      }
-      fs::dir_copy(source, dest, overwrite = TRUE)
-      if (!identical(original, .stage_directory(dest))) {
+      .pub_pending_copy_cas(source, dest, label)
+      if (recorded && !setequal(.hash_dir_files(dest), rows$fn)) {
         stop("The CAS source changed while freezing ", label, call. = FALSE)
       }
     } else {
-      files <- if (nrow(rows) || !dir.exists(source)) {
+      files <- if (recorded || !dir.exists(source)) {
         rows$fn
       } else {
         .hash_dir_files(source, .build_label_get_dir_exc(label))
       }
-      # Copy precisely the names admitted to the build manifest, following file
-      # links into private regular files so later source edits cannot leak in.
-      if (
-        any(fs::is_absolute_path(files)) ||
-          any(grepl("(^|[/\\\\])[.][.]([/\\\\]|$)", files))
-      ) {
-        stop("Invalid filename in the publication manifest.", call. = FALSE)
-      }
-      if (length(files)) {
-        fs::dir_create(file.path(dest, unique(dirname(files))))
-      }
-      if (
-        length(files) &&
-          !all(file.copy(file.path(source, files), file.path(dest, files)))
-      ) {
+      if (length(files) && !.dir_copy_file(files, source, dest)) {
         stop("Could not freeze the files for ", label, call. = FALSE)
       }
     }
@@ -144,9 +209,11 @@
       )
     }
   }
-  fs::dir_copy(.manifest_project_dir(), file.path(payload, "manifests"))
-  if (file.exists(.path_get("CHANGELOG.md"))) {
-    fs::file_copy(.path_get("CHANGELOG.md"), payload)
+  manifests <- .manifest_project_dir()
+  .hash_dir_files(manifests, allow_links = FALSE)
+  fs::dir_copy(manifests, file.path(payload, "manifests"))
+  if (file.exists(.path_join_remote(.path_get(), "CHANGELOG.md"))) {
+    .dir_copy_file("CHANGELOG.md", .path_get(), payload)
   }
   destinations <- lapply(names(plan), function(key) {
     prepared <- .pub_state$prepared[[key]]
@@ -186,7 +253,9 @@
     stop("Invalid file in the pending publication.", call. = FALSE)
   }
   .pub_pending_save(stage, receipt)
-  fs::file_move(stage, path)
+  if (!file.rename(stage, path)) {
+    stop("Could not install pending publication receipt.", call. = FALSE)
+  }
   path
 }
 
@@ -304,11 +373,117 @@
   .reproduce_cas_commit(run, target$commit, tip, .version_v_add(version))
 }
 
+# The receipt and its cache live together. Check the original Git build and
+# its immutable manifest snapshots independently before using them on retry.
+.pub_pending_verify_build <- function(receipt, payload, plan) {
+  commit <- receipt$target$commit
+  version <- .version_v_add(receipt$version)
+  store <- file.path(payload, "manifests")
+  if (nzchar(Sys.which("git"))) {
+    git <- function(...) processx::run("git", c(...))$stdout
+    lines <- function(x) strsplit(x, "\n", fixed = TRUE)[[1L]]
+    subject <- git("show", "-s", "--format=%s", commit)
+    tracked <- lines(git(
+      "ls-tree",
+      "-r",
+      "--name-only",
+      commit,
+      "--",
+      ".projr/manifests",
+      "CHANGELOG.md"
+    ))
+    read_build <- function(path) lines(git("show", paste0(commit, ":./", path)))
+  } else {
+    # gert has no blob reader. Clone locally without a checkout, load the
+    # build's index, and restore only the requested metadata in private.
+    repo <- gert::git_info()$path
+    base <- as.character(fs::path_rel(.path_get(), repo))
+    tmp <- .dir_create_tmp_random()
+    on.exit(unlink(tmp, recursive = TRUE, expand = FALSE))
+    gitdir <- file.path(tmp, ".git")
+    gert::git_clone(repo, path = gitdir, bare = TRUE, verbose = FALSE)
+    gert::git_config_set("core.bare", "false", repo = gitdir)
+    gert::git_reset_mixed(commit, repo = tmp)
+    subject <- gert::git_commit_info(commit, repo = tmp)$message
+    tracked <- gert::git_ls(repo = tmp)$path
+    if (base != ".") {
+      tracked <- substring(
+        tracked[startsWith(tracked, paste0(base, "/"))],
+        nchar(base) + 2L
+      )
+    }
+    read_build <- function(path) {
+      rel <- if (base == ".") path else file.path(base, path)
+      gert::git_restore(rel, ref = commit, repo = tmp)
+      readLines(.path_join_remote(tmp, rel), warn = FALSE)
+    }
+  }
+  if (!startsWith(subject, paste0("Build ", version, ":"))) {
+    stop(
+      "The saved version differs from the original Git build.",
+      call. = FALSE
+    )
+  }
+  changelog <- file.path(payload, "CHANGELOG.md")
+  if (
+    !("CHANGELOG.md" %in% tracked) ||
+      !file.exists(changelog) ||
+      !identical(read_build("CHANGELOG.md"), readLines(changelog, warn = FALSE))
+  ) {
+    stop("The saved changelog differs from the Git build.", call. = FALSE)
+  }
+  labels <- unique(unlist(lapply(plan, `[[`, "labels"), use.names = FALSE))
+  for (label in labels) {
+    dir <- .path_encode_component(label)
+    index <- file.path(".projr/manifests", dir, "versions.csv")
+    path <- file.path(store, dir, "versions.csv")
+    if (!(index %in% tracked) && !file.exists(path)) {
+      next
+    }
+    if (
+      !(index %in% tracked) ||
+        !file.exists(path) ||
+        !identical(read_build(index), readLines(path, warn = FALSE))
+    ) {
+      stop(
+        "The saved manifest index differs from the Git build.",
+        call. = FALSE
+      )
+    }
+    rows <- .manifest_store_read_index(path)
+    snapshot <- rows$snapshot[rows$version == version]
+    if (!length(snapshot)) {
+      next
+    }
+    list_file <- file.path(dirname(index), paste0("files-", snapshot, ".csv"))
+    expected <- .restore_build_files(.manifest_store_read(
+      store,
+      label,
+      version
+    ))
+    if (
+      !(list_file %in% tracked) ||
+        !identical(
+          .restore_build_hashes(file.path(payload, .stage_digest(label))),
+          expected
+        )
+    ) {
+      stop(
+        "Saved publication files differ from the original Git build.",
+        call. = FALSE
+      )
+    }
+  }
+}
+
 # Report the last durable acknowledgment even if Git, configuration resolution
 # or verification itself failed before entering the provider's send routine.
 .pub_pending_send <- function(path, retry = FALSE) {
   tryCatch(.pub_pending_transfer(path, retry), error = function(e) {
-    saved <- jsonlite::read_json(file.path(path, "publication.json"))
+    saved <- tryCatch(.pub_pending_read(path), error = function(err) NULL)
+    if (is.null(saved)) {
+      stop(e)
+    }
     done <- vapply(saved$destinations, function(dest) isTRUE(dest$done), TRUE)
     keys <- vapply(saved$destinations, `[[`, "", "key")
     show <- function(keys) {
@@ -337,7 +512,7 @@
 }
 
 .pub_pending_transfer <- function(path, retry = FALSE) {
-  receipt <- jsonlite::read_json(file.path(path, "publication.json"))
+  receipt <- .pub_pending_read(path)
   current <- .git_publication_target()
   target <- receipt$target
   fields <- c("branch", "remote", "ref", "tracking")
@@ -349,9 +524,7 @@
           target$remote
         ))),
         receipt$remote_id
-      ) ||
-      !grepl("^([a-f0-9]{40}|[a-f0-9]{64})$", target$commit) ||
-      (retry && !.git_publication_accepted(target))
+      )
   ) {
     stop(
       "The original upstream branch must contain build commit ",
@@ -359,11 +532,6 @@
       " before publication.",
       call. = FALSE
     )
-  }
-  if (
-    !identical(basename(path), receipt$id) || !identical(receipt$format, 1L)
-  ) {
-    stop("Invalid pending publication receipt.", call. = FALSE)
   }
   if (retry) {
     previous <- .set_envvar(c(
@@ -376,13 +544,17 @@
       PROJR_BUILD_FINISHED = receipt$finished
     ))
     on.exit(.set_envvar(previous), add = TRUE)
-    .env_set(unset = TRUE)
-    on.exit(.env_unset(), add = TRUE)
+    restore_environment <- .build_env_start()
+    on.exit(restore_environment(), add = TRUE, after = FALSE)
   }
   .version_check(receipt$version)
   args <- lapply(receipt$args, unlist, use.names = FALSE)
   plan <- do.call(.dest_send_plan, args)
-  if (!identical(.stage_digest(plan), receipt$plan)) {
+  keys <- vapply(receipt$destinations, `[[`, "", "key")
+  if (
+    !identical(keys, names(plan)) ||
+      !identical(.stage_digest(plan), receipt$plan)
+  ) {
     stop(
       "Restore the original destination settings for this build before retrying publication.",
       call. = FALSE
@@ -396,6 +568,17 @@
   ) {
     stop(
       "The saved publication files have changed. Nothing was sent.",
+      call. = FALSE
+    )
+  }
+  if (retry) {
+    .pub_pending_verify_build(receipt, payload, plan)
+  }
+  if (retry && !.git_publication_accepted(target)) {
+    stop(
+      "The original upstream branch must contain build commit ",
+      target$commit,
+      " before publication.",
       call. = FALSE
     )
   }
@@ -567,13 +750,27 @@ projr_publish_retry <- function(project = NULL, version = NULL) {
   on.exit(restore_prepared(), add = TRUE)
   root <- .pub_pending_root()
   dirs <- list.files(root, pattern = "^[0-9a-fA-F-]{36}$", full.names = TRUE)
+  if (length(dirs)) {
+    # Receipts belong to the checkout that built them. A clone must never
+    # accept state that arrived with tracked project files.
+    prefix <- as.character(fs::path_rel(root, .path_get()))
+    tracked <- if (.git_system_get() == "git") {
+      nzchar(processx::run("git", c("ls-files", "--", prefix))$stdout)
+    } else {
+      index <- gert::git_ls()$path
+      prefix <- as.character(fs::path_rel(root, gert::git_info()$path))
+      any(startsWith(index, paste0(prefix, "/")) | index == prefix)
+    }
+    if (tracked) {
+      stop("Pending publication state must be untracked.", call. = FALSE)
+    }
+  }
   dirs <- Filter(
     function(dir) {
-      file <- file.path(dir, "publication.json")
-      if (fs::link_exists(dir) || fs::link_exists(file) || !file.exists(file)) {
+      if (!fs::is_dir(dir, follow = FALSE)) {
         return(FALSE)
       }
-      record <- jsonlite::read_json(file)
+      record <- .pub_pending_read(dir)
       identical(record$target$branch, .git_branch_get()) &&
         (is.null(version) || identical(.version_v_rm(version), record$version))
     },

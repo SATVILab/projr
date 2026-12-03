@@ -79,11 +79,57 @@ test_that("an accepted build retries only its pending archive with the saved byt
         full.names = TRUE
       )
       expect_length(frozen, 1L)
+      run <- dirname(dirname(dirname(frozen)))
+      receipt_path <- file.path(run, "publication.json")
+      original <- .pub_pending_read(run)
+      if (requireNamespace("gert", quietly = TRUE)) {
+        # Verify the exact committed index using gert alone, including when the
+        # frozen metadata has lost the row for this version.
+        verify <- function() {
+          withr::with_envvar(
+            c(PATH = ""),
+            .pub_pending_verify_build(
+              original,
+              file.path(run, "files"),
+              list(list(labels = "output"))
+            )
+          )
+        }
+        expect_no_error(verify())
+        index <- file.path(run, "files", "manifests", "output", "versions.csv")
+        index_bytes <- readBin(index, "raw", n = file.size(index))
+        writeLines(readLines(index, n = 1L), index)
+        expect_error(verify(), "manifest index differs")
+        writeBin(index_bytes, index)
+      }
+      # A checked-in retry record must not authorize publication from a clone.
+      git("add", "-f", "--", receipt_path)
+      expect_error(projr_publish_retry(project = project), "must be untracked")
+      git("reset", "--quiet", "HEAD", "--", receipt_path)
+      saved <- original
+      saved$destinations <- saved$destinations[-2L]
+      .pub_pending_save(run, saved)
+      expect_error(
+        projr_publish_retry(project = project),
+        "destination settings"
+      )
+      expect_true(file.exists(receipt_path))
+      .pub_pending_save(run, original)
       writeLines("damaged copy", frozen)
       expect_error(
         projr_publish_retry(project = project),
         "saved publication files have changed"
       )
+      # A replacement cache fingerprint alone cannot change a manifested file.
+      saved <- original
+      saved$files <- .stage_directory(file.path(run, "files"))
+      .pub_pending_save(run, saved)
+      expect_error(
+        projr_publish_retry(project = project),
+        "differ from the original Git build"
+      )
+      expect_false(file.exists(history_path(second)))
+      .pub_pending_save(run, original)
       writeLines("from build", frozen)
       # A stale attempt must leave all of the other writer's bytes in place.
       version_file <- file.path(second, "VERSION")
@@ -167,4 +213,35 @@ test_that("a publication retry leaves an uninitialized directory empty", {
   project <- withr::local_tempdir()
   expect_error(projr_publish_retry(project = project), class = "projr_error")
   expect_length(list.files(project, all.files = TRUE, no.. = TRUE), 0L)
+})
+
+test_that("receipt I/O requires a regular file and cleanup uses a literal path", {
+  parent <- withr::local_tempdir()
+  run <- file.path(parent, "run[ab]")
+  sibling <- file.path(parent, "runa")
+  fs::dir_create(c(file.path(run, "publication.json"), sibling))
+  expect_error(.pub_pending_save(run, list()), "receipt file")
+  expect_error(.pub_pending_read(run), "receipt file")
+  .pub_pending_remove(run)
+  expect_false(dir.exists(run))
+  expect_true(dir.exists(sibling))
+})
+
+test_that("a frozen CAS cache keeps user empty directories and omits managed build files", {
+  root <- withr::local_tempdir()
+  writeLines("{}", file.path(root, "_projr.yml"))
+  withr::local_dir(root)
+  source <- file.path(root, "cache")
+  frozen <- file.path(root, "frozen")
+  fs::dir_create(c(
+    frozen,
+    file.path(source, "empty"),
+    file.path(source, "projr", "dev")
+  ))
+  writeLines("user file", file.path(source, "data"))
+  writeLines("build file", file.path(source, "projr", "dev", "output"))
+  .pub_pending_copy_cas(source, frozen, "cache")
+  expect_identical(list.files(frozen), c("data", "empty"))
+  expect_identical(readLines(file.path(frozen, "data")), "user file")
+  expect_true(dir.exists(file.path(frozen, "empty")))
 })

@@ -386,13 +386,15 @@ with_dir <- function(new, code) {
   if (length(fn_rel) == 0L) {
     return(character())
   }
-  if (is.null(path_dir_fn_rel_zip)) {
-    path_dir_fn_rel_zip <- file.path(tempdir(), "zip", signif(stats::rnorm(1)))
-  }
-  .dir_create(path_dir_fn_rel_zip)
+  path_dir_fn_rel_zip <- path_dir_fn_rel_zip %||% .dir_create_tmp_random()
   fn_rel_zip <- gsub("\\.zip$", "", fn_rel_zip)
   fn_rel_zip <- paste0(fn_rel_zip, ".zip")
-  path_zip <- file.path(path_dir_fn_rel_zip, fn_rel_zip)
+  .assert_directory_labels(fn_rel_zip)
+  .dir_create(path_dir_fn_rel_zip)
+  path_zip <- as.character(fs::path_abs(file.path(
+    path_dir_fn_rel_zip,
+    fn_rel_zip
+  )))
   with_dir(
     path_dir_fn_rel,
     {
@@ -400,7 +402,24 @@ with_dir <- function(new, code) {
       if (length(fn_rel) == 0L) {
         return(character())
       }
-      status <- utils::zip(zipfile = path_zip, files = fn_rel, flags = "-r9Xq")
+      files <- file.path(getwd(), fn_rel)
+      if (
+        !all(.path_rel_is_safe(fn_rel)) ||
+          any(grepl("[[:cntrl:]]", fn_rel)) ||
+          !all(.path_within(fs::path_real(files), fs::path_real(getwd()))) ||
+          !all(fs::file_info(files, follow = TRUE)$type == "file")
+      ) {
+        stop(
+          "A ZIP payload must contain ordinary files within the selected directory.",
+          call. = FALSE
+        )
+      }
+      # Info-ZIP interprets option prefixes and wildcards even with shell quoting.
+      status <- utils::zip(
+        zipfile = path_zip,
+        files = paste0("./", fn_rel),
+        flags = c("-9Xq", "-nw")
+      )
       if (status != 0L) {
         stop(
           "Could not create archive ",
@@ -571,20 +590,34 @@ projr_use_data <- function(
     } else {
       .path_get("R")
     }
-    .dir_create(directory)
     paths_project <- file.path(directory, "sysdata.rda")
     objs <- list(objs)
   } else {
-    directory <- projr_path_get_dir("data", safe = safe, format = "absolute")
+    .assert_directory_labels(unname(objs))
+    directory <- projr_path_get_dir(
+      "data",
+      safe = safe,
+      format = "absolute",
+      create = FALSE
+    )
     paths_project <- as.character(fs::path(directory, objs, ext = "rda"))
-    if (!safe && file.exists(.path_get("DESCRIPTION"))) {
-      desc <- .usethis_proj_desc()
-      if (!desc$has_fields("LazyData")) {
-        desc$set(LazyData = "true")
-        desc$write()
-      }
+  }
+  root <- if (safe) {
+    .path_resolve_root(.dir_get_build_root(NULL))
+  } else {
+    .path_get()
+  }
+  relative <- as.character(fs::path_rel(paths_project, root))
+  .path_check_write_type(.path_join_remote(root, relative))
+  if (!safe && !internal && file.exists(.path_get("DESCRIPTION"))) {
+    .project_write_path(.path_get("DESCRIPTION"))
+    desc <- .usethis_proj_desc()
+    if (!desc$has_fields("LazyData")) {
+      desc$set(LazyData = "true")
+      desc$write()
     }
   }
+  .dir_create(directory)
   if (!overwrite) {
     existing <- .file_filter_exists(paths_project)
     if (length(existing)) {

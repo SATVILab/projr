@@ -156,14 +156,13 @@
   version <- Sys.getenv("PROJR_BUILD_VERSION")
   run$version <- if (nzchar(version)) version
   run$uuid <- Sys.getenv("PROJR_BUILD_UUID")
-  folder <- tempfile("projr-config-")
-  dir.create(folder, mode = "0700")
+  folder <- .dir_create_private("projr-config-", tempdir())
   tryCatch(.config_publish_run(run, folder), error = function(e) {
-    unlink(folder, recursive = TRUE)
+    unlink(folder, recursive = TRUE, expand = FALSE)
     stop(e)
   })
   function() {
-    unlink(folder, recursive = TRUE)
+    unlink(folder, recursive = TRUE, expand = FALSE)
     .config_state$run <- NULL
     if (is.na(previous)) {
       Sys.unsetenv("PROJR_RUN_CONFIG")

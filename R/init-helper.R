@@ -43,7 +43,8 @@
   if (!is.null(.path_project_root(required = FALSE))) {
     return(invisible(FALSE))
   }
-  fs::file_copy(path, file.path(getwd(), "_projr.yml"))
+  dest <- .project_write_path(file.path(getwd(), "_projr.yml"), getwd())
+  fs::file_copy(path, dest)
   invisible(TRUE)
 }
 
@@ -202,7 +203,8 @@
     .ignore_path_write(
       c(outer$start, outer$end, lines),
       path,
-      refresh_directories = FALSE
+      refresh_directories = FALSE,
+      root = root
     )
   }
   invisible(TRUE)
@@ -549,7 +551,7 @@
     any()
 }
 .readme_write <- function(readme) {
-  readme |> writeLines(.readme_get_path())
+  readme |> writeLines(.project_write_path(.readme_get_path()))
 }
 
 .readme_render <- function() {
@@ -557,7 +559,7 @@
     return(invisible(FALSE))
   }
   try(rmarkdown::render(
-    .path_get("README.Rmd"),
+    .readme_render_path(),
     output_format = "md_document",
     quiet = TRUE
   ))
@@ -1014,7 +1016,7 @@ projr_init_renviron <- function() {
 
 .init_cite_citation_readme_add_rmd <- function() {
   .dep_add("cffr")
-  path_readme <- .path_get("README.Rmd")
+  path_readme <- .project_write_path(.path_get("README.Rmd"))
   readme_vec <- readLines(path_readme, warn = FALSE)
   writeLines(
     c(
@@ -1030,12 +1032,13 @@ projr_init_renviron <- function() {
     "",
     "## Citation",
     "```{r, warning = FALSE}",
-    paste0("citation(\"", .pkg_nm_get(), "\")"),
+    paste0("citation(", encodeString(.pkg_nm_get(), quote = '"'), ")"),
     "```"
   )
 }
 
 .init_cite_citation_readme_add_file <- function(path_readme) {
+  .project_write_path(path_readme)
   readme_vec <- readLines(path_readme, warn = FALSE)
   writeLines(
     c(readme_vec, "", "## Citation", "", .cite_bibtex_get()),
@@ -1045,7 +1048,7 @@ projr_init_renviron <- function() {
 }
 
 .init_cite_cff <- function() {
-  path_cff <- .path_get("CITATION")
+  path_cff <- .path_get("CITATION.cff")
   if (file.exists(path_cff)) {
     return(invisible(FALSE))
   }

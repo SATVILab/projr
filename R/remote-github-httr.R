@@ -454,7 +454,12 @@
     stop("Failed to obtain release id for tag '", tag, "'.", call. = FALSE)
   }
 
-  url_delete <- sprintf("%s/repos/%s/releases/%s", base, repo, release_id)
+  url_delete <- sprintf(
+    "%s/repos/%s/releases/%s",
+    base,
+    repo,
+    .gh_resource_id(release_id)
+  )
   resp_del <- .gh_request("DELETE", url_delete, headers)
   status_del <- resp_del$status
 
@@ -520,7 +525,7 @@
   token = NULL
 ) {
   base <- .github_api_base(api_url)
-  url <- sprintf("%s/repos/%s/releases/assets/%s", base, repo, assetid)
+  url <- .gh_release_asset_api(repo, assetid, base)
 
   scope <- .pub_state$github
   if (
@@ -607,6 +612,10 @@
   asset = NULL,
   ...
 ) {
+  .assert_string(fn, TRUE)
+  if (!.path_rel_is_safe(fn) || basename(fn) != fn) {
+    stop("Invalid GitHub release asset filename.", call. = FALSE)
+  }
   # Get release info (includes assets) using existing helper
   asset <- asset %||%
     .remote_final_get_info_github_httr(
@@ -617,6 +626,15 @@
       token = token
     )
 
+  if (!identical(asset$name, fn)) {
+    stop("GitHub asset metadata names a different file.", call. = FALSE)
+  }
+  dest_file <- .path_join_remote(dest_dir, fn)
+  download_url <- .gh_release_asset_api(
+    repo,
+    asset$id,
+    .github_api_base(api_url)
+  )
   # Ensure destination directory exists
   if (!dir.exists(dest_dir)) {
     dir.create(dest_dir, recursive = TRUE, showWarnings = FALSE)
@@ -631,11 +649,7 @@
     headers["Authorization"] <- paste("token", tok)
   }
 
-  asset_name <- asset$name
-  download_url <- asset$url
-
-  dest_file <- file.path(dest_dir, asset_name)
-
+  asset_name <- fn
   if (!overwrite && file.exists(dest_file)) {
     .cli_debug(
       "GitHub release: Skipping existing asset '{asset_name}' in '{dest_file}'"
@@ -726,31 +740,29 @@
     scope$token %||%
     .auth_get_github_pat_find(api_url = api_url)
   release <- scope$release %||% .gh_release_for_upload(repo, tag, api_url, tok)
+  upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
+  upload_url <- .gh_upload_url(upload_url, api_url, repo, release$id)
+  upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))
+
   existing <- Find(
     function(asset) identical(asset$name, asset_name),
     release$assets
   )
+  if (!is.null(existing) && !overwrite) {
+    stop(
+      "Asset '",
+      asset_name,
+      "' already exists in release '",
+      tag,
+      "' and overwrite is FALSE.",
+      call. = FALSE
+    )
+  }
+  .pub_github_backup(scope, asset_name)
   if (!is.null(existing)) {
-    if (!overwrite) {
-      stop(
-        "Asset '",
-        asset_name,
-        "' already exists in release '",
-        tag,
-        "' and overwrite is FALSE.",
-        call. = FALSE
-      )
-    }
-    # Delete exactly the observed ID. A concurrent replacement has another ID
-    # and survives even if it arrives immediately before the DELETE.
-    .pub_github_backup(scope, asset_name)
+    # Delete exactly the observed ID. A concurrent replacement has another ID.
     .gh_release_asset_delete_id(repo, existing$id, api_url, tok)
   }
-  if (is.null(existing)) {
-    .pub_github_backup(scope, asset_name)
-  }
-  upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
-  upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))
 
   # Prepare headers for upload
   headers_upload <- c(
@@ -924,5 +936,46 @@
 .github_api_base <- function(api_url = NULL) {
   # Argument wins, then env var, then hard-coded default
   base <- api_url %||% Sys.getenv("GITHUB_API_URL", "https://api.github.com")
+  .https_origin(base, "GitHub")
+  if (grepl("[?#]", base)) {
+    stop("GitHub API base URLs must omit queries and fragments.", call. = FALSE)
+  }
   sub("/+$", "", base)
+}
+
+# Build API routes from the selected repository and immutable numeric IDs.
+.gh_resource_id <- function(id) {
+  if (is.numeric(id)) {
+    id <- format(id, scientific = FALSE, trim = TRUE)
+  }
+  .assert_detect_single(id, "^[0-9]+$", TRUE, nm = "GitHub resource ID")
+  id
+}
+
+.gh_release_asset_api <- function(repo, id, base) {
+  paste0(base, "/repos/", repo, "/releases/assets/", .gh_resource_id(id))
+}
+
+# GitHub Enterprise may put uploads on the API host or its uploads subdomain.
+.gh_upload_url <- function(url, api_url, repo, release_id) {
+  api <- .https_origin(.github_api_base(api_url), "GitHub")
+  allowed <- c(api, paste0("uploads.", sub("^api[.]", "", api)))
+  if (!.https_origin(url, "GitHub") %in% allowed || grepl("[?#]", url)) {
+    stop("Unexpected origin in GitHub release asset URL.", call. = FALSE)
+  }
+  path <- curl::curl_parse_url(url, decode = FALSE, params = FALSE)$path
+  suffix <- paste0(
+    "/repos/",
+    repo,
+    "/releases/",
+    .gh_resource_id(release_id),
+    "/assets"
+  )
+  if (!endsWith(tolower(path), tolower(suffix))) {
+    stop(
+      "GitHub upload URL does not match the requested repository and release.",
+      call. = FALSE
+    )
+  }
+  url
 }

@@ -224,6 +224,7 @@
   .assert_chr(label)
   if (
     any(grepl('[/\\\\:*?"<>|[:cntrl:]]|^[.]|[. ]$', label)) ||
+      any(.path_windows_device(label)) ||
       anyDuplicated(tolower(unique(label)))
   ) {
     stop(

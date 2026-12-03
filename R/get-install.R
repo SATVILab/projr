@@ -14,7 +14,10 @@
   existing_hashes = NULL
 ) {
   hashing <- producer$hashing %||% list(approach = "cpp", cores = 1L)
-  paths <- stats::setNames(as.character(paths), labels)
+  if (any(fs::link_exists(paths))) {
+    stop("Destination is a symbolic link.", call. = FALSE)
+  }
+  paths <- stats::setNames(vapply(paths, .path_resolve_links, ""), labels)
   protected <- character()
   for (source in sources) {
     if (!is.null(source$cas) && !is.null(source$project)) {
@@ -86,7 +89,7 @@
     {
       kept <- character()
       if (!done) {
-        unlink(paths[installed], recursive = TRUE)
+        unlink(paths[installed], recursive = TRUE, expand = FALSE)
         for (label in moved) {
           backup <- file.path(stages[[label]], "original")
           if (!file.rename(backup, paths[[label]])) {
@@ -95,14 +98,18 @@
           }
         }
       }
-      unlink(stages[setdiff(names(stages), kept)], recursive = TRUE)
+      unlink(
+        stages[setdiff(names(stages), kept)],
+        recursive = TRUE,
+        expand = FALSE
+      )
     },
     add = TRUE,
     after = FALSE
   )
   for (label in labels) {
     path <- paths[[label]]
-    if (fs::link_exists(path) || (file.exists(path) && !dir.exists(path))) {
+    if (file.exists(path) && !dir.exists(path)) {
       stop("Destination is a file or link: ", path, call. = FALSE)
     }
     existing <- existing_hashes[[label]] %||%
@@ -136,7 +143,7 @@
       }
       source <- cas[[1L]]
       fs::dir_create(dirname(path))
-      stages[[label]] <- tempfile(".projr-get-", tmpdir = dirname(path))
+      stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
       dest <- file.path(stages[[label]], "new")
       snap <- .cas_get_stage(source, label, version, dest, hashing)
       for (project in Filter(
@@ -170,7 +177,7 @@
           identical(dirs, selected) &&
           dir.exists(path)
       ) {
-        unlink(dest, recursive = TRUE)
+        unlink(dest, recursive = TRUE, expand = FALSE)
       } else if (
         !overwrite &&
           ((length(existing) &&
@@ -308,7 +315,7 @@
       }
       if (is.na(stages[label])) {
         fs::dir_create(dirname(path))
-        stages[[label]] <- tempfile(".projr-get-", tmpdir = dirname(path))
+        stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
       }
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
@@ -371,7 +378,7 @@
       if (found) {
         break
       }
-      unlink(dest, recursive = TRUE)
+      unlink(dest, recursive = TRUE, expand = FALSE)
     }
     if (!found) {
       stop(
@@ -458,12 +465,11 @@
     if (!dir.exists(path) || fs::link_exists(path)) {
       next
     }
-    path <- as.character(fs::path_real(path))
-    if (
-      length(fs::dir_ls(path, recurse = TRUE, all = TRUE, type = "symlink"))
-    ) {
-      stop("Cannot verify symbolic links in ", path, ".", call. = FALSE)
+    if (source$type == "local") {
+      .path_check_no_links(source$root, fs::path_rel(path, source$root))
     }
+    path <- as.character(fs::path_real(path))
+
     if (
       source$type == "local" && !source$append && source$structure == "latest"
     ) {
@@ -481,7 +487,11 @@
       root <- structure(path, label_at_root = TRUE)
       files <- .remote_file_ls_local(root)
     } else {
-      files <- .hash_dir_files(path, .build_label_get_dir_exc(label))
+      files <- .hash_dir_files(
+        path,
+        .build_label_get_dir_exc(label),
+        allow_links = FALSE
+      )
     }
     if (!setequal(files, names(snap$files))) {
       next
@@ -494,7 +504,8 @@
     }
     unlink(
       file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),
-      recursive = TRUE
+      recursive = TRUE,
+      expand = FALSE
     )
   }
   FALSE
@@ -583,7 +594,8 @@
     }
     unlink(
       file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),
-      recursive = TRUE
+      recursive = TRUE,
+      expand = FALSE
     )
   }
   FALSE
@@ -621,7 +633,8 @@
     }
     unlink(
       file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),
-      recursive = TRUE
+      recursive = TRUE,
+      expand = FALSE
     )
   }
   FALSE

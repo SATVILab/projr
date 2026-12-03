@@ -29,7 +29,7 @@
   needed <- labels[vapply(snapshots, function(x) is.null(x$files), logical(1L))]
   if (length(needed)) {
     stage <- tempfile("projr-reproduce-manifest-")
-    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
     archive <- .reproduce_archive_metadata(
       destination,
       record,

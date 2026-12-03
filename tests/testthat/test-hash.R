@@ -682,3 +682,16 @@ test_that("hash workers are limited to the number of files", {
     as.character(Sys.getpid())
   )
 })
+
+test_that("hashing confines file and directory links to the selected directory", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  other <- withr::local_tempdir()
+  fs::link_create(other, file.path(root, "external"))
+  expect_error(.hash_dir_files(root), "leaves the selected directory")
+  expect_identical(.hash_dir_files(root, "external"), character())
+  fs::link_delete(file.path(root, "external"))
+  fs::link_create(root, file.path(root, "self"))
+  expect_error(.hash_dir_files(root), "cycle")
+})

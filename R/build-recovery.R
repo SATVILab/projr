@@ -15,32 +15,43 @@
 
 .build_recovery_start <- function(root = getwd()) {
   .build_recovery_discard()
+  root <- as.character(fs::path_real(root))
   # Keep the prefix short: Windows paths are limited to 260 characters, and
   # every snapshot path is this prefix plus a path inside an output directory.
   attempt <- substr(gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)), 1, 8)
   dir <- file.path(root, ".projr", "recovery", attempt)
   files <- file.path(root, c("VERSION", "DESCRIPTION", "R/sysdata.rda"))
   dirs <- unique(.build_recovery_dirs(root))
+  .project_write_path(c(files, dir, dirs), root)
+  fs::dir_create(dirname(dir), mode = "0700")
+  if (!dir.create(dir, mode = "0700", showWarnings = FALSE)) {
+    stop("Cannot reserve the build recovery directory: ", dir, call. = FALSE)
+  }
+  ready <- FALSE
+  on.exit(if (!ready) unlink(dir, recursive = TRUE, expand = FALSE))
   snapshot <- list()
   for (i in seq_along(dirs)) {
     path <- dirs[[i]]
     copy <- file.path(dir, i)
     if (dir.exists(path)) {
-      fs::dir_create(dirname(copy))
       fs::dir_copy(path, copy)
     }
     snapshot[[i]] <- list(path = path, copy = copy, existed = dir.exists(path))
   }
-  .recovery_state$dir <- dir
-  .recovery_state$dirs <- snapshot
-  .recovery_state$files <- lapply(
+  contents <- lapply(
     stats::setNames(files, files),
     function(path) if (file.exists(path)) .pub_file_bytes(path)
   )
   # Only the build that took the snapshot restores it, not a build nested in
   # it (for example by README.Rmd); each build has its own run ID.
-  .recovery_state$owner <- Sys.getenv("PROJR_BUILD_UUID")
-  .recovery_state$active <- TRUE
+  key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
+  .recovery_state[[key]] <- list(
+    root = root,
+    dir = dir,
+    dirs = snapshot,
+    files = contents
+  )
+  ready <- TRUE
   invisible(TRUE)
 }
 
@@ -64,51 +75,55 @@
   }
   # Directories outside the project, or the project root itself, are not
   # copied.
-  root <- as.character(fs::path_abs(root))
-  paths <- as.character(fs::path_abs(paths))
-  paths[fs::path_has_parent(paths, root) & paths != root]
+  root <- as.character(fs::path_real(root))
+  paths <- vapply(paths, .path_resolve_links, character(1L), USE.NAMES = FALSE)
+  paths <- paths[.path_within(paths, root) & paths != root]
+  for (reserved in file.path(root, c(".projr", "_projr", ".git", "renv"))) {
+    if (any(.path_within(paths, reserved))) {
+      stop("A build output overlaps project state: ", reserved, call. = FALSE)
+    }
+  }
+  paths
 }
 
 # The post-build commit records the new state: from here on, keep it.
 .build_recovery_discard <- function() {
-  if (
-    isTRUE(.recovery_state$active) &&
-      !identical(.recovery_state$owner, Sys.getenv("PROJR_BUILD_UUID"))
-  ) {
+  key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
+  state <- .recovery_state[[key]]
+  if (is.null(state)) {
     return(invisible(FALSE))
   }
-  if (length(.recovery_state$dir)) {
-    unlink(.recovery_state$dir, recursive = TRUE)
-    parent <- dirname(.recovery_state$dir)
-    if (!length(list.files(parent, all.files = TRUE, no.. = TRUE))) {
-      unlink(parent, recursive = TRUE)
-    }
+  .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
+  unlink(state$dir, recursive = TRUE, expand = FALSE)
+  parent <- dirname(state$dir)
+  if (!length(list.files(parent, all.files = TRUE, no.. = TRUE))) {
+    unlink(parent, recursive = TRUE, expand = FALSE)
   }
-  .recovery_state$active <- FALSE
-  .recovery_state$dir <- NULL
+  rm(list = key, envir = .recovery_state)
   invisible(NULL)
 }
 
 .build_recovery_restore <- function() {
-  if (
-    !isTRUE(.recovery_state$active) ||
-      !identical(.recovery_state$owner, Sys.getenv("PROJR_BUILD_UUID"))
-  ) {
+  state <- .recovery_state[[paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))]]
+  if (is.null(state)) {
     return(invisible(FALSE))
   }
-  for (entry in .recovery_state$dirs) {
+  .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
+  for (entry in state$dirs) {
+    .path_check_no_links(state$root, fs::path_rel(entry$path, state$root))
     if (dir.exists(entry$path)) {
-      unlink(entry$path, recursive = TRUE)
+      unlink(entry$path, recursive = TRUE, expand = FALSE)
     }
     if (entry$existed) {
       fs::dir_create(dirname(entry$path))
       fs::dir_copy(entry$copy, entry$path)
     }
   }
-  for (path in names(.recovery_state$files)) {
-    bytes <- .recovery_state$files[[path]]
+  for (path in names(state$files)) {
+    .project_write_path(path, state$root)
+    bytes <- state$files[[path]]
     if (is.null(bytes)) {
-      unlink(path)
+      unlink(path, expand = FALSE)
     } else {
       writeBin(bytes, path)
     }

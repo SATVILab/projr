@@ -521,3 +521,36 @@ test_that("missing and explicitly empty pipeline records remain distinct", {
   log <- c(header, "**Pipeline**", "", "```yaml", "name: []", "```")
   expect_identical(.get_build_record(log, "v1.0.0")$pipeline, character())
 })
+
+test_that("tracked configuration omits source URL credentials and keeps archive settings", {
+  skip_if(.is_test_select())
+  config <- list(
+    remotes = list(
+      url = list(
+        src = list(
+          url = "https://user:fixture@data.invalid/input?signature=fixture#fragment",
+          sha256 = "digest"
+        )
+      ),
+      local = list(archive = list(path = "_archive"))
+    )
+  )
+  config$comp <- list(
+    repos = c(
+      "https://git:fixture@repos.invalid/org/repo?token=fixture analysis"
+    )
+  )
+  local_mocked_bindings(projr_yml_get = function() config)
+  entry <- c("## v1.0.0: today", .buildlog_get_projr_yml())
+  record <- .get_build_record(entry, "v1.0.0")
+  expect_false(any(grepl("fixture", entry)))
+  expect_identical(
+    record$yml$remotes$url$src,
+    list(url = "https://data.invalid/input", sha256 = "digest")
+  )
+  expect_identical(record$yml$remotes$local, config$remotes$local)
+  expect_identical(
+    record$yml$comp$repos,
+    "https://repos.invalid/org/repo analysis"
+  )
+})

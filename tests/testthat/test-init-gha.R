@@ -96,3 +96,26 @@ test_that("workflow templates keep analysis manual and publishing separate", {
     ))
   })
 })
+
+test_that("setup files stay in the selected project", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  other <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    fs::link_create(other, ".github")
+    expect_error(projr_init_gha(project = root), "outside the project")
+    expect_false(dir.exists(file.path(other, "workflows")))
+    unlink(".github")
+
+    external <- file.path(other, "README.md")
+    writeLines("external", external)
+    fs::link_create(external, "README.md")
+    expect_error(
+      projr_init_gha(badge = TRUE, repository = "org/project", project = root),
+      "symbolic link"
+    )
+    expect_identical(readLines(external), "external")
+    expect_false(dir.exists(".github"))
+  })
+})

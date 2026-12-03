@@ -36,7 +36,7 @@ projr_init_compendium <- function(
       call. = FALSE
     )
   }
-  path <- .yml_get_path(profile, root)
+  path <- .init_project_file(root, .yml_get_path(profile, root))
   config <- .config_parse(list(
     paths = list(path),
     bytes = list(
@@ -60,6 +60,19 @@ projr_init_compendium <- function(
 
 .init_profile_name <- function(profile) {
   .assert_detect_single(profile, "^[[:alnum:]_-]+$", TRUE, nm = "profile")
+}
+
+# The setup helpers merge current contents into a new regular file. Replacing
+# a link this way could copy the target's private contents into a tracked file.
+.init_project_file <- function(root, path) {
+  if (fs::link_exists(path)) {
+    stop(
+      "Refusing to replace a setup file that is a symbolic link: ",
+      path,
+      call. = FALSE
+    )
+  }
+  .project_write_path(path, root)
 }
 
 .init_write <- function(path, write) {

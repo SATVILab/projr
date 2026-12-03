@@ -286,7 +286,9 @@
 }
 
 .pub_strip_credentials <- function(url) {
-  sub("^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@", "\\1", url)
+  scheme <- "[A-Za-z][A-Za-z0-9+.-]*://"
+  url <- gsub(paste0("(", scheme, ")[^/?#[:space:]]*@"), "\\1", url)
+  gsub(paste0("(", scheme, "[^?#[:space:]]*)[?#][^[:space:]]*"), "\\1", url)
 }
 
 .pub_remotes_json <- function(remotes) {
@@ -684,13 +686,15 @@
     on.exit(unlink(stage, recursive = TRUE), add = TRUE)
     lock_file <- file.path(stage, "projr-manifest.lock")
     writeLines(uuid::UUIDgenerate(), lock_file)
-    token <- .auth_get_github_pat_find()
+    api <- .github_api_base()
+    token <- .auth_get_github_pat_find(api)
     claim <- tryCatch(
       .gh_release_asset_upload_httr(
         location$repo,
         location$tag,
         lock_file,
         overwrite = FALSE,
+        api_url = api,
         token = token
       ),
       error = function(e) {
@@ -712,7 +716,8 @@
         list(
           repo = location$repo,
           tag = location$tag,
-          api = .github_api_base(),
+          api = api,
+          claim_id = claim$id,
           token = token
         ),
         parent = emptyenv()
@@ -721,10 +726,18 @@
       scope$release <- tryCatch(
         .gh_release_for_upload(scope$repo, scope$tag, scope$api, token),
         error = function(e) {
-          .gh_release_asset_delete_id(scope$repo, claim$id, token = token)
+          .gh_release_asset_delete_id(scope$repo, claim$id, api, token)
           stop(e)
         }
       )
+      if (
+        !identical(scope$release$assets[["projr-manifest.lock"]]$id, claim$id)
+      ) {
+        stop(
+          "GitHub publication claim changed during acquisition.",
+          call. = FALSE
+        )
+      }
       .pub_state$github <- scope
       .pub_state$claimed <- c(.pub_state$claimed, key)
     }
@@ -733,7 +746,7 @@
         on.exit(.pub_state$github <- previous, add = TRUE)
         .pub_state$claimed <- setdiff(.pub_state$claimed, key)
       }
-      .gh_release_asset_delete_id(location$repo, claim$id, token = token)
+      .gh_release_asset_delete_id(location$repo, claim$id, api, token)
       invisible(NULL)
     })
   }
@@ -806,7 +819,11 @@
       .hf_state$snapshot <- .hf_snapshot_fetch(revision = revision)
       revision <- NULL
     }
-    unlink(list.files(prepared$workspace, full.names = TRUE), recursive = TRUE)
+    unlink(
+      list.files(prepared$workspace, full.names = TRUE),
+      recursive = TRUE,
+      expand = FALSE
+    )
     prepared$history <- .pub_read(type, prepared$remote_pre, prepared$workspace)
     .pub_state$prepared[[key]] <- prepared
   }
@@ -930,7 +947,7 @@
 
 .pub_clear_prepared <- function() {
   for (prepared in .pub_state$prepared) {
-    unlink(prepared$workspace, recursive = TRUE)
+    unlink(prepared$workspace, recursive = TRUE, expand = FALSE)
   }
   .pub_state$prepared <- list()
   invisible(NULL)
@@ -1187,18 +1204,47 @@
     return(invisible(NULL))
   }
   asset <- scope$release$assets[[name]]
+  checksum <- NULL
   previous <- if (!is.null(asset)) {
-    .remote_file_get_all_github_httr(
+    size <- asset$size
+    if (
+      !.is_number(size) || !is.finite(size) || size < 0 || size != trunc(size)
+    ) {
+      stop("Invalid GitHub backup asset size.", call. = FALSE)
+    }
+    path <- .remote_file_get_all_github_httr(
       scope$repo,
       scope$tag,
       name,
-      file.path(scope$workspace, "assets", as.character(asset$id)),
+      .path_join_remote(
+        scope$workspace,
+        paste0("assets/", .gh_resource_id(asset$id))
+      ),
+      api_url = scope$api,
       token = scope$token,
       overwrite = FALSE,
-      asset = asset
+      asset = asset,
+      max_bytes = size
     )
+    checksum <- digest::digest(file = path, algo = "sha256")
+    if (
+      file.size(path) != size ||
+        (!is.null(asset$digest) &&
+          !identical(asset$digest, paste0("sha256:", checksum)))
+    ) {
+      stop(
+        "GitHub backup bytes do not match the listed asset: ",
+        name,
+        call. = FALSE
+      )
+    }
+    path
   }
-  scope$backups[[name]] <- list(asset = asset, path = previous)
+  scope$backups[[name]] <- list(
+    asset = asset,
+    path = previous,
+    checksum = checksum
+  )
   invisible(NULL)
 }
 
@@ -1217,6 +1263,15 @@
     scope$api,
     scope$token
   )
+  if (
+    !identical(current$id, scope$release$id) ||
+      !identical(current$assets[["projr-manifest.lock"]]$id, scope$claim_id)
+  ) {
+    stop(
+      "GitHub release or publication claim changed during rollback.",
+      call. = FALSE
+    )
+  }
   for (name in rev(names(backups))) {
     previous <- backups[[name]]
     asset <- current$assets[[name]]
@@ -1224,20 +1279,38 @@
       next
     }
     observed <- scope$release$assets[[name]]
-    if (!is.null(asset) && !identical(asset$id, observed$id)) {
+    if (!identical(asset$id, observed$id)) {
       stop("GitHub asset changed during publication: ", name, call. = FALSE)
     }
     scope$release$assets[[name]] <- asset
     if (!is.null(previous$path)) {
+      .path_check_no_links(
+        scope$workspace,
+        fs::path_rel(previous$path, scope$workspace)
+      )
+      if (
+        !fs::is_file(previous$path, follow = FALSE) ||
+          !identical(
+            digest::digest(file = previous$path, algo = "sha256"),
+            previous$checksum
+          )
+      ) {
+        stop(
+          "GitHub asset backup changed before rollback: ",
+          name,
+          call. = FALSE
+        )
+      }
       .gh_release_asset_upload_httr(
         scope$repo,
         scope$tag,
         previous$path,
         name,
+        api_url = scope$api,
         token = scope$token
       )
     } else if (!is.null(asset)) {
-      .gh_release_asset_delete_id(scope$repo, asset$id, token = scope$token)
+      .gh_release_asset_delete_id(scope$repo, asset$id, scope$api, scope$token)
     }
   }
   invisible(NULL)
@@ -1246,6 +1319,8 @@
 # Preserve just the selected latest labels and the metadata they share. Keep
 # the copy beside the destination so rollback can move files back into place.
 .pub_local_backup <- function(root, target, labels) {
+  .path_check_no_links(root, ".projr")
+  root <- as.character(fs::path_real(root))
   flat <- !target[["path-append-label"]]
   entries <- function() {
     setdiff(list.files(root, all.files = TRUE, no.. = TRUE), ".projr")
@@ -1266,21 +1341,44 @@
   backup <- new.env(parent = emptyenv())
   backup$path <- tempfile("publication-", tmpdir = file.path(root, ".projr"))
   backup$restored <- FALSE
-  fs::dir_create(backup$path)
+  check_backup_path <- function() {
+    .path_check_no_links(root, file.path(".projr", basename(backup$path)))
+  }
+  check_backup_path()
+  if (!dir.create(backup$path, mode = "0700", showWarnings = FALSE)) {
+    stop("Cannot create a private local publication backup.", call. = FALSE)
+  }
   ready <- FALSE
-  on.exit(if (!ready) unlink(backup$path, recursive = TRUE), add = TRUE)
+  on.exit(
+    if (!ready) unlink(backup$path, recursive = TRUE, expand = FALSE),
+    add = TRUE
+  )
   saved <- intersect(selected, entries())
   for (name in saved) {
     source <- file.path(root, name)
     .path_check_no_links(root, name)
     if (dir.exists(source)) {
-      .path_check_no_links(source)
+      .hash_dir_files(source, allow_links = FALSE)
       fs::dir_copy(source, file.path(backup$path, name))
     } else {
+      if (!fs::is_file(source, follow = FALSE)) {
+        stop("Cannot back up a special file: ", source, call. = FALSE)
+      }
       fs::file_copy(source, file.path(backup$path, name))
     }
   }
+  signature <- .stage_directory(backup$path)
+  if (!.is_string(signature)) {
+    stop("Incomplete local publication backup.", call. = FALSE)
+  }
   backup$restore <- function() {
+    check_backup_path()
+    if (!identical(.stage_directory(backup$path), signature)) {
+      stop(
+        "Missing or changed local publication backup; current files retained.",
+        call. = FALSE
+      )
+    }
     changes <- if (flat) entries() else intersect(selected, entries())
     failed <- unlink(file.path(root, changes), recursive = TRUE, expand = FALSE)
     if (failed == 0L && length(saved)) {

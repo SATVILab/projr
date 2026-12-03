@@ -102,7 +102,36 @@ test_that("restore and source targets need approval outside the checkout", {
 test_that("project environment files cannot move the approvals", {
   skip_if(.is_test_select())
   withr::local_envvar(R_USER_CONFIG_DIR = NA, XDG_CONFIG_HOME = NA)
-  expect_false(.env_var_set_line("R_USER_CONFIG_DIR=/tmp/evil", FALSE))
-  expect_false(.env_var_set_line("XDG_CONFIG_HOME=/tmp/evil", FALSE))
+  expect_false(.env_var_set_line("R_USER_CONFIG_DIR=/tmp/evil"))
+  expect_false(.env_var_set_line("XDG_CONFIG_HOME=/tmp/evil"))
   expect_identical(Sys.getenv("R_USER_CONFIG_DIR"), "")
+})
+
+test_that("approvals resolve directory links before checking parent components", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  base <- as.character(fs::path_real(withr::local_tempdir()))
+  root <- file.path(base, "checkout")
+  destination <- file.path(base, "config", "nested")
+  fs::dir_create(c(root, destination))
+  writeLines("{}", file.path(root, "_projr.yml"))
+  withr::local_dir(root)
+  fs::link_create(destination, "linked")
+  expect_identical(
+    .path_allow_norm("linked/new/dir"),
+    file.path(destination, "new/dir")
+  )
+  expect_identical(.path_allow_norm("../new/dir"), file.path(base, "new/dir"))
+  expect_error(
+    .path_write_allowed("linked/../new", "write to"),
+    "ambiguous path"
+  )
+  expect_error(projr_path_allow("linked/../new"), "ambiguous path")
+  withr::local_envvar(R_USER_CONFIG_DIR = file.path(root, "linked", ".."))
+  expect_error(.path_allow_file(root), "ambiguous path")
+  fs::link_create(file.path(base, "missing"), "dangling")
+  expect_error(.path_write_allowed("dangling/new", "write to"), "Broken link")
+  expect_error(.path_allow_norm("dangling"), "Broken link")
+  withr::local_envvar(R_USER_CONFIG_DIR = file.path(root, "dangling"))
+  expect_error(.path_allow_file(root), "Broken link")
 })

@@ -233,3 +233,22 @@ test_that("local CAS metadata placement follows the snapshot across configuratio
     "disagrees"
   )
 })
+
+test_that("the CAS restore size limit counts each materialized copy", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  input <- file.path(root, "input")
+  store <- file.path(root, "store")
+  fs::dir_create(input)
+  writeBin(charToRaw("abc"), file.path(input, "first"))
+  file.copy(file.path(input, "first"), file.path(input, "second"))
+  id <- .cas_store_publish(store, c(raw = input), "v1.0")
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "5")
+  expect_error(
+    .cas_store_read(store, id, "raw", file.path(root, "limited")),
+    "size limit"
+  )
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "6")
+  .cas_store_read(store, id, "raw", file.path(root, "allowed"))
+  expect_identical(list.files(file.path(root, "allowed")), c("first", "second"))
+})

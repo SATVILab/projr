@@ -63,6 +63,7 @@ projr_init_workspace <- function(
   if (is.null(profile) && !file.exists(path) && file.exists(legacy)) {
     path <- legacy
   }
+  path <- .init_project_file(root, path)
   config <- .init_json_read(path)
   existing <- config[["folders"]] %||% list()
   existing_paths <- vapply(

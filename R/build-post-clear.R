@@ -93,6 +93,7 @@
   if (!dir.exists(path_dir) || !nzchar(path_dir)) {
     return(invisible(FALSE))
   }
+  .path_write_require(path_dir, "clear build folders in")
   path_dir_vec <- path_dir |>
     .dir_ls(recursive = FALSE) |>
     .dir_build_version_dirs() |>
@@ -115,6 +116,7 @@
   if (!dir.exists(path_dir) || !nzchar(path_dir)) {
     return(invisible(FALSE))
   }
+  .path_write_require(path_dir, "clear build folders in")
   dir_vec <- path_dir |>
     .dir_ls(recursive = FALSE) |>
     .dir_build_version_dirs()

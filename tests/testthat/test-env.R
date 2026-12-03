@@ -15,12 +15,11 @@ test_that("projr_env_set works", {
       env <- environment()
       projr_env_set("_environment")
       expect_identical(Sys.getenv("TEST_VAR"), "abc")
-      .env_unset()
       expect_identical(Sys.getenv("TEST_VAR"), "abc")
       Sys.unsetenv("TEST_VAR")
-      .env_set("_environment", TRUE)
+      restore <- .build_env_start("_environment")
       expect_identical(Sys.getenv("TEST_VAR"), "abc")
-      .env_unset()
+      restore()
       expect_identical(Sys.getenv("TEST_VAR"), "")
       file.create("_environment.local") |> invisible()
       writeLines(c("TEST_VAR_LOCAL=abc", ""), "_environment.local")
@@ -31,11 +30,11 @@ test_that("projr_env_set works", {
       Sys.unsetenv("TEST_VAR_LOCAL")
       Sys.unsetenv("TEST_VAR_QUARTO")
       Sys.unsetenv("TEST_VAR_DEFAULT")
-      .env_set(unset = TRUE)
+      restore <- .build_env_start()
       expect_identical(Sys.getenv("TEST_VAR_LOCAL"), "abc")
       expect_identical(Sys.getenv("TEST_VAR_QUARTO"), "abc")
       expect_identical(Sys.getenv("TEST_VAR_DEFAULT"), "abc")
-      .env_unset()
+      restore()
       expect_identical(Sys.getenv("TEST_VAR_LOCAL"), "")
       expect_identical(Sys.getenv("TEST_VAR_QUARTO"), "")
       expect_identical(Sys.getenv("TEST_VAR_DEFAULT"), "")
@@ -43,13 +42,11 @@ test_that("projr_env_set works", {
       expect_identical(Sys.getenv("TEST_VAR_LOCAL"), "abc")
       expect_identical(Sys.getenv("TEST_VAR_QUARTO"), "abc")
       expect_identical(Sys.getenv("TEST_VAR_DEFAULT"), "abc")
-      .env_unset()
       expect_identical(Sys.getenv("TEST_VAR_LOCAL"), "abc")
       expect_identical(Sys.getenv("TEST_VAR_QUARTO"), "abc")
       expect_identical(Sys.getenv("TEST_VAR_DEFAULT"), "abc")
       Sys.setenv("TEST_VAR_QUARTO" = "def")
       expect_identical(Sys.getenv("TEST_VAR_QUARTO"), "def")
-      .env_unset()
       expect_identical(Sys.getenv("TEST_VAR_QUARTO"), "def")
       Sys.unsetenv("TEST_VAR_QUARTO")
     }
@@ -625,63 +622,28 @@ test_that(".build_env_check validates build environment", {
   )
 })
 
-test_that(".env_var_add_to_unset tracks variables to unset", {
-  skip_if(.is_test_cran())
+test_that("nested and failed builds restore their own environment", {
   skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  writeLines("{}", file.path(root, "_projr.yml"))
+  withr::local_envvar(c(PROJR_TEST_OUTER = NA, PROJR_TEST_INNER = ""))
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("PROJR_TEST_OUTER=value", "outer.env")
+    writeLines("PROJR_TEST_INNER=value", "inner.env")
+    outer <- .build_env_start("outer.env")
+    inner <- .build_env_start("inner.env")
+    expect_identical(Sys.getenv("PROJR_TEST_INNER"), "value")
+    inner()
+    expect_identical(Sys.getenv("PROJR_TEST_INNER", unset = NA), "")
+    expect_identical(Sys.getenv("PROJR_TEST_OUTER"), "value")
+    outer()
+    expect_identical(Sys.getenv("PROJR_TEST_OUTER", unset = NA), NA_character_)
 
-  # Clean up any existing list
-  list_path <- .env_file_get_path_list()
-  if (file.exists(list_path)) {
-    unlink(list_path)
-  }
-  if (file.exists(dirname(list_path))) {
-    unlink(dirname(list_path), recursive = TRUE)
-  }
-
-  # Test with unset = FALSE (should not track)
-  result <- .env_var_add_to_unset("TEST_VAR1", FALSE)
-  expect_false(result)
-  expect_false(file.exists(list_path))
-
-  # Test with unset = TRUE (should track)
-  result <- .env_var_add_to_unset("TEST_VAR1", TRUE)
-  expect_true(result)
-  expect_true(file.exists(list_path))
-
-  # Check content
-  vars <- readLines(list_path, warn = FALSE)
-  expect_true("TEST_VAR1" %in% vars)
-
-  # Add another variable
-  result <- .env_var_add_to_unset("TEST_VAR2", TRUE)
-  expect_true(result)
-  vars <- readLines(list_path, warn = FALSE)
-  expect_true("TEST_VAR2" %in% vars)
-
-  # Try to add duplicate - should return FALSE
-  result <- .env_var_add_to_unset("TEST_VAR1", TRUE)
-  expect_false(result)
-
-  # Clean up
-  unlink(dirname(list_path), recursive = TRUE)
-})
-
-test_that(".env_file_get_path_list returns consistent path", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  path1 <- .env_file_get_path_list()
-  path2 <- .env_file_get_path_list()
-
-  # Should always return same path
-  expect_identical(path1, path2)
-
-  # Should be in tempdir
-  expect_true(grepl(tempdir(), path1, fixed = TRUE))
-
-  # Should contain expected components
-  expect_true(grepl("projr-env_file", path1, fixed = TRUE))
-  expect_true(grepl("env.list", path1, fixed = TRUE))
+    writeLines("PROJR_TEST_OUTER=value", "_environment.local")
+    withr::local_envvar(PROJR_PROFILE = "invalid/profile")
+    expect_error(.build_env_start(), "profile")
+    expect_identical(Sys.getenv("PROJR_TEST_OUTER", unset = NA), NA_character_)
+  })
 })
 
 test_that(".env_file_activate_ind_ignore handles gitignore correctly", {
@@ -855,39 +817,6 @@ test_that(".env_profile_get_projr returns PROJR profiles", {
   expect_true("dev" %in% profiles)
 })
 
-test_that(".env_unset cleans up tracked variables", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  # Set up some vars to unset
-  Sys.setenv("UNSET_TEST_VAR1" = "value1")
-  Sys.setenv("UNSET_TEST_VAR2" = "value2")
-
-  # Track them
-  .env_var_add_to_unset("UNSET_TEST_VAR1", TRUE)
-  .env_var_add_to_unset("UNSET_TEST_VAR2", TRUE)
-
-  # Verify they're set
-  expect_identical(Sys.getenv("UNSET_TEST_VAR1"), "value1")
-  expect_identical(Sys.getenv("UNSET_TEST_VAR2"), "value2")
-
-  # Call .env_unset
-  .env_unset()
-
-  # Verify they're unset
-  expect_identical(Sys.getenv("UNSET_TEST_VAR1"), "")
-  expect_identical(Sys.getenv("UNSET_TEST_VAR2"), "")
-
-  # Verify list file is cleaned up
-  list_path <- .env_file_get_path_list()
-  expect_false(file.exists(list_path))
-  expect_false(file.exists(dirname(list_path)))
-
-  # Test when list file doesn't exist
-  result <- .env_unset()
-  expect_false(result)
-})
-
 test_that(".env_file_activate_ind handles non-existent files", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
@@ -900,7 +829,7 @@ test_that(".env_file_activate_ind handles non-existent files", {
     path = dir_test,
     code = {
       # Non-existent file should return FALSE without error
-      result <- .env_file_activate_ind("_nonexistent_env", FALSE)
+      result <- .env_file_activate_ind("_nonexistent_env")
       expect_false(result)
     }
   )
@@ -912,50 +841,35 @@ test_that(".env_var_set_line handles edge cases", {
 
   # Test with already set variable (should not override)
   Sys.setenv("ALREADY_SET" = "original")
-  result <- .env_var_set_line("ALREADY_SET=new_value", FALSE)
+  result <- .env_var_set_line("ALREADY_SET=new_value")
   expect_false(result)
   expect_identical(Sys.getenv("ALREADY_SET"), "original")
   Sys.unsetenv("ALREADY_SET")
 
   # Test with valid line and unset variable
   Sys.unsetenv("NEW_VAR")
-  result <- .env_var_set_line("NEW_VAR=test_value", FALSE)
+  result <- .env_var_set_line("NEW_VAR=test_value")
   expect_true(result)
   expect_identical(Sys.getenv("NEW_VAR"), "test_value")
   Sys.unsetenv("NEW_VAR")
 
   # Test with empty value
-  result <- .env_var_set_line("VAR_NAME=", FALSE)
+  result <- .env_var_set_line("VAR_NAME=")
   expect_false(result) # Empty value should not set
 
   # Test with invalid format (no equals)
   Sys.unsetenv("INVALID")
-  result <- .env_var_set_line("INVALID", FALSE)
+  result <- .env_var_set_line("INVALID")
   expect_false(result)
 
   # Test with comment
-  result <- .env_var_set_line("# COMMENT=value", FALSE)
+  result <- .env_var_set_line("# COMMENT=value")
   expect_false(result)
 
   # Test with inline comment
   Sys.unsetenv("INLINE_VAR")
-  result <- .env_var_set_line("INLINE_VAR=value # comment", FALSE)
+  result <- .env_var_set_line("INLINE_VAR=value # comment")
   expect_true(result)
   expect_identical(Sys.getenv("INLINE_VAR"), "value")
   Sys.unsetenv("INLINE_VAR")
-
-  # Test with unset = TRUE
-  Sys.unsetenv("TRACK_VAR")
-  result <- .env_var_set_line("TRACK_VAR=value", TRUE)
-  expect_true(result)
-  expect_identical(Sys.getenv("TRACK_VAR"), "value")
-
-  # Check it was added to unset list
-  list_path <- .env_file_get_path_list()
-  if (file.exists(list_path)) {
-    vars <- readLines(list_path, warn = FALSE)
-    expect_true("TRACK_VAR" %in% vars)
-    unlink(dirname(list_path), recursive = TRUE)
-  }
-  Sys.unsetenv("TRACK_VAR")
 })

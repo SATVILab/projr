@@ -269,6 +269,9 @@ def cmd_download(args):
                 token=args.get("token") or _resolve_token(args)[0] or None,
                 **_repo(args)
             )
+            limit = args.get("max_bytes")
+            if limit is not None and os.path.getsize(cached) > limit:
+                raise ValueError("Downloaded file exceeds PROJR_MAX_DOWNLOAD_SIZE.")
             dest = item["dest"]
             parent = os.path.dirname(dest)
             if parent:

@@ -159,19 +159,36 @@ projr_init_git <- function(commit = TRUE) {
 # Directories
 # ========================================
 
-.init_dir_std <- function(init_dir) {
+.init_dir_std <- function(init_dir, explicit = NULL) {
   if (!init_dir) {
     return(invisible(FALSE))
   }
-  .init_dir_std_impl()
+  .init_dir_std_impl(explicit)
 }
 
-.init_dir_std_impl <- function() {
+.init_dir_std_impl <- function(explicit = NULL) {
   labels <- names(.yml_dir_get(NULL))
   labels <- labels[grepl("^raw|^output|^cache", .dir_label_strip(labels))]
   if (length(labels)) {
     .cli_info("Preparing directories for {paste(labels, collapse = ', ')}")
-    lapply(labels, projr_path_get)
+    paths <- vapply(
+      labels,
+      projr_path_get,
+      character(1L),
+      create = FALSE,
+      format = "absolute"
+    )
+    missing <- unique(paths[!dir.exists(paths)])
+    resolved <- vapply(missing, .path_allow_resolve, character(1L))
+    root <- as.character(fs::path_real(.path_get()))
+    .project_write_path(missing[.path_within(resolved, root)], root)
+    # Only the concrete locations the caller supplied authorize this setup.
+    supplied <- fs::path_abs(as.character(unlist(explicit)), start = root)
+    .path_write_require(
+      missing[!resolved %in% supplied],
+      "create project directories in"
+    )
+    .dir_create(paths)
   }
   invisible(TRUE)
 }
@@ -195,12 +212,16 @@ projr_init_git <- function(commit = TRUE) {
 }
 
 
-.init_readme_std_impl_render <- function() {
+.init_readme_std_impl_render <- function(generated = FALSE) {
   if (file.exists(.path_get("README.Rmd"))) {
     .dep_install_only("rmarkdown")
     rmarkdown::render(
-      .path_get("README.Rmd"),
-      output_format = "md_document",
+      .readme_render_path(),
+      output_format = if (generated) {
+        rmarkdown::md_document()
+      } else {
+        "md_document"
+      },
       quiet = TRUE
     )
     .cli_info("Rendered README.Rmd.")
@@ -263,7 +284,7 @@ projr_init_git <- function(commit = TRUE) {
 
 .init_desc_std_impl <- function() {
   .init_desc_std_impl_get_contents() |>
-    writeLines(con = .path_get("DESCRIPTION"))
+    writeLines(con = .project_write_path(.path_get("DESCRIPTION")))
   if (file.exists(.path_get("VERSION"))) {
     readLines(.path_get("VERSION"), warn = FALSE) |>
       projr_version_set()
@@ -407,7 +428,7 @@ projr_init_git <- function(commit = TRUE) {
 }
 
 .init_engine_std_bookdown_output <- function() {
-  path_yml <- .path_get("_output.yml")
+  path_yml <- .project_write_path(.path_get("_output.yml"))
   if (file.exists(path_yml)) {
     .cli_debug("_output.yml already exists, so skipping.")
     return(invisible(FALSE))
@@ -420,7 +441,7 @@ projr_init_git <- function(commit = TRUE) {
 }
 
 .init_engine_std_bookdown_index <- function() {
-  path_index <- .path_get("index.Rmd")
+  path_index <- .project_write_path(.path_get("index.Rmd"))
   if (file.exists(path_index)) {
     .cli_debug("index.Rmd already exists, so skipping.")
     return(invisible(FALSE))
@@ -434,17 +455,17 @@ projr_init_git <- function(commit = TRUE) {
 # quarto project
 .init_engine_std_quarto_project <- function() {
   .dep_install("quarto")
-  path_yml <- .path_get("_quarto.yml")
+  path_yml <- .project_write_path(.path_get("_quarto.yml"))
   if (file.exists(path_yml)) {
     .cli_debug("_quarto.yml already exists, so skipping.")
     skipped <- 1
   } else {
     .init_engine_quarto_projects_content_yml() |>
-      yaml::write_yaml(.path_get("_quarto.yml"))
+      yaml::write_yaml(path_yml)
     .cli_info("Created _quarto.yml.")
     skipped <- 0
   }
-  path_index <- .path_get("index.qmd")
+  path_index <- .project_write_path(.path_get("index.qmd"))
   if (file.exists(path_index)) {
     .cli_debug("index.qmd already exists, so skipping.")
     skipped <- skipped + 1
@@ -459,7 +480,7 @@ projr_init_git <- function(commit = TRUE) {
 # quarto doc
 .init_engine_std_quarto <- function() {
   .dep_install("quarto")
-  path_qmd <- .path_get("intro.qmd")
+  path_qmd <- .project_write_path(.path_get("intro.qmd"))
   if (file.exists(path_qmd)) {
     .cli_debug("intro.qmd already exists, so skipping.")
     return(invisible(FALSE))
@@ -484,7 +505,7 @@ projr_init_git <- function(commit = TRUE) {
 # rmd
 .init_engine_std_rmd <- function() {
   .dep_install("rmarkdown")
-  path_rmd <- .path_get("intro.Rmd")
+  path_rmd <- .project_write_path(.path_get("intro.Rmd"))
   if (file.exists(path_rmd)) {
     .cli_debug("intro.Rmd already exists, so skipping.")
     return(invisible(FALSE))

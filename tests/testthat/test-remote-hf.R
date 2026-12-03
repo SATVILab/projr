@@ -151,6 +151,8 @@ test_that("the helper gets no credentials for other services", {
   withr::local_envvar(
     GITHUB_PAT = "gh",
     GH_TOKEN = "gh",
+    SSH_AUTH_SOCK = "socket",
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN = "fixture",
     AWS_SECRET_ACCESS_KEY = "aws",
     ZENODO_TOKEN_X = "z",
     OSF_PAT = "osf",
@@ -161,6 +163,8 @@ test_that("the helper gets no credentials for other services", {
     c(
       "GITHUB_PAT",
       "GH_TOKEN",
+      "SSH_AUTH_SOCK",
+      "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
       "AWS_SECRET_ACCESS_KEY",
       "ZENODO_TOKEN_X",
       "OSF_PAT"
@@ -581,4 +585,44 @@ test_that("HF archive tags can be completed by the same build across titles", {
     c("raw-data", "output")
   )
   expect_length(unique(dirs$run_id), 1L)
+})
+
+test_that("Hugging Face helper failures exclude signed URLs and token text", {
+  skip_if(.is_test_select())
+  local_mocked_bindings(
+    run = function(...) {
+      list(
+        status = 1L,
+        stdout = "",
+        stderr = "failed https://cdn.invalid/file?signature=fixture hf_fixture"
+      )
+    },
+    .package = "processx"
+  )
+  err <- tryCatch(
+    .hf_helper_run("download", runner = list(command = "mock")),
+    error = identity
+  )
+  expect_s3_class(err, "projr_hf_error")
+  expect_false(grepl("fixture", conditionMessage(err)))
+  withr::local_envvar(HF_ENDPOINT = "http://hub.invalid")
+  expect_error(.hf_helper_env(), "HTTPS")
+})
+
+test_that("Hugging Face checks the pinned file size before downloading", {
+  skip_if(.is_test_select())
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "3")
+  fake <- .test_hf_fake()
+  fake$commit_outside("data", "sample")
+  .with_hf_target(list(repo = "example/data"), {
+    expect_error(
+      .hf_get_many("data", withr::local_tempfile()),
+      "PROJR_MAX_DOWNLOAD_SIZE"
+    )
+  })
+  expect_false(any(vapply(
+    fake$calls,
+    function(x) identical(x$cmd, "download"),
+    logical(1)
+  )))
 })

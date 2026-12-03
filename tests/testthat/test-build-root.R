@@ -54,7 +54,10 @@ test_that("clearing old builds in .projr keeps project state", {
     "_projr.yml"
   )
   writeLines("1.2.0-1", "VERSION")
-  state <- file.path(".projr", c("config", "manifests", "logs", "source"))
+  state <- file.path(
+    ".projr",
+    c("config", "manifests", "logs", "source", "v1-notes")
+  )
   builds <- file.path(".projr", c("v1.0.0", "v1.1.0-1", "dev", "v1.2.0-1"))
   fs::dir_create(c(state, builds))
   writeLines("log", file.path(".projr", "BUILDLOG.md"))

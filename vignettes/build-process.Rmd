@@ -88,6 +88,16 @@ example while publishing or in a post-build hook, keeps the new state, which
 that commit records. Scripts and hooks can write anywhere, and those other
 writes are not undone.
 
+A build holds the Git-ignored `.projr/build.lock` in its checkout. A second
+independent build in that checkout stops with `projr_build_locked`. A nested
+build started by a script or hook shares the outer build's lock. On success
+or error, the outer build removes the lock if it still holds its original
+contents. If an interruption leaves the lock behind, confirm that no build is
+running in that checkout before deleting it and retrying. Publishing to a
+local archive takes a separate lock at `.projr/build.lock` under the archive
+root. See [Collaboration](collaboration.html#recover-when-a-collaborator-gets-there-first)
+for how to check a destination after an interrupted upload.
+
 Review the configured directories and destinations before building an unfamiliar project. An absolute path can point outside the checkout. To keep existing output when preparing a build, set `clear_output = "never"`. Renderers can still replace their own output files. Set `build.git: false` to disable automatic commits and pushes, and `build.renv: false` to disable dependency snapshots. If a package README uses the project package, projr installs the checked-out version into a temporary library for that render. Calling `projr_init_renviron()` separately adds optional defaults to the user's R environment file.
 
 ## Stage 1: Pre-Build

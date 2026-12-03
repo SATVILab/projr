@@ -48,7 +48,10 @@ projr_init_gha <- function(
   }
   root <- .init_project_root(project)
   filename <- paste0("projr-", template, ".yml")
-  path <- file.path(root, ".github", "workflows", filename)
+  path <- .init_project_file(
+    root,
+    file.path(root, ".github", "workflows", filename)
+  )
   if (publish && template != "devcontainer") {
     stop("publish applies to the devcontainer template.", call. = FALSE)
   }
@@ -57,6 +60,11 @@ projr_init_gha <- function(
   }
   if (badge) {
     repository <- .init_github_repository(root, repository)
+    readme <- file.path(root, "README.Rmd")
+    if (!file.exists(readme)) {
+      readme <- file.path(root, "README.md")
+    }
+    readme <- .init_project_file(root, readme)
   }
   if (file.exists(path) && !overwrite) {
     stop(
@@ -92,7 +100,7 @@ projr_init_gha <- function(
   }
   .init_write(path, function(file) writeLines(lines, file))
   if (badge) {
-    .gha_badge(root, repository, filename)
+    .gha_badge(readme, repository, filename)
   }
   invisible(path)
 }
@@ -106,11 +114,7 @@ projr_init_gha <- function(
   ))
 }
 
-.gha_badge <- function(root, repository, workflow) {
-  readme <- file.path(root, "README.Rmd")
-  if (!file.exists(readme)) {
-    readme <- file.path(root, "README.md")
-  }
+.gha_badge <- function(readme, repository, workflow) {
   lines <- if (file.exists(readme)) {
     readLines(readme, warn = FALSE)
   } else {

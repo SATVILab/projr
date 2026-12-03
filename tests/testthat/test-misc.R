@@ -554,3 +554,23 @@ test_that("PROJR_AUTO_INSTALL routes through the installer error handler", {
     )
   })
 })
+
+test_that("ZIP payload filenames are passed literally", {
+  skip_if(.is_test_select())
+  source <- withr::local_tempdir()
+  writeLines("data", file.path(source, "-measurements.csv"))
+  zip <- .zip_file("-measurements.csv", source, "payload")
+  expect_identical(utils::unzip(zip, list = TRUE)$Name, "-measurements.csv")
+})
+
+test_that("ZIP publication accepts contained file aliases", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  dir <- withr::local_tempdir()
+  writeLines("data", file.path(dir, "source"))
+  expect_true(file.symlink("source", file.path(dir, "alias")))
+  zip <- .zip_file("alias", dir, "payload")
+  out <- withr::local_tempdir()
+  utils::unzip(zip, exdir = out)
+  expect_identical(readLines(file.path(out, "alias")), "data")
+})

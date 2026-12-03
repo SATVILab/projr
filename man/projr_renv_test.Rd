@@ -24,7 +24,7 @@ a clean, temporary environment.
 Automatically creates a temporary project directory, initializes \code{renv},
 copies required files, disables the cache via
 \code{.Rprofile}, and then performs \code{renv::restore()}.
-Afterwards, it deletes the first library path where \code{renv} restored packages.
+Afterwards, it removes the temporary project's own \code{renv/library} if requested.
 
 \strong{Note:}
 To ensure isolation, the test runs in a directory that is completely separate

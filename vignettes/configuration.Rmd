@@ -473,7 +473,9 @@ The name under `remotes.github` supplies the release tag and title unless
 `remotes.github` registers a release named `reports` in the producer's
 repository. `repo: research-team/study-results` sends the files to a
 separate repository. A release such as `figures-main` can hold files from
-several project versions.
+several project versions. Set `GITHUB_API_URL` in the calling environment
+to select a GitHub Enterprise HTTPS endpoint. Authenticated GitHub reads require
+system libcurl 7.83.0 or later. GitHub writes use the original endpoint.
 
 | Field under `remotes.<type>.<title>` | Values and effect |
 |---|---|
@@ -705,6 +707,15 @@ the URL's `sha256`, as the version. When that version is already installed
 and the local files still match the record, `if-change` downloads nothing.
 An unpinned URL is downloaded again on each `if-change` check. These remotes
 keep no history, so only what the URL or record serves now is available.
+
+Zenodo API and file URLs must use HTTPS. projr sends the Zenodo token only
+to the configured API host and port. File links on other hosts or ports are
+downloaded anonymously. Authenticated access requires system libcurl 7.83.0
+or later to protect credentials when a download redirects. The tracked build
+log omits URL credentials, query strings and fragments from URL remotes.
+Restore retrieves recorded inputs from their archive using the version and
+snapshot. Keep expiring or credential-bearing source URLs in the local
+configuration when a new build needs them.
 
 Use `projr_yml_remote_add_url()`, `projr_yml_remote_add_zenodo()` and
 `projr_yml_remote_add_project()` to register these sources. Select a remote

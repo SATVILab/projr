@@ -17,6 +17,7 @@
 #' @export
 projr_version_set <- function(version, only_if_exists = TRUE) {
   .assert_flag(only_if_exists, TRUE)
+  .project_write_path(.path_get(c("DESCRIPTION", "VERSION")))
   .config_state$description <- NULL
   if (!is.null(.version_current_vec_get_init_desc())) {
     .version_set_desc(version)

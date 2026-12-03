@@ -118,15 +118,12 @@ projr_init_github <- function(
   prompt = .is_interactive_and_not_test()
 ) {
   .auth_check_github("creating GitHub repository")
-  user <- user %||%
-    tryCatch(
-      {
-        .init_github_token_login(.auth_get_github_pat_find())
-      },
-      error = function(e) {
-        NULL
-      }
-    )
+  token <- .auth_get_github_pat_find()
+  login <- NULL
+  if (is.null(user)) {
+    login <- .init_github_token_login(token)
+    user <- login
+  }
   if (!.is_string(user)) {
     stop(
       "Failed to get GitHub user information. Please check your GitHub authentication."
@@ -143,8 +140,21 @@ projr_init_github <- function(
     return(invisible(FALSE))
   }
 
+  login <- login %||% .init_github_token_login(token)
+  if (!.is_string(login) || tolower(user) != tolower(login)) {
+    stop(
+      "The GitHub token does not belong to the requested user.",
+      call. = FALSE
+    )
+  }
   .cli_info("Creating GitHub remote for user {user}")
-  .init_github_create(repo = repo_name, org = NULL, public = public)
+  .init_github_create(
+    repo_name,
+    org = NULL,
+    public,
+    owner = user,
+    token = token
+  )
 }
 
 #' Check if GitHub repository exists
@@ -167,6 +177,13 @@ projr_init_github <- function(
 ) {
   .assert_string(owner, required = TRUE)
   .assert_string(repo, required = TRUE)
+  if (
+    !grepl("^[A-Za-z0-9][A-Za-z0-9_-]*$", owner) ||
+      !grepl("^[A-Za-z0-9_.-]+$", repo) ||
+      repo %in% c(".", "..")
+  ) {
+    stop("Invalid GitHub repository owner or name.", call. = FALSE)
+  }
 
   base <- .github_api_base(api_url)
   url <- sprintf("%s/repos/%s/%s", base, owner, repo)
@@ -234,7 +251,7 @@ projr_init_github <- function(
     return(invisible(FALSE))
   }
 
-  repo_url <- sprintf("https://github.com/%s/%s", owner, repo)
+  repo_url <- sprintf("%s/%s/%s", .auth_github_host(), owner, repo)
 
   if (prompt) {
     .cli_info("GitHub repository already exists: {repo_url}")
@@ -314,12 +331,13 @@ projr_init_github <- function(
 
 # Create the GitHub repository, add it as `origin` and push the current
 # branch to it with upstream tracking (what usethis::use_github() did).
-.init_github_create <- function(repo, org, public) {
+.init_github_create <- function(repo, org, public, owner = org, token = NULL) {
   created <- tryCatch(
     .gh_repo_create_httr(
       name = repo,
       org = org,
       private = !public,
+      token = token,
       description = .init_github_repo_description()
     ),
     error = function(e) {
@@ -341,6 +359,17 @@ projr_init_github <- function(
   }
   html_url <- created[["html_url"]]
   clone_url <- created[["clone_url"]]
+  expected <- paste(sub("/$", "", .auth_github_host()), owner, repo, sep = "/")
+  if (
+    !identical(tolower(html_url), tolower(expected)) ||
+      !identical(tolower(clone_url), tolower(paste0(expected, ".git"))) ||
+      !identical(created[["private"]], !public)
+  ) {
+    stop(
+      "GitHub returned a different repository URL or visibility than requested.",
+      call. = FALSE
+    )
+  }
   .cli_success("Created GitHub repository {html_url}")
   branch <- .git_branch_get()
   pushed <- tryCatch(

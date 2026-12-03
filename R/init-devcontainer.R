@@ -42,7 +42,10 @@ projr_init_devcontainer <- function(
   .assert_flag(overwrite, TRUE)
   provider <- match.arg(provider)
   root <- .init_project_root(project)
-  path <- file.path(root, ".devcontainer", "devcontainer.json")
+  path <- .init_project_file(
+    root,
+    file.path(root, ".devcontainer", "devcontainer.json")
+  )
   if (file.exists(path) && !overwrite) {
     return(invisible(path))
   }
@@ -126,8 +129,14 @@ projr_init_devcontainer <- function(
 .devcontainer_rocker_image <- function(version) {
   tryCatch(
     {
-      request <- curl::new_handle(connecttimeout_ms = 800L, timeout_ms = 2000L)
-      token <- curl::curl_fetch_memory(
+      request <- .http_handle()
+      curl::handle_setopt(
+        request,
+        connecttimeout_ms = 800L,
+        timeout_ms = 2000L,
+        followlocation = FALSE
+      )
+      token <- .http_fetch(
         "https://auth.docker.io/token?service=registry.docker.io&scope=repository:rocker/r-ver:pull",
         request
       )
@@ -147,7 +156,7 @@ projr_init_devcontainer <- function(
         )
       )
       curl::handle_setopt(request, nobody = TRUE)
-      response <- curl::curl_fetch_memory(
+      response <- .http_fetch(
         paste0(
           "https://registry-1.docker.io/v2/rocker/r-ver/manifests/",
           version
@@ -272,7 +281,10 @@ projr_devcontainer_update_codespace <- function(
       call. = FALSE
     )
   }
-  path <- file.path(root, ".devcontainer", "devcontainer.json")
+  path <- .init_project_file(
+    root,
+    file.path(root, ".devcontainer", "devcontainer.json")
+  )
   if (!file.exists(path)) {
     stop("Initialize .devcontainer/devcontainer.json first.", call. = FALSE)
   }

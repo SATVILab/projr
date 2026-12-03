@@ -323,7 +323,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   # Merged settings expand build.dest into build.<type>; never save that form.
   .yml_build_legacy_stop(list_save[["build"]])
   path_yml <- .yml_get_path(profile)
-  yaml::write_yaml(list_save, path_yml)
+  yaml::write_yaml(list_save, .project_write_path(path_yml))
   .newline_append(path_yml)
   .config_state$live <- NULL
   invisible(TRUE)
@@ -336,6 +336,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   if (!.is_given_mid(profile)) {
     profile <- "default"
   }
+  .profile_check(profile)
   filename <- if (profile == "default") {
     "_projr.yml"
   } else {
@@ -383,7 +384,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 
 .yml_set_root <- function(list_save) {
   path_yml <- .yml_get_path("default")
-  yaml::write_yaml(list_save, path_yml)
+  yaml::write_yaml(list_save, .project_write_path(path_yml))
   .newline_append(path_yml)
   .config_state$live <- NULL
   invisible(TRUE)

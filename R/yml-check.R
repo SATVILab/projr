@@ -106,6 +106,7 @@ projr_yml_check <- function(profile = NULL) {
   nm_vec <- names(yml_dir)
   .assert_len(nm_vec, unique(nm_vec) |> length())
   .assert_len(nm_vec, nm_vec[nzchar(nm_vec)] |> length())
+  .assert_directory_labels(nm_vec)
   .yml_dir_check_not_project(nm_vec)
 
   # Check that no directory label ends in "-empty"
@@ -1059,6 +1060,12 @@ projr_yml_check <- function(profile = NULL) {
   }
   .assert_flag(settings[["path-style"]], nm = paste0(key, ".path-style"))
   endpoint <- settings[["endpoint"]]
+  if (!is.null(endpoint) && grepl("[?#]", endpoint)) {
+    stop(key, ".endpoint must omit queries and fragments.", call. = FALSE)
+  }
+  if (!is.null(endpoint) && startsWith(endpoint, "https://")) {
+    .https_origin(endpoint, "S3")
+  }
   # Plain http is only for a local test server such as MinIO.
   local <- "^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?(/|$)"
   if (

@@ -40,38 +40,43 @@
 #'
 #' @export
 projr_env_set <- function(file = NULL) {
-  .env_set(file, FALSE)
+  .env_set(file)
 }
 
-.env_set <- function(file = NULL, unset = FALSE) {
+.env_set <- function(file = NULL, previous = NULL) {
   .assert_chr_min(file)
   if (length(file)) {
     .assert_chr(file)
   }
-  .assert_flag(unset, TRUE)
-  .file_rm(.env_file_get_path_list())
   if (!is.null(file)) {
     for (x in file) {
-      .env_file_activate_ind(file = x, unset)
+      .env_file_activate_ind(file = x, previous)
     }
     return(invisible(TRUE))
   }
-  .env_file_activate_ind("_environment.local", unset)
+  .env_file_activate_ind("_environment.local", previous)
   env_profile_vec <- .env_profile_get()
   for (i in seq_along(env_profile_vec)) {
     .env_file_activate_ind(
       paste0("_environment-", env_profile_vec[[i]]),
-      unset
+      previous
     )
   }
-  .env_file_activate_ind("_environment", unset)
+  .env_file_activate_ind("_environment", previous)
   invisible(TRUE)
 }
 
 .env_profile_get <- function() {
   quarto_profile_vec <- .env_profile_get_quarto()
   profile_vec <- .env_profile_get_projr()
-  c(quarto_profile_vec, profile_vec) |>
+  profiles <- c(quarto_profile_vec, profile_vec)
+  if (any(grepl("[/\\\\]|[[:cntrl:]]", profiles))) {
+    stop(
+      "Environment profile names must be single filename components.",
+      call. = FALSE
+    )
+  }
+  profiles |>
     setdiff("required") |>
     unique()
 }
@@ -99,7 +104,7 @@ projr_env_set <- function(file = NULL) {
   invisible(TRUE)
 }
 
-.env_file_activate_ind <- function(file, unset) {
+.env_file_activate_ind <- function(file, previous = NULL) {
   path_env <- .path_get(file)
   if (!file.exists(path_env)) {
     return(invisible(FALSE))
@@ -107,7 +112,7 @@ projr_env_set <- function(file = NULL) {
   .env_file_activate_ind_ignore(file)
   fn_vec_local <- readLines(path_env, warn = FALSE)
   for (i in seq_along(fn_vec_local)) {
-    .env_var_set_line(fn_vec_local[[i]], unset)
+    .env_var_set_line(fn_vec_local[[i]], previous)
   }
 }
 
@@ -122,23 +127,40 @@ projr_env_set <- function(file = NULL) {
   invisible(FALSE)
 }
 
-.env_var_set_line <- function(line, unset) {
+.env_var_set_line <- function(line, previous = NULL) {
   # handle comments
   line <- sub("^#.*$", "", line)
   line <- sub("\\s+#.*$", "", line)
   env_var_nm <- .env_var_nm_get(line)
   env_var_val <- .env_var_val_get(line)
   specification_correct <- nzchar(env_var_nm) && nzchar(env_var_val)
-  # These locate the user's projr approvals; a project must not move them.
-  if (env_var_nm %in% c("R_USER_CONFIG_DIR", "XDG_CONFIG_HOME")) {
+  # Approval locations and destinations for API credentials belong to the user.
+  # Environment variable names are case-insensitive on Windows.
+  key <- if (.Platform$OS.type == "windows") toupper(env_var_nm) else env_var_nm
+  if (
+    startsWith(key, "PROJR_BUILD_") ||
+      key %in%
+        c(
+          "R_USER_CONFIG_DIR",
+          "XDG_CONFIG_HOME",
+          "PROJR_RUN_CONFIG",
+          "PROJR_MAX_DOWNLOAD_SIZE",
+          "PROJR_UV_VERSION",
+          "GITHUB_API_URL",
+          "PROJR_ZENODO_API",
+          "HF_ENDPOINT"
+        )
+  ) {
     return(invisible(FALSE))
   }
   unspecified <- !nzchar(Sys.getenv(env_var_nm))
   if (!specification_correct || !unspecified) {
     return(invisible(FALSE))
   }
+  if (!is.null(previous)) {
+    previous[[env_var_nm]] <- Sys.getenv(env_var_nm, unset = NA_character_)
+  }
   .env_var_set(nm = env_var_nm, val = env_var_val)
-  .env_var_add_to_unset(env_var_nm, unset)
   invisible(TRUE)
 }
 
@@ -166,38 +188,20 @@ projr_env_set <- function(file = NULL) {
   invisible(TRUE)
 }
 
-.env_var_add_to_unset <- function(env_var_nm, unset) {
-  if (!unset) {
-    return(invisible(FALSE))
-  }
-  path_file <- .env_file_get_path_list()
-  if (!file.exists(path_file)) {
-    .dir_create(dirname(path_file))
-    invisible(file.create(path_file))
-  }
-  fn_vec <- readLines(path_file, warn = FALSE)
-  if (env_var_nm %in% fn_vec) {
-    return(invisible(FALSE))
-  }
-  fn_vec <- c(fn_vec, env_var_nm)
-  writeLines(fn_vec, path_file)
-  .newline_append(path_file)
-  invisible(TRUE)
-}
-
-.env_file_get_path_list <- function() {
-  file.path(tempdir(), "projr-env_file", "env.list")
-}
-
-.env_unset <- function() {
-  if (!file.exists(.env_file_get_path_list())) {
-    return(invisible(FALSE))
-  }
-  fn_vec <- readLines(.env_file_get_path_list(), warn = FALSE)
-  for (i in seq_along(fn_vec)) {
-    if (.is_string(fn_vec[[i]])) {
-      eval(parse(text = paste0("Sys.unsetenv('", fn_vec[[i]], "')")))
+# Keep each build's cleanup private, including when a nested build starts or
+# activation fails after loading the first file.
+.build_env_start <- function(file = NULL) {
+  previous <- new.env(parent = emptyenv())
+  restore <- function() {
+    values <- as.list(previous, all.names = TRUE)
+    if (length(values)) {
+      .set_envvar(unlist(values, use.names = TRUE))
     }
+    invisible(NULL)
   }
-  .dir_rm(dirname(.env_file_get_path_list()))
+  complete <- FALSE
+  on.exit(if (!complete) restore())
+  .env_set(file, previous)
+  complete <- TRUE
+  restore
 }

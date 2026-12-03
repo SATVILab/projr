@@ -33,7 +33,7 @@
   }
   .assert_in(type, "github", TRUE)
   stage <- .dir_create_tmp_random()
-  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
   store <- file.path(stage, "manifests")
   repo <- .gh_repo_get()
   tag <- .remote_misc_github_tag_format(remote[["tag"]])
@@ -243,7 +243,7 @@
   }
 
   path_dir_save <- .dir_create_tmp_random()
-  on.exit(unlink(path_dir_save, recursive = TRUE), add = TRUE)
+  on.exit(unlink(path_dir_save, recursive = TRUE, expand = FALSE), add = TRUE)
   writeLines(version_file, file.path(path_dir_save, "VERSION"))
   if (type == "github") {
     repo <- .gh_repo_get()
@@ -340,18 +340,18 @@
     legacy <- file.path(remote_pre, "manifest.csv")
   } else if (type == "s3") {
     stage <- .dir_create_tmp_random()
-    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
     store <- .s3_manifest_stage(remote_pre, stage)
     legacy <- file.path(stage, "manifest.csv")
   } else if (type == "hf") {
     stage <- .dir_create_tmp_random()
-    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
     store <- .hf_manifest_stage(remote_pre, stage)
     legacy <- file.path(stage, "manifest.csv")
   } else {
     .assert_in(type, "github", TRUE)
     stage <- .dir_create_tmp_random()
-    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
     store <- file.path(stage, "manifests")
     tag <- .remote_misc_github_tag_format(remote_pre[["tag"]])
     scope <- .pub_github_scope(.gh_repo_get(), tag)
@@ -413,7 +413,7 @@
 .remote_get_version_file_non_project <- function(type, remote_pre) {
   path_dir_save <- .dir_create_tmp_random()
 
-  on.exit(unlink(path_dir_save, recursive = TRUE), add = TRUE)
+  on.exit(unlink(path_dir_save, recursive = TRUE, expand = FALSE), add = TRUE)
 
   remote <- if (type == "github") {
     remote_pre[["fn"]] <- "VERSION.zip"
@@ -459,6 +459,7 @@
   if (!.is_string(path) || !file.exists(path)) {
     return(character(0L))
   }
+  .path_check_no_links(dirname(path), basename(path))
   readLines(path, warn = FALSE)
 }
 

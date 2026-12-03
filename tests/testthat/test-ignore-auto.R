@@ -503,6 +503,7 @@ test_that(".ignore_auto_env ignores environment files", {
       # Create environment files
       file.create("_environment")
       file.create("_environment-dev")
+      file.create("_environment-clinical_trial")
       file.create("_environment.required")
       file.create("_environment.local")
 
@@ -515,7 +516,13 @@ test_that(".ignore_auto_env ignores environment files", {
 
       # Check that _environment.local is in .gitignore
       gitignore <- readLines(".gitignore")
-      expect_true(any(grepl("_environment.local", gitignore)))
+      expect_true("_environment.local" %in% gitignore)
+      expect_true(any(vapply(
+        rbuildignore,
+        grepl,
+        logical(1L),
+        x = "_environment-clinical_trial"
+      )))
     }
   )
 })

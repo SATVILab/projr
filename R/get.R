@@ -165,7 +165,7 @@ projr_get_github <- function(
   .assert_flag(overwrite, TRUE)
   workspace <- tempfile("projr-get-")
   fs::dir_create(workspace)
-  on.exit(unlink(workspace, recursive = TRUE), add = TRUE)
+  on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
   resolved <- .get_resolve(
     type,
     direct,
@@ -678,11 +678,13 @@ projr_get_github <- function(
       return(NULL)
     }
     zip <- .get_github_metadata(source, "VERSION.zip", workspace)
-    if (sum(utils::unzip(zip, list = TRUE)$Name == "VERSION") != 1L) {
+    entries <- utils::unzip(zip, list = TRUE)
+    if (sum(entries$Name == "VERSION") != 1L) {
       return(NULL)
     }
+    .size_check_zip(zip, "VERSION", entries)
     con <- unz(zip, "VERSION")
-    on.exit(close(con))
+    on.exit(close(con), add = TRUE)
     text <- readLines(con, warn = FALSE)
   } else if (source$type == "s3") {
     text <- .with_s3_target(

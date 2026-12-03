@@ -252,7 +252,10 @@ test_that(".cite_cff_set respects create parameter", {
       expect_true(result)
       expect_identical(
         calls,
-        list(list(args = list(), path = .test_path_real(dir_test)))
+        list(list(
+          args = list(outfile = .path_get("CITATION.cff")),
+          path = .test_path_real(dir_test)
+        ))
       )
     }
   )
@@ -309,4 +312,30 @@ test_that(".cite_citation_set can be called multiple times", {
       expect_identical(content1, content2)
     }
   )
+})
+
+test_that("citation readers receive literal data when metadata needs computation", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE)
+  usethis::with_project(project, {
+    original <- desc::description$new(file = "DESCRIPTION")
+    original$set("Authors@R", 'person(toupper("Pat"), "Tester")')
+    original$write()
+    fs::dir_create("inst")
+    writeLines('citHeader(paste("Cite", "this work"))', "inst/CITATION")
+    result <- .with_citation_source(function() {
+      list(
+        author = "Authors@R" %in% colnames(read.dcf("DESCRIPTION")),
+        has_citation = file.exists("inst/CITATION"),
+        package = read.dcf("DESCRIPTION", fields = "Package")[[1L]]
+      )
+    })
+    expect_false(result$author)
+    expect_false(result$has_citation)
+    expect_identical(result$package, original$get_field("Package"))
+    expect_true(file.exists("inst/CITATION"))
+    expect_true(desc::description$new(file = "DESCRIPTION")$has_fields(
+      "Authors@R"
+    ))
+  })
 })

@@ -161,8 +161,14 @@
 # services, which the helper (and the packages it loads) never needs.
 .hf_helper_env <- function() {
   env <- Sys.getenv()
-  other <- "^(GITHUB_PAT|GITHUB_TOKEN|GH_TOKEN|GH_ENTERPRISE_TOKEN|AWS_|ZENODO_|OSF_)"
-  env <- env[!grepl(other, names(env))]
+  other <- "^(GITHUB_PAT|GITHUB_TOKEN|GH_TOKEN|GH_ENTERPRISE_TOKEN|AWS_|ZENODO_|OSF_|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN_REQUEST_TOKEN|SSH_AUTH_SOCK)"
+  env <- env[
+    !grepl(other, names(env), ignore.case = .Platform$OS.type == "windows")
+  ]
+  endpoint <- Sys.getenv("HF_ENDPOINT")
+  if (nzchar(endpoint)) {
+    .https_origin(endpoint, "Hugging Face")
+  }
   c(
     as.list(env),
     HF_HUB_DISABLE_PROGRESS_BARS = "1",
@@ -183,6 +189,7 @@
   } else {
     "{}"
   }
+  fs::file_create(input, mode = "0600")
   writeLines(json, input, useBytes = TRUE)
   result <- processx::run(
     runner$command,
@@ -198,17 +205,25 @@
   )
   if (!identical(as.integer(result$status), 0L) || !is.list(out)) {
     error <- if (is.list(out)) out$error else NULL
+    message <- error$message %||%
+      paste0(
+        "The helper exited with status ",
+        result$status,
+        ". ",
+        trimws(result$stderr)
+      )
+    # SDK and transfer errors may include signed URLs. Keep the status and
+    # diagnostic text without embedding the request URL or a supplied token.
+    message <- .http_error_text(message)
+    message <- gsub("hf_[A-Za-z0-9]+", "<token>", message)
+    if (.is_string(args$token)) {
+      message <- gsub(args$token, "<token>", message, fixed = TRUE)
+    }
     .hf_error(
       subcommand,
       error$type %||% "HelperError",
       error$status,
-      error$message %||%
-        paste0(
-          "The helper exited with status ",
-          result$status,
-          ". ",
-          trimws(result$stderr)
-        )
+      message
     )
   }
   out
@@ -454,9 +469,21 @@
     fs::file_copy(session$meta[[keys[[i]]]], paths[[i]], overwrite = TRUE)
   }
   if (any(!staged)) {
-    oid <- if (is.null(session)) .hf_snapshot()$oid else session$oid
+    snapshot <- if (is.null(session)) {
+      .hf_snapshot()
+    } else {
+      list(oid = session$oid, files = session$remote)
+    }
+    sizes <- snapshot$files$size[match(keys[!staged], snapshot$files$path)]
+    limit <- .size_limit()
+    if (any(sizes > limit, na.rm = TRUE)) {
+      stop(.size_limit_message("A Hugging Face file"), call. = FALSE)
+    }
     args <- .hf_args()
-    args$revision <- oid
+    args$revision <- snapshot$oid
+    if (is.finite(limit)) {
+      args$max_bytes <- limit
+    }
     args$files <- lapply(which(!staged), function(i) {
       list(
         path_in_repo = keys[[i]],

@@ -97,3 +97,49 @@ test_that("a build nested in another does not restore its snapshot", {
   expect_true(.build_recovery_restore())
   expect_false(dir.exists(".projr/recovery"))
 })
+
+test_that("a failed post-build commit restores managed files", {
+  skip_if(.is_test_select())
+  project <- .test_recovery_project()
+  local_mocked_bindings(.build_post_commit_git = function(...) {
+    stop("commit failed")
+  })
+  expect_error(
+    projr_build_patch(msg = "Commit", project = project),
+    "commit failed"
+  )
+  expect_identical(projr_version_get(), "0.0.1")
+  expect_identical(list.files("_output"), "old.txt")
+  expect_false(dir.exists(".projr/recovery"))
+})
+
+test_that("nested production snapshots keep each build's recovery files", {
+  skip_if(.is_test_select())
+  project <- .test_recovery_project()
+  withr::local_envvar(PROJR_BUILD_UUID = "outer")
+  .build_recovery_start(project)
+  writeLines("outer changes", "_output/old.txt")
+  withr::with_envvar(c(PROJR_BUILD_UUID = "inner"), {
+    .build_recovery_start(project)
+    writeLines("inner changes", "_output/old.txt")
+    expect_true(.build_recovery_restore())
+    expect_identical(readLines("_output/old.txt"), "outer changes")
+  })
+  expect_true(.build_recovery_restore())
+  expect_identical(readLines("_output/old.txt"), "old")
+  expect_false(dir.exists(".projr/recovery"))
+})
+
+test_that("recovery snapshots exclude external outputs and reject project state", {
+  skip_if(.is_test_select())
+  project <- .test_recovery_project()
+  config <- yaml::read_yaml("_projr.yml")
+  outside <- withr::local_tempdir()
+  config$directories$output$path <- outside
+  yaml::write_yaml(config, "_projr.yml")
+  expect_false(outside %in% .build_recovery_dirs(project))
+  config$directories$output$path <- ".projr"
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(.build_recovery_start(project), "overlaps project state")
+  expect_false(dir.exists(".projr/recovery"))
+})

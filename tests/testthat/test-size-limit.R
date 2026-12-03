@@ -43,9 +43,67 @@ test_that("a download over the limit stops with a message naming the setting", {
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "1KB")
   expect_error(
     .download_file(url, file.path(dir, "dest.bin")),
-    "size limit.*PROJR_MAX_DOWNLOAD_SIZE"
+    "download of dest[.]bin.*size limit.*PROJR_MAX_DOWNLOAD_SIZE"
   )
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "10KB")
   .download_file(url, file.path(dir, "dest.bin"))
   expect_identical(file.size(file.path(dir, "dest.bin")), 5000)
+})
+
+test_that("whole remote ZIPs validate all member names even without a size limit", {
+  skip_if(.is_test_select())
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "none")
+  destination <- withr::local_tempdir()
+  members <- c("valid", "./unexpected")
+  local_mocked_bindings(
+    unzip = function(zipfile, list = FALSE, ...) {
+      if (!list) {
+        stop("unexpected extraction")
+      }
+      data.frame(Name = members, Length = 1)
+    },
+    .package = "utils"
+  )
+  expect_error(.unzip_remote("payload.zip", destination), "Unsafe path")
+  members <- c("nested/", "nested")
+  expect_error(.unzip_remote("payload.zip", destination), "Duplicate member")
+})
+
+test_that("whole remote ZIPs extract nested files and respect destination links", {
+  skip_if(.is_test_select())
+  dir <- withr::local_tempdir()
+  archive <- file.path(dir, "archive.zip")
+  input <- file.path(dir, "input")
+  dest <- file.path(dir, "out")
+  fs::dir_create(file.path(input, "nested"))
+  writeLines("data", file.path(input, "nested", "result.txt"))
+  withr::with_dir(input, utils::zip(archive, "nested", flags = "-rq"))
+  .unzip_remote(archive, dest)
+  expect_identical(readLines(file.path(dest, "nested", "result.txt")), "data")
+
+  skip_on_os("windows")
+  held <- file.path(dest, "nested", "result.txt")
+  unlink(held)
+  fs::link_create(file.path(dir, "missing"), held)
+  expect_error(.unzip_remote(archive, dest), "through the link")
+  fs::dir_delete(file.path(dest, "nested"))
+  fs::link_create(input, file.path(dest, "nested"))
+  expect_error(.unzip_remote(archive, dest), "through the link")
+})
+
+test_that("GitHub version lookup checks the size of its ZIP member", {
+  skip_if(.is_test_select())
+  dir <- withr::local_tempdir()
+  zip <- file.path(dir, "VERSION.zip")
+  writeLines("Project: 1.0.0", file.path(dir, "VERSION"))
+  withr::with_dir(dir, utils::zip(zip, "VERSION", flags = "-q"))
+  local_mocked_bindings(.get_github_metadata = function(...) zip)
+  withr::local_options(projr.github.token_name = "original")
+  source <- list(type = "github", assets = "VERSION.zip", token = "archive")
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "10")
+  expect_error(.get_archive_version(source, dir), "size limit")
+  expect_identical(getOption("projr.github.token_name"), "original")
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "100")
+  expect_identical(.get_archive_version(source, dir), "v1.0.0")
+  expect_identical(getOption("projr.github.token_name"), "original")
 })

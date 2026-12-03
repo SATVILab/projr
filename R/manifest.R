@@ -169,6 +169,7 @@
   if (!.is_string(path) || !file.exists(path)) {
     return(.zero_tbl_get_manifest())
   }
+  .path_check_no_links(dirname(path), basename(path))
   if (dir.exists(path)) {
     return(.manifest_store_read(path))
   }

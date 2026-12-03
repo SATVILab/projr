@@ -67,6 +67,7 @@
       .build_project_approve(root)
     }
   }
+  .path_check_no_links(file.path(root, ".projr"))
   if (needs_config) {
     .build_init_config(root)
   }
@@ -83,8 +84,8 @@
   key <- digest::digest(enc2utf8(root), algo = "sha256", serialize = FALSE)
   file <- file.path(user_config, "build-approvals", key)
   # A checkout cannot grant itself permission using files under its own root.
-  actual <- .path_resolve_links(fs::path_abs(file))
-  if (!fs::path_has_parent(actual, root)) file
+  actual <- .path_allow_resolve(file)
+  if (!.path_within(actual, root)) actual
 }
 
 .build_project_approve <- function(root) {
