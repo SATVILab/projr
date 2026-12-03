@@ -853,9 +853,25 @@ projr_source <- function(
       dirs = vapply(
         from,
         function(label) {
-          as.character(fs::path_abs(
+          dir <- as.character(fs::path_abs(
             projr_path_get_dir(label, create = FALSE, safe = TRUE)
           ))
+          # The producer's configuration chooses this path: copy only from
+          # inside the producer, never from elsewhere on this machine.
+          resolved <- .path_resolve_links(dir, allow_broken = TRUE)
+          if (
+            !.path_within(resolved, as.character(fs::path_real(.path_get())))
+          ) {
+            stop(
+              "build.source: the producer's ",
+              label,
+              " directory (",
+              dir,
+              ") is outside the producer project.",
+              call. = FALSE
+            )
+          }
+          dir
         },
         character(1L)
       )

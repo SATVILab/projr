@@ -234,7 +234,11 @@
   # An excluded chapter in an include or profile can override the root selection.
   files <- inspection$files$config
   for (path in unique(as.character(fs::path_real(files[file.exists(files)])))) {
-    original <- yaml::read_yaml(path, handlers = list(seq = identity))
+    original <- yaml::read_yaml(
+      path,
+      handlers = list(seq = identity),
+      eval.expr = FALSE
+    )
     config <- original
     if (path == main) {
       config$project$render <- as.list(inputs)

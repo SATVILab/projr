@@ -21,7 +21,7 @@
       }
       text <- rawToChar(bytes)
       Encoding(text) <- "UTF-8"
-      yaml::yaml.load(text, error.label = path)
+      yaml::yaml.load(text, error.label = path, eval.expr = FALSE)
     },
     inputs$bytes,
     inputs$paths

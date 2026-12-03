@@ -285,7 +285,10 @@
     return(FALSE)
   }
   front <- tryCatch(
-    yaml::yaml.load(paste(lines[2:(fences[[2L]] - 1L)], collapse = "\n")),
+    yaml::yaml.load(
+      paste(lines[2:(fences[[2L]] - 1L)], collapse = "\n"),
+      eval.expr = FALSE
+    ),
     error = function(e) NULL
   )
   keys <- names(unlist(front))
