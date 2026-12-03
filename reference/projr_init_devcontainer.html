@@ -59,7 +59,8 @@ preserved unless <code>overwrite = TRUE</code>.</p>
 <span>  image <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  provider <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"satvilab"</span>, <span class="st">"rocker"</span>, <span class="st">"bioconductor"</span><span class="op">)</span>,</span>
 <span>  extensions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"REditorSupport.r"</span>, <span class="st">"quarto.quarto"</span>, <span class="st">"redhat.vscode-yaml"</span>,</span>
-<span>    <span class="st">"Posit.air-vscode"</span><span class="op">)</span>,</span>
+<span>    <span class="st">"Posit.air-vscode"</span>, <span class="st">"GitHub.vscode-github-actions"</span>, <span class="st">"ms-python.python"</span>,</span>
+<span>    <span class="st">"ms-toolsai.jupyter"</span><span class="op">)</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  project <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -83,7 +84,9 @@ preserved unless <code>overwrite = TRUE</code>.</p>
 
 
 <dt id="arg-extensions">extensions<a class="anchor" aria-label="anchor" href="#arg-extensions"></a></dt>
-<dd><p>VS Code extension IDs. An empty vector omits extensions.</p></dd>
+<dd><p>VS Code extension IDs. The defaults include R, Quarto,
+YAML, Air, GitHub Actions, Python, and Jupyter. An empty vector omits
+extensions.</p></dd>
 
 
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
