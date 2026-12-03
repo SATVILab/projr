@@ -76,11 +76,14 @@ test_that("the bundled helper is found and reports a missing package", {
   script <- system.file("python", "projr_hf.py", package = "projr")
   expect_true(nzchar(script))
   expect_identical(
-    readLines(script, n = 4L),
+    readLines(script, n = 7L),
     c(
       "# /// script",
       "# requires-python = \">=3.9\"",
-      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0\"]",
+      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0,<2\"]",
+      "#",
+      "# [tool.uv]",
+      "# exclude-newer = \"2026-12-01T00:00:00Z\"",
       "# ///"
     )
   )
