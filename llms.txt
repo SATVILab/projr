@@ -178,6 +178,17 @@ Functions for getting project paths
 
 Helper functions for project initialisation
 
+- [`projr_init_compendium()`](https://satvilab.github.io/projr/reference/projr_init_compendium.md)
+  : Initialize a compendium
+- [`projr_init_workspace()`](https://satvilab.github.io/projr/reference/projr_init_workspace.md)
+  : Initialize a VS Code workspace
+- [`projr_init_devcontainer()`](https://satvilab.github.io/projr/reference/projr_init_devcontainer.md)
+  : Initialize an R devcontainer
+- [`projr_devcontainer_add_codespace()`](https://satvilab.github.io/projr/reference/projr_devcontainer_add_codespace.md)
+  [`projr_devcontainer_update_codespace()`](https://satvilab.github.io/projr/reference/projr_devcontainer_add_codespace.md)
+  : Add or update repository permissions for new GitHub Codespaces
+- [`projr_init_gha()`](https://satvilab.github.io/projr/reference/projr_init_gha.md)
+  : Initialize a GitHub Actions workflow
 - [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_all()`](https://satvilab.github.io/projr/reference/projr_init.md)
@@ -257,6 +268,11 @@ Functions for managing \_projr.yml configuration
   [`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
   [`projr_yml_remote_add_hf()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
   : Register a remote
+
+- [`projr_yml_remote_add_url()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md)
+  [`projr_yml_remote_add_zenodo()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md)
+  [`projr_yml_remote_add_project()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md)
+  : Register a read-only source
 
 - [`projr_yml_dest_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)
   [`projr_yml_source_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)

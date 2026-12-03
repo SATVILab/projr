@@ -36,7 +36,7 @@ each entry point (e.g. "build the report only") can be a profile.
 ``` r
 projr_comp_clone(profile = NULL)
 
-projr_comp_run(profile = NULL)
+projr_comp_run(profile = NULL, build = NULL, restore = FALSE)
 ```
 
 ## Arguments
@@ -45,6 +45,15 @@ projr_comp_run(profile = NULL)
 
   character. Compendium profile(s) to read `comp` from. `NULL` uses the
   usual profile selection.
+
+- build:
+
+  Optional build mode to apply to every project for this run.
+
+- restore:
+
+  Restore each project's `renv.lock`, or install dependencies from
+  `DESCRIPTION` when there is no lockfile, before building.
 
 ## Value
 

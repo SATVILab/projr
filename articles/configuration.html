@@ -1213,6 +1213,17 @@ still match the record, <code>if-change</code> downloads nothing. An
 unpinned URL is downloaded again on each <code>if-change</code> check.
 These remotes keep no history, so only what the URL or record serves now
 is available.</p>
+<p>Use <code><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_url()</a></code>,
+<code><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_zenodo()</a></code> and
+<code><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_project()</a></code> to register these sources.
+Select a remote with <code><a href="../reference/projr_yml_select_remote.html">projr_yml_source_add()</a></code>. For a project
+remote, <code>profile</code> selects the configuration file to edit and
+<code>producer_profile</code> selects the producer’s profile. This
+example maps the producer’s <code>output</code> to the consumer’s
+<code>raw-data</code>.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_project</a></span><span class="op">(</span><span class="st">"analysis"</span>, path <span class="op">=</span> <span class="st">"../analysis"</span>, stage <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/projr_yml_select_remote.html">projr_yml_source_add</a></span><span class="op">(</span><span class="st">"analysis"</span>, content <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"raw-data"</span> <span class="op">=</span> <span class="st">"output"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="building-several-projects-in-order">Building several projects in order<a class="anchor" aria-label="anchor" href="#building-several-projects-in-order"></a>
@@ -1220,15 +1231,15 @@ is available.</p>
 <p>A compendium’s <code>_projr.yml</code> can list its repositories
 under <code>comp.repos</code> (repos.list lines, used as written) and
 the projects to build, in order, under <code>comp.projects</code>:</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
-<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span></span>
-<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/AnalysisPrimary@primary AnalysisPrimary</span></span>
-<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/ReportPrimary ReportPrimary</span></span>
-<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span></span>
-<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
-<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
-<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span></span>
-<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span></span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/AnalysisPrimary@primary AnalysisPrimary</span></span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/ReportPrimary ReportPrimary</span></span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span></span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span></span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
 <p><code><a href="../reference/projr_comp_clone.html">projr_comp_clone()</a></code> clones them with the
 <code>repos</code> tool. <code><a href="../reference/projr_comp_clone.html">projr_comp_run()</a></code> builds each
 project in a fresh R session started in its directory, so its own renv
@@ -1242,6 +1253,25 @@ replace <code>comp.projects</code>, so
 chain. Each project takes its inputs from its own
 <code>build.source</code>, for example a <code>project</code> remote
 with <code>stage: dev</code>.</p>
+<p>Use <code>projr_init_compendium(repos = ..., projects = ...)</code>
+to create or update these lists. Supply <code>profile</code> to edit a
+named profile. Use <code><a href="../reference/projr_init_workspace.html">projr_init_workspace()</a></code> to open the
+compendium and its repositories as a VS Code multi-root workspace. An
+explicit <code>profile</code> produces a separate workspace file.
+Explicit folders can be used without the <code>repos</code> command.</p>
+<p>For a manual GitHub Actions build, use
+<code>projr_init_gha(badge = TRUE)</code>. The generated workflow
+restores each checkout’s dependencies and runs development builds.
+<code>projr_comp_run(build = "dev", restore = TRUE)</code> applies the
+same override locally. The badge is added to README.Rmd when
+available.</p>
+<p>Use <code>projr_init_devcontainer(r_version = "lockfile")</code> to
+create a devcontainer for the R version in <code>renv.lock</code>. Use
+<code>projr_init_gha("devcontainer")</code> to validate it in GitHub
+Actions, or supply <code>publish = TRUE</code> to allow a manual run on
+the default branch to publish its image to GHCR. The <a href="https://github.com/SATVILab/devcontainers/releases/tag/r-catalogue-47066115559" class="external-link">SATVILab
+image catalogue</a> lists the available versions, digests and
+architectures.</p>
 <p><code>directories.&lt;label&gt;.source</code> and a
 <code>source</code> field under <code>remotes</code> are no longer
 supported. Use <code>build.source</code> instead.</p>
@@ -1262,7 +1292,7 @@ whether to keep the local files, replace them or cancel. Otherwise
 same label and <code>build.source</code> does not choose one, name it
 with <code>remote</code>. <code>version = "current"</code> restores this
 checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-survey"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>

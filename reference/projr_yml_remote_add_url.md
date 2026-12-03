@@ -1,0 +1,115 @@
+# Register a read-only source
+
+Register a download or producer project in the selected configuration.
+Use
+[`projr_yml_source_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md)
+to select it for builds and map directory labels, e.g.
+`content = c("raw-data" = "output")`.
+
+## Usage
+
+``` r
+projr_yml_remote_add_url(
+  title,
+  url,
+  path = NULL,
+  sha256 = NULL,
+  extract = NULL,
+  profile = "default",
+  overwrite = FALSE
+)
+
+projr_yml_remote_add_zenodo(
+  title,
+  record = NULL,
+  concept = NULL,
+  files = NULL,
+  extract = NULL,
+  token = NULL,
+  profile = "default",
+  overwrite = FALSE
+)
+
+projr_yml_remote_add_project(
+  title,
+  path = NULL,
+  repo = NULL,
+  producer_profile = NULL,
+  stage = NULL,
+  profile = "default",
+  overwrite = FALSE
+)
+```
+
+## Arguments
+
+- title:
+
+  Remote name.
+
+- url:
+
+  HTTPS URL.
+
+- path:
+
+  For a URL, the downloaded file name. For a project, the producer's
+  path relative to this project or an absolute path.
+
+- sha256:
+
+  Expected SHA-256 of the downloaded file.
+
+- extract:
+
+  Extract downloaded archives when TRUE.
+
+- profile:
+
+  Configuration file to write.
+
+- overwrite:
+
+  Replace an existing registration of the same type and title.
+
+- record:
+
+  Exact Zenodo record number.
+
+- concept:
+
+  Zenodo concept number, used instead of `record`.
+
+- files:
+
+  Zenodo file names to download. NULL downloads every file.
+
+- token:
+
+  Name of the Zenodo token, supplied through `ZENODO_TOKEN_<NAME>`.
+
+- repo:
+
+  GitHub producer as `owner/repo` or `owner/repo@branch`, used instead
+  of `path`.
+
+- producer_profile:
+
+  Profile(s) to read in a local producer.
+
+- stage:
+
+  `"output"` (the default) or `"dev"` for a local producer.
+
+## Value
+
+Invisibly, TRUE.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+projr_yml_remote_add_project("producer", path = "../producer", stage = "dev")
+projr_yml_source_add("producer", content = c("raw-data" = "output"))
+} # }
+```

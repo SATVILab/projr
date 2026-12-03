@@ -115,7 +115,7 @@ entry point (e.g. "build the report only") can be a profile.</p>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">projr_comp_clone</span><span class="op">(</span>profile <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">projr_comp_run</span><span class="op">(</span>profile <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">projr_comp_run</span><span class="op">(</span>profile <span class="op">=</span> <span class="cn">NULL</span>, build <span class="op">=</span> <span class="cn">NULL</span>, restore <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -125,6 +125,15 @@ entry point (e.g. "build the report only") can be a profile.</p>
 <dl><dt id="arg-profile">profile<a class="anchor" aria-label="anchor" href="#arg-profile"></a></dt>
 <dd><p>character. Compendium profile(s) to read <code>comp</code> from.
 <code>NULL</code> uses the usual profile selection.</p></dd>
+
+
+<dt id="arg-build">build<a class="anchor" aria-label="anchor" href="#arg-build"></a></dt>
+<dd><p>Optional build mode to apply to every project for this run.</p></dd>
+
+
+<dt id="arg-restore">restore<a class="anchor" aria-label="anchor" href="#arg-restore"></a></dt>
+<dd><p>Restore each project's <code>renv.lock</code>, or install dependencies
+from <code>DESCRIPTION</code> when there is no lockfile, before building.</p></dd>
 
 </dl></div>
     <div class="section level2">

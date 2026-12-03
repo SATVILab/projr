@@ -744,6 +744,23 @@ version is already installed and the local files still match the record,
 each `if-change` check. These remotes keep no history, so only what the
 URL or record serves now is available.
 
+Use
+[`projr_yml_remote_add_url()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md),
+[`projr_yml_remote_add_zenodo()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md)
+and
+[`projr_yml_remote_add_project()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md)
+to register these sources. Select a remote with
+[`projr_yml_source_add()`](https://satvilab.github.io/projr/reference/projr_yml_select_remote.md).
+For a project remote, `profile` selects the configuration file to edit
+and `producer_profile` selects the producer’s profile. This example maps
+the producer’s `output` to the consumer’s `raw-data`.
+
+``` r
+
+projr_yml_remote_add_project("analysis", path = "../analysis", stage = "dev")
+projr_yml_source_add("analysis", content = c("raw-data" = "output"))
+```
+
 ### Building several projects in order
 
 A compendium’s `_projr.yml` can list its repositories under `comp.repos`
@@ -774,6 +791,27 @@ profile can replace `comp.projects`, so
 `projr_comp_run(profile = "report-only")` can run a shorter chain. Each
 project takes its inputs from its own `build.source`, for example a
 `project` remote with `stage: dev`.
+
+Use `projr_init_compendium(repos = ..., projects = ...)` to create or
+update these lists. Supply `profile` to edit a named profile. Use
+[`projr_init_workspace()`](https://satvilab.github.io/projr/reference/projr_init_workspace.md)
+to open the compendium and its repositories as a VS Code multi-root
+workspace. An explicit `profile` produces a separate workspace file.
+Explicit folders can be used without the `repos` command.
+
+For a manual GitHub Actions build, use `projr_init_gha(badge = TRUE)`.
+The generated workflow restores each checkout’s dependencies and runs
+development builds. `projr_comp_run(build = "dev", restore = TRUE)`
+applies the same override locally. The badge is added to README.Rmd when
+available.
+
+Use `projr_init_devcontainer(r_version = "lockfile")` to create a
+devcontainer for the R version in `renv.lock`. Use
+`projr_init_gha("devcontainer")` to validate it in GitHub Actions, or
+supply `publish = TRUE` to allow a manual run on the default branch to
+publish its image to GHCR. The [SATVILab image
+catalogue](https://github.com/SATVILab/devcontainers/releases/tag/r-catalogue-47066115559)
+lists the available versions, digests and architectures.
 
 `directories.<label>.source` and a `source` field under `remotes` are no
 longer supported. Use `build.source` instead.
