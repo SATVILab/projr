@@ -34,7 +34,7 @@
   max_bytes = NULL
 ) {
   method <- toupper(method)
-  handle <- curl::new_handle()
+  handle <- .http_handle()
   curl::handle_setopt(
     handle,
     useragent = .gh_request_useragent(),
@@ -301,8 +301,30 @@
       ]]))
       delay <- max(delay, reset - as.numeric(Sys.time()), na.rm = TRUE)
     }
+    if (delay > 900) {
+      stop(
+        "GitHub asked projr to wait ",
+        ceiling(delay / 60),
+        " minutes before retrying (rate limit). Try again later.",
+        call. = FALSE
+      )
+    }
     .gh_read_sleep(delay)
   }
 }
 
 .gh_read_sleep <- function(seconds) Sys.sleep(seconds)
+
+# A curl handle for projr's network requests: give up on servers that do not
+# connect or stall, and never follow a redirect away from https.
+.http_handle <- function() {
+  handle <- curl::new_handle(
+    connecttimeout = 60,
+    low_speed_limit = 1,
+    low_speed_time = 300
+  )
+  if ("redir_protocols_str" %in% names(curl::curl_options())) {
+    curl::handle_setopt(handle, redir_protocols_str = "https")
+  }
+  handle
+}

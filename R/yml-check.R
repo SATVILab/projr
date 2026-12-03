@@ -650,9 +650,10 @@ projr_yml_check <- function(profile = NULL) {
     .yml_check_remote_mapping(settings, key, c(fields, "extract", "get"))
     .assert_flag(settings[["extract"]], nm = paste0(key, ".extract"))
     if (type == "url") {
+      # Plain http lets anyone on the network replace the download.
       .assert_detect_single(
         settings[["url"]],
-        "^https?://",
+        "^https://",
         TRUE,
         nm = paste0(key, ".url")
       )
@@ -1052,8 +1053,18 @@ projr_yml_check <- function(profile = NULL) {
   }
   .assert_flag(settings[["path-style"]], nm = paste0(key, ".path-style"))
   endpoint <- settings[["endpoint"]]
-  if (!is.null(endpoint) && !grepl("^https?://", endpoint)) {
-    stop(key, ".endpoint must be an http(s) URL.", call. = FALSE)
+  # Plain http is only for a local test server such as MinIO.
+  local <- "^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?(/|$)"
+  if (
+    !is.null(endpoint) &&
+      !grepl("^https://", endpoint) &&
+      !grepl(local, endpoint)
+  ) {
+    stop(
+      key,
+      ".endpoint must be an https URL (http only for localhost).",
+      call. = FALSE
+    )
   }
   invisible(TRUE)
 }
