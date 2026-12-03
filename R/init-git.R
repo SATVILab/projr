@@ -2,7 +2,7 @@
 # Git
 # ========================================
 
-.init_git <- function(git, commit) {
+.init_git <- function(git, commit, prompt = .is_interactive_and_not_test()) {
   # need to add Git user config...
   if (!git) {
     return(invisible(FALSE))
@@ -12,7 +12,7 @@
   .ignore_auto(TRUE)
   if (commit) {
     .init_git_config()
-    .init_git_commit()
+    .init_git_commit(prompt)
   }
   .init_git_suggest_git()
   invisible(TRUE)

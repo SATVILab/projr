@@ -198,7 +198,8 @@ and `Thumbs.db`. You can delete those defaults after initialization.
 | `pipelines.<name>.stages.<stage>` | Specify `scripts`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
 | `pipelines.<name>.stages.<stage>.files` | File paths or globs from the project root for additional dependencies, such as a sourced R file or a parameter file. Each entry must match an existing file. |
 | `pipelines.<name>.stages.<stage>.always-run` | Set to `true` for work with external effects or dependencies that cannot be fingerprinted. Defaults to `false`. |
-| `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds fall back to `build.pipeline`. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
+| `build.readme` | Render the root README.Rmd during production builds (default `true`). Set to `false` to skip rendering. Builds that commit with command-line Git check for a stale README when the usethis pre-commit hook is installed. |
+| `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds inherit scripts from `build.pipeline`, with its hooks enabled only when that pipeline is explicitly selected for development. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
 Use a `parallel` entry in a script list to group independent branches. Each
 branch contains a script or a sequence of scripts that run in order. An
@@ -308,7 +309,27 @@ library takes precedence, and explicit renv library settings are respected.
 A missing renderer dependency stops the build with the package names and the
 installation command for the project library.
 
-### Archive version checks
+### Project metadata
+
+For an analysis project, initialization can store the title, description and
+contributors in the base configuration. A new README and citation file use
+these fields. Existing R packages use their DESCRIPTION.
+
+```yaml
+metadata:
+  title: Field survey
+  description: Summarizes field measurements.
+  authors:
+    - given-name: Nandi
+      family-name: Mokoena
+      email: nandi@example.org
+```
+
+Each author can also specify `role`, `orcid` or `affiliation`. The optional
+`license` and `url` project fields record metadata. Applying a licence is a
+separate initialization choice.
+
+## Archive version checks
 
 Before a production build publishes, projr shows the last completed version in
 the checkout, the proposed build version, and the version recorded by each

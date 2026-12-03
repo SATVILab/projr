@@ -3,13 +3,14 @@
 \name{projr_init_github}
 \alias{projr_init_github}
 \alias{projr_init}
+\alias{projr_init_full}
 \alias{projr_init_all}
 \alias{projr_init_renv}
 \alias{projr_init_cite}
 \alias{projr_init_git}
 \alias{projr_init_license}
 \alias{projr_init_ignore}
-\title{Initialize a projr Project}
+\title{Initialize a projr project}
 \usage{
 projr_init_github(
   user = NULL,
@@ -20,20 +21,31 @@ projr_init_github(
 )
 
 projr_init(
-  git = TRUE,
-  git_commit = TRUE,
-  github = TRUE,
-  github_public = FALSE,
+  git = NULL,
+  git_commit = NULL,
+  github = NULL,
+  github_public = NULL,
   github_user = NULL,
   github_org = NULL,
-  dir = TRUE,
-  readme = TRUE,
-  readme_rmd = TRUE,
-  desc = FALSE,
+  dir = NULL,
+  readme = NULL,
+  readme_rmd = NULL,
+  desc = NULL,
   license = NULL,
-  projr_yml = TRUE,
-  lit_doc = NULL
+  projr_yml = NULL,
+  lit_doc = NULL,
+  interactive = base::interactive(),
+  title = NULL,
+  description = NULL,
+  authors = NULL,
+  renv = NULL,
+  bioc = NULL,
+  cite = NULL,
+  yml_path_from = NULL,
+  paths = NULL
 )
+
+projr_init_full(..., interactive = base::interactive())
 
 projr_init_all(
   github = TRUE,
@@ -59,72 +71,85 @@ remote. Defaults to the authenticated user.}
 \item{org}{Character or \code{NULL}. GitHub organisation that will own the
 repository. If supplied, it takes precedence over \code{user}.}
 
-\item{public}{Logical (for \code{projr_init_github}). If \code{TRUE}, the GitHub repository will
-be public. Defaults to \code{FALSE}.}
+\item{public}{Whether a new GitHub repository is public when calling
+\code{projr_init_github()} directly (default \code{FALSE}).}
 
-\item{create_repo}{Logical. If \code{TRUE}, \code{projr_init_github()} initializes a
-local Git repository if needed. Defaults to \code{TRUE}.}
+\item{create_repo}{Whether \code{projr_init_github()} may initialize local Git
+(default \code{TRUE}).}
 
-\item{git_commit}{Logical. If \code{TRUE}, commits the initial changes to the Git repository.
-Defaults to \code{TRUE}.}
+\item{git_commit}{Whether to commit the initial project files. Defaults to
+\code{FALSE} when no answer is collected.}
 
-\item{git}{Logical. If \code{TRUE}, initializes a Git repository. Defaults to \code{TRUE}.}
+\item{git}{Whether to initialize local Git. In a non-interactive session a
+new repository requires \code{git = TRUE}.}
 
-\item{github}{Logical. If \code{TRUE}, attempts to create a GitHub repository for the project.
-Defaults to \code{TRUE}.}
+\item{github}{Whether to create or connect a GitHub repository. Defaults to
+\code{FALSE} when no answer is collected. Requires a local Git repository.}
 
-\item{github_public}{Logical. If \code{TRUE}, the GitHub repository will be public.
-Defaults to \code{FALSE}.}
+\item{github_public}{Whether a new GitHub repository is public (default
+\code{FALSE}).}
 
-\item{github_user, github_org}{Character or \code{NULL}.
-The owner of the GitHub repo to create.
-If both are NULL, then creates the repository under the current user's account
-(as implied by the GitHub token).
-If both are specified, then organisation is preferred.
-Default is \code{NULL}.}
+\item{github_user, github_org}{GitHub login or organisation name. The
+organisation takes precedence. By default use the authenticated account.}
 
-\item{dir}{Logical. If \code{TRUE}, initializes the projr-specified directories (e.g., raw,
-cache, output). Defaults to \code{TRUE}.}
+\item{dir}{Whether to create the configured directories (default \code{TRUE}).}
 
-\item{readme}{Logical. If \code{TRUE}, creates a README file. Defaults to \code{TRUE}.}
+\item{readme}{Whether to create a README (default \code{TRUE}).}
 
-\item{readme_rmd}{Logical. If \code{TRUE}, generates a README in R Markdown format
-(\code{README.Rmd}); otherwise, a Markdown file (\code{README.md}) is created.
-Defaults to \code{TRUE}.}
+\item{readme_rmd}{Whether to create an R Markdown README (default \code{TRUE}).
+Use \code{FALSE} for plain Markdown.}
 
-\item{desc}{Logical. If \code{TRUE}, creates a DESCRIPTION file for the project.
-Defaults to \code{FALSE}.}
+\item{desc}{Whether to create a package DESCRIPTION (default \code{FALSE}).}
 
 \item{license}{Character. License type for \code{projr_init_license} (e.g. "ccby", "apache",
 "cc0", "proprietary").}
 
-\item{projr_yml}{Logical. If \code{TRUE}, creates the required \code{_projr.yml} in a new project.
-Defaults to \code{TRUE}. Existing project configuration is preserved.}
+\item{projr_yml}{Whether to create the configuration if missing (default
+\code{TRUE}).}
 
-\item{lit_doc}{Character or \code{NULL}. Specifies the type of literate documentation to create.
-Supported values are \code{"bookdown"}, \code{"project"}, \code{"quarto"}, and \code{"rmd"}.
-Defaults to \code{NULL}.}
+\item{lit_doc}{Literate documentation scaffold, one of \code{"bookdown"},
+\code{"project"} (a Quarto project), \code{"quarto"} (a single document), or
+\code{"rmd"}. Use \code{FALSE} to skip the choice in the full setup.}
 
-\item{bioc}{Logical (for \code{projr_init_renv}). If \code{TRUE}, includes Bioconductor packages
-in the renv setup. Defaults to \code{TRUE}.}
+\item{interactive}{Whether to offer prompts in an interactive R session.
+Non-interactive sessions always use the supplied arguments and defaults.}
 
-\item{commit}{Logical (for \code{projr_init_git}). If \code{TRUE}, commits the initial changes
-to the Git repository. Defaults to \code{TRUE}.}
+\item{title, description}{Optional project title and description.}
+
+\item{authors}{Optional list of author mappings with fields \code{given-name},
+\code{family-name}, \code{email}, \code{role}, \code{orcid}, and \code{affiliation}.}
+
+\item{renv}{Whether to initialize renv (default \code{FALSE}).}
+
+\item{bioc}{Whether to include Bioconductor during renv setup (default
+\code{TRUE}).}
+
+\item{cite}{Whether to create citation files (default \code{FALSE}).}
+
+\item{yml_path_from}{Path to a custom configuration template for a new
+project.}
+
+\item{paths}{Optional named list of paths for the configured directory labels.}
+
+\item{...}{Arguments to \code{projr_init()}.}
+
+\item{commit}{Whether to commit the initial project files when calling
+\code{projr_init_git()} directly (default \code{TRUE}).}
 
 \item{first_name}{Character. First name used for proprietary license templates.}
 
 \item{last_name}{Character. Last name used for proprietary license templates.}
 }
 \value{
-Invisibly returns \code{TRUE} if initialization is successful, or \code{FALSE} if
-a particular step is skipped.
+Invisibly returns \code{TRUE} after initialization. Individual setup
+helpers may return \code{FALSE} for a skipped step.
 }
 \description{
-This function performs a full initialization of a projr project. It sets up the project
-structure by creating directories, generating a README (in Markdown or R Markdown format),
-configuring a renv environment, writing a DESCRIPTION file, applying a license (if provided),
-setting up citation files, creating a projr configuration YAML file, establishing literate documentation,
-and configuring both Git and GitHub repositories.
+\code{projr_init()} creates the standard project files. In an interactive session
+it offers to collect missing metadata and set up Git and GitHub.
+\code{projr_init_full()} also offers optional steps including renv, citation files,
+an R package DESCRIPTION, a license and literate documentation. Existing
+project files are reused.
 }
 \details{
 \code{projr_init_github()} also sets up GitHub tokens. Without a default token,
@@ -136,18 +161,8 @@ in git's credential store, and projr reports whether it can push to the
 remote's repository. Outside an interactive session it only reports what
 is missing.
 
-The \code{projr_init} function is a wrapper that calls several helper functions to
-perform the following tasks:
-\itemize{
-\item Create project directories.
-\item Generate a README file (in Markdown or R Markdown format).
-\item Initialize a renv environment, optionally with Bioconductor support.
-\item Write a DESCRIPTION file for project metadata.
-\item Apply a specified license.
-\item Configure citation files (if a DESCRIPTION file exists).
-\item Create a projr configuration YAML file.
-\item Set up literate documentation in the chosen format.
-\item Initialize Git (and optionally commit initial changes).
-\item Create a GitHub repository if requested.
-}
+Analysis projects store descriptive fields under \code{metadata} in
+the base projr configuration. For an existing R package, DESCRIPTION
+supplies the metadata used to generate new files. Existing DESCRIPTION,
+README, licence and citation files are kept.
 }

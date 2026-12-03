@@ -212,6 +212,9 @@
     priority <- vapply(
       sources,
       function(source) {
+        if (source$type == "zenodo") {
+          return(5L)
+        }
         if (source$type %in% c("metadata", "project")) {
           return(1L)
         }
@@ -230,7 +233,10 @@
       integer(1)
     )
     for (source in sources[order(priority)]) {
-      if (!is.null(source$cas)) {
+      if (
+        !is.null(source$cas) ||
+          (source$type == "zenodo" && !identical(source$label, label))
+      ) {
         next
       }
       snap <- .restore_build_snapshot(source$store, source$csv, label, version)
@@ -307,6 +313,26 @@
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
       if (source$type == "metadata") {
+        found <- TRUE
+      } else if (source$type == "zenodo") {
+        target <- .download_target("zenodo", source$definition)
+        if (!identical(target$id, source$definition$record)) {
+          stop(
+            "Zenodo did not return the recorded version for ",
+            label,
+            ".",
+            call. = FALSE
+          )
+        }
+        .download_fetch(target, dest, source$definition$extract)
+        if (!identical(.restore_build_hashes(dest, hashing), snap$files)) {
+          stop(
+            "Zenodo files for ",
+            label,
+            " do not match the build manifest.",
+            call. = FALSE
+          )
+        }
         found <- TRUE
       } else if (source$type == "s3") {
         found <- .with_s3_target(

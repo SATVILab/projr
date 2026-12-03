@@ -4,12 +4,18 @@
 \alias{.init_github_handle_existing_repo}
 \title{Handle existing GitHub repository}
 \usage{
-.init_github_handle_existing_repo(owner, repo)
+.init_github_handle_existing_repo(
+  owner,
+  repo,
+  prompt = .is_interactive_and_not_test()
+)
 }
 \arguments{
 \item{owner}{Character string. Repository owner (username or organization).}
 
 \item{repo}{Character string. Repository name.}
+
+\item{prompt}{Whether to ask before connecting an existing remote.}
 }
 \value{
 Invisible TRUE if repository doesn't exist or user chose to set remote.

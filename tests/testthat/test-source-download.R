@@ -147,3 +147,54 @@ test_that("url and zenodo remotes are validated and read-only", {
     expect_error(.yml_build_dest_resolve(.yml_get("default")), "read-only")
   })
 })
+
+test_that("restoring a Zenodo-sourced build uses its exact verified record", {
+  skip_if(.is_test_select())
+  files <- withr::local_tempdir()
+  sample <- file.path(files, "data.txt")
+  writeLines("original", sample)
+  consumer <- .test_download_consumer(list(
+    zenodo = list(src = list(concept = 100))
+  ))
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    requests <- character()
+    record_id <- 123L
+    local_mocked_bindings(
+      .zenodo_record_get = function(path, token = NULL) {
+        requests <<- c(requests, path)
+        list(
+          id = record_id,
+          files = list(list(
+            key = "data.txt",
+            checksum = paste0("md5:", unname(tools::md5sum(sample))),
+            links = list(self = "https://example.org/data.txt")
+          ))
+        )
+      },
+      .gh_repo_get = function(...) stop("No GitHub archive")
+    )
+    .test_download_mock(list(data.txt = sample))
+    config <- .yml_get("default")
+    config$build$git <- FALSE
+    config$build$scripts <- list()
+    .yml_set(config)
+    projr_build_minor(project = consumer)
+    version <- .buildlog_last_version()
+    input <- file.path("inputs", "data.txt")
+    unlink(input)
+    expect_true(projr_restore(version = version))
+    expect_identical(readLines(input), "original")
+    expect_identical(requests, c("records/100/versions/latest", "records/123"))
+
+    writeLines("local change", input)
+    writeLines("changed in Zenodo", sample)
+    expect_error(projr_restore(version = version, clear = TRUE), "do not match")
+    expect_identical(readLines(input), "local change")
+    record_id <- 124L
+    expect_error(
+      projr_restore(version = version, clear = TRUE),
+      "recorded version"
+    )
+    expect_identical(readLines(input), "local change")
+  })
+})

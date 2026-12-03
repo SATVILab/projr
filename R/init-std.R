@@ -1,119 +1,117 @@
-#' Initialize a projr Project
+#' Initialize a projr project
 #'
-#' This function performs a full initialization of a projr project. It sets up the project
-#' structure by creating directories, generating a README (in Markdown or R Markdown format),
-#' configuring a renv environment, writing a DESCRIPTION file, applying a license (if provided),
-#' setting up citation files, creating a projr configuration YAML file, establishing literate documentation,
-#' and configuring both Git and GitHub repositories.
+#' `projr_init()` creates the standard project files. In an interactive session
+#' it offers to collect missing metadata and set up Git and GitHub.
+#' `projr_init_full()` also offers optional steps including renv, citation files,
+#' an R package DESCRIPTION, a license and literate documentation. Existing
+#' project files are reused.
 #'
-#' @param git Logical. If \code{TRUE}, initializes a Git repository. Defaults to \code{TRUE}.
-#' @param git_commit Logical. If \code{TRUE}, commits the initial changes to the Git repository.
-#'   Defaults to \code{TRUE}.
-#' @param github Logical. If \code{TRUE}, attempts to create a GitHub repository for the project.
-#'   Defaults to \code{TRUE}.
-#' @param github_public Logical. If \code{TRUE}, the GitHub repository will be public.
-#'   Defaults to \code{FALSE}.
-#' @param github_user,github_org Character or \code{NULL}.
-#' The owner of the GitHub repo to create.
-#' If both are NULL, then creates the repository under the current user's account
-#' (as implied by the GitHub token).
-#' If both are specified, then organisation is preferred.
-#' Default is `NULL`.
-#' @param dir Logical. If \code{TRUE}, initializes the projr-specified directories (e.g., raw,
-#'   cache, output). Defaults to \code{TRUE}.
-#' @param readme Logical. If \code{TRUE}, creates a README file. Defaults to \code{TRUE}.
-#' @param readme_rmd Logical. If \code{TRUE}, generates a README in R Markdown format
-#'   (\code{README.Rmd}); otherwise, a Markdown file (\code{README.md}) is created.
-#'   Defaults to \code{TRUE}.
-#' @param desc Logical. If \code{TRUE}, creates a DESCRIPTION file for the project.
-#'   Defaults to \code{FALSE}.
-#' @param license Character or \code{NULL}. Specifies the license to apply (e.g., \code{"ccby"},
-#'   \code{"apache"}, \code{"cc0"}, \code{"proprietary"}). Defaults to \code{NULL}.
-#' @param first_name Character (for \code{projr_init_license}). First name for proprietary license.
-#'   Required when \code{license = "proprietary"}.
-#' @param last_name Character (for \code{projr_init_license}). Last name for proprietary license.
-#'   Required when \code{license = "proprietary"}.
-#' @param projr_yml Logical. If \code{TRUE}, creates the required \code{_projr.yml} in a new project.
-#'   Defaults to \code{TRUE}. Existing project configuration is preserved.
-#' @param lit_doc Character or \code{NULL}. Specifies the type of literate documentation to create.
-#'   Supported values are \code{"bookdown"}, \code{"project"}, \code{"quarto"}, and \code{"rmd"}.
-#'   Defaults to \code{NULL}.
-#' @param bioc Logical (for \code{projr_init_renv}). If \code{TRUE}, includes Bioconductor packages
-#'   in the renv setup. Defaults to \code{TRUE}.
-#' @param commit Logical (for \code{projr_init_git}). If \code{TRUE}, commits the initial changes
-#'   to the Git repository. Defaults to \code{TRUE}.
-#' @param public Logical (for \code{projr_init_github}). If \code{TRUE}, the GitHub repository will
-#'   be public. Defaults to \code{FALSE}.
-#' @param create_repo Logical. If `TRUE`, `projr_init_github()` initializes a
-#'   local Git repository if needed. Defaults to `TRUE`.
-#' @return Invisibly returns \code{TRUE} if initialization is successful, or \code{FALSE} if
-#'   a particular step is skipped.
+#' @param git Whether to initialize local Git. In a non-interactive session a
+#'   new repository requires `git = TRUE`.
+#' @param git_commit Whether to commit the initial project files. Defaults to
+#'   `FALSE` when no answer is collected.
+#' @param github Whether to create or connect a GitHub repository. Defaults to
+#'   `FALSE` when no answer is collected. Requires a local Git repository.
+#' @param github_public Whether a new GitHub repository is public (default
+#'   `FALSE`).
+#' @param github_user,github_org GitHub login or organisation name. The
+#'   organisation takes precedence. By default use the authenticated account.
+#' @param dir Whether to create the configured directories (default `TRUE`).
+#' @param readme Whether to create a README (default `TRUE`).
+#' @param readme_rmd Whether to create an R Markdown README (default `TRUE`).
+#'   Use `FALSE` for plain Markdown.
+#' @param desc Whether to create a package DESCRIPTION (default `FALSE`).
+#' @param license License to apply, or `FALSE` to skip the choice in the full
+#'   setup. Supported names include `"ccby"`, `"apache"`, `"cc0"`, and
+#'   `"proprietary"`.
+#' @param projr_yml Whether to create the configuration if missing (default
+#'   `TRUE`).
+#' @param lit_doc Literate documentation scaffold, one of `"bookdown"`,
+#'   `"project"` (a Quarto project), `"quarto"` (a single document), or
+#'   `"rmd"`. Use `FALSE` to skip the choice in the full setup.
+#' @param interactive Whether to offer prompts in an interactive R session.
+#'   Non-interactive sessions always use the supplied arguments and defaults.
+#' @param title,description Optional project title and description.
+#' @param authors Optional list of author mappings with fields `given-name`,
+#'   `family-name`, `email`, `role`, `orcid`, and `affiliation`.
+#' @param renv Whether to initialize renv (default `FALSE`).
+#' @param bioc Whether to include Bioconductor during renv setup (default
+#'   `TRUE`).
+#' @param cite Whether to create citation files (default `FALSE`).
+#' @param yml_path_from Path to a custom configuration template for a new
+#'   project.
+#' @param paths Optional named list of paths for the configured directory labels.
+#' @param ... Arguments to `projr_init()`.
+#' @param commit Whether to commit the initial project files when calling
+#'   `projr_init_git()` directly (default `TRUE`).
+#' @param public Whether a new GitHub repository is public when calling
+#'   `projr_init_github()` directly (default `FALSE`).
+#' @param create_repo Whether `projr_init_github()` may initialize local Git
+#'   (default `TRUE`).
 #'
-#' @details The \code{projr_init} function is a wrapper that calls several helper functions to
-#' perform the following tasks:
-#' \itemize{
-#'   \item Create project directories.
-#'   \item Generate a README file (in Markdown or R Markdown format).
-#'   \item Initialize a renv environment, optionally with Bioconductor support.
-#'   \item Write a DESCRIPTION file for project metadata.
-#'   \item Apply a specified license.
-#'   \item Configure citation files (if a DESCRIPTION file exists).
-#'   \item Create a projr configuration YAML file.
-#'   \item Set up literate documentation in the chosen format.
-#'   \item Initialize Git (and optionally commit initial changes).
-#'   \item Create a GitHub repository if requested.
-#' }
+#' @details Analysis projects store descriptive fields under `metadata` in
+#'   the base projr configuration. For an existing R package, DESCRIPTION
+#'   supplies the metadata used to generate new files. Existing DESCRIPTION,
+#'   README, licence and citation files are kept.
+#'
+#' @return Invisibly returns `TRUE` after initialization. Individual setup
+#'   helpers may return `FALSE` for a skipped step.
 #'
 #' @export
 projr_init <- function(
-  git = TRUE,
-  git_commit = TRUE,
-  github = TRUE,
-  github_public = FALSE,
+  git = NULL,
+  git_commit = NULL,
+  github = NULL,
+  github_public = NULL,
   github_user = NULL,
   github_org = NULL,
-  # whether to initialise projr-specified directories
-  dir = TRUE,
-  readme = TRUE,
-  readme_rmd = TRUE,
-  desc = FALSE,
+  dir = NULL,
+  readme = NULL,
+  readme_rmd = NULL,
+  desc = NULL,
   license = NULL,
-  projr_yml = TRUE,
-  lit_doc = NULL
+  projr_yml = NULL,
+  lit_doc = NULL,
+  interactive = base::interactive(),
+  title = NULL,
+  description = NULL,
+  authors = NULL,
+  renv = NULL,
+  bioc = NULL,
+  cite = NULL,
+  yml_path_from = NULL,
+  paths = NULL
 ) {
-  .init_yml_std(projr_yml)
+  .init_project(
+    git,
+    git_commit,
+    github,
+    github_public,
+    github_user,
+    github_org,
+    dir,
+    readme,
+    readme_rmd,
+    desc,
+    license,
+    projr_yml,
+    lit_doc,
+    interactive,
+    title,
+    description,
+    authors,
+    renv,
+    bioc,
+    cite,
+    yml_path_from,
+    paths
+  )
+}
 
-  # desc
-  .init_desc_std(desc)
-  .init_ignore_starter(.path_get())
-
-  # initial VERSION file
-  .build_ensure_version()
-
-  # directories
-  .init_dir_std(dir)
-
-  # R directory for package structure
-  if (!dir.exists(.path_get("R"))) {
-    dir.create(.path_get("R"))
-  }
-
-  # readme
-  .init_readme_std(readme, readme_rmd)
-
-  # license
-  .init_license_std(license)
-
-  # lit docs
-  .init_engine_std(lit_doc)
-
-  # initialise Git
-  .init_git(git, git_commit)
-
-  # initial GitHub
-  .init_github(github, github_user, github_org, github_public)
-
-  invisible(TRUE)
+#' @rdname projr_init
+#' @export
+projr_init_full <- function(..., interactive = base::interactive()) {
+  .init_project(..., interactive = interactive, full = TRUE)
 }
 
 #' @rdname projr_init
@@ -124,8 +122,12 @@ projr_init_all <- function(
   license = NULL,
   lit_doc = NULL
 ) {
+  .Deprecated("projr_init_full")
   projr_init(
+    git = TRUE,
+    git_commit = TRUE,
     github = github,
+    github_public = FALSE,
     github_org = github_org,
     desc = TRUE,
     license = license,
@@ -319,8 +321,7 @@ projr_init_git <- function(commit = TRUE) {
     return(invisible(FALSE))
   }
   if (!file.exists(.path_get("DESCRIPTION"))) {
-    .cli_debug("DESCRIPTION does not exist, so skipping citation files.")
-    return(invisible(FALSE))
+    return(.init_project_citation(.yml_metadata_get("default")))
   }
   .init_cite_std_impl()
 }

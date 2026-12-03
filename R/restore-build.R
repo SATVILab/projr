@@ -5,6 +5,9 @@
 #' or from a local archive registered under `remotes.local`.
 #' Run it inside the checked-out project. It verifies file paths and MD5s before
 #' installing the inputs. Files already matching the recorded snapshot are kept.
+#' With no explicit destination, it can also retrieve inputs from the exact
+#' Zenodo record logged by the build. The downloaded files must match the
+#' checkout's manifest.
 #'
 #' @inheritParams projr_content_update
 #' @param version Character. An exact production build version. By default projr
@@ -68,7 +71,9 @@ projr_restore <- function(
   labels <- unique(label)
   .assert_in(labels, declared, TRUE)
   version <- .restore_build_version(version)
-  recorded <- .get_build_record(.buildlog_read(), version)$yml$remotes
+  record <- .get_build_record(.buildlog_read(), version)
+  recorded <- record$yml$remotes
+  use_recorded_source <- is.null(destination)
   destination <- .restore_destination(
     labels,
     destination,
@@ -151,31 +156,47 @@ projr_restore <- function(
   sources <- list(project)
   producer <- list()
   if (any(release)) {
-    registered <- destination$registered
-    resolved <- .get_resolve(
-      destination$type,
-      if (!registered) .gh_repo_get(),
-      if (registered) destination$title,
-      if (!registered) destination$title,
-      labels[release],
-      version,
-      workspace,
-      metadata = project
-    )
-    for (source in resolved$sources) {
-      if (source$type == "local" && !dir.exists(source$root)) {
-        stop(
-          "Local archive ",
-          destination$title,
-          " not found at ",
-          source$root,
-          ". Make it available on this machine or choose another destination.",
-          call. = FALSE
-        )
-      }
+    origins <- if (use_recorded_source && !cas) {
+      .restore_zenodo_sources(record, project, labels[release])
     }
-    sources <- resolved$sources
-    producer <- resolved$producer
+    registered <- destination$registered
+    resolved <- tryCatch(
+      .get_resolve(
+        destination$type,
+        if (!registered) .gh_repo_get(),
+        if (registered) destination$title,
+        if (!registered) destination$title,
+        labels[release],
+        version,
+        workspace,
+        metadata = project
+      ),
+      error = function(e) {
+        if (!all(labels[release] %in% names(origins))) {
+          stop(e)
+        }
+        .cli_debug("Archive unavailable: {conditionMessage(e)}")
+        NULL
+      }
+    )
+    resolved_sources <- resolved$sources %||% sources
+    unavailable <- vapply(
+      resolved_sources,
+      function(source) source$type == "local" && !dir.exists(source$root),
+      TRUE
+    )
+    if (any(unavailable) && !all(labels[release] %in% names(origins))) {
+      stop(
+        "Local archive ",
+        destination$title,
+        " not found at ",
+        resolved_sources[[which(unavailable)[1L]]]$root,
+        ". Make it available on this machine or choose another destination.",
+        call. = FALSE
+      )
+    }
+    sources <- c(resolved_sources[!unavailable], unname(origins))
+    producer <- resolved$producer %||% producer
   }
   producer$hashing <- .yml_settings_hashing()
   if (any(todo)) {
@@ -195,7 +216,10 @@ projr_restore <- function(
   # Record snapshots recovered from the release in the checkout's manifest.
   recovered <- list()
   for (i in which(release & vapply(snapshots, \(x) is.null(x$files), TRUE))) {
-    archive <- sources[[length(sources)]]
+    archive <- utils::tail(
+      Filter(function(source) source$type != "zenodo", sources),
+      1L
+    )[[1L]]
     snapshot <- .restore_build_snapshot(
       archive$store,
       archive$csv,
@@ -231,6 +255,38 @@ projr_restore <- function(
     )
   }
   invisible(TRUE)
+}
+
+# Only the concrete record used by the original build is eligible. The build's
+# checkout manifest still decides exactly which paths and bytes may be installed.
+.restore_zenodo_sources <- function(record, project, labels) {
+  sources <- list()
+  for (label in labels) {
+    origin <- record$raw_sources[[label]]
+    if (
+      !.is_string(origin$remote) ||
+        !startsWith(origin$remote, "zenodo:") ||
+        !.is_string(origin$version) ||
+        !grepl("^[0-9]+$", origin$version)
+    ) {
+      next
+    }
+    title <- sub("^zenodo:", "", origin$remote)
+    definition <- record$yml$remotes$zenodo[[title]]
+    if (is.null(definition)) {
+      next
+    }
+    definition$record <- origin$version
+    definition$concept <- NULL
+    sources[[label]] <- list(
+      type = "zenodo",
+      label = label,
+      definition = definition,
+      store = project$store,
+      csv = project$csv
+    )
+  }
+  sources
 }
 
 .restore_build_version <- function(version) {

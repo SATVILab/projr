@@ -241,11 +241,15 @@
     ")\""
   )
 
-  system2(
-    .path_rscript_get(),
-    args = cmd_txt,
-    stdout = FALSE
-  )
+  status <- system2(.path_rscript_get(), args = cmd_txt, stdout = FALSE)
+  if (status != 0L) {
+    stop(
+      "renv initialization failed with exit status ",
+      status,
+      ".",
+      call. = FALSE
+    )
+  }
   invisible(TRUE)
 }
 
@@ -809,14 +813,14 @@ projr_init_renviron <- function() {
   dir.exists(.path_get(".git"))
 }
 
-.init_git_commit <- function() {
+.init_git_commit <- function(prompt = .is_interactive_and_not_test()) {
   fn_vec <- .init_git_file_get()
   if (.is_len_0(fn_vec)) {
     return(invisible(FALSE))
   }
 
   # Check for non-standard directories/files and get user confirmation
-  if (!.init_git_commit_check_nonstandard(fn_vec)) {
+  if (!.init_git_commit_check_nonstandard(fn_vec, prompt)) {
     .cli_info("Commit cancelled by user.")
     return(invisible(FALSE))
   }
@@ -824,7 +828,10 @@ projr_init_renviron <- function() {
   .git_commit_file(fn_vec, msg = "Initial projr commit")
 }
 
-.init_git_commit_check_nonstandard <- function(file_vec) {
+.init_git_commit_check_nonstandard <- function(
+  file_vec,
+  prompt = .is_interactive_and_not_test()
+) {
   # Standard directories that are expected
   standard_dirs <- c(
     ".devcontainer",
@@ -859,7 +866,7 @@ projr_init_renviron <- function() {
   }
 
   # In non-interactive mode or tests, proceed without prompting
-  if (!.is_interactive_and_not_test()) {
+  if (!prompt) {
     return(TRUE)
   }
 
