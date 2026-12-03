@@ -243,7 +243,7 @@ projr_yml_remote_add_hf <- function(
 #' labels, e.g. `content = c("raw-data" = "output")`.
 #'
 #' @param title Remote name.
-#' @param url HTTP or HTTPS URL.
+#' @param url HTTPS URL.
 #' @param path For a URL, the downloaded file name. For a project, the
 #'   producer's path relative to this project or an absolute path.
 #' @param sha256 Expected SHA-256 of the downloaded file.

@@ -40,7 +40,7 @@ projr_yml_remote_add_project(
 \arguments{
 \item{title}{Remote name.}
 
-\item{url}{HTTP or HTTPS URL.}
+\item{url}{HTTPS URL.}
 
 \item{path}{For a URL, the downloaded file name. For a project, the
 producer's path relative to this project or an absolute path.}
