@@ -123,6 +123,34 @@ test_that("a dev-stage project remote copies the producer's dev build", {
   })
 })
 
+test_that("a dev-stage copy that no longer matches its hashes is not installed", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  .test_project_producer(base)
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev"),
+    list(`raw-data` = "output")
+  )
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    # As if x.txt changed between hashing the source and copying it.
+    snapshot <- .source_dir_snapshot
+    local_mocked_bindings(
+      .source_dir_snapshot = function(path) {
+        out <- snapshot(path)
+        out$files[["x.txt"]] <- strrep("0", 32)
+        out
+      }
+    )
+    expect_error(
+      .source_plan(withr::local_tempdir()),
+      "changed while projr copied them"
+    )
+    expect_false(file.exists(file.path("inputs", "x.txt")))
+  })
+})
+
 test_that("a compendium consumer can fetch a producer's first development build", {
   skip_if(.is_test_select())
   base <- withr::local_tempdir()

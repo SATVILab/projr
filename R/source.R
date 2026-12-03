@@ -653,6 +653,22 @@ projr_source <- function(
       out <- stage(path)
       if (!is.null(store[["dir"]])) {
         fs::dir_copy(store[["dir"]], file.path(out, from))
+        # The source can change between hashing and copying: install only a
+        # copy that matches what was planned.
+        if (
+          !identical(
+            .restore_build_hashes(file.path(out, from)),
+            snapshot$files
+          )
+        ) {
+          stop(
+            "build.source: files in ",
+            store[["dir"]],
+            " changed while projr copied them. Try again when nothing is ",
+            "writing to them.",
+            call. = FALSE
+          )
+        }
       } else {
         .get_install(
           resolved$sources,
