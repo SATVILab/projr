@@ -114,9 +114,10 @@ test_that("a retried latest sync verifies a payload replaced by an interrupted p
     writeLines("changed", second)
     fail_upload("raw-two.zip", times = 2L)
     expect_error(projr_build_minor(), "503")
-    # The preceding VERSION still describes 'original' in the first label.
-    # Only the ID reveals that the bytes actually in raw-one.zip changed.
-    writeLines("original", first)
+    projr_restore(version = "v0.1.0", destination = "share", clear = TRUE)
+    expect_identical(readLines(first), "original")
+    expect_identical(readLines(second), "original")
+    writeLines("changed", second)
     projr_build_minor()
     dest <- withr::local_tempdir()
     .remote_file_get_all_github(c(tag = "share", fn = "raw-one.zip"), dest)
@@ -181,6 +182,55 @@ test_that("a changed changelog stops publication before payload writes", {
     expect_setequal(
       .remote_ls_final_github_httr(.gh_repo_get(), "archive"),
       before
+    )
+  })
+})
+
+test_that("a failed local latest publication retains the previous build", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  usethis::with_project(project, {
+    archive <- withr::local_tempdir()
+    .yml_set(list(
+      directories = list(
+        `raw-one` = list(path = "first"),
+        `raw-two` = list(path = "second")
+      ),
+      remotes = list(
+        local = list(share = list(path = archive, structure = "latest"))
+      ),
+      build = list(
+        git = FALSE,
+        scripts = list(),
+        dest = list(
+          share = list(
+            content = c("raw-one", "raw-two"),
+            strategy = "sync-diff"
+          )
+        )
+      )
+    ))
+    first <- projr_path_get("raw-one", "sample")
+    second <- projr_path_get("raw-two", "sample")
+    writeLines("original", first)
+    writeLines("original", second)
+    projr_build_minor(project = project)
+    version <- .buildlog_last_version()
+    writeLines("changed", first)
+    writeLines("changed", second)
+    local_mocked_bindings(.pub_finish = function(...) {
+      stop("Mock publication failure")
+    })
+    expect_error(
+      projr_build_minor(project = project),
+      "Mock publication failure"
+    )
+    projr_restore(version = version, destination = "share", clear = TRUE)
+    expect_identical(readLines(first), "original")
+    expect_identical(readLines(second), "original")
+    expect_length(
+      list.files(file.path(archive, ".projr"), pattern = "^publication-"),
+      0
     )
   })
 })

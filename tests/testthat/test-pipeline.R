@@ -118,7 +118,7 @@ test_that("a pipeline combines with inline scripts and hooks by key position", {
     ))
     plan <- .pipeline_plan("dev")
     expect_identical(plan$name, "analysis")
-    expect_identical(plan$pre, c("hooks/dev.R", "hooks/check-data.R"))
+    expect_identical(plan$pre, "hooks/dev.R")
     .test_pipeline_config(c(
       pipelines,
       "build:",
@@ -228,6 +228,10 @@ test_that("builds run the pipeline's hooks and scripts in order", {
 
     # Development builds keep using dev.hooks, not build.hooks.
     projr_build_dev(project = project)
+    expect_identical(readLines(log), c("initialise", "prepare", "analyse"))
+
+    unlink(log)
+    projr_build_dev(pipeline = "analysis", project = project)
     expect_identical(
       readLines(log),
       c("check-data", "initialise", "prepare", "analyse", "validate")
@@ -325,5 +329,30 @@ test_that("several pipelines and globs run in order, and pipelines can be switch
     # Names cannot hold the argument's separators.
     .test_pipeline_config(c("pipelines:", "  'a,b': {scripts: [x.R]}"))
     expect_error(projr_yml_check(), "cannot contain")
+  })
+})
+
+test_that("inheriting pipeline scripts suppresses stage hooks", {
+  skip_if(.is_test_select())
+  project <- .test_pipeline_project()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .test_pipeline_config(c(
+      "build: {pipeline: analysis}",
+      "pipelines:",
+      "  analysis:",
+      "    stages:",
+      "      prepare:",
+      "        always-run: true",
+      "        scripts: [prepare.R]",
+      "        hooks: {pre: hooks/prepare.R}"
+    ))
+    expect_identical(unname(.pipeline_plan("dev")$scripts), "prepare.R")
+    expect_null(.pipeline_plan("dev")$stages[[1L]]$pre)
+    expect_identical(
+      .pipeline_plan("build")$stages[[1L]]$pre,
+      "hooks/prepare.R"
+    )
+    withr::local_envvar(PROJR_PIPELINE = "analysis")
+    expect_identical(.pipeline_plan("dev")$stages[[1L]]$pre, "hooks/prepare.R")
   })
 })

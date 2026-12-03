@@ -107,7 +107,8 @@ The build validates the environment before starting:
 Run `projr_build_check_packages()` at any time to check package requirements.
 Production builds also check for `rmarkdown` when the project contains
 `README.Rmd`, even if the selected scripts are all R files or the list is empty.
-A README that uses the project package also requires `pkgbuild`.
+A README that uses the project package also requires `pkgbuild`. Set
+`build.readme: false` to skip the README render and its dependency checks.
 
 ### Remote destination preparation
 
@@ -342,8 +343,9 @@ For production builds, projr updates:
 
 - roxygen2 `.Rd` files (if roxygen comments exist)
 - `CITATION.cff`, `codemeta.json`, `inst/CITATION` (version numbers)
-- `README.md`, rendered from the root `README.Rmd` when present. You can commit
-  the Markdown and its figures in `README_files/` together.
+- `README.md`, rendered from the root `README.Rmd` when present and
+  `build.readme` is enabled. You can commit the Markdown and its figures in
+  `README_files/` together.
 - `.projr/BUILDLOG.md` (with a change summary)
 - `CHANGELOG.md` (if configured)
 

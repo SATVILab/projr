@@ -563,6 +563,7 @@
     return(invisible(FALSE))
   }
 
+  .pub_github_backup(.pub_github_scope(.gh_repo_get(), tag, api_url, token), fn)
   .remote_final_rm_github_httr(
     repo = .gh_repo_get(),
     tag = tag,

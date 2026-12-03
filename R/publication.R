@@ -1102,3 +1102,120 @@
   }
   invisible(NULL)
 }
+
+# Save each asset before its first mutation in an ordinary latest publication.
+.pub_github_backup <- function(scope, name) {
+  if (is.null(scope$backups) || name %in% names(scope$backups)) {
+    return(invisible(NULL))
+  }
+  asset <- scope$release$assets[[name]]
+  previous <- if (!is.null(asset)) {
+    .remote_file_get_all_github_httr(
+      scope$repo,
+      scope$tag,
+      name,
+      file.path(scope$workspace, "assets", as.character(asset$id)),
+      token = scope$token,
+      overwrite = FALSE,
+      asset = asset
+    )
+  }
+  scope$backups[[name]] <- list(asset = asset, path = previous)
+  invisible(NULL)
+}
+
+.pub_github_rollback <- function() {
+  scope <- .pub_state$github
+  backups <- scope$backups
+  if (!length(backups)) {
+    return(invisible(NULL))
+  }
+
+  # Don't journal the rollback itself. Keep mutations scoped to observed IDs.
+  scope$backups <- NULL
+  current <- .gh_release_for_upload(
+    scope$repo,
+    scope$tag,
+    scope$api,
+    scope$token
+  )
+  for (name in rev(names(backups))) {
+    previous <- backups[[name]]
+    asset <- current$assets[[name]]
+    if (identical(asset$id, previous$asset$id)) {
+      next
+    }
+    observed <- scope$release$assets[[name]]
+    if (!is.null(asset) && !identical(asset$id, observed$id)) {
+      stop("GitHub asset changed during publication: ", name, call. = FALSE)
+    }
+    scope$release$assets[[name]] <- asset
+    if (!is.null(previous$path)) {
+      .gh_release_asset_upload_httr(
+        scope$repo,
+        scope$tag,
+        previous$path,
+        name,
+        token = scope$token
+      )
+    } else if (!is.null(asset)) {
+      .gh_release_asset_delete_id(scope$repo, asset$id, token = scope$token)
+    }
+  }
+  invisible(NULL)
+}
+
+# Preserve just the selected latest labels and the metadata they share. Keep
+# the copy beside the destination so rollback can move files back into place.
+.pub_local_backup <- function(root, target, labels) {
+  flat <- !target[["path-append-label"]]
+  entries <- function() {
+    setdiff(list.files(root, all.files = TRUE, no.. = TRUE), ".projr")
+  }
+  selected <- if (flat) {
+    entries()
+  } else {
+    unique(c(
+      labels,
+      paste0(labels, "-empty"),
+      "manifests",
+      "manifest.csv",
+      "VERSION",
+      "CHANGELOG.md",
+      unname(.pub_files())
+    ))
+  }
+  backup <- new.env(parent = emptyenv())
+  backup$path <- tempfile("publication-", tmpdir = file.path(root, ".projr"))
+  backup$restored <- FALSE
+  fs::dir_create(backup$path)
+  ready <- FALSE
+  on.exit(if (!ready) unlink(backup$path, recursive = TRUE), add = TRUE)
+  saved <- intersect(selected, entries())
+  for (name in saved) {
+    source <- file.path(root, name)
+    .path_check_no_links(root, name)
+    if (dir.exists(source)) {
+      .path_check_no_links(source)
+      fs::dir_copy(source, file.path(backup$path, name))
+    } else {
+      fs::file_copy(source, file.path(backup$path, name))
+    }
+  }
+  backup$restore <- function() {
+    changes <- if (flat) entries() else intersect(selected, entries())
+    failed <- unlink(file.path(root, changes), recursive = TRUE, expand = FALSE)
+    if (failed == 0L && length(saved)) {
+      failed <- !all(file.rename(
+        file.path(backup$path, saved),
+        file.path(root, saved)
+      ))
+    }
+    if (failed) {
+      stop("Original files retained in ", backup$path, ".", call. = FALSE)
+    }
+    backup$restored <- TRUE
+  }
+  ready <- TRUE
+  backup
+}

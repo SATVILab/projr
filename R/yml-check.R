@@ -339,7 +339,8 @@ projr_yml_check <- function(profile = NULL) {
       "dest",
       "source",
       "pipeline",
-      "clear-output"
+      "clear-output",
+      "readme"
     )
   )
   .assert_in_single(
@@ -347,6 +348,9 @@ projr_yml_check <- function(profile = NULL) {
     c("pre", "post", "never"),
     nm = "build.clear-output"
   )
+  if ("readme" %in% nm_vec) {
+    .assert_flag(yml_build[["readme"]], nm = "build.readme")
+  }
   .assert_flag(.yml_build_get_dev_output(profile))
 }
 
@@ -842,6 +846,8 @@ projr_yml_check <- function(profile = NULL) {
     return(invisible(TRUE))
   }
 
+  .yml_metadata_fields_check(yml_metadata)
+
   # Check version-format if present (older location; see settings)
   if ("version-format" %in% names(yml_metadata)) {
     .yml_version_format_set_check(yml_metadata[["version-format"]])
@@ -1119,6 +1125,58 @@ projr_yml_check <- function(profile = NULL) {
       ".token must be a plain name: letters, digits, '.', '_' or '-'.",
       call. = FALSE
     )
+  }
+  invisible(TRUE)
+}
+
+.yml_metadata_fields_check <- function(metadata) {
+  .yml_check_remote_mapping(metadata, "metadata")
+  for (field in c("title", "description", "license", "url")) {
+    if (!is.null(metadata[[field]])) {
+      .assert_string(
+        metadata[[field]],
+        required = TRUE,
+        nm = paste0("metadata.", field)
+      )
+    }
+  }
+  authors <- metadata[["authors"]]
+  if (is.null(authors) || !length(authors)) {
+    return(invisible(TRUE))
+  }
+  if (!is.list(authors) || !is.null(names(authors))) {
+    stop(
+      "metadata.authors must be a sequence of author mappings.",
+      call. = FALSE
+    )
+  }
+  for (author in authors) {
+    .yml_check_remote_mapping(
+      author,
+      "metadata.authors",
+      c(
+        "given-name",
+        "family-name",
+        "email",
+        "role",
+        "affiliation",
+        "orcid"
+      )
+    )
+    for (field in setdiff(names(author), "role")) {
+      .assert_string(
+        author[[field]],
+        required = TRUE,
+        nm = paste0("metadata.authors.", field)
+      )
+    }
+    if (!is.null(author[["role"]])) {
+      .assert_chr(
+        unlist(author[["role"]]),
+        required = TRUE,
+        nm = "metadata.authors.role"
+      )
+    }
   }
   invisible(TRUE)
 }

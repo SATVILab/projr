@@ -76,6 +76,9 @@
   exact <- nzchar(recorded) && identical(recorded, Sys.getenv("PROJR_PIPELINE"))
   names <- .pipeline_resolve(selection, yml, exact = exact)
   pipelines <- yml[["pipelines"]][names]
+  inherit_scripts <- mode == "dev" &&
+    !nzchar(Sys.getenv("PROJR_PIPELINE")) &&
+    is.null(yml[["dev"]][["pipeline"]])
   inline_scripts <- .scripts_argument(scripts) %||%
     if (mode == "dev") {
       .yml_dev_get_scripts(NULL) %||% .yml_scripts_get(NULL)
@@ -88,6 +91,12 @@
     .yml_build_get_hooks(NULL)
   }
   nodes <- do.call(c, unname(Map(.pipeline_nodes, names, pipelines)))
+  if (inherit_scripts) {
+    nodes <- lapply(nodes, function(node) {
+      node[c("pre", "post")] <- NULL
+      node
+    })
+  }
   if (length(inline_scripts)) {
     inline <- list(.stage_barrier(":inline", inline_scripts))
     nodes <- if (.pipeline_inline_first("scripts", mode)) {
@@ -99,9 +108,11 @@
   scripts <- unlist(lapply(nodes, `[[`, "scripts"), use.names = TRUE)
   hooks_first <- .pipeline_inline_first("hooks", mode)
   hooks <- lapply(c(pre = "pre", post = "post"), function(stage) {
-    own <- unlist(lapply(pipelines, function(pipeline) {
-      .pipeline_hooks_stage(pipeline[["hooks"]], stage)
-    }))
+    own <- if (!inherit_scripts) {
+      unlist(lapply(pipelines, function(pipeline) {
+        .pipeline_hooks_stage(pipeline[["hooks"]], stage)
+      }))
+    }
     inline <- .pipeline_hooks_stage(inline_hooks, stage)
     # A hook named more than once runs once, at its first position.
     unique(as.character(if (hooks_first) c(inline, own) else c(own, inline)))

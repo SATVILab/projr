@@ -743,7 +743,11 @@
     }
     # Delete exactly the observed ID. A concurrent replacement has another ID
     # and survives even if it arrives immediately before the DELETE.
+    .pub_github_backup(scope, asset_name)
     .gh_release_asset_delete_id(repo, existing$id, api_url, tok)
+  }
+  if (is.null(existing)) {
+    .pub_github_backup(scope, asset_name)
   }
   upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
   upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))

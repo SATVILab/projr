@@ -75,7 +75,13 @@ projr_init_github <- function(
 # GitHub
 # ========================================
 
-.init_github <- function(github, user, org, public) {
+.init_github <- function(
+  github,
+  user,
+  org,
+  public,
+  prompt = .is_interactive_and_not_test()
+) {
   if (!github) {
     return(invisible(FALSE))
   }
@@ -89,19 +95,28 @@ projr_init_github <- function(
     .cli_info("GitHub remote already set, so skipping creation of GitHub repo.") # nolint
     return(invisible(FALSE))
   }
-  .init_github_impl(user, org, public)
+  .init_github_impl(user, org, public, prompt)
 }
 
-.init_github_impl <- function(user, org, public) {
+.init_github_impl <- function(
+  user,
+  org,
+  public,
+  prompt = .is_interactive_and_not_test()
+) {
   if (is.null(org)) {
-    .init_github_impl_user(user, public)
+    .init_github_impl_user(user, public, prompt)
   } else {
-    .init_github_impl_org(public, org)
+    .init_github_impl_org(public, org, prompt)
   }
   invisible(TRUE)
 }
 
-.init_github_impl_user <- function(user, public) {
+.init_github_impl_user <- function(
+  user,
+  public,
+  prompt = .is_interactive_and_not_test()
+) {
   .auth_check_github("creating GitHub repository")
   user <- user %||%
     tryCatch(
@@ -121,7 +136,8 @@ projr_init_github <- function(
   if (
     .init_github_handle_existing_repo(
       owner = user,
-      repo = repo_name
+      repo = repo_name,
+      prompt = prompt
     )
   ) {
     return(invisible(FALSE))
@@ -202,10 +218,15 @@ projr_init_github <- function(
 #' @param owner Character string. Repository owner (username or organization).
 #' @param repo Character string. Repository name.
 #'
+#' @param prompt Whether to ask before connecting an existing remote.
 #' @return Invisible TRUE if repository doesn't exist or user chose to set remote.
 #'   Otherwise stops with error.
 #' @keywords internal
-.init_github_handle_existing_repo <- function(owner, repo) {
+.init_github_handle_existing_repo <- function(
+  owner,
+  repo,
+  prompt = .is_interactive_and_not_test()
+) {
   .assert_string(owner, required = TRUE)
   .assert_string(repo, required = TRUE)
 
@@ -215,7 +236,7 @@ projr_init_github <- function(
 
   repo_url <- sprintf("https://github.com/%s/%s", owner, repo)
 
-  if (.is_interactive_and_not_test()) {
+  if (prompt) {
     .cli_info("GitHub repository already exists: {repo_url}")
     response <- utils::menu(
       c("Yes", "No"),
@@ -272,13 +293,18 @@ projr_init_github <- function(
   }
 }
 
-.init_github_impl_org <- function(public, org) {
+.init_github_impl_org <- function(
+  public,
+  org,
+  prompt = .is_interactive_and_not_test()
+) {
   .cli_info("Creating GitHub remote for organisation {org}")
   repo_name <- .init_project_name()
   if (
     .init_github_handle_existing_repo(
       owner = org,
-      repo = repo_name
+      repo = repo_name,
+      prompt = prompt
     )
   ) {
     return(invisible(FALSE))

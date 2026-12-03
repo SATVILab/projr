@@ -121,6 +121,10 @@ test_that("dev.scripts and pipelines select Python scripts", {
       config[["build"]][["pipeline"]] <- "py"
       yaml::write_yaml(config, "_projr.yml")
       projr_build_dev(project = project)
+      expect_identical(readLines("order.txt"), "c.py")
+
+      unlink("order.txt")
+      projr_build_dev(pipeline = "py", project = project)
       expect_identical(readLines("order.txt"), c("b.py", "c.py"))
     },
     quiet = TRUE,

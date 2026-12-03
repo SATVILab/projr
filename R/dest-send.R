@@ -388,6 +388,9 @@
     release <- .pub_claim(type, remote_pre, shared = TRUE, labels = content_vec)
     prepared <- NULL
     sent <- character()
+    local_backup <- NULL
+    completed <- FALSE
+    recovery_failed <- FALSE
     tryCatch(
       {
         # Normally read and checked before the build (`.pub_check_destinations()`).
@@ -395,6 +398,12 @@
           .pub_prepare(type, remote_pre)
         if (type == "github") {
           .pub_github_stage(remote_pre, prepared)
+          if (identical(target$structure, "latest")) {
+            .pub_state$github$backups <- list()
+          }
+        }
+        if (type == "local" && identical(target$structure, "latest")) {
+          local_backup <- .pub_local_backup(remote_pre, target, content_vec)
         }
         records <- list()
         for (index in seq_along(content_vec)) {
@@ -412,6 +421,7 @@
         # Every selected label reached the destination: record the publication.
         .pub_write(type, target, records, prepared)
         .pub_finish(type, remote_pre)
+        completed <- TRUE
       },
       error = function(e) {
         if (inherits(e, "projr_publication_history") || !length(sent)) {
@@ -425,8 +435,7 @@
             target[["id"]],
             "' failed after sending ",
             paste(sent, collapse = ", "),
-            ". The destination may be partly updated; its previous ",
-            "publication record is unchanged. ",
+            ". ",
             conditionMessage(e)
           ),
           class = c("projr_publication_failed", "projr_error"),
@@ -435,8 +444,35 @@
         ))
       },
       finally = {
+        if (!completed && (type == "github" || !is.null(local_backup))) {
+          suspendInterrupts(tryCatch(
+            {
+              if (type == "github") {
+                .pub_github_rollback()
+              }
+              if (!is.null(local_backup)) local_backup$restore()
+            },
+            error = function(rollback) {
+              recovery_failed <<- TRUE
+              message(
+                "Could not restore the previous publication. ",
+                conditionMessage(rollback)
+              )
+            }
+          ))
+        }
+        if (!is.null(local_backup) && (completed || local_backup$restored)) {
+          unlink(local_backup$path, recursive = TRUE)
+        }
         if (!is.null(prepared)) {
-          unlink(prepared$workspace, recursive = TRUE)
+          if (recovery_failed && type == "github") {
+            message(
+              "Copies of the original GitHub assets are in ",
+              prepared$workspace
+            )
+          } else {
+            unlink(prepared$workspace, recursive = TRUE)
+          }
         }
         release()
       }

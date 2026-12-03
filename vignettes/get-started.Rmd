@@ -36,6 +36,12 @@ fine-grained GitHub token for this repository with read and write access
 to **Contents**. Run `gitcreds::gitcreds_set()` and paste the token when
 prompted. [GitHub release permissions](https://docs.github.com/en/rest/releases/releases#create-a-release)
 
+## Set up a new analysis
+
+From the project folder, run `projr_init()` for the standard setup or
+`projr_init_full()` to choose optional project features. This example also works
+in a checkout with just the files below.
+
 ## Give the analysis an input
 
 Run these lines in the project folder, or put one of your own CSV files

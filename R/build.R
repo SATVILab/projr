@@ -620,6 +620,7 @@ projr_build_dev <- function(
   .build_python_check(engines, .is_dev_build(bump_component), stages)
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
+  .build_readme_hook_check(output_run)
   # Record the managed files before anything changes them (`.build_recovery_*`).
   if (output_run) {
     .build_recovery_start()

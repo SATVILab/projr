@@ -98,7 +98,10 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
   }
 
   # If interactive, ask user if they want to install
-  if (.is_interactive_and_not_test()) {
+  if (
+    isTRUE(getOption("projr.prompt_install", TRUE)) &&
+      .is_interactive_and_not_test()
+  ) {
     return(.dep_install_only_interactive(dep_required))
   }
 

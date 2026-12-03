@@ -166,10 +166,74 @@
 }
 
 .build_readme_rmd_render_check <- function(output_run) {
-  if ((!file.exists(.path_get("README.Rmd"))) || (!output_run)) {
-    return(invisible(FALSE))
+  output_run &&
+    !isFALSE(.yml_build_get(NULL)[["readme"]]) &&
+    file.exists(.path_get("README.Rmd"))
+}
+
+.build_readme_hook_check <- function(output_run) {
+  if (
+    !isFALSE(.yml_build_get(NULL)[["readme"]]) ||
+      !.build_git_check(output_run) ||
+      .git_system_get() != "git" ||
+      !.git_repo_check_exists()
+  ) {
+    return(invisible(NULL))
   }
-  invisible(TRUE)
+
+  git <- function(args) {
+    result <- processx::run(
+      "git",
+      args,
+      wd = .path_get(),
+      error_on_status = FALSE
+    )
+    if (result$status == 0L) strsplit(result$stdout, "\n", fixed = TRUE)[[1L]]
+  }
+  hooks <- git(c("rev-parse", "--git-path", "hooks"))
+  if (length(hooks) != 1L) {
+    return(invisible(NULL))
+  }
+  hook <- .path_get(hooks, "pre-commit")
+  if (
+    !file.exists(hook) ||
+      file.access(hook, 1L) != 0L ||
+      !any(grepl(
+        "README.md is out of date",
+        readLines(hook, warn = FALSE),
+        fixed = TRUE
+      ))
+  ) {
+    return(invisible(NULL))
+  }
+
+  paths <- c("README.md", "README.Rmd", "README.qmd")
+  base <- git(c("rev-parse", "--verify", "HEAD"))
+  changed <- if (length(base)) {
+    git(c("diff", "--name-only", "--no-renames", "HEAD", "--", paths))
+  } else {
+    git(c("diff", "--cached", "--name-only", "--no-renames", "--", paths))
+  }
+  if (.yml_git_get_add_untracked(NULL)) {
+    changed <- union(
+      changed,
+      git(c("ls-files", "--others", "--exclude-standard", "--", paths))
+    )
+  }
+  if (!length(changed)) {
+    return(invisible(NULL))
+  }
+
+  times <- file.mtime(.path_get(paths))
+  newer <- any(!is.na(times[-1L]) & (is.na(times[1L]) | times[-1L] > times[1L]))
+  if (newer || length(changed) < 2L) {
+    stop(
+      "The Git pre-commit README hook would reject this build. ",
+      "Render the README (for example, devtools::build_readme()) and include ",
+      "both files in the commit, or set build.readme: true.",
+      call. = FALSE
+    )
+  }
 }
 
 .build_readme_rmd_render_detect_pkg_use <- function() {

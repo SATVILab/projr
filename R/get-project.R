@@ -56,7 +56,8 @@
     pipeline = if (!is.null(pipeline)) {
       as.character(unlist(pipeline$name, use.names = FALSE))
     },
-    destinations = block("**Resolved archive destinations**")
+    destinations = block("**Resolved archive destinations**"),
+    raw_sources = block("**Raw-input sources**")
   )
 }
 

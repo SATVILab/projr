@@ -29,6 +29,7 @@ projr_init_prompt <- function(
   renv_bioconductor = TRUE,
   public = FALSE
 ) {
+  .Deprecated("projr_init_full")
   # create initial _proj.yml
   .init_yml(yml_path_from) # nolint: object_usage_linter.
 

@@ -43,6 +43,7 @@ reference:
   desc: Main functions for project workflow
   contents:
   - projr_init
+  - projr_init_full
   - projr_init_prompt
   - projr_init_all
   - projr_build
