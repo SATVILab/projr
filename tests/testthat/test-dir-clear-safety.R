@@ -5,6 +5,13 @@ test_that("build clears leave directories outside the project alone", {
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   outside <- withr::local_tempdir()
   writeLines("keep", file.path(outside, "precious.txt"))
+  # Treat only the checkout as writable, as for a project outside tempdir().
+  local_mocked_bindings(
+    .path_write_default = function(target, root, ...) {
+      .path_within(target, root)
+    },
+    .build_is_interactive = function() FALSE
+  )
   usethis::with_project(
     path = dir_test,
     code = {
@@ -14,11 +21,11 @@ test_that("build clears leave directories outside the project alone", {
       yaml::write_yaml(yml, "_projr.yml")
       expect_warning(
         .build_clear_pre(output_run = TRUE, clear_output = "pre"),
-        "outside the project"
+        "not approved"
       )
       expect_warning(
         .build_clear_post_safe_docs(TRUE, engines = "rmd"),
-        "outside the project"
+        "not approved"
       )
       expect_true(file.exists(file.path(outside, "precious.txt")))
     },
