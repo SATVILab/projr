@@ -6,25 +6,9 @@ on:
     paths: [DESCRIPTION]
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+  # Manual runs retry the release of the DESCRIPTION version. To bump it, run
+  # r-prepare-release.yml and merge its pull request.
   workflow_dispatch:
-    inputs:
-      bump_type:
-        description: 'Version component to bump (major, minor, patch)'
-        required: false
-        type: choice
-        options:
-          - none
-          - patch
-          - minor
-          - major
-      version:
-        description: 'Exact version to build (e.g. v1.2.3). Leave blank if using bump_type.'
-        required: false
-        type: string
-      version_force:
-        description: 'When true, skip strict version progression checks.'
-        required: false
-        type: boolean
 
 jobs:
   release:
@@ -35,12 +19,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
       - name: Select the stable package version
         id: stable
-        if: github.event_name == 'push'
         shell: bash
         env:
           BEFORE: ${{ github.event.before }}
@@ -49,7 +32,7 @@ jobs:
           version=$(awk '$1 == "Version:" {print $2; exit}' DESCRIPTION)
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Tag does not match DESCRIPTION." >&2; exit 1; }
-          else
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             previous=$(git show "$BEFORE:DESCRIPTION" | awk '$1 == "Version:" {print $2; exit}')
             [[ "$version" != "$previous" ]] || exit 0
           fi
@@ -67,12 +50,11 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: r-lib/actions/setup-pandoc@v2
-        if: github.event_name == 'workflow_dispatch' || steps.stable.outputs.version != ''
-      - uses: MiguelRodo/actions/r-version-release@v3
-        if: github.event_name == 'workflow_dispatch' || steps.stable.outputs.version != ''
+      - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        if: steps.stable.outputs.version != ''
+      - uses: MiguelRodo/actions/r-version-release@bf850afe48d42ac221079cfede39021d0574c15a # v3.0.0
+        if: steps.stable.outputs.version != ''
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          version: ${{ steps.stable.outputs.version || inputs.version }}
-          bump_type: ${{ inputs.bump_type != 'none' && inputs.bump_type || '' }}
-          version_force: ${{ github.event_name == 'push' || inputs.version_force }}
+          version: ${{ steps.stable.outputs.version }}
+          version_force: true
