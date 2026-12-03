@@ -61,6 +61,11 @@ test_that("workflow templates keep analysis manual and publishing separate", {
     config <- yaml::read_yaml(path)
     expect_named(config[["on"]], "workflow_dispatch")
     expect_identical(config$jobs$analysis$env$PROJR_CI_MODE, "compendium")
+    install <- Filter(
+      function(step) identical(step$name, "Install projr"),
+      config$jobs$analysis$steps
+    )[[1L]]
+    expect_identical(install$with$packages, "SATVILab/projr@main, any::renv")
     expect_true(any(grepl("/badge.svg", readLines("README.Rmd"), fixed = TRUE)))
     expect_false(file.exists("README.md"))
     path <- projr_init_gha("devcontainer")

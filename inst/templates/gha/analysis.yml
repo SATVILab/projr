@@ -28,9 +28,12 @@ jobs:
         with:
           tinytex: false
       - name: Install projr
-        run: |
-          Rscript --vanilla -e 'install.packages("pak", repos = "https://cloud.r-project.org")'
-          Rscript --vanilla -e 'pak::pkg_install(c("SATVILab/projr@@projr_ref@", "renv"), ask = FALSE)'
+        uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          packages: "SATVILab/projr@@projr_ref@, any::renv"
+          dependencies: "NA"
+          install-pandoc: false
+          install-quarto: false
       - name: Install repos for compendium checkouts
         if: env.PROJR_CI_MODE == 'compendium'
         run: |
