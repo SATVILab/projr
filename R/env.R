@@ -129,6 +129,10 @@ projr_env_set <- function(file = NULL) {
   env_var_nm <- .env_var_nm_get(line)
   env_var_val <- .env_var_val_get(line)
   specification_correct <- nzchar(env_var_nm) && nzchar(env_var_val)
+  # These locate the user's projr approvals; a project must not move them.
+  if (env_var_nm %in% c("R_USER_CONFIG_DIR", "XDG_CONFIG_HOME")) {
+    return(invisible(FALSE))
+  }
   unspecified <- !nzchar(Sys.getenv(env_var_nm))
   if (!specification_correct || !unspecified) {
     return(invisible(FALSE))
