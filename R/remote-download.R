@@ -62,7 +62,7 @@
   fs::dir_create(dir)
   for (i in seq_len(nrow(target$files))) {
     file <- target$files[i, ]
-    dest <- file.path(dir, file$path)
+    dest <- .path_join_remote(dir, file$path)
     fs::dir_create(dirname(dest))
     .download_file(file$url, dest, target$token)
     if (!is.na(file$algo)) {

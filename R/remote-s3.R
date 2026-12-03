@@ -262,7 +262,10 @@
   }
   keys <- .remote_file_ls_s3(remote)
   for (key in keys) {
-    .s3_get(.s3_key(remote, key), file.path(path_dir_save_local, key))
+    .s3_get(
+      .s3_key(remote, key),
+      .path_join_remote(path_dir_save_local, key)
+    )
   }
   invisible(path_dir_save_local)
 }
@@ -319,7 +322,10 @@
   store <- file.path(stage, "manifests")
   fs::dir_create(store)
   for (key in .s3_list_rel(.s3_key(remote_pre, "manifests"))) {
-    .s3_get(.s3_key(remote_pre, "manifests", key), file.path(store, key))
+    .s3_get(
+      .s3_key(remote_pre, "manifests", key),
+      .path_join_remote(store, key)
+    )
   }
   legacy <- .s3_key(remote_pre, "manifest.csv")
   if (.s3_exists(legacy)) {

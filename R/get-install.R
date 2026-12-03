@@ -550,7 +550,7 @@
       next
     }
     for (file in files) {
-      .s3_get(.s3_key(key, file), file.path(dest, file))
+      .s3_get(.s3_key(key, file), .path_join_remote(dest, file))
     }
     if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
       return(TRUE)
@@ -586,7 +586,10 @@
     if (!setequal(files, names(snap$files))) {
       next
     }
-    .hf_get_many(.hf_key_vec(file.path(key, files)), file.path(dest, files))
+    .hf_get_many(
+      .hf_key_vec(file.path(key, files)),
+      .path_join_remote(dest, files)
+    )
     if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
       return(TRUE)
     }

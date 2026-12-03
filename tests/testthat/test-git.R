@@ -400,6 +400,25 @@ test_that("a branch without an upstream does not fetch a configured remote", {
   expect_false(.git_check_behind())
 })
 
+test_that("production builds do not commit credential files", {
+  skip_if(.is_test_select())
+  skip_if(!.git_system_check_git())
+  dir_test <- .test_setup_project(set_env_var = FALSE)
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      writeLines("GITHUB_PAT=not-a-real-token", ".Renviron")
+      writeLines("TOKEN=not-a-real-token", ".env")
+      projr_build_patch(msg = "Test credentials stay untracked")
+      tracked <- system2("git", c("ls-files"), stdout = TRUE)
+      expect_false(any(c(".Renviron", ".env") %in% tracked))
+      expect_true(file.exists(".Renviron"))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
 test_that("git arguments reach git literally, not through the shell", {
   skip_if(.is_test_select())
   skip_if(!.git_system_check_git())

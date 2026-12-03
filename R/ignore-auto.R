@@ -131,10 +131,18 @@ projr_ignore_auto <- function() {
     "/.projr/source/**",
     "/.projr/stages/",
     "/.projr/v*/",
-    "/.projr/dev/"
+    "/.projr/dev/",
+    .ignore_secret_files
   ))
-  if (file.exists(.path_get("DESCRIPTION"))) .ignore_auto_dir_rbuild(".projr")
+  if (file.exists(.path_get("DESCRIPTION"))) {
+    .ignore_auto_dir_rbuild(".projr")
+    .ignore_auto_file_rbuild(.ignore_secret_files)
+  }
 }
+
+# Files that conventionally hold credentials. Builds commit untracked files, so
+# keep these out of Git (and package builds) unless the user tracks them.
+.ignore_secret_files <- c(".Renviron", ".env", ".env.local", ".httr-oauth")
 
 .ignore_auto_yml <- function() {
   configs <- .yml_config_files()

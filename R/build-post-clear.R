@@ -20,7 +20,7 @@
   for (x in label_vec) {
     path_to_clear <- projr_path_get_dir(x, safe = FALSE, create = FALSE)
     .cli_debug("Clearing {path_to_clear}")
-    .dir_clear(path_to_clear)
+    .dir_clear_build(path_to_clear)
   }
 
   invisible(TRUE)
@@ -49,7 +49,7 @@
     }
 
     .cli_debug("Clearing {path_to_clear}")
-    .dir_clear(path_to_clear)
+    .dir_clear_build(path_to_clear)
   } else {
     invisible(FALSE)
   }

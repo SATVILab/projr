@@ -53,12 +53,8 @@
   )
   if (is.null(version_pre_impl)) {
     .cli_debug(
-      "No previous version found for label '",
-      label,
-      "' ",
-      "in the specified remote '",
-      remote_pre,
-      "'"
+      "No previous version found for label '{label}' ",
+      "in the specified remote '{remote_pre}'"
     )
     stop(
       "No previous version found for label '",
@@ -76,9 +72,7 @@
   )
   if (is.null(version_post_impl)) {
     .cli_debug(
-      "No current version found for label '",
-      label,
-      "' ",
+      "No current version found for label '{label}' ",
       "in the specified project"
     )
     stop(

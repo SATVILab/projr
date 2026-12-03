@@ -664,13 +664,8 @@ projr_init_renviron <- function() {
   .newline_append(path)
   .cli_info(
     "Edit the .Renviron file at {path} to have default options for projr_init setup metadata.\nThe following variables are availabe:\n",
-    paste0(
-      "  - PROJR_PATH_YML\n",
-      "  - PROJR_FIRST_NAME\n",
-      "  - PROJR_LAST_NAME\n",
-      "  - PROJR_EMAIL\n",
-      "  - PROJR_GITHUB_USER_NAME\n"
-    ),
+    "  - PROJR_PATH_YML\n  - PROJR_FIRST_NAME\n  - PROJR_LAST_NAME\n",
+    "  - PROJR_EMAIL\n  - PROJR_GITHUB_USER_NAME\n",
     "There must be no white space in the line.\n",
     "For example, `PROJR_FIRST_NAME=Mogley` is valid,\n",
     "but `PROJR_FIRST_NAME = Mogley` is not.\n",
