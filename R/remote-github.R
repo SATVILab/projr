@@ -694,6 +694,7 @@
     token = token,
     overwrite = overwrite
   )
+  .size_check_zip(path_zip)
   withCallingHandlers(
     utils::unzip(path_zip, exdir = path_dir_save_local),
     warning = function(w) stop(conditionMessage(w), call. = FALSE)

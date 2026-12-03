@@ -157,6 +157,7 @@
     if (!all(files %in% entries)) {
       stop("Incomplete manifest.zip in release '", tag, "'.", call. = FALSE)
     }
+    .size_check_zip(archive, files)
     withCallingHandlers(
       utils::unzip(archive, files = files, exdir = store),
       warning = function(w) stop(conditionMessage(w), call. = FALSE)

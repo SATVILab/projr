@@ -424,6 +424,7 @@ projr_restore <- function(
     )
   }
   # Extract only the exact, validated paths recorded in the manifest.
+  .size_check_zip(zip, files)
   withCallingHandlers(
     utils::unzip(zip, files = files, exdir = directory),
     warning = function(w) stop(conditionMessage(w), call. = FALSE)
