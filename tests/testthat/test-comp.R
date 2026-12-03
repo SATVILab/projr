@@ -55,7 +55,7 @@ test_that("projr_comp_run builds in order and stops at the first failure", {
     withr::local_envvar(PROJR_PROFILE = "")
     calls <- list()
     local_mocked_bindings(
-      .comp_build_project = function(root, build, profile) {
+      .comp_build_project = function(root, build, profile, restore) {
         calls[[length(calls) + 1L]] <<- list(
           project = basename(root),
           build = build,
@@ -73,7 +73,7 @@ test_that("projr_comp_run builds in order and stops at the first failure", {
     )
 
     local_mocked_bindings(
-      .comp_build_project = function(root, build, profile) {
+      .comp_build_project = function(root, build, profile, restore) {
         stop("script failed")
       }
     )
@@ -87,13 +87,32 @@ test_that("projr_comp_run builds in order and stops at the first failure", {
   })
 })
 
+test_that("a development override applies to every compendium entry for one run", {
+  skip_if(.is_test_select())
+  root <- .test_comp()
+  .build_project_approve(root)
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    builds <- character()
+    local_mocked_bindings(
+      .comp_build_project = function(root, build, profile, restore) {
+        expect_true(restore)
+        builds <<- c(builds, build)
+      }
+    )
+    projr_comp_run(build = "dev", restore = TRUE)
+    expect_identical(builds, c("dev", "dev"))
+    expect_identical(.comp_get()$projects[[2L]]$build, "patch")
+  })
+})
+
 test_that("projr_comp_run needs approval and keeps to the compendium", {
   skip_if(.is_test_select())
   root <- .test_comp()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
     local_mocked_bindings(
-      .comp_build_project = function(root, build, profile) NULL,
+      .comp_build_project = function(...) NULL,
       .build_is_interactive = function() FALSE
     )
     expect_error(projr_comp_run(), "no saved build approval")
