@@ -213,6 +213,7 @@
   on.exit(unlink(prepared$workspace, recursive = TRUE), add = TRUE)
   release <- .pub_claim(type, root, shared = TRUE, labels = labels)
   on.exit(release(), add = TRUE, after = FALSE)
+  .pub_check_observation(type, prepared)
   if (type == "local") {
     fs::dir_create(accounting)
   }
@@ -234,26 +235,25 @@
       call. = FALSE
     )
   }
-  seen <- prepared$history$seen
-  now <- .pub_seen(type, accounting)
-  guarded <- if (type == "github") {
-    c(.pub_files(), "VERSION.zip", "CHANGELOG.zip")
-  } else {
-    .pub_files()
-  }
-  if (
-    any(
-      !vapply(guarded, function(key) identical(seen[[key]], now[[key]]), TRUE)
-    )
-  ) {
-    stop(
-      "CAS publication history or changelog changed during the build.",
-      call. = FALSE
-    )
-  }
+  published <- FALSE
+  on.exit(
+    {
+      if (!published) {
+        try(
+          {
+            prepared$cas_keys <- store$list()
+            .pub_pending_observe(type, prepared)
+          },
+          silent = TRUE
+        )
+      }
+    },
+    add = TRUE,
+    after = FALSE
+  )
   directories <- vapply(
     labels,
-    projr_path_get_dir,
+    .pub_payload_dir,
     "",
     safe = !output_run,
     create = FALSE
@@ -321,7 +321,8 @@
     )
     if (type == "github") archive$publish(id)() else store$put(key, pending)
   })
-  .pub_finish(type, root)
+  .pub_finish(type, accounting)
+  published <- TRUE
   complete()
   if (type != "github") {
     archive$publish(id)()

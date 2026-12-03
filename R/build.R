@@ -351,7 +351,8 @@ projr_build_dev <- function(
   nested <- .build_lock_is_own(.build_lock_path(getwd()))
   release_lock <- .build_lock_acquire()
   on.exit(release_lock(), add = TRUE)
-  on.exit(.pub_clear_prepared(), add = TRUE)
+  restore_prepared <- .pub_prepared_scope()
+  on.exit(restore_prepared(), add = TRUE)
   # Nested builds must select scripts and version settings with their own profile.
   restore_context <- .template_context_start()
   on.exit(restore_context(), add = TRUE, after = FALSE)
@@ -621,8 +622,15 @@ projr_build_dev <- function(
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
   .build_readme_hook_check(output_run)
-  # Record the managed files before anything changes them (`.build_recovery_*`).
   if (output_run) {
+    .build_check_restrictions(output_run)
+    .build_preflight_destinations(
+      version_run_on_list$desc[["run"]],
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
     .build_recovery_start()
   }
 
@@ -633,13 +641,6 @@ projr_build_dev <- function(
   on.exit(.source_stages_clear(source_plan), add = TRUE)
 
   if (output_run) {
-    .build_check_remote_versions(
-      version_run_on_list$desc[["run"]],
-      bump_component,
-      archive_github,
-      archive_local,
-      always_archive
-    )
     .build_ensure_version()
   }
 
@@ -732,19 +733,43 @@ projr_build_dev <- function(
 
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
-  .build_recovery_discard()
   .build_post_commit_git(bump_component, version_run_on_list, msg)
+  .build_recovery_discard()
 
-  # send to remotes
-  .build_post_send_dest(
-    bump_component,
-    archive_github,
-    archive_local,
-    always_archive
+  pushing <- output_run && .yml_git_get_push(NULL)
+  pending <- NULL
+  if (pushing) {
+    target <- .git_publication_target()
+    pending <- .pub_pending_start(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive,
+      target = target
+    )
+    .build_git_push(output_run, target, pending)
+  }
+
+  if (!is.null(pending)) {
+    .pub_pending_send(pending)
+  } else {
+    .build_post_send_dest(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
+  }
+  .build_clear_old(
+    output_run,
+    output_run || .yml_dev_get_clear_old_builds(NULL)
   )
 
-  # run post-build hooks (backward compatible with build.script)
-  # For dev builds, use dev.hooks; for production builds, use build.hooks
+  # A hook can make its own Git commit. Preserve the historical push of that
+  # commit without issuing a second push for an ordinary build.
+  hook_head <- if (pushing && length(.build_hooks_paths("post", FALSE))) {
+    .git_publication_target()$commit
+  }
   .build_post_hooks_run(.is_dev_build(bump_component))
 
   restore_project()
@@ -752,8 +777,15 @@ projr_build_dev <- function(
   # initiate dev version
   .build_post_dev(bump_component, version_run_on_list, msg)
 
-  # push
-  .build_git_push(output_run)
+  if (!is.null(hook_head)) {
+    after <- .git_publication_target()
+    if (
+      identical(after$branch, target$branch) &&
+        !identical(after$commit, hook_head)
+    ) {
+      .git_publication_push(target, after$commit)
+    }
+  }
 
   invisible(TRUE)
 }
@@ -875,13 +907,6 @@ projr_build_dev <- function(
     archive_github,
     archive_local,
     always_archive
-  )
-  # Production builds always clear their build folders; development builds
-  # only with dev.clear-old-builds.
-  output_run <- .build_get_output_run(bump_component)
-  .build_clear_old(
-    output_run,
-    output_run || .yml_dev_get_clear_old_builds(NULL)
   )
 }
 

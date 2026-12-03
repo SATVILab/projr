@@ -113,6 +113,97 @@
   gert::git_commit(msg, ...)
 }
 
+# A pushed build must carry its own version, build log and directory history,
+# even when the project keeps unrelated new files out of automatic commits.
+.git_stage_build_record <- function(version) {
+  version <- .version_v_add(version)
+  if (
+    !identical(.version_get_v(required = FALSE), version) ||
+      !identical(.buildlog_last_version(), version)
+  ) {
+    stop(
+      "The checkout version and .projr/BUILDLOG.md must both record ",
+      version,
+      " before its build can be pushed.",
+      call. = FALSE
+    )
+  }
+  store <- ".projr/manifests"
+  index <- .manifest_store_index(store)
+  dirs <- file.path(store, vapply(index$label, .path_encode_component, ""))
+  required <- unique(c(
+    if (file.exists("VERSION")) "VERSION",
+    if (!is.null(.version_current_vec_get_init_desc())) "DESCRIPTION",
+    ".projr/BUILDLOG.md",
+    "CHANGELOG.md",
+    file.path(store, c("FORMAT", ".gitattributes")),
+    file.path(dirs, "versions.csv"),
+    file.path(dirs, paste0("files-", index$snapshot, ".csv"))
+  ))
+  absent <- required[!file.exists(required)]
+  if (length(absent)) {
+    stop(
+      "Cannot push a build with missing release metadata: ",
+      paste(absent, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  # All keys have fixed or encoded ASCII names. Limit the Git pathspec to the
+  # managed files missing from the index; the normal commit stages tracked edits.
+  cli <- .git_system_get() == "git"
+  tracked <- if (cli) {
+    roots <- unique(sub("/manifests/.*", "/manifests", required))
+    result <- processx::run("git", c("ls-files", "--", roots))
+    strsplit(result$stdout, "\n", fixed = TRUE)[[1L]]
+  } else {
+    gert::git_ls()$path
+  }
+  missing <- setdiff(required, tracked)
+  if (!length(missing)) {
+    return(invisible(TRUE))
+  }
+  tryCatch(
+    {
+      if (cli) {
+        paths <- tempfile()
+        on.exit(unlink(paths), add = TRUE)
+        writeLines(missing, paths)
+        check <- processx::run(
+          "git",
+          c("check-ignore", "--stdin"),
+          stdin = paths,
+          error_on_status = FALSE
+        )
+        if (check$status > 1L) {
+          stop(check$stderr, call. = FALSE)
+        }
+        ignored <- strsplit(check$stdout, "\n", fixed = TRUE)[[1L]]
+      } else {
+        ignored <- missing[gert::git_ignore_path_is_ignored(missing)]
+      }
+      if (length(ignored)) {
+        stop("Ignored: ", paste(ignored, collapse = ", "), call. = FALSE)
+      }
+      if (cli) {
+        for (batch in split(missing, ceiling(seq_along(missing) / 64))) {
+          .git_add_file_git(batch, stderr = TRUE)
+        }
+      } else {
+        gert::git_add(missing)
+      }
+    },
+    error = function(e) {
+      stop(
+        "Git could not stage the production build record. Check the listed paths ",
+        "and their ignore rules before pushing. ",
+        conditionMessage(e),
+        call. = FALSE
+      )
+    }
+  )
+  invisible(TRUE)
+}
+
 .git_commit_all <- function(msg = NULL, add_untracked = TRUE) {
   if (.git_system_get() == "git") {
     # Let Git stage paths directly, including deletions and filenames with spaces.
@@ -123,7 +214,13 @@
   if (add_untracked) {
     add_vec <- c(add_vec, .git_new_get())
   }
-  .git_commit_file(add_vec, msg)
+  if (length(add_vec)) {
+    gert::git_add(add_vec)
+  }
+  if (!nrow(gert::git_status(staged = TRUE))) {
+    return(invisible(FALSE))
+  }
+  gert::git_commit(.git_msg_get(msg))
 }
 
 

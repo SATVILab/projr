@@ -22,6 +22,8 @@ navbar:
       menu:
       - text: Project configuration
         href: articles/configuration.html
+      - text: Collaboration
+        href: articles/collaboration.html
       - text: Scripts and hooks
         href: articles/scripts-and-hooks.html
       - text: Archive files
@@ -51,6 +53,7 @@ reference:
   - projr_build_patch
   - projr_build_minor
   - projr_build_major
+  - projr_publish_retry
   - projr_build_check_packages
   - projr_comp_clone
   - projr_uv_install

@@ -24,38 +24,72 @@
   archive_local,
   always_archive
 ) {
-  # consider early exit
-  # ------------------
   if (!.dest_send_check(bump_component)) {
     return(invisible(FALSE))
   }
-
-  # loop over types of remotes
-  type_vec <- .dest_send_get_type(archive_github, archive_local)
-
-  for (type in type_vec) {
-    # force archive_type to FALSE if it
-    # there is a destination with title "archive"
-    # of the same type as `type`.
-    # archive_type essentially replaces
-    # archive_github and archive_local,
-    # and carries info as to which
-    # content to archive (TRUE means all, otherwise
-    # a character vector with the content names).
-    archive_type <- .dest_send_get_archive_type(
-      type,
-      archive_github,
-      archive_local
+  plan <- .dest_send_plan(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
+  completed <- character()
+  for (key in names(plan)) {
+    entry <- plan[[key]]
+    tryCatch(
+      .dest_send_title(
+        entry$title,
+        entry$type,
+        bump_component,
+        entry$archive,
+        entry$always
+      ),
+      error = function(e) {
+        e$message <- paste0(
+          conditionMessage(e),
+          "\nPublication stopped at ",
+          key,
+          ". Completed destinations: ",
+          if (length(completed)) paste(completed, collapse = ", ") else "none",
+          "."
+        )
+        stop(e)
+      }
     )
-    # check if we are always archiving based on the parameter.
-    # this may not be that important...
-    .dest_send_type(
+    completed <- c(completed, key)
+  }
+  invisible(length(plan) > 0L)
+}
+
+.dest_send_plan <- function(
+  bump_component,
+  archive_github,
+  archive_local,
+  always_archive
+) {
+  result <- list()
+  for (type in .dest_send_get_type(archive_github, archive_local)) {
+    archive <- .dest_send_get_archive_type(type, archive_github, archive_local)
+    always <- .dest_send_get_always_archive(type, always_archive)
+    for (title in .dest_send_publish_titles(
       type,
       bump_component,
-      archive_type,
-      .dest_send_get_always_archive(type, always_archive)
-    )
+      archive,
+      always
+    )) {
+      target <- .yml_dest_get_title_complete(title, type, NULL, archive, always)
+      key <- paste(type, title, sep = ":")
+      result[[key]] <- list(
+        type = type,
+        title = title,
+        archive = archive,
+        always = always,
+        target = target,
+        labels = .dest_send_title_get_content(title, type, archive)
+      )
+    }
   }
+  result
 }
 
 #' @title Determine whether send operations should run
@@ -219,47 +253,6 @@
 # Send to a single request remotes
 # ====================================================
 
-#' @title Send all titles for a specific remote type
-#' @description Retrieves the titles that require processing for the given
-#'   remote type and forwards each one to `.dest_send_title()`.
-#' @param type Remote type identifier (e.g., "github").
-#' @param archive_type Logical flag or character vector describing the archive
-#'   request for this remote type.
-#' @param always_archive Logical override when YAML omits archive titles.
-#' @inheritParams .dest_send
-#' @return Invisibly returns `FALSE` when no titles are processed or `TRUE`
-#'   otherwise.
-#' @keywords internal
-#' @noRd
-.dest_send_type <- function(
-  type,
-  bump_component,
-  archive_type,
-  always_archive
-) {
-  # ensure that these are not NULL only if not
-  # specified in _projr.yml. Reaason is that,
-  # if they are specified in the `yml`, the settings
-  # in the `yml` will be used, so we want to make
-  # that consistent that the `content` setting is
-  # also specified in the `yml`.
-  # so, the parameters are not overrides.
-  title_vec <- .dest_send_type_get_title(type, archive_type)
-
-  .cli_debug(
-    "Remote type '{type}': Processing {length(title_vec)} destination(s): {paste(title_vec, collapse = ', ')}"
-  )
-
-  for (x in title_vec) {
-    .dest_send_title(
-      x,
-      type,
-      bump_component,
-      archive_type,
-      always_archive
-    )
-  }
-}
 #' @title Determine titles to process for a remote type
 #' @description Merges YAML-defined titles with parameter-driven titles (such as
 #'   archive requests) and returns the unique set.
@@ -387,6 +380,7 @@
     # anything is sent.
     release <- .pub_claim(type, remote_pre, shared = TRUE, labels = content_vec)
     prepared <- NULL
+    checked <- FALSE
     sent <- character()
     local_backup <- NULL
     completed <- FALSE
@@ -396,8 +390,10 @@
         # Normally read and checked before the build (`.pub_check_destinations()`).
         prepared <- .pub_take_prepared(type, title) %||%
           .pub_prepare(type, remote_pre)
+        observed <- .pub_check_observation(type, prepared)
+        checked <- TRUE
         if (type == "github") {
-          .pub_github_stage(remote_pre, prepared)
+          .pub_github_stage(remote_pre, prepared, observed)
           if (identical(target$structure, "latest")) {
             .pub_state$github$backups <- list()
           }
@@ -460,6 +456,9 @@
               )
             }
           ))
+        }
+        if (checked && !completed && !recovery_failed) {
+          try(.pub_pending_observe(type, prepared), silent = TRUE)
         }
         if (!is.null(local_backup) && (completed || local_backup$restored)) {
           unlink(local_backup$path, recursive = TRUE)

@@ -1,5 +1,8 @@
 # Older checkouts can be inspected without moving their tracked history.
 .manifest_project_dir <- function() {
+  if (!is.null(.pub_state$frozen)) {
+    return(file.path(.pub_state$frozen, "manifests"))
+  }
   root <- .path_get()
   current <- file.path(root, ".projr", "manifests")
   old <- file.path(root, "_projr", "manifests")

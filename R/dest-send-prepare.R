@@ -4,7 +4,8 @@
   archive_github,
   archive_local,
   always_archive,
-  strict
+  strict,
+  only = NULL
 ) {
   # Early exit if not an output build
   if (!.dest_send_check(bump_component)) {
@@ -29,6 +30,9 @@
     archive_type,
     always_archive
   )
+  if (!is.null(only)) {
+    titles <- intersect(titles, only)
+  }
   targets <- .dest_github_targets(archive_github, always_archive, NULL, titles)
   if (.is_len_0(targets)) {
     return(invisible(FALSE))
@@ -57,6 +61,12 @@
         call. = FALSE
       )
     }
+  }
+
+  # For a pushed build, creation is an archive write and belongs after Git
+  # accepts the build commit. The early pass still checks credentials.
+  if (strict && .yml_git_get_push(NULL)) {
+    return(invisible(TRUE))
   }
 
   for (target in targets) {
@@ -305,5 +315,5 @@
       .hf_key(target[["id"]])
     ))
   }
-  paste0("local:", as.character(fs::path_abs(target[["id"]])))
+  paste0("local:", .path_resolve_links(target[["id"]]))
 }

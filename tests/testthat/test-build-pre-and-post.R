@@ -363,7 +363,7 @@ test_that(".build_git_push errors when no git repo exists", {
   )
 })
 
-test_that(".build_git_push warns when no upstream remote", {
+test_that(".build_git_push requires an upstream to accept the build", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
@@ -374,9 +374,7 @@ test_that(".build_git_push warns when no upstream remote", {
       .test_setup_project_git_config()
       projr_yml_git_set(push = TRUE)
 
-      # Isolate the upstream warning from the separate push operation.
-      local_mocked_bindings(.git_push = function() TRUE)
-      expect_warning(
+      expect_error(
         .build_git_push(output_run = TRUE),
         "No upstream remote detected"
       )

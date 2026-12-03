@@ -365,6 +365,9 @@ projr_version_get <- function() {
 }
 
 .version_get <- function(dev_force = FALSE) {
+  if (!dev_force && !is.null(.pub_state$version)) {
+    return(.pub_state$version)
+  }
   .version_current_vec_get(dev_force = dev_force) |>
     .version_chr_get()
 }

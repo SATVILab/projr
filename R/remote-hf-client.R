@@ -311,11 +311,14 @@
 # ========================
 
 # The head of the revision and the files under the prefix at it.
-.hf_snapshot_fetch <- function(target = .hf_target()) {
-  out <- .hf_helper_run(
-    "snapshot",
-    c(.hf_args(target), list(path = .hf_prefix(target)))
-  )
+.hf_snapshot_fetch <- function(
+  target = .hf_target(),
+  revision = .hf_revision(target)
+) {
+  args <- .hf_args(target)
+  args$revision <- revision
+  args$path <- .hf_prefix(target)
+  out <- .hf_helper_run("snapshot", args)
   files <- out$files
   get <- function(field, default) {
     vapply(
@@ -728,6 +731,23 @@
   invisible(TRUE)
 }
 
+# An archive tag can be extended by another title of the same build, including
+# a later retry in a new R session. Check the recorded run at the tag itself.
+.hf_tag_matches_run <- function(target, tag, root, version) {
+  id <- Sys.getenv("PROJR_BUILD_UUID")
+  if (!nzchar(id)) {
+    return(FALSE)
+  }
+  target$revision <- tag
+  stage <- .dir_create_tmp_random()
+  on.exit(unlink(stage, recursive = TRUE))
+  builds <- .with_hf_target(target, .pub_read("hf", root, stage)$builds)
+  last <- nrow(builds)
+  last > 0L &&
+    identical(builds$run_id[[last]], id) &&
+    identical(builds$build_version[[last]], version)
+}
+
 # Open a publication: the opening commit adds `publish.json`, on top of the
 # head read now. Returns the function that ends the session.
 .hf_publish_open <- function(remote_pre, labels = NULL) {
@@ -742,8 +762,8 @@
   tag <- .hf_tag_name(remote_pre, version)
   if (
     identical(target[["structure"]] %||% "archive", "archive") &&
-      !paste(.hf_target_key(target), tag) %in% .hf_state$tags_made &&
-      tag %in% .hf_tags(target)
+      tag %in% .hf_tags(target) &&
+      !.hf_tag_matches_run(target, tag, remote_pre, version)
   ) {
     stop(errorCondition(
       paste0(
@@ -753,8 +773,8 @@
         .hf_where(),
         ", so version ",
         version,
-        " was already published to this archive. Bump the version, or ",
-        "delete the tag if that publication should be replaced."
+        " was already published to this archive. Keep your source edits, ",
+        "integrate the winning build and publish the next version."
       ),
       class = c("projr_hf_tag_exists", "projr_error"),
       call = NULL
@@ -819,9 +839,20 @@
   .hf_commit_staged(session, paste0("projr: publish ", session$tag))
   session$closed <- TRUE
   .hf_state$snapshot <- NULL
-  tagged <- tryCatch(
+  tryCatch(
     {
       if (session$tag %in% .hf_tags(session$target)) {
+        if (
+          identical(session$target$structure %||% "archive", "archive") &&
+            !.hf_tag_matches_run(
+              session$target,
+              session$tag,
+              session$root,
+              .version_get()
+            )
+        ) {
+          stop("Another build owns this archive tag.", call. = FALSE)
+        }
         args <- .hf_args(session$target)
         args$tag <- session$tag
         .hf_helper_run("untag", args)
@@ -847,12 +878,6 @@
       FALSE
     }
   )
-  if (tagged) {
-    .hf_state$tags_made <- union(
-      .hf_state$tags_made,
-      paste(session$key, session$tag)
-    )
-  }
   invisible(TRUE)
 }
 

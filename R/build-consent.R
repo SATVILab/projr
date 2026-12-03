@@ -1,5 +1,5 @@
 # Resolve and authorize the checkout before creating the starter or migrating files.
-.build_prepare_project <- function(project) {
+.build_prepare_project <- function(project, initialize = TRUE) {
   .assert_string(project)
   start <- project %||% getwd()
   .assert_dir_exists_single(start, TRUE, nm = "project")
@@ -9,6 +9,9 @@
     error = function(e) NULL
   )
   needs_config <- is.null(root)
+  if (needs_config && !initialize) {
+    stop("No pending publication in an existing projr checkout.", call. = FALSE)
+  }
   if (needs_config) {
     markers <- rprojroot::criteria$is_vcs_root |
       rprojroot::has_file("VERSION") |

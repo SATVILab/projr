@@ -127,6 +127,7 @@ projr_ignore_auto <- function() {
     "/.projr/manifests/.versions.lock",
     "/.projr/build.lock",
     "/.projr/recovery/",
+    "/.projr/pending-publications/",
     "/.projr/logs/**",
     "/.projr/source/**",
     "/.projr/stages/",

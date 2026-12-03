@@ -264,7 +264,7 @@ The destination send process is triggered during post-build operations:
 
 1. **Pre-build** - Clear directories, hash input files
 2. **Build** - Render documents and scripts
-3. **Post-build** - Hash output files, commit to git
+3. **Post-build** - Hash output files, commit the build, and push it when configured
 4. **Destination Send** - Upload to remotes (this workflow)
 5. **Dev Version Bump** - Increment to next dev version
 
@@ -337,10 +337,10 @@ publication there:
   it, and the commit, branch, upstream and Git remotes (without credentials)
   of the checkout.
 
-The directory rows are written first. A build counts as published at a
-destination only once its build row exists, so an interrupted upload leaves
-the previous publication readable. On GitHub both files are release assets;
-at a local destination they sit beside `VERSION`.
+projr writes the directory rows first. The build row marks publication as
+complete at that destination. A failed transfer can leave some payload files
+in place before the build row is written. On GitHub both history files are
+release assets. At a local destination they sit beside `VERSION`.
 
 projr then regenerates `VERSION` from these files. It shows the 10 most
 recent builds by directory, explains the check behind each directory copy,
