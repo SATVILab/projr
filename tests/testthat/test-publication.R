@@ -603,3 +603,50 @@ test_that("two remotes sharing a destination publish in one build", {
     c("raw-data", "output")
   )
 })
+
+test_that("a stale production build preserves the winning publication byte for byte", {
+  skip_if(.is_test_select())
+  for (layout in c("archive", "latest")) {
+    winner <- withr::local_tempdir()
+    loser <- withr::local_tempdir()
+    archive <- withr::local_tempdir()
+    config <- list(
+      directories = list(`raw-data` = list(path = "inputs")),
+      remotes = list(
+        local = list(shared = list(path = archive, structure = layout))
+      ),
+      build = list(scripts = list(), git = FALSE, dest = "shared")
+    )
+    for (project in c(winner, loser)) {
+      yaml::write_yaml(config, file.path(project, "_projr.yml"))
+      writeLines("1.0.0", file.path(project, "VERSION"))
+      dir.create(file.path(project, "inputs"))
+      writeLines(basename(project), file.path(project, "inputs", "sample.txt"))
+    }
+    projr_build_patch(msg = "Winner", project = winner)
+    bytes <- function(path) {
+      files <- sort(list.files(path, recursive = TRUE, all.files = TRUE))
+      stats::setNames(lapply(file.path(path, files), .pub_file_bytes), files)
+    }
+    before <- bytes(archive)
+    # Let both builds observe the same empty destination. The winner becomes
+    # visible immediately before the other process obtains its claim.
+    saved <- file.path(withr::local_tempdir(), "archive")
+    fs::file_move(archive, saved)
+    local({
+      acquire <- .pub_claim
+      local_mocked_bindings(.pub_claim = function(...) {
+        # A nested dev build must leave the outer preflight observations intact.
+        projr_build_dev(scripts = character(), project = loser)
+        fs::file_move(saved, archive)
+        acquire(...)
+      })
+      expect_error(
+        projr_build_patch(msg = "Loser", project = loser),
+        "archive now records v1.0.1",
+        class = "projr_publication_conflict"
+      )
+    })
+    expect_identical(bytes(archive), before)
+  }
+})

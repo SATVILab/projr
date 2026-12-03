@@ -127,6 +127,25 @@
     stop("Git commits requested but no Git directory found")
   }
 
+  initial_head <- Sys.getenv("PROJR_BUILD_HEAD")
+  if (
+    .yml_git_get_push(NULL) &&
+      startsWith(initial_head, "ref: refs/heads/") &&
+      !identical(.template_checkout_head(), initial_head)
+  ) {
+    stop(
+      "The checkout switched branches during this build of ",
+      .template_version(),
+      " on ",
+      .template_branch_raw(initial_head),
+      ". No archive uploads were attempted. Return to the intended branch and review the working tree.",
+      call. = FALSE
+    )
+  }
+
+  if (stage == "post" && .yml_git_get_push(NULL)) {
+    .git_stage_build_record(version_run_on_list$desc[["run"]])
+  }
   msg <- .build_git_commit_get_msg(msg, stage)
 
   # commit
@@ -158,17 +177,58 @@
 }
 
 # commit
-.build_git_push <- function(output_run) {
+.build_git_push <- function(
+  output_run,
+  target = .git_publication_target(),
+  pending = NULL
+) {
   if (!output_run || !.yml_git_get_push(NULL)) {
     return(invisible(FALSE))
   }
   if (!.git_repo_check_exists()) {
     stop("No git repository detected but needed based on settings")
   }
-  if (!.git_remote_check_upstream()) {
-    warning("No upstream remote detected")
-  }
-  .cli_step("Pushing to Git remote")
-  .git_push()
+  force(target)
+  .cli_step(
+    "Pushing build {.version_get_v()} to {target$remote}/{sub('^refs/heads/', '', target$ref)}"
+  )
+  tryCatch(.git_publication_push(target), error = function(e) {
+    # A lost response may hide a successful push. Only discard the pending
+    # publication when the server confirms the commit did not reach the branch.
+    accepted <- tryCatch(
+      .git_publication_accepted(target),
+      error = function(e) NA
+    )
+    if (isTRUE(accepted)) {
+      return(invisible(TRUE))
+    }
+    tip <- if (isFALSE(accepted)) {
+      .pub_pending_remove(pending)
+      .git_publication_tracking_id(target)
+    }
+    stop(
+      "Git push failed for build ",
+      .version_get_v(),
+      " on ",
+      target$branch,
+      " (",
+      target$remote,
+      "/",
+      sub("^refs/heads/", "", target$ref),
+      ")",
+      if (.is_string(tip)) paste0(", upstream commit ", tip),
+      ". No archive uploads were attempted. The build commit ",
+      target$commit,
+      " is available locally. Keep your source edits, fetch the upstream branch, ",
+      "and build from its current tip if it advanced.",
+      if (is.na(accepted) && !is.null(pending)) {
+        " If the server accepted this commit, use projr_publish_retry() once connectivity is restored."
+      },
+      "\n",
+      conditionMessage(e),
+      call. = FALSE,
+      class = "projr_build_push_failed"
+    )
+  })
   invisible(TRUE)
 }

@@ -1198,7 +1198,7 @@ test_that(".dest_send handles archive parameter for github", {
   )
 })
 
-test_that(".dest_send_type processes titles for the type", {
+test_that("the publication plan keeps the order of selected titles", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
 
@@ -1226,24 +1226,10 @@ test_that(".dest_send_type processes titles for the type", {
         path = file.path(dir_test, "_second")
       )
 
-      # Test that type processor attempts to handle both titles
-      result <- tryCatch(
-        {
-          .dest_send_type(
-            type = "local",
-            bump_component = "patch",
-            archive_type = FALSE,
-            always_archive = FALSE
-          )
-          TRUE
-        },
-        error = function(e) {
-          # May fail due to missing build context (manifest, version), but confirms type processor ran
-          TRUE
-        }
-      )
-
-      expect_true(is.logical(result))
+      plan <- .dest_send_plan("patch", FALSE, FALSE, FALSE)
+      expect_identical(names(plan), c("local:first", "local:second"))
+      expect_equal(plan[["local:first"]]$labels, "output")
+      expect_equal(plan[["local:second"]]$labels, "docs")
     }
   )
 })

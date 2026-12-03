@@ -21,7 +21,6 @@
 
   .cli_debug("Checking production build prerequisites")
   .build_check_packages_available(output_run, engines)
-  .build_check_restrictions(output_run)
   .build_renv_snapshot(output_run)
   .build_env_check(output_run)
   .build_git_check(output_run)
@@ -40,14 +39,6 @@
     return(invisible(FALSE))
   }
 
-  # Two remotes must not publish the same directory to the same place.
-  .dest_check_overlap(
-    bump_component,
-    archive_github,
-    archive_local,
-    always_archive
-  )
-
   # For now, only GitHub releases
   .dest_prepare_github_releases(
     bump_component = bump_component,
@@ -57,13 +48,7 @@
     strict = TRUE
   )
 
-  # Damaged publication history stops the build before any analysis runs.
-  .pub_check_destinations(
-    bump_component,
-    archive_github,
-    archive_local,
-    always_archive
-  )
+  invisible(TRUE)
 }
 
 .build_git_check <- function(output_run) {
@@ -367,11 +352,21 @@
 
   .cli_debug("Checking for upstream commits")
   if (.git_check_behind()) {
+    target <- .git_publication_target()
     stop(
-      "Remote is ahead of local.\n",
-      "Merge remote changes before proceeding\n",
-      "(e.g by running `git fetch`, then `git merge`).\n",
-      "To disable this check, set build.restrictions.not_behind_git to FALSE in _projr.yml",
+      "Remote is ahead of local. Build ",
+      .template_version(),
+      " on ",
+      target$branch,
+      " is behind ",
+      target$remote,
+      "/",
+      sub("^refs/heads/", "", target$ref),
+      " at ",
+      .git_publication_tracking_id(target),
+      ". ",
+      "Keep your source edits, integrate the upstream changes, then build from the current tip. ",
+      "No archive uploads were attempted.",
       call. = FALSE
     )
   }

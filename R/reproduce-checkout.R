@@ -258,25 +258,28 @@
       "-r",
       child[1L]
     )
-    shard <- "[a-f0-9]{2}/[a-f0-9]{62}"
-    allowed <- paste0(
-      "^\\.projr/remotes/",
-      shard,
-      "/((hf/|s3/)?(references|trees|tree-snapshots)/v1/",
-      shard,
-      "[.]json|cas-github/v1/(current[.]json|snapshots/",
-      shard,
-      "[.]json))$"
-    )
     id <- strsplit(child[3L], " ", fixed = TRUE)[[1L]][4L]
-    exact <- paste0("/", substr(id, 1L, 2L), "/", substring(id, 3L), ".json")
-    if (
-      !length(paths) ||
-        !all(grepl(allowed, paths)) ||
-        !any(endsWith(paths, exact))
-    ) {
+    if (!.cas_locator_changes(paths, id)) {
       return(current)
     }
     current <- child[1L]
   }
+}
+
+
+.cas_locator_changes <- function(paths, id) {
+  shard <- "[a-f0-9]{2}/[a-f0-9]{62}"
+  allowed <- paste0(
+    "^\\.projr/remotes/",
+    shard,
+    "/((hf/|s3/)?(references|trees|tree-snapshots)/v1/",
+    shard,
+    "[.]json|cas-github/v1/(current[.]json|snapshots/",
+    shard,
+    "[.]json))$"
+  )
+  exact <- paste0("/", substr(id, 1L, 2L), "/", substring(id, 3L), ".json")
+  length(paths) > 0L &&
+    all(grepl(allowed, paths)) &&
+    any(endsWith(paths, exact))
 }

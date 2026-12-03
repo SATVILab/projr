@@ -33,7 +33,7 @@
   force(title)
 
   # where they should go to
-  path_dir_local <- projr_path_get_dir(label, safe = !output_run) # nolint
+  path_dir_local <- .pub_payload_dir(label, safe = !output_run)
 
   yml_title <- .yml_dest_get_title_complete(
     # nolint

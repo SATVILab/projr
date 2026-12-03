@@ -220,7 +220,7 @@
       started = Sys.getenv("PROJR_BUILD_STARTED"),
       finished = Sys.getenv("PROJR_BUILD_FINISHED")
     ),
-    .pub_git_context()
+    .pub_state$git_context %||% .pub_git_context()
   )
 }
 
@@ -238,17 +238,30 @@
   ) {
     return(empty)
   }
+  if (.git_system_get() == "gert") {
+    if (!requireNamespace("gert", quietly = TRUE)) {
+      return(empty)
+    }
+    info <- tryCatch(gert::git_info(repo = root), error = function(e) NULL)
+    if (is.null(info)) {
+      return(empty)
+    }
+    remotes <- gert::git_remote_list(repo = root)
+    return(list(
+      commit = info$commit %||% "",
+      branch = info$shorthand %||% "",
+      upstream = info$upstream %||% "",
+      remotes = stats::setNames(
+        .pub_strip_credentials(remotes$url),
+        remotes$name
+      )
+    ))
+  }
   git <- function(...) {
-    out <- tryCatch(
-      suppressWarnings(system2(
-        "git",
-        shQuote(c("-C", root, ...)),
-        stdout = TRUE,
-        stderr = FALSE
-      )),
-      error = function(e) character()
-    )
-    if (!is.null(attr(out, "status"))) character() else out
+    result <- processx::run("git", c("-C", root, ...), error_on_status = FALSE)
+    if (result$status == 0L) {
+      strsplit(trimws(result$stdout), "\n", fixed = TRUE)[[1L]]
+    }
   }
   commit <- git("rev-parse", "HEAD")
   branch <- git("symbolic-ref", "--quiet", "--short", "HEAD")
@@ -321,7 +334,7 @@
     scope <- .pub_github_scope(location$repo, location$tag)
     token <- scope$token %||% .auth_get_github_pat_find()
     release <- scope$release %||%
-      .gh_release_for_upload(location$repo, location$tag, NULL, token)
+      .gh_read_release(location$repo, location$tag, token)
     seen <- .pub_github_ids(release$assets)
   } else {
     seen <- .pub_seen(type, remote_pre)
@@ -416,6 +429,23 @@
   as.character(remote_pre)
 }
 
+# Stable across titles that resolve to the same physical archive.
+.pub_place <- function(type, remote) {
+  switch(
+    type,
+    local = .path_resolve_links(remote),
+    s3 = .dest_overlap_place(
+      type,
+      utils::modifyList(.s3_target(), list(id = remote))
+    ),
+    github = {
+      location <- .pub_github_location(remote)
+      .dest_github_target_key(location$repo, location$tag)
+    },
+    .pub_where(type, remote)
+  )
+}
+
 .pub_damaged <- function(fn, problem, where) {
   stop(errorCondition(
     paste0(
@@ -431,9 +461,8 @@
   ))
 }
 
-# What each history file currently is: a GitHub asset ID, or local file bytes.
-.pub_seen <- function(type, remote_pre) {
-  files <- .pub_files()
+# Compare the completed version and history, including older VERSION-only archives.
+.pub_seen <- function(type, remote_pre, files = c(.pub_files(), "VERSION")) {
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
     assets <- .remote_get_info_github_httr(location$repo, location$tag)
@@ -455,6 +484,49 @@
     lapply(file.path(remote_pre, present), .pub_file_bytes),
     present
   )
+}
+
+# Called while holding the destination claim, before sending the first label.
+.pub_check_observation <- function(type, prepared) {
+  if (is.null(prepared)) {
+    return(NULL)
+  }
+  remote <- prepared$remote_pre
+  seen <- prepared$history$seen
+  observed <- .pub_seen(type, remote)
+  for (name in union(names(observed), names(seen))) {
+    if (!identical(seen[[name]], observed[[name]])) {
+      lines <- tryCatch(
+        .remote_get_version_file(type, remote),
+        error = function(e) character()
+      )
+      version <- .pub_version_line(lines, "Project")$version
+      if (
+        is.null(version) &&
+          length(lines) == 1L &&
+          grepl("^v?[0-9]+([.-][0-9]+)*$", lines)
+      ) {
+        version <- .version_v_rm(lines)
+      }
+      branch <- .git_branch_get()
+      stop(errorCondition(
+        paste0(
+          name,
+          " changed at ",
+          .pub_where(type, remote),
+          " after preflight for ",
+          .version_get_v(),
+          if (.is_string(branch)) paste0(" on branch ", branch),
+          if (!is.null(version)) paste0(". The archive now records v", version),
+          ". No payload was sent to this destination. Keep your source edits, ",
+          "integrate the winning build, then build the next version."
+        ),
+        class = c("projr_publication_conflict", "projr_error"),
+        call = NULL
+      ))
+    }
+  }
+  observed
 }
 
 .pub_github_ids <- function(assets) {
@@ -683,8 +755,9 @@
     .hf_publish_close()
     # Another title publishing here later in this build compares the records
     # with the repository as this publication left it.
+    oid <- .hf_session()$oid
     .hf_state$session <- NULL
-    .pub_refresh_prepared(type, remote_pre)
+    .pub_refresh_prepared(type, remote_pre, revision = oid)
   }
   invisible(TRUE)
 }
@@ -709,6 +782,7 @@
   list(
     type = type,
     remote_pre = remote_pre,
+    place = .pub_place(type, remote_pre),
     workspace = workspace,
     history = history
   )
@@ -717,17 +791,20 @@
 # After this build writes a destination's history, refresh the pre-build read
 # of any other remote in the build that publishes to the same place: its
 # change is ours, not another writer's.
-.pub_refresh_prepared <- function(type, remote_pre) {
+.pub_refresh_prepared <- function(type, remote_pre, revision = NULL) {
   for (key in names(.pub_state$prepared)) {
     prepared <- .pub_state$prepared[[key]]
     if (
       !identical(prepared$type, type) ||
-        !identical(
-          .pub_where(type, prepared$remote_pre),
-          .pub_where(type, remote_pre)
-        )
+        !identical(prepared$place, .pub_place(type, remote_pre))
     ) {
       next
+    }
+    if (!is.null(revision)) {
+      # The HF closing commit released its claim. An alias must inherit that
+      # exact commit, even if another publisher has already advanced the branch.
+      .hf_state$snapshot <- .hf_snapshot_fetch(revision = revision)
+      revision <- NULL
     }
     unlink(list.files(prepared$workspace, full.names = TRUE), recursive = TRUE)
     prepared$history <- .pub_read(type, prepared$remote_pre, prepared$workspace)
@@ -771,46 +848,50 @@
         always_archive
       )
       content <- .dest_send_title_get_content(title, type, archive_type)
-      .with_remote_target(type, target, {
-        remote_pre <- .pub_remote_pre(type, target, content[[1L]])
-        if (identical(target$structure, "cas")) {
-          remote_pre <- .cas_accounting(type, remote_pre)
-        }
-        prepared <- .pub_prepare(type, remote_pre)
-        .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
-        if (identical(target$structure, "cas")) {
-          opened <- .cas_open(
-            type,
-            target,
-            title,
-            prepared$workspace,
-            .path_get()
-          )
-          prepared$cas_keys <- as.character(.cas_store_access(
-            opened$store
-          )$list())
-          # All earlier projr publication rows must still be reachable from the
-          # trusted base, even if the selected checkout is behind another writer.
-          history <- prepared$history$dirs
-          published <- history$asset[
-            history$run_id %in% prepared$history$builds$run_id
-          ]
-          required <- unique(published[startsWith(
-            published,
-            "tree-snapshots/v1/"
-          )])
-          if (length(setdiff(required, prepared$cas_keys))) {
-            stop(
-              "CAS publication history names a snapshot missing from the selected store or checkout locator. Restore the latest verified store and locator before publishing.",
-              call. = FALSE
-            )
-          }
-          .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
-        }
-      })
+      .pub_prepare_target(type, title, target, content)
     }
   }
   invisible(TRUE)
+}
+
+.pub_prepare_target <- function(type, title, target, content) {
+  .with_remote_target(type, target, {
+    remote_pre <- .pub_remote_pre(type, target, content[[1L]])
+    if (identical(target$structure, "cas")) {
+      remote_pre <- .cas_accounting(type, remote_pre)
+    }
+    prepared <- .pub_prepare(type, remote_pre)
+    .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
+    if (identical(target$structure, "cas")) {
+      opened <- .cas_open(
+        type,
+        target,
+        title,
+        prepared$workspace,
+        .path_get()
+      )
+      prepared$cas_keys <- as.character(.cas_store_access(
+        opened$store
+      )$list())
+      # All earlier projr publication rows must still be reachable from the
+      # trusted base, even if the selected checkout is behind another writer.
+      history <- prepared$history$dirs
+      published <- history$asset[
+        history$run_id %in% prepared$history$builds$run_id
+      ]
+      required <- unique(published[startsWith(
+        published,
+        "tree-snapshots/v1/"
+      )])
+      if (length(setdiff(required, prepared$cas_keys))) {
+        stop(
+          "CAS publication history names a snapshot missing from the selected store or checkout locator. Restore the latest verified store and locator before publishing.",
+          call. = FALSE
+        )
+      }
+      .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
+    }
+  })
 }
 
 # The destination root shared by every label's records.
@@ -834,6 +915,17 @@
   prepared <- .pub_state$prepared[[key]]
   .pub_state$prepared[[key]] <- NULL
   prepared
+}
+
+# A nested command can publish to its own destinations without replacing the
+# preflight observations that its caller must still compare under the claim.
+.pub_prepared_scope <- function() {
+  outer <- .pub_state$prepared
+  .pub_state$prepared <- list()
+  function() {
+    .pub_clear_prepared()
+    .pub_state$prepared <- outer
+  }
 }
 
 .pub_clear_prepared <- function() {
@@ -914,7 +1006,9 @@
     version_file <- c(version_file, markers)
   }
   .remote_write_version_file(type, remote_pre, version_file)
-  .pub_refresh_prepared(type, remote_pre)
+  if (type != "hf") {
+    .pub_refresh_prepared(type, remote_pre)
+  }
   invisible(TRUE)
 }
 
@@ -923,7 +1017,7 @@
   dir_new <- file.path(workspace, "new")
   fs::dir_create(dir_new)
   utils::write.csv(df, file.path(dir_new, fn), row.names = FALSE, na = "")
-  if (!identical(.pub_seen(type, remote_pre)[[fn]], seen[[fn]])) {
+  if (!identical(.pub_seen(type, remote_pre, fn)[[fn]], seen[[fn]])) {
     stop(errorCondition(
       paste0(
         fn,
@@ -1054,26 +1148,10 @@
 }
 
 # Load the original archives once, keeping their bytes for metadata rollback.
-.pub_github_stage <- function(remote_pre, prepared) {
+.pub_github_stage <- function(remote_pre, prepared, observed) {
   scope <- .pub_state$github
   if (is.null(scope)) {
     return(invisible(NULL))
-  }
-  observed <- .pub_seen("github", remote_pre)
-  names_to_check <- union(names(observed), names(prepared$history$seen))
-  for (name in names_to_check) {
-    if (!identical(observed[[name]], prepared$history$seen[[name]])) {
-      stop(errorCondition(
-        paste(
-          name,
-          "changed since this build was prepared for",
-          scope$repo,
-          "at",
-          scope$tag
-        ),
-        class = c("projr_publication_conflict", "projr_error")
-      ))
-    }
   }
   scope$workspace <- prepared$workspace
   scope$store <- file.path(scope$workspace, "manifests")

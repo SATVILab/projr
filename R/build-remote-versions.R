@@ -1,4 +1,4 @@
-.build_check_remote_versions <- function(
+.build_preflight_destinations <- function(
   proposed,
   bump_component,
   archive_github,
@@ -6,15 +6,14 @@
   always_archive
 ) {
   selection <- .yml_restrictions_get_not_behind_remote(NULL)
-  if (isFALSE(selection)) {
-    return(invisible(FALSE))
-  }
   types <- .dest_send_get_type_opt()
   archives <- stats::setNames(
     lapply(types, .dest_send_get_archive_type, archive_github, archive_local),
     types
   )
-  if (isTRUE(selection)) {
+  if (isFALSE(selection)) {
+    selected <- list()
+  } else if (isTRUE(selection)) {
     selected <- lapply(types, function(type) {
       .dest_send_publish_titles(
         type,
@@ -27,6 +26,20 @@
   } else {
     selected <- .build_restriction_titles(selection, archives)
   }
+  # Capture the publication baseline before checking versions. A writer that
+  # finishes between the two reads is detected here or under the publish claim.
+  .dest_check_overlap(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
+  .pub_check_destinations(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
   if (!sum(lengths(selected))) {
     return(invisible(FALSE))
   }

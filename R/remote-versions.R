@@ -208,12 +208,17 @@
     remote_pre[["fn"]] <- "CHANGELOG.zip"
     .remote_file_add_github(
       "CHANGELOG.md",
-      .path_get(),
+      .pub_state$frozen %||% .path_get(),
       remote_pre,
       replace = TRUE
     )
   } else {
-    .remote_file_add(type, remote_pre, .path_get(), "CHANGELOG.md")
+    .remote_file_add(
+      type,
+      remote_pre,
+      .pub_state$frozen %||% .path_get(),
+      "CHANGELOG.md"
+    )
   }
   invisible(TRUE)
 }

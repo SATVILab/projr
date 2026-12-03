@@ -16,8 +16,6 @@
   fake$calls <- list()
   fake$hook <- NULL
   fake$n <- 0L
-  # Tags this R session made are its own to move; start afresh.
-  .hf_state$tags_made <- NULL
   resolve <- function(revision) {
     if (!is.null(fake$trees[[revision %||% "main"]])) {
       return(revision)

@@ -234,3 +234,15 @@ test_that("a failed local latest publication retains the previous build", {
     )
   })
 })
+
+test_that("an absent GitHub release has an empty read-only publication baseline", {
+  skip_if(.is_test_select())
+  .test_local_github_releases("existing")
+  .with_github_repo("fixture/project", {
+    prepared <- .pub_prepare("github", c(tag = "absent"))
+    withr::defer(unlink(prepared$workspace, recursive = TRUE))
+    expect_length(prepared$history$seen, 0L)
+    expect_equal(nrow(prepared$history$builds), 0L)
+    expect_null(.gh_read_release("fixture/project", "absent", "fixture-token"))
+  })
+})

@@ -514,3 +514,71 @@ test_that("live: a stale parent commit is refused with HTTP 412", {
     expect_error(.hf_helper_run("commit", args), class = "projr_hf_conflict")
   })
 })
+
+test_that("HF detects a legacy VERSION change after preflight and before uploading data", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
+  fake$commit_outside("VERSION", "0.0.1")
+  acquire <- .pub_claim
+  local_mocked_bindings(.pub_claim = function(...) {
+    fake$commit_outside("VERSION", "0.0.2")
+    acquire(...)
+  })
+  expect_error(
+    projr_build_patch(msg = "Late", project = project),
+    "VERSION changed.*archive now records v0.0.2",
+    class = "projr_publication_conflict"
+  )
+  expect_identical(fake$files(), "VERSION")
+  expect_identical(fake$read("VERSION"), "0.0.2")
+  expect_length(fake$tags, 0L)
+})
+
+test_that("HF titles sharing an archive inherit only this build's closing commit", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
+  config <- yaml::read_yaml("_projr.yml")
+  config$remotes$hf$alias <- config$remotes$hf$hub
+  config$build$dest <- list(
+    hub = list(content = "raw-data"),
+    alias = list(content = "output")
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  fake$hook <- function(command, args) {
+    # The first closing commit released the claim before its tag was made.
+    if (identical(command, "tag")) fake$commit_outside("VERSION", "99.0.0")
+  }
+  expect_error(
+    projr_build_patch(msg = "Two titles", project = project),
+    "archive now records v99.0.0",
+    class = "projr_publication_conflict"
+  )
+  expect_identical(fake$read("VERSION"), "99.0.0")
+  expect_identical(fake$read("raw-data/a.txt"), "a")
+  expect_false(".projr/publish.json" %in% fake$files())
+})
+
+test_that("HF archive tags can be completed by the same build across titles", {
+  skip_if(.is_test_select())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(repo = "ns/data", structure = "archive"))
+  config <- yaml::read_yaml("_projr.yml")
+  config$remotes$hf$alias <- config$remotes$hf$hub
+  config$build$dest <- list(
+    hub = list(content = "raw-data"),
+    alias = list(content = "output")
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  projr_build_patch(msg = "Both labels", project = project)
+  expect_identical(fake$tags[["v0.0.2"]], fake$head)
+  dirs <- utils::read.csv(
+    text = paste(fake$read("VERSION-history.csv"), collapse = "\n")
+  )
+  expect_setequal(
+    dirs$directory[dirs$availability %in% c("available", "empty")],
+    c("raw-data", "output")
+  )
+  expect_length(unique(dirs$run_id), 1L)
+})
