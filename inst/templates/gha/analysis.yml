@@ -1,0 +1,46 @@
+name: Projr analysis
+
+'on':
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PROJR_AUTO_INSTALL: "false"
+      RENV_CONFIG_AUTOLOADER_ENABLED: "false"
+      PROJR_CI_MODE: "@mode@"
+      PROJR_CI_PROFILE: "@profile@"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          r-version: "@r_version@"
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b
+        with:
+          tinytex: false
+      - name: Install projr
+        uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          packages: "SATVILab/projr@@projr_ref@, any::renv"
+          dependencies: "NA"
+          install-pandoc: false
+          install-quarto: false
+      - name: Install repos for compendium checkouts
+        if: env.PROJR_CI_MODE == 'compendium'
+        run: |
+          curl --fail --silent --show-error --location -o "$RUNNER_TEMP/repos" \
+            https://github.com/MiguelRodo/repos/releases/download/v2.7.2/repos_linux_amd64
+          echo "ed88a82f66f7d942c2942f283c95cb79b03538d7cd149919fc8658cf6633ee91  $RUNNER_TEMP/repos" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/repos"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Run development builds
+        run: Rscript --vanilla -e 'getFromNamespace(".gha_analysis_run", "projr")()'

@@ -126,3 +126,63 @@ test_that("projr_yml_dest_add_s3 registers and selects in one call", {
     list(content = c("raw-data", "output"))
   )
 })
+
+test_that("download and project helpers validate and register sources in profiles", {
+  skip_if(.is_test_select())
+  root <- .test_remote_add_project()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    projr_yml_remote_add_local("input", "../data", dest = TRUE)
+    projr_yml_remote_add_url(
+      "input",
+      "https://example.org/data.zip",
+      extract = TRUE,
+      profile = "study"
+    )
+    projr_yml_remote_add_zenodo(
+      "data",
+      record = "1234",
+      files = "data.zip",
+      profile = "study"
+    )
+    projr_yml_remote_add_project(
+      "analysis",
+      path = "../producer",
+      producer_profile = "test",
+      stage = "dev",
+      profile = "study"
+    )
+    projr_yml_source_add(
+      "analysis",
+      content = c("raw-data" = "output"),
+      profile = "study"
+    )
+    config <- yaml::read_yaml("_projr-study.yml")
+    expect_named(config$build$dest, "local:input")
+    expect_identical(config$remotes$zenodo$data$record, "1234")
+    expect_identical(config$remotes$url$input$extract, TRUE)
+    expect_identical(config$remotes$project$analysis$profile, "test")
+    expect_identical(
+      config$build$source$analysis$content,
+      list(`raw-data` = "output")
+    )
+    before <- readLines("_projr-study.yml")
+    expect_error(
+      projr_yml_remote_add_url("bad", "file:///data", profile = "study"),
+      "url"
+    )
+    expect_error(
+      projr_yml_remote_add_zenodo("bad", record = "1", concept = "2"),
+      "exactly one"
+    )
+    expect_error(
+      projr_yml_remote_add_project(
+        "bad",
+        repo = "owner/repo",
+        producer_profile = "test"
+      ),
+      "requires path"
+    )
+    expect_identical(readLines("_projr-study.yml"), before)
+    expect_true(projr_yml_check("study"))
+  })
+})

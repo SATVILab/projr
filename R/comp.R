@@ -31,6 +31,9 @@
 #'
 #' @param profile character. Compendium profile(s) to read `comp` from.
 #'   `NULL` uses the usual profile selection.
+#' @param build Optional build mode to apply to every project for this run.
+#' @param restore Restore each project's `renv.lock`, or install dependencies
+#'   from `DESCRIPTION` when there is no lockfile, before building.
 #' @return `projr_comp_clone()` and `projr_comp_run()` invisibly return the
 #'   cloned or built project directories.
 #' @examples
@@ -68,8 +71,10 @@ projr_comp_clone <- function(profile = NULL) {
 
 #' @rdname projr_comp_clone
 #' @export
-projr_comp_run <- function(profile = NULL) {
+projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
   .assert_chr(profile)
+  .assert_in_single(build, c("dev", "patch", "minor", "major"))
+  .assert_flag(restore, TRUE)
   comp <- .comp_get(profile)
   if (!length(comp$projects)) {
     stop("comp.projects lists no projects.", call. = FALSE)
@@ -95,6 +100,7 @@ projr_comp_run <- function(profile = NULL) {
   listed <- function(x) if (length(x)) paste(x, collapse = ", ") else "none"
   for (i in seq_along(comp$projects)) {
     entry <- comp$projects[[i]]
+    entry$build <- build %||% entry$build
     step <- paste0(
       "Building ",
       entry$project,
@@ -107,7 +113,7 @@ projr_comp_run <- function(profile = NULL) {
     )
     .cli_step("{step}")
     tryCatch(
-      .comp_build_project(roots[[i]], entry$build, entry$profile),
+      .comp_build_project(roots[[i]], entry$build, entry$profile, restore),
       error = function(e) {
         stop(
           "Compendium build failed at ",
@@ -131,7 +137,7 @@ projr_comp_run <- function(profile = NULL) {
 # One project's build in a fresh R session in its own directory. Clear the
 # variables a calling build sets, so its profile and configuration snapshot
 # cannot leak into the child.
-.comp_build_project <- function(root, build, profile) {
+.comp_build_project <- function(root, build, profile, restore = FALSE) {
   env <- c(
     callr::rcmd_safe_env(),
     PROJR_PROFILE = "",
@@ -139,7 +145,11 @@ projr_comp_run <- function(profile = NULL) {
   )
   profile <- if (length(profile)) paste(profile, collapse = ",")
   callr::r(
-    function(root, build, profile) {
+    function(root, build, profile, restore, libraries) {
+      if (restore) {
+        .libPaths(c(libraries, .libPaths()))
+        projr:::.gha_restore_dependencies()
+      }
       if (build == "dev") {
         projr::projr_build_dev(profile = profile, project = root)
       } else {
@@ -147,7 +157,13 @@ projr_comp_run <- function(profile = NULL) {
       }
       invisible(TRUE)
     },
-    list(root = root, build = build, profile = profile),
+    list(
+      root = root,
+      build = build,
+      profile = profile,
+      restore = restore,
+      libraries = if (restore) .libPaths()
+    ),
     wd = root,
     libpath = NULL,
     show = TRUE,
@@ -156,12 +172,13 @@ projr_comp_run <- function(profile = NULL) {
 }
 
 # `comp` from the compendium's configuration, validated and normalized.
-.comp_get <- function(profile = NULL) {
+.comp_get <- function(profile = NULL, root = NULL) {
   if (length(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = paste(profile, collapse = ",")))
     on.exit(.set_envvar(previous), add = TRUE)
   }
-  .comp_check(.yml_get(NULL)[["comp"]])
+  config <- if (is.null(root)) .yml_get(NULL) else .config_live(root)$merged
+  .comp_check(config[["comp"]])
 }
 
 .comp_check <- function(comp) {
