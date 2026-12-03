@@ -3,7 +3,7 @@
 # checksum, optionally unzipped, then hashed and planned like a dev build.
 
 # The files to fetch: one row per file with its URL, name and checksum, and
-# an `id` for an immutable selection (a pinned URL or a Zenodo record).
+# an `id` when the source has a pin, record or deposition identifier.
 .download_target <- function(type, def) {
   if (type == "url") {
     return(list(
@@ -18,7 +18,37 @@
     ))
   }
   token <- .zenodo_token(def[["token"]])
-  record <- if (!is.null(def[["record"]])) {
+  draft <- def[["draft"]]
+  record <- if (!is.null(draft)) {
+    if (is.null(token)) {
+      stop(
+        "Set ZENODO_TOKEN to download Zenodo draft ",
+        draft,
+        ".",
+        call. = FALSE
+      )
+    }
+    prefix <- paste0(.zenodo_api_base(), "/")
+    if (!startsWith(prefix, "https://")) {
+      stop("Zenodo drafts require an HTTPS API URL.", call. = FALSE)
+    }
+    deposition <- .zenodo_record_get(
+      paste0("deposit/depositions/", draft),
+      token
+    )
+    if (
+      !identical(as.character(deposition$id), as.character(draft)) ||
+        !identical(deposition$submitted, FALSE)
+    ) {
+      stop(
+        "Zenodo deposition ",
+        draft,
+        " is not the requested unpublished draft.",
+        call. = FALSE
+      )
+    }
+    deposition
+  } else if (!is.null(def[["record"]])) {
     .zenodo_record_get(paste0("records/", def[["record"]]), token)
   } else {
     .zenodo_record_get(
@@ -26,16 +56,31 @@
       token
     )
   }
+  kind <- if (is.null(draft)) "record" else "draft"
   files <- record[["files"]]
   if (!length(files)) {
-    stop("Zenodo record ", record[["id"]], " lists no files.", call. = FALSE)
+    stop(
+      "Zenodo ",
+      kind,
+      " ",
+      record[["id"]],
+      " lists no files.",
+      call. = FALSE
+    )
   }
-  keys <- vapply(files, `[[`, character(1L), "key")
+  keys <- vapply(
+    files,
+    `[[`,
+    character(1L),
+    if (is.null(draft)) "key" else "filename"
+  )
   wanted <- unlist(def[["files"]]) %||% keys
   missing <- setdiff(wanted, keys)
   if (length(missing)) {
     stop(
-      "Zenodo record ",
+      "Zenodo ",
+      kind,
+      " ",
       record[["id"]],
       " has no ",
       paste(missing, collapse = ", "),
@@ -45,11 +90,43 @@
   }
   files <- files[match(wanted, keys)]
   checksum <- vapply(files, function(x) x[["checksum"]] %||% "", character(1L))
+  urls <- vapply(
+    files,
+    function(x) {
+      x[["links"]][[if (is.null(draft)) "self" else "download"]] %||% ""
+    },
+    character(1L)
+  )
+  if (!is.null(draft)) {
+    # Depositions return MD5 with or without the algorithm prefix.
+    checksum <- sub("^([0-9a-fA-F]{32})$", "md5:\\1", checksum)
+    if (any(!grepl("^md5:[0-9a-fA-F]{32}$", checksum))) {
+      stop(
+        "Missing or invalid file checksum for Zenodo draft ",
+        draft,
+        ".",
+        call. = FALSE
+      )
+    }
+    if (any(!startsWith(urls, prefix))) {
+      stop(
+        "Invalid file download URL for Zenodo draft ",
+        draft,
+        ".",
+        call. = FALSE
+      )
+    }
+  }
   list(
-    id = as.character(record[["id"]]),
+    id = if (is.null(draft)) {
+      as.character(record$id)
+    } else {
+      paste0("draft:", draft)
+    },
+    mutable = !is.null(draft),
     token = token,
     files = data.frame(
-      url = vapply(files, function(x) x[["links"]][["self"]], character(1L)),
+      url = urls,
       path = wanted,
       algo = ifelse(nzchar(checksum), sub(":.*$", "", checksum), NA),
       hash = ifelse(nzchar(checksum), sub("^[^:]*:", "", checksum), NA)
@@ -116,13 +193,13 @@
   )
 }
 
+.zenodo_api_base <- function() {
+  sub("/+$", "", Sys.getenv("PROJR_ZENODO_API", "https://zenodo.org/api"))
+}
+
 .zenodo_record_get <- function(path, token = NULL) {
   response <- curl::curl_fetch_memory(
-    paste0(
-      Sys.getenv("PROJR_ZENODO_API", "https://zenodo.org/api"),
-      "/",
-      path
-    ),
+    paste0(.zenodo_api_base(), "/", path),
     handle = curl::handle_setheaders(
       .http_handle(),
       Accept = "application/json",

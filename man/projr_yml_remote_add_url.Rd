@@ -24,7 +24,8 @@ projr_yml_remote_add_zenodo(
   extract = NULL,
   token = NULL,
   profile = "default",
-  overwrite = FALSE
+  overwrite = FALSE,
+  draft = NULL
 )
 
 projr_yml_remote_add_project(
@@ -60,6 +61,9 @@ producer's path relative to this project or an absolute path.}
 \item{files}{Zenodo file names to download. NULL downloads every file.}
 
 \item{token}{Name of the Zenodo token, supplied through \verb{ZENODO_TOKEN_<NAME>}.}
+
+\item{draft}{Unpublished Zenodo deposition ID, used instead of \code{record} or
+\code{concept}. Requires a token with access to the draft.}
 
 \item{repo}{GitHub producer as \code{owner/repo} or \code{owner/repo@branch},
 used instead of \code{path}.}

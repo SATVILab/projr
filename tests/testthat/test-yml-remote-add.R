@@ -165,6 +165,13 @@ test_that("download and project helpers validate and register sources in profile
       config$build$source$analysis$content,
       list(`raw-data` = "output")
     )
+    projr_yml_remote_add_zenodo("draft-data", draft = "456", profile = "study")
+    draft <- yaml::read_yaml("_projr-study.yml")$remotes$zenodo[["draft-data"]]
+    expect_identical(draft, list(draft = "456"))
+    expect_error(
+      projr_yml_remote_add_zenodo("bad", record = "1", draft = "2"),
+      "exactly one"
+    )
     before <- readLines("_projr-study.yml")
     expect_error(
       projr_yml_remote_add_url("bad", "file:///data", profile = "study"),

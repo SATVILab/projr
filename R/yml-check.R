@@ -649,7 +649,7 @@ projr_yml_check <- function(profile = NULL) {
     fields <- if (type == "url") {
       c("url", "path", "sha256")
     } else {
-      c("record", "concept", "files", "token")
+      c("record", "concept", "draft", "files", "token")
     }
     .yml_check_remote_mapping(settings, key, c(fields, "extract", "get"))
     .assert_flag(settings[["extract"]], nm = paste0(key, ".extract"))
@@ -668,17 +668,30 @@ projr_yml_check <- function(profile = NULL) {
         nm = paste0(key, ".sha256")
       )
     } else {
-      if (is.null(settings[["record"]]) == is.null(settings[["concept"]])) {
-        stop(key, " needs exactly one of record and concept.", call. = FALSE)
+      selectors <- Filter(
+        Negate(is.null),
+        settings[c("record", "concept", "draft")]
+      )
+      if (length(selectors) != 1L) {
+        stop(
+          key,
+          " needs exactly one of record, concept or draft.",
+          call. = FALSE
+        )
       }
-      for (field in c("record", "concept")) {
+      for (field in names(selectors)) {
         value <- settings[[field]]
-        if (!is.null(value) && !grepl("^[0-9]+$", as.character(value))) {
+        if (
+          length(value) != 1L ||
+            is.list(value) ||
+            is.na(value) ||
+            !grepl("^[0-9]+$", as.character(value))
+        ) {
           stop(
             key,
             ".",
             field,
-            " must be a Zenodo record number.",
+            " must be a Zenodo identifier consisting of digits.",
             call. = FALSE
           )
         }
