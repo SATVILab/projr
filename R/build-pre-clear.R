@@ -41,7 +41,7 @@
 
 .build_clear_pre_output_label <- function(label, clear_output) {
   projr_path_get_dir(label, safe = TRUE, create = FALSE) |>
-    .dir_clear()
+    .dir_clear_build()
   if (clear_output == "pre") {
     # clear unsafe directories, as if we are clearing
     # beforehand we are allowing user to save there
@@ -49,7 +49,7 @@
     # but we also clear the safe directories
     # because the user might be using them
     projr_path_get_dir(label, safe = FALSE, create = FALSE) |>
-      .dir_clear()
+      .dir_clear_build()
   }
   invisible(TRUE)
 }
