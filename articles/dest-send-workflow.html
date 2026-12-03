@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-guides" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Guides</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides">
 <li><a class="dropdown-item" href="../articles/configuration.html">Project configuration</a></li>
+    <li><a class="dropdown-item" href="../articles/collaboration.html">Collaboration</a></li>
     <li><a class="dropdown-item" href="../articles/scripts-and-hooks.html">Scripts and hooks</a></li>
     <li><a class="dropdown-item" href="../articles/send-to-remotes.html">Archive files</a></li>
     <li><a class="dropdown-item" href="../articles/restore-artifacts.html">Restore files</a></li>
@@ -387,7 +388,8 @@ files</li>
 <li>
 <strong>Build</strong> - Render documents and scripts</li>
 <li>
-<strong>Post-build</strong> - Hash output files, commit to git</li>
+<strong>Post-build</strong> - Hash output files, commit the build,
+and push it when configured</li>
 <li>
 <strong>Destination Send</strong> - Upload to remotes (this
 workflow)</li>
@@ -465,11 +467,11 @@ build version, run ID, when the analysis started and finished, when this
 destination received it, and the commit, branch, upstream and Git
 remotes (without credentials) of the checkout.</li>
 </ul>
-<p>The directory rows are written first. A build counts as published at
-a destination only once its build row exists, so an interrupted upload
-leaves the previous publication readable. On GitHub both files are
-release assets; at a local destination they sit beside
-<code>VERSION</code>.</p>
+<p>projr writes the directory rows first. The build row marks
+publication as complete at that destination. A failed transfer can leave
+some payload files in place before the build row is written. On GitHub
+both history files are release assets. At a local destination they sit
+beside <code>VERSION</code>.</p>
 <p>projr then regenerates <code>VERSION</code> from these files. It
 shows the 10 most recent builds by directory, explains the check behind
 each directory copy, lists build details and the source Git remotes, and

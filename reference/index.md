@@ -23,6 +23,8 @@ Main functions for project workflow
   : Build project to output
 - [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
   : Build dev project
+- [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
+  : Retry publication of a pushed build
 - [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
   : Check if required packages for build are available
 - [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)

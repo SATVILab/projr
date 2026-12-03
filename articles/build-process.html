@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-guides" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Guides</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides">
 <li><a class="dropdown-item" href="../articles/configuration.html">Project configuration</a></li>
+    <li><a class="dropdown-item" href="../articles/collaboration.html">Collaboration</a></li>
     <li><a class="dropdown-item" href="../articles/scripts-and-hooks.html">Scripts and hooks</a></li>
     <li><a class="dropdown-item" href="../articles/send-to-remotes.html">Archive files</a></li>
     <li><a class="dropdown-item" href="../articles/restore-artifacts.html">Restore files</a></li>
@@ -185,8 +186,8 @@ README render and its dependency checks.</p>
 <div class="section level4">
 <h4 id="remote-destination-preparation">Remote destination preparation<a class="anchor" aria-label="anchor" href="#remote-destination-preparation"></a>
 </h4>
-<p>Prepares the GitHub releases or local archive directories selected
-for this production build. A destination listed only under
+<p>Checks the selected archive destinations and their available
+publication histories. A destination listed only under
 <code>remotes</code> stays available for reading.</p>
 </div>
 <div class="section level4">
@@ -273,9 +274,10 @@ setting above.</p>
 <div class="section level4">
 <h4 id="pre-build-git-commit">Pre-build git commit<a class="anchor" aria-label="anchor" href="#pre-build-git-commit"></a>
 </h4>
-<p>Commits version files, ignore files, and documentation changes with
-the message <code>"Snapshot pre-build"</code>. Only runs if
-<code>build.git.commit</code> is <code>TRUE</code>.</p>
+<p>When <code>build.git.commit</code> is <code>TRUE</code>, projr
+records changes in the checkout with the message
+<code>"Snapshot pre-build"</code>. This includes tracked edits and, by
+default, untracked files outside the ignore rules.</p>
 </div>
 <div class="section level4">
 <h4 id="pre-build-manifest">Pre-build manifest<a class="anchor" aria-label="anchor" href="#pre-build-manifest"></a>
@@ -529,16 +531,37 @@ listed. Otherwise only counts are shown.</p>
 <div class="section level4">
 <h4 id="post-build-git-commit">Post-build git commit<a class="anchor" aria-label="anchor" href="#post-build-git-commit"></a>
 </h4>
-<p>Commits outputs, documentation, manifest, and metadata. The commit
-message follows the format <code>"Build v{version}: {message}"</code>.
-Does not push yet.</p>
+<p>Records the build in Git with a commit message of the form
+<code>"Build v{version}: {message}"</code>.</p>
+</div>
+<div class="section level4">
+<h4 id="git-push">Git push<a class="anchor" aria-label="anchor" href="#git-push"></a>
+</h4>
+<p>With <code>build.git.push: true</code>, Git must accept the build
+commit before projr sends files to an archive. If another collaborator
+advances the branch during the build, the rejected push leaves the local
+commits available for recovery. See <a href="collaboration.html">Collaboration</a>.</p>
+<p>Configure git behavior in <code>_projr.yml</code>:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="at">    </span><span class="fu">commit</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="at">    </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="at">    </span><span class="fu">add-untracked</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<p>Or from R:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/yml-git.html">projr_yml_git_set</a></span><span class="op">(</span>commit <span class="op">=</span> <span class="cn">TRUE</span>, push <span class="op">=</span> <span class="cn">TRUE</span>, add_untracked <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
 <h4 id="remote-distribution">Remote distribution<a class="anchor" aria-label="anchor" href="#remote-distribution"></a>
 </h4>
-<p>Sends artifacts to configured destinations (GitHub Releases or local
-directories). The behavior is controlled by four parameters in
-<code>_projr.yml</code>:</p>
+<p>For a build that pushes to Git and sends files to archives, allow
+local space for a copy of the selected files. projr keeps these files
+under <code>.projr/pending-publications/</code> until publication
+succeeds. If an upload fails after Git accepts the build,
+<code><a href="../reference/projr_publish_retry.html">projr_publish_retry()</a></code> can finish the transfers from the
+publishing checkout.</p>
+<p>The following settings in <code>_projr.yml</code> control
+distribution.</p>
 <table style="width:100%;" class="table">
 <colgroup>
 <col width="33%">
@@ -554,9 +577,10 @@ directories). The behavior is controlled by four parameters in
 <tr class="odd">
 <td><code>structure</code></td>
 <td>
-<code>archive</code>, <code>latest</code>
+<code>archive</code>, <code>latest</code>, <code>cas</code>
 </td>
-<td>Versioned subdirs vs overwrite</td>
+<td>Store versioned files, the current files, or content-addressed
+snapshots</td>
 </tr>
 <tr class="even">
 <td><code>send.cue</code></td>
@@ -585,7 +609,7 @@ directories). The behavior is controlled by four parameters in
 <p>For quick archiving without editing <code>_projr.yml</code>, use the
 <code>archive_github</code> or <code>archive_local</code>
 parameters:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Archive declared raw, output and docs directories to a GitHub release</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"Release v0.0.2"</span>, archive_github <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
@@ -600,7 +624,9 @@ details.</p>
 <div class="section level4">
 <h4 id="post-build-hooks">Post-build hooks<a class="anchor" aria-label="anchor" href="#post-build-hooks"></a>
 </h4>
-<p>Post-build hooks run after distribution, before the final push. See
+<p>Post-build hooks run after distribution. If publication creates a CAS
+snapshot locator commit or a post-build hook creates a commit, projr
+pushes those additional commits when Git pushing is enabled. See
 <code><a href="../articles/scripts-and-hooks.html">vignette("scripts-and-hooks")</a></code>.</p>
 </div>
 <div class="section level4">
@@ -608,24 +634,9 @@ details.</p>
 </h4>
 <p>After publication, a production build sets the development version
 (for example, <code>0.0.2-1</code>) so later development builds do not
-use the released version. projr leaves this change uncommitted, so the
-pushed branch ends at the build commit. The next build’s pre-build
+use the released version. projr leaves this change uncommitted, so this
+development version stays in the checkout. The next build’s pre-build
 snapshot commits it.</p>
-</div>
-<div class="section level4">
-<h4 id="git-push">Git push<a class="anchor" aria-label="anchor" href="#git-push"></a>
-</h4>
-<p>Pushes the pre-build and build commits if <code>build.git.push</code>
-is <code>TRUE</code>.</p>
-<p>Configure git behavior in <code>_projr.yml</code>:</p>
-<div class="sourceCode" id="cb16"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
-<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="at">    </span><span class="fu">commit</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="at">    </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="at">    </span><span class="fu">add-untracked</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
-<p>Or from R:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/yml-git.html">projr_yml_git_set</a></span><span class="op">(</span>commit <span class="op">=</span> <span class="cn">TRUE</span>, push <span class="op">=</span> <span class="cn">TRUE</span>, add_untracked <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>
 </div>

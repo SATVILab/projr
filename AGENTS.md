@@ -434,6 +434,16 @@ older root `BUILDLOG.md`. Ordinary reads must work without moving files.
   remote. Empty archives pass. Keep Git’s upstream check separate under
   `not_behind_git`, accepting the historical `not_behind` spelling.
   Development builds skip both checks.
+- Compare each destination’s preflight observation again under its
+  publication claim before changing payloads. For a production build
+  with Git pushing enabled, the upstream branch must accept its build
+  commit before projr creates a release or sends files. On a collision
+  preserve local work and identify the branch, version and destination
+  progress. Retry accepted builds with
+  [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
+  in the publishing checkout, reusing their original version, run
+  identity and verified files. Preserve subsequent CAS locator commits
+  for reproduction.
 - Advance the archive’s project version only after publishing its final
   selected directory and changelog. An earlier successful label in an
   interrupted upload must preserve the last completed archive version.

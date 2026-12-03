@@ -128,9 +128,9 @@ checks.
 
 #### Remote destination preparation
 
-Prepares the GitHub releases or local archive directories selected for
-this production build. A destination listed only under `remotes` stays
-available for reading.
+Checks the selected archive destinations and their available publication
+histories. A destination listed only under `remotes` stays available for
+reading.
 
 #### Documentation and dependency snapshot
 
@@ -221,9 +221,9 @@ follow the setting above.
 
 #### Pre-build git commit
 
-Commits version files, ignore files, and documentation changes with the
-message `"Snapshot pre-build"`. Only runs if `build.git.commit` is
-`TRUE`.
+When `build.git.commit` is `TRUE`, projr records changes in the checkout
+with the message `"Snapshot pre-build"`. This includes tracked edits
+and, by default, untracked files outside the ignore rules.
 
 #### Pre-build manifest
 
@@ -425,19 +425,48 @@ Otherwise only counts are shown.
 
 #### Post-build git commit
 
-Commits outputs, documentation, manifest, and metadata. The commit
-message follows the format `"Build v{version}: {message}"`. Does not
-push yet.
+Records the build in Git with a commit message of the form
+`"Build v{version}: {message}"`.
+
+#### Git push
+
+With `build.git.push: true`, Git must accept the build commit before
+projr sends files to an archive. If another collaborator advances the
+branch during the build, the rejected push leaves the local commits
+available for recovery. See
+[Collaboration](https://satvilab.github.io/projr/articles/collaboration.md).
+
+Configure git behavior in `_projr.yml`:
+
+``` yaml
+build:
+  git:
+    commit: true
+    push: true
+    add-untracked: true
+```
+
+Or from R:
+
+``` r
+
+projr_yml_git_set(commit = TRUE, push = TRUE, add_untracked = TRUE)
+```
 
 #### Remote distribution
 
-Sends artifacts to configured destinations (GitHub Releases or local
-directories). The behavior is controlled by four parameters in
-`_projr.yml`:
+For a build that pushes to Git and sends files to archives, allow local
+space for a copy of the selected files. projr keeps these files under
+`.projr/pending-publications/` until publication succeeds. If an upload
+fails after Git accepts the build,
+[`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
+can finish the transfers from the publishing checkout.
+
+The following settings in `_projr.yml` control distribution.
 
 | Parameter | Options | Description |
 |----|----|----|
-| `structure` | `archive`, `latest` | Versioned subdirs vs overwrite |
+| `structure` | `archive`, `latest`, `cas` | Store versioned files, the current files, or content-addressed snapshots |
 | `send.cue` | `always`, `if-change` | When to send |
 | `send.strategy` | `sync-diff`, `sync-purge`, `upload-all`, `upload-missing` | How to update |
 | `send.inspect` | `manifest`, `file`, `none` | How to detect changes |
@@ -463,36 +492,18 @@ for full configuration details.
 
 #### Post-build hooks
 
-Post-build hooks run after distribution, before the final push. See
+Post-build hooks run after distribution. If publication creates a CAS
+snapshot locator commit or a post-build hook creates a commit, projr
+pushes those additional commits when Git pushing is enabled. See
 [`vignette("scripts-and-hooks")`](https://satvilab.github.io/projr/articles/scripts-and-hooks.md).
 
 #### Dev version bump
 
 After publication, a production build sets the development version (for
 example, `0.0.2-1`) so later development builds do not use the released
-version. projr leaves this change uncommitted, so the pushed branch ends
-at the build commit. The next build’s pre-build snapshot commits it.
-
-#### Git push
-
-Pushes the pre-build and build commits if `build.git.push` is `TRUE`.
-
-Configure git behavior in `_projr.yml`:
-
-``` yaml
-build:
-  git:
-    commit: true
-    push: true
-    add-untracked: true
-```
-
-Or from R:
-
-``` r
-
-projr_yml_git_set(commit = TRUE, push = TRUE, add_untracked = TRUE)
-```
+version. projr leaves this change uncommitted, so this development
+version stays in the checkout. The next build’s pre-build snapshot
+commits it.
 
 ------------------------------------------------------------------------
 

@@ -6,6 +6,7 @@
 <url><loc>https://satvilab.github.io/projr/LICENSE.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/SECURITY.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/articles/build-process.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/articles/collaboration.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/articles/concepts.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/articles/configuration.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/articles/design.html</loc></url>
@@ -115,6 +116,7 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_profile_delete.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_profile_delete_local.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_profile_get.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_publish_retry.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_renv_restore.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_renv_test.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_reproduce.html</loc></url>

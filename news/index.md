@@ -1,5 +1,18 @@
 # Changelog
 
+## projr (development version)
+
+- Production builds with Git pushing enabled push the build commit to
+  its upstream branch before creating a release or uploading files. Each
+  publisher checks the archive again under its claim before changing a
+  payload.
+- Use
+  [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
+  in the original publishing checkout to finish an interrupted upload
+  using the same version and saved files. The Collaboration guide shows
+  how to share a release branch and how to give independent publishing
+  branches their own archives with `@branch`.
+
 ## projr 0.15.0
 
 - [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
