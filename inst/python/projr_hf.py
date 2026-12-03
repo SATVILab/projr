@@ -276,13 +276,14 @@ def cmd_download(args):
             parent = os.path.dirname(dest)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            partial = dest + ".projr-partial"
+            fd, partial = tempfile.mkstemp(prefix=".projr-", dir=parent or ".")
             try:
-                shutil.copyfile(os.path.realpath(cached), partial)
+                with os.fdopen(fd, "wb") as out, open(cached, "rb") as src:
+                    shutil.copyfileobj(src, out)
                 os.replace(partial, dest)
-            finally:
-                if os.path.exists(partial):
-                    os.unlink(partial)
+            except BaseException:
+                os.unlink(partial)
+                raise
             # Free the temporary copy as soon as it is no longer needed.
             os.unlink(os.path.realpath(cached))
     finally:

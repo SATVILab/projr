@@ -117,6 +117,49 @@ test_that("the bundled helper is found and reports a missing package", {
   )
 })
 
+test_that("the Python download helper preserves sibling payloads and cleans failed copies", {
+  skip_if(.is_test_select())
+  python <- .python_find(c("python3", "python"))
+  skip_if(!nzchar(python), "Python is not available")
+  sdk <- withr::local_tempdir()
+  script <- system.file("python", "projr_hf.py", package = "projr")
+  expect_true(file.copy(script, sdk))
+  writeLines(
+    c(
+      "from pathlib import Path",
+      "def hf_hub_download(filename, cache_dir, **kwargs):",
+      "    cached = Path(cache_dir) / 'blob'",
+      "    cached.write_bytes(filename.encode() + b'\\n')",
+      "    return cached"
+    ),
+    file.path(sdk, "huggingface_hub.py")
+  )
+  runner <- list(
+    command = python,
+    args = c("-S", file.path(sdk, basename(script)))
+  )
+  out <- withr::local_tempdir()
+  download <- function(names) {
+    files <- lapply(names, function(x) {
+      list(path_in_repo = x, dest = file.path(out, x))
+    })
+    .hf_helper_run(
+      "download",
+      list(repo = "example/data", token = "fixture", files = files),
+      runner
+    )
+  }
+  names <- c("report.projr-partial", "report")
+  download(names)
+  expect_identical(unname(vapply(file.path(out, names), readLines, "")), names)
+  dir.create(file.path(out, "occupied"))
+  expect_error(download("occupied"), class = "projr_hf_error")
+  expect_setequal(
+    list.files(out, all.files = TRUE, no.. = TRUE),
+    c(names, "occupied")
+  )
+})
+
 test_that("the helper runs with a ready Python, else with uv", {
   skip_if(.is_test_select())
   ready <- TRUE
