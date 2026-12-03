@@ -8,7 +8,9 @@
 #'   `"lockfile"` to read `renv.lock`.
 #' @param image Explicit container image. Overrides catalogue selection.
 #' @param provider Image catalogue preference. `"auto"` selects plain R.
-#' @param extensions VS Code extension IDs. An empty vector omits extensions.
+#' @param extensions VS Code extension IDs. The defaults include R, Quarto,
+#'   YAML, Air, GitHub Actions, Python, and Jupyter. An empty vector omits
+#'   extensions.
 #' @param overwrite Replace an existing devcontainer configuration.
 #' @param project Checkout root. Defaults to the enclosing projr root or
 #'   the working directory.
@@ -26,7 +28,10 @@ projr_init_devcontainer <- function(
     "REditorSupport.r",
     "quarto.quarto",
     "redhat.vscode-yaml",
-    "Posit.air-vscode"
+    "Posit.air-vscode",
+    "GitHub.vscode-github-actions",
+    "ms-python.python",
+    "ms-toolsai.jupyter"
   ),
   overwrite = FALSE,
   project = NULL

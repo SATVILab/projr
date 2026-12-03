@@ -10,7 +10,18 @@ test_that("devcontainer initialization and Codespaces edits preserve user settin
     )
     config <- jsonlite::fromJSON(path)
     expect_match(config$image, "rocker/r-ver:4.4.3@sha256:")
-    expect_length(config$customizations$vscode$extensions, 4L)
+    expect_identical(
+      config$customizations$vscode$extensions,
+      c(
+        "REditorSupport.r",
+        "quarto.quarto",
+        "redhat.vscode-yaml",
+        "Posit.air-vscode",
+        "GitHub.vscode-github-actions",
+        "ms-python.python",
+        "ms-toolsai.jupyter"
+      )
+    )
     projr_init_devcontainer(image = "custom", project = root)
     expect_match(jsonlite::fromJSON(path)$image, "4.4.3")
     expect_warning(
