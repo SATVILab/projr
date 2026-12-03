@@ -10,11 +10,12 @@
 
 #' @title Allow projr to write outside a checkout
 #' @description
-#' Restores, fetches of raw inputs and build clean-ups only write to or clear
-#' configured directories inside the checkout, in the R session's temporary
-#' directory, or next to the checkout (in its parent directory, unless that
-#' parent is a filesystem root or your home directory or contains it, and not
-#' in hidden directories). `projr_path_allow()` approves other directories.
+#' Setup can create directories named in project configuration, and restores,
+#' raw-input fetches and build clean-ups can write to or clear them. These
+#' operations allow directories in the checkout or the R session's temporary
+#' directory. They also allow visible sibling directories and their contents
+#' when the checkout's parent is neither a filesystem root nor your home
+#' directory or an ancestor of it. `projr_path_allow()` approves other locations.
 #'
 #' Approvals are saved in your projr configuration directory
 #' (`tools::R_user_dir("projr", "config")`), outside every checkout, so a
@@ -23,7 +24,9 @@
 #' that checkout and directory.
 #'
 #' @param paths character. Directories projr may write to and clear, including
-#'   their subdirectories. `"*"` allows any path. Default is `"*"`.
+#'   their subdirectories. Use the path to the intended directory. A missing
+#'   directory is allowed, but a broken link or a path where resolving a link
+#'   changes the meaning of `..` is rejected. `"*"` allows any path.
 #' @param projects character. Which projr projects the approval covers: `NULL`
 #'   (default) for the current checkout, directories for every project in or
 #'   below them, or `"*"` for all projects.

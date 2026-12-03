@@ -690,7 +690,7 @@ remotes:
       record: 1234567        # an exact version; or concept: <id> for the latest
       files: [fcs.zip]       # optional subset
       extract: true          # unzip ZIP files into the directory
-      token: lab             # optional; reads ZENODO_TOKEN_LAB, else ZENODO_TOKEN
+      token: lab             # requires ZENODO_TOKEN_LAB when specified
 
 build:
   source:
@@ -704,14 +704,16 @@ URL's last component). `version` must be `latest`. Downloads land in staging
 and are checked against the `sha256` pin or Zenodo's checksum, then planned
 and installed like any other source. projr records the Zenodo record ID, or
 the URL's `sha256`, as the version. When that version is already installed
-and the local files still match the record, `if-change` downloads nothing.
+and the local files still match the record, `if-change` skips the file
+download. Resolving a Zenodo record or concept still reads its metadata.
 An unpinned URL is downloaded again on each `if-change` check. These remotes
 keep no history, so only what the URL or record serves now is available.
 
 Use `draft: <id>` to read files from an unpublished Zenodo deposition.
 Set `ZENODO_TOKEN`, or set `token: lab` and provide `ZENODO_TOKEN_LAB`, with
-access to the deposition. The build log records the draft as `draft:<id>`
-along with the verified file snapshot. With `cue: if-change`, projr checks
+access to the deposition. projr checks each selected file against the MD5
+supplied by Zenodo. The build log records the draft as `draft:<id>` along
+with the verified file snapshot. With `cue: if-change`, projr checks
 the files again even when the ID is unchanged. Restore can use that draft
 only while its files still match the original build's manifest.
 

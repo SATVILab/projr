@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.16.0
 
 * Production builds with Git pushing enabled push the build commit to its
   upstream branch before creating a release or uploading files. Each publisher
@@ -7,6 +7,47 @@
   an interrupted upload using the same version and saved files. The
   Collaboration guide shows how to share a release branch and how to give
   independent publishing branches their own archives with `@branch`.
+
+* `projr_init()` can collect project metadata for the README and citation
+  files. `projr_init_full()` also offers renv, licensing, package metadata
+  and literate documentation. It replaces the deprecated `projr_init_all()`
+  and `projr_init_prompt()`.
+
+* `projr_init_compendium()` configures a compendium and
+  `projr_init_workspace()` creates its VS Code workspace.
+  `projr_init_devcontainer()` creates an R development container.
+  `projr_devcontainer_add_codespace()` and `projr_devcontainer_update_codespace()`
+  configure repository access for new Codespaces. `projr_init_gha()` generates
+  a manual analysis workflow or a devcontainer workflow with optional publishing.
+
+* Register raw-input sources from R with `projr_yml_remote_add_project()`,
+  `projr_yml_remote_add_url()` and `projr_yml_remote_add_zenodo()`.
+  Zenodo sources accept `draft` with a token for an unpublished deposition.
+  `projr_restore()` can retrieve the recorded Zenodo record or draft and checks
+  that its files still match the build.
+
+* Development builds that inherit `build.pipeline` run its scripts and the
+  development hooks. Select the pipeline through `dev.pipeline` or the
+  `pipeline` argument to run its pipeline and stage hooks too. Set
+  `build.readme: false` to skip the root README render in production.
+
+* Restores, raw-input fetches and build cleanups check where they write.
+  For an external directory that needs approval, use `projr_path_allow()`.
+  Inspect or revoke saved approvals with `projr_path_allow_get()` and
+  `projr_path_allow_rm()`. Project metadata writes also check symbolic links
+  so they stay inside the checkout.
+
+* Downloads, ZIP extraction and content-addressed restores have a default
+  size limit of 20 GiB, configurable with `PROJR_MAX_DOWNLOAD_SIZE`.
+  Raw inputs are verified after staging. URL sources require HTTPS, and
+  authenticated Zenodo reads require system libcurl 7.83.0 or newer.
+  The default uv installer now checks its download against a checksum shipped
+  with projr.
+
+* Project YAML and generated README metadata are treated as data. Project
+  environment files cannot redirect API credentials, and tracked build logs
+  omit credentials and query strings from source URLs. Package and website
+  builds run with read-only permissions in the release workflows.
 
 # projr 0.15.0
 

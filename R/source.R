@@ -20,6 +20,8 @@
 #'   version (`"1.2"`), an exact build (`"1.2.3"`), or `"current"` to restore
 #'   the inputs recorded for this checkout's completed build (see
 #'   [projr_restore()]). Defaults to the configured version, or `"latest"`.
+#'   For URL and Zenodo sources, use `"latest"` and select the checksum,
+#'   record, concept or draft in the remote definition.
 #' @param cue Character. `"if-change"` (the default here), `"always"`,
 #'   `"if-empty"` or `"never"`.
 #' @param strategy Character. `"sync-diff"`, `"sync-purge"`, `"download-all"`

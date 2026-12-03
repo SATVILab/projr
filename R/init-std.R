@@ -41,6 +41,9 @@
 #' @param yml_path_from Path to a custom configuration template for a new
 #'   project.
 #' @param paths Optional named list of paths for the configured directory labels.
+#'   A concrete path supplied here or at the guided setup prompt authorizes
+#'   creating that directory for this setup. Missing directories whose paths
+#'   come from configuration use the rules in [projr_path_allow()].
 #' @param ... Arguments to `projr_init()`.
 #' @param commit Whether to commit the initial project files when calling
 #'   `projr_init_git()` directly (default `TRUE`).
@@ -51,8 +54,13 @@
 #'
 #' @details Analysis projects store descriptive fields under `metadata` in
 #'   the base projr configuration. For an existing R package, DESCRIPTION
-#'   supplies the metadata used to generate new files. Existing DESCRIPTION,
-#'   README, licence and citation files are kept.
+#'   supplies the title, description and authors for a new README. Use literal
+#'   `person()` records in `Authors@R`, including `c(person(...), person(...))`.
+#'   If the field requires computation, setup uses `metadata.authors` when
+#'   available. Generated R Markdown displays project metadata as text.
+#'   Package citation generation uses literal author and citation records
+#'   and omits fields or citation files that require other R code. Setup reuses
+#'   existing DESCRIPTION, README, licence and citation files.
 #'
 #' @return Invisibly returns `TRUE` after initialization. Individual setup
 #'   helpers may return `FALSE` for a skipped step.

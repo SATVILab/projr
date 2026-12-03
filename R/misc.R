@@ -531,7 +531,8 @@ with_dir <- function(new, code) {
 #' in the project's `data/` directory and internal datasets in `R/sysdata.rda`.
 #' The `data` label is built in. When using this helper, reserve `data/` and
 #' its subdirectories for package datasets in the active configuration.
-#' @param ... Unquoted names of existing objects to save.
+#' @param ... Unquoted names of existing objects to save. For public datasets,
+#'   each name must be a portable filename component, such as `survey_data`.
 #' @param internal If `FALSE`, saves each object in its own `.rda`
 #'   file in the `data/` directory. These data files bypass the usual
 #'   export mechanism and are available whenever the package is loaded
@@ -541,8 +542,8 @@ with_dir <- function(new, code) {
 #'   Objects in this file follow the usual export rules. Note that this means
 #'   they will be exported if you are using the common `exportPattern()`
 #'   rule which exports all objects except for those that start with `.`.
-#' @param overwrite By default, .use_data()` will not overwrite existing
-#'   files. If you really want to do so, set this to `TRUE`.
+#' @param overwrite Set to `TRUE` to replace existing dataset files.
+#'   The default is `FALSE`.
 #' @param compress Choose the type of compression used by [save()].
 #'   Should be one of "gzip", "bzip2", or "xz".
 #' @param version The serialization format version to use. The default, 2, was

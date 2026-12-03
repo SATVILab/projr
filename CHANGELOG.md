@@ -1,5 +1,16 @@
 # Technical changelog
 
+## 0.16.0
+
+* Verify project paths, staged inputs, archive payloads and rollback copies before
+  replacing files. Use the stored Git build to verify a publication retry.
+* Restrict authenticated GitHub and Zenodo requests to trusted destinations,
+  redact signed URLs from build records, and enforce download and extraction limits.
+* Run package and website builds with read-only repository credentials. Separate
+  jobs publish the resulting artifacts.
+* Add project setup and workflow helpers, external path approval, publication
+  retries, and authenticated Zenodo draft inputs. See `NEWS.md` for the public API.
+
 ## 0.15.0
 
 * Read other projr projects' outputs with a `project` remote, including a

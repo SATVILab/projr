@@ -135,8 +135,9 @@ Pushed builds temporarily store a copy of the selected files there until
 publication succeeds, so allow enough disk space in the publishing checkout.
 After fixing the cause of the upload failure, run
 `projr_publish_retry(project = ".", version = "1.2.1")` on the publishing
-branch, substituting your build version. projr verifies the saved copies of
-the build files and retries the outstanding destinations. A retry skips
+branch, substituting your build version. Keep the original upstream and
+destination settings. projr verifies the saved files against the accepted
+Git build and retries the outstanding destinations. A retry skips
 scripts and hooks. If your workflow requires a post-build hook, check
 whether it still needs to run after an interrupted upload.
 

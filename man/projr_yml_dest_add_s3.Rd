@@ -32,9 +32,10 @@ projr_yml_dest_add_s3(
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
 in the Hugging Face repository; the root by default.}
 
-\item{endpoint}{character or NULL. Service URL of an S3-compatible
-provider, such as \verb{https://<namespace>.s3.hf.co} for Hugging Face. Omit
-for AWS.}
+\item{endpoint}{character or NULL. HTTPS URL of an S3-compatible service,
+such as \verb{https://<namespace>.s3.hf.co}. Omit for AWS. HTTP is supported
+for a local emulator on \code{localhost}, \verb{127.0.0.1} or \verb{[::1]}. Supply
+credentials separately and omit query strings and fragments.}
 
 \item{region}{character or NULL. Defaults to \code{us-east-1}.}
 

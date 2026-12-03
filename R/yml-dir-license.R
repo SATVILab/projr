@@ -12,8 +12,8 @@
 #' Directory label (e.g., "output", "raw-data", "docs", "cache").
 #'
 #' @param authors character vector.
-#' Authors or copyright holders. If NULL, attempts to get from DESCRIPTION file
-#' or uses "Project Authors" as default.
+#' Authors or copyright holders. If `NULL`, projr uses literal `person()` records
+#' in `Authors@R` from DESCRIPTION, or `"Project Authors"` when unavailable.
 #'
 #' @param year integer.
 #' Copyright year. If NULL, uses current year.
@@ -142,8 +142,8 @@ projr_yml_dir_license_rm <- function(label, profile = "default") {
 #'
 #' @description
 #' Regenerates LICENSE files for directories with existing license configurations,
-#' using authors from the DESCRIPTION file. This is useful after updating
-#' package authors or for propagating authors to raw data directories.
+#' using literal `Authors@R` records from DESCRIPTION. When these are missing
+#' or require computation, the default author is `"Project Authors"`.
 #'
 #' @param labels character vector.
 #' Directory labels to update. If NULL (default), updates all directories
@@ -245,8 +245,8 @@ projr_yml_dir_license_update <- function(labels = NULL, profile = "default") {
 #' raw data directories (raw-data, cache).
 #'
 #' @param authors character vector.
-#' Authors or copyright holders. If NULL, attempts to get from DESCRIPTION file
-#' or uses "Project Authors" as default.
+#' Authors or copyright holders. If `NULL`, projr uses literal `person()` records
+#' in `Authors@R` from DESCRIPTION, or `"Project Authors"` when unavailable.
 #'
 #' @param year integer.
 #' Copyright year. If NULL, uses current year.

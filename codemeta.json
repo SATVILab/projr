@@ -2,13 +2,13 @@
   "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
   "@type": "SoftwareSourceCode",
   "identifier": "projr",
-  "description": "Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown' documents in a configured order. Record file hashes for each version of an analysis, archive its inputs and outputs locally or in 'GitHub' releases, and restore the inputs for a checked-out version.",
+  "description": "Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown' documents in a configured order. Record file hashes for each version of an analysis. Archive inputs and outputs locally, in 'GitHub' releases, in 'S3' buckets or on 'Hugging Face', and restore the inputs for a checked-out version.",
   "name": "projr: Facilitate Reproducible and Archived Projects",
   "relatedLink": "https://satvilab.github.io/projr/",
   "codeRepository": "https://github.com/SATVILab/projr",
   "issueTracker": "https://github.com/SATVILab/projr/issues",
   "license": "https://spdx.org/licenses/MIT",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "programmingLanguage": {
     "@type": "ComputerLanguage",
     "name": "R",
@@ -514,6 +514,7 @@
       "@type": "SoftwareApplication",
       "identifier": "curl",
       "name": "curl",
+      "version": ">= 6.0.0",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -563,7 +564,7 @@
       "name": "projr: Facilitate Reproducible and Archived Projects",
       "identifier": "10.5281/zenodo.18402379",
       "url": "https://satvilab.github.io/projr/",
-      "description": "R package version 0.15.0",
+      "description": "R package version 0.16.0",
       "@id": "https://doi.org/10.5281/zenodo.18402379",
       "sameAs": "https://doi.org/10.5281/zenodo.18402379"
     }

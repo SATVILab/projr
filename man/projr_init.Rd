@@ -129,7 +129,10 @@ Non-interactive sessions always use the supplied arguments and defaults.}
 \item{yml_path_from}{Path to a custom configuration template for a new
 project.}
 
-\item{paths}{Optional named list of paths for the configured directory labels.}
+\item{paths}{Optional named list of paths for the configured directory labels.
+A concrete path supplied here or at the guided setup prompt authorizes
+creating that directory for this setup. Missing directories whose paths
+come from configuration use the rules in \code{\link[=projr_path_allow]{projr_path_allow()}}.}
 
 \item{...}{Arguments to \code{projr_init()}.}
 
@@ -163,6 +166,11 @@ is missing.
 
 Analysis projects store descriptive fields under \code{metadata} in
 the base projr configuration. For an existing R package, DESCRIPTION
-supplies the metadata used to generate new files. Existing DESCRIPTION,
-README, licence and citation files are kept.
+supplies the title, description and authors for a new README. Use literal
+\code{person()} records in \code{Authors@R}, including \code{c(person(...), person(...))}.
+If the field requires computation, setup uses \code{metadata.authors} when
+available. Generated R Markdown displays project metadata as text.
+Package citation generation uses literal author and citation records
+and omits fields or citation files that require other R code. Setup reuses
+existing DESCRIPTION, README, licence and citation files.
 }

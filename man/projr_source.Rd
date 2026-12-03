@@ -25,7 +25,9 @@ title or as \verb{<type>:<title>} when the title is used by both types.}
 \item{version}{Character. \code{"latest"}, a major version (\code{"1"}), a minor
 version (\code{"1.2"}), an exact build (\code{"1.2.3"}), or \code{"current"} to restore
 the inputs recorded for this checkout's completed build (see
-\code{\link[=projr_restore]{projr_restore()}}). Defaults to the configured version, or \code{"latest"}.}
+\code{\link[=projr_restore]{projr_restore()}}). Defaults to the configured version, or \code{"latest"}.
+For URL and Zenodo sources, use \code{"latest"} and select the checksum,
+record, concept or draft in the remote definition.}
 
 \item{cue}{Character. \code{"if-change"} (the default here), \code{"always"},
 \code{"if-empty"} or \code{"never"}.}

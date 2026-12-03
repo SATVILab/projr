@@ -19,8 +19,8 @@ Invisible character vector of labels that were updated.
 }
 \description{
 Regenerates LICENSE files for directories with existing license configurations,
-using authors from the DESCRIPTION file. This is useful after updating
-package authors or for propagating authors to raw data directories.
+using literal \code{Authors@R} records from DESCRIPTION. When these are missing
+or require computation, the default author is \code{"Project Authors"}.
 }
 \examples{
 \dontrun{

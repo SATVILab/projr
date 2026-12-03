@@ -15,11 +15,11 @@
 #' `renv` settings from being affected by testing.
 #'
 #' @param files_to_copy character vector.
-#' Paths to files to copy into the temporary directory before restoring.
-#' Note that `renv.lock` is always copied.
+#' Relative paths to files in the project directory to copy before restoring.
+#' The test always includes `renv.lock`.
 #' @param delete_lib Logical.
-#' If `TRUE`, the restored library path is deleted after the test.
-#' Default is `TRUE`.
+#' If `TRUE` (default), remove the temporary project's `renv/library` after
+#' the test.
 #'
 #' @return `TRUE` if `renv::restore()` succeeds, `FALSE` otherwise.
 #' @export

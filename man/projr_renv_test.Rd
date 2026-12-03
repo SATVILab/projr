@@ -8,12 +8,12 @@ projr_renv_test(files_to_copy = NULL, delete_lib = TRUE)
 }
 \arguments{
 \item{files_to_copy}{character vector.
-Paths to files to copy into the temporary directory before restoring.
-Note that \code{renv.lock} is always copied.}
+Relative paths to files in the project directory to copy before restoring.
+The test always includes \code{renv.lock}.}
 
 \item{delete_lib}{Logical.
-If \code{TRUE}, the restored library path is deleted after the test.
-Default is \code{TRUE}.}
+If \code{TRUE} (default), remove the temporary project's \code{renv/library} after
+the test.}
 }
 \value{
 \code{TRUE} if \code{renv::restore()} succeeds, \code{FALSE} otherwise.

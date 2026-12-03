@@ -60,10 +60,15 @@ producer's path relative to this project or an absolute path.}
 
 \item{files}{Zenodo file names to download. NULL downloads every file.}
 
-\item{token}{Name of the Zenodo token, supplied through \verb{ZENODO_TOKEN_<NAME>}.}
+\item{token}{Name of the Zenodo token. For example, \code{token = "lab"} requires
+\code{ZENODO_TOKEN_LAB}. Omit the name to use \code{ZENODO_TOKEN} when set or to
+read public records anonymously. Authenticated requests require system
+libcurl 7.83.0 or later.}
 
 \item{draft}{Unpublished Zenodo deposition ID, used instead of \code{record} or
-\code{concept}. Requires a token with access to the draft.}
+\code{concept}. Requires a token with access to the draft. With
+\verb{cue: if-change}, projr fetches the files again and verifies the MD5
+supplied by Zenodo for each file.}
 
 \item{repo}{GitHub producer as \code{owner/repo} or \code{owner/repo@branch},
 used instead of \code{path}.}
