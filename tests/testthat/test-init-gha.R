@@ -17,7 +17,9 @@ test_that("devcontainer initialization and Codespaces edits preserve user settin
         "quarto.quarto",
         "redhat.vscode-yaml",
         "Posit.air-vscode",
-        "GitHub.vscode-github-actions"
+        "GitHub.vscode-github-actions",
+        "ms-python.python",
+        "ms-toolsai.jupyter"
       )
     )
     projr_init_devcontainer(image = "custom", project = root)

@@ -9,7 +9,8 @@ projr_init_devcontainer(
   image = NULL,
   provider = c("auto", "satvilab", "rocker", "bioconductor"),
   extensions = c("REditorSupport.r", "quarto.quarto", "redhat.vscode-yaml",
-    "Posit.air-vscode", "GitHub.vscode-github-actions"),
+    "Posit.air-vscode", "GitHub.vscode-github-actions", "ms-python.python",
+    "ms-toolsai.jupyter"),
   overwrite = FALSE,
   project = NULL
 )
@@ -23,7 +24,8 @@ projr_init_devcontainer(
 \item{provider}{Image catalogue preference. \code{"auto"} selects plain R.}
 
 \item{extensions}{VS Code extension IDs. The defaults include R, Quarto,
-YAML, Air, and GitHub Actions. An empty vector omits extensions.}
+YAML, Air, GitHub Actions, Python, and Jupyter. An empty vector omits
+extensions.}
 
 \item{overwrite}{Replace an existing devcontainer configuration.}
 
