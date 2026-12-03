@@ -1,13 +1,8 @@
 # Build project to output
 
-.build_output\` Builds project to output, which means recording the
-input and output data hashes, building the actual bookdown document and
-saving and archiving selected output.
-
-.build_major`, .build_minor` and
-.build_patch` are wrappers around .build_output` with the version
-component bumped set automatically, e.g.
-projr_build_major()` is equivalent projr_build(bump_component = "major")`.
+Run a production build, record its input and output hashes, and publish
+to the selected archives. `projr_build_major()`, `projr_build_minor()`
+and `projr_build_patch()` select the version component to increment.
 
 ## Usage
 
@@ -165,7 +160,9 @@ projr_build_patch(
   outputs. projr remembers approval for this checkout in the user's R
   configuration directory. In a noninteractive session, pass the root
   explicitly (for example, `project = "."`) to authorize this build
-  without saving approval.
+  without saving approval. Configured external directories used for
+  build cleanup may also need approval through
+  [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md).
 
 - force_stages:
 

@@ -68,8 +68,10 @@ projr_get_local(remote = "shared", label = "output-figures", out = "received")
 Use either `remote` or the direct address (`path` for local projects,
 `repo` for GitHub). A registered GitHub archive can likewise be selected
 with `projr_get_github(remote = "reports", ...)`. If the type is stored
-in a variable, `projr_get(type, ...)` accepts `"local"` and `"github"`
-and forwards the remaining arguments to the corresponding function.
+in a variable, pass it to `projr_get(type, ...)`. For a registered S3 or
+Hugging Face archive, use `projr_get("s3", remote = "store", ...)` or
+`projr_get("hf", remote = "hub", ...)` with the title from your
+configuration.
 
 ## Rebuild a checked-out version
 
@@ -103,6 +105,14 @@ with `destination`. Without `destination`,
 uses the one registered remote whose `content` lists the labels, or else
 the release named `archive`. If a named destination’s `content` leaves
 out a label, it stops before contacting the remote.
+
+When you omit `destination`, projr can also use the Zenodo source
+recorded for a raw input. A published source resolves to the build’s
+exact record, even if the configuration selected a concept’s latest
+version. A draft resolves to its recorded deposition and requires a
+token with access to it. If the deposition’s files have changed, the
+manifest check stops the restore and preserves your local inputs,
+including with `clear = TRUE`.
 
 To restore from a local archive, such as one made with
 `projr_build_patch(archive_local = TRUE)`, name it with `destination`

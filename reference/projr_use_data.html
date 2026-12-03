@@ -13,7 +13,7 @@ its subdirectories for package datasets in the active configuration."></head><bo
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,7 +74,8 @@ its subdirectories for package datasets in the active configuration.</p>
 
 
 <dl><dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Unquoted names of existing objects to save.</p></dd>
+<dd><p>Unquoted names of existing objects to save. For public datasets,
+each name must be a portable filename component, such as <code>survey_data</code>.</p></dd>
 
 
 <dt id="arg-internal">internal<a class="anchor" aria-label="anchor" href="#arg-internal"></a></dt>
@@ -89,7 +90,8 @@ rule which exports all objects except for those that start with <code>.</code>.<
 
 
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
-<dd><p>By default, .use_data()<code>will not overwrite existing files. If you really want to do so, set this to</code>TRUE`.</p></dd>
+<dd><p>Set to <code>TRUE</code> to replace existing dataset files.
+The default is <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-compress">compress<a class="anchor" aria-label="anchor" href="#arg-compress"></a></dt>

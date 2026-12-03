@@ -80,6 +80,15 @@ Without arguments, files are loaded in this order (first match wins):
 Non-existent files are silently skipped. `_environment.local` is
 automatically added to `.gitignore`.
 
+To use a custom GitHub, Zenodo or Hugging Face API endpoint, set
+`GITHUB_API_URL`, `PROJR_ZENODO_API` or `HF_ENDPOINT` in the calling
+environment. projr ignores these names in project environment files so a
+checkout cannot change where these services receive your credentials
+through those files. Set `PROJR_MAX_DOWNLOAD_SIZE` and
+`PROJR_UV_VERSION` in the calling environment as well. projr reserves
+`PROJR_BUILD_*` and `PROJR_RUN_CONFIG` for communication with build
+processes.
+
 ## Profiles
 
 Set `PROJR_PROFILE` or `QUARTO_PROFILE` to load profile-specific files.
@@ -112,7 +121,7 @@ automatically.
 | `PROJR_AUTO_INSTALL` | `TRUE`/`FALSE` | Unset | Case-insensitive |
 | `PROJR_PYTHON` | Path or command | Unset | Python for `.py` scripts and hooks |
 | `PROJR_UV` | Path | Unset | uv for projr’s Python helpers |
-| `PROJR_MAX_DOWNLOAD_SIZE` | Size such as `50GB`, or `none` | `20GB` | Largest download or unpacked archive projr accepts |
+| `PROJR_MAX_DOWNLOAD_SIZE` | Size such as `50GB`, or `none` | `20GB` | Largest download, unpacked ZIP, or restored CAS directory. Repeated CAS file objects count once per output path |
 | `PROJR_UV_VERSION` | uv release, such as `0.13.12` | `0.13.10` | Release [`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md) downloads; projr checks its own pinned release against checksums it records |
 
 `PROJR_OUTPUT_LEVEL` controls console verbosity. `debug` shows detailed

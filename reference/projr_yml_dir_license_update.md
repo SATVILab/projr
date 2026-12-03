@@ -1,9 +1,9 @@
 # Update LICENSE files with current DESCRIPTION authors
 
 Regenerates LICENSE files for directories with existing license
-configurations, using authors from the DESCRIPTION file. This is useful
-after updating package authors or for propagating authors to raw data
-directories.
+configurations, using literal `Authors@R` records from DESCRIPTION. When
+these are missing or require computation, the default author is
+`"Project Authors"`.
 
 ## Usage
 

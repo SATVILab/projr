@@ -78,7 +78,9 @@ projr_yml_dest_add_hf(
     [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
     or `hf auth login`, else `HF_TOKEN` and the active login.
 
-  Default (NULL) uses the usual lookup directly.
+  Start the name with a letter or digit. The remaining characters can be
+  letters, digits, periods, underscores or hyphens. Default (NULL) uses
+  the usual lookup directly.
 
 - structure:
 

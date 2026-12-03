@@ -50,8 +50,10 @@ projr_yml_dest_add_s3(
 
 - endpoint:
 
-  character or NULL. Service URL of an S3-compatible provider, such as
-  `https://<namespace>.s3.hf.co` for Hugging Face. Omit for AWS.
+  character or NULL. HTTPS URL of an S3-compatible service, such as
+  `https://<namespace>.s3.hf.co`. Omit for AWS. HTTP is supported for a
+  local emulator on `localhost`, `127.0.0.1` or `[::1]`. Supply
+  credentials separately and omit query strings and fragments.
 
 - region:
 

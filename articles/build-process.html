@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -136,16 +136,31 @@ pre-build commit is kept. A failure from the post-build commit onwards,
 for example while publishing or in a post-build hook, keeps the new
 state, which that commit records. Scripts and hooks can write anywhere,
 and those other writes are not undone.</p>
-<p>Review the configured directories and destinations before building an
-unfamiliar project. An absolute path can point outside the checkout. To
-keep existing output when preparing a build, set
+<p>A build holds the Git-ignored <code>.projr/build.lock</code> in its
+checkout. A second independent build in that checkout stops with
+<code>projr_build_locked</code>. A nested build started by a script or
+hook shares the outer build’s lock. On success or error, the outer build
+removes the lock if it still holds its original contents. If an
+interruption leaves the lock behind, confirm that no build is running in
+that checkout before deleting it and retrying. Publishing to a local
+archive takes a separate lock at <code>.projr/build.lock</code> under
+the archive root. See <a href="collaboration.html#recover-when-a-collaborator-gets-there-first">Collaboration</a>
+for how to check a destination after an interrupted upload.</p>
+<p>Review configured directories and destinations before building an
+unfamiliar project. If a build needs to clear an external directory
+outside the default locations, approve that directory for the checkout
+with <code><a href="../reference/projr_path_allow.html">projr_path_allow()</a></code>. Use a regular <code>.projr/</code>
+directory for build state. Keep the root README, its rendered files and
+its figure and cache directories inside the checkout. projr checks these
+paths before rendering the README.</p>
+<p>To keep existing output when preparing a build, set
 <code>clear_output = "never"</code>. Renderers can still replace their
 own output files. Set <code>build.git: false</code> to disable automatic
 commits and pushes, and <code>build.renv: false</code> to disable
 dependency snapshots. If a package README uses the project package,
 projr installs the checked-out version into a temporary library for that
-render. Calling <code><a href="../reference/projr_init_renviron.html">projr_init_renviron()</a></code> separately adds
-optional defaults to the user’s R environment file.</p>
+render. Call <code><a href="../reference/projr_init_renviron.html">projr_init_renviron()</a></code> separately to add
+optional defaults to your R environment file.</p>
 </div>
 <div class="section level3">
 <h3 id="stage-1-pre-build">Stage 1: Pre-Build<a class="anchor" aria-label="anchor" href="#stage-1-pre-build"></a>
@@ -282,10 +297,13 @@ default, untracked files outside the ignore rules.</p>
 <div class="section level4">
 <h4 id="pre-build-manifest">Pre-build manifest<a class="anchor" aria-label="anchor" href="#pre-build-manifest"></a>
 </h4>
-<p>Hashes all files in input directories (<code>raw-data</code>,
-<code>cache</code>) and stores the result in a temporary manifest in the
-build folder (<code>.projr/v&lt;version&gt;/</code>). This is merged
-with output hashes after the build.</p>
+<p>projr hashes the files in each selected input directory and writes a
+temporary <code>manifest.csv</code> in the versioned build folder. After
+the build, it merges those hashes with the output hashes. For cache
+labels, it excludes the managed <code>projr/</code> subtree. A symbolic
+link can refer to a file or directory inside the same input directory. A
+link that leads outside it, a directory link cycle, or a special file
+stops hashing. Dangling links are skipped.</p>
 <table class="table">
 <thead><tr class="header">
 <th>label</th>

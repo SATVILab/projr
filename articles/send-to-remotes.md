@@ -112,7 +112,9 @@ By default every GitHub remote uses your usual GitHub token:
 `GITHUB_PAT`, then the gh package’s token, then the one in git’s
 credential store, then `GH_TOKEN` and `GITHUB_TOKEN`. To publish one
 remote under a different account, such as a lab organisation’s bot, give
-it a `token` name. The name goes in `_projr.yml`, never the token:
+it a `token` name in `_projr.yml`. GitHub, Hugging Face and Zenodo token
+names start with an ASCII letter or digit and can also contain periods,
+underscores or hyphens.
 
 ``` yaml
 remotes:
@@ -234,7 +236,7 @@ build:
 |----|----|
 | `bucket` | Required. The bucket must already exist. |
 | `prefix` | Key prefix for this destination; accepts `@branch`, `@version` and `@uuid`. |
-| `endpoint` | Service URL for an S3-compatible provider. Omit for AWS. |
+| `endpoint` | HTTPS service URL for an S3-compatible provider. Omit for AWS. Local emulators can use HTTP on `localhost`, `127.0.0.1` or `[::1]`. |
 | `region` | Defaults to `us-east-1`. |
 | `aws-profile` | A named profile in your AWS credentials file (not a projr profile). |
 | `path-style` | Path-style requests; on by default when `endpoint` is set. |
@@ -528,11 +530,11 @@ How projr determines what already exists on the remote.
 | `"none"` | Treat remote as empty (forces full upload) |
 
 Local archives keep their history in `manifests/`. A GitHub Release
-holds one `manifest.zip`. While an upload updates that ZIP, it claims
-`projr-manifest.lock` on the same release. If a second upload encounters
-the lock, retry it after the first upload finishes. If the first process
-was terminated, confirm that it has stopped before removing its lock
-asset.
+holds one `manifest.zip`. projr claims `projr-manifest.lock` on the
+release before sending the first selected directory and holds it while
+updating the publication history. If a second upload encounters the
+lock, retry it after the first upload finishes. If the first process was
+terminated, confirm that it has stopped before removing its lock asset.
 
 ## Complete Configuration Examples
 

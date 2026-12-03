@@ -87,12 +87,17 @@ projr_yml_remote_add_project(
 
 - token:
 
-  Name of the Zenodo token, supplied through `ZENODO_TOKEN_<NAME>`.
+  Name of the Zenodo token. For example, `token = "lab"` requires
+  `ZENODO_TOKEN_LAB`. Omit the name to use `ZENODO_TOKEN` when set or to
+  read public records anonymously. Authenticated requests require system
+  libcurl 7.83.0 or later.
 
 - draft:
 
   Unpublished Zenodo deposition ID, used instead of `record` or
-  `concept`. Requires a token with access to the draft.
+  `concept`. Requires a token with access to the draft. With
+  `cue: if-change`, projr fetches the files again and verifies the MD5
+  supplied by Zenodo for each file.
 
 - repo:
 

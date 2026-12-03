@@ -4,7 +4,7 @@ a clean, temporary environment.
 Automatically creates a temporary project directory, initializes renv,
 copies required files, disables the cache via
 .Rprofile, and then performs renv::restore().
-Afterwards, it deletes the first library path where renv restored packages.
+Afterwards, it removes the temporary project's own renv/library if requested.
 Note:
 To ensure isolation, the test runs in a directory that is completely separate
 from the parent project and executes Rscript with the --vanilla option.
@@ -14,7 +14,7 @@ a clean, temporary environment.
 Automatically creates a temporary project directory, initializes renv,
 copies required files, disables the cache via
 .Rprofile, and then performs renv::restore().
-Afterwards, it deletes the first library path where renv restored packages.
+Afterwards, it removes the temporary project's own renv/library if requested.
 Note:
 To ensure isolation, the test runs in a directory that is completely separate
 from the parent project and executes Rscript with the --vanilla option.
@@ -27,7 +27,7 @@ renv settings from being affected by testing."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,7 +69,7 @@ a clean, temporary environment.
 Automatically creates a temporary project directory, initializes <code>renv</code>,
 copies required files, disables the cache via
 <code>.Rprofile</code>, and then performs <code><a href="https://rstudio.github.io/renv/reference/restore.html" class="external-link">renv::restore()</a></code>.
-Afterwards, it deletes the first library path where <code>renv</code> restored packages.</p>
+Afterwards, it removes the temporary project's own <code>renv/library</code> if requested.</p>
 <p><strong>Note:</strong>
 To ensure isolation, the test runs in a directory that is completely separate
 from the parent project and executes <code>Rscript</code> with the <code>--vanilla</code> option.
@@ -88,14 +88,14 @@ The <code>--vanilla</code> flag seems essential to prevent the project
 
 <dl><dt id="arg-files-to-copy">files_to_copy<a class="anchor" aria-label="anchor" href="#arg-files-to-copy"></a></dt>
 <dd><p>character vector.
-Paths to files to copy into the temporary directory before restoring.
-Note that <code>renv.lock</code> is always copied.</p></dd>
+Relative paths to files in the project directory to copy before restoring.
+The test always includes <code>renv.lock</code>.</p></dd>
 
 
 <dt id="arg-delete-lib">delete_lib<a class="anchor" aria-label="anchor" href="#arg-delete-lib"></a></dt>
 <dd><p>Logical.
-If <code>TRUE</code>, the restored library path is deleted after the test.
-Default is <code>TRUE</code>.</p></dd>
+If <code>TRUE</code> (default), remove the temporary project's <code>renv/library</code> after
+the test.</p></dd>
 
 </dl></div>
     <div class="section level2">

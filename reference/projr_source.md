@@ -45,7 +45,9 @@ projr_source(
   (`"1.2"`), an exact build (`"1.2.3"`), or `"current"` to restore the
   inputs recorded for this checkout's completed build (see
   [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)).
-  Defaults to the configured version, or `"latest"`.
+  Defaults to the configured version, or `"latest"`. For URL and Zenodo
+  sources, use `"latest"` and select the checksum, record, concept or
+  draft in the remote definition.
 
 - cue:
 

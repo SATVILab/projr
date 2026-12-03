@@ -159,8 +159,9 @@ When using YAML configuration, authors are determined in the following
 order:
 
 1.  **Authors in license configuration** (highest priority)
-2.  **Authors from DESCRIPTION file** (if exists)
-3.  **“Project Authors” fallback** (lowest priority)
+2.  Literal [`person()`](https://rdrr.io/r/utils/person.html) records in
+    the package’s `Authors@R` field.
+3.  `"Project Authors"` when `Authors@R` is missing or computed.
 
 ## Manual License Creation
 

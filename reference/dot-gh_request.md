@@ -1,8 +1,8 @@
 # Send one HTTP request to GitHub
 
-A thin wrapper around curl. Redirects are followed; libcurl does not
-send the `Authorization` header to a different host (such as GitHub's
-asset storage) after a redirect.
+A thin wrapper around curl. GET requests follow redirects; libcurl does
+not send the `Authorization` header to a different host (such as
+GitHub's asset storage) after a redirect.
 
 ## Usage
 

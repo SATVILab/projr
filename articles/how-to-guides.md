@@ -28,11 +28,29 @@ unavailable, you can finish local setup and run
 [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
 after authenticating.
 
+To create a raw-input directory outside the usual locations during
+setup, pass its path explicitly, for example
+`projr_init(paths = list("raw-data" = "/srv/survey/inputs"))`. A path
+supplied through `paths` or entered during guided setup authorizes
+creating that directory for this invocation. For a path inherited from
+YAML, setup checks the checkout’s directory approvals before creating
+it. Use `projr_path_allow("/srv/survey/inputs")` to grant this checkout
+continuing access, or `projr_init(dir = FALSE)` to skip directory
+creation.
+
 Analysis projects can store their title, description and authors under
 `metadata` in `_projr.yml`. This information supplies the template for a
 new README and, with `cite = TRUE`, a `CITATION.cff`. Existing R
-packages use their DESCRIPTION for project metadata. You can rerun
-initialization after editing the generated files.
+packages use their DESCRIPTION for project metadata. For package
+authors, setup accepts literal records such as
+`person("Jo", "Lee", role = "aut")` or several records combined with
+[`c()`](https://rdrr.io/r/base/c.html). If `Authors@R` computes those
+records, a new README uses `metadata.authors` when available. In a
+generated R Markdown README, inline R and code chunks supplied in
+project metadata are displayed as text. When generating package
+citations, projr omits a computed `Authors@R` field and any R citation
+file that requires computation. You can rerun initialization after
+editing the generated files.
 
 ------------------------------------------------------------------------
 
@@ -208,8 +226,8 @@ build:
 ```
 
 A source can also be another projr project (including its latest dev
-build), a URL or a Zenodo record. See “Inputs from another projr
-project” and “Inputs from a URL or Zenodo” in
+build), a URL, a Zenodo record or an unpublished Zenodo draft. See
+“Inputs from another projr project” and “Inputs from a URL or Zenodo” in
 [`vignette("configuration")`](https://satvilab.github.io/projr/articles/configuration.md).
 
 ------------------------------------------------------------------------

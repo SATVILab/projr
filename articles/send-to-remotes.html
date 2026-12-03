@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -174,7 +174,9 @@ below).</li>
 git’s credential store, then <code>GH_TOKEN</code> and
 <code>GITHUB_TOKEN</code>. To publish one remote under a different
 account, such as a lab organisation’s bot, give it a <code>token</code>
-name. The name goes in <code>_projr.yml</code>, never the token:</p>
+name in <code>_projr.yml</code>. GitHub, Hugging Face and Zenodo token
+names start with an ASCII letter or digit and can also contain periods,
+underscores or hyphens.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
 <span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
 <span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="at">    </span><span class="fu">lab-archive</span><span class="kw">:</span></span>
@@ -309,7 +311,9 @@ Install the optional <code>paws.storage</code> package.</p>
 </tr>
 <tr class="odd">
 <td><code>endpoint</code></td>
-<td>Service URL for an S3-compatible provider. Omit for AWS.</td>
+<td>HTTPS service URL for an S3-compatible provider. Omit for AWS. Local
+emulators can use HTTP on <code>localhost</code>, <code>127.0.0.1</code>
+or <code>[::1]</code>.</td>
 </tr>
 <tr class="even">
 <td><code>region</code></td>
@@ -709,11 +713,12 @@ accurate)</td>
 </tbody>
 </table>
 <p>Local archives keep their history in <code>manifests/</code>. A
-GitHub Release holds one <code>manifest.zip</code>. While an upload
-updates that ZIP, it claims <code>projr-manifest.lock</code> on the same
-release. If a second upload encounters the lock, retry it after the
-first upload finishes. If the first process was terminated, confirm that
-it has stopped before removing its lock asset.</p>
+GitHub Release holds one <code>manifest.zip</code>. projr claims
+<code>projr-manifest.lock</code> on the release before sending the first
+selected directory and holds it while updating the publication history.
+If a second upload encounters the lock, retry it after the first upload
+finishes. If the first process was terminated, confirm that it has
+stopped before removing its lock asset.</p>
 </div>
 </div>
 <div class="section level2">

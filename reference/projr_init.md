@@ -172,7 +172,11 @@ projr_init_ignore()
 
 - paths:
 
-  Optional named list of paths for the configured directory labels.
+  Optional named list of paths for the configured directory labels. A
+  concrete path supplied here or at the guided setup prompt authorizes
+  creating that directory for this setup. Missing directories whose
+  paths come from configuration use the rules in
+  [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md).
 
 - ...:
 
@@ -210,5 +214,11 @@ session it only reports what is missing.
 
 Analysis projects store descriptive fields under `metadata` in the base
 projr configuration. For an existing R package, DESCRIPTION supplies the
-metadata used to generate new files. Existing DESCRIPTION, README,
-licence and citation files are kept.
+title, description and authors for a new README. Use literal
+[`person()`](https://rdrr.io/r/utils/person.html) records in
+`Authors@R`, including `c(person(...), person(...))`. If the field
+requires computation, setup uses `metadata.authors` when available.
+Generated R Markdown displays project metadata as text. Package citation
+generation uses literal author and citation records and omits fields or
+citation files that require other R code. Setup reuses existing
+DESCRIPTION, README, licence and citation files.

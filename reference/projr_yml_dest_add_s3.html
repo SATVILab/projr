@@ -15,7 +15,7 @@ selecting, use projr_yml_remote_add_s3()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -102,9 +102,10 @@ in the Hugging Face repository; the root by default.</p></dd>
 
 
 <dt id="arg-endpoint">endpoint<a class="anchor" aria-label="anchor" href="#arg-endpoint"></a></dt>
-<dd><p>character or NULL. Service URL of an S3-compatible
-provider, such as <code>https://&lt;namespace&gt;.s3.hf.co</code> for Hugging Face. Omit
-for AWS.</p></dd>
+<dd><p>character or NULL. HTTPS URL of an S3-compatible service,
+such as <code>https://&lt;namespace&gt;.s3.hf.co</code>. Omit for AWS. HTTP is supported
+for a local emulator on <code>localhost</code>, <code>127.0.0.1</code> or <code>[::1]</code>. Supply
+credentials separately and omit query strings and fragments.</p></dd>
 
 
 <dt id="arg-region">region<a class="anchor" aria-label="anchor" href="#arg-region"></a></dt>

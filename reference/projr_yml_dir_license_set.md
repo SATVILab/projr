@@ -30,8 +30,9 @@ projr_yml_dir_license_set(
 
 - authors:
 
-  character vector. Authors or copyright holders. If NULL, attempts to
-  get from DESCRIPTION file or uses "Project Authors" as default.
+  character vector. Authors or copyright holders. If `NULL`, projr uses
+  literal [`person()`](https://rdrr.io/r/utils/person.html) records in
+  `Authors@R` from DESCRIPTION, or `"Project Authors"` when unavailable.
 
 - year:
 

@@ -110,7 +110,9 @@ projr_build_dev(
   outputs. projr remembers approval for this checkout in the user's R
   configuration directory. In a noninteractive session, pass the root
   explicitly (for example, `project = "."`) to authorize this build
-  without saving approval.
+  without saving approval. Configured external directories used for
+  build cleanup may also need approval through
+  [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md).
 
 - force_stages:
 

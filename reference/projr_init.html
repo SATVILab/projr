@@ -15,7 +15,7 @@ project files are reused."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -229,7 +229,10 @@ project.</p></dd>
 
 
 <dt id="arg-paths">paths<a class="anchor" aria-label="anchor" href="#arg-paths"></a></dt>
-<dd><p>Optional named list of paths for the configured directory labels.</p></dd>
+<dd><p>Optional named list of paths for the configured directory labels.
+A concrete path supplied here or at the guided setup prompt authorizes
+creating that directory for this setup. Missing directories whose paths
+come from configuration use the rules in <code><a href="projr_path_allow.html">projr_path_allow()</a></code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -266,8 +269,13 @@ remote's repository. Outside an interactive session it only reports what
 is missing.</p>
 <p>Analysis projects store descriptive fields under <code>metadata</code> in
 the base projr configuration. For an existing R package, DESCRIPTION
-supplies the metadata used to generate new files. Existing DESCRIPTION,
-README, licence and citation files are kept.</p>
+supplies the title, description and authors for a new README. Use literal
+<code><a href="https://rdrr.io/r/utils/person.html" class="external-link">person()</a></code> records in <code>Authors@R</code>, including <code>c(person(...), person(...))</code>.
+If the field requires computation, setup uses <code>metadata.authors</code> when
+available. Generated R Markdown displays project metadata as text.
+Package citation generation uses literal author and citation records
+and omits fields or citation files that require other R code. Setup reuses
+existing DESCRIPTION, README, licence and citation files.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

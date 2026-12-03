@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -94,12 +94,30 @@ README, and the configured directories. In a script, use
 repositories are private by default. If authentication is unavailable,
 you can finish local setup and run <code><a href="../reference/projr_init.html">projr_init_github()</a></code>
 after authenticating.</p>
+<p>To create a raw-input directory outside the usual locations during
+setup, pass its path explicitly, for example
+<code>projr_init(paths = list("raw-data" = "/srv/survey/inputs"))</code>.
+A path supplied through <code>paths</code> or entered during guided
+setup authorizes creating that directory for this invocation. For a path
+inherited from YAML, setup checks the checkout’s directory approvals
+before creating it. Use
+<code>projr_path_allow("/srv/survey/inputs")</code> to grant this
+checkout continuing access, or <code>projr_init(dir = FALSE)</code> to
+skip directory creation.</p>
 <p>Analysis projects can store their title, description and authors
 under <code>metadata</code> in <code>_projr.yml</code>. This information
 supplies the template for a new README and, with
 <code>cite = TRUE</code>, a <code>CITATION.cff</code>. Existing R
-packages use their DESCRIPTION for project metadata. You can rerun
-initialization after editing the generated files.</p>
+packages use their DESCRIPTION for project metadata. For package
+authors, setup accepts literal records such as
+<code>person("Jo", "Lee", role = "aut")</code> or several records
+combined with <code><a href="https://rdrr.io/r/base/c.html" class="external-link">c()</a></code>. If <code>Authors@R</code> computes those
+records, a new README uses <code>metadata.authors</code> when available.
+In a generated R Markdown README, inline R and code chunks supplied in
+project metadata are displayed as text. When generating package
+citations, projr omits a computed <code>Authors@R</code> field and any R
+citation file that requires computation. You can rerun initialization
+after editing the generated files.</p>
 <hr>
 <p>You can keep <code>_projr.yml</code>,
 <code>_projr-&lt;profile&gt;.yml</code> and
@@ -229,8 +247,8 @@ settings.</p>
 <div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
 <span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">backup</span><span class="kw">]</span></span></code></pre></div>
 <p>A source can also be another projr project (including its latest dev
-build), a URL or a Zenodo record. See “Inputs from another projr
-project” and “Inputs from a URL or Zenodo” in
+build), a URL, a Zenodo record or an unpublished Zenodo draft. See
+“Inputs from another projr project” and “Inputs from a URL or Zenodo” in
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code>.</p>
 <hr>
 </div>

@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -253,10 +253,11 @@ following order:</p>
 <li>
 <strong>Authors in license configuration</strong> (highest
 priority)</li>
+<li>Literal <code><a href="https://rdrr.io/r/utils/person.html" class="external-link">person()</a></code> records in the package’s
+<code>Authors@R</code> field.</li>
 <li>
-<strong>Authors from DESCRIPTION file</strong> (if exists)</li>
-<li>
-<strong>“Project Authors” fallback</strong> (lowest priority)</li>
+<code>"Project Authors"</code> when <code>Authors@R</code> is
+missing or computed.</li>
 </ol>
 </div>
 </div>

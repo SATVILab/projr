@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,9 +124,11 @@ reference</a>.</p>
 (<code>path</code> for local projects, <code>repo</code> for GitHub). A
 registered GitHub archive can likewise be selected with
 <code>projr_get_github(remote = "reports", ...)</code>. If the type is
-stored in a variable, <code>projr_get(type, ...)</code> accepts
-<code>"local"</code> and <code>"github"</code> and forwards the
-remaining arguments to the corresponding function.</p>
+stored in a variable, pass it to <code>projr_get(type, ...)</code>. For
+a registered S3 or Hugging Face archive, use
+<code>projr_get("s3", remote = "store", ...)</code> or
+<code>projr_get("hf", remote = "hub", ...)</code> with the title from
+your configuration.</p>
 </div>
 <div class="section level2">
 <h2 id="rebuild-a-checked-out-version">Rebuild a checked-out version<a class="anchor" aria-label="anchor" href="#rebuild-a-checked-out-version"></a>
@@ -157,6 +159,13 @@ registered remote whose <code>content</code> lists the labels, or else
 the release named <code>archive</code>. If a named destination’s
 <code>content</code> leaves out a label, it stops before contacting the
 remote.</p>
+<p>When you omit <code>destination</code>, projr can also use the Zenodo
+source recorded for a raw input. A published source resolves to the
+build’s exact record, even if the configuration selected a concept’s
+latest version. A draft resolves to its recorded deposition and requires
+a token with access to it. If the deposition’s files have changed, the
+manifest check stops the restore and preserves your local inputs,
+including with <code>clear = TRUE</code>.</p>
 <p>To restore from a local archive, such as one made with
 <code>projr_build_patch(archive_local = TRUE)</code>, name it with
 <code>destination</code> (<code>"local:&lt;title&gt;"</code> when a

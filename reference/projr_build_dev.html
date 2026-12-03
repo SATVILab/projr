@@ -17,7 +17,7 @@ sets its development successor, such as 0.0.2-1. Staged outputs are available in
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -158,7 +158,8 @@ run its scripts and hooks, change project files and publish configured
 outputs. projr remembers approval for this checkout in the user's R
 configuration directory. In a noninteractive session, pass the root
 explicitly (for example, <code>project = "."</code>) to authorize this build without
-saving approval.</p></dd>
+saving approval. Configured external directories used for build cleanup
+may also need approval through <code><a href="projr_path_allow.html">projr_path_allow()</a></code>.</p></dd>
 
 
 <dt id="arg-force-stages">force_stages<a class="anchor" aria-label="anchor" href="#arg-force-stages"></a></dt>

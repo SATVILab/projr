@@ -24,7 +24,8 @@ projr_use_data(
 
 - ...:
 
-  Unquoted names of existing objects to save.
+  Unquoted names of existing objects to save. For public datasets, each
+  name must be a portable filename component, such as `survey_data`.
 
 - internal:
 
@@ -42,8 +43,8 @@ projr_use_data(
 
 - overwrite:
 
-  By default,
-  .use_data()`will not overwrite existing files. If you really want to do so, set this to`TRUE\`.
+  Set to `TRUE` to replace existing dataset files. The default is
+  `FALSE`.
 
 - compress:
 

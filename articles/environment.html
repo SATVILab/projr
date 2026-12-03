@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.15.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -165,6 +165,15 @@ wins):</p>
 <p>Non-existent files are silently skipped.
 <code>_environment.local</code> is automatically added to
 <code>.gitignore</code>.</p>
+<p>To use a custom GitHub, Zenodo or Hugging Face API endpoint, set
+<code>GITHUB_API_URL</code>, <code>PROJR_ZENODO_API</code> or
+<code>HF_ENDPOINT</code> in the calling environment. projr ignores these
+names in project environment files so a checkout cannot change where
+these services receive your credentials through those files. Set
+<code>PROJR_MAX_DOWNLOAD_SIZE</code> and <code>PROJR_UV_VERSION</code>
+in the calling environment as well. projr reserves
+<code>PROJR_BUILD_*</code> and <code>PROJR_RUN_CONFIG</code> for
+communication with build processes.</p>
 </div>
 <div class="section level2">
 <h2 id="profiles">Profiles<a class="anchor" aria-label="anchor" href="#profiles"></a>
@@ -253,7 +262,8 @@ reserved and filtered out automatically.</p>
 <td>Size such as <code>50GB</code>, or <code>none</code>
 </td>
 <td><code>20GB</code></td>
-<td>Largest download or unpacked archive projr accepts</td>
+<td>Largest download, unpacked ZIP, or restored CAS directory. Repeated
+CAS file objects count once per output path</td>
 </tr>
 <tr class="even">
 <td><code>PROJR_UV_VERSION</code></td>
