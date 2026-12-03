@@ -452,7 +452,52 @@
       call. = FALSE
     )
   }
+  if (nzchar(Sys.readlink(path_dir))) {
+    stop("Refusing to clear through the link ", path_dir, call. = FALSE)
+  }
+  # Build folders (`.projr/v<version>/`) may be cleared; project state may not.
+  protected <- .path_get(c(
+    ".git",
+    file.path(".projr", c("config", "manifests", "logs", "source", "stages")),
+    file.path(".projr", "recovery"),
+    "_projr",
+    "renv"
+  ))
+  protected <- protected[file.exists(protected)]
+  if (
+    length(protected) &&
+      any(
+        fs::path_has_parent(fs::path_real(protected), target) |
+          fs::path_has_parent(target, fs::path_real(protected))
+      )
+  ) {
+    stop(
+      "Cannot clear a directory overlapping project state: ",
+      target,
+      call. = FALSE
+    )
+  }
   invisible(TRUE)
+}
+
+# Clear a configured output or docs directory before or after a build. A
+# configuration can name any path, so leave directories outside the checkout
+# alone rather than deleting files there.
+.dir_clear_build <- function(path_dir) {
+  if (!dir.exists(path_dir)) {
+    return(invisible(FALSE))
+  }
+  target <- fs::path_real(path_dir)
+  root <- fs::path_real(.path_get())
+  if (
+    !.path_can_relativise(root, target) || !fs::path_has_parent(target, root)
+  ) {
+    cli::cli_warn(
+      "Not clearing {.path {path_dir}}: it is outside the project. Clear it yourself if needed."
+    )
+    return(invisible(FALSE))
+  }
+  .dir_clear(path_dir)
 }
 
 .dir_clear_file <- function(
