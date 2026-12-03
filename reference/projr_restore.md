@@ -6,8 +6,8 @@ builds, or from a local archive registered under `remotes.local`. Run it
 inside the checked-out project. It verifies file paths and MD5s before
 installing the inputs. Files already matching the recorded snapshot are
 kept. With no explicit destination, it can also retrieve inputs from the
-exact Zenodo record logged by the build. The downloaded files must match
-the checkout's manifest.
+exact Zenodo record or draft logged by the build. The downloaded files
+must match the checkout's manifest.
 
 ## Usage
 

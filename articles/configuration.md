@@ -765,6 +765,14 @@ version is already installed and the local files still match the record,
 each `if-change` check. These remotes keep no history, so only what the
 URL or record serves now is available.
 
+Use `draft: <id>` instead of `record` or `concept` to read unpublished
+files. Set `ZENODO_TOKEN`, or set `token: lab` and provide
+`ZENODO_TOKEN_LAB`, with access to the deposition. The build log records
+the draft as `draft:<id>` along with the verified file snapshot. With
+`cue: if-change`, projr checks the files again even when the ID is
+unchanged. Restore can use that draft only while its files still match
+the original build’s manifest.
+
 Use
 [`projr_yml_remote_add_url()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md),
 [`projr_yml_remote_add_zenodo()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add_url.md)

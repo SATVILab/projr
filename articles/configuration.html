@@ -1241,6 +1241,15 @@ still match the record, <code>if-change</code> downloads nothing. An
 unpinned URL is downloaded again on each <code>if-change</code> check.
 These remotes keep no history, so only what the URL or record serves now
 is available.</p>
+<p>Use <code>draft: &lt;id&gt;</code> instead of <code>record</code> or
+<code>concept</code> to read unpublished files. Set
+<code>ZENODO_TOKEN</code>, or set <code>token: lab</code> and provide
+<code>ZENODO_TOKEN_LAB</code>, with access to the deposition. The build
+log records the draft as <code>draft:&lt;id&gt;</code> along with the
+verified file snapshot. With <code>cue: if-change</code>, projr checks
+the files again even when the ID is unchanged. Restore can use that
+draft only while its files still match the original build’s
+manifest.</p>
 <p>Use <code><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_url()</a></code>,
 <code><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_zenodo()</a></code> and
 <code><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_project()</a></code> to register these sources.

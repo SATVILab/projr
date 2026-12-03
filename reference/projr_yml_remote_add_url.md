@@ -27,7 +27,8 @@ projr_yml_remote_add_zenodo(
   extract = NULL,
   token = NULL,
   profile = "default",
-  overwrite = FALSE
+  overwrite = FALSE,
+  draft = NULL
 )
 
 projr_yml_remote_add_project(
@@ -87,6 +88,11 @@ projr_yml_remote_add_project(
 - token:
 
   Name of the Zenodo token, supplied through `ZENODO_TOKEN_<NAME>`.
+
+- draft:
+
+  Unpublished Zenodo deposition ID, used instead of `record` or
+  `concept`. Requires a token with access to the draft.
 
 - repo:
 

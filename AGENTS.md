@@ -131,10 +131,12 @@ builds), `inspect`, `strategy` and `conflict`.
   resolution in `.get_resolve()`, `stage: dev` (local only) by copying
   `projr_path_get(label)` inside the producer with its profile.
   `remotes.url.<title>` (`url`, `path`, `sha256`, `extract`) and
-  `remotes.zenodo.<title>` (`record` or `concept`, `files`, `extract`,
-  `token` → `ZENODO_TOKEN_<NAME>`) are read-only downloads
+  `remotes.zenodo.<title>` (`record`, `concept` or `draft`, `files`,
+  `extract`, `token` → `ZENODO_TOKEN_<NAME>`) are read-only downloads
   (`R/remote-download.R`) planned through the same plain-directory path;
-  `version` must be `latest`.
+  `version` must be `latest`. Zenodo drafts require a token and checksum
+  verification. Treat their IDs as mutable for fetch cues and verify
+  their files against the original build manifest on restore.
 
 Set the file hashing approach and worker limit under `settings.hashing`.
 The defaults are `approach: cpp` and `cores: 1`. A positive whole-number
