@@ -97,6 +97,7 @@
       )
     }
     if (isTRUE(extract) && grepl("[.]zip$", dest, ignore.case = TRUE)) {
+      .size_check_zip(dest)
       utils::unzip(dest, exdir = dirname(dest))
       unlink(dest)
     }
@@ -109,7 +110,10 @@
   if (!is.null(token)) {
     curl::handle_setheaders(handle, Authorization = paste("Bearer", token))
   }
-  curl::curl_download(url, dest, handle = handle, quiet = TRUE)
+  .size_download(
+    curl::curl_download(url, dest, handle = handle, quiet = TRUE),
+    url
+  )
 }
 
 .zenodo_record_get <- function(path, token = NULL) {

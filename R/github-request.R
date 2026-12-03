@@ -96,7 +96,9 @@
     )
     body_raw <- raw()
   } else {
-    resp <- curl::curl_fetch_disk(url, dest_file, handle = handle)
+    fetch <- function() curl::curl_fetch_disk(url, dest_file, handle = handle)
+    # A caller's own byte limit keeps libcurl's error.
+    resp <- if (is.null(max_bytes)) .size_download(fetch(), url) else fetch()
     body_raw <- raw()
   }
   list(
@@ -316,13 +318,18 @@
 .gh_read_sleep <- function(seconds) Sys.sleep(seconds)
 
 # A curl handle for projr's network requests: give up on servers that do not
-# connect or stall, and never follow a redirect away from https.
+# connect or stall, refuse responses over projr's size limit (see
+# `.size_limit()`), and never follow a redirect away from https.
 .http_handle <- function() {
   handle <- curl::new_handle(
     connecttimeout = 60,
     low_speed_limit = 1,
     low_speed_time = 300
   )
+  limit <- .size_limit()
+  if (is.finite(limit)) {
+    curl::handle_setopt(handle, maxfilesize_large = limit)
+  }
   if ("redir_protocols_str" %in% names(curl::curl_options())) {
     curl::handle_setopt(handle, redir_protocols_str = "https")
   }

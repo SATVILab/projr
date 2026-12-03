@@ -1092,6 +1092,7 @@
       fs::file_copy(archive, previous)
     }
     if ("VERSION" %in% utils::unzip(archive, list = TRUE)$Name) {
+      .size_check_zip(archive, "VERSION")
       utils::unzip(archive, files = "VERSION", exdir = scope$workspace)
       scope$version <- readLines(
         file.path(scope$workspace, "VERSION"),

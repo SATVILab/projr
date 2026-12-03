@@ -352,6 +352,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs (overrides `build.clear-output`; default `never`) |
 | `PROJR_LOG_DETAILED` | `TRUE` / `FALSE` | Create detailed log files |
 | `PROJR_PYTHON` | path or command | Python for `.py` scripts and hooks (default `python3`, then `python`) |
+| `PROJR_MAX_DOWNLOAD_SIZE` | size (`50GB`) / `none` | Largest download or unpacked ZIP archive (default `20GB`) |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |
 | `R_PKG_TEST_SELECT` | set / unset | Enable SELECT test mode |

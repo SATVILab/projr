@@ -15,7 +15,8 @@ The path to the uv executable, invisibly.
 }
 \description{
 Downloads the uv release archive for this platform from GitHub
-(astral-sh/uv), verifies it against its published SHA-256 checksum, and
+(astral-sh/uv), verifies it against the SHA-256 checksum recorded in projr,
+and
 keeps only the \code{uv} executable in projr's cache directory
 (\code{tools::R_user_dir("projr", "cache")}). No administrator rights are
 needed and the \code{PATH} is not changed; delete that directory to remove it.
@@ -28,6 +29,7 @@ own cache, so no Python setup is needed. projr uses an existing uv first
 calls this when none is found, after asking (or automatically when
 \code{PROJR_AUTO_INSTALL=TRUE}).
 
-Set \code{PROJR_UV_VERSION} (for example \code{"0.13.10"}) to install a specific
-release instead of the latest one.
+projr installs uv 0.13.10 by default. Set \code{PROJR_UV_VERSION} (for example
+\code{"0.13.12"}) to install another release; its archive is then checked only
+against the checksum published beside it.
 }

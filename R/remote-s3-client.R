@@ -214,7 +214,10 @@
     params = list(Bucket = .s3_bucket(), Key = .s3_key(key)),
     expires_in = 900L
   )
-  curl::curl_download(url, path, quiet = TRUE, handle = .http_handle())
+  .size_download(
+    curl::curl_download(url, path, quiet = TRUE, handle = .http_handle()),
+    key
+  )
   invisible(path)
 }
 

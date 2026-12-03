@@ -173,13 +173,32 @@
   paste0("uv-", arch, "-", target, ext)
 }
 
-.uv_release_url <- function(asset, version = Sys.getenv("PROJR_UV_VERSION")) {
-  base <- "https://github.com/astral-sh/uv/releases"
-  if (nzchar(version)) {
-    paste0(base, "/download/", version, "/", asset)
-  } else {
-    paste0(base, "/latest/download/", asset)
-  }
+# The uv release projr installs by default, and the SHA-256 of each of its
+# archives, recorded in projr itself (checked against both the release's
+# `.sha256` files and GitHub's asset digests). To move to a newer release,
+# update all three together.
+.uv_pinned_version <- "0.13.10"
+.uv_pinned_sha256 <- c(
+  "uv-x86_64-unknown-linux-gnu.tar.gz" = "bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c",
+  "uv-aarch64-unknown-linux-gnu.tar.gz" = "14590f644805a6234ffe071154340669e38137f38e60aa9629690119704107d2",
+  "uv-x86_64-apple-darwin.tar.gz" = "153e03197588204c04fc4c81cc4bafbfa4280222a385e4ee36a87aeec0ae63b4",
+  "uv-aarch64-apple-darwin.tar.gz" = "e419bf07533bdbf48795fc793601c834dd79db57a8c49ce8e25cfe3a8639958d",
+  "uv-x86_64-pc-windows-msvc.zip" = "297b3881fe1adfb922becc2c1613202abb41dc83ea5ff43d472aa087ca1f8683",
+  "uv-aarch64-pc-windows-msvc.zip" = "f223bcd3fa010174ffeeb885cc1d5334bb81388640c65baa5b8b42b47017337e"
+)
+
+.uv_requested_version <- function() {
+  version <- Sys.getenv("PROJR_UV_VERSION")
+  if (nzchar(version)) version else .uv_pinned_version
+}
+
+.uv_release_url <- function(asset, version = .uv_requested_version()) {
+  paste0(
+    "https://github.com/astral-sh/uv/releases/download/",
+    version,
+    "/",
+    asset
+  )
 }
 
 .uv_download <- function(url, dest) {
@@ -209,7 +228,8 @@
 #' Install uv for projr
 #'
 #' Downloads the uv release archive for this platform from GitHub
-#' (astral-sh/uv), verifies it against its published SHA-256 checksum, and
+#' (astral-sh/uv), verifies it against the SHA-256 checksum recorded in projr,
+#' and
 #' keeps only the `uv` executable in projr's cache directory
 #' (`tools::R_user_dir("projr", "cache")`). No administrator rights are
 #' needed and the `PATH` is not changed; delete that directory to remove it.
@@ -221,8 +241,9 @@
 #' calls this when none is found, after asking (or automatically when
 #' `PROJR_AUTO_INSTALL=TRUE`).
 #'
-#' Set `PROJR_UV_VERSION` (for example `"0.13.10"`) to install a specific
-#' release instead of the latest one.
+#' projr installs uv 0.13.10 by default. Set `PROJR_UV_VERSION` (for example
+#' `"0.13.12"`) to install another release; its archive is then checked only
+#' against the checksum published beside it.
 #'
 #' @param overwrite Logical. Replace a uv that projr installed before.
 #'   Default `FALSE`.
@@ -249,9 +270,17 @@ projr_uv_install <- function(overwrite = FALSE) {
   .cli_info("Downloading {asset}")
   archive <- file.path(tmp, asset)
   .uv_download(url, archive)
-  checksum <- file.path(tmp, paste0(asset, ".sha256"))
-  .uv_download(paste0(url, ".sha256"), checksum)
-  .uv_verify(archive, checksum, asset)
+  if (identical(.uv_requested_version(), .uv_pinned_version)) {
+    expected <- .uv_pinned_sha256[[asset]]
+  } else {
+    .cli_info(
+      "PROJR_UV_VERSION selects another release than projr's pinned one; checking its archive only against the checksum published with it."
+    )
+    checksum <- file.path(tmp, paste0(asset, ".sha256"))
+    .uv_download(paste0(url, ".sha256"), checksum)
+    expected <- .uv_checksum_read(checksum)
+  }
+  .uv_verify(archive, expected, asset)
 
   unpacked <- file.path(tmp, "unpacked")
   if (grepl("\\.zip$", asset)) {
@@ -313,19 +342,28 @@ projr_uv_install <- function(overwrite = FALSE) {
   dest
 }
 
-# Compare the archive's SHA-256 with the published `<asset>.sha256` file
-# ("<hex>  <name>" or "<hex> *<name>").
-.uv_verify <- function(archive, checksum, asset) {
-  expected <- tolower(strsplit(
+# The hash in a published `<asset>.sha256` file ("<hex>  <name>" or
+# "<hex> *<name>").
+.uv_checksum_read <- function(checksum) {
+  tolower(strsplit(
     trimws(readLines(checksum, warn = FALSE)[1]),
     "[[:space:]]+"
   )[[1]][1])
+}
+
+# Compare the archive's SHA-256 with the expected one.
+.uv_verify <- function(archive, expected, asset) {
   actual <- digest::digest(file = archive, algo = "sha256")
-  if (!grepl("^[0-9a-f]{64}$", expected) || !identical(actual, expected)) {
+  if (
+    !is.character(expected) ||
+      length(expected) != 1L ||
+      !grepl("^[0-9a-f]{64}$", expected) ||
+      !identical(actual, expected)
+  ) {
     stop(
       "The SHA-256 of ",
       asset,
-      " does not match its published checksum; ",
+      " does not match its expected checksum; ",
       "nothing was installed.",
       call. = FALSE,
       class = "projr_uv_unavailable"

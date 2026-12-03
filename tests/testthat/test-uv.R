@@ -27,20 +27,37 @@ test_that("uv release assets match each supported platform", {
   expect_error(.uv_asset("Linux", "ppc64le"), class = "projr_uv_unavailable")
 })
 
-test_that("uv release URLs use the latest release unless a version is set", {
+test_that("uv release URLs use projr's pinned release unless a version is set", {
   withr::local_envvar(PROJR_UV_VERSION = NA)
   expect_identical(
     .uv_release_url("uv-x.tar.gz"),
-    "https://github.com/astral-sh/uv/releases/latest/download/uv-x.tar.gz"
+    paste0(
+      "https://github.com/astral-sh/uv/releases/download/",
+      .uv_pinned_version,
+      "/uv-x.tar.gz"
+    )
   )
-  withr::local_envvar(PROJR_UV_VERSION = "0.13.10")
+  withr::local_envvar(PROJR_UV_VERSION = "0.13.12")
   expect_identical(
     .uv_release_url("uv-x.tar.gz"),
-    "https://github.com/astral-sh/uv/releases/download/0.13.10/uv-x.tar.gz"
+    "https://github.com/astral-sh/uv/releases/download/0.13.12/uv-x.tar.gz"
   )
 })
 
-test_that("uv archives must match their published checksum", {
+test_that("every platform projr installs uv for has a pinned checksum", {
+  assets <- c(
+    .uv_asset("Linux", "x86_64"),
+    .uv_asset("Linux", "aarch64"),
+    .uv_asset("Darwin", "x86_64"),
+    .uv_asset("Darwin", "arm64"),
+    .uv_asset("Windows", "x86-64"),
+    .uv_asset("Windows", "arm64")
+  )
+  expect_setequal(names(.uv_pinned_sha256), assets)
+  expect_true(all(grepl("^[0-9a-f]{64}$", .uv_pinned_sha256)))
+})
+
+test_that("uv archives must match their expected checksum", {
   dir <- withr::local_tempdir()
   archive <- file.path(dir, "uv-x.tar.gz")
   writeBin(charToRaw("archive bytes"), archive)
@@ -48,21 +65,35 @@ test_that("uv archives must match their published checksum", {
   checksum <- file.path(dir, "uv-x.tar.gz.sha256")
 
   writeLines(paste0(hash, "  uv-x.tar.gz"), checksum)
-  expect_true(.uv_verify(archive, checksum, "uv-x.tar.gz"))
+  expect_identical(.uv_checksum_read(checksum), hash)
   writeLines(paste0(toupper(hash), " *uv-x.tar.gz"), checksum)
-  expect_true(.uv_verify(archive, checksum, "uv-x.tar.gz"))
+  expect_identical(.uv_checksum_read(checksum), hash)
+  expect_true(.uv_verify(archive, hash, "uv-x.tar.gz"))
 
-  writeLines(paste0(strrep("0", 64), "  uv-x.tar.gz"), checksum)
   expect_error(
-    .uv_verify(archive, checksum, "uv-x.tar.gz"),
+    .uv_verify(archive, strrep("0", 64), "uv-x.tar.gz"),
     "does not match",
     class = "projr_uv_unavailable"
   )
   writeLines("not a checksum", checksum)
   expect_error(
-    .uv_verify(archive, checksum, "uv-x.tar.gz"),
+    .uv_verify(archive, .uv_checksum_read(checksum), "uv-x.tar.gz"),
     class = "projr_uv_unavailable"
   )
+})
+
+test_that("the pinned release is checked against projr's own checksum", {
+  withr::local_envvar(PROJR_UV_VERSION = NA)
+  local_mocked_bindings(
+    .uv_asset = function() "uv-x86_64-unknown-linux-gnu.tar.gz",
+    .uv_download = function(url, dest) {
+      if (grepl("[.]sha256$", url)) {
+        stop("should not fetch a checksum")
+      }
+      writeBin(charToRaw("tampered"), dest)
+    }
+  )
+  expect_error(.uv_install(), "does not match", class = "projr_uv_unavailable")
 })
 
 test_that("a PROJR_UV that does not run uv is an error", {
