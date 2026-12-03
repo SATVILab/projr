@@ -64,7 +64,7 @@ projr_reproduce <- function(
     baseline_path <- file.path(scratch, "baseline")
     worktree <- function(...) {
       .git_run_write(
-        shQuote(c("-C", path, "worktree", ...)),
+        c("-C", path, "worktree", ...),
         stdout = TRUE,
         stderr = TRUE
       )

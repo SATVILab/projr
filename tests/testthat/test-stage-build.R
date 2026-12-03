@@ -183,7 +183,7 @@ test_that("projr_reproduce replays the recorded profile's stages in a fresh chec
 
   git <- function(...) {
     .git_run_write(
-      shQuote(c("-C", producer, ...)),
+      c("-C", producer, ...),
       stdout = TRUE,
       stderr = TRUE
     )

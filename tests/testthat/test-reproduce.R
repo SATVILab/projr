@@ -6,7 +6,7 @@ test_that("reproduction restores the selected inputs and compares an independent
   fs::dir_create(producer)
   git <- function(...) {
     .git_run_write(
-      shQuote(c("-C", producer, ...)),
+      c("-C", producer, ...),
       stdout = TRUE,
       stderr = TRUE
     )
