@@ -395,14 +395,22 @@ dependencies that cannot be fingerprinted. Defaults to
 <code>false</code>.</td>
 </tr>
 <tr class="odd">
+<td><code>build.readme</code></td>
+<td>Render the root README.Rmd during production builds (default
+<code>true</code>). Set to <code>false</code> to skip rendering. Builds
+that commit with command-line Git check for a stale README when the
+usethis pre-commit hook is installed.</td>
+</tr>
+<tr class="even">
 <td>
 <code>build.pipeline</code>, <code>dev.pipeline</code>
 </td>
 <td>One pipeline name or glob, or a list run in order, for production or
 development builds. <code>false</code> or <code>[]</code> selects none.
-Dev builds fall back to <code>build.pipeline</code>. The
-<code>pipeline</code> argument of the build functions takes precedence,
-and <code>pipeline = FALSE</code> selects none.</td>
+Dev builds inherit scripts from <code>build.pipeline</code>, with its
+hooks enabled only when that pipeline is explicitly selected for
+development. The <code>pipeline</code> argument of the build functions
+takes precedence, and <code>pipeline = FALSE</code> selects none.</td>
 </tr>
 </tbody>
 </table>
@@ -609,8 +617,28 @@ renv library settings are respected. A missing renderer dependency stops
 the build with the package names and the installation command for the
 project library.</p>
 <div class="section level3">
-<h3 id="archive-version-checks">Archive version checks<a class="anchor" aria-label="anchor" href="#archive-version-checks"></a>
+<h3 id="project-metadata">Project metadata<a class="anchor" aria-label="anchor" href="#project-metadata"></a>
 </h3>
+<p>For an analysis project, initialization can store the title,
+description and contributors in the base configuration. A new README and
+citation file use these fields. Existing R packages use their
+DESCRIPTION.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="at">  </span><span class="fu">title</span><span class="kw">:</span><span class="at"> Field survey</span></span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="at">  </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Summarizes field measurements.</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="at">  </span><span class="fu">authors</span><span class="kw">:</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">given-name</span><span class="kw">:</span><span class="at"> Nandi</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="at">      </span><span class="fu">family-name</span><span class="kw">:</span><span class="at"> Mokoena</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="at">      </span><span class="fu">email</span><span class="kw">:</span><span class="at"> nandi@example.org</span></span></code></pre></div>
+<p>Each author can also specify <code>role</code>, <code>orcid</code> or
+<code>affiliation</code>. The optional <code>license</code> and
+<code>url</code> project fields record metadata. Applying a licence is a
+separate initialization choice.</p>
+</div>
+</div>
+<div class="section level2">
+<h2 id="archive-version-checks">Archive version checks<a class="anchor" aria-label="anchor" href="#archive-version-checks"></a>
+</h2>
 <p>Before a production build publishes, projr shows the last completed
 version in the checkout, the proposed build version, and the version
 recorded by each selected archive. A new or empty archive passes. For an
@@ -636,10 +664,10 @@ publish to, including those requested with <code>archive_github</code>
 or <code>archive_local</code>. To check specific archives on every
 production build, list their configured titles. This also checks
 registered archives that the build only reads.</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="at">  </span><span class="fu">restrictions</span><span class="kw">:</span></span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="at">    </span><span class="fu">not_behind_remote</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">reports</span><span class="kw">,</span><span class="at"> backup</span><span class="kw">]</span></span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="at">    </span><span class="fu">rule</span><span class="kw">:</span><span class="at"> target</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="at">  </span><span class="fu">restrictions</span><span class="kw">:</span></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="at">    </span><span class="fu">not_behind_remote</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">reports</span><span class="kw">,</span><span class="at"> backup</span><span class="kw">]</span></span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="at">    </span><span class="fu">rule</span><span class="kw">:</span><span class="at"> target</span></span></code></pre></div>
 <p>If the same title appears under both <code>remotes.github</code> and
 <code>remotes.local</code>, write it as
 <code>&lt;type&gt;:&lt;title&gt;</code>, for example
@@ -648,14 +676,13 @@ registered archives that the build only reads.</p>
 upstream checks have their own <code>not_behind_git</code> setting.
 Development builds skip both checks.</p>
 </div>
-</div>
 <div class="section level2">
 <h2 id="hashing-and-history">Hashing and history<a class="anchor" aria-label="anchor" href="#hashing-and-history"></a>
 </h2>
-<div class="sourceCode" id="cb6"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hashing</span><span class="kw">:</span></span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="at">    </span><span class="fu">approach</span><span class="kw">:</span><span class="at"> cpp</span></span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hashing</span><span class="kw">:</span></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="at">    </span><span class="fu">approach</span><span class="kw">:</span><span class="at"> cpp</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span></code></pre></div>
 <p><code>cpp</code> streams files through the native implementation.
 <code>legacy</code> uses the historical R hashing method. Both produce
 the same file MD5s and use the same directory histories.
@@ -718,24 +745,24 @@ production build writes to. This example keeps a complete local archive
 called <code>shared</code> and sends just the figures to a GitHub
 repository. The project declares <code>output-figures</code> under
 <code>directories</code>.</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="at">  </span><span class="fu">local</span><span class="kw">:</span></span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../team-archives/study</span></span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="at">    </span><span class="fu">reports</span><span class="kw">:</span></span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> research-team/study-results</span></span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="st">"figures-@branch"</span></span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> archive</span></span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a><span class="at">      </span><span class="fu">send</span><span class="kw">:</span></span>
-<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="at">        </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span>
-<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="at">        </span><span class="fu">inspect</span><span class="kw">:</span><span class="at"> manifest</span></span>
-<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="at">        </span><span class="fu">strategy</span><span class="kw">:</span><span class="at"> sync-diff</span></span>
-<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
-<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
-<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="at">    </span><span class="fu">reports</span><span class="kw">:</span></span>
-<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">output-figures</span><span class="kw">]</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="at">  </span><span class="fu">local</span><span class="kw">:</span></span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../team-archives/study</span></span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a><span class="at">    </span><span class="fu">reports</span><span class="kw">:</span></span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> research-team/study-results</span></span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="st">"figures-@branch"</span></span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> archive</span></span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a><span class="at">      </span><span class="fu">send</span><span class="kw">:</span></span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="at">        </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a><span class="at">        </span><span class="fu">inspect</span><span class="kw">:</span><span class="at"> manifest</span></span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a><span class="at">        </span><span class="fu">strategy</span><span class="kw">:</span><span class="at"> sync-diff</span></span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
+<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="at">    </span><span class="fu">reports</span><span class="kw">:</span></span>
+<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">output-figures</span><span class="kw">]</span></span></code></pre></div>
 <p><code>build.dest</code> takes one of three forms.</p>
 <table class="table">
 <colgroup>
@@ -1028,7 +1055,7 @@ section of that build’s <code>.projr/BUILDLOG.md</code>. In an older
 checkout, projr can read a root <code>BUILDLOG.md</code>. The next build
 or restore moves that history into <code>.projr/</code>. The changelog
 stays at the root.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"output-delivery"</span>, remote <span class="op">=</span> <span class="st">"local:shared"</span><span class="op">)</span></span></code></pre></div>
 <p><code>projr_restore_repo("owner/repo")</code> clones a repository and
 fetches its directories with <code><a href="../reference/projr_source.html">projr_source()</a></code>. Use
@@ -1046,30 +1073,30 @@ remotes before a build runs. It takes the same three forms as
 declared raw label. This example takes the latest survey files from a
 colleague’s GitHub release and pins the codebook to their build 0.6.3 in
 a local archive.</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="at">    </span><span class="fu">survey-team</span><span class="kw">:</span></span>
-<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> example/survey</span></span>
-<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> archive</span></span>
-<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="at">      </span><span class="fu">get</span><span class="kw">:</span></span>
-<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="at">        </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span>
-<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a><span class="at">  </span><span class="fu">local</span><span class="kw">:</span></span>
-<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
-<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../team-archives/survey</span></span>
-<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a></span>
-<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
-<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-survey</span><span class="kw">:</span></span>
-<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/survey</span></span>
-<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-codebook</span><span class="kw">:</span></span>
-<span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/codebook</span></span>
-<span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a></span>
-<span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb9-19"><a href="#cb9-19" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
-<span id="cb9-20"><a href="#cb9-20" tabindex="-1"></a><span class="at">    </span><span class="fu">survey-team</span><span class="kw">:</span></span>
-<span id="cb9-21"><a href="#cb9-21" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-survey</span><span class="kw">]</span></span>
-<span id="cb9-22"><a href="#cb9-22" tabindex="-1"></a><span class="at">    local</span><span class="fu">:shared</span><span class="kw">:</span></span>
-<span id="cb9-23"><a href="#cb9-23" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-codebook</span><span class="kw">]</span></span>
-<span id="cb9-24"><a href="#cb9-24" tabindex="-1"></a><span class="at">      </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"0.6.3"</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">    </span><span class="fu">survey-team</span><span class="kw">:</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> example/survey</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> archive</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="at">      </span><span class="fu">get</span><span class="kw">:</span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="at">        </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="at">  </span><span class="fu">local</span><span class="kw">:</span></span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../team-archives/survey</span></span>
+<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a></span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
+<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-survey</span><span class="kw">:</span></span>
+<span id="cb10-14"><a href="#cb10-14" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/survey</span></span>
+<span id="cb10-15"><a href="#cb10-15" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-codebook</span><span class="kw">:</span></span>
+<span id="cb10-16"><a href="#cb10-16" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/codebook</span></span>
+<span id="cb10-17"><a href="#cb10-17" tabindex="-1"></a></span>
+<span id="cb10-18"><a href="#cb10-18" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb10-19"><a href="#cb10-19" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
+<span id="cb10-20"><a href="#cb10-20" tabindex="-1"></a><span class="at">    </span><span class="fu">survey-team</span><span class="kw">:</span></span>
+<span id="cb10-21"><a href="#cb10-21" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-survey</span><span class="kw">]</span></span>
+<span id="cb10-22"><a href="#cb10-22" tabindex="-1"></a><span class="at">    local</span><span class="fu">:shared</span><span class="kw">:</span></span>
+<span id="cb10-23"><a href="#cb10-23" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-codebook</span><span class="kw">]</span></span>
+<span id="cb10-24"><a href="#cb10-24" tabindex="-1"></a><span class="at">      </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"0.6.3"</span></span></code></pre></div>
 <p>Set defaults under
 <code>remotes.&lt;type&gt;.&lt;title&gt;.get</code>. A setting under
 <code>build.source</code> applies to every listed remote, and a setting
@@ -1147,18 +1174,18 @@ a lower one whole.</p>
 Give exactly one of <code>path</code>, a local checkout relative to this
 project, or <code>repo</code> (<code>owner/repo[@branch]</code>). It is
 read-only, so it cannot appear in <code>build.dest</code>.</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">project</span><span class="kw">:</span></span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
-<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../AnalysisPrimary</span></span>
-<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
-<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="at">      </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> dev</span></span>
-<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a></span>
-<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
-<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
-<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> output</span><span class="kw">}</span></span>
-<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a><span class="at">      </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="at">  </span><span class="fu">project</span><span class="kw">:</span></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../AnalysisPrimary</span></span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="at">      </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> dev</span></span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> output</span><span class="kw">}</span></span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a><span class="at">      </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span></code></pre></div>
 <p>With <code>stage: output</code> (the default), projr reads the
 producer’s completed production builds the way
 <code>projr_get_local(path = )</code> and
@@ -1185,23 +1212,23 @@ sources</strong>.</p>
 </h3>
 <p><code>url</code> and <code>zenodo</code> remotes download files into
 a raw directory. Like <code>project</code>, they are read-only.</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
-<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span></span>
-<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="at">    </span><span class="fu">codebook</span><span class="kw">:</span></span>
-<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a><span class="at">      </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/data/codebook.csv</span></span>
-<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a><span class="at">      </span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> 3f2a...</span><span class="co">        # optional; verifies the download</span></span>
-<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="at">  </span><span class="fu">zenodo</span><span class="kw">:</span></span>
-<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a><span class="at">    </span><span class="fu">cytof</span><span class="kw">:</span></span>
-<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="at">      </span><span class="fu">record</span><span class="kw">:</span><span class="at"> </span><span class="dv">1234567</span><span class="co">        # an exact version; or concept: &lt;id&gt; for the latest</span></span>
-<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="at">      </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">fcs.zip</span><span class="kw">]</span><span class="co">       # optional subset</span></span>
-<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="at">      </span><span class="fu">extract</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">          # unzip ZIP files into the directory</span></span>
-<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">             # optional; reads ZENODO_TOKEN_LAB, else ZENODO_TOKEN</span></span>
-<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a></span>
-<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
-<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="at">    </span><span class="fu">cytof</span><span class="kw">:</span></span>
-<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-fcs</span><span class="kw">]</span></span>
-<span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a><span class="at">      </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="at">    </span><span class="fu">codebook</span><span class="kw">:</span></span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="at">      </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/data/codebook.csv</span></span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="at">      </span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> 3f2a...</span><span class="co">        # optional; verifies the download</span></span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="at">  </span><span class="fu">zenodo</span><span class="kw">:</span></span>
+<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a><span class="at">    </span><span class="fu">cytof</span><span class="kw">:</span></span>
+<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a><span class="at">      </span><span class="fu">record</span><span class="kw">:</span><span class="at"> </span><span class="dv">1234567</span><span class="co">        # an exact version; or concept: &lt;id&gt; for the latest</span></span>
+<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a><span class="at">      </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">fcs.zip</span><span class="kw">]</span><span class="co">       # optional subset</span></span>
+<span id="cb12-10"><a href="#cb12-10" tabindex="-1"></a><span class="at">      </span><span class="fu">extract</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">          # unzip ZIP files into the directory</span></span>
+<span id="cb12-11"><a href="#cb12-11" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">             # optional; reads ZENODO_TOKEN_LAB, else ZENODO_TOKEN</span></span>
+<span id="cb12-12"><a href="#cb12-12" tabindex="-1"></a></span>
+<span id="cb12-13"><a href="#cb12-13" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb12-14"><a href="#cb12-14" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
+<span id="cb12-15"><a href="#cb12-15" tabindex="-1"></a><span class="at">    </span><span class="fu">cytof</span><span class="kw">:</span></span>
+<span id="cb12-16"><a href="#cb12-16" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-fcs</span><span class="kw">]</span></span>
+<span id="cb12-17"><a href="#cb12-17" tabindex="-1"></a><span class="at">      </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span></code></pre></div>
 <p><code>url</code> also takes <code>path</code>, the file name inside
 the directory (by default the URL’s last component).
 <code>version</code> must be <code>latest</code>. Downloads land in
@@ -1221,7 +1248,7 @@ remote, <code>profile</code> selects the configuration file to edit and
 <code>producer_profile</code> selects the producer’s profile. This
 example maps the producer’s <code>output</code> to the consumer’s
 <code>raw-data</code>.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_remote_add_url.html">projr_yml_remote_add_project</a></span><span class="op">(</span><span class="st">"analysis"</span>, path <span class="op">=</span> <span class="st">"../analysis"</span>, stage <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_select_remote.html">projr_yml_source_add</a></span><span class="op">(</span><span class="st">"analysis"</span>, content <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"raw-data"</span> <span class="op">=</span> <span class="st">"output"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -1231,15 +1258,15 @@ example maps the producer’s <code>output</code> to the consumer’s
 <p>A compendium’s <code>_projr.yml</code> can list its repositories
 under <code>comp.repos</code> (repos.list lines, used as written) and
 the projects to build, in order, under <code>comp.projects</code>:</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
-<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span></span>
-<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/AnalysisPrimary@primary AnalysisPrimary</span></span>
-<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/ReportPrimary ReportPrimary</span></span>
-<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span></span>
-<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
-<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
-<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span></span>
-<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span></span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/AnalysisPrimary@primary AnalysisPrimary</span></span>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> SATVILab/ReportPrimary ReportPrimary</span></span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
+<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> storeacscytof</span></span>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span></span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
 <p><code><a href="../reference/projr_comp_clone.html">projr_comp_clone()</a></code> clones them with the
 <code>repos</code> tool. <code><a href="../reference/projr_comp_clone.html">projr_comp_run()</a></code> builds each
 project in a fresh R session started in its directory, so its own renv
@@ -1292,7 +1319,7 @@ whether to keep the local files, replace them or cancel. Otherwise
 same label and <code>build.source</code> does not choose one, name it
 with <code>remote</code>. <code>version = "current"</code> restores this
 checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-survey"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>

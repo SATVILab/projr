@@ -38,6 +38,15 @@ to **Contents**. Run
 and paste the token when prompted. [GitHub release
 permissions](https://docs.github.com/en/rest/releases/releases#create-a-release)
 
+## Set up a new analysis
+
+From the project folder, run
+[`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
+for the standard setup or
+[`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)
+to choose optional project features. This example also works in a
+checkout with just the files below.
+
 ## Give the analysis an input
 
 Run these lines in the project folder, or put one of your own CSV files

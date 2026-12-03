@@ -1,12 +1,10 @@
-# Initialize a projr Project
+# Initialize a projr project
 
-This function performs a full initialization of a projr project. It sets
-up the project structure by creating directories, generating a README
-(in Markdown or R Markdown format), configuring a renv environment,
-writing a DESCRIPTION file, applying a license (if provided), setting up
-citation files, creating a projr configuration YAML file, establishing
-literate documentation, and configuring both Git and GitHub
-repositories.
+`projr_init()` creates the standard project files. In an interactive
+session it offers to collect missing metadata and set up Git and GitHub.
+`projr_init_full()` also offers optional steps including renv, citation
+files, an R package DESCRIPTION, a license and literate documentation.
+Existing project files are reused.
 
 ## Usage
 
@@ -20,20 +18,31 @@ projr_init_github(
 )
 
 projr_init(
-  git = TRUE,
-  git_commit = TRUE,
-  github = TRUE,
-  github_public = FALSE,
+  git = NULL,
+  git_commit = NULL,
+  github = NULL,
+  github_public = NULL,
   github_user = NULL,
   github_org = NULL,
-  dir = TRUE,
-  readme = TRUE,
-  readme_rmd = TRUE,
-  desc = FALSE,
+  dir = NULL,
+  readme = NULL,
+  readme_rmd = NULL,
+  desc = NULL,
   license = NULL,
-  projr_yml = TRUE,
-  lit_doc = NULL
+  projr_yml = NULL,
+  lit_doc = NULL,
+  interactive = base::interactive(),
+  title = NULL,
+  description = NULL,
+  authors = NULL,
+  renv = NULL,
+  bioc = NULL,
+  cite = NULL,
+  yml_path_from = NULL,
+  paths = NULL
 )
+
+projr_init_full(..., interactive = base::interactive())
 
 projr_init_all(
   github = TRUE,
@@ -67,59 +76,54 @@ projr_init_ignore()
 
 - public:
 
-  Logical (for `projr_init_github`). If `TRUE`, the GitHub repository
-  will be public. Defaults to `FALSE`.
+  Whether a new GitHub repository is public when calling
+  `projr_init_github()` directly (default `FALSE`).
 
 - create_repo:
 
-  Logical. If `TRUE`, `projr_init_github()` initializes a local Git
-  repository if needed. Defaults to `TRUE`.
+  Whether `projr_init_github()` may initialize local Git (default
+  `TRUE`).
 
 - git_commit:
 
-  Logical. If `TRUE`, commits the initial changes to the Git repository.
-  Defaults to `TRUE`.
+  Whether to commit the initial project files. Defaults to `FALSE` when
+  no answer is collected.
 
 - git:
 
-  Logical. If `TRUE`, initializes a Git repository. Defaults to `TRUE`.
+  Whether to initialize local Git. In a non-interactive session a new
+  repository requires `git = TRUE`.
 
 - github:
 
-  Logical. If `TRUE`, attempts to create a GitHub repository for the
-  project. Defaults to `TRUE`.
+  Whether to create or connect a GitHub repository. Defaults to `FALSE`
+  when no answer is collected. Requires a local Git repository.
 
 - github_public:
 
-  Logical. If `TRUE`, the GitHub repository will be public. Defaults to
-  `FALSE`.
+  Whether a new GitHub repository is public (default `FALSE`).
 
 - github_user, github_org:
 
-  Character or `NULL`. The owner of the GitHub repo to create. If both
-  are NULL, then creates the repository under the current user's account
-  (as implied by the GitHub token). If both are specified, then
-  organisation is preferred. Default is `NULL`.
+  GitHub login or organisation name. The organisation takes precedence.
+  By default use the authenticated account.
 
 - dir:
 
-  Logical. If `TRUE`, initializes the projr-specified directories (e.g.,
-  raw, cache, output). Defaults to `TRUE`.
+  Whether to create the configured directories (default `TRUE`).
 
 - readme:
 
-  Logical. If `TRUE`, creates a README file. Defaults to `TRUE`.
+  Whether to create a README (default `TRUE`).
 
 - readme_rmd:
 
-  Logical. If `TRUE`, generates a README in R Markdown format
-  (`README.Rmd`); otherwise, a Markdown file (`README.md`) is created.
-  Defaults to `TRUE`.
+  Whether to create an R Markdown README (default `TRUE`). Use `FALSE`
+  for plain Markdown.
 
 - desc:
 
-  Logical. If `TRUE`, creates a DESCRIPTION file for the project.
-  Defaults to `FALSE`.
+  Whether to create a package DESCRIPTION (default `FALSE`).
 
 - license:
 
@@ -128,25 +132,56 @@ projr_init_ignore()
 
 - projr_yml:
 
-  Logical. If `TRUE`, creates the required `_projr.yml` in a new
-  project. Defaults to `TRUE`. Existing project configuration is
-  preserved.
+  Whether to create the configuration if missing (default `TRUE`).
 
 - lit_doc:
 
-  Character or `NULL`. Specifies the type of literate documentation to
-  create. Supported values are `"bookdown"`, `"project"`, `"quarto"`,
-  and `"rmd"`. Defaults to `NULL`.
+  Literate documentation scaffold, one of `"bookdown"`, `"project"` (a
+  Quarto project), `"quarto"` (a single document), or `"rmd"`. Use
+  `FALSE` to skip the choice in the full setup.
+
+- interactive:
+
+  Whether to offer prompts in an interactive R session. Non-interactive
+  sessions always use the supplied arguments and defaults.
+
+- title, description:
+
+  Optional project title and description.
+
+- authors:
+
+  Optional list of author mappings with fields `given-name`,
+  `family-name`, `email`, `role`, `orcid`, and `affiliation`.
+
+- renv:
+
+  Whether to initialize renv (default `FALSE`).
 
 - bioc:
 
-  Logical (for `projr_init_renv`). If `TRUE`, includes Bioconductor
-  packages in the renv setup. Defaults to `TRUE`.
+  Whether to include Bioconductor during renv setup (default `TRUE`).
+
+- cite:
+
+  Whether to create citation files (default `FALSE`).
+
+- yml_path_from:
+
+  Path to a custom configuration template for a new project.
+
+- paths:
+
+  Optional named list of paths for the configured directory labels.
+
+- ...:
+
+  Arguments to `projr_init()`.
 
 - commit:
 
-  Logical (for `projr_init_git`). If `TRUE`, commits the initial changes
-  to the Git repository. Defaults to `TRUE`.
+  Whether to commit the initial project files when calling
+  `projr_init_git()` directly (default `TRUE`).
 
 - first_name:
 
@@ -158,8 +193,8 @@ projr_init_ignore()
 
 ## Value
 
-Invisibly returns `TRUE` if initialization is successful, or `FALSE` if
-a particular step is skipped.
+Invisibly returns `TRUE` after initialization. Individual setup helpers
+may return `FALSE` for a skipped step.
 
 ## Details
 
@@ -173,25 +208,7 @@ is checked the same way: a missing token is asked for and stored as
 whether it can push to the remote's repository. Outside an interactive
 session it only reports what is missing.
 
-The `projr_init` function is a wrapper that calls several helper
-functions to perform the following tasks:
-
-- Create project directories.
-
-- Generate a README file (in Markdown or R Markdown format).
-
-- Initialize a renv environment, optionally with Bioconductor support.
-
-- Write a DESCRIPTION file for project metadata.
-
-- Apply a specified license.
-
-- Configure citation files (if a DESCRIPTION file exists).
-
-- Create a projr configuration YAML file.
-
-- Set up literate documentation in the chosen format.
-
-- Initialize Git (and optionally commit initial changes).
-
-- Create a GitHub repository if requested.
+Analysis projects store descriptive fields under `metadata` in the base
+projr configuration. For an existing R package, DESCRIPTION supplies the
+metadata used to generate new files. Existing DESCRIPTION, README,
+licence and citation files are kept.

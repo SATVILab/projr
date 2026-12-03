@@ -112,13 +112,14 @@ Main functions for project workflow
 
 - [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
+  [`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_all()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_renv()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_cite()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_git()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_license()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_ignore()`](https://satvilab.github.io/projr/reference/projr_init.md)
-  : Initialize a projr Project
+  : Initialize a projr project
 - [`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md)
   : Initialise project
 - [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md)
@@ -191,13 +192,14 @@ Helper functions for project initialisation
   : Initialize a GitHub Actions workflow
 - [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
+  [`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_all()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_renv()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_cite()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_git()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_license()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_ignore()`](https://satvilab.github.io/projr/reference/projr_init.md)
-  : Initialize a projr Project
+  : Initialize a projr project
 - [`projr_init_renviron()`](https://satvilab.github.io/projr/reference/projr_init_renviron.md)
   : Set environment variables for projr_init
 

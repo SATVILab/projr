@@ -372,10 +372,11 @@ exclusions. Its `hooks` accept `pre`, `post` and `both`. Rendering,
 project handling and hook execution work as described above. Pipeline
 names cannot contain `:` or `,`.
 
-Development builds use `dev.pipeline`. Without it, they use
-`build.pipeline`. Remote sources and destinations, versioning, renv, Git
-and publication stay under `build`. A pipeline only chooses scripts and
-hooks.
+Development builds use `dev.pipeline`. Without it, they inherit the
+scripts from `build.pipeline` and run `dev.hooks`. To run the pipeline
+and stage hooks during development, select the pipeline with
+`dev.pipeline` or the `pipeline` argument. Remote sources and
+destinations, versioning, renv, Git and publication stay under `build`.
 
 ### Selecting several pipelines
 

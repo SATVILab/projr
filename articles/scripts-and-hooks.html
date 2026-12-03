@@ -417,9 +417,11 @@ exclusions. Its <code>hooks</code> accept <code>pre</code>,
 hook execution work as described above. Pipeline names cannot contain
 <code>:</code> or <code>,</code>.</p>
 <p>Development builds use <code>dev.pipeline</code>. Without it, they
-use <code>build.pipeline</code>. Remote sources and destinations,
-versioning, renv, Git and publication stay under <code>build</code>. A
-pipeline only chooses scripts and hooks.</p>
+inherit the scripts from <code>build.pipeline</code> and run
+<code>dev.hooks</code>. To run the pipeline and stage hooks during
+development, select the pipeline with <code>dev.pipeline</code> or the
+<code>pipeline</code> argument. Remote sources and destinations,
+versioning, renv, Git and publication stay under <code>build</code>.</p>
 <div class="section level3">
 <h3 id="selecting-several-pipelines">Selecting several pipelines<a class="anchor" aria-label="anchor" href="#selecting-several-pipelines"></a>
 </h3>

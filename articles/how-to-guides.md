@@ -10,32 +10,29 @@ Task-focused guides for common projr workflows.
 
 library(projr)
 
-# Interactive prompts (recommended for first-time users)
-projr_init_prompt()
-
-# Sensible defaults, no prompts
+# Standard setup, with prompts for missing settings in an interactive session
 projr_init()
 
-# Full setup: Git, GitHub, license, citation, renv, etc.
-projr_init_all()
+# Guided setup that also offers package, licence, renderer, renv and citation steps
+projr_init_full()
+
+# Scripted local setup with a plain Markdown README
+projr_init(interactive = FALSE, readme_rmd = FALSE)
 ```
 
-This creates `_projr.yml`, `DESCRIPTION`, `README.md`, and directories
-(`_raw_data`, `_output`, `_tmp`, `docs`). Git, GitHub, license, and
-citation setup are optional and prompted or skipped depending on the
-function used.
+Initialization creates the configuration, version and ignore files, a
+README, and the configured directories. In a script, use `git = TRUE`,
+`git_commit = TRUE` and `github = TRUE` to opt into each operation.
+GitHub repositories are private by default. If authentication is
+unavailable, you can finish local setup and run
+[`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
+after authenticating.
 
-``` r
-
-# Set license and citation separately
-projr_init_license(license = "MIT")
-projr_init_cite()
-```
-
-If GitHub credential prompts fail, run
-[`projr_instr_auth_github()`](https://satvilab.github.io/projr/reference/instr_auth.md)
-for setup instructions. Initialisation won’t overwrite existing config
-files.
+Analysis projects can store their title, description and authors under
+`metadata` in `_projr.yml`. This information supplies the template for a
+new README and, with `cite = TRUE`, a `CITATION.cff`. Existing R
+packages use their DESCRIPTION for project metadata. You can rerun
+initialization after editing the generated files.
 
 ------------------------------------------------------------------------
 

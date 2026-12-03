@@ -51,7 +51,11 @@ if it does. In non-interactive contexts, throws an error.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">.init_github_handle_existing_repo</span><span class="op">(</span><span class="va">owner</span>, <span class="va">repo</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">.init_github_handle_existing_repo</span><span class="op">(</span></span>
+<span>  <span class="va">owner</span>,</span>
+<span>  <span class="va">repo</span>,</span>
+<span>  prompt <span class="op">=</span> <span class="fu">.is_interactive_and_not_test</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -64,6 +68,10 @@ if it does. In non-interactive contexts, throws an error.</p>
 
 <dt id="arg-repo">repo<a class="anchor" aria-label="anchor" href="#arg-repo"></a></dt>
 <dd><p>Character string. Repository name.</p></dd>
+
+
+<dt id="arg-prompt">prompt<a class="anchor" aria-label="anchor" href="#arg-prompt"></a></dt>
+<dd><p>Whether to ask before connecting an existing remote.</p></dd>
 
 </dl></div>
     <div class="section level2">

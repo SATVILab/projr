@@ -6,7 +6,11 @@ remote if it does. In non-interactive contexts, throws an error.
 ## Usage
 
 ``` r
-.init_github_handle_existing_repo(owner, repo)
+.init_github_handle_existing_repo(
+  owner,
+  repo,
+  prompt = .is_interactive_and_not_test()
+)
 ```
 
 ## Arguments
@@ -18,6 +22,10 @@ remote if it does. In non-interactive contexts, throws an error.
 - repo:
 
   Character string. Repository name.
+
+- prompt:
+
+  Whether to ask before connecting an existing remote.
 
 ## Value
 

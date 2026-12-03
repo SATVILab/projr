@@ -195,8 +195,9 @@ session on exit.
 - Define named pipelines under top-level `pipelines.<name>` with
   `scripts` (same entries as `build.scripts`) and `hooks` (`pre`,
   `post`, `both`). Reject names containing `:` or `,`. Select with
-  `build.pipeline`; `dev.pipeline` falls back to `build.pipeline`. The
-  `pipeline` argument of
+  `build.pipeline`; when `dev.pipeline` is absent, dev builds inherit
+  the scripts from `build.pipeline` and skip its pipeline and stage
+  hooks. The `pipeline` argument of
   [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md),
   the bump helpers and
   [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
@@ -297,8 +298,11 @@ session on exit.
   version in `@version` templates and must be able to run before the
   first version exists.
 - Production package checks include `rmarkdown` for a root `README.Rmd`,
-  and `pkgbuild` when it uses its own project package. Run those checks
-  before the analysis.
+  and `pkgbuild` when it uses its own project package.
+  `build.readme: false` skips the README render and those dependencies.
+  When using command-line Git with the usethis README hook, check
+  whether the staged README files would cause it to reject a commit
+  before building. Run those checks before the analysis.
 - Package startup must leave files alone. Before a development or
   production build first mutates a checkout, obtain approval for its
   full root path and the build’s file, script, hook, Git and archive
