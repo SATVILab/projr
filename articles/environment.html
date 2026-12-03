@@ -248,11 +248,19 @@ reserved and filtered out automatically.</p>
 <td>uv for projr’s Python helpers</td>
 </tr>
 <tr class="odd">
-<td><code>PROJR_UV_VERSION</code></td>
-<td>uv release, such as <code>0.13.10</code>
+<td><code>PROJR_MAX_DOWNLOAD_SIZE</code></td>
+<td>Size such as <code>50GB</code>, or <code>none</code>
 </td>
-<td>Latest</td>
-<td>Release <code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code> downloads</td>
+<td><code>20GB</code></td>
+<td>Largest download or unpacked archive projr accepts</td>
+</tr>
+<tr class="even">
+<td><code>PROJR_UV_VERSION</code></td>
+<td>uv release, such as <code>0.13.12</code>
+</td>
+<td><code>0.13.10</code></td>
+<td>Release <code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code> downloads; projr checks its
+own pinned release against checksums it records</td>
 </tr>
 </tbody>
 </table>
