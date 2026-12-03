@@ -858,3 +858,56 @@
   })
   identical(tolower(roots[[1L]]), tolower(roots[[2L]]))
 }
+
+# Whether each relative path, as a remote or manifest supplied it, stays inside
+# the directory it is joined to: no absolute or drive paths, backslashes, `.`
+# or `..` segments or empty segments.
+.path_rel_is_safe <- function(paths) {
+  !is.na(paths) &
+    nzchar(paths) &
+    !grepl(
+      "^/|^[A-Za-z]:|\\\\|(^|/)\\.{1,2}(/|$)|//|/$",
+      paths
+    )
+}
+
+# Join remote-supplied relative paths to a local directory, refusing any that
+# would escape it.
+.path_join_remote <- function(path_dir, paths) {
+  paths <- as.character(paths)
+  unsafe <- !.path_rel_is_safe(paths)
+  if (any(unsafe)) {
+    stop(
+      "Unsafe path from a remote: '",
+      paths[unsafe][[1L]],
+      "'",
+      call. = FALSE
+    )
+  }
+  file.path(path_dir, paths)
+}
+
+# Refuse to change files through a link: the directory itself and every
+# directory between it and the files must not be a symbolic link.
+.path_check_no_links <- function(path_dir, paths = character()) {
+  dirs <- path_dir
+  for (path in unique(dirname(paths[dirname(paths) != "."]))) {
+    parts <- strsplit(path, "/", fixed = TRUE)[[1L]]
+    for (i in seq_along(parts)) {
+      dirs <- c(
+        dirs,
+        file.path(path_dir, paste(parts[seq_len(i)], collapse = "/"))
+      )
+    }
+  }
+  dirs <- unique(dirs)
+  linked <- dirs[nzchar(Sys.readlink(dirs))]
+  if (length(linked)) {
+    stop(
+      "Refusing to change files through the link ",
+      linked[[1L]],
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}

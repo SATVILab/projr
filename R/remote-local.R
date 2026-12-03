@@ -338,6 +338,7 @@
     )
     return(invisible(FALSE))
   }
+  .path_check_no_links(remote)
   .cli_debug(
     "Local remote: Emptying directory '{remote}'"
   )
@@ -385,7 +386,7 @@
     )
     return(character(0L))
   }
-  path_remote_fn <- file.path(remote, fn)
+  path_remote_fn <- .path_join_remote(remote, fn)
   if (!file.exists(path_remote_fn)) {
     return(character(0L))
   } else {
@@ -421,7 +422,8 @@
     return(invisible(FALSE))
   }
   .assert_string(remote, TRUE)
-  fn_vec <- .file_filter_exists(file.path(remote, fn))
+  .path_check_no_links(remote, fn)
+  fn_vec <- .file_filter_exists(.path_join_remote(remote, fn))
   if (length(fn_vec) == 0L) {
     .cli_debug(
       "Local remote: No matching files found to remove in '{remote}', returning FALSE"

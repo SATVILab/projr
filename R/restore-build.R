@@ -338,7 +338,7 @@ projr_restore <- function(
       anyNA(files) ||
       any(!nzchar(files)) ||
       anyDuplicated(files) ||
-      any(grepl("^/|^[A-Za-z]:|\\\\|(^|/)\\.{1,2}(/|$)|//|/$", files)) ||
+      !all(.path_rel_is_safe(files)) ||
       anyNA(rows$hash) ||
       any(!grepl("^[0-9a-f]{32}$", rows$hash))
   ) {
