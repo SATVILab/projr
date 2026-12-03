@@ -1,7 +1,7 @@
 {
   "image": "ghcr.io/satvilab/devcontainers-main:v0.2.0",
   "features": {
-    "ghcr.io/rocker-org/devcontainer-features/r-packages:1": {
+    "ghcr.io/rocker-org/devcontainer-features/r-packages:2": {
       "installSystemRequirements": true,
       "packages": "httr,rmarkdown,knitr,bookdown,quarto,codemeta,cffr"
     }
