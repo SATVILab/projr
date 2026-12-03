@@ -269,17 +269,21 @@ def cmd_download(args):
                 token=args.get("token") or _resolve_token(args)[0] or None,
                 **_repo(args)
             )
+            limit = args.get("max_bytes")
+            if limit is not None and os.path.getsize(cached) > limit:
+                raise ValueError("Downloaded file exceeds PROJR_MAX_DOWNLOAD_SIZE.")
             dest = item["dest"]
             parent = os.path.dirname(dest)
             if parent:
                 os.makedirs(parent, exist_ok=True)
-            partial = dest + ".projr-partial"
+            fd, partial = tempfile.mkstemp(prefix=".projr-", dir=parent or ".")
             try:
-                shutil.copyfile(os.path.realpath(cached), partial)
+                with os.fdopen(fd, "wb") as out, open(cached, "rb") as src:
+                    shutil.copyfileobj(src, out)
                 os.replace(partial, dest)
-            finally:
-                if os.path.exists(partial):
-                    os.unlink(partial)
+            except BaseException:
+                os.unlink(partial)
+                raise
             # Free the temporary copy as soon as it is no longer needed.
             os.unlink(os.path.realpath(cached))
     finally:

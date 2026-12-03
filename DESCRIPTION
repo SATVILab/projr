@@ -1,6 +1,6 @@
 Package: projr
 Title: Facilitate Reproducible and Archived Projects
-Version: 0.15.0
+Version: 0.16.0
 Authors@R: c(
     person("Miguel", "Rodo", email = "miguel.rodo@uct.ac.za",
            role = c("aut", "cre"), comment = c(ORCID = "0000-0002-2036-4878")),
@@ -10,8 +10,9 @@ Authors@R: c(
 Maintainer: Miguel Rodo <miguel.rodo@uct.ac.za>
 Description: Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown'
     documents in a configured order. Record file hashes for each version of
-    an analysis, archive its inputs and outputs locally or in 'GitHub'
-    releases, and restore the inputs for a checked-out version.
+    an analysis. Archive inputs and outputs locally, in 'GitHub' releases,
+    in 'S3' buckets or on 'Hugging Face', and restore the inputs for a
+    checked-out version.
 License: MIT + file LICENSE
 Copyright: 2022 projr authors. See COPYRIGHTS for the bundled MD5 and BLAKE3 code.
 Encoding: UTF-8
@@ -20,7 +21,7 @@ Depends:
     R (>= 4.1.0)
 Imports:
     renv (>= 1.1.6), jsonlite, yaml, rprojroot, desc, fs, digest (>= 0.6.26), cli,
-    uuid, filelock, callr, processx, ps (>= 1.8.0), gitcreds, curl, askpass, stringi
+    uuid, filelock, callr, processx, ps (>= 1.8.0), gitcreds, curl (>= 6.0.0), askpass, stringi
 LinkingTo: cpp11
 Suggests:
     remotes, roxygen2, usethis, gert, gh, codemeta,

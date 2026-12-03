@@ -131,3 +131,22 @@ test_that("dev stages package datasets and production collects them alongside cu
     expect_identical(tools::md5sum("data/curated.rda"), before)
   })
 })
+
+test_that("package dataset writes refuse linked final and staging targets", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("{}", "_projr.yml")
+  outside <- withr::local_tempdir()
+  sample <- 1
+  for (safe in c(FALSE, TRUE)) {
+    directory <- projr_path_get_dir("data", safe = safe, format = "absolute")
+    path <- file.path(directory, "sample.rda")
+    other <- file.path(outside, "original")
+    writeLines("original", other)
+    expect_true(file.symlink(other, path))
+    expect_error(projr_use_data(sample, overwrite = TRUE, safe = safe), "link")
+    expect_identical(readLines(other), "original")
+  }
+})

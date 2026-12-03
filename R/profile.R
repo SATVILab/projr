@@ -95,7 +95,7 @@ projr_profile_create_local <- function() {
   }
 
   # Create the file
-  file.create(path_file)
+  file.create(.project_write_path(path_file))
   .config_state$live <- NULL
 
   if (!silent) {
@@ -119,7 +119,7 @@ projr_profile_create_local <- function() {
   yml_local <- .list_elem_as_null(yml_default)
 
   # Write the file
-  yaml::write_yaml(yml_local, path_file)
+  yaml::write_yaml(yml_local, .project_write_path(path_file))
   .config_state$live <- NULL
 
   # Add to gitignore and rbuildignore
@@ -309,7 +309,7 @@ projr_profile_delete <- function(profile) {
     return(invisible(FALSE))
   }
   .config_state$live <- NULL
-  invisible(file.remove(path_fn))
+  invisible(file.remove(.project_write_path(path_fn)))
 }
 
 # Internal wrapper function for profile deletion

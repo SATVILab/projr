@@ -174,7 +174,7 @@
   }
   manifest <- .cas_gh_manifest(store, members)
   metadata <- file.path(store, "cas-export.json")
-  on.exit(unlink(metadata))
+  on.exit(unlink(metadata, expand = FALSE))
   jsonlite::write_json(manifest, metadata, auto_unbox = TRUE, digits = NA)
   if (file.size(metadata) > 16 * 1024^2) {
     stop("Oversized GitHub CAS inventory.", call. = FALSE)
@@ -242,7 +242,7 @@
     stop("Cannot create private CAS store.", call. = FALSE)
   }
   complete <- FALSE
-  on.exit(if (!complete) unlink(store, recursive = TRUE))
+  on.exit(if (!complete) unlink(store, recursive = TRUE, expand = FALSE))
   zip::unzip(archive, exdir = store, overwrite = FALSE)
   envelope <- file.path(store, "cas-export.json")
   manifest <- .cas_fields(
@@ -352,14 +352,14 @@
     asset = asset,
     max_bytes = reference$length
   )
-  on.exit(unlink(archive), add = TRUE)
+  on.exit(unlink(archive, expand = FALSE), add = TRUE)
   .cas_gh_import(archive, reference, store)
 }
 
 .cas_gh_save_locator <- function(path, bytes) {
   fs::dir_create(dirname(path))
   stage <- tempfile("binding-", tmpdir = dirname(path))
-  on.exit(unlink(stage))
+  on.exit(unlink(stage, expand = FALSE))
   writeBin(bytes, stage)
   fs::file_move(stage, path)
 }
@@ -382,7 +382,16 @@
     )
   }
   repo <- target$repo %||% .gh_repo_get()
-  api <- .github_api_base(target$api_url)
+  .assert_detect_single(
+    repo,
+    .init_github_repo_pattern,
+    TRUE,
+    nm = "GitHub repository"
+  )
+  if (basename(repo) %in% c(".", "..")) {
+    stop("Invalid GitHub repository.", call. = FALSE)
+  }
+  api <- .github_api_base()
   tag <- .cas_string(target$id)
   if (!nzchar(tag) || grepl("[[:cntrl:]]|@version", tag)) {
     stop("GitHub CAS requires a stable release tag.", call. = FALSE)
@@ -472,7 +481,7 @@
     }
     store <- file.path(cache, "store")
     if (dir.exists(store) && !file.exists(stamp)) {
-      unlink(store, recursive = TRUE)
+      unlink(store, recursive = TRUE, expand = FALSE)
     }
   }
   if (!dir.exists(store)) {
@@ -511,7 +520,7 @@
     }
     .cas_gh_save_locator(locator, bytes)
     if (is.null(previous)) {
-      unlink(recovery)
+      unlink(recovery, expand = FALSE)
     }
     invisible(snapshot)
   }
@@ -530,7 +539,7 @@
       stop("GitHub CAS base locator changed during publication.", call. = FALSE)
     }
     export <- .cas_gh_export(store, tag, workspace)
-    on.exit(unlink(export$archive))
+    on.exit(unlink(export$archive, expand = FALSE))
     binding <- list(
       schema = "projcli.cas-github-project.v1",
       repository = repo,
@@ -595,7 +604,7 @@
       )
     }
     checked <- tempfile("cas-check-", tmpdir = workspace)
-    on.exit(unlink(checked, recursive = TRUE), add = TRUE)
+    on.exit(unlink(checked, recursive = TRUE, expand = FALSE), add = TRUE)
     release <- .gh_read_release(repo, tag, token, api)
     .cas_gh_download(repo, api, token, release, ref, workspace, checked)
     function() save(snapshot, bytes, original)

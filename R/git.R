@@ -52,17 +52,14 @@
 
 # Run git with each argument quoted, so filenames, branch names, URLs and
 # messages reach git literally rather than through the shell.
-.git_run_write <- function(args, ...) {
-  result <- suppressWarnings(system2("git", args = shQuote(args), ...))
+.git_run_write <- function(args, ..., literal_paths = FALSE) {
+  command <- c(if (literal_paths) "--literal-pathspecs", args)
+  result <- suppressWarnings(system2("git", args = shQuote(command), ...))
   status <- if (is.character(result)) attr(result, "status") %||% 0L else result
   if (status != 0L) {
     detail <- if (is.character(result) && length(result)) {
       # Captured Git diagnostics may include a credentialed remote URL.
-      result <- gsub(
-        "([[:alpha:]][[:alnum:]+.-]*://)[^/@[:space:]]+@",
-        "\\1",
-        result
-      )
+      result <- .pub_strip_credentials(result)
       paste0("\n", paste(result, collapse = "\n"))
     }
     stop(
@@ -90,7 +87,14 @@
 .git_commit_staged_git <- function(msg, paths = character(), ...) {
   status <- system2(
     "git",
-    shQuote(c("diff", "--cached", "--quiet", "--", paths))
+    shQuote(c(
+      "--literal-pathspecs",
+      "diff",
+      "--cached",
+      "--quiet",
+      "--",
+      paths
+    ))
   )
   if (status == 0L) {
     return(invisible(FALSE))
@@ -100,16 +104,40 @@
   }
   .git_run_write(
     c("commit", "--quiet", "-m", .git_msg_get(msg), "--", paths),
-    ...
+    ...,
+    literal_paths = TRUE
   )
 }
 
 .git_add_file_git <- function(file, ...) {
-  .git_run_write(c("add", "--", file), stdout = TRUE, ...)
+  .git_run_write(c("add", "--", file), stdout = TRUE, ..., literal_paths = TRUE)
+}
+
+.git_add_file_gert <- function(files) {
+  patterns <- stringi::stri_replace_all_fixed(
+    files,
+    c("\\", "*", "?", "[", "]"),
+    c("\\\\", "\\*", "\\?", "\\[", "\\]"),
+    vectorize_all = FALSE
+  )
+  if (any(patterns != files)) {
+    matches <- gert::git_status(staged = FALSE, pathspec = patterns)$file
+    if (length(setdiff(matches, files))) {
+      stop("Git would stage files outside the selected paths.", call. = FALSE)
+    }
+  }
+  gert::git_add(patterns)
 }
 
 .git_commit_file_gert <- function(file, msg, ...) {
-  gert::git_add(file)
+  selected <- as.character(fs::path_rel(file, gert::git_info()$path))
+  if (length(setdiff(gert::git_status(staged = TRUE)$file, selected))) {
+    stop(
+      "Unrelated files are staged. Commit or unstage them before committing selected files.",
+      call. = FALSE
+    )
+  }
+  .git_add_file_gert(selected)
   gert::git_commit(msg, ...)
 }
 
@@ -189,7 +217,7 @@
           .git_add_file_git(batch, stderr = TRUE)
         }
       } else {
-        gert::git_add(missing)
+        .git_add_file_gert(missing)
       }
     },
     error = function(e) {
@@ -215,7 +243,7 @@
     add_vec <- c(add_vec, .git_new_get())
   }
   if (length(add_vec)) {
-    gert::git_add(add_vec)
+    .git_add_file_gert(add_vec)
   }
   if (!nrow(gert::git_status(staged = TRUE))) {
     return(invisible(FALSE))

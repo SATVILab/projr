@@ -1,5 +1,54 @@
+# Package citation tools evaluate Authors@R and R citation files. Supply
+# literal records; for computed fields use a temporary metadata-only project.
+.with_citation_source <- function(read) {
+  root <- .path_get()
+  desc_path <- .project_write_path(file.path(root, "DESCRIPTION"), root)
+  package <- desc::description$new(file = desc_path)
+  dynamic <- package$has_fields("Authors@R") &&
+    is.null(.description_authors(package))
+  paths <- file.path(root, c("inst/CITATION", "CITATION"))
+  paths <- paths[file.exists(paths)]
+  .project_write_path(paths, root)
+  literal <- vapply(
+    paths,
+    function(path) {
+      tryCatch(
+        all(vapply(
+          parse(path, keep.source = FALSE),
+          .metadata_literal,
+          logical(1L),
+          citation = TRUE
+        )),
+        error = function(e) FALSE
+      )
+    },
+    logical(1L)
+  )
+  source <- root
+  if (dynamic || any(!literal)) {
+    source <- tempfile("projr-citation-")
+    dir.create(source)
+    on.exit(unlink(source, recursive = TRUE), add = TRUE)
+    if (dynamic) {
+      package$del("Authors@R")
+    }
+    package$write(file.path(source, "DESCRIPTION"))
+    for (path in paths[literal]) {
+      dest <- file.path(source, fs::path_rel(path, root))
+      fs::dir_create(dirname(dest))
+      fs::file_copy(path, dest)
+    }
+    .cli_info(
+      "Using literal package metadata for citation files. Computed fields were omitted."
+    )
+  }
+  old <- setwd(source)
+  on.exit(setwd(old), add = TRUE, after = FALSE)
+  read()
+}
+
 .cite_citation_set <- function(create = TRUE) {
-  path_inst_citation <- file.path("inst", "CITATION")
+  path_inst_citation <- .project_write_path(.path_get("inst", "CITATION"))
   if (!file.exists(path_inst_citation) && !create) {
     return(invisible(FALSE))
   }
@@ -13,38 +62,37 @@
 .cite_citation_inst_write <- function() {
   .dep_install("cffr")
   cffr::cff_write_citation(
-    cffr::cff_create(),
+    .with_citation_source(function() cffr::cff_create()),
     file = .path_get("inst", "CITATION")
   )
 }
 
 .cite_citation_inst_add_header <- function() {
-  path_citation_inst <- .path_get("inst", "CITATION") # nolint object_usage_linter.
-  header_txt <- paste0(
-    'citHeader("To cite `',
-    .pkg_nm_get(), # nolint: object_usage_linter.
-    '` in publications use:")'
-  )
+  path_citation_inst <- .project_write_path(.path_get("inst", "CITATION"))
+  message <- paste0("To cite `", .pkg_nm_get(), "` in publications use:")
+  header_txt <- paste0("citHeader(", encodeString(message, quote = '"'), ")")
   citation_vec_init <- readLines(path_citation_inst, warn = FALSE)
   citation_vec <- c(header_txt, citation_vec_init)
   writeLines(citation_vec, path_citation_inst)
 }
 
 .cite_codemeta_set <- function(create = TRUE) {
-  path <- .path_get("codemeta.json")
+  path <- .project_write_path(.path_get("codemeta.json"))
   if (!file.exists(path) && !create) {
     return(invisible(FALSE))
   }
   .cli_info("Creating codemeta.json file")
   .dep_install("codemeta")
-  codemeta::write_codemeta(path = dirname(path), file = path)
+  .with_citation_source(function() {
+    codemeta::write_codemeta(path = getwd(), file = path)
+  })
   invisible(TRUE)
 }
 
 .cite_bibtex_get <- function() {
   .dep_install("cffr")
   bibtex_txt <- utils::toBibtex(
-    cffr::as_bibentry(cffr::cff_create())
+    cffr::as_bibentry(.with_citation_source(function() cffr::cff_create()))
   ) |>
     as.character()
   c(
@@ -62,10 +110,12 @@
 
 .cite_cff_set <- function(create = TRUE) {
   .dep_install("cffr")
-  if (!file.exists(.path_get("CITATION.cff")) && !create) {
+  path <- .project_write_path(.path_get("CITATION.cff"))
+  if (!file.exists(path) && !create) {
     return(invisible(FALSE))
   }
   .cli_info("Creating CITATION.cff file")
-  try(cffr::cff_write())
+  .project_write_path(.path_get(".Rbuildignore"))
+  try(.with_citation_source(function() cffr::cff_write(outfile = path)))
   invisible(TRUE)
 }

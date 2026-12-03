@@ -70,6 +70,7 @@
   configured = .yml_dir_get_path(label, NULL)
 ) {
   if (label != "docs") {
+    .assert_directory_labels(label)
     return(label)
   }
   docs <- .path_resolve_root(configured)
@@ -229,7 +230,7 @@ projr_path_get_cache_build <- function(..., create = FALSE, profile = NULL) {
 # Only build folders (`v<version>`, or `dev` before a version exists) are ever
 # removed from the build root, which can be `.projr/` itself.
 .dir_build_version_dirs <- function(dirs) {
-  dirs[grepl("^(v[0-9].*|dev)$", basename(dirs))]
+  dirs[grepl("^(v[0-9]+([.-][0-9]+)*|dev)$", basename(dirs))]
 }
 
 .dir_get_cache_auto_path <- function(profile) {

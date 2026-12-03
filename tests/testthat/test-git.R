@@ -453,3 +453,69 @@ test_that("paths become valid R string literals", {
   path <- "/tmp/it's a \"dir\"\\x"
   expect_identical(eval(parse(text = .r_string(path))[[1L]]), path)
 })
+
+test_that("Git diagnostics redact credentials and signed query strings", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  withr::local_dir(withr::local_tempdir())
+  processx::run("git", c("init", "--quiet"))
+  url <- "https://user:fixture-password@example.invalid/data?sig=fixture-signature"
+  # get-url only looks up a remote name in this local repository.
+  error <- tryCatch(
+    .git_run_write(c("remote", "get-url", url), stdout = TRUE, stderr = TRUE),
+    error = identity
+  )
+  expect_s3_class(error, "error")
+  expect_match(conditionMessage(error), "example.invalid/data")
+  expect_false(grepl("fixture-|sig=", conditionMessage(error)))
+})
+
+test_that("selective Git commits treat filenames literally", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  for (backend in c("git", "gert")) {
+    if (backend == "gert" && !requireNamespace("gert", quietly = TRUE)) {
+      next
+    }
+    repo <- withr::local_tempdir()
+    withr::with_dir(repo, {
+      processx::run("git", c("init", "--quiet"))
+      processx::run("git", c("config", "user.name", "Test"))
+      processx::run("git", c("config", "user.email", "test@example.invalid"))
+      writeLines("selected", "set[1].csv")
+      writeLines("separate", "set1.csv")
+      if (backend == "gert") {
+        gert::git_add("set1.csv")
+        expect_error(
+          .git_commit_file_gert("set[1].csv", "data"),
+          "Unrelated files"
+        )
+        processx::run("git", c("rm", "--cached", "--", "set1.csv"))
+        .git_commit_file_gert("set[1].csv", "data")
+      } else {
+        .git_commit_file_git("set[1].csv", "data")
+      }
+      expect_identical(
+        trimws(processx::run("git", c("ls-files"))$stdout),
+        "set[1].csv"
+      )
+    })
+  }
+})
+
+test_that("build ignores cover local credentials created after preflight", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  withr::local_dir(withr::local_tempdir())
+  processx::run("git", c("init", "--quiet"))
+  writeLines("{}", "_projr.yml")
+  writeLines("Package: fixture", "DESCRIPTION")
+  .ignore_project_state()
+  writeLines("TOKEN=fixture", "_environment.local")
+  expect_identical(
+    processx::run("git", c("check-ignore", "--", "_environment.local"))$status,
+    0L
+  )
+  rules <- readLines(".Rbuildignore")
+  expect_true(any(vapply(rules, grepl, logical(1), x = "_environment.local")))
+})

@@ -331,3 +331,23 @@ test_that("S3 CAS uploads each distinct object and restores historical labels", 
   expect_identical(readLines(file.path(path, "a.txt")), "a")
   expect_true(dir.exists(file.path(path, "nested-empty")))
 })
+
+test_that("S3 listings and deletes enforce their requested scope and completion", {
+  skip_if(.is_test_select())
+  client <- list(list_objects_v2 = function(...) {
+    list(Contents = list(list(Key = "other/file")))
+  })
+  local_mocked_bindings(
+    .s3_client = function() client,
+    .s3_bucket = function() "bucket"
+  )
+  expect_error(.s3_delete_prefix("project"), "outside the requested prefix")
+  client$list_objects_v2 <- function(...) {
+    list(IsTruncated = TRUE, NextContinuationToken = "same")
+  }
+  expect_error(.s3_list("project"), "invalid pagination")
+  client$delete_objects <- function(...) {
+    list(Errors = list(list(Code = "AccessDenied")))
+  }
+  expect_error(.s3_delete("project/file"), "failed to delete")
+})

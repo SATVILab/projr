@@ -17,7 +17,19 @@ test_that(".path_rel_is_safe rejects paths that escape their directory", {
     "a//b",
     "a/"
   )
-  expect_true(all(.path_rel_is_safe(safe)))
+  expect_true(all(.path_rel_is_safe(safe, windows = FALSE)))
+  expect_true(all(.path_rel_is_safe(setdiff(safe, "a\nb"), windows = TRUE)))
+  expect_false(any(.path_rel_is_safe(
+    c(
+      "a\nb",
+      "data:extra",
+      "sub/aux.txt",
+      "result./file",
+      "sub/nul ",
+      "com1/x"
+    ),
+    windows = TRUE
+  )))
   expect_false(any(.path_rel_is_safe(unsafe)))
   expect_error(.path_join_remote("d", c("ok", "../x")), "Unsafe path")
   expect_identical(.path_join_remote("d", "sub/b"), file.path("d", "sub/b"))
@@ -119,4 +131,105 @@ test_that("remote listings cannot write outside the download directory", {
   })
   expect_error(.download_fetch(target, dest, FALSE), "Unsafe path")
   expect_false(file.exists(file.path(dir, "escaped.txt")))
+})
+
+test_that("fetch planning protects project state and both mapped label names", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  writeLines("directories: {}", file.path(root, "_projr.yml"))
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    source <- list(content = "raw-data")
+    local_mocked_bindings(projr_path_get_dir = function(...) {
+      file.path(root, ".git", "objects")
+    })
+    expect_error(.source_check_paths(list(source)), "protected directory")
+    source$from <- c(`raw-data` = "sub/name")
+    expect_error(.source_check_paths(list(source)), "distinct directory name")
+    expect_error(.source_record_path("sub/name"), "distinct directory name")
+  })
+})
+
+test_that("local storage and fetch records reject linked parents and leaves", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  writeLines("directories: {}", file.path(root, "_projr.yml"))
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    fs::dir_create(c("archive", "payload", ".projr", "outside"))
+    writeLines("keep", "outside/held")
+    writeLines("data", "payload/data")
+    fs::link_create(fs::path_abs("outside/held"), "archive/data")
+    expect_error(
+      .remote_file_add_local("data", "payload", "archive"),
+      "through the link"
+    )
+    expect_error(
+      .remote_file_get_local("archive", "data", "payload"),
+      "through the link"
+    )
+    expect_identical(readLines("outside/held"), "keep")
+    fs::link_create(fs::path_abs("outside"), ".projr/source")
+    expect_error(.source_record_path("raw-data"), "through the link")
+    fs::link_create(fs::path_abs("outside"), "archive/raw-data")
+    expect_error(
+      .manifest_store_write(
+        .empty_tbl_get_manifest("raw-data", "v1"),
+        "archive",
+        NULL
+      ),
+      "through the link"
+    )
+    expect_identical(list.files("outside"), "held")
+  })
+})
+
+test_that("release metadata must identify the requested local filename", {
+  skip_if(.is_test_select())
+  dest <- file.path(withr::local_tempdir(), "download")
+  expect_error(
+    .remote_file_get_all_github_httr(
+      "owner/repo",
+      "tag",
+      "VERSION.zip",
+      dest,
+      asset = list(id = 1, name = "different.zip")
+    ),
+    "metadata names a different file"
+  )
+  expect_error(
+    .remote_file_get_all_github_httr(
+      "owner/repo",
+      "tag",
+      "sub/payload",
+      dest,
+      asset = list(id = 1, name = "sub/payload")
+    ),
+    "asset filename"
+  )
+  expect_false(dir.exists(dest))
+})
+
+test_that("single-file GitHub reads validate paths and clear staging on failure", {
+  skip_if(.is_test_select())
+  dest <- withr::local_tempdir()
+  stage <- file.path(withr::local_tempdir(), "stage")
+  local_mocked_bindings(
+    .remote_check_exists = function(...) TRUE,
+    .dir_create_tmp_random = function() {
+      dir.create(stage)
+      stage
+    },
+    .remote_file_get_all_github = function(...) stop("download interrupted")
+  )
+  remote <- list(tag = "archive", fn = "data.zip")
+  expect_error(
+    .remote_file_get_github(remote, "../outside", dest),
+    "Unsafe path"
+  )
+  expect_false(dir.exists(stage))
+  expect_error(
+    .remote_file_get_github(remote, "data.csv", dest),
+    "download interrupted"
+  )
+  expect_false(dir.exists(stage))
 })

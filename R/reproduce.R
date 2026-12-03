@@ -52,12 +52,11 @@ projr_reproduce <- function(
   build <- .reproduce_checkout(repo, branch, commit, version, path)
   path <- build$path
   parent <- dirname(path)
-  scratch <- tempfile(
+  scratch <- .dir_create_private(
     "projr-reproduce-stage-",
     tmpdir = if (file.access(parent, 2L) == 0L) parent else tempdir()
   )
-  fs::dir_create(scratch)
-  on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
+  on.exit(unlink(scratch, recursive = TRUE, expand = FALSE), add = TRUE)
 
   baseline_path <- path
   if (build$code_commit != build$metadata_commit) {

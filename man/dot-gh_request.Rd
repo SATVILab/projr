@@ -37,7 +37,7 @@ A list with \code{status} (integer), \code{headers} (named list, lower-case
 names) and \code{body_raw} (raw vector; empty when \code{dest_file} is used).
 }
 \description{
-A thin wrapper around curl. Redirects are followed; libcurl does not send
+A thin wrapper around curl. GET requests follow redirects; libcurl does not send
 the \code{Authorization} header to a different host (such as GitHub's asset
 storage) after a redirect.
 }

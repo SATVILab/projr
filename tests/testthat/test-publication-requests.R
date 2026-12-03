@@ -246,3 +246,75 @@ test_that("an absent GitHub release has an empty read-only publication baseline"
     expect_null(.gh_read_release("fixture/project", "absent", "fixture-token"))
   })
 })
+
+test_that("GitHub verifies saved assets before replacement and fences rollback", {
+  skip_if(.is_test_select())
+  scope <- new.env(parent = emptyenv())
+  scope$backups <- list()
+  scope$workspace <- withr::local_tempdir()
+  scope$repo <- "sample/project"
+  scope$tag <- "share"
+  scope$api <- "https://example.invalid"
+  scope$claim_id <- 4L
+  asset <- list(
+    id = 3L,
+    name = "sample.zip",
+    size = 3L,
+    digest = paste0("sha256:", strrep("0", 64L))
+  )
+  scope$release <- list(id = 1L, assets = list(sample.zip = asset))
+  local_mocked_bindings(.remote_file_get_all_github_httr = function(
+    repo,
+    tag,
+    fn,
+    dest_dir,
+    api_url,
+    max_bytes,
+    ...
+  ) {
+    expect_identical(api_url, scope$api)
+    expect_identical(max_bytes, asset$size)
+    fs::dir_create(dest_dir)
+    path <- file.path(dest_dir, fn)
+    writeBin(charToRaw("abc"), path)
+    path
+  })
+  expect_error(.pub_github_backup(scope, "sample.zip"), "do not match")
+  expect_length(scope$backups, 0L)
+  scope$release$assets$sample.zip$digest <- paste0(
+    "sha256:",
+    digest::digest(charToRaw("abc"), "sha256", serialize = FALSE)
+  )
+  .pub_github_backup(scope, "sample.zip")
+  expect_true(file.exists(scope$backups$sample.zip$path))
+
+  old <- .pub_state$github
+  withr::defer(.pub_state$github <- old)
+  .pub_state$github <- scope
+  local_mocked_bindings(.gh_release_for_upload = function(...) {
+    list(id = 1L, assets = list())
+  })
+  expect_error(.pub_github_rollback(), "claim changed")
+})
+
+test_that("a missing local backup leaves the destination in place", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  usethis::with_project(project, {
+    root <- withr::local_tempdir()
+    fs::dir_create(file.path(root, ".projr"))
+    writeLines("original", file.path(root, "file"))
+    backup <- .pub_local_backup(
+      root,
+      list(`path-append-label` = FALSE),
+      "output"
+    )
+    writeLines("current", file.path(root, "file"))
+    unlink(file.path(backup$path, "file"))
+    expect_error(
+      backup$restore(),
+      "Missing or changed local publication backup"
+    )
+    expect_identical(readLines(file.path(root, "file")), "current")
+  })
+})

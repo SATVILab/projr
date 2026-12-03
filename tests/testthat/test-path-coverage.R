@@ -738,3 +738,64 @@ test_that(".path_force_abs_check validates inputs", {
   expect_error(.path_force_abs_check(123, NULL))
   expect_error(.path_force_abs_check(character(0), NULL))
 })
+
+test_that("copy and move preflight links before clearing or installing files", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  writeLines("{}", file.path(root, "_projr.yml"))
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    fs::dir_create(c("input/sub", "empty", "existing", "other"))
+    writeLines("data", "input/sub/result")
+    writeLines("first", "input/a")
+    writeLines("keep", "existing/sentinel")
+    fs::link_create(fs::path_abs("other"), "existing/sub")
+    files <- c("a", "sub/result")
+    expect_error(
+      .dir_copy_exact_file(files, "input", "existing"),
+      "through the link"
+    )
+    expect_error(.dir_move("input", "existing"), "through the link")
+    expect_identical(readLines("existing/sentinel"), "keep")
+    expect_false(file.exists("existing/a"))
+    expect_true(file.exists("input/a"))
+    fs::link_create(fs::path_abs("input/a"), "input/alias")
+    expect_error(.dir_move("input", "empty"), "link or special file")
+    expect_length(list.files("empty"), 0)
+    .dir_copy_file("alias", "input", "empty")
+    expect_identical(readLines("empty/alias"), "first")
+    expect_false(fs::link_exists("empty/alias"))
+    fs::link_create(fs::path_abs("existing/sentinel"), "input/external")
+    expect_error(
+      .dir_copy_file(c("a", "external"), "input", "empty"),
+      "inside its directory"
+    )
+    expect_false(file.exists("empty/a"))
+  })
+})
+
+test_that("move cleanup keeps excluded entries and treats directory names literally", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  from <- file.path(root, "input")
+  to <- file.path(root, "out")
+  fs::dir_create(file.path(from, c("[one]", "o", "nested")))
+  writeLines("keep", file.path(from, "o", "x"))
+  writeLines("keep", file.path(from, "nested", "held"))
+  writeLines("move", file.path(from, "[one]", "moved"))
+  .dir_move(from, to, dir_exc = "o", fn_exc = "nested/held")
+  expect_identical(readLines(file.path(to, "[one]", "moved")), "move")
+  expect_false(dir.exists(file.path(from, "[one]")))
+  expect_true(file.exists(file.path(from, "o", "x")))
+  expect_true(file.exists(file.path(from, "nested", "held")))
+})
+
+test_that("an explicit file can be copied into a nested archive without overwriting its source", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  nested <- file.path(root, "archive")
+  writeLines("history", file.path(root, "CHANGELOG.md"))
+  expect_true(.dir_copy_file("CHANGELOG.md", root, nested))
+  expect_identical(readLines(file.path(nested, "CHANGELOG.md")), "history")
+  expect_error(.dir_copy_file("CHANGELOG.md", root, root), "overlaps")
+})

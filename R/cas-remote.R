@@ -78,7 +78,7 @@
     if (!file.exists(path)) {
       fs::dir_create(dirname(path))
       partial <- tempfile(tmpdir = dirname(path))
-      on.exit(unlink(partial))
+      on.exit(unlink(partial, expand = FALSE))
       scoped(
         if (hf) .hf_get(full(key), partial) else .s3_get(full(key), partial)
       )
@@ -118,7 +118,7 @@
   flush <- function() {
     if (length(pending)) {
       .hf_put_data(unname(pending), names(pending))
-      unlink(unname(pending))
+      unlink(unname(pending), expand = FALSE)
       pending <<- character()
       bytes <<- 0
     }
@@ -168,7 +168,7 @@
           checksum = object$kind == "file"
         ))
       ) {
-        unlink(frozen)
+        unlink(frozen, expand = FALSE)
         .cas_store_check_key(key, get(key))
       }
     } else if (object$kind == "snapshot") {
@@ -210,7 +210,10 @@
   accounting <- .cas_accounting(type, root)
   prepared <- .pub_take_prepared(type, title) %||%
     .pub_prepare(type, accounting)
-  on.exit(unlink(prepared$workspace, recursive = TRUE), add = TRUE)
+  on.exit(
+    unlink(prepared$workspace, recursive = TRUE, expand = FALSE),
+    add = TRUE
+  )
   release <- .pub_claim(type, root, shared = TRUE, labels = labels)
   on.exit(release(), add = TRUE, after = FALSE)
   .pub_check_observation(type, prepared)

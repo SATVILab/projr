@@ -461,7 +461,7 @@
           try(.pub_pending_observe(type, prepared), silent = TRUE)
         }
         if (!is.null(local_backup) && (completed || local_backup$restored)) {
-          unlink(local_backup$path, recursive = TRUE)
+          unlink(local_backup$path, recursive = TRUE, expand = FALSE)
         }
         if (!is.null(prepared)) {
           if (recovery_failed && type == "github") {
@@ -470,7 +470,7 @@
               prepared$workspace
             )
           } else {
-            unlink(prepared$workspace, recursive = TRUE)
+            unlink(prepared$workspace, recursive = TRUE, expand = FALSE)
           }
         }
         release()

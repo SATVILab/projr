@@ -53,6 +53,8 @@ by \code{projr_init_hf()} or \verb{hf auth login}, else \code{HF_TOKEN} and the 
 login.
 }
 
+Start the name with a letter or digit. The remaining characters can be
+letters, digits, periods, underscores or hyphens.
 Default (NULL) uses the usual lookup directly.}
 
 \item{structure}{"archive" (default), "latest", or "cas" for a content-addressed tree archive.}

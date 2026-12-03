@@ -5,6 +5,7 @@
 # The files to fetch: one row per file with its URL, name and checksum, and
 # an `id` when the source has a pin, record or deposition identifier.
 .download_target <- function(type, def) {
+  .yml_check_remote_download(type, list(source = def))
   if (type == "url") {
     return(list(
       id = def[["sha256"]],
@@ -17,9 +18,18 @@
       )
     ))
   }
+  api <- sub(
+    "/+$",
+    "",
+    Sys.getenv("PROJR_ZENODO_API", "https://zenodo.org/api")
+  )
+  origin <- .https_origin(api, "Zenodo")
+  if (grepl("[?#]", api)) {
+    stop("The Zenodo API URL must omit queries and fragments.", call. = FALSE)
+  }
   token <- .zenodo_token(def[["token"]])
   draft <- def[["draft"]]
-  record <- if (!is.null(draft)) {
+  path <- if (!is.null(draft)) {
     if (is.null(token)) {
       stop(
         "Set ZENODO_TOKEN to download Zenodo draft ",
@@ -28,32 +38,23 @@
         call. = FALSE
       )
     }
-    prefix <- paste0(.zenodo_api_base(), "/")
-    if (!startsWith(prefix, "https://")) {
-      stop("Zenodo drafts require an HTTPS API URL.", call. = FALSE)
-    }
-    deposition <- .zenodo_record_get(
-      paste0("deposit/depositions/", draft),
-      token
-    )
-    if (
-      !identical(as.character(deposition$id), as.character(draft)) ||
-        !identical(deposition$submitted, FALSE)
-    ) {
-      stop(
-        "Zenodo deposition ",
-        draft,
-        " is not the requested unpublished draft.",
-        call. = FALSE
-      )
-    }
-    deposition
+    paste0("deposit/depositions/", draft)
   } else if (!is.null(def[["record"]])) {
-    .zenodo_record_get(paste0("records/", def[["record"]]), token)
+    paste0("records/", def[["record"]])
   } else {
-    .zenodo_record_get(
-      paste0("records/", def[["concept"]], "/versions/latest"),
-      token
+    paste0("records/", def[["concept"]], "/versions/latest")
+  }
+  record <- .zenodo_record_get(api, path, token)
+  if (
+    !is.null(draft) &&
+      (!identical(as.character(record[["id"]]), as.character(draft)) ||
+        !identical(record[["submitted"]], FALSE))
+  ) {
+    stop(
+      "Zenodo deposition ",
+      draft,
+      " is not the requested unpublished draft.",
+      call. = FALSE
     )
   }
   kind <- if (is.null(draft)) "record" else "draft"
@@ -97,6 +98,13 @@
     },
     character(1L)
   )
+  send_token <- vapply(
+    urls,
+    .https_origin,
+    character(1L),
+    service = "Zenodo"
+  ) ==
+    origin
   if (!is.null(draft)) {
     # Depositions return MD5 with or without the algorithm prefix.
     checksum <- sub("^([0-9a-fA-F]{32})$", "md5:\\1", checksum)
@@ -108,7 +116,20 @@
         call. = FALSE
       )
     }
-    if (any(!startsWith(urls, prefix))) {
+    # Compare the parsed paths, including the API directory boundary.
+    url_path <- function(url) {
+      curl::curl_parse_url(url, decode = FALSE, params = FALSE)$path
+    }
+    prefix <- paste0(sub("/+$", "", url_path(api)), "/")
+    paths <- vapply(urls, url_path, character(1L))
+    relative <- utils::URLdecode(substring(paths, nchar(prefix) + 1L))
+    if (
+      any(
+        !send_token |
+          !startsWith(paths, prefix) |
+          !.path_rel_is_safe(relative, windows = FALSE)
+      )
+    ) {
       stop(
         "Invalid file download URL for Zenodo draft ",
         draft,
@@ -127,6 +148,7 @@
     token = token,
     files = data.frame(
       url = urls,
+      send_token = send_token,
       path = wanted,
       algo = ifelse(nzchar(checksum), sub(":.*$", "", checksum), NA),
       hash = ifelse(nzchar(checksum), sub("^[^:]*:", "", checksum), NA)
@@ -141,7 +163,8 @@
     file <- target$files[i, ]
     dest <- .path_join_remote(dir, file$path)
     fs::dir_create(dirname(dest))
-    .download_file(file$url, dest, target$token)
+    token <- if (isTRUE(file$send_token)) target$token
+    .download_file(file$url, dest, token)
     if (!is.na(file$algo)) {
       actual <- switch(
         file$algo,
@@ -156,27 +179,19 @@
         )
       )
       if (!identical(tolower(actual), tolower(file$hash))) {
-        stop(
-          "Checksum mismatch for ",
-          file$path,
-          " from ",
-          file$url,
-          ".",
-          call. = FALSE
-        )
+        stop("Checksum mismatch for ", file$path, ".", call. = FALSE)
       }
     } else {
       warning(
         "Downloaded ",
-        file$url,
+        file$path,
         " without a checksum. Set sha256 on the remote to verify it.",
         call. = FALSE
       )
     }
     if (isTRUE(extract) && grepl("[.]zip$", dest, ignore.case = TRUE)) {
-      .size_check_zip(dest)
-      utils::unzip(dest, exdir = dirname(dest))
-      unlink(dest)
+      .unzip_remote(dest, dirname(dest))
+      unlink(dest, expand = FALSE)
     }
   }
   invisible(dir)
@@ -187,19 +202,17 @@
   if (!is.null(token)) {
     curl::handle_setheaders(handle, Authorization = paste("Bearer", token))
   }
-  .size_download(
-    curl::curl_download(url, dest, handle = handle, quiet = TRUE),
-    url
-  )
+  curl::handle_setopt(handle, failonerror = TRUE)
+  stage <- tempfile(tmpdir = dirname(dest))
+  on.exit(unlink(stage, expand = FALSE))
+  .http_fetch(url, handle, stage, filename = basename(dest))
+  fs::file_move(stage, dest)
+  invisible(dest)
 }
 
-.zenodo_api_base <- function() {
-  sub("/+$", "", Sys.getenv("PROJR_ZENODO_API", "https://zenodo.org/api"))
-}
-
-.zenodo_record_get <- function(path, token = NULL) {
-  response <- curl::curl_fetch_memory(
-    paste0(.zenodo_api_base(), "/", path),
+.zenodo_record_get <- function(api, path, token) {
+  response <- .http_fetch(
+    paste0(api, "/", path),
     handle = curl::handle_setheaders(
       .http_handle(),
       Accept = "application/json",
@@ -230,6 +243,7 @@
   }
   value <- Sys.getenv(var)
   if (nzchar(value)) {
+    .http_check_auth_redirects("Zenodo")
     return(value)
   }
   if (!is.null(name)) {

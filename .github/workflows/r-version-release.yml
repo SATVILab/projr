@@ -10,18 +10,27 @@ on:
   # r-prepare-release.yml and merge its pull request.
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-package-release
+  queue: max
+
 jobs:
-  release:
+  build:
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+      github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    concurrency:
-      group: publish-package-release
-      queue: max
-    permissions:
-      contents: write
+    outputs:
+      version: ${{ steps.stable.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Select the stable package version
         id: stable
         shell: bash
@@ -52,9 +61,61 @@ jobs:
 
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         if: steps.stable.outputs.version != ''
-      - uses: MiguelRodo/actions/r-version-release@bf850afe48d42ac221079cfede39021d0574c15a # v3.0.0
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         if: steps.stable.outputs.version != ''
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          version: ${{ steps.stable.outputs.version }}
-          version_force: true
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        if: steps.stable.outputs.version != ''
+      - name: Build R package
+        if: steps.stable.outputs.version != ''
+        run: R CMD build .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.stable.outputs.version != ''
+        with:
+          name: source-package
+          path: projr_${{ steps.stable.outputs.version }}.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  release:
+    if: needs.build.outputs.version != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          fetch-depth: 0
+      # Use the same tag verification and update scripts as r-version-release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: MiguelRodo/actions
+          ref: bf850afe48d42ac221079cfede39021d0574c15a # v3.0.0
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: source-package
+          path: ${{ runner.temp }}/source-package
+      - name: Create or verify the stable tag
+        working-directory: project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          bash ../release-tools/scripts/ensure-release-tag.sh "$TAG"
+      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: ${{ env.TAG }}
+          generate_release_notes: true
+          make_latest: true
+          files: ${{ runner.temp }}/source-package/projr_${{ needs.build.outputs.version }}.tar.gz
+          fail_on_unmatched_files: true
+      - name: Update floating release tags
+        working-directory: project
+        run: bash ../release-tools/scripts/update-floating-release-tags.sh "$TAG"

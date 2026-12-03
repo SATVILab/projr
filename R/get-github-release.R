@@ -123,7 +123,7 @@
   if (!dir.create(stage, mode = "0700")) {
     return(download(workspace))
   }
-  on.exit(unlink(stage, recursive = TRUE))
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
   file <- download(stage)
   hash <- digest::digest(file = file, algo = "sha256")
   # A truncated or malformed transfer must never poison future downloads.

@@ -82,7 +82,8 @@ run its scripts and hooks, change project files and publish configured
 outputs. projr remembers approval for this checkout in the user's R
 configuration directory. In a noninteractive session, pass the root
 explicitly (for example, \code{project = "."}) to authorize this build without
-saving approval.}
+saving approval. Configured external directories used for build cleanup
+may also need approval through \code{\link[=projr_path_allow]{projr_path_allow()}}.}
 
 \item{force_stages}{Run all selected stages afresh with \code{TRUE}, or supply
 exact pipeline-qualified names such as \code{"primary:fit"}. The default

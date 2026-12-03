@@ -53,6 +53,12 @@
 }
 
 .s3_client <- function(target = .s3_target()) {
+  # Completed destinations represent the bucket root with an empty prefix.
+  if (identical(target[["prefix"]], "")) {
+    target[["prefix"]] <- NULL
+  }
+  # Historical build records also reach this client during retrieval.
+  .yml_check_remote_s3(target, "S3 remote")
   .dep_install_only("paws.storage")
   config <- list(
     region = target[["region"]] %||% "us-east-1",
@@ -108,17 +114,29 @@
   client <- .s3_client()
   keys <- character()
   token <- NULL
+  seen <- character()
   repeat {
     args <- list(Bucket = .s3_bucket(), Prefix = search)
     if (!is.null(token)) {
       args$ContinuationToken <- token
     }
     page <- do.call(client$list_objects_v2, args)
-    keys <- c(keys, vapply(page$Contents, `[[`, character(1L), "Key"))
+    batch <- vapply(page$Contents, `[[`, character(1L), "Key")
+    if (any(!startsWith(batch, search))) {
+      stop("S3 listed an object outside the requested prefix.", call. = FALSE)
+    }
+    keys <- c(keys, batch)
     if (!isTRUE(page$IsTruncated)) {
       break
     }
     token <- page$NextContinuationToken
+    if (!.is_string(token) || token %in% seen) {
+      stop(
+        "S3 returned invalid pagination for the object listing.",
+        call. = FALSE
+      )
+    }
+    seen <- c(seen, token)
   }
   keys
 }
@@ -214,10 +232,12 @@
     params = list(Bucket = .s3_bucket(), Key = .s3_key(key)),
     expires_in = 900L
   )
-  .size_download(
-    curl::curl_download(url, path, quiet = TRUE, handle = .http_handle()),
-    key
+  # The SDK can also resolve an endpoint from its own configuration.
+  .yml_check_remote_s3(
+    list(bucket = .s3_bucket(), endpoint = sub("[?#].*$", "", url)),
+    "S3 download"
   )
+  .download_file(url, path)
   invisible(path)
 }
 
@@ -283,10 +303,19 @@
   }
   for (start in seq.int(1L, length(keys), by = 1000L)) {
     batch <- keys[start:min(start + 999L, length(keys))]
-    .s3_client()$delete_objects(
+    result <- .s3_client()$delete_objects(
       Bucket = .s3_bucket(),
       Delete = list(Objects = lapply(batch, function(key) list(Key = key)))
     )
+    # S3 can report per-object failures in a successful HTTP response.
+    if (length(result$Errors)) {
+      stop(
+        "S3 failed to delete ",
+        length(result$Errors),
+        " object(s).",
+        call. = FALSE
+      )
+    }
   }
   invisible(length(keys) > 0L)
 }

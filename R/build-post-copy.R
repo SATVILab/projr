@@ -99,8 +99,9 @@
 
   sysdata <- .dir_get_cache_auto_version("R", "sysdata.rda", profile = NULL)
   if (file.exists(sysdata)) {
-    fs::dir_create(.path_get("R"))
-    fs::file_copy(sysdata, .path_get("R", "sysdata.rda"), overwrite = TRUE)
+    target <- .project_write_path(.path_get("R", "sysdata.rda"))
+    fs::dir_create(dirname(target))
+    fs::file_copy(sysdata, target, overwrite = TRUE)
     .cli_info("Copied internal package data to R/sysdata.rda")
   }
   invisible(TRUE)

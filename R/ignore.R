@@ -134,7 +134,8 @@
   file_vec,
   path,
   refresh_directories = TRUE,
-  reset = FALSE
+  reset = FALSE,
+  root = .path_get()
 ) {
   if (
     refresh_directories &&
@@ -191,6 +192,7 @@
   }
   bytes <- c(if (has_bom) bom, charToRaw(paste0(result, collapse = "")))
 
+  .project_write_path(path, root)
   target <- if (exists) fs::path_real(path) else path
   tmp <- tempfile(".projr-ignore-", tmpdir = dirname(target))
   on.exit(unlink(tmp))

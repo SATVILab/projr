@@ -71,7 +71,7 @@
   }
   config <- yaml::read_yaml(template, eval.expr = FALSE)
   metadata <- config[["metadata"]] %||% list()
-  desc_path <- file.path(root, "DESCRIPTION")
+  desc_path <- .init_project_file(root, file.path(root, "DESCRIPTION"))
   desc_exists <- file.exists(desc_path)
   desc <- choose(
     desc,
@@ -125,6 +125,7 @@
     if (!is.null(path)) {
       .assert_string(path, required = TRUE, nm = label)
       config$directories[[label]]$path <- path
+      paths[[label]] <- path
     }
   }
   readme_exists <- any(file.exists(file.path(
@@ -220,7 +221,7 @@
   }
   .init_ignore_starter(.path_get())
   .build_ensure_version()
-  .init_dir_std(dir)
+  .init_dir_std(dir, paths)
   .init_r()
   if (!isFALSE(license)) {
     .init_license_std(license)
@@ -235,7 +236,7 @@
     .init_renv(FALSE, bioc)
   }
   if (readme_rmd) {
-    .init_readme_std_impl_render()
+    .init_readme_std_impl_render(generated = TRUE)
   }
   if (cite) {
     projr_init_cite()
@@ -300,7 +301,7 @@
     "family-name" = "LAST_NAME",
     email = "EMAIL"
   )
-  values <- setNames(
+  values <- stats::setNames(
     as.list(Sys.getenv(paste0("PROJR_", fields))),
     names(fields)
   )
@@ -346,9 +347,64 @@
     ) {
       break
     }
-    values <- setNames(lapply(questions, .init_project_answer), names(fields))
+    values <- stats::setNames(
+      lapply(questions, .init_project_answer),
+      names(fields)
+    )
   }
   if (length(authors)) authors
+}
+
+.metadata_literal <- function(x, citation = FALSE) {
+  if (!is.call(x)) {
+    return(is.atomic(x) || identical(x, quote(expr = )))
+  }
+  allowed <- list(
+    quote(c),
+    quote(base::c),
+    quote(list),
+    quote(base::list),
+    quote(person),
+    quote(utils::person),
+    quote(personList),
+    quote(utils::personList)
+  )
+  if (citation) {
+    allowed <- c(
+      allowed,
+      list(
+        quote(bibentry),
+        quote(utils::bibentry),
+        quote(citEntry),
+        quote(utils::citEntry),
+        quote(citHeader),
+        quote(utils::citHeader),
+        quote(citFooter),
+        quote(utils::citFooter)
+      )
+    )
+  }
+  any(vapply(allowed, identical, logical(1L), x[[1L]])) &&
+    all(vapply(as.list(x)[-1L], .metadata_literal, logical(1L), citation))
+}
+
+# Authors@R is an R expression. Only interpret literal person records.
+.description_authors <- function(package) {
+  field <- package$get_field("Authors@R", default = "")
+  tryCatch(
+    {
+      expr <- str2expression(field)
+      if (length(expr) == 1L && .metadata_literal(expr[[1L]])) {
+        authors <- eval(
+          expr[[1L]],
+          list(person = utils::person, personList = utils::personList),
+          baseenv()
+        )
+        if (inherits(authors, "person")) authors
+      }
+    },
+    error = function(e) NULL
+  )
 }
 
 .init_project_package_metadata <- function(path) {
@@ -357,7 +413,7 @@
   metadata <- lapply(fields, function(field) {
     package$get_field(field, default = "")
   })
-  authors <- tryCatch(package$get_authors(), error = function(e) NULL)
+  authors <- .description_authors(package)
   if (length(authors)) {
     metadata$authors <- lapply(seq_along(authors), function(i) {
       author <- authors[i]
@@ -442,7 +498,7 @@
 }
 
 .init_project_citation <- function(metadata) {
-  path <- .path_get("CITATION.cff")
+  path <- .project_write_path(.path_get("CITATION.cff"))
   if (file.exists(path)) {
     return(invisible(FALSE))
   }

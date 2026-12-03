@@ -141,6 +141,7 @@
     pre = pre,
     empty = empty
   )
+  .path_check_no_links(path, fs::path_rel(path_dir, path))
   # An unlabeled latest destination shares its root with release metadata.
   # Archive readers also need to know when versions live directly at that root.
   if (!pre && isTRUE(empty)) {
@@ -367,11 +368,12 @@
     )
     return(character(0L))
   }
-  .dir_copy(
-    remote,
-    path_dir_save_local,
-    fn_exc = .remote_local_metadata_pattern(remote)
-  )
+  files <- .remote_file_ls_local(remote)
+  if (length(files)) {
+    .path_join_remote(path_dir_save_local, files)
+    .dir_copy_file(files, remote, path_dir_save_local)
+  }
+  invisible(TRUE)
 }
 
 # ========================
@@ -390,7 +392,7 @@
   if (!file.exists(path_remote_fn)) {
     return(character(0L))
   } else {
-    path_fn <- file.path(path_dir_save_local, basename(fn))
+    path_fn <- .path_join_remote(path_dir_save_local, basename(fn))
     fs::file_copy(path_remote_fn, path_fn, overwrite = TRUE)
     path_fn
   }
@@ -402,11 +404,11 @@
 
 .remote_file_ls_local <- function(remote) {
   .assert_string(remote, TRUE)
-  pattern <- .remote_local_metadata_pattern(remote)
-  if (is.null(pattern)) {
-    return(.file_ls(path_dir = remote))
-  }
-  .hash_dir_files(remote, pattern)
+  .hash_dir_files(
+    remote,
+    .remote_local_metadata_pattern(remote),
+    allow_links = FALSE
+  )
 }
 
 # ========================
@@ -422,7 +424,6 @@
     return(invisible(FALSE))
   }
   .assert_string(remote, TRUE)
-  .path_check_no_links(remote, fn)
   fn_vec <- .file_filter_exists(.path_join_remote(remote, fn))
   if (length(fn_vec) == 0L) {
     .cli_debug(
@@ -457,6 +458,8 @@
   .assert_path_not_file(path_dir_local)
   .assert_string(remote, TRUE)
 
+  .path_join_remote(path_dir_local, fn)
+  .path_join_remote(remote, fn)
   # This will create the directory if it doesn't exist
   copied <- .dir_copy_file(
     fn = fn,

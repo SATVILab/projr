@@ -21,8 +21,8 @@ Common variations are also accepted (e.g., "ccby", "apache", "mit").}
 Directory label (e.g., "output", "raw-data", "docs", "cache").}
 
 \item{authors}{character vector.
-Authors or copyright holders. If NULL, attempts to get from DESCRIPTION file
-or uses "Project Authors" as default.}
+Authors or copyright holders. If \code{NULL}, projr uses literal \code{person()} records
+in \code{Authors@R} from DESCRIPTION, or \code{"Project Authors"} when unavailable.}
 
 \item{year}{integer.
 Copyright year. If NULL, uses current year.}

@@ -30,16 +30,22 @@ test_that(".init_git_github stops before creating a repository when authenticati
 })
 
 # Repository creation against a mocked GitHub API. The mocked response points
-# the clone URL at a local bare repository, so the remote and push are real.
+# to GitHub. Substitute a local bare repository for the actual Git push.
 .test_github_create_mock <- function(env = parent.frame(), status = 201L) {
   bare <- tempfile("projr-bare-")
   gert::git_init(bare, bare = TRUE)
   withr::defer(unlink(bare, recursive = TRUE), envir = env)
   calls <- new.env()
   calls$requests <- list()
+  add_remote <- .git_remote_add
   testthat::local_mocked_bindings(
     .auth_get_github_pat_find = function(...) "fixture-token",
+    .init_github_token_login = function(token) "fixture-user",
     .gh_repo_check_exists_httr = function(owner, repo, ...) FALSE,
+    .git_remote_add = function(name, url) {
+      expect_match(url, "^https://github[.]com/fixture-(user|org)/")
+      add_remote(name, bare)
+    },
     .gh_api_post = function(url, body, token) {
       calls$requests <- c(
         calls$requests,
@@ -54,11 +60,22 @@ test_that(".init_git_github stops before creating a repository when authenticati
           )
         ))
       }
+      owner <- if (grepl("/orgs/", url)) {
+        basename(dirname(url))
+      } else {
+        "fixture-user"
+      }
       list(
         status = 201L,
         body = list(
-          html_url = paste0("https://github.com/fixture/", body$name),
-          clone_url = bare
+          private = body$private,
+          html_url = paste("https://github.com", owner, body$name, sep = "/"),
+          clone_url = paste(
+            "https://github.com",
+            owner,
+            paste0(body$name, ".git"),
+            sep = "/"
+          )
         )
       )
     },
@@ -150,4 +167,28 @@ test_that("a GitHub API error leaves the project without a remote", {
     },
     quiet = TRUE
   )
+})
+
+test_that("GitHub setup verifies the owner and visibility before pushing", {
+  skip_if(.is_test_select())
+  local_mocked_bindings(
+    .auth_check_github = function(...) TRUE,
+    .auth_get_github_pat_find = function(...) "fixture",
+    .init_github_token_login = function(...) "first",
+    .init_project_name = function() "project",
+    .init_github_handle_existing_repo = function(...) FALSE,
+    .auth_github_host = function() "https://github.com",
+    .gh_repo_create_httr = function(...) {
+      list(
+        html_url = "https://github.com/first/project",
+        clone_url = "https://github.com/first/project.git",
+        private = FALSE
+      )
+    }
+  )
+  expect_error(
+    .init_github_impl_user("second", public = FALSE),
+    "requested user"
+  )
+  expect_error(.init_github_impl_user("first", public = FALSE), "visibility")
 })

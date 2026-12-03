@@ -335,14 +335,18 @@
   invisible(path_dir)
 }
 
+# Reserve a private directory before placing staged payloads or backups in it.
+.dir_create_private <- function(prefix, tmpdir) {
+  path <- tempfile(prefix, tmpdir = tmpdir)
+  if (!dir.create(path, mode = "0700", showWarnings = FALSE)) {
+    stop("Cannot create private staging directory: ", path, call. = FALSE)
+  }
+  path
+}
+
 # random directory in temp
 .dir_create_tmp_random <- function() {
-  path_dir <- .dir_get_tmp_random_path()
-  while (dir.exists(path_dir)) {
-    path_dir <- .dir_get_tmp_random_path()
-  }
-  .dir_create(path_dir)
-  path_dir
+  .dir_create_private("projr-", tempdir())
 }
 
 .dir_get_tmp_random_path <- function() {
@@ -399,7 +403,7 @@
     if (!dir.exists(path[[i]])) {
       next
     }
-    unlink(path[[i]], recursive = TRUE)
+    unlink(path[[i]], recursive = TRUE, expand = FALSE)
   }
   invisible(TRUE)
 }
@@ -544,8 +548,7 @@
 # make second directory exactly like first,
 # whilst not removing contents from first
 .dir_copy_exact <- function(path_dir_from, path_dir_to, dir_exc = NULL) {
-  .dir_clear(path_dir_to)
-  .dir_copy(path_dir_from, path_dir_to, dir_exc = dir_exc)
+  .dir_copy(path_dir_from, path_dir_to, dir_exc = dir_exc, clear = TRUE)
 }
 
 # make second directory exactly like first,
@@ -556,15 +559,12 @@
   dir_exc = NULL,
   fn_exc = NULL
 ) {
-  # Clear destination directory first
-  .dir_clear(path_dir_to)
-
-  # Moving files and directories
   .dir_move(
     path_dir_from = path_dir_from,
     path_dir_to = path_dir_to,
     dir_exc = dir_exc,
-    fn_exc = fn_exc
+    fn_exc = fn_exc,
+    clear = TRUE
   )
 }
 
@@ -573,49 +573,105 @@
   path_dir_from,
   path_dir_to,
   dir_exc = NULL,
-  fn_exc = NULL
+  fn_exc = NULL,
+  clear = FALSE
 ) {
   .assert_string(path_dir_from, TRUE)
   .assert_string(path_dir_to, TRUE)
   .assert_chr(dir_exc)
   .assert_chr(fn_exc)
-  .file_ls(path_dir_from) |>
-    .path_filter_spec(dir_exc) |>
-    .path_filter_spec(fn_exc) |>
-    .path_filter_spec_add_back_file(path_dir_from, dir_exc) |>
-    .dir_copy_file(path_dir_from, path_dir_to)
-  # .dir_copy_tree(
-  #   path_dir_from = path_dir_from, path_dir_to = path_dir_to
-  # )
+  .assert_dir_exists(path_dir_from, TRUE)
+  .dir_transfer_check(path_dir_from, path_dir_to, character())
+  files <- .hash_dir_files(path_dir_from, c(dir_exc, fn_exc)) |>
+    .path_filter_spec_add_back_file(path_dir_from, dir_exc)
+  .dir_copy_file(files, path_dir_from, path_dir_to, clear = clear)
   invisible(TRUE)
 }
 
 .dir_copy_exact_file <- function(fn, path_dir_from, path_dir_to) {
-  # mimick files while preserving their
-  # relative paths within a particular directory
-  .dir_clear(path_dir_to)
-  .dir_copy_file(fn, path_dir_from, path_dir_to)
+  .dir_copy_file(fn, path_dir_from, path_dir_to, clear = TRUE)
 }
 
-.dir_copy_file <- function(fn, path_dir_from, path_dir_to) {
-  # relative paths within a particular directory
+# Make every decision about a transfer before clearing a directory or moving
+# its first file. fs::file_copy/file_move treat a directory target specially.
+.dir_transfer_check <- function(
+  from,
+  to,
+  files,
+  dirs = character(),
+  clear = FALSE,
+  disjoint = TRUE
+) {
+  .path_check_no_links(from)
+  source <- .path_allow_resolve(from)
+  destination <- .path_allow_resolve(to)
+  if (
+    disjoint &&
+      (.path_within(source, destination) || .path_within(destination, source))
+  ) {
+    stop("Source and destination directories overlap.", call. = FALSE)
+  }
+  .path_join_remote(to, c(files, dirs))
+  targets <- file.path(to, files)
+  parents <- c(to, file.path(to, dirs), dirname(targets))
+  while (length(parents)) {
+    if (!clear && any(file.exists(parents) & !dir.exists(parents))) {
+      stop("A file blocks a destination directory.", call. = FALSE)
+    }
+    parents <- setdiff(dirname(parents), c(to, parents))
+  }
+  if (!clear) {
+    info <- fs::file_info(targets, follow = FALSE, fail = FALSE)
+    if (any(!is.na(info$type) & info$type != "file")) {
+      stop("A destination file is a directory or special file.", call. = FALSE)
+    }
+    if (any(info$hard_links > 1, na.rm = TRUE)) {
+      stop(
+        "Refusing to overwrite a hard-linked destination file.",
+        call. = FALSE
+      )
+    }
+  }
+  targets
+}
 
-  # Validate inputs - allow empty fn vector
+.dir_copy_file <- function(fn, path_dir_from, path_dir_to, clear = FALSE) {
   .assert_chr_min(fn, required = TRUE)
   .assert_string(path_dir_from, required = TRUE)
   .assert_string(path_dir_to, required = TRUE)
-
+  targets <- .dir_transfer_check(
+    path_dir_from,
+    path_dir_to,
+    fn,
+    clear = clear,
+    disjoint = clear
+  )
   if (!.dir_copy_file_check(fn, path_dir_from)) {
+    if (clear && !length(fn)) {
+      .dir_clear(path_dir_to)
+    }
     return(invisible(FALSE))
   }
-  .dir_create(path_dir_to)
-  # ensure relevant directories are available
-  .dir_copy_file_tree(fn, path_dir_to)
-  fs::file_copy(
-    file.path(path_dir_from, fn) |> .path_force_abs(),
-    file.path(path_dir_to, fn) |> .path_force_abs(),
-    overwrite = TRUE
-  )
+  root <- as.character(fs::path_real(path_dir_from))
+  sources <- as.character(fs::path_real(file.path(path_dir_from, fn)))
+  if (
+    any(!.path_within(sources, root)) ||
+      !all(fs::is_file(sources, follow = FALSE))
+  ) {
+    stop(
+      "Copy source must be a regular file inside its directory.",
+      call. = FALSE
+    )
+  }
+  occupied <- targets[file.exists(targets)]
+  if (any(sources %in% as.character(fs::path_real(occupied)))) {
+    stop("Copy destination overlaps a selected source file.", call. = FALSE)
+  }
+  if (clear) {
+    .dir_clear(path_dir_to)
+  }
+  fs::dir_create(unique(dirname(targets)))
+  fs::file_copy(sources, targets, overwrite = TRUE)
   .cli_debug(
     "Copied files from {path_dir_from} to {path_dir_to} ({length(fn)} total)"
   )
@@ -642,6 +698,7 @@
   .assert_chr_min(fn, required = TRUE)
   .assert_string(path_dir_to, required = TRUE)
 
+  .path_join_remote(path_dir_to, fn)
   dirname(fn) |>
     setdiff(c(".", "..")) |>
     unique() |>
@@ -656,48 +713,71 @@
 }
 
 .dir_copy_tree <- function(path_dir_from, path_dir_to) {
-  path_dir_from_vec_tree <- list.dirs(
-    path_dir_from,
-    recursive = TRUE,
-    full.names = FALSE
-  ) |>
-    setdiff("")
-  path_dir_to_vec_tree <- file.path(path_dir_to, path_dir_from_vec_tree)
-  .dir_create(path_dir_to_vec_tree)
-  for (i in seq_along(path_dir_to_vec_tree)) {
-    .dir_create(path_dir_to_vec_tree[[i]])
-  }
+  dirs <- .dir_move_entries(path_dir_from)$dirs
+  .dir_transfer_check(path_dir_from, path_dir_to, character(), dirs)
+  fs::dir_create(file.path(path_dir_to, dirs))
   invisible(TRUE)
+}
+
+# fs lists links as entries, without walking linked directories.
+.dir_move_entries <- function(from, dir_exc = NULL, fn_exc = NULL) {
+  .path_check_no_links(from)
+  entries <- fs::dir_info(from, recurse = TRUE, all = TRUE, follow = FALSE)
+  names <- as.character(fs::path_rel(entries$path, from))
+  dirs <- names[entries$type == "directory"] |> .path_filter_spec(dir_exc)
+  files <- names[entries$type != "directory"] |>
+    .path_filter_spec(dir_exc) |>
+    .path_filter_spec(fn_exc) |>
+    .path_filter_spec_add_back_file(from, dir_exc)
+  if (!all(files %in% names[entries$type == "file"])) {
+    stop("Refusing to move a link or special file.", call. = FALSE)
+  }
+  list(files = files, dirs = dirs)
 }
 
 .dir_move <- function(
   path_dir_from,
   path_dir_to,
   dir_exc = NULL,
-  fn_exc = NULL
+  fn_exc = NULL,
+  clear = FALSE
 ) {
+  entries <- .dir_move_entries(path_dir_from, dir_exc, fn_exc)
+  targets <- .dir_transfer_check(
+    path_dir_from,
+    path_dir_to,
+    entries$files,
+    entries$dirs,
+    clear
+  )
+  if (clear) {
+    .dir_clear(path_dir_to)
+  }
   .dir_create(path_dir_to)
-  if (is.null(dir_exc) && is.null(fn_exc)) {
-    res <- .dir_move_no_exc(
-      path_dir_from = path_dir_from,
-      path_dir_to = path_dir_to
-    )
-    if (isTRUE(res)) {
-      return(invisible(TRUE))
+  if (
+    is.null(dir_exc) &&
+      is.null(fn_exc) &&
+      .dir_move_no_exc(path_dir_from, path_dir_to)
+  ) {
+    return(invisible(TRUE))
+  }
+  .dir_move_selected(entries, targets, path_dir_from, path_dir_to)
+}
+
+.dir_move_selected <- function(entries, targets, path_dir_from, path_dir_to) {
+  fs::dir_create(file.path(path_dir_to, entries$dirs))
+  if (length(targets)) {
+    fs::file_move(file.path(path_dir_from, entries$files), targets)
+  }
+  # Retain any excluded files and their parents. Remove only emptied folders,
+  # children first, treating each path literally.
+  for (dir in rev(sort(entries$dirs, method = "radix"))) {
+    original <- file.path(path_dir_from, dir)
+    if (!length(list.files(original, all.files = TRUE, no.. = TRUE))) {
+      unlink(original, recursive = TRUE, expand = FALSE)
     }
   }
-
-  .dir_move_file(
-    path_dir_from = path_dir_from,
-    path_dir_to = path_dir_to,
-    dir_exc = dir_exc,
-    fn_exc = fn_exc
-  )
-  .dir_move_dir(
-    path_dir_from = path_dir_from,
-    path_dir_to = path_dir_to,
-    dir_exc = dir_exc
-  )
+  invisible(TRUE)
 }
 
 .dir_move_no_exc <- function(path_dir_from, path_dir_to) {
@@ -754,36 +834,21 @@
   dir_exc = NULL,
   fn_exc = NULL
 ) {
-  .assert_string(path_dir_from)
-
+  .assert_string(path_dir_from, TRUE)
   if (is.null(fn)) {
-    fn <- .file_ls(path_dir_from) |>
-      .path_filter_spec(dir_exc) |>
-      .path_filter_spec(fn_exc) |>
-      .path_filter_spec_add_back_file(path_dir_from, dir_exc)
+    fn <- .dir_move_entries(path_dir_from, dir_exc, fn_exc)$files
   } else {
-    .assert_chr_min(fn)
-    fn <- file.path(path_dir_from, fn) |>
-      .file_filter_exists() |>
-      .file_filter_dir_non() |>
-      .path_force_rel(path_dir_from) |>
+    .path_join_remote(path_dir_from, fn)
+    fn <- fn[fs::is_file(file.path(path_dir_from, fn), follow = FALSE)] |>
       .path_filter_spec(dir_exc) |>
-      .path_filter_spec(fn_exc) |>
-      .path_filter_spec_add_back_file(path_dir_from, dir_exc)
+      .path_filter_spec(fn_exc)
   }
-
-  if (.is_len_0(fn)) {
+  if (!length(fn)) {
     return(invisible(FALSE))
   }
-
-  .assert_string(path_dir_to, TRUE)
-  .dir_copy_file_tree(fn, path_dir_to)
-  .assert_string(path_dir_to)
-  fs::file_move(
-    fn |> .path_force_abs(path_dir_from),
-    fn |> .path_force_abs(path_dir_to)
-  ) |>
-    invisible()
+  targets <- .dir_transfer_check(path_dir_from, path_dir_to, fn)
+  fs::dir_create(unique(dirname(targets)))
+  fs::file_move(file.path(path_dir_from, fn), targets)
   .cli_debug(
     "Moved files from {path_dir_from} to {path_dir_to} ({length(fn)} total)"
   )
@@ -801,13 +866,9 @@
 
   .assert_chr(path_exc, required = TRUE)
 
-  # Check if the excluded path exists as a non-directory file
-  exc_path <- file.path(path_dir, path_exc)
-  if (length(.file_filter_dir_non(exc_path)) > 0) {
-    # Return relative path, not absolute
-    fn <- c(fn, path_exc)
-  }
-  fn
+  # A directory exclusion whose literal name is a file keeps that file.
+  existing <- file.path(path_dir, path_exc)
+  union(fn, path_exc[file.exists(existing) & !dir.exists(existing)])
 }
 
 .dir_move_dir <- function(
@@ -816,38 +877,29 @@
   path_dir_to,
   dir_exc
 ) {
-  .assert_string(path_dir_from)
-
-  if (is.null(path_dir)) {
-    path_dir <- .dir_ls(path_dir_from) |>
-      .path_filter_spec(dir_exc) |>
-      .path_filter_spec_add_back_file(path_dir_from, dir_exc)
-  } else {
-    .assert_chr_min(path_dir)
-    path_dir <- file.path(path_dir_from, path_dir) |>
-      .file_filter_exists() |>
-      .file_filter_dir() |>
-      .path_force_rel(path_dir_from) |>
-      .path_filter_spec(dir_exc) |>
-      .path_filter_spec_add_back_file(path_dir_from, dir_exc)
+  .assert_string(path_dir_from, TRUE)
+  entries <- .dir_move_entries(path_dir_from, dir_exc)
+  if (!is.null(path_dir)) {
+    .path_join_remote(path_dir_from, path_dir)
+    selected <- rep(FALSE, length(entries$dirs))
+    for (dir in path_dir) {
+      selected <- selected |
+        entries$dirs == dir |
+        startsWith(entries$dirs, paste0(dir, "/"))
+    }
+    entries$dirs <- entries$dirs[selected]
   }
-
-  if (.is_len_0(path_dir)) {
+  if (!length(entries$dirs)) {
     return(invisible(FALSE))
   }
-
-  path_vec_to <- path_dir |> .path_force_abs(path_dir_to)
-  path_vec_to_exists_non_ind <- !dir.exists(path_vec_to)
-
-  if (any(path_vec_to_exists_non_ind)) {
-    .dir_create(path_vec_to[path_vec_to_exists_non_ind])
-  }
-
-  unlink(
-    file.path(path_dir_from, path_dir),
-    recursive = TRUE
-  ) |>
-    invisible()
+  entries$files <- entries$files[dirname(entries$files) %in% entries$dirs]
+  targets <- .dir_transfer_check(
+    path_dir_from,
+    path_dir_to,
+    entries$files,
+    entries$dirs
+  )
+  .dir_move_selected(entries, targets, path_dir_from, path_dir_to)
 }
 
 .is_same_filesystem <- function(path1, path2, follow_symlinks = TRUE) {
@@ -903,13 +955,27 @@
 # Whether each relative path, as a remote or manifest supplied it, stays inside
 # the directory it is joined to: no absolute or drive paths, backslashes, `.`
 # or `..` segments or empty segments.
-.path_rel_is_safe <- function(paths) {
-  !is.na(paths) &
+.path_rel_is_safe <- function(paths, windows = .Platform$OS.type == "windows") {
+  safe <- !is.na(paths) &
     nzchar(paths) &
     !grepl(
       "^/|^[A-Za-z]:|\\\\|(^|/)\\.{1,2}(/|$)|//|/$",
       paths
     )
+  if (windows) {
+    safe <- safe &
+      !grepl('[:*?"<>|[:cntrl:]]|[. ](/|$)', paths) &
+      !.path_windows_device(paths)
+  }
+  safe
+}
+
+.path_windows_device <- function(paths) {
+  grepl(
+    "(?i)(^|/)(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|CLOCK\\$|(COM|LPT)[1-9\u00b9\u00b2\u00b3]) *(\\.|/|$)",
+    paths,
+    perl = TRUE
+  )
 }
 
 # Join remote-supplied relative paths to a local directory, refusing any that
@@ -925,24 +991,20 @@
       call. = FALSE
     )
   }
+  .path_check_no_links(path_dir, paths)
   file.path(path_dir, paths)
 }
 
 # Refuse to change files through a link: the directory itself and every
-# directory between it and the files must not be a symbolic link.
+# directory and file below it used by the operation must not be a symbolic link.
 .path_check_no_links <- function(path_dir, paths = character()) {
-  dirs <- path_dir
-  for (path in unique(dirname(paths[dirname(paths) != "."]))) {
-    parts <- strsplit(path, "/", fixed = TRUE)[[1L]]
-    for (i in seq_along(parts)) {
-      dirs <- c(
-        dirs,
-        file.path(path_dir, paste(parts[seq_len(i)], collapse = "/"))
-      )
-    }
+  dirs <- c(path_dir, file.path(path_dir, paths))
+  parents <- setdiff(dirname(paths), ".")
+  while (length(parents)) {
+    dirs <- c(dirs, file.path(path_dir, parents))
+    parents <- setdiff(dirname(parents), c(".", parents))
   }
-  dirs <- unique(dirs)
-  linked <- dirs[nzchar(Sys.readlink(dirs))]
+  linked <- dirs[fs::link_exists(dirs)]
   if (length(linked)) {
     stop(
       "Refusing to change files through the link ",

@@ -30,14 +30,7 @@
   ) {
     stop("Unsafe or duplicate portable CAS name.", call. = FALSE)
   }
-  if (
-    files &&
-      any(grepl(
-        "^(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|CLOCK\\$|(COM|LPT)[1-9\u00b9\u00b2\u00b3])(\\.|$)",
-        .cas_portable_key(names),
-        perl = TRUE
-      ))
-  ) {
+  if (files && any(.path_windows_device(.cas_portable_key(names)))) {
     stop("Reserved CAS device name.", call. = FALSE)
   }
   invisible(names)
@@ -278,7 +271,7 @@
   bytes <- .cas_encode(record)
   id <- .cas_derive(record$schema, bytes)
   path <- tempfile()
-  on.exit(unlink(path))
+  on.exit(unlink(path, expand = FALSE))
   writeBin(bytes, path)
   put(.cas_key(kind, id), path)
   id
@@ -384,6 +377,8 @@
   }
   budget <- .cas_graph_budget()
   metadata_size <- 0
+  file_size <- 0
+  limit <- .size_limit()
   trees <- new.env(parent = emptyenv())
   files <- new.env(parent = emptyenv())
   walk <- function(id, path, prefix, depth) {
@@ -417,13 +412,13 @@
         walk(entry$hash, target, paste0(prefix, entry$name, "/"), depth + 1L)
       } else {
         source <- files[[entry$hash]] %||% get(.cas_key("file", entry$hash))
-        if (
-          !identical(
-            as.character(fs::file_info(source, follow = FALSE)$type),
-            "file"
-          )
-        ) {
+        info <- fs::file_info(source, follow = FALSE)
+        if (!identical(as.character(info$type), "file")) {
           stop("Missing or linked CAS file object: ", entry$hash, call. = FALSE)
+        }
+        file_size <<- file_size + as.numeric(info$size)
+        if (file_size > limit) {
+          stop(.size_limit_message("The restored CAS directory"), call. = FALSE)
         }
         fs::file_copy(source, target, overwrite = FALSE)
         if (!identical(.cas_hash_file(target), entry$hash)) {

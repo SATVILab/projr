@@ -20,6 +20,8 @@
 #'   version (`"1.2"`), an exact build (`"1.2.3"`), or `"current"` to restore
 #'   the inputs recorded for this checkout's completed build (see
 #'   [projr_restore()]). Defaults to the configured version, or `"latest"`.
+#'   For URL and Zenodo sources, use `"latest"` and select the checksum,
+#'   record, concept or draft in the remote definition.
 #' @param cue Character. `"if-change"` (the default here), `"always"`,
 #'   `"if-empty"` or `"never"`.
 #' @param strategy Character. `"sync-diff"`, `"sync-purge"`, `"download-all"`
@@ -89,6 +91,7 @@ projr_source <- function(
   # The two offline cues can succeed in a read-only checkout. If any write is
   # possible, plan again under the build claim using the current local files.
   sources <- Filter(function(source) source[["cue"]] != "never", sources)
+  .source_check_paths(sources)
   if (
     all(vapply(
       names(sources),
@@ -99,7 +102,6 @@ projr_source <- function(
       logical(1L)
     ))
   ) {
-    .source_check_paths(sources)
     return(invisible(TRUE))
   }
   release <- .build_lock_acquire(.path_get())
@@ -397,14 +399,19 @@ projr_source <- function(
   ) {
     parent <- path
   }
-  path <- tempfile(".projr-source-", tmpdir = parent)
-  fs::dir_create(path)
-  path
+  .dir_create_private(".projr-source-", parent)
 }
 
 # One label per directory, and no directory inside another.
 .source_check_paths <- function(sources) {
   labels <- unlist(lapply(sources, `[[`, "content"), use.names = FALSE)
+  if (!length(labels)) {
+    return(invisible(TRUE))
+  }
+  .assert_directory_labels(labels)
+  for (source in sources) {
+    .assert_directory_labels(.source_from(source))
+  }
   repeated <- unique(labels[duplicated(labels)])
   if (length(repeated)) {
     stop(
@@ -423,29 +430,7 @@ projr_source <- function(
     },
     character(1L)
   )
-  .path_write_require(paths, "fetch raw inputs into")
-  for (i in seq_along(paths)) {
-    for (j in seq_along(paths)[-seq_len(i)]) {
-      if (
-        fs::path_has_parent(paths[[i]], paths[[j]]) ||
-          fs::path_has_parent(paths[[j]], paths[[i]])
-      ) {
-        stop(
-          "build.source selects overlapping directories: ",
-          labels[[i]],
-          " (",
-          paths[[i]],
-          ") and ",
-          labels[[j]],
-          " (",
-          paths[[j]],
-          ").",
-          call. = FALSE
-        )
-      }
-    }
-  }
-  invisible(TRUE)
+  .restore_build_check_paths(paths, action = "fetch raw inputs into")
 }
 
 .source_hashes <- function(source) {
@@ -982,7 +967,7 @@ projr_source <- function(
 .source_dir_snapshot <- function(path) {
   files <- .restore_build_hashes(path)
   canonical <- tempfile()
-  on.exit(unlink(canonical))
+  on.exit(unlink(canonical, expand = FALSE))
   .manifest_store_write_files(
     data.frame(fn = names(files), hash = unname(files)),
     canonical
@@ -1193,7 +1178,11 @@ projr_source <- function(
 
 # Fetch records live in the Git-ignored .projr/source/, one file per label.
 .source_record_path <- function(label) {
-  .path_get(".projr", "source", paste0(label, ".json"))
+  .assert_directory_labels(label)
+  .path_join_remote(
+    .path_get(),
+    file.path(".projr", "source", paste0(label, ".json"))
+  )
 }
 
 .source_record_read <- function(label) {

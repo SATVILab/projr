@@ -146,10 +146,11 @@
   restore <- function(save = NULL) {
     if (is.null(save)) {
       for (path in names(originals)) {
-        writeBin(originals[[path]], path)
+        writeBin(originals[[path]], .project_write_path(path))
       }
       originals <<- list()
     } else if (is.null(originals[[save]])) {
+      .project_write_path(save)
       originals[[save]] <<- readBin(save, "raw", n = file.size(save))
     }
     invisible(NULL)

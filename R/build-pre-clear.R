@@ -14,8 +14,11 @@
 }
 
 .dir_clear_pre_cache_version <- function() {
-  .dir_get_cache_auto_version(profile = NULL) |>
-    .dir_clear_dir(dir_exc = c("old", "docs"))
+  dir <- .dir_get_cache_auto_version(profile = NULL)
+  if (dir.exists(dir)) {
+    .path_write_require(dir, "clear build folders in")
+  }
+  .dir_clear_dir(dir, dir_exc = c("old", "docs"))
 }
 
 .build_clear_pre_output <- function(clear_output) {

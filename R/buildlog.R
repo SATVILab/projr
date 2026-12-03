@@ -217,7 +217,24 @@
 }
 
 .buildlog_get_projr_yml <- function() {
-  yml_projr <- yaml::as.yaml(projr::projr_yml_get())
+  config <- projr::projr_yml_get()
+  # Restore resolves archived inputs by their recorded version and snapshot.
+  # The build record can describe a source without publishing its signed URL.
+  for (remote in names(config$remotes$url)) {
+    entry <- config$remotes$url[[remote]]
+    if (is.character(entry$url)) {
+      config$remotes$url[[remote]]$url <- .pub_strip_credentials(entry$url)
+    }
+  }
+  if (length(config$comp$repos)) {
+    repos <- config$comp$repos
+    config$comp$repos <- if (is.list(repos)) {
+      lapply(repos, .pub_strip_credentials)
+    } else {
+      .pub_strip_credentials(repos)
+    }
+  }
+  yml_projr <- yaml::as.yaml(config)
   c("**`projr` config**", "", "```yaml", yml_projr, "```", "")
 }
 
@@ -378,6 +395,7 @@
 
 .buildlog_write <- function(txt) {
   path_buildlog <- .path_get(".projr", "BUILDLOG.md")
+  .project_write_path(path_buildlog)
   fs::dir_create(dirname(path_buildlog))
   writeLines(txt, path_buildlog)
 }

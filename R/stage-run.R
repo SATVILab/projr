@@ -34,6 +34,7 @@
   if (is.null(state) || !state$changed) {
     return(invisible(FALSE))
   }
+  .project_write_path(state$file, state$root)
   dir <- dirname(state$file)
   fs::dir_create(dir)
   tmp <- tempfile(tmpdir = dir)

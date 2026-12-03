@@ -95,13 +95,12 @@ test_that("the changelog printer respects the requested count", {
 })
 
 
-test_that("an invalid environment file list preserves the cleanup record", {
+test_that("an invalid environment file list is rejected before activation", {
   skip_if(.is_test_select())
-  record <- withr::local_tempfile()
-  writeLines("KEEP_RECORD", record)
-  local_mocked_bindings(.env_file_get_path_list = function() record)
-  expect_error(projr_env_set(c("absent", NA_character_)))
-  expect_identical(readLines(record), "KEEP_RECORD")
+  local_mocked_bindings(.env_file_activate_ind = function(...) {
+    stop("file was opened")
+  })
+  expect_error(projr_env_set(c("absent", NA_character_)), class = "projr_error")
 })
 
 test_that("downloads reject multiple remote types before creating a directory", {

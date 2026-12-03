@@ -23,6 +23,7 @@
 # in the error, such as a local destination.
 .build_lock_acquire <- function(root = getwd(), what = NULL) {
   dir <- file.path(root, ".projr")
+  .path_check_no_links(dir)
   created_dir <- !dir.exists(dir)
   if (created_dir) {
     dir.create(dir)
@@ -42,7 +43,7 @@
       # An incomplete claim of our own would block every later build.
       written <- .build_lock_read(path)
       if (!is.null(written) && startsWith(contents, written)) {
-        unlink(path)
+        unlink(path, expand = FALSE)
       }
       stop(e)
     }
@@ -72,7 +73,7 @@
     }
     # A script may have replaced or rewritten the claim; leave it alone then.
     if (identical(.build_lock_read(path), contents)) {
-      unlink(path)
+      unlink(path, expand = FALSE)
     }
     .build_lock_remove_empty_dir(dir, created_dir)
     invisible(NULL)
@@ -80,17 +81,18 @@
 }
 
 .build_lock_read <- function(path) {
-  info <- file.info(path, extra_cols = FALSE)
-  if (is.na(info$isdir) || info$isdir || Sys.readlink(path) != "") {
+  info <- fs::file_info(path, follow = FALSE, fail = FALSE)
+  if (is.na(info$size) || info$size > 4096 || info$type != "file") {
     return(NULL)
   }
-  rawToChar(readBin(path, "raw", n = info$size))
+  bytes <- readBin(path, "raw", n = info$size)
+  if (!any(bytes == as.raw(0))) rawToChar(bytes)
 }
 
 # Remove `.projr` only if this build created it and it is still empty.
 .build_lock_remove_empty_dir <- function(dir, created_dir) {
   if (created_dir && !length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
-    unlink(dir, recursive = TRUE)
+    unlink(dir, recursive = TRUE, expand = FALSE)
   }
   invisible(NULL)
 }
@@ -106,5 +108,5 @@
     return(FALSE)
   }
   claim <- tryCatch(jsonlite::fromJSON(contents), error = function(e) NULL)
-  identical(claim$attempt_id, own)
+  is.list(claim) && identical(claim$attempt_id, own)
 }

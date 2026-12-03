@@ -85,7 +85,7 @@
 }
 
 .init_template_write_lines <- function(path, lines) {
-  con <- file(path, open = "wb", encoding = "UTF-8")
+  con <- file(.project_write_path(path), open = "wb", encoding = "UTF-8")
   on.exit(close(con))
   writeLines(enc2utf8(lines), con, sep = .init_line_ending(), useBytes = TRUE)
   invisible(TRUE)
@@ -150,7 +150,9 @@
 
 # Set a DESCRIPTION field, unless it already has `value`.
 .init_desc_field_set <- function(key, value) {
-  descrptn <- desc::description$new(file = .path_get("DESCRIPTION"))
+  descrptn <- desc::description$new(
+    file = .project_write_path(.path_get("DESCRIPTION"))
+  )
   if (all(value %in% descrptn$get_list(key, default = ""))) {
     return(invisible(FALSE))
   }
@@ -162,7 +164,9 @@
 # Use markdown in roxygen comments: set `Roxygen: list(markdown = TRUE)` and,
 # if roxygen2 is installed, its version field (as usethis::use_roxygen_md()).
 .init_desc_roxygen_md <- function() {
-  descrptn <- desc::description$new(file = .path_get("DESCRIPTION"))
+  descrptn <- desc::description$new(
+    file = .project_write_path(.path_get("DESCRIPTION"))
+  )
   version_fields <- c("RoxygenNote", "Config/roxygen2/version")
   if (
     any(descrptn$has_fields(version_fields)) || descrptn$has_fields("Roxygen")

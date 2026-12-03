@@ -1,6 +1,6 @@
 # Each label has one version index and immutable, content-addressed file lists.
 .manifest_store_ready <- function(path_dir) {
-  marker <- file.path(path_dir, "FORMAT")
+  marker <- .path_join_remote(path_dir, "FORMAT")
   if (!file.exists(marker)) {
     return(FALSE)
   }
@@ -75,7 +75,7 @@
   }
   # Collect the indexes from one completed write. Their immutable file lists
   # remain readable after we release the lock, including during later builds.
-  path_lock <- file.path(path_dir, ".versions.lock")
+  path_lock <- .path_join_remote(path_dir, ".versions.lock")
   if (file.exists(path_lock) && file.access(path_lock, 2L) == 0L) {
     lock <- filelock::lock(path_lock, exclusive = FALSE)
     on.exit(filelock::unlock(lock))
@@ -88,7 +88,10 @@
       vapply(unique(label), .path_encode_component, character(1))
     )
   }
-  paths <- file.path(directories, "versions.csv")
+  paths <- .path_join_remote(
+    path_dir,
+    file.path(basename(directories), "versions.csv")
+  )
   paths <- paths[file.exists(paths)]
   if (!length(paths)) {
     return(.manifest_store_empty_index())
@@ -120,10 +123,12 @@
     .path_encode_component,
     character(1)
   )
-  paths <- file.path(
+  paths <- .path_join_remote(
     path_dir,
-    directories[index$label],
-    paste0("files-", index$snapshot, ".csv")
+    file.path(
+      directories[index$label],
+      paste0("files-", index$snapshot, ".csv")
+    )
   )
   unique_paths <- unique(paths)
   snapshots <- lapply(unique_paths, function(path) {
@@ -217,6 +222,10 @@
   path_dir = .path_get(".projr", "manifests"),
   legacy_path = .path_get("manifest.csv")
 ) {
+  .path_check_no_links(
+    path_dir,
+    c(".versions.lock", "FORMAT", ".gitattributes")
+  )
   fs::dir_create(path_dir)
   lock <- filelock::lock(file.path(path_dir, ".versions.lock"))
   on.exit(filelock::unlock(lock), add = TRUE)
@@ -227,10 +236,11 @@
     batches <- list(.manifest_read(legacy_path), manifest)
   }
   tmp <- tempfile(".manifest-", tmpdir = path_dir)
-  on.exit(unlink(tmp), add = TRUE)
+  on.exit(unlink(tmp, expand = FALSE), add = TRUE)
   marker <- file.path(path_dir, "FORMAT")
   if (!ready) {
-    indexes <- file.path(list.dirs(path_dir, recursive = FALSE), "versions.csv")
+    labels <- list.dirs(path_dir, recursive = FALSE, full.names = FALSE)
+    indexes <- .path_join_remote(path_dir, file.path(labels, "versions.csv"))
     indexes <- indexes[file.exists(indexes) | fs::link_exists(indexes)]
     if (file.exists(marker)) {
       # The importing marker identifies provisional indexes from a failed run.
@@ -265,7 +275,7 @@
     }
     numeric_version(sub("^v", "", unique(rows$version))) # Validate before publishing any index.
     for (indices in split(seq_len(nrow(rows)), rows$label)) {
-      directory <- file.path(
+      directory <- .path_join_remote(
         path_dir,
         .path_encode_component(rows$label[indices[1L]])
       )
@@ -291,7 +301,7 @@
 }
 
 .manifest_store_write_label <- function(rows, directory, tmp) {
-  path <- file.path(directory, "versions.csv")
+  path <- .path_join_remote(directory, "versions.csv")
   old <- if (file.exists(path)) {
     .manifest_store_read_index(path)
   } else {
@@ -311,7 +321,7 @@
       }
       .manifest_store_write_files(files, tmp)
       id <- digest::digest(file = tmp, algo = "sha256")
-      target <- file.path(directory, paste0("files-", id, ".csv"))
+      target <- .path_join_remote(directory, paste0("files-", id, ".csv"))
       if (!file.exists(target)) {
         fs::file_move(tmp, target)
       }

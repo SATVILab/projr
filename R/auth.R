@@ -71,10 +71,12 @@
 
 # The web host for an API URL: github.com, or a GitHub Enterprise host.
 .auth_github_host <- function(api_url = NULL) {
-  url <- api_url %||% Sys.getenv("GITHUB_API_URL", "https://api.github.com")
-  host <- sub("^[a-z]+://([^/:]+).*$", "\\1", tolower(url))
-  if (identical(host, "api.github.com")) {
+  url <- .github_api_base(api_url)
+  origin <- .https_origin(url, "GitHub")
+  if (identical(origin, "api.github.com:443")) {
     "https://github.com"
+  } else if (grepl("^api[.][a-z0-9-]+[.]ghe[.]com:443$", origin)) {
+    paste0("https://", sub(":443$", "", substring(origin, 5L)))
   } else {
     # For Enterprise, strip the /api/v3 suffix (and optional trailing slash)
     sub("/api/v3/?$", "", url)

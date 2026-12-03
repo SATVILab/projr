@@ -38,8 +38,10 @@ or from a local archive registered under \code{remotes.local}.
 Run it inside the checked-out project. It verifies file paths and MD5s before
 installing the inputs. Files already matching the recorded snapshot are kept.
 With no explicit destination, it can also retrieve inputs from the exact
-Zenodo record or draft logged by the build. The downloaded files must match the
-checkout's manifest.
+Zenodo record or draft logged by the build. A draft requires a token with
+access to that deposition. If its current files differ from the recorded
+names or hashes, restoration from the draft stops before installing them,
+including with \code{clear = TRUE}.
 }
 \examples{
 \dontrun{

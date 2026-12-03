@@ -1,5 +1,5 @@
 {
-  "image": "ghcr.io/satvilab/devcontainers-main:v0.2.0",
+  "image": "ghcr.io/satvilab/devcontainers-main:v0.2.0@sha256:307a92caa90599df49ea8dd94e35b86244e1ba83c391346d6a81c9276e6f9d50",
   "features": {
     "ghcr.io/rocker-org/devcontainer-features/r-packages:2": {
       "installSystemRequirements": true,

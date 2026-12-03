@@ -15,7 +15,8 @@ projr_use_data(
 )
 }
 \arguments{
-\item{...}{Unquoted names of existing objects to save.}
+\item{...}{Unquoted names of existing objects to save. For public datasets,
+each name must be a portable filename component, such as \code{survey_data}.}
 
 \item{internal}{If \code{FALSE}, saves each object in its own \code{.rda}
 file in the \verb{data/} directory. These data files bypass the usual
@@ -27,7 +28,8 @@ Objects in this file follow the usual export rules. Note that this means
 they will be exported if you are using the common \code{exportPattern()}
 rule which exports all objects except for those that start with \code{.}.}
 
-\item{overwrite}{By default, .use_data()\verb{will not overwrite existing files. If you really want to do so, set this to}TRUE`.}
+\item{overwrite}{Set to \code{TRUE} to replace existing dataset files.
+The default is \code{FALSE}.}
 
 \item{compress}{Choose the type of compression used by \code{\link[=save]{save()}}.
 Should be one of "gzip", "bzip2", or "xz".}

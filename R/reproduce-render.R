@@ -108,6 +108,7 @@
   ) {
     on.exit(
       {
+        .project_write_path(desc)
         current <- read_text(desc)
         writeBin(
           charToRaw(sub(version_line, previous, current, perl = TRUE)),
@@ -132,9 +133,9 @@
   ) {
     on.exit(
       if (is.null(original)) {
-        unlink(path)
+        unlink(path, expand = FALSE)
       } else {
-        writeBin(charToRaw(original), path)
+        writeBin(charToRaw(original), .project_write_path(path))
       },
       add = TRUE
     )
@@ -148,8 +149,8 @@
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
     on.exit(.set_envvar(previous), add = TRUE)
   }
-  .env_set(unset = TRUE)
-  on.exit(.env_unset(), add = TRUE, after = FALSE)
+  restore_environment <- .build_env_start()
+  on.exit(restore_environment(), add = TRUE, after = FALSE)
   context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
   on.exit(.set_envvar(context), add = TRUE, after = FALSE)
   if (.is_env_var_true("PROJR_REPRODUCE_ISOLATED")) {

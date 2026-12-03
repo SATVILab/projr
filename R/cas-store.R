@@ -66,7 +66,7 @@
   }
   fs::dir_create(dirname(path))
   stage <- tempfile(".projr-cas-", tmpdir = dirname(path))
-  on.exit(unlink(stage))
+  on.exit(unlink(stage, expand = FALSE))
   fs::file_copy(source, stage)
   .cas_store_check_key(key, stage)
   # Link only the finished private copy. The link is an atomic no-clobber

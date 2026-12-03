@@ -6,7 +6,7 @@
 #' Automatically creates a temporary project directory, initializes `renv`,
 #' copies required files, disables the cache via
 #' `.Rprofile`, and then performs `renv::restore()`.
-#' Afterwards, it deletes the first library path where `renv` restored packages.
+#' Afterwards, it removes the temporary project's own `renv/library` if requested.
 #'
 #' **Note:**
 #' To ensure isolation, the test runs in a directory that is completely separate
@@ -15,11 +15,11 @@
 #' `renv` settings from being affected by testing.
 #'
 #' @param files_to_copy character vector.
-#' Paths to files to copy into the temporary directory before restoring.
-#' Note that `renv.lock` is always copied.
+#' Relative paths to files in the project directory to copy before restoring.
+#' The test always includes `renv.lock`.
 #' @param delete_lib Logical.
-#' If `TRUE`, the restored library path is deleted after the test.
-#' Default is `TRUE`.
+#' If `TRUE` (default), remove the temporary project's `renv/library` after
+#' the test.
 #'
 #' @return `TRUE` if `renv::restore()` succeeds, `FALSE` otherwise.
 #' @export
@@ -29,6 +29,14 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
   # Initializes renv, copies files, disables cache, and runs renv::restore().
   # Optionally deletes the restored library path afterwards.
 
+  .assert_flag(delete_lib, TRUE)
+  .assert_chr(files_to_copy)
+  if (!all(.path_rel_is_safe(files_to_copy))) {
+    stop(
+      "files_to_copy must contain relative file paths within the project.",
+      call. = FALSE
+    )
+  }
   working_dir <- tempfile("projr_renv_test_")
   dir.create(working_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -219,28 +227,10 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
 }
 
 .renv_rest_cleanup_lib <- function() {
-  # Deletes the first library path from .libPaths()
-  # using Rscript with renv activated.
-  # Stops on failure.
-
-  wd <- getwd()
-  cmd <- paste0(
-    "renv::activate(",
-    .r_string(wd),
-    "); ",
-    "first_lib <- message(.libPaths()[1]); ",
-    "if (dir.exists(first_lib)) {",
-    "unlink(first_lib, recursive = TRUE, force = TRUE);",
-    "message('Deleted library: ', first_lib);",
-    "} else {",
-    "message('Library path does not exist and cannot be deleted: ', first_lib);", # nolint
-    "}"
-  )
-  res <- .renv_rest_run_rscript(cmd, FALSE, TRUE)
-
-  if (!res$success) {
-    stop("Failed to delete library: ", res$error)
-  }
+  # Only the disposable project's own library belongs to this test.
+  library <- file.path(getwd(), "renv", "library")
+  .project_write_path(library, getwd())
+  unlink(library, recursive = TRUE, expand = FALSE)
 }
 
 .renv_rest_run_rscript <- function(expr, message_path = TRUE, vanilla = FALSE) {

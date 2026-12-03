@@ -6,7 +6,7 @@
 #' Send one HTTP request to GitHub
 #'
 #' @description
-#' A thin wrapper around curl. Redirects are followed; libcurl does not send
+#' A thin wrapper around curl. GET requests follow redirects; libcurl does not send
 #' the `Authorization` header to a different host (such as GitHub's asset
 #' storage) after a redirect.
 #'
@@ -34,11 +34,20 @@
   max_bytes = NULL
 ) {
   method <- toupper(method)
+  # Writes can carry release assets or JSON; redirects may replay that body.
+  follow <- identical(method, "GET")
+  auth <- "authorization" %in% tolower(names(headers))
+  if (auth || !follow) {
+    .https_origin(url, "GitHub")
+  }
+  if (follow && auth) {
+    .http_check_auth_redirects("GitHub")
+  }
   handle <- .http_handle()
   curl::handle_setopt(
     handle,
     useragent = .gh_request_useragent(),
-    followlocation = TRUE
+    followlocation = follow
   )
   switch(
     method,
@@ -65,46 +74,11 @@
     curl::handle_setheaders(handle, .list = as.list(headers))
   }
 
-  if (!is.null(max_bytes)) {
-    curl::handle_setopt(
-      handle,
-      maxfilesize_large = max_bytes,
-      http_content_decoding = FALSE
-    )
-  }
-  if (is.null(dest_file)) {
-    resp <- curl::curl_fetch_memory(url, handle = handle)
-    body_raw <- resp$content
-  } else if (
-    !is.null(max_bytes) &&
-      numeric_version(curl::curl_version()$version) < "8.4.0"
-  ) {
-    # Older libcurl checks Content-Length only. Bound chunked downloads too.
-    con <- file(dest_file, "wb")
-    on.exit(close(con), add = TRUE)
-    remaining <- as.numeric(max_bytes)
-    resp <- curl::curl_fetch_stream(
-      url,
-      function(bytes) {
-        remaining <<- remaining - length(bytes)
-        if (remaining < 0) {
-          stop("GitHub download exceeds its byte limit.", call. = FALSE)
-        }
-        writeBin(bytes, con)
-      },
-      handle = handle
-    )
-    body_raw <- raw()
-  } else {
-    fetch <- function() curl::curl_fetch_disk(url, dest_file, handle = handle)
-    # A caller's own byte limit keeps libcurl's error.
-    resp <- if (is.null(max_bytes)) .size_download(fetch(), url) else fetch()
-    body_raw <- raw()
-  }
+  resp <- .http_fetch(url, handle, dest_file, max_bytes)
   list(
     status = as.integer(resp$status_code),
     headers = curl::parse_headers_list(resp$headers),
-    body_raw = body_raw
+    body_raw = if (is.null(dest_file)) resp$content else raw()
   )
 }
 
@@ -317,6 +291,45 @@
 
 .gh_read_sleep <- function(seconds) Sys.sleep(seconds)
 
+.https_origin <- function(url, service) {
+  parts <- curl::curl_parse_url(url, decode = FALSE, params = FALSE)
+  if (
+    !identical(parts$scheme, "https") ||
+      !is.null(parts$user) ||
+      !is.null(parts$password)
+  ) {
+    stop(
+      service,
+      " requires an HTTPS URL without embedded credentials.",
+      call. = FALSE
+    )
+  }
+  # libcurl retains an IPv6 interface identifier only in the normalized URL.
+  host <- if (startsWith(parts$host, "[")) {
+    sub("^https://(\\[[^]]+\\]).*$", "\\1", parts$url)
+  } else {
+    chartr(
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "abcdefghijklmnopqrstuvwxyz",
+      parts$host
+    )
+  }
+  paste0(host, ":", parts$port %||% "443")
+}
+
+.http_check_auth_redirects <- function(service) {
+  if (numeric_version(curl::curl_version()$version) < "7.83.0") {
+    stop(
+      "Authenticated ",
+      service,
+      " reads require libcurl 7.83.0 or newer ",
+      "to protect credentials on redirects. Upgrade libcurl or use ",
+      "anonymous access for public data.",
+      call. = FALSE
+    )
+  }
+}
+
 # A curl handle for projr's network requests: give up on servers that do not
 # connect or stall, refuse responses over projr's size limit (see
 # `.size_limit()`), and never follow a redirect away from https.
@@ -324,7 +337,10 @@
   handle <- curl::new_handle(
     connecttimeout = 60,
     low_speed_limit = 1,
-    low_speed_time = 300
+    low_speed_time = 300,
+    # Request identity bytes so libcurl's bound includes everything delivered.
+    accept_encoding = "identity",
+    http_content_decoding = FALSE
   )
   limit <- .size_limit()
   if (is.finite(limit)) {
@@ -332,6 +348,76 @@
   }
   if ("redir_protocols_str" %in% names(curl::curl_options())) {
     curl::handle_setopt(handle, redir_protocols_str = "https")
+  } else {
+    # CURLPROTO_HTTPS in libcurl's older protocol bitmask.
+    curl::handle_setopt(handle, redir_protocols = 2L)
   }
   handle
+}
+
+# Enforce the user's ceiling even when a caller knows an asset's expected size.
+.http_fetch <- function(
+  url,
+  handle,
+  dest_file = NULL,
+  max_bytes = NULL,
+  filename = if (is.null(dest_file)) "response" else basename(dest_file)
+) {
+  cap <- .size_limit()
+  limit <- min(c(cap, max_bytes))
+  if (is.finite(limit)) {
+    curl::handle_setopt(handle, maxfilesize_large = limit)
+  }
+  fetch <- function() {
+    if (
+      is.finite(limit) &&
+        (limit == 0 || numeric_version(curl::curl_version()$version) < "8.4.0")
+    ) {
+      # Older libcurl checks only advertised sizes. Count the actual body too.
+      con <- if (is.null(dest_file)) {
+        rawConnection(raw(), "wb")
+      } else {
+        file(dest_file, "wb")
+      }
+      on.exit(close(con))
+      remaining <- limit
+      response <- curl::curl_fetch_stream(
+        url,
+        function(bytes) {
+          remaining <<- remaining - length(bytes)
+          if (remaining < 0) {
+            stop("Maximum file size exceeded.", call. = FALSE)
+          }
+          writeBin(bytes, con)
+        },
+        handle = handle
+      )
+      if (is.null(dest_file)) {
+        response$content <- rawConnectionValue(con)
+      }
+      response
+    } else if (is.null(dest_file)) {
+      curl::curl_fetch_memory(url, handle = handle)
+    } else {
+      curl::curl_fetch_disk(url, dest_file, handle = handle)
+    }
+  }
+  tryCatch(
+    {
+      if (is.null(max_bytes) || cap < max_bytes) {
+        .size_download(fetch(), filename)
+      } else {
+        fetch()
+      }
+    },
+    curl_error = function(e) {
+      e$message <- .http_error_text(conditionMessage(e))
+      e$call <- NULL
+      stop(e)
+    }
+  )
+}
+
+.http_error_text <- function(message) {
+  gsub("https?://[^[:space:]<>]+", "<URL>", message, ignore.case = TRUE)
 }

@@ -20,29 +20,57 @@
   out_tbl
 }
 
-.hash_dir_files <- function(path_dir, dir_exc) {
-  if (is.null(dir_exc)) {
-    files <- list.files(path_dir, recursive = TRUE, all.files = TRUE)
-  } else {
-    # Skip excluded top-level trees (especially the build cache) before descending.
-    entries <- list.files(path_dir, all.files = TRUE, no.. = TRUE)
-    entries <- .path_filter_spec(entries, dir_exc)
-    is_dir <- dir.exists(file.path(path_dir, entries))
-    nested <- lapply(entries[is_dir], function(entry) {
-      files <- list.files(
-        file.path(path_dir, entry),
-        recursive = TRUE,
-        all.files = TRUE
-      )
-      if (length(files)) file.path(entry, files)
-    })
-    files <- sort(c(entries[!is_dir], unlist(nested, use.names = FALSE)))
-    # Exclusions can also refer to a path beneath one of the retained directories.
-    if (length(files)) files <- .path_filter_spec(files, dir_exc)
+.hash_dir_files <- function(path_dir, dir_exc = NULL, allow_links = TRUE) {
+  if (!allow_links && fs::link_exists(path_dir)) {
+    stop("Cannot verify symbolic links in ", path_dir, ".", call. = FALSE)
   }
-
-  # Recursive list.files omits directories but can include dangling symlinks.
-  files[file.exists(file.path(path_dir, files))]
+  if (!dir.exists(path_dir)) {
+    return(character())
+  }
+  root <- as.character(fs::path_real(path_dir))
+  walk <- function(directory, prefix, ancestors) {
+    names <- list.files(directory, all.files = TRUE, no.. = TRUE)
+    paths <- if (nzchar(prefix)) file.path(prefix, names) else names
+    paths <- .path_filter_spec(paths, dir_exc)
+    if (!length(paths)) {
+      return(character())
+    }
+    children <- file.path(directory, basename(paths))
+    types <- as.character(fs::file_info(children, follow = FALSE)$type)
+    links <- types == "symlink"
+    if (any(links)) {
+      if (!allow_links) {
+        stop("Cannot verify symbolic links in ", directory, ".", call. = FALSE)
+      }
+      # Historical manifests include aliases of files inside their directory
+      # and skip dangling links. Resolve each alias before following it.
+      types[links] <- "missing"
+      live <- links & file.exists(children)
+      children[live] <- as.character(fs::path_real(children[live]))
+      if (any(!.path_within(children[live], root))) {
+        stop(
+          "Symbolic link leaves the selected directory: ",
+          directory,
+          call. = FALSE
+        )
+      }
+      types[live] <- as.character(
+        fs::file_info(children[live], follow = FALSE)$type
+      )
+    }
+    if (!all(types %in% c("file", "directory", "missing"))) {
+      stop("Special file in selected directory: ", directory, call. = FALSE)
+    }
+    directories <- which(types == "directory")
+    if (any(children[directories] %in% ancestors)) {
+      stop("Directory link cycle in ", directory, ".", call. = FALSE)
+    }
+    nested <- lapply(directories, function(i) {
+      walk(children[i], paths[i], c(ancestors, children[i]))
+    })
+    c(paths[types == "file"], unlist(nested, use.names = FALSE))
+  }
+  sort(walk(root, "", root))
 }
 
 .hash_file <- function(

@@ -46,10 +46,13 @@
 #'     by `projr_init_hf()` or `hf auth login`, else `HF_TOKEN` and the active
 #'     login.
 #'
+#'   Start the name with a letter or digit. The remaining characters can be
+#'   letters, digits, periods, underscores or hyphens.
 #'   Default (NULL) uses the usual lookup directly.
-#' @param endpoint character or NULL. Service URL of an S3-compatible
-#'   provider, such as `https://<namespace>.s3.hf.co` for Hugging Face. Omit
-#'   for AWS.
+#' @param endpoint character or NULL. HTTPS URL of an S3-compatible service,
+#'   such as `https://<namespace>.s3.hf.co`. Omit for AWS. HTTP is supported
+#'   for a local emulator on `localhost`, `127.0.0.1` or `[::1]`. Supply
+#'   credentials separately and omit query strings and fragments.
 #' @param region character or NULL. Defaults to `us-east-1`.
 #' @param aws_profile character or NULL. Profile in your AWS credentials file.
 #'   Credentials are never written to `_projr.yml`.
@@ -251,9 +254,14 @@ projr_yml_remote_add_hf <- function(
 #' @param record Exact Zenodo record number.
 #' @param concept Zenodo concept number, used instead of `record`.
 #' @param draft Unpublished Zenodo deposition ID, used instead of `record` or
-#'   `concept`. Requires a token with access to the draft.
+#'   `concept`. Requires a token with access to the draft. With
+#'   `cue: if-change`, projr fetches the files again and verifies the MD5
+#'   supplied by Zenodo for each file.
 #' @param files Zenodo file names to download. NULL downloads every file.
-#' @param token Name of the Zenodo token, supplied through `ZENODO_TOKEN_<NAME>`.
+#' @param token Name of the Zenodo token. For example, `token = "lab"` requires
+#'   `ZENODO_TOKEN_LAB`. Omit the name to use `ZENODO_TOKEN` when set or to
+#'   read public records anonymously. Authenticated requests require system
+#'   libcurl 7.83.0 or later.
 #' @param repo GitHub producer as `owner/repo` or `owner/repo@branch`,
 #'   used instead of `path`.
 #' @param producer_profile Profile(s) to read in a local producer.

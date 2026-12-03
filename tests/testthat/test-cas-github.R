@@ -7,7 +7,12 @@ test_that("two GitHub tree exports keep historical bytes and require a trusted l
   inputs <- file.path(root, "raw-data")
   fs::dir_create(file.path(inputs, "empty"))
   writeLines("first", file.path(inputs, "data"))
-  target <- list(id = "share", repo = "fixture/project")
+  # A historical definition cannot choose where a GitHub PAT is sent.
+  target <- list(
+    id = "share",
+    repo = "fixture/project",
+    api_url = "https://other.invalid"
+  )
   first <- .cas_github_store(target, "share", scratch, root, write = TRUE)
   first_id <- .cas_store_publish(first$store, c("raw-data" = inputs), "v1.0.0")
   finish <- first$publish(first_id)

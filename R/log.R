@@ -39,7 +39,7 @@
 #' @keywords internal
 .log_dir_get_type <- function(build_type = "output", create = TRUE) {
   .assert_in_single(build_type, c("output", "dev"), TRUE)
-  path <- file.path(.log_dir_get_base(), build_type)
+  path <- .project_write_path(file.path(.log_dir_get_base(), build_type))
   if (create && !dir.exists(path)) {
     dir.create(path, recursive = TRUE)
   }
@@ -54,11 +54,11 @@
 #' @keywords internal
 .log_file_get_history <- function(build_type = "output") {
   type_dir <- .log_dir_get_type(build_type, create = TRUE)
-  history_dir <- file.path(type_dir, "history")
+  history_dir <- .project_write_path(file.path(type_dir, "history"))
   if (!dir.exists(history_dir)) {
     dir.create(history_dir, recursive = TRUE)
   }
-  file.path(history_dir, "builds.md")
+  .project_write_path(file.path(history_dir, "builds.md"))
 }
 
 #' Get output log directory for a specific date
@@ -73,7 +73,7 @@
     date <- format(Sys.Date(), "%Y-%b-%d")
   }
   type_dir <- .log_dir_get_type(build_type, create = TRUE)
-  output_dir <- file.path(type_dir, "output", date)
+  output_dir <- .project_write_path(file.path(type_dir, "output", date))
   if (!dir.exists(output_dir)) {
     dir.create(output_dir, recursive = TRUE)
   }
@@ -172,7 +172,7 @@
     ""
   )
 
-  writeLines(header, log_file)
+  writeLines(header, .project_write_path(log_file))
   Sys.setenv(PROJR_BUILD_LOG = fs::path_abs(log_file))
 
   list(log_file = log_file, timestamp = timestamp)
@@ -397,7 +397,7 @@ projr_log_clear <- function(
 
   # If no filters, just delete the file
   if (is.null(before_date) && is.null(before_version)) {
-    unlink(history_file)
+    unlink(history_file, expand = FALSE)
     return(invisible(NULL))
   }
 
@@ -467,7 +467,7 @@ projr_log_clear <- function(
   # Rebuild history file with kept entries
   if (!any(keep_entries)) {
     # Delete file if no entries remain
-    unlink(history_file)
+    unlink(history_file, expand = FALSE)
   } else {
     # Keep header (first 4 lines) and selected entries
     header_lines <- lines[1:min(4, length(lines))]
@@ -498,7 +498,7 @@ projr_log_clear <- function(
   before_version = NULL
 ) {
   type_dir <- .log_dir_get_type(build_type, create = FALSE)
-  output_dir <- file.path(type_dir, "output")
+  output_dir <- .project_write_path(file.path(type_dir, "output"))
 
   if (!dir.exists(output_dir)) {
     return(invisible(NULL))
@@ -506,7 +506,7 @@ projr_log_clear <- function(
 
   # If no filters, delete entire output directory
   if (is.null(before_date) && is.null(before_version)) {
-    unlink(output_dir, recursive = TRUE)
+    unlink(output_dir, recursive = TRUE, expand = FALSE)
     return(invisible(NULL))
   }
 
@@ -535,6 +535,7 @@ projr_log_clear <- function(
   date_dirs <- list.dirs(output_dir, full.names = TRUE, recursive = FALSE)
 
   for (date_dir in date_dirs) {
+    .project_write_path(date_dir)
     # List all log files in this date directory
     log_files <- list.files(date_dir, pattern = "\\.qmd$", full.names = TRUE)
 
@@ -563,7 +564,7 @@ projr_log_clear <- function(
 
             # Delete if log version is before cutoff
             if (log_ver < cutoff_ver) {
-              unlink(log_file)
+              unlink(log_file, expand = FALSE)
             }
           }
         },
@@ -575,7 +576,7 @@ projr_log_clear <- function(
 
     # Remove empty date directories
     if (length(list.files(date_dir)) == 0) {
-      unlink(date_dir, recursive = TRUE)
+      unlink(date_dir, recursive = TRUE, expand = FALSE)
     }
   }
 
@@ -601,7 +602,7 @@ projr_log_clear <- function(
     )
 
     if (!is.null(dir_date) && !is.na(dir_date) && dir_date <= cutoff) {
-      unlink(dir, recursive = TRUE)
+      unlink(dir, recursive = TRUE, expand = FALSE)
     }
   }
 

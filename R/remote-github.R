@@ -682,7 +682,11 @@
       remote[["tag"]],
       remote[["fn"]]
     )
-    dir_save_zip <- file.path(scope$workspace, "assets", as.character(asset$id))
+    dir_save_zip <- file.path(
+      scope$workspace,
+      "assets",
+      .gh_resource_id(asset$id)
+    )
     token <- scope$token
     overwrite <- FALSE
   }
@@ -695,11 +699,7 @@
     token = token,
     overwrite = overwrite
   )
-  .size_check_zip(path_zip)
-  withCallingHandlers(
-    utils::unzip(path_zip, exdir = path_dir_save_local),
-    warning = function(w) stop(conditionMessage(w), call. = FALSE)
-  )
+  .unzip_remote(path_zip, path_dir_save_local)
   invisible(path_dir_save_local)
 }
 
@@ -717,33 +717,32 @@
     )
     return(character(0L))
   }
-  # I think this is to handle VERSION and manifest.csv entris
-  path_dir_save_tmp <- .dir_get_tmp_random_path()
+  path_dir_save_tmp <- .dir_create_tmp_random()
+  on.exit(unlink(path_dir_save_tmp, recursive = TRUE, expand = FALSE))
+  .assert_string(fn, TRUE)
+  path_fn <- .path_join_remote(path_dir_save_tmp, fn)
+  path_to <- .path_join_remote(path_dir_save_local, basename(fn))
   .remote_file_get_all_github(
     remote = remote,
     path_dir_save_local = path_dir_save_tmp
   )
-  path_fn <- file.path(path_dir_save_tmp, fn)
   if (!file.exists(path_fn)) {
     .cli_debug(
       "GitHub release: File '{fn}' does not exist in release '{tag}'",
       fn = fn,
       tag = remote[["tag"]]
     )
-    unlink(path_dir_save_tmp, recursive = TRUE, force = TRUE)
     return(character(0L))
   }
   if (!dir.exists(path_dir_save_local)) {
     dir.create(path_dir_save_local, recursive = TRUE, showWarnings = FALSE)
   }
-  path_to <- file.path(path_dir_save_local, basename(fn))
   .cli_debug(
     "GitHub release: Moving file '{fn}' to '{path_to}'",
     fn = fn,
     path_to = path_dir_save_local
   )
   invisible(fs::file_move(path_fn, path_to))
-  unlink(path_dir_save_tmp, recursive = TRUE, force = TRUE)
   invisible(path_to)
 }
 
@@ -753,6 +752,7 @@
 
 .remote_file_ls_github <- function(remote) {
   path_dir_save_local <- .dir_create_tmp_random()
+  on.exit(unlink(path_dir_save_local, recursive = TRUE, expand = FALSE))
   .assert_given_full(remote)
   .assert_has(names(remote), c("tag", "fn"))
   .assert_string(remote[["fn"]])
@@ -762,9 +762,7 @@
     remote = remote,
     path_dir_save_local = path_dir_save_local
   )
-  fn_vec <- .remote_file_ls("local", path_dir_save_local)
-  unlink(path_dir_save_local, recursive = TRUE)
-  fn_vec
+  .remote_file_ls("local", path_dir_save_local)
 }
 
 # ========================

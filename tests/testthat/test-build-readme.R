@@ -69,3 +69,22 @@ test_that("production builds can skip rendering a README with unavailable depend
     expect_identical(readLines("README.md"), "Original README")
   })
 })
+
+test_that("README rendering guards the publication and linked figure paths", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  elsewhere <- withr::local_tempdir()
+  usethis::with_project(project, {
+    writeLines("Source", "README.Rmd")
+    writeLines("external", file.path(elsewhere, "saved.md"))
+    unlink("README.md")
+    fs::link_create(file.path(elsewhere, "saved.md"), "README.md")
+    expect_error(.readme_render_path(), "outside the project")
+    expect_identical(readLines(file.path(elsewhere, "saved.md")), "external")
+    unlink("README.md")
+    fs::dir_create("README_files")
+    fs::link_create(elsewhere, "README_files/figures")
+    expect_error(.readme_render_path(), "outside the project")
+  })
+})

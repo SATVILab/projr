@@ -34,12 +34,15 @@
 
 # Stop before unpacking a ZIP archive whose listed contents (or the listed
 # `files` in it) exceed the limit.
-.size_check_zip <- function(path, files = NULL) {
+.size_check_zip <- function(
+  path,
+  files = NULL,
+  entries = utils::unzip(path, list = TRUE)
+) {
   limit <- .size_limit()
   if (!is.finite(limit)) {
     return(invisible(TRUE))
   }
-  entries <- utils::unzip(path, list = TRUE)
   if (!is.null(files)) {
     entries <- entries[entries$Name %in% files, , drop = FALSE]
   }
@@ -52,15 +55,30 @@
   invisible(TRUE)
 }
 
+# Preflight every member before extracting a whole remote archive.
+.unzip_remote <- function(path, directory) {
+  entries <- utils::unzip(path, list = TRUE)
+  .size_check_zip(path, entries = entries)
+  paths <- sub("/$", "", entries$Name)
+  .path_join_remote(directory, paths)
+  if (anyDuplicated(paths)) {
+    stop("Duplicate member in ZIP archive: ", basename(path), call. = FALSE)
+  }
+  withCallingHandlers(
+    utils::unzip(path, exdir = directory),
+    warning = function(w) stop(conditionMessage(w), call. = FALSE)
+  )
+}
+
 # Run a download, replacing libcurl's error for a file over the limit with
 # one that says how to change it.
-.size_download <- function(expr, url) {
+.size_download <- function(expr, filename) {
   tryCatch(
     expr,
     error = function(e) {
       if (grepl("file size", conditionMessage(e), ignore.case = TRUE)) {
         stop(
-          .size_limit_message(paste0("The download from ", url)),
+          .size_limit_message(paste0("The download of ", filename)),
           call. = FALSE
         )
       }

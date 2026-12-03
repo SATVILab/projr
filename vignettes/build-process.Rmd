@@ -88,7 +88,30 @@ example while publishing or in a post-build hook, keeps the new state, which
 that commit records. Scripts and hooks can write anywhere, and those other
 writes are not undone.
 
-Review the configured directories and destinations before building an unfamiliar project. An absolute path can point outside the checkout. To keep existing output when preparing a build, set `clear_output = "never"`. Renderers can still replace their own output files. Set `build.git: false` to disable automatic commits and pushes, and `build.renv: false` to disable dependency snapshots. If a package README uses the project package, projr installs the checked-out version into a temporary library for that render. Calling `projr_init_renviron()` separately adds optional defaults to the user's R environment file.
+A build holds the Git-ignored `.projr/build.lock` in its checkout. A second
+independent build in that checkout stops with `projr_build_locked`. A nested
+build started by a script or hook shares the outer build's lock. On success
+or error, the outer build removes the lock if it still holds its original
+contents. If an interruption leaves the lock behind, confirm that no build is
+running in that checkout before deleting it and retrying. Publishing to a
+local archive takes a separate lock at `.projr/build.lock` under the archive
+root. See [Collaboration](collaboration.html#recover-when-a-collaborator-gets-there-first)
+for how to check a destination after an interrupted upload.
+
+Review configured directories and destinations before building an unfamiliar
+project. If a build needs to clear an external directory outside the default
+locations, approve that directory for the checkout with `projr_path_allow()`.
+Use a regular `.projr/` directory for build state. Keep the root README, its
+rendered files and its figure and cache directories inside the checkout.
+projr checks these paths before rendering the README.
+
+To keep existing output when preparing a build, set `clear_output = "never"`.
+Renderers can still replace their own output files. Set `build.git: false` to
+disable automatic commits and pushes, and `build.renv: false` to disable
+dependency snapshots. If a package README uses the project package, projr
+installs the checked-out version into a temporary library for that render.
+Call `projr_init_renviron()` separately to add optional defaults to your R
+environment file.
 
 ## Stage 1: Pre-Build
 
@@ -196,7 +219,12 @@ When `build.git.commit` is `TRUE`, projr records changes in the checkout with th
 
 ### Pre-build manifest
 
-Hashes all files in input directories (`raw-data`, `cache`) and stores the result in a temporary manifest in the build folder (`.projr/v<version>/`). This is merged with output hashes after the build.
+projr hashes the files in each selected input directory and writes a temporary
+`manifest.csv` in the versioned build folder. After the build, it merges those
+hashes with the output hashes. For cache labels, it excludes the
+managed `projr/` subtree. A symbolic link can refer to a file or directory
+inside the same input directory. A link that leads outside it, a directory
+link cycle, or a special file stops hashing. Dangling links are skipped.
 
 | label | fn | version | hash |
 |-------|----|---------| -----|

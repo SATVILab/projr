@@ -386,13 +386,15 @@ with_dir <- function(new, code) {
   if (length(fn_rel) == 0L) {
     return(character())
   }
-  if (is.null(path_dir_fn_rel_zip)) {
-    path_dir_fn_rel_zip <- file.path(tempdir(), "zip", signif(stats::rnorm(1)))
-  }
-  .dir_create(path_dir_fn_rel_zip)
+  path_dir_fn_rel_zip <- path_dir_fn_rel_zip %||% .dir_create_tmp_random()
   fn_rel_zip <- gsub("\\.zip$", "", fn_rel_zip)
   fn_rel_zip <- paste0(fn_rel_zip, ".zip")
-  path_zip <- file.path(path_dir_fn_rel_zip, fn_rel_zip)
+  .assert_directory_labels(fn_rel_zip)
+  .dir_create(path_dir_fn_rel_zip)
+  path_zip <- as.character(fs::path_abs(file.path(
+    path_dir_fn_rel_zip,
+    fn_rel_zip
+  )))
   with_dir(
     path_dir_fn_rel,
     {
@@ -400,7 +402,24 @@ with_dir <- function(new, code) {
       if (length(fn_rel) == 0L) {
         return(character())
       }
-      status <- utils::zip(zipfile = path_zip, files = fn_rel, flags = "-r9Xq")
+      files <- file.path(getwd(), fn_rel)
+      if (
+        !all(.path_rel_is_safe(fn_rel)) ||
+          any(grepl("[[:cntrl:]]", fn_rel)) ||
+          !all(.path_within(fs::path_real(files), fs::path_real(getwd()))) ||
+          !all(fs::file_info(files, follow = TRUE)$type == "file")
+      ) {
+        stop(
+          "A ZIP payload must contain ordinary files within the selected directory.",
+          call. = FALSE
+        )
+      }
+      # Info-ZIP interprets option prefixes and wildcards even with shell quoting.
+      status <- utils::zip(
+        zipfile = path_zip,
+        files = paste0("./", fn_rel),
+        flags = c("-9Xq", "-nw")
+      )
       if (status != 0L) {
         stop(
           "Could not create archive ",
@@ -512,7 +531,8 @@ with_dir <- function(new, code) {
 #' in the project's `data/` directory and internal datasets in `R/sysdata.rda`.
 #' The `data` label is built in. When using this helper, reserve `data/` and
 #' its subdirectories for package datasets in the active configuration.
-#' @param ... Unquoted names of existing objects to save.
+#' @param ... Unquoted names of existing objects to save. For public datasets,
+#'   each name must be a portable filename component, such as `survey_data`.
 #' @param internal If `FALSE`, saves each object in its own `.rda`
 #'   file in the `data/` directory. These data files bypass the usual
 #'   export mechanism and are available whenever the package is loaded
@@ -522,8 +542,8 @@ with_dir <- function(new, code) {
 #'   Objects in this file follow the usual export rules. Note that this means
 #'   they will be exported if you are using the common `exportPattern()`
 #'   rule which exports all objects except for those that start with `.`.
-#' @param overwrite By default, .use_data()` will not overwrite existing
-#'   files. If you really want to do so, set this to `TRUE`.
+#' @param overwrite Set to `TRUE` to replace existing dataset files.
+#'   The default is `FALSE`.
 #' @param compress Choose the type of compression used by [save()].
 #'   Should be one of "gzip", "bzip2", or "xz".
 #' @param version The serialization format version to use. The default, 2, was
@@ -571,20 +591,34 @@ projr_use_data <- function(
     } else {
       .path_get("R")
     }
-    .dir_create(directory)
     paths_project <- file.path(directory, "sysdata.rda")
     objs <- list(objs)
   } else {
-    directory <- projr_path_get_dir("data", safe = safe, format = "absolute")
+    .assert_directory_labels(unname(objs))
+    directory <- projr_path_get_dir(
+      "data",
+      safe = safe,
+      format = "absolute",
+      create = FALSE
+    )
     paths_project <- as.character(fs::path(directory, objs, ext = "rda"))
-    if (!safe && file.exists(.path_get("DESCRIPTION"))) {
-      desc <- .usethis_proj_desc()
-      if (!desc$has_fields("LazyData")) {
-        desc$set(LazyData = "true")
-        desc$write()
-      }
+  }
+  root <- if (safe) {
+    .path_resolve_root(.dir_get_build_root(NULL))
+  } else {
+    .path_get()
+  }
+  relative <- as.character(fs::path_rel(paths_project, root))
+  .path_check_write_type(.path_join_remote(root, relative))
+  if (!safe && !internal && file.exists(.path_get("DESCRIPTION"))) {
+    .project_write_path(.path_get("DESCRIPTION"))
+    desc <- .usethis_proj_desc()
+    if (!desc$has_fields("LazyData")) {
+      desc$set(LazyData = "true")
+      desc$write()
     }
   }
+  .dir_create(directory)
   if (!overwrite) {
     existing <- .file_filter_exists(paths_project)
     if (length(existing)) {

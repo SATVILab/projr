@@ -6,8 +6,10 @@
 #' Run it inside the checked-out project. It verifies file paths and MD5s before
 #' installing the inputs. Files already matching the recorded snapshot are kept.
 #' With no explicit destination, it can also retrieve inputs from the exact
-#' Zenodo record or draft logged by the build. The downloaded files must match the
-#' checkout's manifest.
+#' Zenodo record or draft logged by the build. A draft requires a token with
+#' access to that deposition. If its current files differ from the recorded
+#' names or hashes, restoration from the draft stops before installing them,
+#' including with `clear = TRUE`.
 #'
 #' @inheritParams projr_content_update
 #' @param version Character. An exact production build version. By default projr
@@ -69,6 +71,7 @@ projr_restore <- function(
     return(invisible(FALSE))
   }
   labels <- unique(label)
+  .assert_directory_labels(labels)
   .assert_in(labels, declared, TRUE)
   version <- .restore_build_version(version)
   record <- .get_build_record(.buildlog_read(), version)
@@ -360,7 +363,7 @@ projr_restore <- function(
     }
     files <- .restore_build_files(rows)
     canonical <- tempfile()
-    on.exit(unlink(canonical))
+    on.exit(unlink(canonical, expand = FALSE))
     .manifest_store_write_files(
       rows[nzchar(rows$fn), , drop = FALSE],
       canonical
@@ -418,10 +421,7 @@ projr_restore <- function(
   if (!dir.exists(path)) {
     return(character())
   }
-  if (length(fs::dir_ls(path, type = "symlink", recurse = TRUE, all = TRUE))) {
-    stop("Cannot verify symbolic links in ", path, ".", call. = FALSE)
-  }
-  files <- .hash_dir_files(path, NULL)
+  files <- .hash_dir_files(path, allow_links = FALSE)
   if (!length(files)) {
     return(character())
   }
@@ -432,8 +432,8 @@ projr_restore <- function(
   )
 }
 
-.restore_build_check_paths <- function(paths) {
-  .path_write_require(paths, "restore files into")
+.restore_build_check_paths <- function(paths, action = "restore files into") {
+  .path_write_require(paths, action)
   root <- as.character(fs::path_real(.path_get()))
   paths <- vapply(
     paths,
@@ -457,14 +457,16 @@ projr_restore <- function(
   )
   for (i in seq_along(paths)) {
     if (
-      fs::path_has_parent(root, paths[i]) ||
-        fs::path_has_parent(paths[i], file.path(root, ".git")) ||
-        fs::path_has_parent(paths[i], file.path(root, ".projr")) ||
-        fs::path_has_parent(paths[i], file.path(root, "_projr")) ||
-        any(fs::path_has_parent(paths[-i], paths[i]))
+      .path_within(root, paths[i]) ||
+        .path_within(paths[i], file.path(root, ".git")) ||
+        .path_within(paths[i], file.path(root, ".projr")) ||
+        .path_within(paths[i], file.path(root, "_projr")) ||
+        any(.path_within(paths[-i], paths[i]))
     ) {
       stop(
-        "Overlapping or protected restore directory: ",
+        "Cannot ",
+        action,
+        " an overlapping or protected directory: ",
         paths[i],
         call. = FALSE
       )

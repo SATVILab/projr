@@ -102,7 +102,7 @@
       }
     }
   }
-  writeLines(file_vec, .path_get("CITATION.cff"))
+  writeLines(file_vec, .project_write_path(.path_get("CITATION.cff")))
 }
 
 .build_cite_inst_citation <- function() {
@@ -119,7 +119,7 @@
     paste0("version = ", projr_version_get(), "\\1"),
     file_vec
   )
-  writeLines(file_vec, .path_get("inst", "CITATION"))
+  writeLines(file_vec, .project_write_path(.path_get("inst", "CITATION")))
   invisible(TRUE)
 }
 
@@ -137,7 +137,7 @@
     paste0("\"version\": \"", projr_version_get(), "\"\\1"),
     file_vec
   )
-  writeLines(file_vec, .path_get("codemeta.json"))
+  writeLines(file_vec, .project_write_path(.path_get("codemeta.json")))
   invisible(TRUE)
 }
 
@@ -149,7 +149,7 @@
     return(invisible(FALSE))
   }
   .cli_step("Rendering README.Rmd")
-  readme <- as.character(.path_get("README.Rmd"))
+  readme <- .readme_render_path()
   if (!.build_readme_rmd_render_detect_pkg_use()) {
     return(.build_readme_rmd_render_impl(readme))
   }
@@ -163,6 +163,23 @@
     list(readme, .libPaths()),
     vanilla = TRUE
   ))
+}
+
+.readme_render_path <- function() {
+  root <- .path_get()
+  paths <- file.path(
+    root,
+    paste0(
+      "README",
+      c(".Rmd", ".md", ".knit.md", ".utf8.md", "_files", "_cache")
+    )
+  )
+  .project_write_path(paths, root)
+  for (dir in paths[dir.exists(paths)]) {
+    links <- fs::dir_ls(dir, recurse = TRUE, all = TRUE, type = "symlink")
+    if (length(links)) .project_write_path(links, root)
+  }
+  as.character(paths[[1L]])
 }
 
 .build_readme_rmd_render_check <- function(output_run) {

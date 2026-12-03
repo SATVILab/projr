@@ -78,17 +78,7 @@
       contacts <- c(contacts, paste0("- ", name, email))
     }
   }
-  c(
-    if (rmd) {
-      c(
-        "---",
-        "output: github_document",
-        "---",
-        "",
-        "<!-- README.md is generated from README.Rmd. Please edit that file. -->",
-        ""
-      )
-    },
+  lines <- c(
     paste0("# ", answers$title),
     "",
     paste0("This repository ", purpose),
@@ -111,13 +101,36 @@
     "",
     details
   )
+  if (rmd) {
+    # Keep Markdown formatting while making metadata inert to knitr and
+    # additional Pandoc YAML blocks. Normalize line endings before matching.
+    lines <- gsub("\r\n?", "\n", lines)
+    lines <- gsub(
+      "`(?=r[[:space:]#]|`{2,}[ \\t]*\\{)",
+      "&#96;",
+      lines,
+      perl = TRUE
+    )
+    lines <- gsub("~(?=~{2,}[ \\t]*\\{)", "&#126;", lines, perl = TRUE)
+    lines <- gsub("(?m)^([ \\t]*)---[ \\t]*$", "\\1***", lines, perl = TRUE)
+    lines <- c(
+      "---",
+      "output: github_document",
+      "---",
+      "",
+      "<!-- README.md is generated from README.Rmd. Please edit that file. -->",
+      "",
+      lines
+    )
+  }
+  lines
 }
 
 # Write README.md, or README.Rmd if `rmd`. Returns TRUE if it was written; an
 # existing README is left alone.
 .init_readme_write <- function(rmd = FALSE, answers = .init_readme_answers()) {
   file <- if (rmd) "README.Rmd" else "README.md"
-  path <- .path_get(file)
+  path <- .project_write_path(.path_get(file))
   if (file.exists(path)) {
     .cli_debug("{file} already exists, so not overwriting it.")
     return(invisible(FALSE))

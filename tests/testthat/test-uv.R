@@ -37,6 +37,10 @@ test_that("uv release URLs use projr's pinned release unless a version is set", 
       "/uv-x.tar.gz"
     )
   )
+  expect_error(
+    .uv_release_url("uv-x.tar.gz", "folder/tag"),
+    "one uv release tag"
+  )
   withr::local_envvar(PROJR_UV_VERSION = "0.13.12")
   expect_identical(
     .uv_release_url("uv-x.tar.gz"),
@@ -158,4 +162,38 @@ test_that("projr_uv_install downloads, verifies and runs uv", {
   mtime <- file.mtime(path)
   expect_identical(projr_uv_install(), path)
   expect_identical(file.mtime(path), mtime)
+})
+
+test_that("a failed uv replacement preserves the installed executable", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("zip") == "")
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  cache <- file.path(root, "bin")
+  dir.create(cache)
+  writeLines("new", .uv_exe_name())
+  utils::zip("fixture.zip", .uv_exe_name(), flags = "-q")
+  fixture <- file.path(root, "fixture.zip")
+  installed <- file.path(cache, .uv_exe_name())
+  writeLines("old", installed)
+  withr::local_envvar(PROJR_UV_VERSION = "fixture")
+  local_mocked_bindings(
+    .uv_asset = function() "uv-fixture.zip",
+    .uv_managed_dir = function() cache,
+    .uv_managed_path = function() installed,
+    .uv_version = function(path) NULL,
+    .uv_download = function(url, dest) {
+      if (endsWith(url, ".sha256")) {
+        writeLines(digest::digest(file = fixture, algo = "sha256"), dest)
+      } else {
+        file.copy(fixture, dest)
+      }
+    }
+  )
+  expect_error(projr_uv_install(overwrite = TRUE), "does not run")
+  expect_identical(readLines(installed), "old")
+  expect_identical(
+    list.files(cache, all.files = TRUE, no.. = TRUE),
+    .uv_exe_name()
+  )
 })

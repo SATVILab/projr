@@ -128,7 +128,7 @@
   # Try to get from DESCRIPTION
   if (file.exists(.path_get("DESCRIPTION"))) {
     desc <- desc::description$new(.path_get("DESCRIPTION"))
-    authors <- desc$get_authors()
+    authors <- .description_authors(desc)
     if (length(authors) > 0) {
       author_names <- vapply(
         authors,

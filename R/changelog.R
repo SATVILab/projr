@@ -87,5 +87,5 @@
 
 .changelog_write <- function(txt) {
   path_changelog <- .path_get("CHANGELOG.md")
-  writeLines(txt, path_changelog)
+  writeLines(txt, .project_write_path(path_changelog))
 }

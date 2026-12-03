@@ -193,6 +193,12 @@
 }
 
 .uv_release_url <- function(asset, version = .uv_requested_version()) {
+  if (
+    !grepl("^[a-zA-Z0-9][a-zA-Z0-9._-]*$", version, perl = TRUE) ||
+      grepl("[[:cntrl:]]", version)
+  ) {
+    stop("PROJR_UV_VERSION must be one uv release tag.", call. = FALSE)
+  }
   paste0(
     "https://github.com/astral-sh/uv/releases/download/",
     version,
@@ -202,26 +208,19 @@
 }
 
 .uv_download <- function(url, dest) {
-  ok <- tryCatch(
-    identical(
-      suppressWarnings(utils::download.file(
-        url,
-        dest,
-        mode = "wb",
-        quiet = TRUE
-      )),
-      0L
-    ),
-    error = function(e) FALSE
+  tryCatch(
+    .download_file(url, dest),
+    error = function(e) {
+      stop(
+        "Could not download ",
+        basename(dest),
+        ": ",
+        conditionMessage(e),
+        call. = FALSE,
+        class = "projr_uv_unavailable"
+      )
+    }
   )
-  if (!ok || !file.exists(dest)) {
-    stop(
-      "Could not download ",
-      url,
-      call. = FALSE,
-      class = "projr_uv_unavailable"
-    )
-  }
   invisible(dest)
 }
 
@@ -263,8 +262,7 @@ projr_uv_install <- function(overwrite = FALSE) {
 .uv_install <- function() {
   asset <- .uv_asset()
   url <- .uv_release_url(asset)
-  tmp <- tempfile("projr-uv-")
-  dir.create(tmp)
+  tmp <- .dir_create_private("projr-uv-", tempdir())
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
 
   .cli_info("Downloading {asset}")
@@ -284,7 +282,7 @@ projr_uv_install <- function(overwrite = FALSE) {
 
   unpacked <- file.path(tmp, "unpacked")
   if (grepl("\\.zip$", asset)) {
-    utils::unzip(archive, exdir = unpacked)
+    .unzip_remote(archive, unpacked)
   } else {
     utils::untar(archive, exdir = unpacked)
   }
@@ -309,8 +307,13 @@ projr_uv_install <- function(overwrite = FALSE) {
   dir <- .uv_managed_dir()
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dest <- .uv_managed_path()
-  staged <- file.path(dir, paste0(".", .uv_exe_name(), ".new"))
-  if (!file.copy(exe, staged, overwrite = TRUE)) {
+  staged <- tempfile(
+    ".uv-",
+    tmpdir = dir,
+    fileext = if (.is_windows()) ".exe" else ""
+  )
+  on.exit(unlink(staged, expand = FALSE), add = TRUE)
+  if (!file.copy(exe, staged)) {
     stop(
       "Could not write ",
       staged,
@@ -319,25 +322,15 @@ projr_uv_install <- function(overwrite = FALSE) {
     )
   }
   Sys.chmod(staged, "755")
-  unlink(dest)
-  if (!file.rename(staged, dest)) {
-    unlink(staged)
-    stop(
-      "Could not write ",
-      dest,
-      call. = FALSE,
-      class = "projr_uv_unavailable"
-    )
-  }
-  version <- .uv_version(dest)
+  version <- .uv_version(staged)
   if (is.null(version)) {
-    unlink(dest)
     stop(
       "The downloaded uv does not run on this system.",
       call. = FALSE,
       class = "projr_uv_unavailable"
     )
   }
+  fs::file_move(staged, dest)
   .cli_success("Installed {version} at {dest}")
   dest
 }

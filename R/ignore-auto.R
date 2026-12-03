@@ -143,7 +143,13 @@ projr_ignore_auto <- function() {
 
 # Files that conventionally hold credentials. Builds commit untracked files, so
 # keep these out of Git (and package builds) unless the user tracks them.
-.ignore_secret_files <- c(".Renviron", ".env", ".env.local", ".httr-oauth")
+.ignore_secret_files <- c(
+  ".Renviron",
+  ".env",
+  ".env.local",
+  ".httr-oauth",
+  "_environment.local"
+)
 
 .ignore_auto_yml <- function() {
   configs <- .yml_config_files()
@@ -158,12 +164,10 @@ projr_ignore_auto <- function() {
 .ignore_auto_env <- function() {
   path_vec <- list.files(
     path = .path_get(),
-    pattern = "^_environment$|^_environment-[a-zA-Z0-9]+$|^_environment\\.required$|^_environment\\.local$" # nolint
+    pattern = "^_environment$|^_environment-[a-zA-Z0-9_-]+$|^_environment\\.required$|^_environment\\.local$" # nolint
   )
-  .ignore_auto_dir_rbuild(path_vec)
-  if (file.exists(.path_get("_environment.local"))) {
-    .ignore_auto_dir_git("_environment.local")
-  }
+  .ignore_auto_file_rbuild(path_vec)
+  .ignore_auto_file_git("_environment.local")
 }
 
 # projr build files

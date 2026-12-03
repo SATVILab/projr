@@ -5,7 +5,7 @@
   if (type == "github") {
     repo <- target$repo %||% .gh_repo_get()
     tag <- target$id
-    api <- .github_api_base(target$api_url)
+    api <- .github_api_base()
     token <- .with_remote_target(type, target, .auth_get_github_pat_find(api))
     prefix <- "projr-cas-pending-"
     assets <- function() {
@@ -118,7 +118,7 @@
     }
     stage <- tempfile("cas-completion-", tmpdir = workspace)
     fs::dir_create(stage)
-    on.exit(unlink(stage, recursive = TRUE))
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
     history <- markers$history(stage)
     published <- history$dirs$asset[
       history$dirs$run_id %in% history$builds$run_id
@@ -141,7 +141,7 @@
   .cas_digests(id)
   markers <- .cas_pending_markers(type, target)
   source <- tempfile("cas-marker-", tmpdir = workspace)
-  on.exit(unlink(source))
+  on.exit(unlink(source, expand = FALSE))
   writeLines(id, source)
   markers$add(id, source)
   function() {
