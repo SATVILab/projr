@@ -2,7 +2,7 @@
   # Retrieve a list of tracked files within the specified path
   fn_vec <- suppressWarnings(system2(
     "git",
-    args = c("ls-files", "--", path),
+    args = shQuote(c("ls-files", "--", path)),
     stdout = TRUE,
     stderr = FALSE
   ))

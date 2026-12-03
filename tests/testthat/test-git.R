@@ -399,3 +399,38 @@ test_that("a branch without an upstream does not fetch a configured remote", {
   )
   expect_false(.git_check_behind())
 })
+
+test_that("git arguments reach git literally, not through the shell", {
+  skip_if(.is_test_select())
+  skip_if(!.git_system_check_git())
+  skip_on_os("windows")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  dir_test <- .test_setup_project(set_env_var = FALSE)
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      file <- "a;touch INJECTED_FILE"
+      writeLines("x", file)
+      expect_identical(.git_changed_filter_git(file), file)
+      url <- "https://example.invalid/r.git;touch INJECTED_URL"
+      .git_remote_add("extra", url)
+      expect_identical(.gh_git_exec(c("remote", "get-url", "extra")), url)
+      .git_commit_file(file, "Message with $(touch INJECTED_MSG) and 'quotes'")
+      expect_identical(
+        system2("git", c("log", "-1", "--format=%s"), stdout = TRUE),
+        "Message with $(touch INJECTED_MSG) and 'quotes'"
+      )
+      expect_false(any(file.exists(
+        c("INJECTED_FILE", "INJECTED_URL", "INJECTED_MSG")
+      )))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
+test_that("paths become valid R string literals", {
+  skip_if(.is_test_select())
+  path <- "/tmp/it's a \"dir\"\\x"
+  expect_identical(eval(parse(text = .r_string(path))[[1L]]), path)
+})

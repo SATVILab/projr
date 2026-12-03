@@ -74,9 +74,9 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
 
   working_dir <- getwd()
   cmd <- paste0(
-    "renv::activate('",
-    working_dir,
-    "'); message(renv::project())"
+    "renv::activate(",
+    .r_string(working_dir),
+    "); message(renv::project())"
   )
   res <- .renv_rest_run_rscript(cmd, FALSE, TRUE)
 
@@ -96,15 +96,15 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
     "_dependencies.R"
   )
   cmd <- paste0(
-    "renv::activate(project = '",
-    working_dir,
-    "');",
-    "renv::install('tinytest', project = '",
-    working_dir,
-    "', prompt = FALSE);",
-    "renv::snapshot(project = '",
-    working_dir,
-    "', prompt = FALSE)"
+    "renv::activate(project = ",
+    .r_string(working_dir),
+    ");",
+    "renv::install('tinytest', project = ",
+    .r_string(working_dir),
+    ", prompt = FALSE);",
+    "renv::snapshot(project = ",
+    .r_string(working_dir),
+    ", prompt = FALSE)"
   )
   res <- .renv_rest_run_rscript(cmd, FALSE, TRUE)
 
@@ -199,12 +199,12 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
 
   wd <- getwd()
   cmd <- paste0(
-    "renv::activate('",
-    wd,
-    "'); ",
-    "renv::restore(project = '",
-    wd,
-    "', prompt = FALSE, rebuild = TRUE)"
+    "renv::activate(",
+    .r_string(wd),
+    "); ",
+    "renv::restore(project = ",
+    .r_string(wd),
+    ", prompt = FALSE, rebuild = TRUE)"
   )
   res <- .renv_rest_run_rscript(cmd, vanilla = TRUE)
 
@@ -225,9 +225,9 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
 
   wd <- getwd()
   cmd <- paste0(
-    "renv::activate('",
-    wd,
-    "'); ",
+    "renv::activate(",
+    .r_string(wd),
+    "); ",
     "first_lib <- message(.libPaths()[1]); ",
     "if (dir.exists(first_lib)) {",
     "unlink(first_lib, recursive = TRUE, force = TRUE);",
@@ -833,4 +833,9 @@ projr_renv_restore_and_update <- function(
       "Some packages failed to install: {.pkg {pkg_final_missing}}"
     )
   }
+}
+
+# A path as an R string literal, for code passed to Rscript -e.
+.r_string <- function(x) {
+  encodeString(x, quote = "\"")
 }

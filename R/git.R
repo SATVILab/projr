@@ -50,8 +50,10 @@
   )
 }
 
+# Run git with each argument quoted, so filenames, branch names, URLs and
+# messages reach git literally rather than through the shell.
 .git_run_write <- function(args, ...) {
-  result <- suppressWarnings(system2("git", args = args, ...))
+  result <- suppressWarnings(system2("git", args = shQuote(args), ...))
   status <- if (is.character(result)) attr(result, "status") %||% 0L else result
   if (status != 0L) {
     detail <- if (is.character(result) && length(result)) {
@@ -82,11 +84,14 @@
 
 .git_commit_file_git <- function(file, msg, ...) {
   .git_add_file_git(file)
-  .git_commit_staged_git(msg, shQuote(file), ...)
+  .git_commit_staged_git(msg, file, ...)
 }
 
 .git_commit_staged_git <- function(msg, paths = character(), ...) {
-  status <- system2("git", c("diff", "--cached", "--quiet", "--", paths))
+  status <- system2(
+    "git",
+    shQuote(c("diff", "--cached", "--quiet", "--", paths))
+  )
   if (status == 0L) {
     return(invisible(FALSE))
   }
@@ -94,13 +99,13 @@
     stop("git diff failed with exit status ", status, ".", call. = FALSE)
   }
   .git_run_write(
-    c("commit", "--quiet", "-m", shQuote(.git_msg_get(msg)), "--", paths),
+    c("commit", "--quiet", "-m", .git_msg_get(msg), "--", paths),
     ...
   )
 }
 
 .git_add_file_git <- function(file, ...) {
-  .git_run_write(c("add", "--", shQuote(file)), stdout = TRUE, ...)
+  .git_run_write(c("add", "--", file), stdout = TRUE, ...)
 }
 
 .git_commit_file_gert <- function(file, msg, ...) {
@@ -233,7 +238,7 @@
   # Run git status with porcelain output
   status <- system2(
     "git",
-    args = c("status", "--porcelain", path),
+    args = shQuote(c("status", "--porcelain", "--", path)),
     stdout = TRUE
   )
   length(status) > 0
@@ -646,10 +651,10 @@
 
 .git_clone_git <- function(repo, path = NULL) {
   url <- paste0("https://github.com/", repo, ".git")
-  args <- c("clone", url, path)
+  args <- c("clone", "--", url, path)
   suppressWarnings(system2(
     "git",
-    args = args,
+    args = shQuote(args),
     stdout = TRUE,
     stderr = TRUE
   ))

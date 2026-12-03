@@ -188,7 +188,7 @@
     "git" = {
       status <- system2(
         "git",
-        c("-C", shQuote(.path_get()), "config", "--local", key, shQuote(val))
+        shQuote(c("-C", .path_get(), "config", "--local", key, val))
       )
       if (status != 0L) {
         stop("Could not set ", key, " in the project Git configuration.")

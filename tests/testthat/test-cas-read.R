@@ -227,7 +227,7 @@ test_that("a fresh reproduction uses the build's published locator but keeps its
   store <- file.path(base, "object-store")
   git <- function(...) {
     .git_run_write(
-      shQuote(c("-C", producer, ...)),
+      c("-C", producer, ...),
       stdout = TRUE,
       stderr = TRUE
     )

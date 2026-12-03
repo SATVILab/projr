@@ -169,7 +169,7 @@
 
 .gh_git_exec <- function(args) {
   output <- suppressWarnings(tryCatch(
-    system2("git", args = args, stdout = TRUE, stderr = TRUE),
+    system2("git", args = shQuote(args), stdout = TRUE, stderr = TRUE),
     error = function(e) character(0)
   ))
   if (.gh_git_output_has_error(output)) character(0) else output

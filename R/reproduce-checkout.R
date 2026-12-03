@@ -72,7 +72,7 @@
   }
 
   git <- function(...) {
-    .git_run_write(shQuote(c(...)), stdout = TRUE, stderr = TRUE)
+    .git_run_write(c(...), stdout = TRUE, stderr = TRUE)
   }
   if (!is.null(branch)) {
     git("check-ref-format", paste0("refs/heads/", branch))

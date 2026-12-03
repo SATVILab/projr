@@ -5,7 +5,7 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
   producer <- file.path(sandbox, "producer")
   upstream <- file.path(sandbox, "upstream.git")
   git <- function(...) {
-    .git_run_write(shQuote(c(...)), stdout = TRUE, stderr = TRUE)
+    .git_run_write(c(...), stdout = TRUE, stderr = TRUE)
   }
   git("init", "--quiet", "-b", "analysis", producer)
   config <- withr::local_tempfile()
@@ -148,7 +148,7 @@ test_that("a build logged at the next pre-build uses its own earlier code", {
   root <- withr::local_tempdir()
   source <- file.path(root, "source")
   git <- function(...) {
-    .git_run_write(shQuote(c(...)), stdout = TRUE, stderr = TRUE)
+    .git_run_write(c(...), stdout = TRUE, stderr = TRUE)
   }
   git("init", "--quiet", "-b", "main", source)
   withr::local_envvar(c(

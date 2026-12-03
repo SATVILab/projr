@@ -242,7 +242,7 @@
     out <- tryCatch(
       suppressWarnings(system2(
         "git",
-        c("-C", shQuote(root), ...),
+        shQuote(c("-C", root, ...)),
         stdout = TRUE,
         stderr = FALSE
       )),
