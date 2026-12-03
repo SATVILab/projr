@@ -1,6 +1,13 @@
       - name: Save validated image
         if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        run: docker save projr-devcontainer:validated -o "${{ runner.temp }}/devcontainer.tar"
+        run: |
+          # Set the consumer repository as the image source before GHCR login.
+          docker build --network none --provenance=false \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag projr-devcontainer:publish-ready - <<'DOCKERFILE'
+          FROM projr-devcontainer:validated
+          DOCKERFILE
+          docker save projr-devcontainer:publish-ready -o "$RUNNER_TEMP/devcontainer.tar"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         with:
@@ -27,6 +34,6 @@
         run: |
           docker load -i "$RUNNER_TEMP/devcontainer.tar"
           image="ghcr.io/${GITHUB_REPOSITORY,,}-devcontainer:${GITHUB_SHA}"
-          docker tag projr-devcontainer:validated "$image"
+          docker tag projr-devcontainer:publish-ready "$image"
           printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$image"

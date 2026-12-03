@@ -74,6 +74,11 @@ test_that("workflow templates keep analysis manual and publishing separate", {
     config <- yaml::read_yaml(path)
     expect_identical(config$jobs$publish$needs, "validate")
     expect_identical(config$jobs$publish$permissions$packages, "write")
+    save <- Filter(
+      function(step) identical(step$name, "Save validated image"),
+      config$jobs$validate$steps
+    )[[1L]]
+    expect_match(save$run, "org.opencontainers.image.source", fixed = TRUE)
     expect_false(grepl(
       "GHCR_TOKEN",
       paste(unlist(config$jobs$validate), collapse = " ")
