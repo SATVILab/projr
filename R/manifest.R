@@ -176,12 +176,31 @@
     index <- .manifest_store_read_index(path)
     return(.manifest_store_expand(index, dirname(dirname(path))))
   }
-  utils::read.csv(
+  rows <- utils::read.csv(
     path,
     colClasses = "character",
     na.strings = character(),
     stringsAsFactors = FALSE
   )
+  # An empty directory is recorded as one row with an empty filename.
+  .manifest_check_fn(rows$fn[nzchar(rows$fn)], path)
+  rows
+}
+
+# Manifests can come from a remote, so their filenames must stay inside the
+# directory they describe before any file is read, written or removed.
+.manifest_check_fn <- function(fn, path) {
+  unsafe <- !.path_rel_is_safe(fn)
+  if (any(unsafe)) {
+    stop(
+      "Unsafe filename '",
+      fn[unsafe][[1L]],
+      "' in manifest ",
+      path,
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
 }
 
 .manifest_read_project <- function(label = NULL, version = NULL, fn = NULL) {

@@ -135,6 +135,7 @@
       stop("Manifest snapshot checksum mismatch in ", path, call. = FALSE)
     }
     files <- .manifest_store_read_csv(path, c("fn", "hash"))
+    .manifest_check_fn(files$fn, path)
     if (!is.null(fn)) {
       files <- files[files$fn %in% fn, , drop = FALSE]
     }

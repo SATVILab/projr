@@ -242,7 +242,7 @@
   keys <- .remote_file_ls_hf(remote)
   .hf_get_many(
     .hf_key_vec(file.path(remote, keys)),
-    file.path(path_dir_save_local, keys)
+    .path_join_remote(path_dir_save_local, keys)
   )
   invisible(path_dir_save_local)
 }
@@ -327,7 +327,7 @@
   keys <- .hf_list_rel(.hf_key(remote_pre, "manifests"))
   .hf_get_many(
     .hf_key_vec(file.path(.hf_key(remote_pre, "manifests"), keys)),
-    file.path(store, keys)
+    .path_join_remote(store, keys)
   )
   legacy <- .hf_key(remote_pre, "manifest.csv")
   if (.hf_exists(legacy)) {
