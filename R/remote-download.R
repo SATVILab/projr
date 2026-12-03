@@ -3,10 +3,10 @@
 # checksum, optionally unzipped, then hashed and planned like a dev build.
 
 # The files to fetch: one row per file with its URL, name and checksum, and
-# an `id` for an immutable selection (a pinned URL or a Zenodo record).
+# an `id` when the source has a pin, record or deposition identifier.
 .download_target <- function(type, def) {
+  .yml_check_remote_download(type, list(source = def))
   if (type == "url") {
-    .yml_check_remote_download("url", list(source = def))
     return(list(
       id = def[["sha256"]],
       token = NULL,
@@ -18,25 +18,70 @@
       )
     ))
   }
-  api <- Sys.getenv("PROJR_ZENODO_API", "https://zenodo.org/api")
+  api <- sub(
+    "/+$",
+    "",
+    Sys.getenv("PROJR_ZENODO_API", "https://zenodo.org/api")
+  )
   origin <- .https_origin(api, "Zenodo")
+  if (grepl("[?#]", api)) {
+    stop("The Zenodo API URL must omit queries and fragments.", call. = FALSE)
+  }
   token <- .zenodo_token(def[["token"]])
-  path <- if (!is.null(def[["record"]])) {
+  draft <- def[["draft"]]
+  path <- if (!is.null(draft)) {
+    if (is.null(token)) {
+      stop(
+        "Set ZENODO_TOKEN to download Zenodo draft ",
+        draft,
+        ".",
+        call. = FALSE
+      )
+    }
+    paste0("deposit/depositions/", draft)
+  } else if (!is.null(def[["record"]])) {
     paste0("records/", def[["record"]])
   } else {
     paste0("records/", def[["concept"]], "/versions/latest")
   }
   record <- .zenodo_record_get(api, path, token)
+  if (
+    !is.null(draft) &&
+      (!identical(as.character(record[["id"]]), as.character(draft)) ||
+        !identical(record[["submitted"]], FALSE))
+  ) {
+    stop(
+      "Zenodo deposition ",
+      draft,
+      " is not the requested unpublished draft.",
+      call. = FALSE
+    )
+  }
+  kind <- if (is.null(draft)) "record" else "draft"
   files <- record[["files"]]
   if (!length(files)) {
-    stop("Zenodo record ", record[["id"]], " lists no files.", call. = FALSE)
+    stop(
+      "Zenodo ",
+      kind,
+      " ",
+      record[["id"]],
+      " lists no files.",
+      call. = FALSE
+    )
   }
-  keys <- vapply(files, `[[`, character(1L), "key")
+  keys <- vapply(
+    files,
+    `[[`,
+    character(1L),
+    if (is.null(draft)) "key" else "filename"
+  )
   wanted <- unlist(def[["files"]]) %||% keys
   missing <- setdiff(wanted, keys)
   if (length(missing)) {
     stop(
-      "Zenodo record ",
+      "Zenodo ",
+      kind,
+      " ",
       record[["id"]],
       " has no ",
       paste(missing, collapse = ", "),
@@ -45,20 +90,65 @@
     )
   }
   files <- files[match(wanted, keys)]
-  urls <- vapply(files, function(x) x[["links"]][["self"]], character(1L))
   checksum <- vapply(files, function(x) x[["checksum"]] %||% "", character(1L))
+  urls <- vapply(
+    files,
+    function(x) {
+      x[["links"]][[if (is.null(draft)) "self" else "download"]] %||% ""
+    },
+    character(1L)
+  )
+  send_token <- vapply(
+    urls,
+    .https_origin,
+    character(1L),
+    service = "Zenodo"
+  ) ==
+    origin
+  if (!is.null(draft)) {
+    # Depositions return MD5 with or without the algorithm prefix.
+    checksum <- sub("^([0-9a-fA-F]{32})$", "md5:\\1", checksum)
+    if (any(!grepl("^md5:[0-9a-fA-F]{32}$", checksum))) {
+      stop(
+        "Missing or invalid file checksum for Zenodo draft ",
+        draft,
+        ".",
+        call. = FALSE
+      )
+    }
+    # Compare the parsed paths, including the API directory boundary.
+    url_path <- function(url) {
+      curl::curl_parse_url(url, decode = FALSE, params = FALSE)$path
+    }
+    prefix <- paste0(sub("/+$", "", url_path(api)), "/")
+    paths <- vapply(urls, url_path, character(1L))
+    relative <- utils::URLdecode(substring(paths, nchar(prefix) + 1L))
+    if (
+      any(
+        !send_token |
+          !startsWith(paths, prefix) |
+          !.path_rel_is_safe(relative, windows = FALSE)
+      )
+    ) {
+      stop(
+        "Invalid file download URL for Zenodo draft ",
+        draft,
+        ".",
+        call. = FALSE
+      )
+    }
+  }
   list(
-    id = as.character(record[["id"]]),
+    id = if (is.null(draft)) {
+      as.character(record$id)
+    } else {
+      paste0("draft:", draft)
+    },
+    mutable = !is.null(draft),
     token = token,
     files = data.frame(
       url = urls,
-      send_token = vapply(
-        urls,
-        .https_origin,
-        character(1L),
-        service = "Zenodo"
-      ) ==
-        origin,
+      send_token = send_token,
       path = wanted,
       algo = ifelse(nzchar(checksum), sub(":.*$", "", checksum), NA),
       hash = ifelse(nzchar(checksum), sub("^[^:]*:", "", checksum), NA)

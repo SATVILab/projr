@@ -916,7 +916,8 @@ projr_source <- function(
   def <- .yml_get(NULL)[["remotes"]][[source[["type"]]]][[source[["title"]]]]
   target <- .download_target(source[["type"]], def)
   version <- target$id %||% "latest"
-  current <- !is.null(target$id) &&
+  current <- !isTRUE(target$mutable) &&
+    !is.null(target$id) &&
     source[["cue"]] != "always" &&
     all(vapply(
       source[["content"]],

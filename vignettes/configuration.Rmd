@@ -708,12 +708,21 @@ and the local files still match the record, `if-change` downloads nothing.
 An unpinned URL is downloaded again on each `if-change` check. These remotes
 keep no history, so only what the URL or record serves now is available.
 
+Use `draft: <id>` to read files from an unpublished Zenodo deposition.
+Set `ZENODO_TOKEN`, or set `token: lab` and provide `ZENODO_TOKEN_LAB`, with
+access to the deposition. The build log records the draft as `draft:<id>`
+along with the verified file snapshot. With `cue: if-change`, projr checks
+the files again even when the ID is unchanged. Restore can use that draft
+only while its files still match the original build's manifest.
+
 Zenodo API and file URLs must use HTTPS. projr sends the Zenodo token only
-to the configured API host and port. File links on other hosts or ports are
-downloaded anonymously. Authenticated access requires system libcurl 7.83.0
-or later to protect credentials when a download redirects. The tracked build
-log omits URL credentials, query strings and fragments from URL remotes.
-Restore retrieves recorded inputs from their archive using the version and
+to the configured API host and port. For a published record, projr downloads
+files hosted elsewhere anonymously. Drafts require download links under the
+configured API. Authenticated access requires system libcurl 7.83.0 or later
+to protect credentials on redirects.
+
+The tracked build log omits URL credentials, query strings and fragments from
+URL remotes. Restore retrieves archived inputs using the recorded version and
 snapshot. Keep expiring or credential-bearing source URLs in the local
 configuration when a new build needs them.
 

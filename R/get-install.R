@@ -323,7 +323,7 @@
         found <- TRUE
       } else if (source$type == "zenodo") {
         target <- .download_target("zenodo", source$definition)
-        if (!identical(target$id, source$definition$record)) {
+        if (!identical(target$id, source$version)) {
           stop(
             "Zenodo did not return the recorded version for ",
             label,
@@ -334,7 +334,9 @@
         .download_fetch(target, dest, source$definition$extract)
         if (!identical(.restore_build_hashes(dest, hashing), snap$files)) {
           stop(
-            "Zenodo files for ",
+            "Zenodo ",
+            source$version,
+            " files for ",
             label,
             " do not match the build manifest.",
             call. = FALSE
