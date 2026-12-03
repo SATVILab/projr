@@ -69,6 +69,9 @@
     unnamed_args <- dots[dot_names == ""]
   }
 
+  # Unnamed parts are templates written in projr's source: their {expr} are
+  # evaluated. Pass data (paths, file names, remote values) as named
+  # arguments or variables so it is never read as code.
   # Combine unnamed parts into a single string
   message_text <- paste(unlist(unnamed_args), collapse = " ")
 

@@ -336,7 +336,8 @@
   for (line in summary_info$message) {
     # Skip empty lines in console output but keep in log
     if (nzchar(line)) {
-      .cli_debug(line)
+      # Lines hold file names, so pass them as data, never as a template.
+      .cli_debug("{line}")
     }
   }
 

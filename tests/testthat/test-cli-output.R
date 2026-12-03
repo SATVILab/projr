@@ -560,3 +560,55 @@ test_that(".cli_eval_message handles truly invalid glue expressions", {
   result <- .cli_eval_message("No glue syntax here")
   expect_identical(result, "No glue syntax here")
 })
+
+test_that("log messages treat data as text, not templates", {
+  skip_if(.is_test_select())
+
+  marker <- file.path(withr::local_tempdir(), "evaluated")
+  line <- paste0("  - Added: a{file.create('", marker, "')}.csv")
+  withr::local_envvar(PROJR_OUTPUT_LEVEL = "debug")
+  expect_no_error(suppressMessages(.cli_debug("{line}")))
+  expect_false(file.exists(marker))
+  expect_identical(.cli_eval_message("{line}"), line)
+})
+
+test_that("log calls pass only literal templates as unnamed arguments", {
+  skip_if(.is_test_select())
+  # Source checkouts only: installed packages have no R/ directory.
+  dir_r <- test_path("..", "..", "R")
+  skip_if_not(dir.exists(dir_r))
+
+  fns <- c(".cli_info", ".cli_success", ".cli_debug", ".cli_step")
+  offending <- character()
+  walk <- function(expr, file) {
+    if (!is.call(expr)) {
+      return(invisible())
+    }
+    fn <- paste(deparse(expr[[1L]]), collapse = "")
+    if (fn %in% fns) {
+      args <- as.list(expr)[-1L]
+      arg_names <- names(args) %||% rep("", length(args))
+      literal <- vapply(
+        args[arg_names == ""],
+        function(arg) is.character(arg) || identical(arg, quote(expr = )),
+        logical(1L)
+      )
+      if (!all(literal)) {
+        offending <<- c(offending, paste0(basename(file), ": ", fn))
+      }
+    }
+    for (i in seq_along(expr)) {
+      if (!identical(expr[[i]], quote(expr = ))) {
+        walk(expr[[i]], file)
+      }
+    }
+  }
+  for (file in list.files(dir_r, pattern = "[.]R$", full.names = TRUE)) {
+    for (expr in parse(file, keep.source = FALSE)) {
+      walk(expr, file)
+    }
+  }
+  # Wrappers in cli-output.R forward `...` on purpose.
+  offending <- offending[!startsWith(offending, "cli-output.R")]
+  expect_identical(offending, character())
+})

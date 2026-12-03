@@ -208,7 +208,10 @@
 #' @export
 #' @rdname instr_auth
 projr_instr_auth_github <- function() {
-  .cli_info(.auth_get_github_pat_instr())
+  .cli_info(
+    "{instr}",
+    instr = paste(.auth_get_github_pat_instr(), collapse = " ")
+  )
 }
 
 # auth check functions (throw errors if auth is missing)
