@@ -314,6 +314,17 @@ session on exit.
 - Keep ordinary build writes in the project, its configured paths or the
   R session’s temporary directory. User-wide R settings belong to
   explicit setup commands.
+- Restores, raw-input fetches and build clears may write to or clear a
+  configured directory only inside the checkout, the session temporary
+  directory, or a non-hidden directory next to the checkout whose parent
+  is neither a filesystem root nor a home directory or its ancestor.
+  Anything else needs an approval from
+  [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md)
+  (current checkout, projects under a directory, or all projects;
+  specific paths or any), saved in the user’s projr configuration
+  directory, or an interactive yes. Neither `_projr.yml` nor an
+  environment variable grants it, and `_environment` files cannot set
+  `R_USER_CONFIG_DIR` or `XDG_CONFIG_HOME`.
 - Keep source documents and their directories trackable. Ignore
   renderer-generated output and intermediates at their project-relative
   paths, including beside nested documents. Install predictable rules

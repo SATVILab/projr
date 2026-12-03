@@ -169,6 +169,11 @@ Functions for getting project paths
 
   Get the `projr` build folder
 
+- [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md)
+  [`projr_path_allow_get()`](https://satvilab.github.io/projr/reference/projr_path_allow.md)
+  [`projr_path_allow_rm()`](https://satvilab.github.io/projr/reference/projr_path_allow.md)
+  : Allow projr to write outside a checkout
+
 ## Initialisation helpers
 
 Helper functions for project initialisation
