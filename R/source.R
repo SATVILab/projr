@@ -848,7 +848,7 @@ projr_source <- function(
   from <- .source_from(source)
   producer <- .project_remote_with(.source_project_def(source), {
     list(
-      version = .version_v_add(projr_version_get()),
+      version = .version_get_v(required = FALSE) %||% "dev",
       dirs = vapply(
         from,
         function(label) {

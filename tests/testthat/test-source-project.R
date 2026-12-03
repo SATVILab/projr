@@ -123,6 +123,31 @@ test_that("a dev-stage project remote copies the producer's dev build", {
   })
 })
 
+test_that("a compendium consumer can fetch a producer's first development build", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  producer <- .test_project_producer(base)
+  unlink(file.path(producer, "VERSION"))
+  path <- file.path(producer, ".projr", "dev", "output")
+  fs::dir_create(path)
+  writeLines("first dev output", file.path(path, "x.txt"))
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev"),
+    list(`raw-data` = "output")
+  )
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    .test_project_fetch()
+    expect_identical(
+      readLines(file.path("inputs", "x.txt")),
+      "first dev output"
+    )
+    record <- .source_record_read("raw-data")
+    expect_identical(record$version, "dev")
+    expect_match(record$snapshot, "^[a-f0-9]{64}$")
+  })
+})
+
 test_that("project remotes are validated and read-only", {
   skip_if(.is_test_select())
   base <- withr::local_tempdir()

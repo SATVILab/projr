@@ -7,11 +7,16 @@
 \usage{
 projr_comp_clone(profile = NULL)
 
-projr_comp_run(profile = NULL)
+projr_comp_run(profile = NULL, build = NULL, restore = FALSE)
 }
 \arguments{
 \item{profile}{character. Compendium profile(s) to read \code{comp} from.
 \code{NULL} uses the usual profile selection.}
+
+\item{build}{Optional build mode to apply to every project for this run.}
+
+\item{restore}{Restore each project's \code{renv.lock}, or install dependencies
+from \code{DESCRIPTION} when there is no lockfile, before building.}
 }
 \value{
 \code{projr_comp_clone()} and \code{projr_comp_run()} invisibly return the

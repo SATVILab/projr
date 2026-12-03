@@ -1,0 +1,77 @@
+test_that("devcontainer initialization and Codespaces edits preserve user settings", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines('{"R": {"Version": "4.4.3"}, "Packages": {}}', "renv.lock")
+    path <- projr_init_devcontainer(
+      "lockfile",
+      provider = "rocker",
+      project = root
+    )
+    config <- jsonlite::fromJSON(path)
+    expect_match(config$image, "rocker/r-ver:4.4.3@sha256:")
+    expect_length(config$customizations$vscode$extensions, 4L)
+    projr_init_devcontainer(image = "custom", project = root)
+    expect_match(jsonlite::fromJSON(path)$image, "4.4.3")
+    expect_warning(
+      projr_init_devcontainer(
+        "4.6.2",
+        overwrite = TRUE,
+        image = "custom",
+        extensions = character(),
+        project = root
+      ),
+      "renv.lock records R 4.4.3"
+    )
+    projr_devcontainer_add_codespace(
+      "org/data",
+      repository = "org/analysis",
+      project = root
+    )
+    expect_error(
+      projr_devcontainer_add_codespace(
+        "other/data",
+        repository = "org/analysis",
+        project = root
+      ),
+      "owned by org"
+    )
+    projr_devcontainer_update_codespace(
+      "org/data",
+      c(issues = "write"),
+      repository = "org/analysis",
+      project = root
+    )
+    config <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+    expect_identical(config$image, "custom")
+    expect_identical(
+      config$customizations$codespaces$repositories[["org/data"]]$permissions,
+      list(issues = "write")
+    )
+  })
+})
+
+test_that("workflow templates keep analysis manual and publishing separate", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    projr_init_compendium("org/analysis analysis", "analysis", project = root)
+    writeLines(c("---", "title: Example", "---", "Project"), "README.Rmd")
+    path <- projr_init_gha(badge = TRUE, repository = "org/compendium")
+    config <- yaml::read_yaml(path)
+    expect_named(config[["on"]], "workflow_dispatch")
+    expect_identical(config$jobs$analysis$env$PROJR_CI_MODE, "compendium")
+    expect_true(any(grepl("/badge.svg", readLines("README.Rmd"), fixed = TRUE)))
+    expect_false(file.exists("README.md"))
+    path <- projr_init_gha("devcontainer")
+    expect_named(yaml::read_yaml(path)$jobs, "validate")
+    path <- projr_init_gha("devcontainer", publish = TRUE, overwrite = TRUE)
+    config <- yaml::read_yaml(path)
+    expect_identical(config$jobs$publish$needs, "validate")
+    expect_identical(config$jobs$publish$permissions$packages, "write")
+    expect_false(grepl(
+      "GHCR_TOKEN",
+      paste(unlist(config$jobs$validate), collapse = " ")
+    ))
+  })
+})

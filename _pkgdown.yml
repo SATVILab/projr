@@ -75,6 +75,11 @@ reference:
 - title: Initialisation helpers
   desc: Helper functions for project initialisation
   contents:
+  - projr_init_compendium
+  - projr_init_workspace
+  - projr_init_devcontainer
+  - projr_devcontainer_add_codespace
+  - projr_init_gha
   - projr_init_git
   - projr_init_github
   - projr_init_renv
@@ -120,6 +125,7 @@ reference:
   - projr_yml_remote_add_github
   - projr_yml_remote_add_s3
   - projr_yml_remote_add_hf
+  - projr_yml_remote_add_url
   - projr_yml_dest_add
   - projr_yml_source_add
   - projr_yml_dest_add_github

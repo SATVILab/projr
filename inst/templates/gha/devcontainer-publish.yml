@@ -1,0 +1,32 @@
+      - name: Save validated image
+        if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        run: docker save projr-devcontainer:validated -o "${{ runner.temp }}/devcontainer.tar"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        with:
+          name: devcontainer-image
+          path: ${{ runner.temp }}/devcontainer.tar
+          retention-days: 1
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: devcontainer-image
+          path: ${{ runner.temp }}
+      - name: Publish validated image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load -i "$RUNNER_TEMP/devcontainer.tar"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-devcontainer:${GITHUB_SHA}"
+          docker tag projr-devcontainer:validated "$image"
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"

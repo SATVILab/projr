@@ -236,6 +236,116 @@ projr_yml_remote_add_hf <- function(
   )
 }
 
+#' Register a read-only source
+#'
+#' Register a download or producer project in the selected configuration.
+#' Use [projr_yml_source_add()] to select it for builds and map directory
+#' labels, e.g. `content = c("raw-data" = "output")`.
+#'
+#' @param title Remote name.
+#' @param url HTTP or HTTPS URL.
+#' @param path For a URL, the downloaded file name. For a project, the
+#'   producer's path relative to this project or an absolute path.
+#' @param sha256 Expected SHA-256 of the downloaded file.
+#' @param extract Extract downloaded archives when TRUE.
+#' @param record Exact Zenodo record number.
+#' @param concept Zenodo concept number, used instead of `record`.
+#' @param files Zenodo file names to download. NULL downloads every file.
+#' @param token Name of the Zenodo token, supplied through `ZENODO_TOKEN_<NAME>`.
+#' @param repo GitHub producer as `owner/repo` or `owner/repo@branch`,
+#'   used instead of `path`.
+#' @param producer_profile Profile(s) to read in a local producer.
+#' @param stage `"output"` (the default) or `"dev"` for a local producer.
+#' @param profile Configuration file to write.
+#' @param overwrite Replace an existing registration of the same type and title.
+#' @return Invisibly, TRUE.
+#' @examples
+#' \dontrun{
+#' projr_yml_remote_add_project("producer", path = "../producer", stage = "dev")
+#' projr_yml_source_add("producer", content = c("raw-data" = "output"))
+#' }
+#' @export
+projr_yml_remote_add_url <- function(
+  title,
+  url,
+  path = NULL,
+  sha256 = NULL,
+  extract = NULL,
+  profile = "default",
+  overwrite = FALSE
+) {
+  .yml_register_source(
+    "url",
+    title,
+    list(url = url, path = path, sha256 = sha256, extract = extract),
+    overwrite,
+    profile
+  )
+}
+
+#' @rdname projr_yml_remote_add_url
+#' @export
+projr_yml_remote_add_zenodo <- function(
+  title,
+  record = NULL,
+  concept = NULL,
+  files = NULL,
+  extract = NULL,
+  token = NULL,
+  profile = "default",
+  overwrite = FALSE
+) {
+  .assert_chr(files)
+  .yml_register_source(
+    "zenodo",
+    title,
+    list(
+      record = record,
+      concept = concept,
+      files = files,
+      extract = extract,
+      token = token
+    ),
+    overwrite,
+    profile
+  )
+}
+
+#' @rdname projr_yml_remote_add_url
+#' @export
+projr_yml_remote_add_project <- function(
+  title,
+  path = NULL,
+  repo = NULL,
+  producer_profile = NULL,
+  stage = NULL,
+  profile = "default",
+  overwrite = FALSE
+) {
+  .assert_chr(producer_profile)
+  .yml_register_source(
+    "project",
+    title,
+    list(path = path, repo = repo, profile = producer_profile, stage = stage),
+    overwrite,
+    profile
+  )
+}
+
+.yml_register_source <- function(type, title, settings, overwrite, profile) {
+  .assert_string(title, TRUE)
+  .assert_flag(overwrite, TRUE)
+  .init_profile_name(profile)
+  settings <- Filter(Negate(is.null), settings)
+  definitions <- stats::setNames(list(settings), title)
+  if (type == "project") {
+    .yml_check_remote_project(definitions)
+  } else {
+    .yml_check_remote_download(type, definitions)
+  }
+  .yml_remote_register(type, title, settings, overwrite, profile)
+}
+
 #' @title Select a registered remote for publishing or as a source
 #'
 #' @description
@@ -383,7 +493,8 @@ projr_yml_source_add <- function(
 # Write `remotes.<type>.<title>`, then check the whole configuration and put
 # the previous one back if the new entry is invalid.
 .yml_remote_register <- function(type, title, settings, overwrite, profile) {
-  .assert_in_single(type, .opt_remote_get_type(), TRUE)
+  types <- c(.opt_remote_get_type(), .opt_remote_source_type())
+  .assert_in_single(type, types, TRUE)
   config <- .yml_get(profile)
   if (!overwrite && title %in% names(config[["remotes"]][[type]])) {
     stop(
@@ -396,9 +507,11 @@ projr_yml_source_add <- function(
       class = "projr_invalid_input"
     )
   }
+  inherited <- if (profile != "default") .yml_get_default()
+  registry <- .yml_merge(inherited, config, list())[["remotes"]]
   others <- Filter(
-    function(other) title %in% names(config[["remotes"]][[other]]),
-    setdiff(.opt_remote_get_type(), type)
+    function(other) title %in% names(registry[[other]]),
+    setdiff(types, type)
   )
   config[["remotes"]][[type]][title] <- list(
     if (length(settings)) settings else structure(list(), names = character())
@@ -406,12 +519,16 @@ projr_yml_source_add <- function(
   # A bare selection of the other type's remote would now be ambiguous.
   if (length(others)) {
     for (role in c("dest", "source")) {
-      config[["build"]][[role]] <- .yml_selection_qualify(
-        config[["build"]][[role]],
+      selection <- config[["build"]][[role]] %||% inherited[["build"]][[role]]
+      qualified <- .yml_selection_qualify(
+        selection,
         role,
         title,
         others[[1L]]
       )
+      if (!identical(selection, qualified)) {
+        config[["build"]][[role]] <- qualified
+      }
     }
   }
   .yml_set_checked(config, profile)
@@ -452,11 +569,12 @@ projr_yml_source_add <- function(
   .assert_string(title, TRUE)
   .assert_string(profile, TRUE)
   config <- .yml_get(profile)
+  registry <- .yml_merge(.yml_get_default(), config, list())[["remotes"]]
   key <- paste0("build.", role)
-  ref <- .yml_remote_ref_resolve(title, config[["remotes"]], key)
+  ref <- .yml_remote_ref_resolve(title, registry, key)
   others <- Filter(
-    function(other) ref$title %in% names(config[["remotes"]][[other]]),
-    setdiff(.opt_remote_get_type(), ref$type)
+    function(other) ref$title %in% names(registry[[other]]),
+    setdiff(c(.opt_remote_get_type(), .opt_remote_source_type()), ref$type)
   )
   name <- if (length(others)) paste0(ref$type, ":", ref$title) else ref$title
   options <- if (role == "dest") {
@@ -465,7 +583,9 @@ projr_yml_source_add <- function(
     c("content", names(.opt_remote_fetch_get()))
   }
   parsed <- .yml_build_role_parse(
-    config[["build"]][[role]] %||% list(),
+    config[["build"]][[role]] %||%
+      .yml_get_default()[["build"]][[role]] %||%
+      list(),
     key,
     options
   )
@@ -490,12 +610,18 @@ projr_yml_source_add <- function(
 }
 
 .yml_set_checked <- function(config, profile) {
-  previous <- .yml_get(profile)
+  path <- .yml_get_path(profile)
+  previous <- .config_file_bytes(path)
   .yml_set(config, profile)
   tryCatch(
     projr_yml_check(if (profile == "default") NULL else profile),
     error = function(e) {
-      .yml_set(previous, profile)
+      if (is.null(previous)) {
+        unlink(path)
+      } else {
+        writeBin(previous, path)
+      }
+      .config_state$live <- NULL
       stop(e)
     }
   )
