@@ -35,7 +35,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
       - name: Select the stable package version
@@ -67,9 +67,9 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         if: github.event_name == 'workflow_dispatch' || steps.stable.outputs.version != ''
-      - uses: MiguelRodo/actions/r-version-release@v3
+      - uses: MiguelRodo/actions/r-version-release@bf850afe48d42ac221079cfede39021d0574c15a # v3.0.0
         if: github.event_name == 'workflow_dispatch' || steps.stable.outputs.version != ''
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
