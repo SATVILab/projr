@@ -86,17 +86,18 @@ projr_build_patch(
   more standalone R Markdown documents. When multiple engines run, group
   options by engine, e.g.
   `list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))`.
-  Use `quarto_project` or `quarto_document` for
+  Use `quarto_project`, `quarto_document` or `notebook` for
   [`quarto::quarto_render()`](https://quarto-dev.github.io/quarto-r/reference/quarto_render.html),
   `rmd` for
   [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html)
   and `bookdown` for
   [`bookdown::render_book()`](https://pkgs.rstudio.com/bookdown/reference/render_book.html).
-  Plain R (`r`) and Python (`python`) scripts take no render options.
-  Omit any engine to use its defaults. The default
-  [`list()`](https://rdrr.io/r/base/list.html) works for any selection.
-  Quarto renders in the foreground so later scripts and hooks see its
-  output.
+  The `typst`, `latex` and `pandoc` engines accept a character vector
+  under `args` for extra command-line options. Plain R (`r`) and Python
+  (`python`) scripts take no render options. Omit any engine to use its
+  defaults. The default [`list()`](https://rdrr.io/r/base/list.html)
+  works for any selection. Quarto renders in the foreground so later
+  scripts and hooks see its output.
 
 - profile:
 

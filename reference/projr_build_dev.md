@@ -29,23 +29,26 @@ projr_build_dev(
 
   Character vector of paths or a list of script selections. Paths or
   glob patterns for scripts to build, relative to the project root or
-  absolute. Supported types are `.R` and `.py` scripts and `.Rmd` and
-  `.qmd` documents. Python scripts run with `PROJR_PYTHON`, `python3` or
-  `python`. Prefix a pattern with `!` to exclude matches. Use an empty
-  character vector or `""` to skip running scripts. With a pipeline
-  selected, these scripts take the place of `dev.scripts` and combine
-  with the pipeline's; add `pipeline = FALSE` to run only them. The
-  default, `NULL`, checks `dev.scripts` and then `build.scripts`. If
-  neither is set, a Quarto or Bookdown project renders before
-  automatically detected R and Python scripts. Without a project,
-  scripts are detected in the project root and run alphabetically. When
-  every entry is an exclusion, use these automatic rules and skip the
-  matching files. In a YAML scripts list, use an entry such as
-  `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`. A
-  `parallel` list entry groups independent branches of R or Python
-  scripts. Each branch runs its scripts in order. Enable concurrent
-  branches with `settings.parallel.enabled` and set their limit with
-  `settings.parallel.workers`.
+  absolute. Supported types are `.R` and `.py` scripts and `.Rmd`,
+  `.qmd`, `.ipynb`, `.typ`, `.tex` and `.md` documents. Select `.typ`,
+  `.tex` and `.md` by exact path or with an extension-specific glob.
+  Notebooks execute by default. Set `build.execute-notebooks: false` to
+  use Quarto's execution settings. Python scripts run with
+  `PROJR_PYTHON`, `python3` or `python`. Prefix a pattern with `!` to
+  exclude matches. Use an empty character vector or `""` to skip running
+  scripts. With a pipeline selected, these scripts take the place of
+  `dev.scripts` and combine with the pipeline's; add `pipeline = FALSE`
+  to run only them. The default, `NULL`, checks `dev.scripts` and then
+  `build.scripts`. If neither is set, a Quarto or Bookdown project
+  renders before automatically detected R and Python scripts. Without a
+  project, scripts are detected in the project root and run
+  alphabetically. When every entry is an exclusion, use these automatic
+  rules and skip the matching files. In a YAML scripts list, use an
+  entry such as `- exclude: scratch.R` or a quoted string such as
+  `"!scratch.R"`. A `parallel` list entry groups independent branches of
+  R or Python scripts. Each branch runs its scripts in order. Enable
+  concurrent branches with `settings.parallel.enabled` and set their
+  limit with `settings.parallel.workers`.
 
   Explicit selections run in order, with each glob expanded
   alphabetically. Listing an R or Python script or standalone document
@@ -67,17 +70,18 @@ projr_build_dev(
   more standalone R Markdown documents. When multiple engines run, group
   options by engine, e.g.
   `list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))`.
-  Use `quarto_project` or `quarto_document` for
+  Use `quarto_project`, `quarto_document` or `notebook` for
   [`quarto::quarto_render()`](https://quarto-dev.github.io/quarto-r/reference/quarto_render.html),
   `rmd` for
   [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html)
   and `bookdown` for
   [`bookdown::render_book()`](https://pkgs.rstudio.com/bookdown/reference/render_book.html).
-  Plain R (`r`) and Python (`python`) scripts take no render options.
-  Omit any engine to use its defaults. The default
-  [`list()`](https://rdrr.io/r/base/list.html) works for any selection.
-  Quarto renders in the foreground so later scripts and hooks see its
-  output.
+  The `typst`, `latex` and `pandoc` engines accept a character vector
+  under `args` for extra command-line options. Plain R (`r`) and Python
+  (`python`) scripts take no render options. Omit any engine to use its
+  defaults. The default [`list()`](https://rdrr.io/r/base/list.html)
+  works for any selection. Quarto renders in the foreground so later
+  scripts and hooks see its output.
 
 - profile:
 

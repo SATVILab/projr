@@ -147,7 +147,7 @@ and look up those paths.
 | `directories.<label>` field | Meaning |
 |----|----|
 | `path` | Required for configurable labels. An absolute path can point outside the checkout. |
-| `documents` | On a docs label, list standalone R Markdown or Quarto source paths or globs to collect there. |
+| `documents` | On a docs label, list standalone document source paths or globs to collect there. |
 | `hash` | Include the directory in the version history. Defaults to true for raw data, outputs and docs, and false for cache. |
 | `include` | On an output label, list declared raw, docs or output labels to copy under their label names. An empty list requests no includes. |
 | `output` | Older source-side form. Use an output label or list to copy into those outputs, `true` for all other outputs, or `false` to skip. |
@@ -205,7 +205,7 @@ render.
 
 ``` yaml
 directories:
-  docs: {path: rendered/general}
+  docs: {path: rendered/general, documents: ["reports/public/*.qmd"]}
   docs-public:
     path: rendered/public
     documents: ["reports/public/*.qmd"]
@@ -217,13 +217,14 @@ build:
   scripts: ["reports/public/*.qmd", "reports/internal/*.Rmd", summary.qmd]
 ```
 
-Each document and its companion assets go to the same directory. A
-standalone document that matches no route goes to `docs`. A document
-that matches two destinations is a configuration error. Give each
-destination its own directory. A Quarto project or Bookdown book goes to
-`docs` as one tree. Development builds use the corresponding build
-folders. Production builds use the configured paths, and each label can
-be selected separately in archive `content`.
+Each standalone document renders once per scheduled occurrence. Its
+outputs and companion assets go to every matching directory. A document
+with no match goes to `docs`. Match it under `docs.documents` to include
+that directory alongside its other destinations. Give each destination
+its own path. A Quarto project or Bookdown book goes to `docs` as one
+tree. Development builds use the corresponding build folders. Production
+builds use the configured paths, and each label can be selected
+separately in archive `content`.
 
 | Setting | Selection |
 |----|----|
@@ -236,6 +237,7 @@ be selected separately in archive `content`.
 | `pipelines.<name>.stages.<stage>.files` | File paths or globs from the project root for additional dependencies, such as a sourced R file or a parameter file. Each entry must match an existing file. |
 | `pipelines.<name>.stages.<stage>.always-run` | Set to `true` for work with external effects or dependencies that cannot be fingerprinted. Defaults to `false`. |
 | `build.readme` | Render the root README.Rmd during production builds (default `true`). Set to `false` to skip rendering. Builds that commit with command-line Git check for a stale README when the usethis pre-commit hook is installed. |
+| `build.execute-notebooks` | Defaults to `true` in both build modes. Set to `false` to use Quarto’s usual notebook execution settings. A notebook can also opt out with `execute: {enabled: false}` in its first Markdown or raw cell. |
 | `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds inherit scripts from `build.pipeline`, with its hooks enabled only when that pipeline is explicitly selected for development. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
 Use a `parallel` entry in a script list to group independent branches.
@@ -248,10 +250,16 @@ separately. A local profile can choose the limit for one machine. See
 the [parallel script group
 example](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#parallel-script-groups).
 
-A script selection accepts `.R`, `.py`, `.Rmd` and `.qmd` paths or glob
-patterns. To skip files, add an item such as
-`- exclude: reports/draft.Rmd` to either scripts list. Each `exclude`
-takes one path or glob pattern. Quoted strings such as
+A script selection accepts `.R`, `.py`, `.Rmd`, `.qmd` and `.ipynb`
+paths or glob patterns. Notebooks use Quarto and follow its native
+project membership. Standalone notebooks accept `args_engine` options
+under `notebook`. Select `.typ`, `.tex` and `.md` by path or
+extension-specific glob, such as `"reports/*.typ"`. Typst (or Quarto’s
+bundled Typst) and `latexmk` produce PDFs, and Pandoc (or Quarto’s
+bundled Pandoc) produces standalone HTML. The root `README.Rmd` and
+`README.md` are reserved for the package README. To skip files, add an
+item such as `- exclude: reports/draft.Rmd` to either scripts list. Each
+`exclude` takes one path or glob pattern. Quoted strings such as
 `"!reports/draft.Rmd"` also work. Matches within a glob are
 alphabetical. Exclusions apply to the selection as a whole. If every
 entry is an exclusion, projr uses automatic discovery and skips the

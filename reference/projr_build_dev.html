@@ -83,8 +83,11 @@ sets its development successor, such as <code>0.0.2-1</code>. Staged outputs are
 <dl><dt id="arg-scripts">scripts<a class="anchor" aria-label="anchor" href="#arg-scripts"></a></dt>
 <dd><p>Character vector of paths or a list of script selections.
 Paths or glob patterns for scripts to build, relative to the project root
-or absolute. Supported types are <code>.R</code> and <code>.py</code> scripts and <code>.Rmd</code> and
-<code>.qmd</code> documents. Python scripts run with <code>PROJR_PYTHON</code>, <code>python3</code> or
+or absolute. Supported types are <code>.R</code> and <code>.py</code> scripts and <code>.Rmd</code>, <code>.qmd</code>,
+<code>.ipynb</code>, <code>.typ</code>, <code>.tex</code> and <code>.md</code> documents. Select <code>.typ</code>, <code>.tex</code> and
+<code>.md</code> by exact path or with an extension-specific glob. Notebooks execute
+by default. Set <code>build.execute-notebooks: false</code> to use Quarto's execution
+settings. Python scripts run with <code>PROJR_PYTHON</code>, <code>python3</code> or
 <code>python</code>. Prefix a pattern with <code>!</code> to exclude matches. Use an empty
 character vector or <code>""</code> to skip running scripts. With a pipeline
 selected, these scripts take the place of <code>dev.scripts</code> and combine with
@@ -118,8 +121,10 @@ engine, use its native arguments directly, e.g. <code>list(quiet = TRUE)</code> 
 one or more standalone R Markdown documents. When multiple engines run,
 group options by engine, e.g.
 <code>list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))</code>.
-Use <code>quarto_project</code> or <code>quarto_document</code> for <code><a href="https://quarto-dev.github.io/quarto-r/reference/quarto_render.html" class="external-link">quarto::quarto_render()</a></code>,
+Use <code>quarto_project</code>, <code>quarto_document</code> or <code>notebook</code> for <code><a href="https://quarto-dev.github.io/quarto-r/reference/quarto_render.html" class="external-link">quarto::quarto_render()</a></code>,
 <code>rmd</code> for <code><a href="https://pkgs.rstudio.com/rmarkdown/reference/render.html" class="external-link">rmarkdown::render()</a></code> and <code>bookdown</code> for <code><a href="https://pkgs.rstudio.com/bookdown/reference/render_book.html" class="external-link">bookdown::render_book()</a></code>.
+The <code>typst</code>, <code>latex</code> and <code>pandoc</code> engines accept a character vector under
+<code>args</code> for extra command-line options.
 Plain R (<code>r</code>) and Python (<code>python</code>) scripts take no render options. Omit any engine to use its
 defaults. The default <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> works for any selection.
 Quarto renders in the foreground so later scripts and hooks see its output.</p></dd>

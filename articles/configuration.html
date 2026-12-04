@@ -236,8 +236,8 @@ the checkout.</td>
 </tr>
 <tr class="even">
 <td><code>documents</code></td>
-<td>On a docs label, list standalone R Markdown or Quarto source paths
-or globs to collect there.</td>
+<td>On a docs label, list standalone document source paths or globs to
+collect there.</td>
 </tr>
 <tr class="odd">
 <td><code>hash</code></td>
@@ -342,7 +342,7 @@ docs label a <code>path</code> and a <code>documents</code> list of
 source paths or globs, relative to the checkout. The routes apply to
 whatever the build selects to render.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="at">  </span><span class="fu">docs</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> rendered/general</span><span class="kw">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="at">  </span><span class="fu">docs</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> rendered/general</span><span class="kw">,</span><span class="at"> </span><span class="fu">documents</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"reports/public/*.qmd"</span><span class="kw">]}</span></span>
 <span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="at">  </span><span class="fu">docs-public</span><span class="kw">:</span></span>
 <span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> rendered/public</span></span>
 <span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="at">    </span><span class="fu">documents</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"reports/public/*.qmd"</span><span class="kw">]</span></span>
@@ -352,13 +352,14 @@ whatever the build selects to render.</p>
 <span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a></span>
 <span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
 <span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"reports/public/*.qmd"</span><span class="kw">,</span><span class="at"> </span><span class="st">"reports/internal/*.Rmd"</span><span class="kw">,</span><span class="at"> summary.qmd</span><span class="kw">]</span></span></code></pre></div>
-<p>Each document and its companion assets go to the same directory. A
-standalone document that matches no route goes to <code>docs</code>. A
-document that matches two destinations is a configuration error. Give
-each destination its own directory. A Quarto project or Bookdown book
-goes to <code>docs</code> as one tree. Development builds use the
-corresponding build folders. Production builds use the configured paths,
-and each label can be selected separately in archive
+<p>Each standalone document renders once per scheduled occurrence. Its
+outputs and companion assets go to every matching directory. A document
+with no match goes to <code>docs</code>. Match it under
+<code>docs.documents</code> to include that directory alongside its
+other destinations. Give each destination its own path. A Quarto project
+or Bookdown book goes to <code>docs</code> as one tree. Development
+builds use the corresponding build folders. Production builds use the
+configured paths, and each label can be selected separately in archive
 <code>content</code>.</p>
 <table class="table">
 <colgroup>
@@ -430,6 +431,13 @@ that commit with command-line Git check for a stale README when the
 usethis pre-commit hook is installed.</td>
 </tr>
 <tr class="even">
+<td><code>build.execute-notebooks</code></td>
+<td>Defaults to <code>true</code> in both build modes. Set to
+<code>false</code> to use Quarto’s usual notebook execution settings. A
+notebook can also opt out with <code>execute: {enabled: false}</code> in
+its first Markdown or raw cell.</td>
+</tr>
+<tr class="odd">
 <td>
 <code>build.pipeline</code>, <code>dev.pipeline</code>
 </td>
@@ -453,7 +461,15 @@ to <code>false</code>. With <code>true</code>,
 local profile can choose the limit for one machine. See the <a href="scripts-and-hooks.html#parallel-script-groups">parallel script
 group example</a>.</p>
 <p>A script selection accepts <code>.R</code>, <code>.py</code>,
-<code>.Rmd</code> and <code>.qmd</code> paths or glob patterns. To skip
+<code>.Rmd</code>, <code>.qmd</code> and <code>.ipynb</code> paths or
+glob patterns. Notebooks use Quarto and follow its native project
+membership. Standalone notebooks accept <code>args_engine</code> options
+under <code>notebook</code>. Select <code>.typ</code>, <code>.tex</code>
+and <code>.md</code> by path or extension-specific glob, such as
+<code>"reports/*.typ"</code>. Typst (or Quarto’s bundled Typst) and
+<code>latexmk</code> produce PDFs, and Pandoc (or Quarto’s bundled
+Pandoc) produces standalone HTML. The root <code>README.Rmd</code> and
+<code>README.md</code> are reserved for the package README. To skip
 files, add an item such as <code>- exclude: reports/draft.Rmd</code> to
 either scripts list. Each <code>exclude</code> takes one path or glob
 pattern. Quoted strings such as <code>"!reports/draft.Rmd"</code> also
