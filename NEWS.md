@@ -1,3 +1,10 @@
+# projr (development version)
+
+* A Zenodo draft can receive `code` and `package`: a tarball of the build
+  commit and the R source package, uploaded as `<prefix>-code-v1.2.3.zip` and
+  `<prefix>-package-v1.2.3.zip` like any label. Unlike a GitHub release, the
+  draft needs no matching Git tag.
+
 # projr 0.18.0
 
 * GitHub remotes accept `prefix`, which starts every asset name

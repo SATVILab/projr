@@ -299,3 +299,88 @@ test_that("an unchanged label does not count against the Zenodo quota", {
     expect_false("team-a-raw-data-v1.2.4.zip" %in% names(zenodo$files[["102"]]))
   })
 })
+
+test_that("a Zenodo draft receives the build's code and package as files", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  project <- withr::local_tempdir()
+  upstream <- withr::local_tempdir()
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(
+    project,
+    {
+      git("init", "--initial-branch=main")
+      .test_setup_project_git_config()
+      git("init", "--bare", "--initial-branch=main", upstream)
+      config <- list(
+        directories = list(
+          `raw-data` = list(path = "inputs"),
+          cache = list(path = "cache")
+        ),
+        remotes = list(
+          zenodo = list(deposit = list(concept = 100L, prefix = "team-a"))
+        ),
+        build = list(
+          git = TRUE,
+          scripts = "analysis.R",
+          renv = "never",
+          dest = list(deposit = list(content = c("code", "package")))
+        )
+      )
+      yaml::write_yaml(config, "_projr.yml")
+      writeLines(
+        c(
+          "Package: zenododata",
+          "Title: Test Package",
+          "Description: A package for a Zenodo fixture.",
+          "Version: 1.0.0",
+          "Author: Test Author",
+          "Maintainer: Test Author <test@example.org>",
+          "License: MIT"
+        ),
+        "DESCRIPTION"
+      )
+      writeLines(character(), "NAMESPACE")
+      writeLines("1.0.0", "VERSION")
+      writeLines("x <- 1", "analysis.R")
+      dir.create("inputs")
+      writeLines("fixture", "inputs/sample")
+      git("add", ".")
+      git("commit", "-m", "Analysis")
+      git("remote", "add", "origin", upstream)
+      git("push", "-u", "origin", "main")
+
+      # No GitHub tag check: the draft is not a release of this repository.
+      expect_true(projr_build_patch(project = project, msg = "Release"))
+      expect_identical(zenodo$draft, "102")
+      expect_setequal(
+        names(zenodo$files[["102"]]),
+        c(
+          "team-a-code-v1.0.1.zip",
+          "team-a-package-v1.0.1.zip",
+          "team-a-projr.zip"
+        )
+      )
+      code_zip <- withr::local_tempfile(fileext = ".zip")
+      writeBin(zenodo$files[["102"]][["team-a-code-v1.0.1.zip"]], code_zip)
+      expect_true(
+        "source-v1.0.1.tar.gz" %in%
+          basename(utils::unzip(code_zip, list = TRUE)$Name)
+      )
+      package_zip <- withr::local_tempfile(fileext = ".zip")
+      writeBin(
+        zenodo$files[["102"]][["team-a-package-v1.0.1.zip"]],
+        package_zip
+      )
+      expect_true(
+        "zenododata_1.0.1.tar.gz" %in%
+          basename(utils::unzip(package_zip, list = TRUE)$Name)
+      )
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
