@@ -20,16 +20,11 @@ library(projr)
 projr_build(archive_github = TRUE)
 ```
 
-On the first interactive build, projr shows the checkout’s full path and
-asks once for permission to run its scripts and hooks, write configured
-files, and publish the requested archive. It remembers that checkout.
-In an unattended job started at the checkout root, use
-`projr_build(project = ".", archive_github = TRUE)`.
-
-The first build writes `_projr.yml` with those folder names, records the
-version, and uploads the files to the repository’s `archive` release.
-You need GitHub credentials with permission to create releases. People
-who can read the repository can also access the archived inputs.
+The first time you build in a folder, projr asks once to confirm, writes a
+starter `_projr.yml`, records a version, and uploads `_raw_data/` and
+`_output/` to the repository’s `archive` release on GitHub. You need GitHub
+credentials with permission to create releases, and people who can read the
+repository can access the archived inputs.
 
 If your project uses other folder names, you can keep them and set their
 paths in `_projr.yml`.
@@ -58,7 +53,7 @@ install.packages(c("remotes", "gh"))
 remotes::install_github("SATVILab/projr@*release")
 ```
 
-To install version 0.16.0 specifically, run `remotes::install_github("SATVILab/projr@v0.16.0")`.
+To install version 0.17.0 specifically, run `remotes::install_github("SATVILab/projr@v0.17.0")`.
 To install the current development code, use `SATVILab/projr@main`.
 [Downloadable source packages](https://github.com/SATVILab/projr/releases)
 

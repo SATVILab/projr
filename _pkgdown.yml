@@ -24,7 +24,7 @@ navbar:
         href: articles/configuration.html
       - text: Collaboration
         href: articles/collaboration.html
-      - text: Scripts and hooks
+      - text: Scripts and documents
         href: articles/scripts-and-hooks.html
       - text: Archive files
         href: articles/send-to-remotes.html
