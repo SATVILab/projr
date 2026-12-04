@@ -29,6 +29,10 @@
   fails in seconds rather than after a long download.
 * A build sending to a Zenodo draft checks before each upload or deletion that
   its publication lock has not been replaced by another build.
+* A Zenodo draft can receive `code` and `package`: a tarball of the build
+  commit and the R source package, uploaded as `<prefix>-code-v1.2.3.zip` and
+  `<prefix>-package-v1.2.3.zip` like any label. Unlike a GitHub release, the
+  draft needs no matching Git tag.
 * The detailed build log follows each download and upload: its start,
   progress every 30 seconds (`PROJR_LOG_PROGRESS_SECONDS`) with the rate and
   time left, and its size, duration and rate at the end. Checksum checks and

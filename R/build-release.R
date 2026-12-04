@@ -17,7 +17,11 @@
       call. = FALSE
     )
   }
-  if (type == "github" && !identical(target$structure, "cas")) {
+  if (
+    type == "github" &&
+      !identical(target$structure, "cas") &&
+      !identical(target$transport, "zenodo")
+  ) {
     expected_tag <- .template_git_tag()
     if ("code" %in% items && !identical(target$id, expected_tag)) {
       spec <- .yml_git_get_tag_spec(NULL)

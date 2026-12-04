@@ -95,7 +95,8 @@
       release_items <- .dest_github_release_items(
         type,
         content,
-        target$structure
+        target$structure,
+        target$transport
       )
       key <- paste(type, title, sep = ":")
       result[[key]] <- list(
@@ -384,7 +385,8 @@
   release_items <- .dest_github_release_items(
     type,
     content_vec,
-    target$structure
+    target$structure,
+    target$transport
   )
   content_vec <- content_vec[!content_vec %in% release_items]
   if (!length(content_vec) && !"package" %in% release_items) {
@@ -569,8 +571,20 @@
   }
 }
 
-.dest_github_release_items <- function(type, content, structure) {
-  if (type != "github" || identical(structure, "cas")) {
+# GitHub serves the build's source from its tag and attaches the package to
+# the release. A Zenodo deposition has neither, so it receives `code` and
+# `package` as ordinary labels, as local, S3 and Hugging Face destinations do.
+.dest_github_release_items <- function(
+  type,
+  content,
+  structure,
+  transport = NULL
+) {
+  if (
+    type != "github" ||
+      identical(structure, "cas") ||
+      identical(transport, "zenodo")
+  ) {
     return(character())
   }
   setdiff(intersect(content, c("code", "package")), .opt_dir_get_label(NULL))
