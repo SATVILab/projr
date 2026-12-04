@@ -164,16 +164,20 @@
     token <- if (isTRUE(file$send_token)) target$token
     .download_file(file$url, dest, token, target$required_origin)
     if (!is.na(file$algo)) {
-      actual <- switch(
-        file$algo,
-        md5 = unname(tools::md5sum(dest)),
-        sha256 = digest::digest(file = dest, algo = "sha256"),
-        stop(
-          "Unsupported checksum ",
+      actual <- .transfer_log_step(
+        paste("Verified the", file$algo, "checksum of"),
+        file$path,
+        switch(
           file$algo,
-          " for ",
-          file$path,
-          call. = FALSE
+          md5 = unname(tools::md5sum(dest)),
+          sha256 = digest::digest(file = dest, algo = "sha256"),
+          stop(
+            "Unsupported checksum ",
+            file$algo,
+            " for ",
+            file$path,
+            call. = FALSE
+          )
         )
       )
       if (!identical(tolower(actual), tolower(file$hash))) {
@@ -188,7 +192,11 @@
       )
     }
     if (isTRUE(extract) && grepl("[.]zip$", dest, ignore.case = TRUE)) {
-      .unzip_remote(dest, dirname(dest))
+      .transfer_log_step(
+        "Extracted",
+        file$path,
+        .unzip_remote(dest, dirname(dest))
+      )
       unlink(dest, expand = FALSE)
     }
   }

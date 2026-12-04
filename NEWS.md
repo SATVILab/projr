@@ -26,6 +26,11 @@
   fails in seconds rather than after a long download.
 * A build sending to a Zenodo draft checks before each upload or deletion that
   its publication lock has not been replaced by another build.
+* The detailed build log follows each download and upload: its start,
+  progress every 30 seconds (`PROJR_LOG_PROGRESS_SECONDS`) with the rate and
+  time left, and its size, duration and rate at the end. Checksum checks and
+  extraction are timed. The console is unchanged unless `PROJR_OUTPUT_LEVEL`
+  is `debug`.
 * An upload stops before sending a file that is over GitHub's 2 GiB asset
   limit, or the Zenodo draft's file limit or remaining quota, and suggests a
   split `max-size`.

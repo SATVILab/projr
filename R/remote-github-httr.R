@@ -830,6 +830,16 @@
       call. = FALSE
     )
   }
+  # Check the upload address before deleting anything it would replace.
+  if (!.zen_active()) {
+    upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
+    upload_url <- .gh_upload_url(upload_url, api_url, repo, release$id)
+    upload_url <- paste0(
+      upload_url,
+      "?name=",
+      curl::curl_escape(.gh_asset_name(asset_name))
+    )
+  }
   .pub_github_backup(scope, asset_name)
   if (!is.null(existing$parts)) {
     for (part in existing$parts) {
@@ -850,13 +860,6 @@
     }
     return(asset)
   }
-  upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
-  upload_url <- .gh_upload_url(upload_url, api_url, repo, release$id)
-  upload_url <- paste0(
-    upload_url,
-    "?name=",
-    curl::curl_escape(.gh_asset_name(asset_name))
-  )
 
   # Prepare headers for upload
   headers_upload <- c(

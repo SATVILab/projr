@@ -59,6 +59,12 @@
     )
   } else if (!is.null(body_file)) {
     .gh_request_stream_file(handle, body_file)
+    finish_upload <- .transfer_log_start(
+      handle,
+      basename(body_file),
+      url,
+      "upload"
+    )
   } else if (identical(method, "POST")) {
     curl::handle_setopt(handle, postfields = raw())
   }
@@ -70,6 +76,9 @@
       curl::handle_setheaders(handle, .list = as.list(headers))
     }
     .http_fetch(url, handle, dest_file, max_bytes)
+  }
+  if (!is.null(body_file)) {
+    finish_upload(resp)
   }
   list(
     status = as.integer(resp$status_code),
@@ -471,7 +480,12 @@
       curl::curl_fetch_disk(url, dest_file, handle = handle)
     }
   }
-  tryCatch(
+  finish <- if (!is.null(dest_file)) {
+    .transfer_log_start(handle, filename, url)
+  } else {
+    function(response = NULL, error = NULL) invisible(NULL)
+  }
+  response <- tryCatch(
     {
       if (is.null(max_bytes) || cap < max_bytes) {
         .size_download(fetch(), filename)
@@ -482,9 +496,16 @@
     curl_error = function(e) {
       e$message <- .http_error_text(conditionMessage(e))
       e$call <- NULL
+      finish(error = e)
+      stop(e)
+    },
+    error = function(e) {
+      finish(error = e)
       stop(e)
     }
   )
+  finish(response)
+  response
 }
 
 .http_error_text <- function(message) {
