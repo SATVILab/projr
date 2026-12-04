@@ -21,6 +21,9 @@
   `projr.zip` metadata as a GitHub release, so several projects can share a
   record. `projr_restore()` reads the published record. The not-behind
   check compares the open draft, or else the latest published record.
+  A new version's draft starts with the published files and history, so
+  builds continue the record's history. Requests that hit Zenodo's rate
+  limit wait and retry.
 * A production build checks that its Git branch is not behind its upstream
   before downloading raw inputs from `build.source`, so a stale checkout
   fails in seconds rather than after a long download.

@@ -538,7 +538,10 @@
   files <- c(.pub_files(), "VERSION.zip", "manifest.zip", "CHANGELOG.zip")
   assets <- Filter(function(x) x$name %in% files, assets)
   stats::setNames(
-    lapply(assets, function(x) as.character(x$id)),
+    # Zenodo files compare by checksum: a new version copies them under new IDs.
+    lapply(assets, function(x) {
+      as.character(x$checksum %||% x$bundle$checksum %||% x$id)
+    }),
     vapply(assets, function(x) x$name, character(1L))
   )
 }

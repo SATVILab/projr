@@ -58,13 +58,19 @@
   if (!is.null(body_file)) {
     headers["Content-Type"] <- "application/octet-stream"
   }
-  response <- .gh_request(
-    method,
-    url,
-    headers,
-    body_json = body_json,
-    body_file = body_file
-  )
+  for (attempt in 1:5) {
+    response <- .gh_request(
+      method,
+      url,
+      headers,
+      body_json = body_json,
+      body_file = body_file
+    )
+    if (response$status != 429L || attempt == 5L) {
+      break
+    }
+    .zen_rate_wait(response$headers)
+  }
   if (response$status >= 300L && response$status != 404L) {
     stop(
       "Zenodo returned HTTP ",
@@ -78,6 +84,21 @@
   response
 }
 
+# Wait as long as Zenodo asks after HTTP 429 (Too Many Requests).
+.zen_rate_wait <- function(headers) {
+  seconds <- suppressWarnings(as.numeric(headers[["retry-after"]]))
+  if (is.na(seconds %||% NA)) {
+    reset <- suppressWarnings(as.numeric(headers[["x-ratelimit-reset"]]))
+    seconds <- (reset %||% NA) - as.numeric(Sys.time())
+  }
+  if (is.na(seconds)) {
+    seconds <- 60
+  }
+  seconds <- min(max(ceiling(seconds), 0), 300)
+  .cli_info("Zenodo rate limit reached; waiting {seconds}s")
+  Sys.sleep(seconds)
+}
+
 .zen_json <- function(method, url, what, body_json = NULL) {
   response <- .zen_call(method, url, what, body_json = body_json)
   if (response$status == 404L) {
@@ -86,13 +107,36 @@
   .gh_response_json(response)
 }
 
-# Depositions found this session, by API and tag.
+# Depositions resolved in this build, and where each file can be deleted.
 .zen_state <- new.env(parent = emptyenv())
 
 # The deposition behind `tag` ("draft-<id>" or "concept-<id>"), or NULL.
 # Sending uses the draft, creating a concept's new version if `create`.
-# Readers use a concept's latest published record.
+# Readers use a concept's latest published record. Within a build, each
+# resolves once, as Zenodo limits clients to about 100 requests a minute. A
+# draft is still read afresh each time: a new version's draft changes its
+# bucket once it has copied the previous version's files.
 .zen_deposition <- function(tag, create = FALSE) {
+  run <- Sys.getenv("PROJR_BUILD_UUID")
+  key <- paste(.zen_api(), tag, .zen_mode(), run)
+  cached <- if (nzchar(run)) .zen_state[[key]]
+  if (!is.null(cached) && !(create && isFALSE(cached))) {
+    if (isFALSE(cached)) {
+      return(NULL)
+    }
+    if (identical(.zen_mode(), "zenodo-read")) {
+      return(cached)
+    }
+    return(.zen_json("GET", paste0("deposit/depositions/", cached$id), tag))
+  }
+  deposition <- .zen_deposition_find(tag, create)
+  if (nzchar(run)) {
+    .zen_state[[key]] <- deposition %||% FALSE
+  }
+  deposition
+}
+
+.zen_deposition_find <- function(tag, create) {
   parts <- regmatches(tag, regexec("^(draft|concept)-([0-9]+)$", tag))[[1L]]
   if (!length(parts)) {
     stop("Invalid Zenodo archive reference: ", tag, call. = FALSE)
@@ -114,54 +158,82 @@
     }
     return(deposition)
   }
-  latest <- .zen_json("GET", paste0("records/", id, "/versions/latest"), tag)
-  if (is.null(latest)) {
-    return(NULL)
-  }
   if (identical(.zen_mode(), "zenodo-read")) {
+    latest <- .zen_json("GET", paste0("records/", id, "/versions/latest"), tag)
+    if (is.null(latest)) {
+      return(NULL)
+    }
     return(.zen_json("GET", paste0("records/", latest$id), tag))
   }
-  key <- paste(.zen_api(), tag)
-  cached <- .zen_state[[key]]
-  if (!is.null(cached)) {
-    return(.zen_json("GET", paste0("deposit/depositions/", cached), tag))
+  draft <- .zen_concept_draft(id, tag)
+  if (!is.null(draft) || !create) {
+    return(draft)
   }
-  record <- .zen_json("GET", paste0("deposit/depositions/", latest$id), tag)
-  draft <- .zen_open_draft(record)
-  if (is.null(draft) && create) {
-    record <- .zen_json(
-      "POST",
-      paste0("deposit/depositions/", latest$id, "/actions/newversion"),
-      tag
+  latest <- .zen_json("GET", paste0("records/", id, "/versions/latest"), tag)
+  if (is.null(latest)) {
+    stop(
+      "Zenodo concept ",
+      id,
+      " has no published version. Use `draft:` for an unpublished deposition.",
+      call. = FALSE
     )
-    draft <- .zen_open_draft(record)
   }
-  if (!is.null(draft)) {
-    .zen_state[[key]] <- draft$id
+  # The response is the new draft, holding copies of the latest files.
+  draft <- .zen_json(
+    "POST",
+    paste0("deposit/depositions/", latest$id, "/actions/newversion"),
+    tag
+  )
+  if (!isFALSE(draft$submitted)) {
+    stop("Zenodo did not open a new version of ", tag, ".", call. = FALSE)
   }
   draft
 }
 
-.zen_open_draft <- function(record) {
-  url <- record$links$latest_draft
-  if (!.is_string(url)) {
-    return(NULL)
+# The concept's open new-version draft, or NULL. A published record's
+# `latest_draft` link names the record itself even while a draft is open, so
+# search for the draft instead.
+.zen_concept_draft <- function(id, tag) {
+  found <- .zen_json(
+    "GET",
+    paste0(
+      "deposit/depositions?q=conceptrecid:",
+      id,
+      "&status=draft&all_versions=true&size=10"
+    ),
+    tag
+  )
+  for (deposition in found) {
+    if (
+      isFALSE(deposition$submitted) &&
+        identical(as.character(deposition$conceptrecid), id)
+    ) {
+      return(.zen_json(
+        "GET",
+        paste0("deposit/depositions/", deposition$id),
+        tag
+      ))
+    }
   }
-  draft <- .zen_json("GET", url, "the latest Zenodo draft")
-  if (is.null(draft) || !isFALSE(draft$submitted)) {
-    return(NULL)
-  }
-  draft
+  NULL
 }
 
 # A deposition's files as GitHub-shaped assets. The ID changes with the
 # content, as a GitHub asset ID does on replacement.
 .zen_release <- function(tag, create = FALSE) {
   deposition <- .zen_deposition(tag, create)
+  published <- is.null(deposition) &&
+    identical(.zen_mode(), "zenodo") &&
+    startsWith(tag, "concept-")
+  if (published) {
+    # No open draft yet. The next one starts as a copy of the latest published
+    # record, so preflight checks compare with that; it cannot be written.
+    deposition <- .with_zen_read(.zen_deposition(tag))
+  }
   if (is.null(deposition)) {
     return(NULL)
   }
-  bucket <- deposition$links$bucket
+  bucket <- if (!published) deposition$links$bucket
   listing <- if (.is_string(bucket)) .zen_json("GET", bucket, tag)
   files <- if (.is_string(bucket)) {
     listing$contents
@@ -172,6 +244,7 @@
         key = file$key,
         version_id = file$id,
         size = file$size,
+        checksum = file$checksum,
         links = list(self = file$links$self)
       )
     })
@@ -233,6 +306,8 @@
     id = as.character(file$version_id),
     size = file$size,
     state = "uploaded",
+    # A new version's draft copies files under new IDs; compare by content.
+    checksum = file$checksum,
     zenodo_url = file$links$self
   )
   if (.is_string(bucket)) {

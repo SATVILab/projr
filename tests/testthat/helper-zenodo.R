@@ -16,17 +16,18 @@
   state$quota <- NULL # bucket quota in bytes, if any
   state$record <- "101"
   state$files[["101"]] <- list()
+  md5 <- function(bytes) {
+    paste0("md5:", digest::digest(bytes, algo = "md5", serialize = FALSE))
+  }
   deposition <- function(id) {
     submitted <- !identical(id, state$draft)
     list(
       id = as.integer(id),
       submitted = submitted,
+      conceptrecid = concept,
       links = c(
-        list(
-          latest_draft = if (!is.null(state$draft)) {
-            paste0(api, "/deposit/depositions/", state$draft)
-          }
-        ),
+        # As on Zenodo, a record's latest_draft names the record itself.
+        list(latest_draft = paste0(api, "/deposit/depositions/", id)),
         if (!submitted) list(bucket = paste0(api, "/files/b", id))
       ),
       files = lapply(names(state$files[[id]]), function(key) {
@@ -34,6 +35,7 @@
           id = key,
           key = key,
           size = length(state$files[[id]][[key]]),
+          checksum = md5(state$files[[id]][[key]]),
           links = list(self = paste0(api, "/records/", id, "/files/", key))
         )
       })
@@ -45,6 +47,7 @@
       key = key,
       version_id = paste0("v", state$versions),
       size = length(state$files[[id]][[key]]),
+      checksum = md5(state$files[[id]][[key]]),
       links = list(self = paste0(api, "/files/b", id, "/", key))
     )
   }
@@ -70,6 +73,10 @@
       writeBin(state$files[[id]][[key]], req$dest_file)
       return(.test_github_response(200))
     }
+    if (path == "deposit/depositions") {
+      found <- if (!is.null(state$draft)) list(deposition(state$draft))
+      return(.test_github_response(200, found %||% list()))
+    }
     if (grepl("^deposit/depositions/[0-9]+$", path)) {
       id <- sub(".*/", "", path)
       if (is.null(state$files[[id]])) {
@@ -78,11 +85,13 @@
       return(.test_github_response(200, deposition(id)))
     }
     if (grepl("/actions/newversion$", path)) {
-      if (is.null(state$draft)) {
-        state$draft <- "102"
-        state$files[["102"]] <- state$files[[state$record]]
+      # As on Zenodo, a concept has at most one open draft.
+      if (!is.null(state$draft)) {
+        return(.test_github_response(400))
       }
-      return(.test_github_response(201, deposition(state$record)))
+      state$draft <- as.character(max(as.integer(names(state$files))) + 1L)
+      state$files[[state$draft]] <- state$files[[state$record]]
+      return(.test_github_response(201, deposition(state$draft)))
     }
     if (grepl("^files/b[0-9]+$", path)) {
       id <- sub("^files/b", "", path)

@@ -149,3 +149,63 @@ test_that("a Zenodo write stops once another build takes the lock", {
     "Another build has claimed"
   )
 })
+
+test_that("a build after publishing continues the record's history", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$scripts <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(deposit = list(content = "raw-data"))
+    config$remotes$zenodo <- list(
+      deposit = list(concept = 100L, prefix = "team-a")
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    raw <- config$directories[["raw-data"]]$path
+    dir.create(raw, showWarnings = FALSE)
+    writeLines("one", file.path(raw, "sample.txt"))
+    projr_build_patch("first", project = project)
+    # Publish; the next build opens a new version that copies the files.
+    zenodo$record <- zenodo$draft
+    zenodo$draft <- NULL
+    rm(list = ls(.zen_state), envir = .zen_state)
+    writeLines("two", file.path(raw, "sample.txt"))
+    projr_build_patch("second", project = project)
+    expect_identical(zenodo$draft, "103")
+    expect_true(all(
+      c("team-a-raw-data-v1.2.3.zip", "team-a-raw-data-v1.2.4.zip") %in%
+        names(zenodo$files[["103"]])
+    ))
+    # The new version's history holds both builds.
+    bundle <- withr::local_tempfile(fileext = ".zip")
+    writeBin(zenodo$files[["103"]][["team-a-projr.zip"]], bundle)
+    dir <- withr::local_tempdir()
+    utils::unzip(bundle, "BUILD-history.csv", exdir = dir)
+    history <- utils::read.csv(file.path(dir, "BUILD-history.csv"))
+    expect_identical(
+      sub("^v", "", history$build_version),
+      c("1.2.3", "1.2.4")
+    )
+  })
+})
+
+test_that("Zenodo requests wait and retry after HTTP 429", {
+  skip_if(.is_test_select())
+  calls <- 0L
+  local_mocked_bindings(
+    .gh_request = function(...) {
+      calls <<- calls + 1L
+      if (calls == 1L) {
+        return(list(status = 429L, headers = list(`retry-after` = "0")))
+      }
+      list(status = 200L, headers = list(), body_raw = charToRaw("{}"))
+    }
+  )
+  withr::local_envvar(PROJR_OUTPUT_LEVEL = "none")
+  expect_identical(.zen_call("GET", "deposit/depositions/1", "x")$status, 200L)
+  expect_identical(calls, 2L)
+})
