@@ -1,5 +1,18 @@
 # Technical changelog
 
+## 0.18.0
+
+* Flat GitHub releases accept a `prefix` (#1160), keep projr metadata in one
+  `<prefix>-projr.zip` bundle (#1161) and can split label archives into
+  `-partNNofMM.zip` parts by size or file count (#1162).
+* Send builds to Zenodo drafts through the GitHub release layer, with draft
+  discovery by concept search, checksum comparison of copied files, a
+  not-behind check, lock re-checks, HTTP 429 retries and a whole-build quota
+  check before any upload (#303, #1166).
+* Check the Git upstream before `build.source` downloads, log transfer progress
+  in the detailed build log, add `projr_source(log = TRUE)`, and add the
+  `projr_auth_*()` token helpers and `projr_devcontainer_auth_forward()`.
+
 ## 0.17.0
 
 * Resolve one lightweight Git tag per production build with branch-aware
