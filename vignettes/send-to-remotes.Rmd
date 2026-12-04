@@ -200,10 +200,18 @@ keep separate histories. `split` works as for GitHub. Set `ZENODO_TOKEN`, or
 Zenodo instance, such as the sandbox. Once published, `projr_restore()` in the
 checkout reads the latest published record of the concept.
 
-Zenodo cannot claim a draft atomically, so avoid building into one draft from
-two places at the same time. projr does not check that a Zenodo archive is
-behind the local build, and it does not set the record's metadata: fill in the
-title, creators and licence on Zenodo when publishing.
+Before sending anything to a Zenodo draft, projr checks that the build fits
+the record's quota: its labels (estimated from their uncompressed files), the
+metadata and the lock, against the space and file count left in the draft.
+Zenodo does not report a record's quota, so projr assumes Zenodo's defaults of
+50 GB and 100 files. If Zenodo has raised a record's quota, set
+`PROJR_ZENODO_QUOTA` (such as `"200GB"`) and `PROJR_ZENODO_MAX_FILES`.
+
+As for other destinations, the build stops if the Zenodo archive holds a newer
+version than the local build. Zenodo cannot claim a draft atomically, so avoid
+building into one draft from two places at the same time. projr does not set
+the record's metadata: fill in the title, creators and licence on Zenodo when
+publishing.
 
 ## S3-compatible destinations
 

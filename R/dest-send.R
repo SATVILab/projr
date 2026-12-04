@@ -412,6 +412,13 @@
       target,
       c(content_vec, release_items)[[1L]]
     )
+    if (identical(target$transport, "zenodo")) {
+      .zen_quota_check(
+        target,
+        content_vec,
+        .build_get_output_run(bump_component)
+      )
+    }
     # Hold one claim for the whole publication, and check the history before
     # anything is sent.
     release <- .pub_claim(type, remote_pre, shared = TRUE, labels = content_vec)

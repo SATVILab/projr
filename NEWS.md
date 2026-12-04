@@ -37,9 +37,13 @@
 * `projr_source(log = TRUE)` writes a detailed log of the fetch, with the
   same transfer progress, to `.projr/logs/source/`. `projr_log_clear()`
   accepts `build_type = "source"`.
-* An upload stops before sending a file that is over GitHub's 2 GiB asset
-  limit, or the Zenodo draft's file limit or remaining quota, and suggests a
-  split `max-size`.
+* An upload to GitHub stops before sending a file over the 2 GiB asset limit
+  and suggests a split `max-size`.
+* Before sending anything to a Zenodo draft, a build checks that all its labels
+  fit the record's remaining quota and file count, and otherwise stops with
+  nothing sent (#1166). Zenodo does not report quotas, so projr assumes its
+  defaults of 50 GB and 100 files per record; `PROJR_ZENODO_QUOTA` and
+  `PROJR_ZENODO_MAX_FILES` set them for a record with a raised quota.
 * `projr_auth_gh()`, `projr_auth_hf()` and `projr_auth_zenodo()` store a token
   outside the project (Git credential store, OS keyring or a private file), and
   `projr_auth_status()` shows where each token comes from. A `suffix` stores a

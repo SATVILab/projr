@@ -260,18 +260,132 @@
   )
 }
 
+# The record's quota. Zenodo does not report it, so projr assumes Zenodo's
+# defaults (50 GB and 100 files per record) unless PROJR_ZENODO_QUOTA or
+# PROJR_ZENODO_MAX_FILES sets it for a record whose quota Zenodo has raised.
+.zen_quota <- function(reported = NULL) {
+  size <- trimws(Sys.getenv("PROJR_ZENODO_QUOTA"))
+  files <- trimws(Sys.getenv("PROJR_ZENODO_MAX_FILES"))
+  if (nzchar(files) && !grepl("^[0-9]+$", files)) {
+    stop("PROJR_ZENODO_MAX_FILES must be a whole number.", call. = FALSE)
+  }
+  list(
+    size = if (nzchar(size)) {
+      .size_parse(size, "PROJR_ZENODO_QUOTA")
+    } else {
+      reported$quota_size %||% 50e9
+    },
+    files = if (nzchar(files)) as.numeric(files) else 100,
+    assumed = !nzchar(size) && is.null(reported$quota_size)
+  )
+}
+
+.zen_size <- function(bytes) {
+  format(
+    structure(bytes, class = "object_size"),
+    units = "auto",
+    standard = "SI"
+  )
+}
+
+.zen_sizes <- function(assets) {
+  vapply(assets, function(x) as.numeric(x$size %||% 0), numeric(1L))
+}
+
 # The largest file the draft accepts as `asset_name`, replacing any file of
-# that name, from the bucket's file size limit and remaining quota.
+# that name.
 .zen_upload_limit <- function(tag, asset_name) {
   release <- .zen_release(tag)
-  quota <- release$quota
-  replaced <- as.numeric(release$assets[[asset_name]]$size %||% 0)
-  remaining <- if (!is.null(quota$quota_size)) {
-    quota$quota_size - (quota$size %||% 0) + replaced
-  } else {
-    Inf
+  sizes <- .zen_sizes(release$assets)
+  replaced <- sum(sizes[names(sizes) == .gh_asset_name(asset_name)])
+  min(
+    .zen_quota(release$quota)$size - sum(sizes) + replaced,
+    release$quota$max_file_size %||% Inf
+  )
+}
+
+# Before anything is sent, stop if the build's labels would not fit in the
+# draft's remaining quota or file count. ZIP sizes are estimated from the
+# uncompressed files. ponytail: a label skipped as unchanged still counts.
+.zen_quota_check <- function(target, labels, output_run) {
+  release <- .zen_release(target$id)
+  if (is.null(release$bucket)) {
+    return(invisible(TRUE))
   }
-  min(remaining, quota$max_file_size %||% Inf)
+  quota <- .zen_quota(release$quota)
+  sizes <- .zen_sizes(release$assets)
+  stems <- sub("-part[0-9]+of[0-9]+[.]zip$", ".zip", names(sizes))
+  version <- .version_get_v()
+  # The publication lock and the metadata bundle, which replaces its old copy.
+  bundle <- names(sizes) == .gh_asset_name(.gh_bundle_name)
+  need_files <- 2
+  need_bytes <- sum(sizes[bundle]) + 64 * 1024
+  freed <- bundle
+  for (label in labels) {
+    dir <- .pub_payload_dir(label, safe = !output_run, create = FALSE)
+    fn <- if (dir.exists(dir)) {
+      list.files(dir, recursive = TRUE, all.files = TRUE)
+    } else {
+      character()
+    }
+    need_bytes <- need_bytes +
+      sum(file.size(file.path(dir, fn))) +
+      sum(100 + 2 * nchar(fn, "bytes")) +
+      100
+    settings <- .gh_split_for(paste0(label, ".zip"))
+    need_files <- need_files +
+      if (!is.null(settings) && length(fn)) {
+        length(.gh_split_groups(fn, dir, settings))
+      } else {
+        1
+      }
+    archives <- vapply(
+      paste0(
+        label,
+        c("", paste0("-", version)),
+        rep(c("", "-empty"), each = 2L),
+        ".zip"
+      ),
+      .gh_asset_name,
+      character(1L)
+    )
+    freed <- freed | stems %in% archives
+  }
+  left_bytes <- quota$size - sum(sizes[!freed])
+  left_files <- quota$files - sum(!freed)
+  if (need_bytes <= left_bytes && need_files <= left_files) {
+    return(invisible(TRUE))
+  }
+  stop(
+    "Zenodo deposition ",
+    sub("-", " ", target$id),
+    " has room for ",
+    .zen_size(max(left_bytes, 0)),
+    " and ",
+    max(left_files, 0),
+    " files, but this build would add about ",
+    .zen_size(need_bytes),
+    " in ",
+    need_files,
+    " files. The draft holds ",
+    length(sizes),
+    " files (",
+    .zen_size(sum(sizes)),
+    "). ",
+    if (quota$assumed) {
+      paste0(
+        "Zenodo does not report a record's quota, so projr assumes its ",
+        "defaults of ",
+        .zen_size(quota$size),
+        " and ",
+        quota$files,
+        " files. "
+      )
+    },
+    "Free space in the draft, or, if Zenodo has raised the record's quota, ",
+    "set PROJR_ZENODO_QUOTA and PROJR_ZENODO_MAX_FILES. Nothing was sent.",
+    call. = FALSE
+  )
 }
 
 .zen_upload <- function(tag, file_path, asset_name, overwrite) {
