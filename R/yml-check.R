@@ -330,7 +330,6 @@ projr_yml_check <- function(profile = NULL) {
       "scripts",
       "git",
       "github",
-      "package",
       "local",
       "s3",
       "hf",

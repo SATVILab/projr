@@ -260,8 +260,8 @@ projr_yml_remote_add_hf <- function(
 #' @param files Zenodo file names to download. NULL downloads every file.
 #' @param token Name of the Zenodo token. For example, `token = "lab"` requires
 #'   `ZENODO_TOKEN_LAB`. Omit the name to use `ZENODO_TOKEN` when set or to
-#'   read public records anonymously. Authenticated requests require system
-#'   libcurl 7.83.0 or later.
+#'   read public records anonymously. projr sends the token only to the
+#'   configured HTTPS API host and port.
 #' @param repo GitHub producer as `owner/repo` or `owner/repo@branch`,
 #'   used instead of `path`.
 #' @param producer_profile Profile(s) to read in a local producer.

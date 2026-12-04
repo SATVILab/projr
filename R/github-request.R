@@ -6,9 +6,8 @@
 #' Send one HTTP request to GitHub
 #'
 #' @description
-#' A thin wrapper around curl. GET requests follow redirects; libcurl does not send
-#' the `Authorization` header to a different host (such as GitHub's asset
-#' storage) after a redirect.
+#' GET requests follow HTTPS redirects. Credentials stay with the original
+#' origin, even when a release asset is hosted elsewhere.
 #'
 #' @param method Character string. HTTP method (`"GET"`, `"POST"`,
 #'   `"DELETE"`, ...).
@@ -36,19 +35,12 @@
   method <- toupper(method)
   # Writes can carry release assets or JSON; redirects may replay that body.
   follow <- identical(method, "GET")
-  auth <- "authorization" %in% tolower(names(headers))
-  if (auth || !follow) {
+  credentialed <- any(tolower(names(headers)) %in% c("authorization", "cookie"))
+  if (!follow) {
     .https_origin(url, "GitHub")
   }
-  if (follow && auth) {
-    .http_check_auth_redirects("GitHub")
-  }
   handle <- .http_handle()
-  curl::handle_setopt(
-    handle,
-    useragent = .gh_request_useragent(),
-    followlocation = follow
-  )
+  curl::handle_setopt(handle, useragent = .gh_request_useragent())
   switch(
     method,
     GET = curl::handle_setopt(handle, httpget = TRUE),
@@ -70,11 +62,15 @@
   } else if (identical(method, "POST")) {
     curl::handle_setopt(handle, postfields = raw())
   }
-  if (length(headers)) {
-    curl::handle_setheaders(handle, .list = as.list(headers))
+  resp <- if (follow && credentialed) {
+    .http_fetch_redirects(url, handle, headers, "GitHub", dest_file, max_bytes)
+  } else {
+    curl::handle_setopt(handle, followlocation = follow)
+    if (length(headers)) {
+      curl::handle_setheaders(handle, .list = as.list(headers))
+    }
+    .http_fetch(url, handle, dest_file, max_bytes)
   }
-
-  resp <- .http_fetch(url, handle, dest_file, max_bytes)
   list(
     status = as.integer(resp$status_code),
     headers = curl::parse_headers_list(resp$headers),
@@ -317,17 +313,79 @@
   paste0(host, ":", parts$port %||% "443")
 }
 
-.http_check_auth_redirects <- function(service) {
-  if (numeric_version(curl::curl_version()$version) < "7.83.0") {
-    stop(
-      "Authenticated ",
-      service,
-      " reads require libcurl 7.83.0 or newer ",
-      "to protect credentials on redirects. Upgrade libcurl or use ",
-      "anonymous access for public data.",
-      call. = FALSE
+# Follow credentialed GETs one hop at a time so older libcurl versions also
+# enforce the HTTPS origin boundary, including changes to the port.
+.http_fetch_redirects <- function(
+  url,
+  handle,
+  headers,
+  service,
+  dest_file = NULL,
+  max_bytes = NULL,
+  required_origin = NULL
+) {
+  origin <- .https_origin(url, service)
+  curl::handle_setopt(handle, followlocation = FALSE, netrc = 0L)
+  stage <- if (!is.null(dest_file)) tempfile(tmpdir = dirname(dest_file))
+  on.exit(unlink(stage, expand = FALSE))
+
+  for (hop in 0:10) {
+    if (!is.null(required_origin) && !identical(origin, required_origin)) {
+      stop(
+        service,
+        " draft requests must stay on the API origin.",
+        call. = FALSE
+      )
+    }
+    curl::handle_setheaders(handle, .list = as.list(headers))
+    response <- .http_fetch(
+      url,
+      handle,
+      stage,
+      max_bytes,
+      filename = basename(dest_file %||% "response"),
+      redirects = TRUE
     )
+    if (!.http_is_redirect(response$status_code)) {
+      if (!is.null(dest_file)) {
+        fs::file_move(stage, dest_file)
+      }
+      return(response)
+    }
+    if (hop == 10L) {
+      stop(service, " exceeded the limit of 10 HTTP redirects.", call. = FALSE)
+    }
+    location <- curl::parse_headers_list(response$headers)
+    location <- unlist(
+      location[names(location) == "location"],
+      use.names = FALSE
+    )
+    if (length(location) != 1L || !nzchar(location)) {
+      stop(
+        service,
+        " redirect requires one nonempty Location header.",
+        call. = FALSE
+      )
+    }
+    url <- curl::curl_parse_url(
+      location,
+      baseurl = url,
+      decode = FALSE,
+      params = FALSE
+    )$url
+    next_origin <- .https_origin(url, service)
+    if (!identical(next_origin, origin)) {
+      headers <- headers[
+        !tolower(names(headers)) %in% c("authorization", "cookie")
+      ]
+      curl::handle_setopt(handle, cookielist = "ALL")
+    }
+    origin <- next_origin
   }
+}
+
+.http_is_redirect <- function(status) {
+  status %in% c(301L, 302L, 303L, 307L, 308L)
 }
 
 # A curl handle for projr's network requests: give up on servers that do not
@@ -361,29 +419,40 @@
   handle,
   dest_file = NULL,
   max_bytes = NULL,
-  filename = if (is.null(dest_file)) "response" else basename(dest_file)
+  filename = if (is.null(dest_file)) "response" else basename(dest_file),
+  redirects = FALSE
 ) {
   cap <- .size_limit()
   limit <- min(c(cap, max_bytes))
-  if (is.finite(limit)) {
-    curl::handle_setopt(handle, maxfilesize_large = limit)
+  # A caller's expected asset size applies to the final response. A redirect
+  # body can be larger than the asset but still has to respect the global cap.
+  check_response <- redirects && limit < cap
+  curl_limit <- if (check_response) cap else limit
+  if (is.finite(curl_limit)) {
+    curl::handle_setopt(handle, maxfilesize_large = curl_limit)
   }
   fetch <- function() {
     if (
-      is.finite(limit) &&
-        (limit == 0 || numeric_version(curl::curl_version()$version) < "8.4.0")
+      check_response ||
+        is.finite(limit) &&
+          (limit == 0 ||
+            numeric_version(curl::curl_version()$version) < "8.4.0")
     ) {
-      # Older libcurl checks only advertised sizes. Count the actual body too.
+      # Count actual bytes when libcurl cannot enforce the response's limit.
       con <- if (is.null(dest_file)) {
         rawConnection(raw(), "wb")
       } else {
         file(dest_file, "wb")
       }
       on.exit(close(con))
-      remaining <- limit
+      remaining <- if (!check_response) limit
       response <- curl::curl_fetch_stream(
         url,
         function(bytes) {
+          if (is.null(remaining)) {
+            status <- curl::handle_data(handle)$status_code
+            remaining <<- if (.http_is_redirect(status)) cap else limit
+          }
           remaining <<- remaining - length(bytes)
           if (remaining < 0) {
             stop("Maximum file size exceeded.", call. = FALSE)

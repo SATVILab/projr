@@ -33,6 +33,19 @@
     archive_local,
     always_archive
   )
+  artifacts <- .dest_generated_items(plan)
+  if (length(artifacts)) {
+    workspace <- .dir_create_tmp_random()
+    on.exit(unlink(workspace, recursive = TRUE), add = TRUE)
+    fs::dir_copy(.manifest_project_dir(), file.path(workspace, "manifests"))
+    commit <- if (.yml_git_get_commit(NULL) && .git_system_check_git()) {
+      .pub_git_context()$commit
+    }
+    .build_publication_artifacts(workspace, artifacts, commit)
+    previous <- .pub_state$generated
+    .pub_state$generated <- workspace
+    on.exit(.pub_state$generated <- previous, add = TRUE)
+  }
   completed <- character()
   for (key in names(plan)) {
     entry <- plan[[key]]
@@ -79,7 +92,7 @@
     )) {
       target <- .yml_dest_get_title_complete(title, type, NULL, archive, always)
       content <- .dest_send_title_get_content(title, type, archive)
-      release_items <- .dest_github_release_items(type, content)
+      release_items <- .dest_github_release_items(type, content, target$structure)
       key <- paste(type, title, sep = ":")
       result[[key]] <- list(
         type = type,
@@ -364,7 +377,7 @@
     archive_type,
     always_archive
   )
-  release_items <- .dest_github_release_items(type, content_vec)
+  release_items <- .dest_github_release_items(type, content_vec, target$structure)
   content_vec <- content_vec[!content_vec %in% release_items]
   if (!length(content_vec) && !"package" %in% release_items) {
     return(invisible(TRUE))
@@ -538,11 +551,18 @@
   }
 }
 
-.dest_github_release_items <- function(type, content) {
-  if (type != "github") {
+.dest_github_release_items <- function(type, content, structure) {
+  if (type != "github" || identical(structure, "cas")) {
     return(character())
   }
-  intersect(setdiff(content, .opt_dir_get_label(NULL)), c("code", "package"))
+  setdiff(intersect(content, c("code", "package")), .opt_dir_get_label(NULL))
+}
+
+.dest_generated_items <- function(plan) {
+  labels <- unlist(lapply(plan, function(entry) {
+    c(entry$labels, intersect(entry$release_items, "package"))
+  }), use.names = FALSE)
+  setdiff(intersect(labels, c("code", "package")), .opt_dir_get_label(NULL))
 }
 
 .dest_send_publish_titles <- function(

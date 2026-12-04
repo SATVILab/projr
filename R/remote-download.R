@@ -44,7 +44,8 @@
   } else {
     paste0("records/", def[["concept"]], "/versions/latest")
   }
-  record <- .zenodo_record_get(api, path, token)
+  required_origin <- if (!is.null(draft)) origin
+  record <- .zenodo_record_get(api, path, token, required_origin)
   if (
     !is.null(draft) &&
       (!identical(as.character(record[["id"]]), as.character(draft)) ||
@@ -146,6 +147,7 @@
     },
     mutable = !is.null(draft),
     token = token,
+    required_origin = required_origin,
     files = data.frame(
       url = urls,
       send_token = send_token,
@@ -164,7 +166,7 @@
     dest <- .path_join_remote(dir, file$path)
     fs::dir_create(dirname(dest))
     token <- if (isTRUE(file$send_token)) target$token
-    .download_file(file$url, dest, token)
+    .download_file(file$url, dest, token, target$required_origin)
     if (!is.na(file$algo)) {
       actual <- switch(
         file$algo,
@@ -197,30 +199,43 @@
   invisible(dir)
 }
 
-.download_file <- function(url, dest, token = NULL) {
+.download_file <- function(url, dest, token = NULL, required_origin = NULL) {
   handle <- .http_handle()
-  if (!is.null(token)) {
-    curl::handle_setheaders(handle, Authorization = paste("Bearer", token))
-  }
   curl::handle_setopt(handle, failonerror = TRUE)
-  stage <- tempfile(tmpdir = dirname(dest))
-  on.exit(unlink(stage, expand = FALSE))
-  .http_fetch(url, handle, stage, filename = basename(dest))
-  fs::file_move(stage, dest)
+  if (is.null(token)) {
+    stage <- tempfile(tmpdir = dirname(dest))
+    on.exit(unlink(stage, expand = FALSE))
+    .http_fetch(url, handle, stage, filename = basename(dest))
+    fs::file_move(stage, dest)
+  } else {
+    .http_fetch_redirects(
+      url,
+      handle,
+      c(Authorization = paste("Bearer", token)),
+      "Zenodo",
+      dest_file = dest,
+      required_origin = required_origin
+    )
+  }
   invisible(dest)
 }
 
-.zenodo_record_get <- function(api, path, token) {
-  response <- .http_fetch(
-    paste0(api, "/", path),
-    handle = curl::handle_setheaders(
-      .http_handle(),
-      Accept = "application/json",
-      .list = if (!is.null(token)) {
-        list(Authorization = paste("Bearer", token))
-      }
+.zenodo_record_get <- function(api, path, token, required_origin = NULL) {
+  url <- paste0(api, "/", path)
+  handle <- .http_handle()
+  headers <- c(Accept = "application/json")
+  response <- if (is.null(token)) {
+    curl::handle_setheaders(handle, .list = as.list(headers))
+    .http_fetch(url, handle)
+  } else {
+    .http_fetch_redirects(
+      url,
+      handle,
+      c(headers, Authorization = paste("Bearer", token)),
+      "Zenodo",
+      required_origin = required_origin
     )
-  )
+  }
   if (response$status_code >= 300L) {
     stop(
       "Zenodo returned HTTP ",
@@ -243,7 +258,6 @@
   }
   value <- Sys.getenv(var)
   if (nzchar(value)) {
-    .http_check_auth_redirects("Zenodo")
     return(value)
   }
   if (!is.null(name)) {

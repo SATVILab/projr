@@ -179,7 +179,7 @@ projr_init_devcontainer <- function(
 
 #' Add or update repository permissions for new GitHub Codespaces
 #'
-#' Request explicit repositories under the same owner as the host repository.
+#' Request access to repositories under the same owner as the host repository.
 #' GitHub prompts the user to authorize the requested access when creating a
 #' new Codespace. Existing Codespaces retain their current authorization.
 #'
@@ -188,6 +188,8 @@ projr_init_devcontainer <- function(
 #' `setupmjr` authentication.
 #'
 #' @param repositories Character vector of explicit `owner/repo` names.
+#'   Defaults to the other same-owner GitHub repositories listed in the
+#'   selected project's active `comp.repos`.
 #' @param permissions Named character vector with explicit read or write scopes.
 #'   Updates replace the scopes for each named repository.
 #' @param repository The host `owner/repo`. Defaults to the GitHub origin.
@@ -199,7 +201,7 @@ projr_init_devcontainer <- function(
 #' projr_devcontainer_add_codespace("my-org/data", repository = "my-org/analysis")
 #' }
 projr_devcontainer_add_codespace <- function(
-  repositories,
+  repositories = NULL,
   permissions = c(contents = "read"),
   repository = NULL,
   project = NULL
@@ -216,7 +218,7 @@ projr_devcontainer_add_codespace <- function(
 #' @rdname projr_devcontainer_add_codespace
 #' @export
 projr_devcontainer_update_codespace <- function(
-  repositories,
+  repositories = NULL,
   permissions = c(contents = "read"),
   repository = NULL,
   project = NULL
@@ -237,11 +239,29 @@ projr_devcontainer_update_codespace <- function(
   project,
   update
 ) {
-  .assert_chr(repositories, TRUE)
+  .assert_chr(repositories, required = !is.null(repositories))
   .assert_chr(permissions, TRUE)
   root <- .init_project_root(project)
   repository <- .init_github_repository(root, repository)
   owner <- tolower(sub("/.*", "", repository))
+  if (is.null(repositories)) {
+    repos <- trimws(.comp_get(root = root)$repos)
+    targets <- sub("[[:space:]].*$", "", repos)
+    targets <- sub(.init_github_remote_prefix, "", targets, ignore.case = TRUE)
+    targets <- sub("@.*$", "", targets)
+    targets <- sub("\\.git$", "", tolower(targets))
+    repositories <- targets[
+      grepl(.init_github_repo_pattern, targets) &
+        startsWith(targets, paste0(owner, "/")) &
+        targets != tolower(repository)
+    ]
+    if (!length(repositories)) {
+      stop(
+        "Supply repositories or list additional same-owner GitHub repositories in comp.repos.",
+        call. = FALSE
+      )
+    }
+  }
   if (
     any(!grepl(.init_github_repo_pattern, repositories)) ||
       any(tolower(sub("/.*", "", repositories)) != owner)
@@ -314,6 +334,7 @@ projr_devcontainer_update_codespace <- function(
 }
 
 .init_github_repo_pattern <- "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$"
+.init_github_remote_prefix <- "^(https?://github\\.com/|git@github\\.com:|ssh://git@github\\.com/)"
 
 .init_github_repository <- function(root, repository = NULL) {
   if (is.null(repository)) {
@@ -324,9 +345,8 @@ projr_devcontainer_update_codespace <- function(
       error_on_status = FALSE
     )
     origin <- trimws(result$stdout)
-    pattern <- "^(https?://github\\.com/|git@github\\.com:|ssh://git@github\\.com/)"
-    if (grepl(pattern, origin)) {
-      repository <- sub("\\.git$", "", sub(pattern, "", origin))
+    if (grepl(.init_github_remote_prefix, origin)) {
+      repository <- sub("\\.git$", "", sub(.init_github_remote_prefix, "", origin))
     }
   }
   .assert_detect_single(

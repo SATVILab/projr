@@ -230,6 +230,8 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     yml[["settings"]] <- settings
   }
   if (is.list(yml[["build"]])) {
+    # Keep old YAML files readable after retiring the unused build key.
+    yml[["build"]][["package"]] <- NULL
     restrictions <- yml[["build"]][["restrictions"]]
     if ("not_behind" %in% names(restrictions)) {
       restrictions[["not_behind_git"]] <- .yml_restrictions_git_value(

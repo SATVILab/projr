@@ -37,8 +37,7 @@ A list with \code{status} (integer), \code{headers} (named list, lower-case
 names) and \code{body_raw} (raw vector; empty when \code{dest_file} is used).
 }
 \description{
-A thin wrapper around curl. GET requests follow redirects; libcurl does not send
-the \code{Authorization} header to a different host (such as GitHub's asset
-storage) after a redirect.
+GET requests follow HTTPS redirects. Credentials stay with the original
+origin, even when a release asset is hosted elsewhere.
 }
 \keyword{internal}

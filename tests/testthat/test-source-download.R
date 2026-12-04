@@ -3,7 +3,7 @@
   served <- new.env()
   served$n <- 0L
   local_mocked_bindings(
-    .download_file = function(url, dest, token = NULL) {
+    .download_file = function(url, dest, token = NULL, ...) {
       served$n <- served$n + 1L
       served$token <- token
       file.copy(files[[basename(url)]], dest, overwrite = TRUE)
@@ -75,7 +75,6 @@ test_that("a url remote downloads, verifies, extracts and records the files", {
 
 test_that("a zenodo remote resolves a record, its files and checksums", {
   skip_if(.is_test_select())
-  skip_if(numeric_version(curl::curl_version()$version) < "7.83.0")
   files <- withr::local_tempdir()
   writeLines("fcs", file.path(files, "x.fcs"))
   writeLines("other", file.path(files, "y.txt"))
@@ -92,7 +91,7 @@ test_that("a zenodo remote resolves a record, its files and checksums", {
     ))
     requested <- NULL
     local_mocked_bindings(
-      .zenodo_record_get = function(api, path, token) {
+      .zenodo_record_get = function(api, path, token, ...) {
         requested <<- path
         list(
           id = 123,
@@ -129,7 +128,6 @@ test_that("a zenodo remote resolves a record, its files and checksums", {
 
 test_that("Zenodo credentials stay on the HTTPS API origin", {
   skip_if(.is_test_select())
-  skip_if(numeric_version(curl::curl_version()$version) < "7.83.0")
   withr::local_envvar(c(
     PROJR_ZENODO_API = "https://records.example.org:8443/api",
     ZENODO_TOKEN = "fixture"
@@ -141,7 +139,7 @@ test_that("Zenodo credentials stay on the HTTPS API origin", {
   )
   requested <- list()
   local_mocked_bindings(
-    .zenodo_record_get = function(api, path, token) {
+    .zenodo_record_get = function(api, path, token, ...) {
       list(
         id = 1L,
         files = lapply(seq_along(urls), function(i) {
@@ -149,7 +147,7 @@ test_that("Zenodo credentials stay on the HTTPS API origin", {
         })
       )
     },
-    .download_file = function(url, dest, token) {
+    .download_file = function(url, dest, token, ...) {
       requested[url] <<- list(token)
     }
   )
@@ -166,14 +164,14 @@ test_that("Zenodo credentials stay on the HTTPS API origin", {
   expect_error(target(), "HTTPS")
 })
 
-test_that("older libcurl can fetch Zenodo records anonymously", {
+test_that("Zenodo tokens are available with older libcurl", {
   skip_if(.is_test_select())
   local_mocked_bindings(
     curl_version = function() list(version = "7.82.0"),
     .package = "curl"
   )
   withr::local_envvar(ZENODO_TOKEN = "fixture")
-  expect_error(.zenodo_token(), "require libcurl 7.83.0")
+  expect_identical(.zenodo_token(), "fixture")
   withr::local_envvar(ZENODO_TOKEN = NA)
   expect_null(.zenodo_token())
 })
@@ -215,7 +213,7 @@ test_that("restoring a Zenodo-sourced build uses its exact verified record", {
     requests <- character()
     record_id <- 123L
     local_mocked_bindings(
-      .zenodo_record_get = function(api, path, token) {
+      .zenodo_record_get = function(api, path, token, ...) {
         requests <<- c(requests, path)
         list(
           id = record_id,
@@ -256,7 +254,6 @@ test_that("restoring a Zenodo-sourced build uses its exact verified record", {
 
 test_that("Zenodo drafts are verified on each fetch and historical restore", {
   skip_if(.is_test_select())
-  skip_if(numeric_version(curl::curl_version()$version) < "7.83.0")
   sample <- withr::local_tempfile()
   writeLines("original", sample)
   consumer <- .test_download_consumer(list(
@@ -274,10 +271,11 @@ test_that("Zenodo drafts are verified on each fetch and historical restore", {
     pinned <- NULL
     received <- character()
     local_mocked_bindings(
-      .zenodo_record_get = function(api, path, token) {
+      .zenodo_record_get = function(api, path, token, required_origin) {
         expect_identical(api, "https://zenodo.org/api")
         expect_identical(path, "deposit/depositions/123")
         expect_identical(token, "test-token")
+        expect_identical(required_origin, "zenodo.org:443")
         if (denied) {
           stop("Zenodo returned HTTP 403", call. = FALSE)
         }
@@ -296,8 +294,9 @@ test_that("Zenodo drafts are verified on each fetch and historical restore", {
           )
         )
       },
-      .download_file = function(url, dest, token = NULL) {
+      .download_file = function(url, dest, token = NULL, required_origin) {
         expect_identical(token, "test-token")
+        expect_identical(required_origin, "zenodo.org:443")
         received <<- c(received, url)
         file.copy(sample, dest)
       },
@@ -354,7 +353,6 @@ test_that("Zenodo drafts are verified on each fetch and historical restore", {
 
 test_that("unverified Zenodo drafts stop before transferring files", {
   skip_if(.is_test_select())
-  skip_if(numeric_version(curl::curl_version()$version) < "7.83.0")
   withr::local_envvar(c(
     PROJR_ZENODO_API = "https://deposits.example.org/api/",
     ZENODO_TOKEN = NA
@@ -369,7 +367,7 @@ test_that("unverified Zenodo drafts stop before transferring files", {
     ))
   )
   local_mocked_bindings(
-    .zenodo_record_get = function(api, path, token) {
+    .zenodo_record_get = function(api, path, token, ...) {
       expect_identical(api, "https://deposits.example.org/api")
       expect_identical(path, "deposit/depositions/123")
       expect_identical(token, "fixture")
