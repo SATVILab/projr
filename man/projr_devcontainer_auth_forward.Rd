@@ -17,7 +17,7 @@ projr_devcontainer_auth_forward(
 \code{"gh"}, \code{"hf"} / \code{"huggingface"}, \code{"zenodo"}).}
 
 \item{suffix}{Character scalar or \code{NULL}. Optional suffix appended to
-service shortcuts (e.g. \code{tokens = "hf", suffix = "projr"} forwards
+service shortcuts (e.g. \verb{tokens = "hf", suffix = "projr"} forwards
 \code{HF_TOKEN_PROJR} and \code{HF_PAT_PROJR}).}
 
 \item{overwrite}{Logical. Whether to overwrite existing \code{remoteEnv} entries
@@ -30,7 +30,7 @@ Defaults to the enclosing projr root or the working directory.}
 Invisibly, the configuration path.
 }
 \description{
-Adds \code{${localEnv:<VAR>}} entries under \code{remoteEnv} in
+Adds \verb{$\{localEnv:<VAR>\}} entries under \code{remoteEnv} in
 \code{.devcontainer/devcontainer.json} so host tokens are forwarded into local
 devcontainers without writing any literal secrets into the repository.
 }

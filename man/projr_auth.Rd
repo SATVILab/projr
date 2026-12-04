@@ -59,7 +59,7 @@ Store and verify authentication tokens for GitHub (\code{projr_auth_gh()}),
 Hugging Face (\code{projr_auth_hf()}), and Zenodo (\code{projr_auth_zenodo()}), and
 inspect active credential sources (\code{projr_auth_status()}).
 
-Tokens are never written into \code{_projr.yml} or repository files. Storage
+Tokens are never written into \verb{_projr.yml} or repository files. Storage
 adapts to the platform:
 \itemize{
 \item \strong{Unscoped GitHub:} prefers \code{gitcreds} (native Windows Credential Manager,
@@ -67,7 +67,7 @@ macOS Keychain, or configured Git credential helper), falling back to a
 user-private (\code{0600}) token file.
 \item \strong{Hugging Face, Zenodo, and suffixed tokens:} uses the OS keyring via the
 optional \code{keyring} package when available; otherwise stores a \code{0600} token
-file under \code{tools::R_user_dir("projr", "config")/auth/}.
+file under \verb{tools::R_user_dir("projr", "config")/auth/}.
 }
 
 Setting \code{suffix} creates a project-scoped token (for example,
