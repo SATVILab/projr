@@ -336,7 +336,7 @@ might contain a single empty file named `notes.txt`.
 
 Local archives keep these histories in `manifests/`. A GitHub release
 stores the histories for its published directories together in
-`manifest.zip`.
+`manifest.zip`, inside its `projr.zip` metadata asset.
 
 **Why CSV?**
 

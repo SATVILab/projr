@@ -182,6 +182,8 @@ Helper functions for project initialisation
 - [`projr_devcontainer_add_codespace()`](https://satvilab.github.io/projr/reference/projr_devcontainer_add_codespace.md)
   [`projr_devcontainer_update_codespace()`](https://satvilab.github.io/projr/reference/projr_devcontainer_add_codespace.md)
   : Add or update repository permissions for new GitHub Codespaces
+- [`projr_devcontainer_auth_forward()`](https://satvilab.github.io/projr/reference/projr_devcontainer_auth_forward.md)
+  : Forward local auth token environment variables into a devcontainer
 - [`projr_init_gha()`](https://satvilab.github.io/projr/reference/projr_init_gha.md)
   : Initialize a GitHub Actions workflow
 - [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
@@ -386,6 +388,16 @@ Functions for managing project data
 
 - [`projr_use_data()`](https://satvilab.github.io/projr/reference/projr_use_data.md)
   : Save package datasets
+
+## Authentication
+
+Store and check tokens for GitHub, Hugging Face and Zenodo
+
+- [`projr_auth_gh()`](https://satvilab.github.io/projr/reference/projr_auth.md)
+  [`projr_auth_hf()`](https://satvilab.github.io/projr/reference/projr_auth.md)
+  [`projr_auth_zenodo()`](https://satvilab.github.io/projr/reference/projr_auth.md)
+  [`projr_auth_status()`](https://satvilab.github.io/projr/reference/projr_auth.md)
+  : Configure remote authentication tokens
 
 ## GitHub helpers
 

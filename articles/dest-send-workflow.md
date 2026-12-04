@@ -214,8 +214,8 @@ flowchart TD
 5.  **Update metadata** - Write the directory histories, VERSION file,
     and optional CHANGELOG.md. After the last label, record the
     publication (see “Publication records” below). Local destinations
-    store histories in `manifests/`. GitHub Releases carry one
-    `manifest.zip` asset.
+    store histories in `manifests/`. GitHub Releases carry all metadata
+    in one `projr.zip` asset, uploaded once per publication.
 
 **Remote Variants:**
 

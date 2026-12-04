@@ -22,7 +22,8 @@ projr_source(
   cue = NULL,
   strategy = NULL,
   inspect = NULL,
-  conflict = NULL
+  conflict = NULL,
+  log = FALSE
 )
 ```
 
@@ -68,6 +69,11 @@ projr_source(
   Character. `"error"`, `"local"` (keep changed local files) or
   `"remote"` (replace them).
 
+- log:
+
+  Logical. Write a detailed log of this call, including the progress of
+  each download, to `.projr/logs/source/`. Default is `FALSE`.
+
 ## Value
 
 Invisibly returns `TRUE`.
@@ -85,5 +91,6 @@ if (FALSE) { # \dontrun{
 projr_source()
 projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
 projr_source(conflict = "remote")
+projr_source(log = TRUE)
 } # }
 ```

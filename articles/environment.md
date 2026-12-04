@@ -118,6 +118,9 @@ automatically.
 | `PROJR_OUTPUT_LEVEL` | `none`, `std`, `debug` | `std` | Case-sensitive |
 | `PROJR_CLEAR_OUTPUT` | `pre`, `post`, `never` | `never` | Case-sensitive |
 | `PROJR_LOG_DETAILED` | `TRUE`/`FALSE` | `TRUE` | Case-insensitive |
+| `PROJR_ZENODO_QUOTA` | Size such as `200GB` | `50GB` | Quota of a Zenodo record whose quota Zenodo has raised |
+| `PROJR_ZENODO_MAX_FILES` | Whole number | `100` | File limit of such a Zenodo record |
+| `PROJR_LOG_PROGRESS_SECONDS` | Seconds | `30` | Interval between transfer progress lines in the detailed log |
 | `PROJR_AUTO_INSTALL` | `TRUE`/`FALSE` | Unset | Case-insensitive |
 | `PROJR_PYTHON` | Path or command | Unset | Python for `.py` scripts and hooks |
 | `PROJR_UV` | Path | Unset | uv for projr’s Python helpers |

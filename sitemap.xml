@@ -83,12 +83,14 @@
 <url><loc>https://satvilab.github.io/projr/reference/index.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/instr_auth.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr-package.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_auth.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_build.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_build_check_packages.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_build_dev.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_comp_clone.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_content_update.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_devcontainer_add_codespace.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_devcontainer_auth_forward.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_env_set.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_ignore.html</loc></url>

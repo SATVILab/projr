@@ -38,6 +38,7 @@ projr_yml_remote_add_github(
   tag = NULL,
   branch = NULL,
   token = NULL,
+  prefix = NULL,
   structure = NULL,
   content = NULL,
   send_cue = NULL,
@@ -169,14 +170,16 @@ projr_yml_remote_add_hf(
   letters, digits, periods, underscores or hyphens. Default (NULL) uses
   the usual lookup directly.
 
-- bucket:
-
-  character. S3 bucket, which must already exist.
-
 - prefix:
 
   character or NULL. Key prefix in the bucket, or path prefix in the
-  Hugging Face repository; the root by default.
+  Hugging Face repository; the root by default. For GitHub, the start of
+  every asset name (`<prefix>-output-v1.2.3.zip`), so several projects
+  can share one release; none by default.
+
+- bucket:
+
+  character. S3 bucket, which must already exist.
 
 - endpoint:
 

@@ -76,11 +76,21 @@ and use the retrieval and restore APIs for archive reads.
 A project with a legacy root `manifest.csv` can be queried and restored
 before migration. The next production build imports its history. Local
 destinations store directory histories in `manifests/`. GitHub Releases
-use one `manifest.zip` asset. A local latest destination with
-`path-append-label: false` shares its root with release metadata.
-Preserve that metadata across payload purges. Confirm an empty build
-from the destination’s `VERSION` and matching directory snapshot before
-clearing local files on restore.
+keep all projr metadata (`manifest.zip`, `VERSION.zip`, `CHANGELOG.zip`
+and both history CSVs) as members of one `projr.zip` asset
+(`R/remote-github-bundle.R`). Release listings expand it into virtual
+member assets, so readers name members as before; writes go through
+`.gh_bundle_put()` and a publication uploads the bundle once, at the end
+of `.pub_write()`. Never upload or delete a member by name. Separate
+legacy assets are read until the first bundle write and removed by the
+next one. The directory label `projr` is reserved. The `split` send
+option (GitHub only, `R/remote-github-split.R`) uploads an archive as
+`-partNNofMM.zip` parts; listings group a complete set back into one
+virtual asset (`.gh_parts_group()`) whose download merges the parts. A
+local latest destination with `path-append-label: false` shares its root
+with release metadata. Preserve that metadata across payload purges.
+Confirm an empty build from the destination’s `VERSION` and matching
+directory snapshot before clearing local files on restore.
 
 Use
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
@@ -497,6 +507,28 @@ older root `BUILDLOG.md`. Ordinary reads must work without moving files.
 - A one-off `archive_github` or `archive_local` build registers
   `remotes.github.archive` or `remotes.local.archive` (path `_archive`)
   when absent, without selecting it in `build.dest`.
+- A GitHub remote’s optional `prefix` starts every asset name except the
+  shared `projr-manifest.lock` and package tarballs
+  (`.gh_asset_name()`), so projects can share a release. The GitHub
+  layer views a release through the prefix (`.gh_asset_view()`), so code
+  above it uses unprefixed names. Readers without a prefix detect a
+  single prefixed project’s `<prefix>-projr.zip` (or legacy
+  `<prefix>-manifest.zip`). CAS remotes reject a prefix.
+- A `remotes.zenodo.<title>` with `concept` or `draft` selected in
+  `build.dest` becomes a GitHub-shaped remote with `transport: zenodo`
+  (`.yml_zenodo_as_github()`, `R/remote-zenodo.R`). The GitHub release
+  functions then call `.zen_*()`: a deposition is a release and its
+  bucket files are assets (ID = bucket `version_id`). Builds write only
+  to the draft and never publish; readers outside a build
+  (`projr.github.transport = "zenodo-read"`) read a concept’s latest
+  published record. The prefix defaults to the GitHub owner-repo. The
+  not-behind check reads the open draft, else the latest published
+  record. Uploads stop before a file over GitHub’s 2 GiB asset limit.
+  Before a Zenodo publication’s first upload, `.zen_quota_check()`
+  compares the build’s labels (uncompressed estimate), bundle and lock
+  with the draft’s remaining quota and file count; Zenodo does not
+  report quotas, so `.zen_quota()` assumes 50 GB and 100 files unless
+  `PROJR_ZENODO_QUOTA` / `PROJR_ZENODO_MAX_FILES` are set.
 - For GitHub, default the destination repository to the producer’s
   repository and the tag and title to the configured name. An explicit
   `repo` or `tag` overrides its respective default. Expand templates
@@ -895,6 +927,9 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `PROJR_OUTPUT_LEVEL` | `none` / `std` / `debug` | Console verbosity |
 | `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs (overrides `build.clear-output`; default `never`) |
 | `PROJR_LOG_DETAILED` | `TRUE` / `FALSE` | Create detailed log files |
+| `PROJR_ZENODO_QUOTA` | size (`200GB`) | Quota of a Zenodo record with a raised quota (default 50 GB, assumed) |
+| `PROJR_ZENODO_MAX_FILES` | count | File limit of such a Zenodo record (default 100) |
+| `PROJR_LOG_PROGRESS_SECONDS` | seconds | Interval between transfer progress lines in the detailed log (default 30) |
 | `PROJR_PYTHON` | path or command | Python for `.py` scripts and hooks (default `python3`, then `python`) |
 | `PROJR_MAX_DOWNLOAD_SIZE` | size (`50GB`) / `none` | Largest download or unpacked ZIP archive (default `20GB`) |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |

@@ -609,6 +609,18 @@ Each build keeps its log under `.projr/logs/` at the project root.
     └── dev/                       # Development build logs
         └── ...
 
+The detailed log also follows each download and upload: when it starts,
+its progress every 30 seconds (size, percentage, rate and time left),
+and its size, duration and rate when it ends. Checksum checks and
+extraction of downloaded archives are timed too. None of this reaches
+the console unless `PROJR_OUTPUT_LEVEL` is `debug`. To follow a long
+download, run `tail -f` on the newest log file. Set
+`PROJR_LOG_PROGRESS_SECONDS` to change the interval. A failed transfer
+is logged with how far it got and why.
+
+Outside a build, `projr_source(log = TRUE)` writes the same detail to
+its own log under `.projr/logs/source/` and prints the log’s path.
+
 History tracking (`builds.md`) is always maintained. Detailed per-build
 logs can be disabled:
 

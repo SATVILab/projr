@@ -90,6 +90,7 @@ remote in production builds. Set <code>dest</code> to choose without being asked
 <span>  tag <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  branch <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  token <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  prefix <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  structure <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  content <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  send_cue <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -217,13 +218,15 @@ letters, digits, periods, underscores or hyphens.
 Default (NULL) uses the usual lookup directly.</p></dd>
 
 
-<dt id="arg-bucket">bucket<a class="anchor" aria-label="anchor" href="#arg-bucket"></a></dt>
-<dd><p>character. S3 bucket, which must already exist.</p></dd>
-
-
 <dt id="arg-prefix">prefix<a class="anchor" aria-label="anchor" href="#arg-prefix"></a></dt>
 <dd><p>character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default.</p></dd>
+in the Hugging Face repository; the root by default. For GitHub, the
+start of every asset name (<code>&lt;prefix&gt;-output-v1.2.3.zip</code>), so several
+projects can share one release; none by default.</p></dd>
+
+
+<dt id="arg-bucket">bucket<a class="anchor" aria-label="anchor" href="#arg-bucket"></a></dt>
+<dd><p>character. S3 bucket, which must already exist.</p></dd>
 
 
 <dt id="arg-endpoint">endpoint<a class="anchor" aria-label="anchor" href="#arg-endpoint"></a></dt>

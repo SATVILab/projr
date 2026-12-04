@@ -764,8 +764,8 @@ Development builds leave these histories alone.</p>
 </tr>
 <tr class="odd">
 <td>GitHub Release</td>
-<td>The <code>raw-data/</code> directory inside the
-<code>manifest.zip</code> asset</td>
+<td>The <code>raw-data/</code> directory of <code>manifest.zip</code>,
+inside the <code>projr.zip</code> asset</td>
 </tr>
 </tbody>
 </table>
@@ -950,6 +950,13 @@ checkout’s named branch. Reusing a release preserves its tag
 target.</td>
 </tr>
 <tr class="odd">
+<td><code>prefix</code></td>
+<td>For <code>remotes.github</code>: optional start of every asset name
+(<code>&lt;prefix&gt;-output-v1.2.3.zip</code>), so several projects can
+share one release. Letters, digits, <code>.</code>, <code>_</code> and
+<code>-</code>. Not for CAS.</td>
+</tr>
+<tr class="even">
 <td><code>token</code></td>
 <td>For <code>remotes.github</code>: optional name of the token this
 remote uses, never the token itself. projr uses
@@ -957,17 +964,25 @@ remote uses, never the token itself. projr uses
 for <code>https://&lt;name&gt;@github.com</code>, else the usual GitHub
 token. <code><a href="../reference/projr_init.html">projr_init_github()</a></code> stores missing tokens.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>send.cue</code></td>
 <td>
 <code>if-change</code> (default) or <code>always</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>send.inspect</code></td>
 <td>
 <code>manifest</code> (default) compares recorded hashes,
 <code>file</code> inspects the files themselves, and <code>none</code>
 treats the destination as empty for comparison.</td>
+</tr>
+<tr class="odd">
+<td><code>send.split</code></td>
+<td>GitHub only: caps each label’s archive by <code>max-size</code> and
+<code>max-files</code>, uploading larger archives as
+<code>-partNNofMM.zip</code> parts. A directory-label key overrides the
+settings for that label (<code>false</code> turns it off). Off by
+default. See <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
 </tr>
 <tr class="even">
 <td><code>send.strategy</code></td>
@@ -1006,6 +1021,16 @@ else <code>HF_TOKEN</code> or the active login; never the token itself).
 installed, else through uv. Publications are bookend commits around
 <code>&lt;prefix&gt;/.projr/publish.json</code>; a leftover
 <code>publish.json</code> marks an unfinished publication. See
+<code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
+</tr>
+<tr class="odd">
+<td>
+<code>concept</code>, <code>draft</code>, <code>prefix</code>
+</td>
+<td>For <code>remotes.zenodo</code> selected in <code>build.dest</code>:
+the concept whose new-version draft receives builds, or an unpublished
+deposition, and the start of every file name (default: the project’s
+GitHub owner-repo). projr never publishes. See
 <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
 </tr>
 </tbody>
@@ -1149,15 +1174,15 @@ configured path template across runs.</p>
 <h3 id="archive-layout-and-restore">Archive layout and restore<a class="anchor" aria-label="anchor" href="#archive-layout-and-restore"></a>
 </h3>
 <p>Local destinations keep per-label histories under
-<code>manifests/</code>. GitHub Releases carry those histories in a
-single <code>manifest.zip</code> alongside the artifact ZIPs. In an
-archive structure, a GitHub artifact is named, for example,
-<code>output-figures-v1.2.3.zip</code>. An empty directory version can
-have an explicit empty marker. In a flat local latest destination the
-names <code>manifests</code>, <code>manifest.csv</code>,
-<code>VERSION</code>, <code>VERSION-history.csv</code>,
-<code>BUILD-history.csv</code> and <code>CHANGELOG.md</code> at its root
-belong to projr.</p>
+<code>manifests/</code>. GitHub Releases carry those histories in
+<code>manifest.zip</code>, inside the <code>projr.zip</code> metadata
+asset, alongside the artifact ZIPs. In an archive structure, a GitHub
+artifact is named, for example, <code>output-figures-v1.2.3.zip</code>.
+An empty directory version can have an explicit empty marker. In a flat
+local latest destination the names <code>manifests</code>,
+<code>manifest.csv</code>, <code>VERSION</code>,
+<code>VERSION-history.csv</code>, <code>BUILD-history.csv</code> and
+<code>CHANGELOG.md</code> at its root belong to projr.</p>
 <p>For a GitHub destination using <code>latest</code>, the release’s
 <code>VERSION</code> also records the GitHub asset ID for each published
 label. When a previous build stopped after replacing a ZIP, the new ID

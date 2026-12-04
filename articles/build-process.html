@@ -748,6 +748,18 @@ project root.</p>
 │       └── HH-MM-SS-UUID.qmd  # Detailed log
 └── dev/                       # Development build logs
     └── ...</code></pre>
+<p>The detailed log also follows each download and upload: when it
+starts, its progress every 30 seconds (size, percentage, rate and time
+left), and its size, duration and rate when it ends. Checksum checks and
+extraction of downloaded archives are timed too. None of this reaches
+the console unless <code>PROJR_OUTPUT_LEVEL</code> is
+<code>debug</code>. To follow a long download, run <code>tail -f</code>
+on the newest log file. Set <code>PROJR_LOG_PROGRESS_SECONDS</code> to
+change the interval. A failed transfer is logged with how far it got and
+why.</p>
+<p>Outside a build, <code>projr_source(log = TRUE)</code> writes the
+same detail to its own log under <code>.projr/logs/source/</code> and
+prints the log’s path.</p>
 <p>History tracking (<code>builds.md</code>) is always maintained.
 Detailed per-build logs can be disabled:</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">

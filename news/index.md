@@ -1,5 +1,76 @@
 # Changelog
 
+## projr (development version)
+
+- GitHub remotes accept `prefix`, which starts every asset name
+  (`<prefix>-output-v1.2.3.zip`, `<prefix>-manifest.zip`), so several
+  projects can share one release
+  ([\#1160](https://github.com/SATVILab/projr/issues/1160)). Readers
+  detect the prefix when a release holds one project’s metadata.
+- A GitHub release now keeps projr’s metadata (directory histories,
+  `VERSION`, changelog and publication histories) in one `projr.zip`
+  asset, replaced once per publication instead of five separate assets
+  ([\#1161](https://github.com/SATVILab/projr/issues/1161)). Releases
+  from earlier versions are read as before and converted on their next
+  publication. The directory label `projr` is now reserved.
+- GitHub remotes accept a `split` send option (in `build.dest` or
+  `remotes.github.<title>.send`) that caps each label’s archive by
+  `max-size` and `max-files`, uploading larger archives as
+  `<archive>-partNNofMM.zip` parts
+  ([\#1162](https://github.com/SATVILab/projr/issues/1162)). Settings
+  can differ per label. Readers merge the parts and need no settings.
+- Builds can be sent to Zenodo
+  ([\#303](https://github.com/SATVILab/projr/issues/303)): select a
+  `remotes.zenodo.<title>` with `concept` (the concept’s new-version
+  draft) or `draft` in `build.dest`. projr uploads to the unpublished
+  draft only; publish on Zenodo’s website. Files are prefixed (default:
+  the GitHub owner-repo) and carry the same `projr.zip` metadata as a
+  GitHub release, so several projects can share a record.
+  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+  reads the published record. The not-behind check compares the open
+  draft, or else the latest published record. A new version’s draft
+  starts with the published files and history, so builds continue the
+  record’s history. Requests that hit Zenodo’s rate limit wait and
+  retry.
+- A production build checks that its Git branch is not behind its
+  upstream before downloading raw inputs from `build.source`, so a stale
+  checkout fails in seconds rather than after a long download.
+- A build sending to a Zenodo draft checks before each upload or
+  deletion that its publication lock has not been replaced by another
+  build.
+- The detailed build log follows each download and upload: its start,
+  progress every 30 seconds (`PROJR_LOG_PROGRESS_SECONDS`) with the rate
+  and time left, and its size, duration and rate at the end. Checksum
+  checks and extraction are timed, and a failed transfer is logged as
+  failed. The console is unchanged unless `PROJR_OUTPUT_LEVEL` is
+  `debug`.
+- `projr_source(log = TRUE)` writes a detailed log of the fetch, with
+  the same transfer progress, to `.projr/logs/source/`.
+  [`projr_log_clear()`](https://satvilab.github.io/projr/reference/projr_log_clear.md)
+  accepts `build_type = "source"`.
+- An upload to GitHub stops before sending a file over the 2 GiB asset
+  limit and suggests a split `max-size`.
+- Before sending anything to a Zenodo draft, a build checks that what it
+  will upload (labels unchanged since their last upload count for
+  nothing) fits the record’s remaining quota and file count, and
+  otherwise stops with nothing sent
+  ([\#1166](https://github.com/SATVILab/projr/issues/1166)). Zenodo does
+  not report quotas, so projr assumes its defaults of 50 GB and 100
+  files per record; `PROJR_ZENODO_QUOTA` and `PROJR_ZENODO_MAX_FILES`
+  set them for a record with a raised quota.
+- [`projr_auth_gh()`](https://satvilab.github.io/projr/reference/projr_auth.md),
+  [`projr_auth_hf()`](https://satvilab.github.io/projr/reference/projr_auth.md)
+  and
+  [`projr_auth_zenodo()`](https://satvilab.github.io/projr/reference/projr_auth.md)
+  store a token outside the project (Git credential store, OS keyring or
+  a private file), and
+  [`projr_auth_status()`](https://satvilab.github.io/projr/reference/projr_auth.md)
+  shows where each token comes from. A `suffix` stores a named token,
+  such as `projr_auth_zenodo(suffix = "sandbox")` for `token: sandbox`.
+  [`projr_devcontainer_auth_forward()`](https://satvilab.github.io/projr/reference/projr_devcontainer_auth_forward.md)
+  forwards host token variables into a devcontainer without writing
+  their values.
+
 ## projr 0.17.0
 
 - `build.git.tag: true` now uses `@version` (such as `v1.2.3`) on `main`

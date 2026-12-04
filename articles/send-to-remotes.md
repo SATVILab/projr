@@ -105,6 +105,13 @@ Parameters:
 - `content` – directory label to archive (for example, `raw-data` or
   `output`).
 - `token` optionally names the token this remote uses (see below).
+- `prefix` optionally starts every asset name, so several projects can
+  share one release: with `prefix: team-a`, the release holds
+  `team-a-output-v1.2.3.zip` and `team-a-projr.zip`. Each project sees
+  only its own assets. Give every project sharing a release its own
+  prefix. Readers find the prefix by themselves when the release holds
+  one project; otherwise set it on the remote. A CAS remote cannot use a
+  prefix.
 
 ### Tokens for GitHub remotes
 
@@ -209,6 +216,53 @@ or
 with `version` and `out`. The [restore
 guide](https://satvilab.github.io/projr/articles/restore-artifacts.md)
 covers both workflows.
+
+## Zenodo destinations
+
+A Zenodo remote with `concept` or `draft` can receive builds. projr only
+uploads to an unpublished draft. Publish it on Zenodo’s website when you
+are ready: several builds, or several projects, can add to the draft
+first.
+
+``` yaml
+remotes:
+  zenodo:
+    deposit:
+      concept: 1234567 # add to the concept's new-version draft
+      # draft: 7654321 # or to an existing unpublished deposition
+      prefix: SATVILab-tb # default: the project's GitHub owner-repo
+build:
+  dest:
+    deposit:
+      content: [raw-data, output]
+      split: {max-size: 5GB}
+```
+
+With `concept`, projr uses the concept’s open new-version draft,
+creating it when needed. A Zenodo draft holds files the way a GitHub
+release holds assets: each project’s files start with its prefix
+(`SATVILab-tb-output-v1.2.3.zip`) and its metadata is in
+`SATVILab-tb-projr.zip`, so projects sharing a record keep separate
+histories. `split` works as for GitHub. Set `ZENODO_TOKEN`, or
+`token: <name>` and `ZENODO_TOKEN_<NAME>`. `PROJR_ZENODO_API` selects
+another Zenodo instance, such as the sandbox. Once published,
+[`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+in the checkout reads the latest published record of the concept.
+
+Before sending anything to a Zenodo draft, projr checks that the build
+fits the record’s quota: the labels it will upload (estimated from their
+uncompressed files; a label unchanged since its last upload adds
+nothing), the metadata and the lock, against the space and file count
+left in the draft. Zenodo does not report a record’s quota, so projr
+assumes Zenodo’s defaults of 50 GB and 100 files. If Zenodo has raised a
+record’s quota, set `PROJR_ZENODO_QUOTA` (such as `"200GB"`) and
+`PROJR_ZENODO_MAX_FILES`.
+
+As for other destinations, the build stops if the Zenodo archive holds a
+newer version than the local build. Zenodo cannot claim a draft
+atomically, so avoid building into one draft from two places at the same
+time. projr does not set the record’s metadata: fill in the title,
+creators and licence on Zenodo when publishing.
 
 ## S3-compatible destinations
 
@@ -530,11 +584,44 @@ How projr determines what already exists on the remote.
 | `"none"` | Treat remote as empty (forces full upload) |
 
 Local archives keep their history in `manifests/`. A GitHub Release
-holds one `manifest.zip`. projr claims `projr-manifest.lock` on the
-release before sending the first selected directory and holds it while
-updating the publication history. If a second upload encounters the
-lock, retry it after the first upload finishes. If the first process was
-terminated, confirm that it has stopped before removing its lock asset.
+keeps projr’s metadata in one `projr.zip` asset: the directory histories
+(`manifest.zip`), `VERSION.zip`, `CHANGELOG.zip`, `VERSION-history.csv`
+and `BUILD-history.csv`. Each publication replaces it once. Releases
+written by earlier projr versions, with those files as separate assets,
+still work; the first publication moves them into `projr.zip`. projr
+claims `projr-manifest.lock` on the release before sending the first
+selected directory and holds it while updating the publication history.
+If a second upload encounters the lock, retry it after the first upload
+finishes. If the first process was terminated, confirm that it has
+stopped before removing its lock asset.
+
+### split
+
+A GitHub release holds each label as one ZIP. `split` (off by default)
+caps each archive by uncompressed size, file count, or both. A larger
+archive is uploaded as parts named `<archive>-partNNofMM.zip`, such as
+`output-v1.2.3-part01of03.zip`:
+
+``` yaml
+build:
+  dest:
+    archive:
+      content: [docs, raw-data, output]
+      split:
+        max-size: 1.9GB # every label
+        output: {max-files: 500, mode: even}
+        raw-data: false # never split
+```
+
+Settings apply to every label sent to the remote. A key named after a
+directory label overrides them for that label, and `false` turns
+splitting off for it. `mode: fixed` (the default) fills each part up to
+the limits; `mode: even` balances the parts. A single file larger than
+`max-size` stops the upload. `split` can also be set under
+`remotes.github.<title>.send`. Readers need no settings: they download
+every part, check that none is missing and verify the merged files
+against the manifest. A directory label cannot be named `max-size`,
+`max-files` or `mode`. Splitting applies to GitHub releases only.
 
 ## Complete Configuration Examples
 

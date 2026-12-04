@@ -238,6 +238,25 @@ reserved and filtered out automatically.</p>
 <td>Case-insensitive</td>
 </tr>
 <tr class="even">
+<td><code>PROJR_ZENODO_QUOTA</code></td>
+<td>Size such as <code>200GB</code>
+</td>
+<td><code>50GB</code></td>
+<td>Quota of a Zenodo record whose quota Zenodo has raised</td>
+</tr>
+<tr class="odd">
+<td><code>PROJR_ZENODO_MAX_FILES</code></td>
+<td>Whole number</td>
+<td><code>100</code></td>
+<td>File limit of such a Zenodo record</td>
+</tr>
+<tr class="even">
+<td><code>PROJR_LOG_PROGRESS_SECONDS</code></td>
+<td>Seconds</td>
+<td><code>30</code></td>
+<td>Interval between transfer progress lines in the detailed log</td>
+</tr>
+<tr class="odd">
 <td><code>PROJR_AUTO_INSTALL</code></td>
 <td>
 <code>TRUE</code>/<code>FALSE</code>
@@ -245,19 +264,19 @@ reserved and filtered out automatically.</p>
 <td>Unset</td>
 <td>Case-insensitive</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>PROJR_PYTHON</code></td>
 <td>Path or command</td>
 <td>Unset</td>
 <td>Python for <code>.py</code> scripts and hooks</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>PROJR_UV</code></td>
 <td>Path</td>
 <td>Unset</td>
 <td>uv for projr’s Python helpers</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>PROJR_MAX_DOWNLOAD_SIZE</code></td>
 <td>Size such as <code>50GB</code>, or <code>none</code>
 </td>
@@ -265,7 +284,7 @@ reserved and filtered out automatically.</p>
 <td>Largest download, unpacked ZIP, or restored CAS directory. Repeated
 CAS file objects count once per output path</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>PROJR_UV_VERSION</code></td>
 <td>uv release, such as <code>0.13.12</code>
 </td>

@@ -80,7 +80,8 @@ has been checked.</p>
 <span>  cue <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  strategy <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  inspect <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  conflict <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  conflict <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  log <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -126,6 +127,11 @@ or <code>"download-missing"</code>.</p></dd>
 <dd><p>Character. <code>"error"</code>, <code>"local"</code> (keep changed local files)
 or <code>"remote"</code> (replace them).</p></dd>
 
+
+<dt id="arg-log">log<a class="anchor" aria-label="anchor" href="#arg-log"></a></dt>
+<dd><p>Logical. Write a detailed log of this call, including the
+progress of each download, to <code>.projr/logs/source/</code>. Default is <code>FALSE</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -142,6 +148,7 @@ or <code>"remote"</code> (replace them).</p></dd>
 <span class="r-in"><span><span class="fu">projr_source</span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">projr_source</span><span class="op">(</span><span class="st">"raw-survey"</span>, remote <span class="op">=</span> <span class="st">"github:survey-team"</span>, version <span class="op">=</span> <span class="st">"0.6"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">projr_source</span><span class="op">(</span>conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">projr_source</span><span class="op">(</span>log <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

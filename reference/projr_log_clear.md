@@ -18,7 +18,8 @@ projr_log_clear(
 
 - build_type:
 
-  Character. Either "output", "dev", or "all". Default is "all".
+  Character. `"output"`, `"dev"`, `"source"` (logs of
+  `projr_source(log = TRUE)`), or `"all"`. Default is `"all"`.
 
 - history:
 

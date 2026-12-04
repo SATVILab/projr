@@ -465,7 +465,7 @@ these histories alone.
 |----|----|
 | Project checkout | `.projr/manifests/raw-data/` |
 | Local archive | `manifests/raw-data/` inside the archive folder |
-| GitHub Release | The `raw-data/` directory inside the `manifest.zip` asset |
+| GitHub Release | The `raw-data/` directory of `manifest.zip`, inside the `projr.zip` asset |
 
 Open `versions.csv` in any of those directories to find a build’s
 version, the earliest version that recorded identical contents there,
@@ -572,12 +572,15 @@ changes. GitHub writes use the original endpoint.
 | `path-append-label` | Defaults to true. On a local destination, false lays out artifacts without the label subdirectory. A dedicated path per label avoids overlapping payloads. |
 | `tag` | GitHub release name, used for both the Git tag and the displayed release title. Defaults to the registered name. A literal `archive` shares one release across versions. |
 | `branch` | Optional GitHub target branch for a new tag. The branch must exist in the destination repository. `@branch` selects the checkout’s named branch. Reusing a release preserves its tag target. |
+| `prefix` | For `remotes.github`: optional start of every asset name (`<prefix>-output-v1.2.3.zip`), so several projects can share one release. Letters, digits, `.`, `_` and `-`. Not for CAS. |
 | `token` | For `remotes.github`: optional name of the token this remote uses, never the token itself. projr uses `GITHUB_PAT_<NAME>`, else git’s credential store entry for `https://<name>@github.com`, else the usual GitHub token. [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md) stores missing tokens. |
 | `send.cue` | `if-change` (default) or `always`. |
 | `send.inspect` | `manifest` (default) compares recorded hashes, `file` inspects the files themselves, and `none` treats the destination as empty for comparison. |
+| `send.split` | GitHub only: caps each label’s archive by `max-size` and `max-files`, uploading larger archives as `-partNNofMM.zip` parts. A directory-label key overrides the settings for that label (`false` turns it off). Off by default. See [`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md). |
 | `send.strategy` | `sync-diff` sends changes and removes obsolete files. `sync-purge` replaces the remote contents, `upload-all` sends every local file, and `upload-missing` sends only absent names. Defaults to `sync-diff`, or `upload-all` with `inspect: none`. |
 | `bucket`, `prefix`, `endpoint`, `region`, `aws-profile`, `path-style` | For `remotes.s3` (S3-compatible storage, including Hugging Face Storage Buckets): the bucket (required), key prefix, service URL, region, AWS credentials profile and path-style addressing. See [`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md). |
 | `repo`, `repo-type`, `revision`, `prefix`, `token` | For `remotes.hf` (Hugging Face Hub repositories): the `namespace/name` repository (required), `dataset` (default) or `model`, the branch (default `main`), the path prefix, and the name of the token to use (`HF_TOKEN_<NAME>`, else the stored token of that name, else `HF_TOKEN` or the active login; never the token itself). [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md) sets these up. Runs `huggingface_hub` through an existing Python with it installed, else through uv. Publications are bookend commits around `<prefix>/.projr/publish.json`; a leftover `publish.json` marks an unfinished publication. See [`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md). |
+| `concept`, `draft`, `prefix` | For `remotes.zenodo` selected in `build.dest`: the concept whose new-version draft receives builds, or an unpublished deposition, and the start of every file name (default: the project’s GitHub owner-repo). projr never publishes. See [`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md). |
 
 For a one-off production archive, pass labels to `archive_local` or
 `archive_github`. `TRUE` chooses the available archive labels.
@@ -690,12 +693,13 @@ configured path template across runs.
 ### Archive layout and restore
 
 Local destinations keep per-label histories under `manifests/`. GitHub
-Releases carry those histories in a single `manifest.zip` alongside the
-artifact ZIPs. In an archive structure, a GitHub artifact is named, for
-example, `output-figures-v1.2.3.zip`. An empty directory version can
-have an explicit empty marker. In a flat local latest destination the
-names `manifests`, `manifest.csv`, `VERSION`, `VERSION-history.csv`,
-`BUILD-history.csv` and `CHANGELOG.md` at its root belong to projr.
+Releases carry those histories in `manifest.zip`, inside the `projr.zip`
+metadata asset, alongside the artifact ZIPs. In an archive structure, a
+GitHub artifact is named, for example, `output-figures-v1.2.3.zip`. An
+empty directory version can have an explicit empty marker. In a flat
+local latest destination the names `manifests`, `manifest.csv`,
+`VERSION`, `VERSION-history.csv`, `BUILD-history.csv` and `CHANGELOG.md`
+at its root belong to projr.
 
 For a GitHub destination using `latest`, the release’s `VERSION` also
 records the GitHub asset ID for each published label. When a previous
