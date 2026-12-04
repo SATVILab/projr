@@ -923,3 +923,24 @@ test_that(".build_pre_check runs all checks in sequence", {
     force = TRUE
   )
 })
+
+test_that("a production build checks upstream Git before fetching inputs", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  local_mocked_bindings(
+    .build_exit_if_behind_upstream = function(output_run) {
+      stop("behind upstream", call. = FALSE)
+    },
+    .source_plan = function(...) stop("fetched inputs", call. = FALSE)
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$scripts <- character()
+    .yml_set(config)
+    expect_error(
+      projr_build_patch("x", project = project),
+      "behind upstream"
+    )
+  })
+})

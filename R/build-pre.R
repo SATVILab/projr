@@ -20,7 +20,6 @@
   .build_env_check(output_run)
   .build_git_check(output_run)
   .build_github_check(output_run)
-  .build_exit_if_behind_upstream(output_run)
 }
 
 .build_pre_remotes_prepare <- function(

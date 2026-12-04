@@ -16,8 +16,10 @@
 # on Zenodo's website. Readers outside a build read the latest published
 # record of a concept.
 #
-# ponytail: Zenodo has no conditional writes, so the publication lock is
-# checked, not atomic. Concurrent builds into one draft can race.
+# Zenodo has no conditional writes: uploading a file replaces one of the same
+# name. Two builds can therefore both write the publication lock, so each
+# write first checks that the lock is still this build's
+# (`.zen_claim_check()`). Builds then race only within a single request.
 
 # "zenodo" while sending (the draft); "zenodo-read" for readers.
 .zen_mode <- function() {
@@ -214,6 +216,7 @@
       call. = FALSE
     )
   }
+  .zen_claim_check(tag, release)
   response <- .zen_call(
     "PUT",
     paste0(release$bucket, "/", curl::curl_escape(asset_name)),
@@ -245,6 +248,10 @@
   where <- .zen_state[[paste0("asset:", asset_id)]]
   if (is.null(where)) {
     stop("Zenodo file ", asset_id, " is not in an open draft.", call. = FALSE)
+  }
+  scope <- .pub_state$github
+  if (!is.null(scope$claim_id)) {
+    .zen_claim_check(scope$tag, .zen_release(scope$tag))
   }
   .zen_call(
     "DELETE",
@@ -378,4 +385,21 @@
     ))
   }
   paste0(type, " destination '", target$id, "'")
+}
+
+# Stop if another build has replaced this build's publication lock.
+.zen_claim_check <- function(tag, release) {
+  scope <- .pub_state$github
+  if (is.null(scope$claim_id) || !identical(scope$tag, tag)) {
+    return(invisible(TRUE))
+  }
+  if (!identical(release$assets[["projr-manifest.lock"]]$id, scope$claim_id)) {
+    stop(
+      "Another build has claimed Zenodo deposition ",
+      sub("-", " ", tag),
+      ". Retry after it finishes.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
 }

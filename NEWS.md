@@ -21,6 +21,11 @@
   `projr.zip` metadata as a GitHub release, so several projects can share a
   record. `projr_restore()` reads the published record. The not-behind
   check compares the open draft, or else the latest published record.
+* A production build checks that its Git branch is not behind its upstream
+  before downloading raw inputs from `build.source`, so a stale checkout
+  fails in seconds rather than after a long download.
+* A build sending to a Zenodo draft checks before each upload or deletion that
+  its publication lock has not been replaced by another build.
 * An upload stops before sending a file that is over GitHub's 2 GiB asset
   limit, or the Zenodo draft's file limit or remaining quota, and suggests a
   split `max-size`.

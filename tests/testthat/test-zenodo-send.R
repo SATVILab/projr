@@ -125,3 +125,27 @@ test_that("an upload over GitHub's asset limit stops before sending", {
     "over GitHub's 2 GiB limit.*split max-size"
   )
 })
+
+test_that("a Zenodo write stops once another build takes the lock", {
+  skip_if(.is_test_select())
+  zenodo <- .test_local_zenodo()
+  zenodo$draft <- "102"
+  zenodo$files[["102"]] <- list()
+  withr::local_options(projr.github.transport = "zenodo")
+  lock <- withr::local_tempfile(lines = "a")
+  claim <- .zen_upload("draft-102", lock, "projr-manifest.lock", FALSE)
+  previous <- .pub_state$github
+  withr::defer(.pub_state$github <- previous)
+  .pub_state$github <- list2env(list(tag = "draft-102", claim_id = claim$id))
+  expect_no_error(.zen_upload("draft-102", lock, "x.zip", FALSE))
+  # Another build replaces the lock.
+  .pub_state$github$claim_id <- "someone-else"
+  expect_error(
+    .zen_upload("draft-102", lock, "y.zip", FALSE),
+    "Another build has claimed Zenodo deposition draft 102"
+  )
+  expect_error(
+    .zen_delete(.zen_release("draft-102")$assets[["x.zip"]]$id),
+    "Another build has claimed"
+  )
+})
