@@ -333,6 +333,103 @@ projr_devcontainer_update_codespace <- function(
   .init_json_write(path, config)
 }
 
+#' Forward local auth token environment variables into a devcontainer
+#'
+#' Adds `${localEnv:<VAR>}` entries under `remoteEnv` in
+#' `.devcontainer/devcontainer.json` so host tokens are forwarded into local
+#' devcontainers without writing any literal secrets into the repository.
+#'
+#' @param tokens Character vector of environment variable names (e.g.
+#'   `"HF_TOKEN_PROJR"`, `"ZENODO_TOKEN"`) or service shortcuts (`"github"` /
+#'   `"gh"`, `"hf"` / `"huggingface"`, `"zenodo"`).
+#' @param suffix Character scalar or `NULL`. Optional suffix appended to
+#'   service shortcuts (e.g. `tokens = "hf", suffix = "projr"` forwards
+#'   `HF_TOKEN_PROJR` and `HF_PAT_PROJR`).
+#' @param overwrite Logical. Whether to overwrite existing `remoteEnv` entries
+#'   for the same variable names. Default is `TRUE`.
+#' @param project Checkout root containing `.devcontainer/devcontainer.json`.
+#'   Defaults to the enclosing projr root or the working directory.
+#' @return Invisibly, the configuration path.
+#' @seealso [projr_init_devcontainer()], [projr_auth_gh()], [projr_auth_hf()],
+#'   [projr_auth_zenodo()]
+#' @export
+#' @examples
+#' \dontrun{
+#' projr_devcontainer_auth_forward(c("github", "hf", "zenodo"))
+#' projr_devcontainer_auth_forward("hf", suffix = "projr")
+#' projr_devcontainer_auth_forward("HF_TOKEN_PROJR")
+#' }
+projr_devcontainer_auth_forward <- function(
+  tokens,
+  suffix = NULL,
+  overwrite = TRUE,
+  project = NULL
+) {
+  .assert_chr(tokens, TRUE)
+  .assert_string(suffix)
+  .assert_flag(overwrite, TRUE)
+  suffix_norm <- .auth_suffix_normalize(suffix)
+  vars <- .devcontainer_auth_expand_vars(tokens, suffix_norm)
+
+  root <- .init_project_root(project)
+  path <- .init_project_file(
+    root,
+    file.path(root, ".devcontainer", "devcontainer.json")
+  )
+  if (!file.exists(path)) {
+    stop("Initialize .devcontainer/devcontainer.json first.", call. = FALSE)
+  }
+
+  config <- .init_json_read(path)
+  remote_env <- config[["remoteEnv"]]
+  if (is.null(remote_env)) {
+    remote_env <- list()
+  }
+  for (v in vars) {
+    if (!overwrite && !is.null(remote_env[[v]])) {
+      next
+    }
+    remote_env[[v]] <- paste0("${localEnv:", v, "}")
+  }
+  config[["remoteEnv"]] <- remote_env
+  .init_json_write(path, config)
+}
+
+.devcontainer_auth_expand_vars <- function(tokens, suffix = NULL) {
+  out <- character()
+  add_with_suffix <- function(bases) {
+    if (is.null(suffix)) bases else paste0(bases, "_", suffix)
+  }
+  for (tok in tokens) {
+    t_trim <- trimws(tok)
+    if (!nzchar(t_trim)) {
+      stop("Token name cannot be empty.", call. = FALSE)
+    }
+    lower <- tolower(t_trim)
+    expanded <- switch(
+      lower,
+      gh = ,
+      github = add_with_suffix(c("GH_TOKEN", "GITHUB_PAT")),
+      hf = ,
+      huggingface = add_with_suffix(c("HF_TOKEN", "HF_PAT")),
+      zenodo = add_with_suffix("ZENODO_TOKEN"),
+      {
+        if (!grepl("^[A-Za-z_][A-Za-z0-9_]*$", t_trim)) {
+          stop(
+            "Invalid environment variable name '",
+            t_trim,
+            "'.",
+            call. = FALSE
+          )
+        }
+        t_trim
+      }
+    )
+    out <- c(out, expanded)
+  }
+  unique(out)
+}
+
 .init_github_repo_pattern <- "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$"
 .init_github_remote_prefix <- "^(https?://github\\.com/|git@github\\.com:|ssh://git@github\\.com/)"
 
