@@ -390,7 +390,7 @@ projr_yml_check <- function(profile = NULL) {
     .assert_flag(yml_git[["push"]])
   }
   if ("tag" %in% names(yml_git)) {
-    .assert_flag(yml_git[["tag"]], nm = "build.git.tag")
+    .yml_git_check_tag(yml_git[["tag"]])
   }
   invisible(TRUE)
 }

@@ -1,4 +1,4 @@
-.template_token_pattern <- "@(version|branch|uuid)(?=$|[-_./ \\\\])"
+.template_token_pattern <- "@(version|branch|uuid|git-tag)(?=$|[-_./ \\\\])"
 
 .template_substitute <- function(x, replacement, literal = identity) {
   .assert_chr_min(x)
@@ -28,7 +28,8 @@
   x,
   version = .template_version(),
   branch = .template_branch(),
-  uuid = .template_uuid()
+  uuid = .template_uuid(),
+  git_tag = .template_git_tag()
 ) {
   if (!length(x) || !any(grepl(.template_token_pattern, x, perl = TRUE))) {
     return(x)
@@ -44,7 +45,8 @@
           )
       ),
       "@branch" = branch,
-      "@uuid" = uuid
+      "@uuid" = uuid,
+      "@git-tag" = git_tag
     )
   })
 }
@@ -59,6 +61,11 @@
 .template_version <- function() {
   version <- .template_run_value("PROJR_BUILD_VERSION")
   if (nzchar(version)) version else .version_get_v(required = FALSE)
+}
+
+.template_git_tag <- function() {
+  tag <- .template_run_value("PROJR_BUILD_GIT_TAG")
+  if (nzchar(tag)) tag else .git_tag_resolve()
 }
 
 .template_uuid <- function() {
@@ -145,6 +152,7 @@
     PROJR_BUILD_LOG = "",
     PROJR_BUILD_HEAD = .template_checkout_head(),
     PROJR_BUILD_VERSION = if (is.null(version)) "" else .version_v_add(version),
+    PROJR_BUILD_GIT_TAG = "",
     # Publication records use UTC times for when the analysis ran.
     PROJR_BUILD_STARTED = .pub_time_utc(),
     PROJR_BUILD_FINISHED = ""

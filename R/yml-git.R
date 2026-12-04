@@ -263,9 +263,17 @@ projr_yml_git_set_default <- function(
   .yml_git_get_field("push", profile, override_if_commit_false = TRUE)
 }
 
-.yml_git_get_tag <- function(profile) {
+.yml_git_get_tag_spec <- function(profile = NULL) {
   git <- .yml_git_get(profile)
-  is.list(git) && isTRUE(git[["tag"]]) && .yml_git_get_push(profile)
+  if (!is.list(git)) {
+    return(NULL)
+  }
+  git[["tag"]]
+}
+
+.yml_git_get_tag <- function(profile) {
+  tag <- .yml_git_get_tag_spec(profile)
+  (isTRUE(tag) || .is_string(tag)) && .yml_git_get_push(profile)
 }
 
 .yml_git_get <- function(profile) {

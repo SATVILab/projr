@@ -145,6 +145,49 @@ test_that("release preparation and rendering use the same bumped version and UUI
           preparations <<- c(preparations, .template_expand("@version/@uuid"))
         }
       )
+      expect_identical(
+        .template_expand(
+          c("@git-tag", "@git-tag-extra", "@git-tagging"),
+          git_tag = "v1.2-feat_2f_41"
+        ),
+        c("v1.2-feat_2f_41", "v1.2-feat_2f_41-extra", "@git-tagging")
+      )
+      expect_identical(
+        .git_tag_resolve(
+          spec = TRUE,
+          version = "1.2.3",
+          head = "ref: refs/heads/main",
+          check_git = FALSE
+        ),
+        "v1.2.3"
+      )
+      expect_identical(
+        .git_tag_resolve(
+          spec = TRUE,
+          version = "1.2.3",
+          head = "ref: refs/heads/feature/foo",
+          check_git = FALSE
+        ),
+        "v1.2.3-feature_2ffoo"
+      )
+      expect_identical(
+        .git_tag_resolve(
+          spec = TRUE,
+          version = "1.2.3",
+          head = "ref: refs/heads/feature-foo",
+          check_git = FALSE
+        ),
+        "v1.2.3-feature-foo"
+      )
+      expect_identical(
+        .git_tag_resolve(
+          spec = "@version-@branch",
+          version = "1.2.3",
+          head = "ref: refs/heads/main",
+          check_git = FALSE
+        ),
+        "v1.2.3-main"
+      )
       expect_identical(projr_version_get(), "0.0.0-1")
       projr_build_patch(msg = "Test build templates")
       rendered <- readLines("render.txt")

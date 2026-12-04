@@ -424,3 +424,140 @@ test_that("a missing local backup leaves the destination in place", {
     expect_identical(readLines(file.path(root, "file")), "current")
   })
 })
+
+test_that("branch-aware Git tags match versioned GitHub releases and survive retries", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  project <- withr::local_tempdir()
+  upstream <- withr::local_tempdir()
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  fail_upload <- .test_local_github_releases("archive", tag_commit = function(tag) {
+    ref <- paste0("refs/tags/", tag)
+    result <- processx::run(
+      "git",
+      c("-C", upstream, "rev-parse", "--verify", ref),
+      error_on_status = FALSE
+    )
+    if (result$status == 0L) trimws(result$stdout)
+  })
+
+  usethis::with_project(project, {
+    git("init", "--initial-branch=feature/foo")
+    .test_setup_project_git_config()
+    git("init", "--bare", "--initial-branch=feature/foo", upstream)
+    writeLines(
+      c(
+        "Package: branchrelease",
+        "Title: Test Package",
+        "Description: Branch-aware release fixture.",
+        "Version: 1.0.0",
+        "Author: Test Author",
+        "Maintainer: Test Author <test@example.org>",
+        "License: MIT",
+        "LazyData: true"
+      ),
+      "DESCRIPTION"
+    )
+    writeLines(character(), "NAMESPACE")
+    writeLines("1.0.0", "VERSION")
+    writeLines(
+      c("sample_data <- 1:3", "projr::projr_use_data(sample_data)"),
+      "datasets.R"
+    )
+    dir.create("inputs")
+    writeLines("fixture", "inputs/sample")
+
+    # Mismatched @version release tag with build.git.tag: true on a feature branch fails
+    config <- list(
+      directories = list(`raw-data` = list(path = "inputs")),
+      remotes = list(
+        github = list(
+          release = list(tag = "@version"),
+          archive = list(tag = "archive")
+        )
+      ),
+      build = list(
+        git = list(tag = TRUE),
+        scripts = "datasets.R",
+        renv = "never",
+        dest = list(
+          release = list(content = c("code", "package", "raw-data")),
+          archive = list(content = "raw-data")
+        )
+      )
+    )
+    yaml::write_yaml(config, "_projr.yml")
+    git("add", ".")
+    git("commit", "-m", "Analysis")
+    git("remote", "add", "origin", upstream)
+    git("push", "-u", "origin", "feature/foo")
+
+    expect_error(
+      projr_build_patch(project = project, msg = "Mismatch"),
+      "does not match the build Git tag"
+    )
+
+    # Matching @git-tag creates v1.0.1-feature_2ffoo while preserving rolling archive
+    config$remotes$github$release$tag <- "@git-tag"
+    yaml::write_yaml(config, "_projr.yml")
+    archive_before <- .gh_read_release("fixture/project", "archive", "fixture-token")
+
+    package <- "branchrelease_1.0.1.tar.gz"
+    fail_upload("raw-data-v1.0.1.zip", times = 2L)
+    expect_error(projr_build_patch(project = project, msg = "Branch release"), "503")
+
+    built_commit <- git("-C", upstream, "rev-parse", "refs/heads/feature/foo")
+    expect_identical(
+      git("-C", upstream, "rev-parse", "refs/tags/v1.0.1-feature_2ffoo"),
+      built_commit
+    )
+    partial <- .gh_read_release(
+      "fixture/project",
+      "v1.0.1-feature_2ffoo",
+      "fixture-token"
+    )
+    expect_named(partial$assets, package)
+
+    # Pending receipt stores the resolved branch-aware tag
+    runs <- list.files(.pub_pending_root(), full.names = TRUE)
+    expect_length(runs, 1L)
+    receipt <- .pub_pending_read(runs[[1L]])
+    expect_identical(receipt$target$version_tag, "v1.0.1-feature_2ffoo")
+
+    # Even if build.git.tag changes before retry, retry uses the original saved tag
+    config$build$git$tag <- "changed-@version"
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_publish_retry(project = project))
+
+    complete <- .gh_read_release(
+      "fixture/project",
+      "v1.0.1-feature_2ffoo",
+      "fixture-token"
+    )
+    expect_true(all(c(package, "raw-data-v1.0.1.zip") %in% names(complete$assets)))
+    expect_match(
+      paste(readLines(".projr/BUILDLOG.md"), collapse = "\n"),
+      "destination: v1.0.1-feature_2ffoo",
+      fixed = TRUE
+    )
+    archive_after <- .gh_read_release("fixture/project", "archive", "fixture-token")
+    expect_identical(archive_after$id, archive_before$id)
+    expect_true("raw-data-v1.0.1.zip" %in% names(archive_after$assets))
+
+    # Preserves existing versioned GitHub release behavior when build.git.tag is false
+    config$build$git <- list(tag = FALSE)
+    config$remotes$github$release$tag <- "@version"
+    config$build$dest <- list(release = list(content = "code"))
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_build_patch(project = project, msg = "Legacy release"))
+    expect_identical(
+      git("-C", upstream, "rev-parse", "refs/tags/v1.0.2"),
+      git("-C", upstream, "rev-parse", "refs/heads/feature/foo")
+    )
+    legacy_release <- .gh_read_release("fixture/project", "v1.0.2", "fixture-token")
+    expect_false(is.null(legacy_release))
+    expect_length(legacy_release$assets, 0L)
+  }, force = TRUE, quiet = TRUE)
+})

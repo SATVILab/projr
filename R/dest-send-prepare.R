@@ -141,7 +141,7 @@
     content <- .dest_send_title_get_content(title, "github", archive_type)
     if (
       (length(.dest_github_release_items("github", content, yml_title$structure)) &&
-        identical(tag, .template_version())) ||
+        identical(tag, .template_git_tag())) ||
         isTRUE(targets[[key]]$build_release)
     ) {
       target$build_release <- TRUE

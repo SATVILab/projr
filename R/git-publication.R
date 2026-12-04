@@ -1,3 +1,105 @@
+.git_tag_is_valid <- function(tag, check_git = TRUE) {
+  if (!.is_string(tag)) {
+    return(FALSE)
+  }
+  if (
+    grepl("[[:cntrl:][:space:]~^:?*\\[\\\\]", tag) ||
+      grepl("\\.\\.|//|@\\{|/\\.|\\.lock(/|$)", tag) ||
+      startsWith(tag, "/") ||
+      startsWith(tag, ".") ||
+      startsWith(tag, "-") ||
+      endsWith(tag, "/") ||
+      endsWith(tag, ".") ||
+      identical(tag, "@")
+  ) {
+    return(FALSE)
+  }
+  if (check_git && .git_system_check_git()) {
+    res <- processx::run(
+      "git",
+      c("check-ref-format", paste0("refs/tags/", tag)),
+      error_on_status = FALSE
+    )
+    return(identical(res$status, 0L))
+  }
+  TRUE
+}
+
+.git_tag_check_valid <- function(tag, check_git = TRUE) {
+  if (!.git_tag_is_valid(tag, check_git = check_git)) {
+    stop(
+      "Invalid Git tag '",
+      if (.is_string(tag)) tag else "",
+      "'. Check build.git.tag.",
+      call. = FALSE
+    )
+  }
+  tag
+}
+
+.yml_git_check_tag <- function(tag) {
+  if (.is_flag(tag)) {
+    return(invisible(TRUE))
+  }
+  if (!.is_string(tag)) {
+    stop(
+      "build.git.tag must be TRUE, FALSE, or a non-empty string template.",
+      call. = FALSE
+    )
+  }
+  if (grepl("@git-tag(?=$|[-_./ \\\\])", tag, perl = TRUE)) {
+    stop("build.git.tag cannot reference @git-tag.", call. = FALSE)
+  }
+  sample <- .template_expand(
+    tag,
+    version = "v1.0.0",
+    branch = "main",
+    uuid = "00000000-0000-4000-8000-000000000000",
+    git_tag = stop("build.git.tag cannot reference @git-tag.", call. = FALSE)
+  )
+  if (!.git_tag_is_valid(sample, check_git = FALSE)) {
+    stop(
+      "build.git.tag must resolve to a valid Git tag name.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
+.git_tag_template <- function(
+  spec = .yml_git_get_tag_spec(NULL),
+  head = .template_head()
+) {
+  if (.is_string(spec)) {
+    return(spec)
+  }
+  if (isTRUE(spec)) {
+    if (identical(head, "ref: refs/heads/main")) {
+      return("@version")
+    }
+    return("@version-@branch")
+  }
+  "@version"
+}
+
+.git_tag_resolve <- function(
+  spec = .yml_git_get_tag_spec(NULL),
+  version = .template_version(),
+  head = .template_head(),
+  uuid = .template_uuid(),
+  check_git = TRUE
+) {
+  template <- .git_tag_template(spec = spec, head = head)
+  tag <- .template_expand(
+    template,
+    version = version,
+    branch = .template_branch(head),
+    uuid = uuid,
+    git_tag = stop("build.git.tag cannot reference @git-tag.", call. = FALSE)
+  )
+  .git_tag_check_valid(tag, check_git = check_git)
+}
+
 # Explicit, non-forced refspecs push the build's upstream branch and its
 # optional version tag without following tags from the local checkout.
 .git_publication_target <- function() {
