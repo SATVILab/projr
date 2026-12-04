@@ -78,6 +78,8 @@
       always
     )) {
       target <- .yml_dest_get_title_complete(title, type, NULL, archive, always)
+      content <- .dest_send_title_get_content(title, type, archive)
+      release_items <- .dest_github_release_items(type, content)
       key <- paste(type, title, sep = ":")
       result[[key]] <- list(
         type = type,
@@ -85,8 +87,11 @@
         archive = archive,
         always = always,
         target = target,
-        labels = .dest_send_title_get_content(title, type, archive)
+        labels = content[!content %in% release_items]
       )
+      if (length(release_items)) {
+        result[[key]]$release_items <- release_items
+      }
     }
   }
   result
@@ -359,6 +364,11 @@
     archive_type,
     always_archive
   )
+  release_items <- .dest_github_release_items(type, content_vec)
+  content_vec <- content_vec[!content_vec %in% release_items]
+  if (!length(content_vec) && !"package" %in% release_items) {
+    return(invisible(TRUE))
+  }
   .cli_info("Updating {type} destination '{target$id}'")
   if (identical(target$structure, "cas")) {
     return(.with_remote_target(
@@ -375,7 +385,7 @@
   }
   .with_remote_target(type, target, {
     # The destination root that every label's records share.
-    remote_pre <- .pub_remote_pre(type, target, content_vec[[1L]])
+    remote_pre <- .pub_remote_pre(type, target, c(content_vec, release_items)[[1L]])
     # Hold one claim for the whole publication, and check the history before
     # anything is sent.
     release <- .pub_claim(type, remote_pre, shared = TRUE, labels = content_vec)
@@ -400,6 +410,10 @@
         }
         if (type == "local" && identical(target$structure, "latest")) {
           local_backup <- .pub_local_backup(remote_pre, target, content_vec)
+        }
+        if ("package" %in% release_items) {
+          .build_release_package_send()
+          sent <- "package"
         }
         records <- list()
         for (index in seq_along(content_vec)) {
@@ -517,20 +531,18 @@
     title,
     archive_type
   )
-  content <- if (is_param_content) {
+  if (is_param_content) {
     .dest_send_title_get_content_param(archive_type)
   } else {
     .dest_send_title_get_content_yml(title, type)
   }
-  # GitHub provides source archives on the release tag itself.
-  if (
-    type == "github" &&
-      "code" %in% content &&
-      !"code" %in% names(.yml_dir_get(NULL))
-  ) {
-    content <- setdiff(content, "code")
+}
+
+.dest_github_release_items <- function(type, content) {
+  if (type != "github") {
+    return(character())
   }
-  content
+  intersect(setdiff(content, .opt_dir_get_label(NULL)), c("code", "package"))
 }
 
 .dest_send_publish_titles <- function(

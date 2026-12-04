@@ -1,3 +1,87 @@
+test_that("a versioned GitHub release can publish package and archive labels together", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  project <- withr::local_tempdir()
+  upstream <- withr::local_tempdir()
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  fail_upload <- .test_local_github_releases(character(), tag_commit = function(tag) {
+    ref <- paste0("refs/tags/", tag)
+    result <- processx::run(
+      "git", c("-C", upstream, "rev-parse", "--verify", ref),
+      error_on_status = FALSE
+    )
+    if (result$status == 0L) trimws(result$stdout)
+  })
+
+  usethis::with_project(project, {
+    git("init", "--initial-branch=main")
+    .test_setup_project_git_config()
+    git("init", "--bare", "--initial-branch=main", upstream)
+    config <- list(
+      directories = list(`raw-data` = list(path = "inputs"), cache = list(path = "cache")),
+      remotes = list(github = list(release = list(tag = "@version"))),
+      build = list(git = TRUE, scripts = "datasets.R", renv = "never", dest = "release")
+    )
+    yaml::write_yaml(config, "_projr.yml")
+    expect_identical(.dest_send_title_get_content_auto(), "raw-data")
+    config$remotes$content <- c("code", "package", "raw-data")
+    yaml::write_yaml(config, "_projr.yml")
+    writeLines(c(
+      "Package: releasedata",
+      "Title: Test Package",
+      "Description: Generated data for a release fixture.",
+      "Version: 1.0.0",
+      "Author: Test Author",
+      "Maintainer: Test Author <test@example.org>",
+      "License: MIT",
+      "LazyData: true"
+    ), "DESCRIPTION")
+    writeLines(character(), "NAMESPACE")
+    writeLines("1.0.0", "VERSION")
+    writeLines(c("sample_data <- 1:3", "projr::projr_use_data(sample_data)"), "datasets.R")
+    dir.create("inputs")
+    writeLines("fixture", "inputs/sample")
+    git("add", ".")
+    git("commit", "-m", "Analysis")
+    git("remote", "add", "origin", upstream)
+    git("push", "-u", "origin", "main")
+
+    package <- "releasedata_1.0.1.tar.gz"
+    fail_upload("raw-data-v1.0.1.zip", times = 2L)
+    expect_error(projr_build_patch(project = project, msg = "Release"), "503")
+    partial <- .gh_read_release("fixture/project", "v1.0.1", "fixture-token")
+    expect_named(partial$assets, package)
+    expect_true(projr_publish_retry(project = project))
+
+    complete <- .gh_read_release("fixture/project", "v1.0.1", "fixture-token")
+    expect_true("raw-data-v1.0.1.zip" %in% names(complete$assets))
+    expect_identical(complete$assets[[package]]$id, partial$assets[[package]]$id)
+    download <- .remote_file_get_all_github_httr(
+      "fixture/project", "v1.0.1", package, withr::local_tempdir(), token = "fixture-token"
+    )
+    expect_true("releasedata/data/sample_data.rda" %in% utils::untar(download, list = TRUE))
+    lib <- withr::local_tempdir()
+    processx::run(file.path(R.home("bin"), "R"), c("CMD", "INSTALL", "-l", lib, download))
+    data <- new.env(parent = emptyenv())
+    utils::data("sample_data", package = "releasedata", lib.loc = lib, envir = data)
+    expect_identical(data$sample_data, 1:3)
+
+    config$build$dest <- list(release = list(content = "code"))
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_build_patch(project = project, msg = "Source release"))
+    source <- .gh_read_release("fixture/project", "v1.0.2", "fixture-token")
+    expect_length(source$assets, 0L)
+
+    config$build$dest$release$content <- "package"
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_build_patch(project = project, msg = "Package release"))
+    package_only <- .gh_read_release("fixture/project", "v1.0.3", "fixture-token")
+    expect_named(package_only$assets, "releasedata_1.0.3.tar.gz")
+  }, force = TRUE, quiet = TRUE)
+})
+
 test_that("a three-label GitHub publication batches metadata and release lookups", {
   skip_if(.is_test_select())
   .test_local_github_releases("archive")

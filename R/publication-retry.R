@@ -25,6 +25,8 @@
       !identical(record$format, 1L) ||
       !identical(record$id, basename(path)) ||
       !.is_string(record$version) ||
+      (!is.null(record$target$version_tag) &&
+        !identical(record$target$version_tag, paste0("v", record$version))) ||
       !.is_string(record$target$commit) ||
       !grepl("^([a-f0-9]{40}|[a-f0-9]{64})$", record$target$commit) ||
       !length(record$destinations) ||
@@ -130,7 +132,8 @@
   archive_github,
   archive_local,
   always_archive,
-  target = .git_publication_target()
+  target,
+  plan
 ) {
   args <- list(
     bump_component = bump_component,
@@ -138,7 +141,6 @@
     archive_local = archive_local,
     always_archive = always_archive
   )
-  plan <- do.call(.dest_send_plan, args)
   if (!length(plan)) {
     return(NULL)
   }
@@ -211,6 +213,12 @@
   }
   manifests <- .manifest_project_dir()
   .hash_dir_files(manifests, allow_links = FALSE)
+  package <- any(vapply(plan, function(entry) {
+    "package" %in% entry$release_items
+  }, logical(1)))
+  if (package) {
+    .build_release_package(target$commit, file.path(payload, "package"))
+  }
   fs::dir_copy(manifests, file.path(payload, "manifests"))
   if (file.exists(.path_join_remote(.path_get(), "CHANGELOG.md"))) {
     .dir_copy_file("CHANGELOG.md", .path_get(), payload)
@@ -574,7 +582,7 @@
   if (retry) {
     .pub_pending_verify_build(receipt, payload, plan)
   }
-  if (retry && !.git_publication_accepted(target)) {
+  if (retry && !.git_publication_accepted(target, tag = target$version_tag)) {
     stop(
       "The original upstream branch must contain build commit ",
       target$commit,
@@ -608,7 +616,12 @@
         next
       }
       entry <- plan[[dest$key]]
-      .pub_prepare_target(entry$type, entry$title, entry$target, entry$labels)
+      .pub_prepare_target(
+        entry$type,
+        entry$title,
+        entry$target,
+        c(entry$labels, entry$release_items)
+      )
     }
   }
   for (i in seq_along(receipt$destinations)) {

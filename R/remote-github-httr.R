@@ -109,25 +109,12 @@
   api_url = NULL,
   token = NULL
 ) {
-  base <- paste0(.github_api_base(api_url), "/repos/", repo)
-  token <- token %||% .auth_get_github_pat_find(api_url = api_url)
-  headers <- c(Accept = "application/vnd.github+json")
-  if (.is_string(token)) {
-    headers["Authorization"] <- paste("token", token)
-  }
-
-  get_object <- function(endpoint, missing = FALSE) {
-    response <- .gh_request("GET", paste0(base, endpoint), headers)
-    if (missing && response$status == 404L) {
-      return(NULL)
-    }
-    .gh_response_check(response, task = paste("read", endpoint, "in", repo))
-    .gh_response_json(response)
-  }
-  ref <- get_object(paste0(
-    "/git/ref/heads/",
-    utils::URLencode(branch, reserved = TRUE)
-  ))
+  ref <- .gh_git_object(
+    repo,
+    paste0("/git/ref/heads/", utils::URLencode(branch, reserved = TRUE)),
+    api_url,
+    token
+  )
   sha <- ref$object$sha
   if (
     !identical(ref$object$type, "commit") ||
@@ -135,38 +122,61 @@
       !grepl("^[0-9a-f]{40}$", sha)
   ) {
     stop(
-      "GitHub branch '",
-      branch,
-      "' does not identify a commit in ",
-      repo,
-      ".",
+      "GitHub branch '", branch, "' does not identify a commit in ", repo, ".",
       call. = FALSE
     )
   }
   # GitHub ignores target_commitish when the Git tag already exists.
-  existing <- get_object(
-    paste0("/git/ref/tags/", utils::URLencode(tag, reserved = TRUE)),
-    missing = TRUE
-  )
-  if (!is.null(existing)) {
-    object <- existing$object
-    while (identical(object$type, "tag")) {
-      object <- get_object(paste0("/git/tags/", object$sha))$object
-    }
-    if (!identical(object$type, "commit") || !identical(object$sha, sha)) {
-      stop(
-        "Existing Git tag '",
-        tag,
-        "' does not point to branch '",
-        branch,
-        "' at ",
-        sha,
-        ".",
-        call. = FALSE
-      )
-    }
+  existing <- .gh_tag_sha(repo, tag, api_url, token)
+  if (!is.null(existing) && !identical(existing, sha)) {
+    stop(
+      "Existing Git tag '", tag, "' does not point to branch '", branch, "' at ", sha, ".",
+      call. = FALSE
+    )
   }
   sha
+}
+
+.gh_git_object <- function(repo, endpoint, api_url, token, missing = FALSE) {
+  base <- paste0(.github_api_base(api_url), "/repos/", repo)
+  token <- token %||% .auth_get_github_pat_find(api_url = api_url)
+  headers <- c(Accept = "application/vnd.github+json")
+  if (.is_string(token)) {
+    headers["Authorization"] <- paste("token", token)
+  }
+
+  response <- .gh_request("GET", paste0(base, endpoint), headers)
+  if (missing && response$status == 404L) {
+    return(NULL)
+  }
+  .gh_response_check(response, task = paste("read", endpoint, "in", repo))
+  .gh_response_json(response)
+}
+
+.gh_tag_sha <- function(repo, tag, api_url = NULL, token = NULL) {
+  ref <- .gh_git_object(
+    repo,
+    paste0("/git/ref/tags/", utils::URLencode(tag, reserved = TRUE)),
+    api_url,
+    token,
+    missing = TRUE
+  )
+  if (is.null(ref)) {
+    return(NULL)
+  }
+  object <- ref$object
+  while (identical(object$type, "tag")) {
+    object <- .gh_git_object(
+      repo,
+      paste0("/git/tags/", object$sha),
+      api_url,
+      token
+    )$object
+  }
+  if (identical(object$type, "commit") && .is_string(object$sha)) {
+    return(object$sha)
+  }
+  NA_character_
 }
 
 #' Create a GitHub release

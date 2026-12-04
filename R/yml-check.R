@@ -363,7 +363,7 @@ projr_yml_check <- function(profile = NULL) {
   if (is.null(yml_git)) {
     return(invisible(TRUE))
   }
-  .assert_in(names(yml_git), c("commit", "add-untracked", "push"))
+  .assert_in(names(yml_git), c("commit", "add-untracked", "push", "tag"))
   if ("commit" %in% names(yml_git)) {
     .assert_flag(yml_git[["commit"]])
   }
@@ -372,6 +372,9 @@ projr_yml_check <- function(profile = NULL) {
   }
   if ("push" %in% names(yml_git)) {
     .assert_flag(yml_git[["push"]])
+  }
+  if ("tag" %in% names(yml_git)) {
+    .assert_flag(yml_git[["tag"]], nm = "build.git.tag")
   }
   invisible(TRUE)
 }
@@ -397,8 +400,11 @@ projr_yml_check <- function(profile = NULL) {
   .yml_check_remote_mapping(
     registry,
     "remotes",
-    c(.opt_remote_get_type(), .opt_remote_source_type())
+    c(.opt_remote_get_type(), .opt_remote_source_type(), "content")
   )
+  if (length(registry[["content"]])) {
+    .assert_chr(registry[["content"]], nm = "remotes.content")
+  }
   .yml_check_remote_project(registry[["project"]])
   .yml_check_remote_download("url", registry[["url"]])
   .yml_check_remote_download("zenodo", registry[["zenodo"]])
