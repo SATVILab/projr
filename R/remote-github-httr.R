@@ -122,7 +122,11 @@
       !grepl("^[0-9a-f]{40}$", sha)
   ) {
     stop(
-      "GitHub branch '", branch, "' does not identify a commit in ", repo, ".",
+      "GitHub branch '",
+      branch,
+      "' does not identify a commit in ",
+      repo,
+      ".",
       call. = FALSE
     )
   }
@@ -130,7 +134,13 @@
   existing <- .gh_tag_sha(repo, tag, api_url, token)
   if (!is.null(existing) && !identical(existing, sha)) {
     stop(
-      "Existing Git tag '", tag, "' does not point to branch '", branch, "' at ", sha, ".",
+      "Existing Git tag '",
+      tag,
+      "' does not point to branch '",
+      branch,
+      "' at ",
+      sha,
+      ".",
       call. = FALSE
     )
   }
@@ -336,7 +346,7 @@
         call. = FALSE
       )
     }
-    return(assets)
+    return(.gh_asset_view(assets))
   } else if (status == 404L) {
     if (missing_ok) {
       # GitHub returns 404 for private repositories the caller cannot read.
@@ -752,7 +762,11 @@
   release <- scope$release %||% .gh_release_for_upload(repo, tag, api_url, tok)
   upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
   upload_url <- .gh_upload_url(upload_url, api_url, repo, release$id)
-  upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))
+  upload_url <- paste0(
+    upload_url,
+    "?name=",
+    curl::curl_escape(.gh_asset_name(asset_name))
+  )
 
   existing <- Find(
     function(asset) identical(asset$name, asset_name),
@@ -803,7 +817,7 @@
       resp$status
     }
     if (identical(status, 201L)) {
-      asset <- .gh_response_json(resp)
+      asset <- .gh_asset_view(list(.gh_response_json(resp)))[[1L]]
       if (!is.null(scope)) {
         scope$release$assets[[asset$name]] <- asset
       }

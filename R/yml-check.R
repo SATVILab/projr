@@ -458,7 +458,7 @@ projr_yml_check <- function(profile = NULL) {
         switch(
           type,
           "local" = c("path", "ignore"),
-          "github" = c("repo", "tag", "branch", "token"),
+          "github" = c("repo", "tag", "branch", "token", "prefix"),
           "s3" = c(
             "bucket",
             "prefix",
@@ -501,6 +501,7 @@ projr_yml_check <- function(profile = NULL) {
           key,
           "^(gh[pousr]_|github_pat_)"
         )
+        .yml_check_github_prefix(settings, key)
       }
       if ("content" %in% names(settings)) {
         .yml_dest_content(
@@ -1201,6 +1202,30 @@ projr_yml_check <- function(profile = NULL) {
         nm = "metadata.authors.role"
       )
     }
+  }
+  invisible(TRUE)
+}
+
+# A GitHub `prefix` starts every asset name, so it must be one portable file
+# name component. CAS stores use their own fixed asset names.
+.yml_check_github_prefix <- function(yml_title, key) {
+  prefix <- yml_title[["prefix"]]
+  if (is.null(prefix)) {
+    return(invisible(TRUE))
+  }
+  if (
+    !.is_string(prefix) ||
+      !grepl("^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$", prefix)
+  ) {
+    stop(
+      key,
+      ".prefix must use letters, digits, '.', '_' or '-', ",
+      "and start and end with a letter or digit.",
+      call. = FALSE
+    )
+  }
+  if (identical(yml_title[["structure"]], "cas")) {
+    stop(key, ": a GitHub CAS remote cannot use a prefix.", call. = FALSE)
   }
   invisible(TRUE)
 }

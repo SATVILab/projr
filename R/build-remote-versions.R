@@ -172,10 +172,9 @@
       target,
       .auth_get_github_pat_find()
     )
-    source$release <- .gh_read_release(
-      source$repo,
-      source$tag,
-      source$credential
+    source$release <- .with_gh_prefix(
+      target$prefix,
+      .gh_read_release(source$repo, source$tag, source$credential)
     )
     if (
       is.null(source$release) &&

@@ -1091,7 +1091,7 @@
         "/releases/download/",
         utils::URLencode(location$tag, reserved = TRUE),
         "/",
-        files
+        vapply(files, .gh_asset_name, character(1L))
       ),
       names(files)
     ))

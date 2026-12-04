@@ -474,10 +474,11 @@ projr_get_github <- function(
       source$tag <- target
       source$direct_tag <- !is.null(tag) && is.null(remote)
       source$credential <- .gh_read_token(reads)
-      source$release <- .gh_read_release(
+      source$release <- .gh_read_release_prefixed(
         source$repo,
         target,
         source$credential,
+        def$prefix,
         reads = reads
       )
       if (is.null(source$release)) {

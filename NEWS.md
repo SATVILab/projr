@@ -1,3 +1,10 @@
+# projr (development version)
+
+* GitHub remotes accept `prefix`, which starts every asset name
+  (`<prefix>-output-v1.2.3.zip`, `<prefix>-manifest.zip`), so several projects
+  can share one release (#1160). Readers detect the prefix when a release holds
+  one project's metadata.
+
 # projr 0.17.0
 
 * `build.git.tag: true` now uses `@version` (such as `v1.2.3`) on `main` and

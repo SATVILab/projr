@@ -36,6 +36,7 @@
       target[["repo"]],
       branch = target[["branch"]],
       token = target[["token"]],
+      prefix = target[["prefix"]],
       code
     ),
     "s3" = .with_s3_target(target, code),

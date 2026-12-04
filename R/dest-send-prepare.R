@@ -70,21 +70,26 @@
   }
 
   for (target in targets) {
-    .with_github_repo(target[["repo"]], token = target[["token"]], {
-      tag <- target[["tag"]]
-      if (isTRUE(target$build_release)) {
-        .build_release_ensure(tag)
-      } else if (!.remote_check_exists("github", id = tag)) {
-        .cli_debug("GitHub release preparation: Creating missing tag '{tag}'")
-        if (is.null(target[["branch"]])) {
-          .remote_create("github", tag)
+    .with_github_repo(
+      target[["repo"]],
+      token = target[["token"]],
+      prefix = target[["prefix"]],
+      {
+        tag <- target[["tag"]]
+        if (isTRUE(target$build_release)) {
+          .build_release_ensure(tag)
+        } else if (!.remote_check_exists("github", id = tag)) {
+          .cli_debug("GitHub release preparation: Creating missing tag '{tag}'")
+          if (is.null(target[["branch"]])) {
+            .remote_create("github", tag)
+          } else {
+            .remote_create("github", tag, branch = target[["branch"]])
+          }
         } else {
-          .remote_create("github", tag, branch = target[["branch"]])
+          .cli_debug("GitHub release preparation: Tag '{tag}' already exists")
         }
-      } else {
-        .cli_debug("GitHub release preparation: Tag '{tag}' already exists")
       }
-    })
+    )
   }
 }
 
@@ -140,7 +145,11 @@
     }
     content <- .dest_send_title_get_content(title, "github", archive_type)
     if (
-      (length(.dest_github_release_items("github", content, yml_title$structure)) &&
+      (length(.dest_github_release_items(
+        "github",
+        content,
+        yml_title$structure
+      )) &&
         identical(tag, .template_git_tag())) ||
         isTRUE(targets[[key]]$build_release)
     ) {
@@ -189,7 +198,10 @@
         always_archive
       )
       content <- .dest_send_title_get_content(title, type, archive_type)
-      artifacts <- setdiff(intersect(content, c("code", "package")), .opt_dir_get_label(NULL))
+      artifacts <- setdiff(
+        intersect(content, c("code", "package")),
+        .opt_dir_get_label(NULL)
+      )
       if (length(artifacts)) {
         .build_release_check(type, target, artifacts)
       }
@@ -270,7 +282,13 @@
         }
       }
       for (label in content) {
-        key <- paste(place, label, sep = "\r")
+        # Prefixed GitHub remotes share a release under distinct asset names.
+        name <- if (type == "github" && !is.null(target[["prefix"]])) {
+          paste0(target[["prefix"]], "-", label)
+        } else {
+          label
+        }
+        key <- paste(place, name, sep = "\r")
         other <- seen[[key]]
         if (!is.null(other)) {
           stop(

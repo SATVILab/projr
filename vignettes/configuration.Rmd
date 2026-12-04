@@ -528,6 +528,7 @@ use the original endpoint.
 | `path-append-label` | Defaults to true. On a local destination, false lays out artifacts without the label subdirectory. A dedicated path per label avoids overlapping payloads. |
 | `tag` | GitHub release name, used for both the Git tag and the displayed release title. Defaults to the registered name. A literal `archive` shares one release across versions. |
 | `branch` | Optional GitHub target branch for a new tag. The branch must exist in the destination repository. `@branch` selects the checkout's named branch. Reusing a release preserves its tag target. |
+| `prefix` | For `remotes.github`: optional start of every asset name (`<prefix>-output-v1.2.3.zip`), so several projects can share one release. Letters, digits, `.`, `_` and `-`. Not for CAS. |
 | `token` | For `remotes.github`: optional name of the token this remote uses, never the token itself. projr uses `GITHUB_PAT_<NAME>`, else git's credential store entry for `https://<name>@github.com`, else the usual GitHub token. `projr_init_github()` stores missing tokens. |
 | `send.cue` | `if-change` (default) or `always`. |
 | `send.inspect` | `manifest` (default) compares recorded hashes, `file` inspects the files themselves, and `none` treats the destination as empty for comparison. |

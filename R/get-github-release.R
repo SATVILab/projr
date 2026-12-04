@@ -10,7 +10,73 @@
   reads[[key]]
 }
 
+# The release as this project sees it (see `.gh_asset_view()`).
 .gh_read_release <- function(repo, tag, token, api_url = NULL, reads = NULL) {
+  release <- .gh_read_release_all(repo, tag, token, api_url, reads)
+  if (!is.null(release)) {
+    release$assets <- .gh_asset_view(release$assets)
+  }
+  release
+}
+
+# Read a release through a remote's `prefix`. Without one, a release with no
+# unprefixed projr metadata and exactly one prefixed project's is read
+# through that project's prefix.
+.gh_read_release_prefixed <- function(
+  repo,
+  tag,
+  token,
+  prefix = NULL,
+  reads = NULL
+) {
+  if (is.null(prefix)) {
+    release <- .with_gh_prefix(
+      NULL,
+      .gh_read_release(repo, tag, token, reads = reads)
+    )
+    prefix <- .gh_prefix_detect(names(release$assets), tag)
+    if (is.null(prefix)) {
+      return(release)
+    }
+  }
+  .with_gh_prefix(prefix, .gh_read_release(repo, tag, token, reads = reads))
+}
+
+.gh_prefix_detect <- function(assets, tag) {
+  if (any(c("manifest.zip", "manifest.csv", "VERSION.zip") %in% assets)) {
+    return(NULL)
+  }
+  prefixes <- sub(
+    "-manifest\\.zip$",
+    "",
+    grep(".-manifest\\.zip$", assets, value = TRUE)
+  )
+  if (length(prefixes) > 1L) {
+    stop(
+      "GitHub release ",
+      tag,
+      " holds several projects (prefixes ",
+      paste(prefixes, collapse = ", "),
+      "). Set the remote's prefix.",
+      call. = FALSE
+    )
+  }
+  if (length(prefixes)) prefixes
+}
+
+.with_gh_prefix <- function(prefix, code) {
+  previous <- options(projr.github.prefix = prefix)
+  on.exit(options(previous))
+  force(code)
+}
+
+.gh_read_release_all <- function(
+  repo,
+  tag,
+  token,
+  api_url = NULL,
+  reads = NULL
+) {
   url <- sprintf(
     "%s/repos/%s/releases/tags/%s",
     .github_api_base(api_url),

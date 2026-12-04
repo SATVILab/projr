@@ -17,14 +17,68 @@
   intersect("github", .dest_send_get_type_yml())
 }
 
-.with_github_repo <- function(repo, code, branch = NULL, token = NULL) {
+.with_github_repo <- function(
+  repo,
+  code,
+  branch = NULL,
+  token = NULL,
+  prefix = NULL
+) {
   previous <- options(
     projr.github.repo = repo,
     projr.github.branch = branch,
-    projr.github.token_name = token
+    projr.github.token_name = token,
+    projr.github.prefix = prefix
   )
   on.exit(options(previous))
   force(code)
+}
+
+# Release assets shared by every project publishing to one release: the
+# publication lock and a package release's source tarball.
+.gh_asset_shared <- function(name) {
+  name == "projr-manifest.lock" | grepl("\\.tar\\.gz$", name)
+}
+
+# A GitHub remote's `prefix`: its asset names start with "<prefix>-", so
+# several projects can share one release.
+.gh_prefix <- function() {
+  prefix <- getOption("projr.github.prefix")
+  if (.is_string(prefix) && nzchar(prefix)) prefix
+}
+
+# The release asset that holds this project's file `name`.
+.gh_asset_name <- function(name) {
+  prefix <- .gh_prefix()
+  if (is.null(prefix) || .gh_asset_shared(name)) {
+    return(name)
+  }
+  paste0(prefix, "-", name)
+}
+
+# This project's view of a release's assets. With a prefix, only its own
+# assets, named without the prefix, and the shared ones.
+# ponytail: prefix `a` also sees prefix `a-b`'s assets as `b-...`; the
+# pre-build overlap check reports clashing names.
+.gh_asset_view <- function(assets) {
+  prefix <- .gh_prefix()
+  if (is.null(prefix) || !length(assets)) {
+    return(assets)
+  }
+  start <- paste0(prefix, "-")
+  view <- list()
+  for (asset in assets) {
+    if (startsWith(asset$name, start)) {
+      asset$name <- substring(asset$name, nchar(start) + 1L)
+    } else if (!.gh_asset_shared(asset$name)) {
+      next
+    }
+    view <- c(view, list(asset))
+  }
+  if (!is.null(names(assets))) {
+    names(view) <- vapply(view, `[[`, character(1L), "name")
+  }
+  view
 }
 
 .gh_repo_get <- function() {

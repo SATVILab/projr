@@ -27,6 +27,7 @@ projr_yml_remote_add_github(
   tag = NULL,
   branch = NULL,
   token = NULL,
+  prefix = NULL,
   structure = NULL,
   content = NULL,
   send_cue = NULL,
@@ -128,10 +129,12 @@ Start the name with a letter or digit. The remaining characters can be
 letters, digits, periods, underscores or hyphens.
 Default (NULL) uses the usual lookup directly.}
 
-\item{bucket}{character. S3 bucket, which must already exist.}
-
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default.}
+in the Hugging Face repository; the root by default. For GitHub, the
+start of every asset name (\verb{<prefix>-output-v1.2.3.zip}), so several
+projects can share one release; none by default.}
+
+\item{bucket}{character. S3 bucket, which must already exist.}
 
 \item{endpoint}{character or NULL. HTTPS URL of an S3-compatible service,
 such as \verb{https://<namespace>.s3.hf.co}. Omit for AWS. HTTP is supported

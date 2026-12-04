@@ -30,7 +30,9 @@ projr_yml_dest_add_s3(
 \item{bucket}{character. S3 bucket, which must already exist.}
 
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default.}
+in the Hugging Face repository; the root by default. For GitHub, the
+start of every asset name (\verb{<prefix>-output-v1.2.3.zip}), so several
+projects can share one release; none by default.}
 
 \item{endpoint}{character or NULL. HTTPS URL of an S3-compatible service,
 such as \verb{https://<namespace>.s3.hf.co}. Omit for AWS. HTTP is supported
