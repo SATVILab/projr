@@ -1,7 +1,16 @@
 # Bind renderer options to the same engine list for flat and staged builds.
-.build_planned_engines <- function(stages, scripts, bump_component, profile) {
+.build_planned_engines <- function(
+  stages,
+  scripts,
+  bump_component,
+  profile,
+  quarto_profile = NULL
+) {
   if (!length(stages)) {
-    return(.engines_get(.scripts_get(scripts, bump_component, profile)))
+    return(.engines_get(
+      .scripts_get(scripts, bump_component, profile),
+      quarto_profile
+    ))
   }
   do.call(c, lapply(stages, `[[`, "engines")) %||% list()
 }

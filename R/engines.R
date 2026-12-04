@@ -1,4 +1,15 @@
-.engines_get <- function(scripts = NULL) {
+.document_engines <- c(
+  qmd = "quarto_document",
+  rmd = "rmd",
+  ipynb = "notebook",
+  typ = "typst",
+  tex = "latex",
+  md = "pandoc"
+)
+
+.standalone_document_engines <- function() unname(.document_engines)
+
+.engines_get <- function(scripts = NULL, quarto_profile = NULL) {
   if (identical(scripts, character(0))) {
     return(list())
   }
@@ -26,15 +37,11 @@
     scripts <- unique(.scripts_drop(scripts[!dir.exists(scripts)], excluded))
   }
   scripts <- scripts[
-    !scripts %in% c("README.Rmd", as.character(.path_get("README.Rmd")))
+    !fs::path_abs(scripts, start = .path_get()) %in%
+      .path_get(c("README.Rmd", "README.md"))
   ]
 
-  engine_by_extension <- c(
-    qmd = "quarto_document",
-    rmd = "rmd",
-    r = "r",
-    py = "python"
-  )
+  engine_by_extension <- c(.document_engines, r = "r", py = "python")
   extensions <- tolower(tools::file_ext(scripts))
   engines <- unname(engine_by_extension[extensions])
   if (anyNA(engines)) {
@@ -98,6 +105,14 @@
   if (length(project) > 0L) {
     extension <- if (project == "quarto_project") "qmd" else "rmd"
     chapters <- which(extensions == extension)
+    if (project == "quarto_project" && any(extensions == "ipynb")) {
+      members <- .build_quarto_project_inspect(quarto_profile)$files$input
+      chapters <- which(
+        extensions == "qmd" |
+          (extensions == "ipynb" &
+            fs::path_abs(scripts, start = .path_get()) %in% members)
+      )
+    }
     if (length(chapters) > 0L) {
       if (any(grouped > min(chapters) & grouped < max(chapters))) {
         stop(

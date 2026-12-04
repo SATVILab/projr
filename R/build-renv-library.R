@@ -86,7 +86,9 @@
   output_run = TRUE,
   inspect = TRUE
 ) {
-  quarto <- engines[names(engines) %in% c("quarto_project", "quarto_document")]
+  quarto <- engines[
+    names(engines) %in% c("quarto_project", "quarto_document", "notebook")
+  ]
   readme <- .build_readme_rmd_render_check(output_run)
   rmd <- readme || any(names(engines) %in% c("rmd", "bookdown"))
   if (!length(quarto) && !rmd) {

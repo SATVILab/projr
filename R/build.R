@@ -83,8 +83,10 @@
 #'   one or more standalone R Markdown documents. When multiple engines run,
 #'   group options by engine, e.g.
 #'   `list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))`.
-#'   Use `quarto_project` or `quarto_document` for [quarto::quarto_render()],
+#'   Use `quarto_project`, `quarto_document` or `notebook` for [quarto::quarto_render()],
 #'   `rmd` for [rmarkdown::render()] and `bookdown` for [bookdown::render_book()].
+#'   The `typst`, `latex` and `pandoc` engines accept a character vector under
+#'   `args` for extra command-line options.
 #'   Plain R (`r`) and Python (`python`) scripts take no render options. Omit any engine to use its
 #'   defaults. The default `list()` works for any selection.
 #'   Quarto renders in the foreground so later scripts and hooks see its output.
@@ -225,8 +227,11 @@ projr_build_patch <- function(
 #'
 #' @param scripts Character vector of paths or a list of script selections.
 #' Paths or glob patterns for scripts to build, relative to the project root
-#' or absolute. Supported types are `.R` and `.py` scripts and `.Rmd` and
-#' `.qmd` documents. Python scripts run with `PROJR_PYTHON`, `python3` or
+#' or absolute. Supported types are `.R` and `.py` scripts and `.Rmd`, `.qmd`,
+#' `.ipynb`, `.typ`, `.tex` and `.md` documents. Select `.typ`, `.tex` and
+#' `.md` by exact path or with an extension-specific glob. Notebooks execute
+#' by default. Set `build.execute-notebooks: false` to use Quarto's execution
+#' settings. Python scripts run with `PROJR_PYTHON`, `python3` or
 #' `python`. Prefix a pattern with `!` to exclude matches. Use an empty
 #' character vector or `""` to skip running scripts. With a pipeline
 #' selected, these scripts take the place of `dev.scripts` and combine with
@@ -399,7 +404,14 @@ projr_build_dev <- function(
   # versioned staging folder. Validate them before changing the checkout.
   mode <- .pipeline_mode(bump_component)
   pipeline_plan <- .pipeline_plan(mode, scripts)
-  stages <- .stage_plan(pipeline_plan)
+  quarto_profile <- if (is.list(args_engine)) {
+    if (is.list(args_engine[["quarto_project"]])) {
+      args_engine[["quarto_project"]][["profile"]]
+    } else {
+      args_engine[["profile"]]
+    }
+  }
+  stages <- .stage_plan(pipeline_plan, quarto_profile)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
   if (!is.null(dev_successor)) {
@@ -409,7 +421,13 @@ projr_build_dev <- function(
     projr_version_set(dev_successor)
   }
   engines <- tryCatch(
-    .build_planned_engines(stages, scripts, bump_component, profile = NULL),
+    .build_planned_engines(
+      stages,
+      scripts,
+      bump_component,
+      profile = NULL,
+      quarto_profile = quarto_profile
+    ),
     error = identity
   )
   if (!inherits(engines, "error")) {
@@ -508,9 +526,10 @@ projr_build_dev <- function(
         on.exit(
           {
             if (!build_success) {
-              .ignore_auto_failed_document_outputs(
+              .ignore_auto_new_document_outputs(
                 render_dirs,
-                intermediates_before
+                intermediates_before,
+                documents
               )
             }
           },
@@ -533,6 +552,11 @@ projr_build_dev <- function(
           version_run_on_list,
           args_by_engine,
           clear_output
+        )
+        .ignore_auto_new_document_outputs(render_dirs, intermediates_before, documents)
+        .ignore_auto_document_products(
+          unlist(rendered[names(rendered) == "document_output"], use.names = FALSE),
+          documents
         )
 
         # Post-build stage
@@ -656,8 +680,7 @@ projr_build_dev <- function(
   .build_pre_register_archives(output_run, archive_github, archive_local)
 
   # update reng, ignore files, doc directory and version
-  .build_pre_document(output_run, archive_local)
-  .ignore_auto_document_outputs(documents)
+  .build_pre_document(output_run, archive_local, documents)
 
   .source_install(source_plan)
 
@@ -861,7 +884,7 @@ projr_build_dev <- function(
     clear_output,
     names(engines),
     docs$source,
-    unique(vapply(documents, .build_doc_output_label, character(1)))
+    unique(unlist(lapply(documents, .build_doc_output_label), use.names = FALSE))
   )
   .build_copy(
     output_run,

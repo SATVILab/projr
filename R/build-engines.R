@@ -6,9 +6,8 @@
   selected <- unique(names(engines))
   known <- c(
     "quarto_project",
-    "quarto_document",
     "bookdown",
-    "rmd",
+    .standalone_document_engines(),
     "r",
     "python"
   )
@@ -36,7 +35,10 @@
 # A configured Quarto profile applies only when neither args_engine nor
 # QUARTO_PROFILE names one; Quarto reads QUARTO_PROFILE itself.
 .build_args_quarto_profile <- function(args_by_engine, engines) {
-  for (engine in intersect(engines, c("quarto_project", "quarto_document"))) {
+  for (engine in intersect(
+    engines,
+    c("quarto_project", "quarto_document", "notebook")
+  )) {
     profile <- args_by_engine[[engine]][["profile"]]
     source <- "args_engine"
     if (!length(profile) && nzchar(Sys.getenv("QUARTO_PROFILE"))) {
@@ -84,7 +86,7 @@
       }
     }
     engine <- names(engines)[[index]]
-    standalone <- engine %in% c("quarto_document", "rmd")
+    standalone <- engine %in% .standalone_document_engines()
     outputs <- .build_engine(
       scripts = engines[[index]],
       version_run_on_list = version_run_on_list,
@@ -96,9 +98,7 @@
       # Re-render each occurrence, then copy a shared output or asset only once.
       script <- engines[[index]]
       engines[[index]] <- setdiff(outputs, collected[[script]])
-      if (docs[[index]] != "docs") {
-        attr(engines[[index]], "docs") <- docs[[index]]
-      }
+      attr(engines[[index]], "docs") <- docs[[index]]
       collected[[script]] <- union(collected[[script]], outputs)
       names(engines)[[index]] <- "document_output"
     }
@@ -109,10 +109,10 @@
 # Route standalone inputs by their source paths. Project renders share one
 # output tree, including navigation and assets, and always collect into docs.
 .build_docs_labels <- function(engines) {
-  labels <- rep(NA_character_, length(engines))
-  labels[names(engines) %in% c("quarto_project", "bookdown")] <- "docs"
-  standalone <- which(names(engines) %in% c("quarto_document", "rmd"))
-  labels[standalone] <- "docs"
+  labels <- vector("list", length(engines))
+  labels[names(engines) %in% c("quarto_project", "bookdown")] <- list("docs")
+  standalone <- which(names(engines) %in% .standalone_document_engines())
+  labels[standalone] <- list("docs")
   if (!length(standalone)) {
     return(labels)
   }
@@ -134,25 +134,18 @@
       function(x) scripts[[i]] %in% x,
       logical(1)
     )]
-    if (length(targets) > 1L) {
-      stop(
-        "Document ",
-        fs::path_rel(scripts[[i]], start = .path_get()),
-        " matches multiple docs destinations: ",
-        paste(targets, collapse = ", "),
-        ".",
-        call. = FALSE
-      )
-    }
     if (length(targets)) {
-      labels[standalone[[i]]] <- targets
+      labels[[standalone[[i]]]] <- targets
     }
   }
   labels
 }
 
 .build_docs_check <- function(engines) {
-  labels <- unique(stats::na.omit(.build_docs_labels(engines)))
+  for (engine in intersect(names(engines), c("typst", "latex", "pandoc"))) {
+    .build_native_document_command(engine)
+  }
+  labels <- unique(unlist(.build_docs_labels(engines), use.names = FALSE))
   for (label in labels) {
     .yml_dir_get_path(label, NULL)
   }
@@ -215,7 +208,7 @@
       documents,
       list.files(
         directories,
-        pattern = "\\.(qmd|rmd)$",
+        pattern = "\\.(qmd|rmd|ipynb|md)$",
         ignore.case = TRUE,
         full.names = TRUE,
         recursive = TRUE
@@ -301,13 +294,7 @@
 .build_quarto_exclude <- function(excluded, restore, profile) {
   # Ask Quarto which files the project would render, including nested inputs and globs.
   root <- .path_get()
-  .dep_install("quarto")
-  inspection <- .build_user_call(
-    function(root, profile) {
-      quarto::quarto_inspect(root, profile = profile)
-    },
-    list(root, profile)
-  )
+  inspection <- .build_quarto_project_inspect(profile)
   inputs <- inspection$files$input
   inputs <- as.character(fs::path_rel(
     as.character(unlist(inputs, use.names = FALSE)),

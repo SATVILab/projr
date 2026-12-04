@@ -342,7 +342,7 @@ test_that("standalone documents and their assets go to their configured docs lab
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     config <- list(
       directories = list(
-        docs = list(path = "published/default"),
+        docs = list(path = "published/default", documents = "public/*.Rmd"),
         `docs-public` = list(
           path = "published/public",
           documents = "public/*.Rmd"
@@ -359,8 +359,10 @@ test_that("standalone documents and their assets go to their configured docs lab
     writeLines("0.0.1-1", "VERSION")
     fs::dir_create(c("public", "team"))
     file.create(config$build$scripts)
+    renders <- character()
     local_mocked_bindings(
       .build_engine = function(scripts, ...) {
+        renders <<- c(renders, as.character(fs::path_rel(scripts)))
         html <- sub("[.]Rmd$", ".html", scripts)
         assets <- sub("[.]Rmd$", "_files", scripts)
         fs::dir_create(assets)
@@ -390,6 +392,10 @@ test_that("standalone documents and their assets go to their configured docs lab
       "summary.html",
       create = FALSE
     )))
+    general <- projr_path_get_dir("docs")
+    expect_identical(readLines(file.path(general, "report.html")), "public")
+    expect_true(file.exists(file.path(general, "report_files", "figure.txt")))
+    expect_identical(renders, config$build$scripts)
 
     for (label in labels) {
       writeLines("stale", projr_path_get(label, "old.html", safe = FALSE))
@@ -406,13 +412,9 @@ test_that("standalone documents and their assets go to their configured docs lab
       )))
     }
     expect_true(file.exists("published/default/summary.html"))
-
-    config$directories$`docs-team`$documents <- "public/*.Rmd"
-    yaml::write_yaml(config, "_projr.yml")
-    expect_error(
-      projr_build_dev(project = root),
-      "public/report.Rmd matches multiple docs destinations"
-    )
+    expect_identical(readLines("published/default/report.html"), "public")
+    expect_true(file.exists("published/default/report_files/figure.txt"))
+    expect_identical(renders, rep(config$build$scripts, 2L))
   })
 })
 

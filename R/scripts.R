@@ -68,10 +68,20 @@
   c(
     .scripts_get_inc_all_qmd(),
     .scripts_get_inc_all_rmd(),
+    .scripts_get_inc_all_notebooks(),
     .scripts_get_inc_all_code()
   ) |>
     # Byte order, so every locale runs scripts in the same order.
     sort(method = "radix")
+}
+
+.scripts_get_inc_all_notebooks <- function() {
+  list.files(
+    .path_get(),
+    pattern = "[.]ipynb$",
+    ignore.case = TRUE,
+    full.names = TRUE
+  )
 }
 
 .scripts_get_inc_all_qmd <- function() {
@@ -126,18 +136,26 @@
   .scripts_expand_patterns(scripts[!startsWith(scripts, "!")], required = TRUE)
 }
 
-.scripts_expand_patterns <- function(patterns, required = FALSE) {
+.scripts_expand_patterns <- function(
+  patterns,
+  required = FALSE,
+  select = required
+) {
   root <- .path_get()
   paths <- as.character(fs::path_abs(path.expand(patterns), start = root))
   literal <- file.exists(paths)
   matches <- lapply(seq_along(paths), function(i) {
     matched <- if (literal[i]) paths[i] else Sys.glob(paths[i])
     matched <- matched[!dir.exists(matched)]
-    if (required) {
-      matched <- matched[
-        tolower(tools::file_ext(matched)) %in% c("qmd", "rmd", "r", "py")
-      ]
-      if (length(matched) == 0L) {
+    if (select) {
+      extensions <- tolower(tools::file_ext(matched))
+      supported <- extensions %in% c(names(.document_engines), "r", "py")
+      # A broad script glob must not schedule generated Markdown or TeX.
+      explicit <- !extensions %in% c("md", "tex", "typ") |
+        literal[i] |
+        extensions == tolower(tools::file_ext(patterns[i]))
+      matched <- matched[supported & explicit]
+      if (required && !length(matched)) {
         stop(
           "Script '",
           patterns[i],

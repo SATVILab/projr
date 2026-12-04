@@ -84,8 +84,10 @@ engine, use its native arguments directly, e.g. \code{list(quiet = TRUE)} for
 one or more standalone R Markdown documents. When multiple engines run,
 group options by engine, e.g.
 \code{list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))}.
-Use \code{quarto_project} or \code{quarto_document} for \code{\link[quarto:quarto_render]{quarto::quarto_render()}},
+Use \code{quarto_project}, \code{quarto_document} or \code{notebook} for \code{\link[quarto:quarto_render]{quarto::quarto_render()}},
 \code{rmd} for \code{\link[rmarkdown:render]{rmarkdown::render()}} and \code{bookdown} for \code{\link[bookdown:render_book]{bookdown::render_book()}}.
+The \code{typst}, \code{latex} and \code{pandoc} engines accept a character vector under
+\code{args} for extra command-line options.
 Plain R (\code{r}) and Python (\code{python}) scripts take no render options. Omit any engine to use its
 defaults. The default \code{list()} works for any selection.
 Quarto renders in the foreground so later scripts and hooks see its output.}

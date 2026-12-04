@@ -255,12 +255,16 @@
   }
 }
 
-.build_pre_document <- function(output_run, archive_local) {
+.build_pre_document <- function(
+  output_run,
+  archive_local,
+  documents = character()
+) {
   # get version for DESCRIPTION and bookdown from run onwards
   # make sure everything is ignored that should be ignored
   # (including docs directory)
   .cli_debug("Updating ignore files")
-  .build_ignore(output_run, archive_local)
+  .build_ignore(output_run, archive_local, documents)
 
   if (output_run) {
     .cli_debug("Ensuring development version")
@@ -379,8 +383,8 @@
 }
 
 # ignore
-.build_ignore <- function(output_run, archive_local) {
-  .ignore_auto(output_run && archive_local)
+.build_ignore <- function(output_run, archive_local, documents = character()) {
+  .ignore_auto(output_run && archive_local, documents)
 }
 
 #' Output Git information for debug

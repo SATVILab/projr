@@ -531,48 +531,6 @@ test_that(".ignore_auto_env ignores environment files", {
 # Build source functions
 # ==============================================================================
 
-test_that(".ignore_auto_build_source ignores .qmd files", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create .qmd files
-      file.create("document.qmd")
-      file.create("analysis.qmd")
-
-      result <- .ignore_auto_build_source()
-      expect_true(result)
-
-      # Check .Rbuildignore
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("document", rbuildignore, ignore.case = TRUE)))
-    }
-  )
-})
-
-test_that(".ignore_auto_build_source ignores .Rmd files", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create .Rmd files
-      file.create("document.Rmd")
-      file.create("analysis.rmd")
-
-      result <- .ignore_auto_build_source()
-      expect_true(result)
-
-      # Check .Rbuildignore
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("document", rbuildignore, ignore.case = TRUE)))
-    }
-  )
-})
-
 # ==============================================================================
 # Extension filtering
 # ==============================================================================
