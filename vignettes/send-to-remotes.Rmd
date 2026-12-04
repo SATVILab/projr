@@ -447,6 +447,34 @@ publication history. If a second upload encounters the
 lock, retry it after the first upload finishes. If the first process was
 terminated, confirm that it has stopped before removing its lock asset.
 
+### split
+
+A GitHub release holds each label as one ZIP. `split` (off by default) caps
+each archive by uncompressed size, file count, or both. A larger archive is
+uploaded as parts named `<archive>-partNNofMM.zip`, such as
+`output-v1.2.3-part01of03.zip`:
+
+```yaml
+build:
+  dest:
+    archive:
+      content: [docs, raw-data, output]
+      split:
+        max-size: 1.9GB # every label
+        output: {max-files: 500, mode: even}
+        raw-data: false # never split
+```
+
+Settings apply to every label sent to the remote. A key named after a
+directory label overrides them for that label, and `false` turns splitting
+off for it. `mode: fixed` (the default) fills each part up to the limits;
+`mode: even` balances the parts. A single file larger than `max-size` stops
+the upload. `split` can also be set under `remotes.github.<title>.send`.
+Readers need no settings: they download every part, check that none is
+missing and verify the merged files against the manifest. A directory label
+cannot be named `max-size`, `max-files` or `mode`. Splitting applies to GitHub
+releases only.
+
 ## Complete Configuration Examples
 
 ### Comprehensive GitHub setup

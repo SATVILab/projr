@@ -9,12 +9,18 @@
   if (tolower(value) %in% c("none", "inf", "off")) {
     return(Inf)
   }
+  .size_parse(value, "PROJR_MAX_DOWNLOAD_SIZE", ", or \"none\"")
+}
+
+# Bytes in a size such as "50GB", "500MB" or a byte count.
+.size_parse <- function(value, key, other = "") {
   pattern <- "^([0-9]+(\\.[0-9]+)?) *([KMGT]?)B?$"
+  if (!.is_string(value) && !.is_number(value)) {
+    value <- ""
+  }
+  value <- trimws(as.character(value))
   if (!grepl(pattern, value, ignore.case = TRUE)) {
-    stop(
-      "PROJR_MAX_DOWNLOAD_SIZE must be a size such as \"50GB\", or \"none\".",
-      call. = FALSE
-    )
+    stop(key, " must be a size such as \"50GB\"", other, ".", call. = FALSE)
   }
   number <- as.numeric(sub(pattern, "\\1", value, ignore.case = TRUE))
   unit <- toupper(sub(pattern, "\\3", value, ignore.case = TRUE))

@@ -346,7 +346,13 @@
         call. = FALSE
       )
     }
-    return(.gh_bundle_expand(.gh_asset_view(assets), repo, tag, api_url, tok))
+    return(.gh_bundle_expand(
+      .gh_parts_group(.gh_asset_view(assets)),
+      repo,
+      tag,
+      api_url,
+      tok
+    ))
   } else if (status == 404L) {
     if (missing_ok) {
       # GitHub returns 404 for private repositories the caller cannot read.
@@ -527,15 +533,17 @@
     stop("Expected exactly one fn to delete, got ", length(fn), call. = FALSE)
   }
 
-  assetid <- .gh_httr_get_assetid(
+  asset <- .remote_final_get_info_github_httr(
     repo = repo,
     tag = tag,
     asset_name = fn,
     api_url = api_url,
     token = token
   )
-
-  .gh_release_asset_delete_id(repo, assetid, api_url, token)
+  for (part in asset$parts %||% list(asset)) {
+    .gh_release_asset_delete_id(repo, part$id, api_url, token)
+  }
+  TRUE
 }
 
 .gh_release_asset_delete_id <- function(
@@ -651,6 +659,9 @@
   }
   if (!is.null(asset$member)) {
     return(.gh_bundle_extract(repo, tag, asset, dest_dir, api_url, token))
+  }
+  if (!is.null(asset$parts)) {
+    return(.gh_parts_download(repo, tag, asset, fn, dest_dir, api_url, token))
   }
   dest_file <- .path_join_remote(dest_dir, fn)
   download_url <- .gh_release_asset_api(
@@ -789,6 +800,12 @@
     )
   }
   .pub_github_backup(scope, asset_name)
+  if (!is.null(existing$parts)) {
+    for (part in existing$parts) {
+      .gh_release_asset_delete_id(repo, part$id, api_url, tok)
+    }
+    existing <- NULL
+  }
   if (!is.null(existing)) {
     # Delete exactly the observed ID. A concurrent replacement has another ID.
     .gh_release_asset_delete_id(repo, existing$id, api_url, tok)

@@ -535,7 +535,12 @@ projr_yml_check <- function(profile = NULL) {
       .yml_check_remote_mapping(
         settings[["send"]],
         paste0(key, ".send"),
-        c("cue", "inspect", "strategy")
+        c("cue", "inspect", "strategy", "split")
+      )
+      .gh_split_check(
+        settings[["send"]][["split"]],
+        paste0(key, ".send.split"),
+        labels
       )
       .yml_check_remote_mapping(
         settings[["get"]],
@@ -576,6 +581,7 @@ projr_yml_check <- function(profile = NULL) {
         .opt_remote_strategy_get(),
         nm = paste0(key, ".strategy")
       )
+      .gh_split_check(selection[["split"]], paste0(key, ".split"), labels)
       if ("content" %in% names(selection)) {
         content <- selection[["content"]]
         if (is.null(content)) {

@@ -15,7 +15,7 @@
   release <- .gh_read_release_all(repo, tag, token, api_url, reads)
   if (!is.null(release)) {
     release$assets <- .gh_bundle_expand(
-      .gh_asset_view(release$assets),
+      .gh_parts_group(.gh_asset_view(release$assets)),
       repo,
       tag,
       api_url,

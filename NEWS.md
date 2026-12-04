@@ -9,6 +9,11 @@
   once per publication instead of five separate assets (#1161). Releases from
   earlier versions are read as before and converted on their next
   publication. The directory label `projr` is now reserved.
+* GitHub remotes accept a `split` send option (in `build.dest` or
+  `remotes.github.<title>.send`) that caps each label's archive by
+  `max-size` and `max-files`, uploading larger archives as
+  `<archive>-partNNofMM.zip` parts (#1162). Settings can differ per label.
+  Readers merge the parts and need no settings.
 
 # projr 0.17.0
 

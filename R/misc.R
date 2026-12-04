@@ -846,7 +846,7 @@ projr_use_data <- function(
 }
 
 .opt_remote_transfer_names_get <- function() {
-  c("cue", "strategy", "conflict", "inspect")
+  c("cue", "strategy", "conflict", "inspect", "split")
 }
 
 # Fetch settings for `remotes.<type>.<title>.get` and `build.source`, with

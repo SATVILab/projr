@@ -37,6 +37,7 @@
       branch = target[["branch"]],
       token = target[["token"]],
       prefix = target[["prefix"]],
+      split = target[["send"]][["split"]],
       code
     ),
     "s3" = .with_s3_target(target, code),

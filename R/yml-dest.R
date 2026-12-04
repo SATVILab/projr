@@ -606,13 +606,13 @@
 
 # Settings `build.dest` accepts beside remote names, globally or per remote.
 .opt_build_send_names <- function() {
-  c("cue", "inspect", "strategy")
+  c("cue", "inspect", "strategy", "split")
 }
 
 # Option words cannot name a remote, because remote names and options share
 # the mapping form of `build.dest` and `build.source`.
 .opt_remote_reserved_titles <- function() {
-  c("content", "cue", "inspect", "strategy", "conflict", "version")
+  c("content", "cue", "inspect", "strategy", "split", "conflict", "version")
 }
 
 .yml_dest_content <- function(content, labels, key) {
@@ -662,7 +662,9 @@
         declared[["content"]],
         use.names = FALSE
       )))
-    } else if (!"content" %in% names(selection) && "content" %in% names(yml[["remotes"]])) {
+    } else if (
+      !"content" %in% names(selection) && "content" %in% names(yml[["remotes"]])
+    ) {
       selection["content"] <- yml[["remotes"]]["content"]
     }
     yml[["build"]][[type]][title] <- list(selection)

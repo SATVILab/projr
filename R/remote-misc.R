@@ -22,13 +22,15 @@
   code,
   branch = NULL,
   token = NULL,
-  prefix = NULL
+  prefix = NULL,
+  split = NULL
 ) {
   previous <- options(
     projr.github.repo = repo,
     projr.github.branch = branch,
     projr.github.token_name = token,
-    projr.github.prefix = prefix
+    projr.github.prefix = prefix,
+    projr.github.split = split
   )
   on.exit(options(previous))
   force(code)
