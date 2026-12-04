@@ -4,6 +4,32 @@
   collected = .build_copy_docs_targets(engines)
 ) {
   force(collected)
+  source <- fs::path_abs(collected$source, start = .path_get())
+  dirs <- vapply(
+    unique(collected$label),
+    projr_path_get_dir,
+    character(1),
+    safe = !output_run,
+    create = FALSE,
+    format = "absolute"
+  )
+  destination <- fs::path_abs(file.path(
+    dirs[collected$label],
+    collected$target
+  ))
+  if (any(destination != source & destination %in% source)) {
+    stop(
+      "A docs destination would overwrite another rendered output.",
+      call. = FALSE
+    )
+  }
+  # Copy shared products until their last destination. Keep a product in place
+  # when its renderer already wrote it to one of the requested destinations.
+  copy_order <- order(match(collected$label, unique(collected$label)))
+  keep <- logical(length(source))
+  keep[copy_order] <- duplicated(source[copy_order], fromLast = TRUE) |
+    source[copy_order] %in% source[source == destination]
+
   # Move project output before the standalone documents sharing its destination.
   if ("bookdown" %in% names(engines)) {
     .build_copy_docs_bookdown(output_run)
@@ -11,14 +37,14 @@
   if ("quarto_project" %in% names(engines)) {
     .build_copy_docs_quarto_project(output_run)
   }
-
   for (label in unique(collected$label)) {
     matches <- collected$label == label
     .build_copy_docs_paths(
       collected$source[matches],
       output_run,
       collected$target[matches],
-      label
+      label,
+      keep[matches]
     )
   }
   for (index in seq_along(engines)) {
@@ -45,14 +71,17 @@
     }
   )
   source <- as.character(unlist(documents, use.names = FALSE))
-  target <- basename(source)
   group <- rep(seq_along(documents), lengths(documents))
-  label <- vapply(
-    outputs,
-    .build_doc_output_label,
-    character(1),
-    USE.NAMES = FALSE
-  )[group]
+  repeated_source <- unique(source[duplicated(fs::path_abs(
+    source,
+    start = .path_get()
+  ))])
+  routes <- lapply(outputs, .build_doc_output_label)[group]
+  index <- rep(seq_along(source), lengths(routes))
+  source <- source[index]
+  target <- basename(source)
+  group <- group[index]
+  label <- as.character(unlist(routes, use.names = FALSE))
   if (!length(source)) {
     return(list(source = source, target = target, label = label))
   }
@@ -70,13 +99,14 @@
   overlap <- duplicated(keys) |
     duplicated(keys, fromLast = TRUE) |
     in_project(target)
-  nested <- group %in% group[overlap]
+  groups <- file.path(label, group)
+  nested <- groups %in% groups[overlap]
   target[nested] <- as.character(fs::path_rel(
     source[nested],
     start = .path_get()
   ))
   conflict <- duplicated(file.path(label, target)) |
-    duplicated(fs::path_abs(source, start = .path_get())) |
+    source %in% repeated_source |
     startsWith(target, "../") |
     in_project(target)
   if (any(conflict)) {
@@ -247,9 +277,14 @@
     prefix <- .build_copy_docs_quarto_fn_prefix_get(frontmatter, script)
     .build_copy_docs_quarto_path_get(format, prefix)
   })
-  files <- unlist(paths, use.names = FALSE)
-  files <- files[!endsWith(files, "_files")]
-  unique(c(paste0(tools::file_path_sans_ext(script), "_files"), files))
+  paths <- unlist(paths, use.names = FALSE)
+  files <- paths[!endsWith(paths, "_files")]
+  assets <- paths[endsWith(paths, "_files")]
+  unique(c(
+    paste0(tools::file_path_sans_ext(script), "_files"),
+    files,
+    assets[dir.exists(assets)]
+  ))
 }
 
 .build_copy_docs_quarto_format_get <- function(frontmatter) {
@@ -289,7 +324,7 @@
 
 .build_copy_docs_quarto_fn_prefix_get <- function(frontmatter, fn) {
   if (!"output-file" %in% names(frontmatter)) {
-    return(sub("\\.qmd$", "", fn, ignore.case = TRUE))
+    return(tools::file_path_sans_ext(fn))
   }
   output_file <- sub(
     "\\.qmd$",
@@ -413,7 +448,15 @@
 # ------------------
 
 .build_frontmatter_get <- function(path) {
-  txt_vec <- readLines(path, warn = FALSE)
+  txt_vec <- if (tolower(tools::file_ext(path)) == "ipynb") {
+    .notebook_first_cell(jsonlite::read_json(path))
+  } else {
+    readLines(path, warn = FALSE)
+  }
+  .build_frontmatter_lines(txt_vec)
+}
+
+.build_frontmatter_lines <- function(txt_vec) {
   txt_vec <- gsub("\\s+$", "", txt_vec)
   ind_vec_frontmatter <- which(txt_vec == "---")
   # No frontmatter, or an empty frontmatter block.
@@ -439,13 +482,26 @@
   path,
   output_run,
   target = basename(path),
-  label = "docs"
+  label = "docs",
+  keep = rep(FALSE, length(path))
 ) {
   count <- 0L
   for (i in seq_along(path)) {
     count <- count +
-      .build_copy_docs_paths_file(path[[i]], output_run, target[[i]], label)
-    .build_copy_docs_paths_dir(path[[i]], output_run, target[[i]], label)
+      .build_copy_docs_paths_file(
+        path[[i]],
+        output_run,
+        target[[i]],
+        label,
+        keep[[i]]
+      )
+    .build_copy_docs_paths_dir(
+      path[[i]],
+      output_run,
+      target[[i]],
+      label,
+      keep[[i]]
+    )
   }
   if (count > 0L) {
     destination <- if (output_run) {
@@ -464,7 +520,8 @@
   path,
   output_run,
   target = basename(path),
-  label = "docs"
+  label = "docs",
+  keep = FALSE
 ) {
   if (!file.exists(path) || !fs::is_file(path)) {
     return(invisible(FALSE))
@@ -480,7 +537,11 @@
     invisible(file.remove(file_to))
   }
 
-  fs::file_move(path, file_to)
+  if (keep) {
+    fs::file_copy(path, file_to)
+  } else {
+    fs::file_move(path, file_to)
+  }
   invisible(TRUE)
 }
 
@@ -488,7 +549,8 @@
   path,
   output_run,
   target = basename(path),
-  label = "docs"
+  label = "docs",
+  keep = FALSE
 ) {
   if (!file.exists(path) || !fs::is_dir(path)) {
     return(invisible(FALSE))
@@ -502,12 +564,12 @@
     return(invisible(TRUE))
   }
 
-  .dir_move_exact(
-    path_dir_from = path,
-    path_dir_to = path_dir_to,
-    fn_exc = "CHANGELOG.md"
-  )
-  .build_copy_docs_paths_rm_dir(path)
+  if (keep) {
+    .dir_copy(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = TRUE)
+  } else {
+    .dir_move_exact(path, path_dir_to, fn_exc = "CHANGELOG.md")
+    .build_copy_docs_paths_rm_dir(path)
+  }
   invisible(TRUE)
 }
 

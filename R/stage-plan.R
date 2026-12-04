@@ -82,7 +82,7 @@
 
 # Bind only selected nodes to this checkout. Existing paths are read here;
 # stage inputs may arrive from build.source, hooks or a producer later.
-.stage_plan <- function(plan) {
+.stage_plan <- function(plan, quarto_profile = NULL) {
   nodes <- plan[["stages"]]
   if (!length(nodes)) {
     return(NULL)
@@ -149,7 +149,7 @@
 
   nodes <- lapply(.stage_order(nodes), function(node) {
     scripts <- .scripts_get_final(node$scripts)
-    engines <- .engines_get(scripts)
+    engines <- .engines_get(scripts, quarto_profile)
     node$engines <- engines
     if (!node$barrier) {
       for (phase in c("pre", "post")) {
@@ -187,8 +187,10 @@
   # Renderers write these labels even if their stages do not declare them.
   # Collection and its cleanup happen after every stage has finished.
   nodes <- lapply(nodes, function(node) {
-    labels <- .build_docs_labels(node$engines)
-    node$docs <- unique(labels[!is.na(labels)])
+    node$docs <- unique(unlist(
+      .build_docs_labels(node$engines),
+      use.names = FALSE
+    ))
     node
   })
   for (label in unique(unlist(lapply(nodes, `[[`, "docs")))) {

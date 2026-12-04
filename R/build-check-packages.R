@@ -156,6 +156,7 @@ projr_build_check_packages <- function(profile = NULL) {
     bookdown = "bookdown",
     quarto_project = "quarto",
     quarto_document = "quarto",
+    notebook = "quarto",
     rmd = "rmarkdown"
   )
   required <- unname(packages[intersect(engines, names(packages))])

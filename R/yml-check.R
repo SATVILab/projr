@@ -355,7 +355,8 @@ projr_yml_check <- function(profile = NULL) {
       "source",
       "pipeline",
       "clear-output",
-      "readme"
+      "readme",
+      "execute-notebooks"
     )
   )
   .assert_in_single(
@@ -366,6 +367,7 @@ projr_yml_check <- function(profile = NULL) {
   if ("readme" %in% nm_vec) {
     .assert_flag(yml_build[["readme"]], nm = "build.readme")
   }
+  .assert_flag(yml_build[["execute-notebooks"]], nm = "build.execute-notebooks")
   .assert_flag(.yml_build_get_dev_output(profile))
 }
 

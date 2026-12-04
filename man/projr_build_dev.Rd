@@ -18,8 +18,11 @@ projr_build_dev(
 \arguments{
 \item{scripts}{Character vector of paths or a list of script selections.
 Paths or glob patterns for scripts to build, relative to the project root
-or absolute. Supported types are \code{.R} and \code{.py} scripts and \code{.Rmd} and
-\code{.qmd} documents. Python scripts run with \code{PROJR_PYTHON}, \code{python3} or
+or absolute. Supported types are \code{.R} and \code{.py} scripts and \code{.Rmd}, \code{.qmd},
+\code{.ipynb}, \code{.typ}, \code{.tex} and \code{.md} documents. Select \code{.typ}, \code{.tex} and
+\code{.md} by exact path or with an extension-specific glob. Notebooks execute
+by default. Set \code{build.execute-notebooks: false} to use Quarto's execution
+settings. Python scripts run with \code{PROJR_PYTHON}, \code{python3} or
 \code{python}. Prefix a pattern with \code{!} to exclude matches. Use an empty
 character vector or \code{""} to skip running scripts. With a pipeline
 selected, these scripts take the place of \code{dev.scripts} and combine with
@@ -50,8 +53,10 @@ engine, use its native arguments directly, e.g. \code{list(quiet = TRUE)} for
 one or more standalone R Markdown documents. When multiple engines run,
 group options by engine, e.g.
 \code{list(quarto_project = list(profile = "print"), rmd = list(quiet = TRUE))}.
-Use \code{quarto_project} or \code{quarto_document} for \code{\link[quarto:quarto_render]{quarto::quarto_render()}},
+Use \code{quarto_project}, \code{quarto_document} or \code{notebook} for \code{\link[quarto:quarto_render]{quarto::quarto_render()}},
 \code{rmd} for \code{\link[rmarkdown:render]{rmarkdown::render()}} and \code{bookdown} for \code{\link[bookdown:render_book]{bookdown::render_book()}}.
+The \code{typst}, \code{latex} and \code{pandoc} engines accept a character vector under
+\code{args} for extra command-line options.
 Plain R (\code{r}) and Python (\code{python}) scripts take no render options. Omit any engine to use its
 defaults. The default \code{list()} works for any selection.
 Quarto renders in the foreground so later scripts and hooks see its output.}

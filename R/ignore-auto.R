@@ -22,9 +22,21 @@ projr_ignore_auto <- function() {
   .ignore_auto(FALSE)
 }
 
-.ignore_auto <- function(archive_local) {
+.ignore_auto <- function(archive_local, documents = character()) {
   previous <- setwd(.path_get())
   on.exit(setwd(previous))
+  configured <- trimws(c(.yml_scripts_get(NULL), .yml_dev_get_scripts(NULL)))
+  configured <- configured[nzchar(configured) & !startsWith(configured, "!")]
+  documents <- c(
+    documents,
+    .scripts_get_inc_all_qmd(),
+    .scripts_get_inc_all_rmd(),
+    .scripts_get_inc_all_notebooks(),
+    .scripts_expand_patterns(configured, select = TRUE)
+  )
+  documents <- documents[
+    tolower(tools::file_ext(documents)) %in% names(.document_engines)
+  ]
   .cli_debug("Updating .gitignore and .Rbuildignore with projr-managed ignores")
   # ignore directories specified in
   # `_projr.yml`
@@ -33,8 +45,7 @@ projr_ignore_auto <- function() {
   .ignore_auto_yml()
   .ignore_project_state()
   .ignore_auto_env()
-  .ignore_auto_build_source()
-  .ignore_auto_build_tex()
+  .ignore_auto_build_tex(.ignore_document_sources(documents))
   .ignore_auto_ext()
   # directories at root level
   # unspecified by `directories` key
@@ -43,14 +54,7 @@ projr_ignore_auto <- function() {
   .ignore_auto_devcontainer()
   .ignore_auto_github()
   .ignore_auto_vscode() # also code-workspace files
-  configured <- c(.yml_scripts_get(NULL), .yml_dev_get_scripts(NULL))
-  configured <- trimws(configured)
-  configured <- configured[nzchar(configured) & !startsWith(configured, "!")]
-  .ignore_auto_document_outputs(c(
-    .scripts_get_inc_all_qmd(),
-    .scripts_get_inc_all_rmd(),
-    .scripts_expand_patterns(configured)
-  ))
+  .ignore_auto_document_outputs(documents)
   .ignore_auto_dest_local(archive_local)
   invisible(TRUE)
 }
@@ -170,16 +174,6 @@ projr_ignore_auto <- function() {
   .ignore_auto_file_git("_environment.local")
 }
 
-# projr build files
-# -------------------------------------------------------------------------
-.ignore_auto_build_source <- function() {
-  path_vec <- list.files(
-    path = .path_get(),
-    pattern = "\\.qmd$|\\.rmd$|\\.Rmd$"
-  )
-  .ignore_auto_file_rbuild(path_vec)
-}
-
 # content files
 # -------------------------------------------------------------------------
 
@@ -214,7 +208,6 @@ projr_ignore_auto <- function() {
     "\\.csv",
     "\\.tsv",
     "\\.json",
-    "\\.md", # Include .md files here to ignore them in Rbuildignore
     "\\.knit\\.md",
     "\\.utf8\\.md",
     "\\.tmp",
@@ -243,6 +236,10 @@ projr_ignore_auto <- function() {
     pattern = pattern
   ) |>
     setdiff(.ignore_auto_readme_keep())
+  path_vec <- path_vec[
+    !tolower(tools::file_ext(path_vec)) %in% names(.document_engines) |
+      grepl("[.](knit|utf8)[.]md$", path_vec)
+  ]
   .ignore_auto_file_rbuild(path_vec)
 }
 
@@ -268,7 +265,6 @@ projr_ignore_auto <- function() {
     "\\.csv",
     "\\.tsv",
     "\\.json",
-    "\\.md",
     "\\.knit\\.md",
     "\\.utf8\\.md",
     "\\.tmp",
@@ -343,13 +339,13 @@ projr_ignore_auto <- function() {
 # Ignore tex files based on build files
 # ===========================================================================
 
-.ignore_auto_build_tex <- function() {
-  .ignore_auto_build_tex_bookdown()
-  .ignore_auto_build_tex_quarto()
-  .ignore_auto_build_tex_rqmd()
+.ignore_auto_build_tex <- function(protected = character()) {
+  .ignore_auto_build_tex_bookdown(protected)
+  .ignore_auto_build_tex_quarto(protected)
+  .ignore_auto_build_tex_rqmd(protected)
 }
 
-.ignore_auto_build_tex_bookdown <- function() {
+.ignore_auto_build_tex_bookdown <- function(protected = character()) {
   if (!.engine_get_auto() == "bookdown") {
     return(invisible(FALSE))
   }
@@ -362,7 +358,7 @@ projr_ignore_auto <- function() {
     book_filename <- "_main"
   }
   path_tex <- paste0(book_filename, ".tex")
-  if (!file.exists(.path_get(path_tex))) {
+  if (path_tex %in% protected || !file.exists(.path_get(path_tex))) {
     return(invisible(FALSE))
   }
 
@@ -370,18 +366,18 @@ projr_ignore_auto <- function() {
   paste0(book_filename, ".tex") |> .ignore_auto_file_rbuild()
 }
 
-.ignore_auto_build_tex_quarto <- function() {
+.ignore_auto_build_tex_quarto <- function(protected = character()) {
   if (!.engine_get_auto() == "quarto_project") {
     return(invisible(FALSE))
   }
-  if (!file.exists(.path_get("index.tex"))) {
+  if ("index.tex" %in% protected || !file.exists(.path_get("index.tex"))) {
     return(invisible(FALSE))
   }
   .ignore_auto_file_git("index.tex")
   .ignore_auto_file_rbuild("index.tex")
 }
 
-.ignore_auto_build_tex_rqmd <- function() {
+.ignore_auto_build_tex_rqmd <- function(protected = character()) {
   path_vec <- list.files(
     path = .path_get(),
     pattern = "\\.qmd$|\\.Rmd|\\.rmd"
@@ -390,7 +386,7 @@ projr_ignore_auto <- function() {
   if (.is_len_0(path_vec)) {
     return(invisible(FALSE))
   }
-  path_vec <- path_vec[file.exists(.path_get(path_vec))]
+  path_vec <- setdiff(path_vec[file.exists(.path_get(path_vec))], protected)
   if (.is_len_0(path_vec)) {
     return(invisible(FALSE))
   }
@@ -411,8 +407,9 @@ projr_ignore_auto <- function() {
   scripts <- scripts[
     fs::path_has_parent(scripts, root) &
       file.exists(scripts) &
-      tolower(tools::file_ext(scripts)) %in% c("qmd", "rmd")
+      tolower(tools::file_ext(scripts)) %in% names(.document_engines)
   ]
+  scripts <- setdiff(scripts, file.path(root, "README.md"))
   if (length(scripts) == 0L) {
     return(invisible(FALSE))
   }
@@ -425,12 +422,15 @@ projr_ignore_auto <- function() {
         .build_frontmatter_get(script),
         error = function(error) list()
       )
-      if (tolower(tools::file_ext(script)) == "qmd") {
+      engine <- unname(.document_engines[tolower(tools::file_ext(script))])
+      if (engine %in% c("quarto_document", "notebook")) {
         .build_copy_docs_quarto_paths_get(frontmatter, script)
-      } else {
+      } else if (engine == "rmd") {
         format <- .build_copy_docs_rmd_format_get(frontmatter)
         prefix <- .build_copy_docs_rmd_fn_prefix_get(script)
         .build_copy_docs_rmd_path_get(format, prefix)
+      } else {
+        .build_native_document_path(script, engine)
       }
     }),
     use.names = FALSE
@@ -448,26 +448,47 @@ projr_ignore_auto <- function() {
     paste0(source_stems, "_files"),
     paste0(source_stems, "_cache")
   )
-  if (file.exists(readme)) {
+  if (file.exists(readme) || file.exists(file.path(root, "README.md"))) {
     # Keep the publication and linked figures even if another document shares its stem.
     files <- setdiff(files, file.path(root, "README.md"))
     directories <- setdiff(directories, file.path(root, "README_files"))
   }
-  quarto <- scripts[tolower(tools::file_ext(scripts)) == "qmd"]
+  quarto <- scripts[tolower(tools::file_ext(scripts)) %in% c("qmd", "ipynb")]
   if (length(quarto) > 0L) {
     directories <- c(
       directories,
       file.path(unique(c(root, dirname(quarto))), ".quarto")
     )
   }
+  notebooks <- scripts[tolower(tools::file_ext(scripts)) == "ipynb"]
+  if (length(notebooks)) {
+    directories <- c(
+      directories,
+      file.path(dirname(notebooks), ".ipynb_checkpoints")
+    )
+  }
 
   # Anchor each rule to the project and keep source and final docs paths available.
   files <- fs::path_rel(unique(c(files, intermediates)), start = root)
+  files <- setdiff(files, .ignore_document_sources(scripts))
   directories <- fs::path_rel(unique(directories), start = root)
   .ignore_auto_file_git(c(paste0("/", files), paste0("/", directories, "/")))
   .ignore_auto_file_rbuild(files)
   .ignore_auto_dir_rbuild(directories)
   invisible(TRUE)
+}
+
+.ignore_document_sources <- function(scripts) {
+  root <- .path_get()
+  sources <- fs::path_rel(fs::path_abs(scripts, start = root), start = root)
+  tracked <- if (.git_repo_check_exists()) {
+    previous <- setwd(root)
+    on.exit(setwd(previous), add = TRUE)
+    .git_get_tracked(".")
+  }
+  # Tracked TeX and Markdown might share a stem with a renderer's input.
+  protected <- tracked[tolower(tools::file_ext(tracked)) %in% c("tex", "md")]
+  unique(c(as.character(sources), protected, "README.md", "README.Rmd"))
 }
 
 .ignore_auto_document_suffixes <- function() {
@@ -476,6 +497,7 @@ projr_ignore_auto <- function() {
     ".knit.md",
     ".utf8.md",
     ".rmarkdown",
+    ".quarto_ipynb",
     ".log",
     ".aux",
     ".out",
@@ -487,7 +509,11 @@ projr_ignore_auto <- function() {
     ".blg",
     ".nav",
     ".snm",
-    ".vrb"
+    ".vrb",
+    ".bcf",
+    ".run.xml",
+    ".xdv",
+    ".dvi"
   )
 }
 
@@ -506,23 +532,65 @@ projr_ignore_auto <- function() {
   files[!dir.exists(files)]
 }
 
-.ignore_auto_failed_document_outputs <- function(directories, before) {
+.ignore_auto_new_document_outputs <- function(directories, before, documents) {
   tryCatch(
     {
       files <- setdiff(.ignore_auto_document_intermediates(directories), before)
-      paths <- fs::path_rel(files, start = .path_get())
+      paths <- setdiff(
+        as.character(fs::path_rel(files, start = .path_get())),
+        .ignore_document_sources(documents)
+      )
       if (length(paths) > 0L) {
-        # Keep discovered filenames across future automatic ignore refreshes.
-        projr_ignore_file_git(paste0("/", paths))
-        projr_ignore_file_rbuild(paths)
+        .ignore_record_intermediates(".gitignore", paste0("/", paths))
+        .ignore_record_intermediates(
+          ".Rbuildignore",
+          paste0("^", .regex_escape(paths), "$")
+        )
       }
     },
     error = function(error) {
       .cli_debug(
-        "Could not ignore failed render intermediates: {conditionMessage(error)}"
+        "Could not ignore render intermediates: {conditionMessage(error)}"
       )
     }
   )
+}
+
+# Record discoveries outside the regenerated block without moving manual rules.
+.ignore_record_intermediates <- function(name, rules) {
+  path <- .path_get(name)
+  lines <- .ignore_path_read(path)
+  top <- .ignore_path_get_ind(lines, path)[["top"]]
+  after <- if (is.na(top)) length(lines) else top - 1L
+  .ignore_path_write(
+    append(lines, setdiff(rules, lines), after),
+    path,
+    refresh_directories = FALSE
+  )
+}
+
+.ignore_auto_document_products <- function(products, documents) {
+  root <- .path_get()
+  paths <- fs::path_abs(products, start = root)
+  paths <- paths[file.exists(paths) & fs::path_has_parent(paths, root)]
+  # A renderer can write directly into a configured output directory, whose
+  # ignore policy belongs to the directory declaration.
+  for (label in .yml_dir_get_label_out(NULL)) {
+    directory <- fs::path_abs(.yml_dir_get_path(label, NULL), start = root)
+    paths <- paths[!.path_within(paths, directory)]
+  }
+  files <- as.character(fs::path_rel(paths[!dir.exists(paths)], start = root))
+  files <- setdiff(files, .ignore_document_sources(documents))
+  dirs <- setdiff(
+    as.character(fs::path_rel(paths[dir.exists(paths)], start = root)),
+    "README_files"
+  )
+  .ignore_auto_file_git(c(
+    paste0("/", files, recycle0 = TRUE),
+    paste0("/", dirs, "/", recycle0 = TRUE)
+  ))
+  .ignore_auto_file_rbuild(files)
+  .ignore_auto_dir_rbuild(dirs)
 }
 
 # ===========================================================================

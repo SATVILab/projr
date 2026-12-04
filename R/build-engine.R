@@ -20,9 +20,13 @@
     build_error <- switch(
       engine,
       "bookdown" = .build_engine_bookdown(args_engine),
-      "quarto_project" = .build_engine_quarto_project(args_engine),
+      "quarto_project" = .build_engine_quarto_project(args_engine, scripts),
       "quarto_document" = .build_engine_qmd(scripts, args_engine),
+      "notebook" = .build_engine_qmd(scripts, args_engine, notebook = TRUE),
       "rmd" = .build_engine_rmd(scripts, args_engine, collect_paths),
+      "typst" = ,
+      "latex" = ,
+      "pandoc" = .build_engine_native_document(scripts, engine, args_engine),
       "r" = ,
       "python" = tryCatch(.script_run(scripts), error = function(e) {
         message <- conditionMessage(e)
@@ -43,7 +47,7 @@
     return(invisible(build_error[["paths"]]))
   }
   .build_engine_error(build_error, version_run_on_list)
-  if (collect_paths && identical(engine, "quarto_document")) {
+  if (collect_paths && engine %in% c("quarto_document", "notebook")) {
     return(invisible(.build_copy_docs_quarto_paths_get(
       .build_frontmatter_get(scripts),
       scripts,
@@ -88,9 +92,16 @@
   )
 }
 
-.build_engine_quarto_project <- function(args_engine) {
+.build_engine_quarto_project <- function(args_engine, scripts = NULL) {
   .dep_install("quarto")
   .cli_step("Rendering Quarto project")
+  if (is.null(args_engine[["execute"]]) && .build_notebooks_execute()) {
+    restore <- .build_project_notebook_execution(
+      scripts,
+      args_engine[["profile"]]
+    )
+    on.exit(restore(), add = TRUE)
+  }
   if (length(args_engine[["profile"]])) {
     # A profile can override the staging directory set in the root Quarto YAML.
     output_dir <- .yml_quarto_get_output_dir()
@@ -110,12 +121,16 @@
   paste0("Error rendering Quarto project ", err_msg)
 }
 
-.build_engine_qmd <- function(scripts, args_engine) {
+.build_engine_qmd <- function(scripts, args_engine, notebook = FALSE) {
   .dep_install("quarto")
-  fn_vec <- .build_engine_doc_fn_get(scripts = scripts, type = "qmd")
+  fn_vec <- if (notebook) scripts else .build_engine_doc_fn_get(scripts, "qmd")
   for (x in fn_vec) {
     .cli_step("Rendering Quarto document {fs::path_rel(x)}")
     args <- .build_quarto_embed_args(x, c(list(input = x), args_engine))
+    if (notebook && is.null(args[["execute"]])) {
+      enabled <- .notebook_execute(.build_frontmatter_get(x))
+      args$execute <- enabled %||% if (.build_notebooks_execute()) TRUE
+    }
     x_return <- try(.build_quarto_render(args))
     if (.is_try_error(x_return)) {
       break

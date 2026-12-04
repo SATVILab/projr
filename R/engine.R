@@ -17,6 +17,8 @@
     return("quarto_document")
   } else if (length(list.files(.path_get(), pattern = "\\.Rmd$|\\.rmd$")) > 0) {
     return("rmd")
+  } else if (length(.scripts_get_inc_all_notebooks())) {
+    return("notebook")
   } else {
     character(1L)
   }
@@ -35,6 +37,13 @@
     return("quarto_document")
   } else if (has_rmd) {
     return("rmd")
+  } else if (
+    any(tolower(tools::file_ext(scripts)) %in% c("ipynb", "typ", "tex", "md"))
+  ) {
+    return(unname(.document_engines[intersect(
+      tolower(tools::file_ext(scripts)),
+      c("ipynb", "typ", "tex", "md")
+    )[[1L]]]))
   } else if (has_r) {
     return("r")
   } else {
