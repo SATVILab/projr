@@ -1,6 +1,6 @@
 # Changelog
 
-## projr (development version)
+## projr 0.18.0
 
 - GitHub remotes accept `prefix`, which starts every asset name
   (`<prefix>-output-v1.2.3.zip`, `<prefix>-manifest.zip`), so several

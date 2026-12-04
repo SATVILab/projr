@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.17.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.18.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,6 +44,12 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0180">0.18.0<a class="anchor" aria-label="anchor" href="#id_0180"></a></h2>
+<ul><li>Flat GitHub releases accept a <code>prefix</code> (#1160), keep projr metadata in one <code>&lt;prefix&gt;-projr.zip</code> bundle (#1161) and can split label archives into <code>-partNNofMM.zip</code> parts by size or file count (#1162).</li>
+<li>Send builds to Zenodo drafts through the GitHub release layer, with draft discovery by concept search, checksum comparison of copied files, a not-behind check, lock re-checks, HTTP 429 retries and a whole-build quota check before any upload (#303, #1166).</li>
+<li>Check the Git upstream before <code>build.source</code> downloads, log transfer progress in the detailed build log, add <code>projr_source(log = TRUE)</code>, and add the <code>projr_auth_*()</code> token helpers and <code><a href="reference/projr_devcontainer_auth_forward.html">projr_devcontainer_auth_forward()</a></code>.</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0170">0.17.0<a class="anchor" aria-label="anchor" href="#id_0170"></a></h2>
 <ul><li>Resolve one lightweight Git tag per production build with branch-aware <code>build.git.tag: true</code>, custom <code>build.git.tag</code> templates, <code>@git-tag</code> release matching, and saved-tag publication retries.</li>
