@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.17.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,6 +42,14 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.17.0" id="projr-0170">projr 0.17.0<a class="anchor" aria-label="anchor" href="#projr-0170"></a></h2>
+<ul><li>
+<code>build.git.tag: true</code> now uses <code>@version</code> (such as <code>v1.2.3</code>) on <code>main</code> and <code>@version-@branch</code> with projr’s branch encoding (such as <code>v1.2.3-feature_2ffoo</code>, distinct from <code>v1.2.3-feature-foo</code>) on other branches. <code>build.git.tag</code> also accepts an explicit template string such as <code>"@version-@branch"</code>, while keeping <code>VERSION</code>, <code>DESCRIPTION</code>, and <code>@version</code> as the project version.</li>
+<li>Added the <code>@git-tag</code> placeholder so versioned GitHub Releases match the build’s resolved lightweight Git tag across branches and <code><a href="../reference/projr_publish_retry.html">projr_publish_retry()</a></code> runs, while preserving rolling archive tags and existing omitted/<code>false</code> tagging behavior.</li>
+<li>Expanded supported document types to include Jupyter notebooks (<code>.ipynb</code>, with <code>build.execute-notebooks</code> defaulting to <code>true</code> and <code>args_engine$notebook</code>), Typst (<code>.typ</code>), LaTeX (<code>.tex</code>), and Markdown (<code>.md</code>) documents.</li>
+<li>Standalone document routing (<code>directories.&lt;label&gt;.documents</code>) now collects each document and its companion assets into every matching docs directory, sending unmatched documents to <code>docs</code> (<a href="https://github.com/SATVILab/projr/issues/1156" class="external-link">#1156</a>).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.16.3" id="projr-0163">projr 0.16.3<a class="anchor" aria-label="anchor" href="#projr-0163"></a></h2>
 <ul><li>Route standalone Quarto and R Markdown documents and their companion assets to named documentation directories with <code>directories.&lt;label&gt;.documents</code>. Each directory has its own manifest and can be selected for archiving.</li>

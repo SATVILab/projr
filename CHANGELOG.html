@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.17.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,6 +44,11 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0170">0.17.0<a class="anchor" aria-label="anchor" href="#id_0170"></a></h2>
+<ul><li>Resolve one lightweight Git tag per production build with branch-aware <code>build.git.tag: true</code>, custom <code>build.git.tag</code> templates, <code>@git-tag</code> release matching, and saved-tag publication retries.</li>
+<li>Expand document rendering to <code>.ipynb</code>, <code>.typ</code>, <code>.tex</code>, and <code>.md</code> sources and allow standalone documents to route into multiple docs directories (#1156).</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0160">0.16.0<a class="anchor" aria-label="anchor" href="#id_0160"></a></h2>
 <ul><li>Verify project paths, staged inputs, archive payloads and rollback copies before replacing files. Use the stored Git build to verify a publication retry.</li>

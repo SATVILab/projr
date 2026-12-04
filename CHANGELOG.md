@@ -1,5 +1,14 @@
 # Technical changelog
 
+## 0.17.0
+
+- Resolve one lightweight Git tag per production build with branch-aware
+  `build.git.tag: true`, custom `build.git.tag` templates, `@git-tag`
+  release matching, and saved-tag publication retries.
+- Expand document rendering to `.ipynb`, `.typ`, `.tex`, and `.md`
+  sources and allow standalone documents to route into multiple docs
+  directories (#1156).
+
 ## 0.16.0
 
 - Verify project paths, staged inputs, archive payloads and rollback

@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.17.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -557,11 +557,15 @@ separately.</td>
 <tr class="even">
 <td><code>build.git</code></td>
 <td>A boolean, or a mapping with booleans <code>commit</code>,
-<code>add-untracked</code>, <code>push</code>, and <code>tag</code>. The
-first build writes <code>false</code> when there is no Git checkout, or
-disables push when the branch has no upstream. Production defaults
-enable commits, adding untracked files, and pushing. Version tags are
-opt-in.</td>
+<code>add-untracked</code>, and <code>push</code>, plus <code>tag</code>
+(boolean or template string). The first build writes <code>false</code>
+when there is no Git checkout, or disables push when the branch has no
+upstream. Production defaults enable commits, adding untracked files,
+and pushing. Automatic Git tags are opt-in: <code>tag: true</code> uses
+<code>@version</code> on <code>main</code> and
+<code>@version-@branch</code> on other branches, and an explicit
+template string such as <code>"@version-@branch"</code> always applies
+that template.</td>
 </tr>
 <tr class="odd">
 <td><code>build.restrictions.branch</code></td>
@@ -1025,28 +1029,41 @@ GitHub.</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
 <span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
 <span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">    </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
-<p>With commits and pushing enabled, projr pushes a lightweight tag such
-as <code>v1.2.3</code> to the branch’s upstream remote in the same Git
-transaction as the production commit. The tag identifies the commit
-containing the released <code>DESCRIPTION</code> and any tracked package
-data. It requires the Git executable and a remote that supports atomic
-pushes. A conflicting tag causes the push to fail before archive
-uploads. Development builds skip tagging.</p>
+<p>With commits and pushing enabled, projr resolves one lightweight Git
+tag per production build and pushes it to the branch’s upstream remote
+in the same Git transaction as the production commit. With
+<code>tag: true</code>, <code>main</code> uses <code>@version</code>
+(such as <code>v1.2.3</code>) and other branches use
+<code>@version-@branch</code> with projr’s branch encoding (for example,
+<code>v1.2.3-feature_2ffoo</code> on <code>feature/foo</code>, distinct
+from <code>v1.2.3-feature-foo</code> on <code>feature-foo</code>).
+Supply a template string such as <code>tag: "@version-@branch"</code> to
+always include the branch suffix, including on <code>main</code>.
+<code>VERSION</code>, <code>DESCRIPTION</code>, and
+<code>@version</code> keep the project version. The tag identifies the
+commit containing the released <code>DESCRIPTION</code> and any tracked
+package data. It requires the Git executable and a remote that supports
+atomic pushes. A conflicting tag on another commit causes the push to
+fail before archive uploads. Development builds skip tagging.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"owner/repo@v1.2.3"</span><span class="op">)</span></span></code></pre></div>
 <p>To also create a GitHub Release, select <code>code</code> or
 <code>package</code> explicitly on a GitHub destination in the
-repository receiving the Git push. Use <code>tag: "@version"</code> for
-a release named <code>v1.2.3</code>. Add any directory labels you want
-on the same release.</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
-<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
-<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="at">    </span><span class="fu">release</span><span class="kw">:</span></span>
-<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="st">"@version"</span></span>
-<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
-<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a><span class="at">    </span><span class="fu">release</span><span class="kw">:</span></span>
-<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">code</span><span class="kw">,</span><span class="at"> package</span><span class="kw">,</span><span class="at"> docs</span><span class="kw">]</span></span></code></pre></div>
+repository receiving the Git push. Use <code>tag: "@git-tag"</code> to
+match the build’s resolved Git tag across branches (or
+<code>tag: "@version"</code> on <code>main</code> or when
+<code>build.git.tag</code> is omitted or <code>false</code>). Add any
+directory labels you want on the same release.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="at">    </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="at">    </span><span class="fu">release</span><span class="kw">:</span></span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">code</span><span class="kw">,</span><span class="at"> package</span><span class="kw">,</span><span class="at"> docs</span><span class="kw">]</span></span>
+<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
+<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a><span class="at">    </span><span class="fu">release</span><span class="kw">:</span></span>
+<span id="cb12-10"><a href="#cb12-10" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="st">"@git-tag"</span></span></code></pre></div>
 <p>Use <code>remotes.content: [code, package]</code> to share a content
 default across selected remotes. Entries under <code>build.dest</code>
 and content declared for an individual remote take precedence.
@@ -1102,17 +1119,25 @@ for build 1.2.3.</td>
 <code>__detached-</code> followed by the full commit SHA.</td>
 </tr>
 <tr class="odd">
+<td><code>@git-tag</code></td>
+<td>Resolves to the build’s Git tag (<code>v1.2.3</code> on
+<code>main</code> and <code>v1.2.3-feature_2ffoo</code> on
+<code>feature/foo</code> with <code>build.git.tag: true</code>, or the
+expanded <code>build.git.tag</code> template; <code>@version</code> when
+<code>build.git.tag</code> is omitted or <code>false</code>).</td>
+</tr>
+<tr class="even">
 <td><code>@uuid</code></td>
 <td>A fresh UUIDv4 for each build, shared by that build’s scripts,
 renderers, paths and release operations.</td>
 </tr>
 </tbody>
 </table>
-<p>The build supplies the values for all three placeholders. For
-example, <code>figures-@branch</code> uses the branch of the analysis
-being built even when the release is hosted in a separate repository.
-The optional <code>branch</code> setting selects the commit for a new
-GitHub tag in that destination repository.</p>
+<p>The build supplies the values for these placeholders. For example,
+<code>figures-@branch</code> uses the branch of the analysis being built
+even when the release is hosted in a separate repository. The optional
+<code>branch</code> setting selects the commit for a new GitHub tag in
+that destination repository.</p>
 <p>Quote a YAML string that begins with <code>@</code>. A placeholder
 ends at the end of the string or before a hyphen, underscore, period,
 ordinary space or path separator. For instance,

@@ -1,5 +1,27 @@
 # Changelog
 
+## projr 0.17.0
+
+- `build.git.tag: true` now uses `@version` (such as `v1.2.3`) on `main`
+  and `@version-@branch` with projr’s branch encoding (such as
+  `v1.2.3-feature_2ffoo`, distinct from `v1.2.3-feature-foo`) on other
+  branches. `build.git.tag` also accepts an explicit template string
+  such as `"@version-@branch"`, while keeping `VERSION`, `DESCRIPTION`,
+  and `@version` as the project version.
+- Added the `@git-tag` placeholder so versioned GitHub Releases match
+  the build’s resolved lightweight Git tag across branches and
+  [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
+  runs, while preserving rolling archive tags and existing
+  omitted/`false` tagging behavior.
+- Expanded supported document types to include Jupyter notebooks
+  (`.ipynb`, with `build.execute-notebooks` defaulting to `true` and
+  `args_engine$notebook`), Typst (`.typ`), LaTeX (`.tex`), and Markdown
+  (`.md`) documents.
+- Standalone document routing (`directories.<label>.documents`) now
+  collects each document and its companion assets into every matching
+  docs directory, sending unmatched documents to `docs`
+  ([\#1156](https://github.com/SATVILab/projr/issues/1156)).
+
 ## projr 0.16.3
 
 - Route standalone Quarto and R Markdown documents and their companion
