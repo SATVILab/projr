@@ -76,18 +76,14 @@
     character(1L),
     if (is.null(draft)) "key" else "filename"
   )
-  wanted <- unlist(def[["files"]]) %||% keys
-  missing <- setdiff(wanted, keys)
-  if (length(missing)) {
-    stop(
-      "Zenodo ",
-      kind,
-      " ",
-      record[["id"]],
-      " has no ",
-      paste(missing, collapse = ", "),
-      ".",
-      call. = FALSE
+  wanted <- unlist(def[["files"]])
+  if (is.null(wanted)) {
+    wanted <- keys
+  } else {
+    wanted <- .glob_select(
+      wanted,
+      keys,
+      paste("Zenodo", kind, record[["id"]], "files")
     )
   }
   files <- files[match(wanted, keys)]

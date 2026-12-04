@@ -224,6 +224,16 @@ test_that("mixed standalone documents collect the outputs requested for each eng
         "report.Rmd"
       )
       writeLines("# Quarto report", "summary.qmd")
+      config <- .yml_get("default")
+      config$directories$`docs-html` <- list(
+        path = "html-reports",
+        documents = "report.Rmd"
+      )
+      config$directories$`docs-markdown` <- list(
+        path = "markdown-reports",
+        documents = "summary.qmd"
+      )
+      yaml::write_yaml(config, "_projr.yml")
       projr_build_dev(
         scripts = c("report.Rmd", "summary.qmd"),
         args_engine = list(
@@ -239,9 +249,10 @@ test_that("mixed standalone documents collect the outputs requested for each eng
         )
       )
 
-      docs <- projr_path_get_dir("docs", safe = TRUE)
-      expect_true(file.exists(file.path(docs, "renamed.html")))
-      expect_true(dir.exists(file.path(docs, "renamed_files")))
+      docs <- projr_path_get_dir("docs-markdown", safe = TRUE)
+      html <- projr_path_get_dir("docs-html", safe = TRUE)
+      expect_true(file.exists(file.path(html, "renamed.html")))
+      expect_true(dir.exists(file.path(html, "renamed_files")))
       expect_false(file.exists("rendered/renamed.html"))
       expect_true(any(grepl(
         "Quarto report",
@@ -321,6 +332,87 @@ test_that("post-build clearing preserves a document rendered into its final dire
       "Collected 1 rendered document in"
     )
     expect_identical(readLines(output), "in place")
+  })
+})
+
+test_that("standalone documents and their assets go to their configured docs labels", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("rmarkdown")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    config <- list(
+      directories = list(
+        docs = list(path = "published/default"),
+        `docs-public` = list(
+          path = "published/public",
+          documents = "public/*.Rmd"
+        ),
+        `docs-team` = list(path = "published/team", documents = "team/*.Rmd")
+      ),
+      build = list(
+        git = FALSE,
+        renv = FALSE,
+        scripts = c("public/report.Rmd", "team/report.Rmd", "summary.Rmd")
+      )
+    )
+    yaml::write_yaml(config, "_projr.yml")
+    writeLines("0.0.1-1", "VERSION")
+    fs::dir_create(c("public", "team"))
+    file.create(config$build$scripts)
+    local_mocked_bindings(
+      .build_engine = function(scripts, ...) {
+        html <- sub("[.]Rmd$", ".html", scripts)
+        assets <- sub("[.]Rmd$", "_files", scripts)
+        fs::dir_create(assets)
+        writeLines(dirname(fs::path_rel(scripts)), html)
+        writeLines("figure", file.path(assets, "figure.txt"))
+        c(html, assets)
+      }
+    )
+
+    projr_build_dev(project = root)
+    labels <- c("docs-public", "docs-team")
+    for (label in labels) {
+      docs <- projr_path_get_dir(label)
+      expect_identical(
+        readLines(file.path(docs, "report.html")),
+        sub("^docs-", "", label)
+      )
+      expect_true(file.exists(file.path(docs, "report_files", "figure.txt")))
+      expect_false(dir.exists(projr_path_get_dir(
+        label,
+        safe = FALSE,
+        create = FALSE
+      )))
+    }
+    expect_true(file.exists(projr_path_get(
+      "docs",
+      "summary.html",
+      create = FALSE
+    )))
+
+    for (label in labels) {
+      writeLines("stale", projr_path_get(label, "old.html", safe = FALSE))
+    }
+    projr_build_patch("Route rendered documents", project = root)
+    for (label in labels) {
+      docs <- projr_path_get_dir(label, safe = FALSE)
+      expect_setequal(list.files(docs), c("report.html", "report_files"))
+      expect_true(file.exists(file.path(
+        ".projr",
+        "manifests",
+        label,
+        "versions.csv"
+      )))
+    }
+    expect_true(file.exists("published/default/summary.html"))
+
+    config$directories$`docs-team`$documents <- "public/*.Rmd"
+    yaml::write_yaml(config, "_projr.yml")
+    expect_error(
+      projr_build_dev(project = root),
+      "public/report.Rmd matches multiple docs destinations"
+    )
   })
 })
 

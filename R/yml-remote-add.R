@@ -61,7 +61,8 @@
 #' @param structure "archive" (default), "latest", or "cas" for a content-addressed tree archive.
 #' @param path_append_label logical or NULL. Whether each label gets its own
 #'   directory. Default (NULL) is TRUE.
-#' @param content character vector or NULL. Labels the remote already holds
+#' @param content character vector or NULL. Labels or wildcard patterns
+#'   (`*` and `?`) for what the remote already holds
 #'   (`remotes.<type>.<title>.content`). This does not select it for
 #'   publishing.
 #' @param send_cue,send_strategy,send_inspect Default send settings for this
@@ -257,7 +258,8 @@ projr_yml_remote_add_hf <- function(
 #'   `concept`. Requires a token with access to the draft. With
 #'   `cue: if-change`, projr fetches the files again and verifies the MD5
 #'   supplied by Zenodo for each file.
-#' @param files Zenodo file names to download. NULL downloads every file.
+#' @param files Zenodo file names or wildcard patterns (`*` and `?`) to
+#'   download. NULL downloads every file.
 #' @param token Name of the Zenodo token. For example, `token = "lab"` requires
 #'   `ZENODO_TOKEN_LAB`. Omit the name to use `ZENODO_TOKEN` when set or to
 #'   read public records anonymously. projr sends the token only to the
@@ -368,8 +370,10 @@ projr_yml_remote_add_project <- function(
 #'
 #' @param title character. A remote registered under `remotes`, by its title or
 #'   as `<type>:<title>` when the title is used by more than one type.
-#' @param content character vector or NULL. Labels to publish or fetch. NULL
-#'   uses the remote's declared `content`, or else every eligible label.
+#' @param content character vector or NULL. Labels or wildcard patterns
+#'   (`*` and `?`) to publish or fetch. NULL uses the configured default
+#'   (`content` for publishing or `get.content` for fetching), or else every
+#'   eligible label.
 #' @param send_cue "always" or "if-change". When to send.
 #' @param send_strategy "upload-all", "upload-missing", "sync-purge" or
 #'   "sync-diff". How to synchronise.

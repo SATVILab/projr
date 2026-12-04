@@ -51,8 +51,9 @@
 }
 
 .dir_get_label_safe_check_unsafe <- function(label) {
-  .dir_label_strip(label) |>
-    (\(x) grepl("^output|^docs$|^data$", x))()
+  .yml_dir_label_class_detect_output(label) |
+    .yml_dir_label_class_detect_docs(label) |
+    .yml_dir_label_class_detect_data(label)
 }
 
 .dir_get_label_safe_path <- function(

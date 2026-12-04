@@ -38,7 +38,7 @@ test_that(".yml_dir_label_class_detect functions work", {
 
   # Test docs detection
   expect_true(.yml_dir_label_class_detect_docs("docs"))
-  expect_false(.yml_dir_label_class_detect_docs("docs-archive"))
+  expect_true(.yml_dir_label_class_detect_docs("docs-archive"))
   expect_false(.yml_dir_label_class_detect_docs("output"))
 })
 

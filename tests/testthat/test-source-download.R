@@ -81,7 +81,7 @@ test_that("a zenodo remote resolves a record, its files and checksums", {
   md5 <- unname(tools::md5sum(file.path(files, "x.fcs")))
   consumer <- .test_download_consumer(list(
     zenodo = list(
-      src = list(concept = 100, files = list("x.fcs"), token = "lab")
+      src = list(concept = 100, files = list("*.fcs", "?.fcs"), token = "lab")
     )
   ))
   usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
@@ -90,6 +90,7 @@ test_that("a zenodo remote resolves a record, its files and checksums", {
       ZENODO_TOKEN_LAB = "secret"
     ))
     requested <- NULL
+    md5_other <- unname(tools::md5sum(file.path(files, "y.txt")))
     local_mocked_bindings(
       .zenodo_record_get = function(api, path, token, ...) {
         requested <<- path
@@ -103,7 +104,7 @@ test_that("a zenodo remote resolves a record, its files and checksums", {
             ),
             list(
               key = "y.txt",
-              checksum = "md5:0",
+              checksum = paste0("md5:", md5_other),
               links = list(self = "https://example.org/y.txt")
             )
           )
@@ -123,6 +124,20 @@ test_that("a zenodo remote resolves a record, its files and checksums", {
     # The same record with unchanged files needs no download.
     .test_download_fetch()
     expect_identical(served$n, 1L)
+
+    config <- .yml_get("default")
+    config$build$source$src$content <- "raw-*"
+    config$remotes$zenodo$src$files <- c("x.fcs", "*.txt")
+    .yml_set(config)
+    .test_download_fetch()
+    expect_identical(list.files("inputs"), c("x.fcs", "y.txt"))
+
+    config$remotes$zenodo$src$files <- c("x.fcs", "*.csv")
+    .yml_set(config)
+    expect_error(
+      .test_download_fetch(),
+      "Zenodo record 123 files.*matches nothing"
+    )
   })
 })
 

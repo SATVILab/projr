@@ -168,6 +168,7 @@
   .yml_hooks_check_exist(NULL)
   stages <- .stage_plan(.pipeline_plan("build"))
   engines <- .build_planned_engines(stages, NULL, "patch", NULL)
+  .build_docs_check(engines)
   .build_python_check(engines, stages = stages)
   sources <- .reproduce_sources(engines, stages)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))

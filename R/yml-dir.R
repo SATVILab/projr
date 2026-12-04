@@ -100,7 +100,7 @@
   grepl("^data$", .dir_label_strip(x))
 }
 .yml_dir_label_class_detect_docs <- function(x) {
-  grepl("^docs$", .dir_label_strip(x))
+  grepl("^docs", .dir_label_strip(x))
 }
 
 

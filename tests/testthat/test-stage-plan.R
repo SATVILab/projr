@@ -200,6 +200,16 @@ test_that("a renderer also owns docs when selected from a plain pipeline", {
   )
   yaml::write_yaml(config, "_projr.yml")
   expect_error(.stage_plan(.pipeline_plan("build")), "cannot consume")
+  config$directories$`docs-report` <- list(
+    path = "reports",
+    documents = "report.qmd"
+  )
+  config$pipelines$p$stages$generate$inputs <- "docs-report"
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    .stage_plan(.pipeline_plan("build")),
+    "produces rendered docs-report"
+  )
   config$pipelines$p$stages$generate <- list(
     scripts = "run.R",
     outputs = "raw-data"

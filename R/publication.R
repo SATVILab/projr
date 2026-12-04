@@ -121,7 +121,7 @@
 }
 
 .pub_version_line <- function(version_file, label) {
-  pattern <- paste0("^", .pub_regex_escape(label), ": ")
+  pattern <- paste0("^", .regex_escape(label), ": ")
   line <- grep(pattern, version_file, value = TRUE)
   if (!length(line)) {
     return(list())
@@ -131,10 +131,6 @@
     version = sub("^v", "", sub("[*]$", "", value)),
     untrusted = grepl("[*]$", value)
   )
-}
-
-.pub_regex_escape <- function(x) {
-  gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
 }
 
 .pub_asset <- function(type, handle, remote_pre) {

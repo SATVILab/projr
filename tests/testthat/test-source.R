@@ -183,7 +183,7 @@ test_that("build.source strategies, versions and selections", {
     # Overlapping directories are rejected before any transfer.
     config$directories$`raw-extra` <- list(path = "inputs/sub")
     config$build$source$upstream <- list(
-      content = list("raw-data", "raw-extra")
+      content = list("raw-data", "raw-*")
     )
     .yml_set(config)
     expect_error(.source_plan(withr::local_tempdir()), "overlapping")
@@ -446,7 +446,7 @@ test_that("a remote's declared content replaces checking it", {
     expect_identical(.source_record_read("raw-data")$remote, "local:upstream")
 
     # Declared content is trusted without contacting the remote.
-    config$remotes$local$mirror <- list(path = "missing", content = "raw-data")
+    config$remotes$local$mirror <- list(path = "missing", content = "raw-*")
     config$remotes$local$upstream$content <- list()
     .yml_set(config)
     expect_identical(
@@ -478,7 +478,7 @@ test_that("projr_restore picks its remote from declared content", {
       list(type = "github", title = "archive", registered = FALSE)
     )
     config$remotes$github <- list(
-      `inputs-@branch` = list(content = list("raw-data", "docs")),
+      `inputs-@branch` = list(content = list("raw-*", "docs")),
       figures = list(content = list())
     )
     .yml_set(config)

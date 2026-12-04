@@ -85,7 +85,8 @@ project root.}
 \item{path_append_label}{logical or NULL. Whether each label gets its own
 directory. Default (NULL) is TRUE.}
 
-\item{content}{character vector or NULL. Labels the remote already holds
+\item{content}{character vector or NULL. Labels or wildcard patterns
+(\code{*} and \verb{?}) for what the remote already holds
 (\verb{remotes.<type>.<title>.content}). This does not select it for
 publishing.}
 

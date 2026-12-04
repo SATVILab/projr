@@ -63,6 +63,7 @@
   args_by_engine = list(),
   collected = new.env(parent = emptyenv())
 ) {
+  docs <- .build_docs_labels(engines)
   groups <- .parallel_groups(engines)
   workers <- if (any(nzchar(groups))) .parallel_settings() else 1L
   finished <- rep(FALSE, length(engines))
@@ -95,11 +96,108 @@
       # Re-render each occurrence, then copy a shared output or asset only once.
       script <- engines[[index]]
       engines[[index]] <- setdiff(outputs, collected[[script]])
+      if (docs[[index]] != "docs") {
+        attr(engines[[index]], "docs") <- docs[[index]]
+      }
       collected[[script]] <- union(collected[[script]], outputs)
       names(engines)[[index]] <- "document_output"
     }
   }
   invisible(engines)
+}
+
+# Route standalone inputs by their source paths. Project renders share one
+# output tree, including navigation and assets, and always collect into docs.
+.build_docs_labels <- function(engines) {
+  labels <- rep(NA_character_, length(engines))
+  labels[names(engines) %in% c("quarto_project", "bookdown")] <- "docs"
+  standalone <- which(names(engines) %in% c("quarto_document", "rmd"))
+  labels[standalone] <- "docs"
+  if (!length(standalone)) {
+    return(labels)
+  }
+
+  directories <- .yml_dir_get(NULL)
+  dirs <- names(directories)
+  dirs <- dirs[.yml_dir_label_class_detect_docs(dirs)]
+  scripts <- as.character(fs::path_abs(
+    unlist(engines[standalone], use.names = FALSE),
+    start = .path_get()
+  ))
+  patterns <- lapply(directories[dirs], function(directory) {
+    unlist(directory[["documents"]], use.names = FALSE)
+  })
+  routes <- lapply(Filter(length, patterns), .scripts_expand_patterns)
+  for (i in seq_along(standalone)) {
+    targets <- names(routes)[vapply(
+      routes,
+      function(x) scripts[[i]] %in% x,
+      logical(1)
+    )]
+    if (length(targets) > 1L) {
+      stop(
+        "Document ",
+        fs::path_rel(scripts[[i]], start = .path_get()),
+        " matches multiple docs destinations: ",
+        paste(targets, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+    if (length(targets)) {
+      labels[standalone[[i]]] <- targets
+    }
+  }
+  labels
+}
+
+.build_docs_check <- function(engines) {
+  labels <- unique(stats::na.omit(.build_docs_labels(engines)))
+  for (label in labels) {
+    .yml_dir_get_path(label, NULL)
+  }
+  routed <- setdiff(labels, "docs")
+  if (!length(routed)) {
+    return(invisible(NULL))
+  }
+  sources <- .build_document_sources(engines)
+  directories <- .yml_dir_get_label_artefact(NULL)
+  for (safe in c(FALSE, TRUE)) {
+    compare <- if (safe) {
+      union(labels, .yml_dir_get_label_docs(NULL))
+    } else {
+      directories
+    }
+    paths <- vapply(
+      compare,
+      function(label) {
+        .path_resolve_links(projr_path_get_dir(
+          label,
+          safe = safe,
+          create = FALSE,
+          format = "absolute"
+        ))
+      },
+      character(1)
+    )
+    for (label in routed) {
+      path <- paths[[label]]
+      others <- paths[names(paths) != label]
+      if (
+        any(.path_within(others, path) | .path_within(path, others)) ||
+          any(.path_within(sources, path))
+      ) {
+        stop(
+          "Documentation directory ",
+          label,
+          " overlaps another configured directory or document source: ",
+          path,
+          call. = FALSE
+        )
+      }
+    }
+  }
+  invisible(NULL)
 }
 
 .build_document_sources <- function(engines) {

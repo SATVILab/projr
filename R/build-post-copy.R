@@ -3,12 +3,13 @@
   bump_component,
   version_run_on_list,
   engines = .engines_get(),
-  clear_output = "never"
+  clear_output = "never",
+  docs = .build_copy_docs_targets(engines)
 ) {
   # copy document across to correct directories.
   # this always happens because rmds' and qmds'
   # outputs need to be collected after build
-  .build_copy_docs(output_run, engines)
+  .build_copy_docs(output_run, engines, docs)
 
   copy_output <- .build_copy_check(output_run)
   directories <- .yml_get(NULL)[["directories"]]
