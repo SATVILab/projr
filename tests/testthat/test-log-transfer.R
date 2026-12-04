@@ -55,3 +55,61 @@ test_that("transfers are not logged without a log or debug output", {
   finish <- .transfer_log_start(handle, "a.zip", "https://h/a")
   expect_null(finish(list(status_code = 200L)))
 })
+
+test_that("a failed upload is logged as failed", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  log <- withr::local_tempfile(lines = "")
+  withr::local_envvar(
+    PROJR_BUILD_LOG = log,
+    PROJR_LOG_DETAILED = "TRUE",
+    PROJR_OUTPUT_LEVEL = "none"
+  )
+  body <- withr::local_tempfile(fileext = ".zip", lines = "payload")
+  # Nothing listens on port 1, so the connection is refused at once.
+  expect_error(.gh_request(
+    "PUT",
+    "https://127.0.0.1:1/upload",
+    body_file = body
+  ))
+  text <- readLines(log)
+  expect_true(any(grepl(
+    paste0("Uploading ", basename(body), " to 127.0.0.1"),
+    text,
+    fixed = TRUE
+  )))
+  expect_true(any(grepl(
+    paste0("Uploading ", basename(body), " failed after"),
+    text,
+    fixed = TRUE
+  )))
+})
+
+test_that("a logged session writes its own log under .projr/logs", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  withr::local_envvar(PROJR_BUILD_LOG = NA, PROJR_LOG_DETAILED = "FALSE")
+  usethis::with_project(project, {
+    expect_identical(.log_session("source", FALSE, 1), 1)
+    expect_length(list.files(file.path(".projr", "logs", "source")), 0L)
+    expect_error(
+      .log_session("source", TRUE, {
+        .cli_debug("inside the session")
+        stop("fetch failed")
+      }),
+      "fetch failed"
+    )
+    logs <- list.files(
+      file.path(".projr", "logs", "source", "output"),
+      recursive = TRUE,
+      full.names = TRUE
+    )
+    expect_length(logs, 1L)
+    text <- readLines(logs)
+    expect_true(any(grepl("inside the session", text)))
+    expect_true(any(grepl("FAILED", text)))
+    expect_identical(Sys.getenv("PROJR_LOG_DETAILED"), "FALSE")
+    expect_identical(Sys.getenv("PROJR_BUILD_LOG", NA), NA_character_)
+    expect_error(projr_source(log = "yes"), "log")
+  })
+})

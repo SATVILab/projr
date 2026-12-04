@@ -68,15 +68,23 @@
   } else if (identical(method, "POST")) {
     curl::handle_setopt(handle, postfields = raw())
   }
-  resp <- if (follow && credentialed) {
-    .http_fetch_redirects(url, handle, headers, "GitHub", dest_file, max_bytes)
-  } else {
-    curl::handle_setopt(handle, followlocation = follow)
-    if (length(headers)) {
-      curl::handle_setheaders(handle, .list = as.list(headers))
+  resp <- tryCatch(
+    .gh_request_fetch(
+      url,
+      handle,
+      headers,
+      follow,
+      credentialed,
+      dest_file,
+      max_bytes
+    ),
+    error = function(e) {
+      if (!is.null(body_file)) {
+        finish_upload(error = e)
+      }
+      stop(e)
     }
-    .http_fetch(url, handle, dest_file, max_bytes)
-  }
+  )
   if (!is.null(body_file)) {
     finish_upload(resp)
   }
@@ -85,6 +93,26 @@
     headers = curl::parse_headers_list(resp$headers),
     body_raw = if (is.null(dest_file)) resp$content else raw()
   )
+}
+
+.gh_request_fetch <- function(
+  url,
+  handle,
+  headers,
+  follow,
+  credentialed,
+  dest_file,
+  max_bytes
+) {
+  if (follow && credentialed) {
+    .http_fetch_redirects(url, handle, headers, "GitHub", dest_file, max_bytes)
+  } else {
+    curl::handle_setopt(handle, followlocation = follow)
+    if (length(headers)) {
+      curl::handle_setheaders(handle, .list = as.list(headers))
+    }
+    .http_fetch(url, handle, dest_file, max_bytes)
+  }
 }
 
 # Stream `path` as the request body without reading it into memory (the

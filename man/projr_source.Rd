@@ -11,7 +11,8 @@ projr_source(
   cue = NULL,
   strategy = NULL,
   inspect = NULL,
-  conflict = NULL
+  conflict = NULL,
+  log = FALSE
 )
 }
 \arguments{
@@ -39,6 +40,9 @@ or \code{"download-missing"}.}
 
 \item{conflict}{Character. \code{"error"}, \code{"local"} (keep changed local files)
 or \code{"remote"} (replace them).}
+
+\item{log}{Logical. Write a detailed log of this call, including the
+progress of each download, to \verb{.projr/logs/source/}. Default is \code{FALSE}.}
 }
 \value{
 Invisibly returns \code{TRUE}.
@@ -60,6 +64,7 @@ has been checked.
 projr_source()
 projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
 projr_source(conflict = "remote")
+projr_source(log = TRUE)
 }
 }
 \seealso{

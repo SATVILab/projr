@@ -29,8 +29,11 @@
 * The detailed build log follows each download and upload: its start,
   progress every 30 seconds (`PROJR_LOG_PROGRESS_SECONDS`) with the rate and
   time left, and its size, duration and rate at the end. Checksum checks and
-  extraction are timed. The console is unchanged unless `PROJR_OUTPUT_LEVEL`
-  is `debug`.
+  extraction are timed, and a failed transfer is logged as failed. The
+  console is unchanged unless `PROJR_OUTPUT_LEVEL` is `debug`.
+* `projr_source(log = TRUE)` writes a detailed log of the fetch, with the
+  same transfer progress, to `.projr/logs/source/`. `projr_log_clear()`
+  accepts `build_type = "source"`.
 * An upload stops before sending a file that is over GitHub's 2 GiB asset
   limit, or the Zenodo draft's file limit or remaining quota, and suggests a
   split `max-size`.
