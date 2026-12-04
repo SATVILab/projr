@@ -658,9 +658,9 @@ with `install.packages(file, repos = NULL, type = "source")`.
 `install_github()` continues to install the package from the Git ref. An
 existing ordinary GitHub archive can also attach a versioned package
 tarball under its stable release tag. Select the same `package` content
-on a local, S3, or Hugging Face destination to publish this tarball
-under the `package` label. Select `code` on those destinations to
-publish a tarball of the build commit under the `code` label. The
+on a local, S3, Hugging Face or Zenodo destination to publish this
+tarball under the `package` label. Select `code` on those destinations
+to publish a tarball of the build commit under the `code` label. The
 obsolete `build.package` key can be deleted from existing
 configurations. A GitHub CAS destination archives these files under
 their content labels inside the CAS store, using the store’s stable

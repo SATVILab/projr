@@ -300,8 +300,13 @@ draft, creating it when needed. A Zenodo draft holds files the way a
 GitHub release holds assets: each project’s files start with its prefix
 (<code>SATVILab-tb-output-v1.2.3.zip</code>) and its metadata is in
 <code>SATVILab-tb-projr.zip</code>, so projects sharing a record keep
-separate histories. <code>split</code> works as for GitHub. Set
-<code>ZENODO_TOKEN</code>, or <code>token: &lt;name&gt;</code> and
+separate histories. <code>split</code> works as for GitHub. Selecting
+<code>code</code> or <code>package</code> uploads a tarball of the build
+commit or the R source package
+(<code>SATVILab-tb-code-v1.2.3.zip</code>), so the record holds the code
+that produced its outputs; unlike a GitHub release, no matching Git tag
+is needed. Set <code>ZENODO_TOKEN</code>, or
+<code>token: &lt;name&gt;</code> and
 <code>ZENODO_TOKEN_&lt;NAME&gt;</code>. <code>PROJR_ZENODO_API</code>
 selects another Zenodo instance, such as the sandbox. Once published,
 <code><a href="../reference/projr_restore.html">projr_restore()</a></code> in the checkout reads the latest published
