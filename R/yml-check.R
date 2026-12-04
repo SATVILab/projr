@@ -180,6 +180,14 @@ projr_yml_check <- function(profile = NULL) {
       call. = FALSE
     )
   }
+  # A GitHub release keeps projr's metadata in `projr.zip`.
+  if ("projr" %in% label) {
+    stop(
+      "directories.projr is not allowed: projr is reserved for archive ",
+      "metadata. Rename the directory label.",
+      call. = FALSE
+    )
+  }
   invisible(TRUE)
 }
 

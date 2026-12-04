@@ -427,7 +427,7 @@ using its existing list. Development builds leave these histories alone.
 |---|---|
 | Project checkout | `.projr/manifests/raw-data/` |
 | Local archive | `manifests/raw-data/` inside the archive folder |
-| GitHub Release | The `raw-data/` directory inside the `manifest.zip` asset |
+| GitHub Release | The `raw-data/` directory of `manifest.zip`, inside the `projr.zip` asset |
 
 Open `versions.csv` in any of those directories to find a build's version,
 the earliest version that recorded identical contents there, and the snapshot
@@ -638,7 +638,8 @@ template across runs.
 ### Archive layout and restore
 
 Local destinations keep per-label histories under `manifests/`. GitHub
-Releases carry those histories in a single `manifest.zip` alongside the
+Releases carry those histories in `manifest.zip`, inside the `projr.zip`
+metadata asset, alongside the
 artifact ZIPs. In an archive structure, a GitHub artifact is named, for
 example, `output-figures-v1.2.3.zip`. An empty directory version can have an
 explicit empty marker. In a flat local latest destination the names

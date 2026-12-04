@@ -346,7 +346,7 @@
         call. = FALSE
       )
     }
-    return(.gh_asset_view(assets))
+    return(.gh_bundle_expand(.gh_asset_view(assets), repo, tag, api_url, tok))
   } else if (status == 404L) {
     if (missing_ok) {
       # GitHub returns 404 for private repositories the caller cannot read.
@@ -649,6 +649,9 @@
   if (!identical(asset$name, fn)) {
     stop("GitHub asset metadata names a different file.", call. = FALSE)
   }
+  if (!is.null(asset$member)) {
+    return(.gh_bundle_extract(repo, tag, asset, dest_dir, api_url, token))
+  }
   dest_file <- .path_join_remote(dest_dir, fn)
   download_url <- .gh_release_asset_api(
     repo,
@@ -772,6 +775,9 @@
     function(asset) identical(asset$name, asset_name),
     release$assets
   )
+  if (!is.null(existing$member)) {
+    stop("Write ", asset_name, " through .gh_bundle_put().", call. = FALSE)
+  }
   if (!is.null(existing) && !overwrite) {
     stop(
       "Asset '",

@@ -75,8 +75,8 @@ before installing any of the selected directories.
 }
 \details{
 To inspect an archive's records, open \verb{manifests/<label>/versions.csv}
-at a local destination. On GitHub, download the release's \code{manifest.zip}
-and open \verb{<label>/versions.csv} inside it. The \code{snapshot} column
+at a local destination. On GitHub, download the release's \code{projr.zip},
+and open \verb{<label>/versions.csv} in the \code{manifest.zip} inside it. The \code{snapshot} column
 identifies the matching \verb{files-<snapshot>.csv}, which
 lists the expected paths and hashes. Several builds can share a file list.
 To query build history in a checkout, use \code{\link[=projr_manifest_changes]{projr_manifest_changes()}} or

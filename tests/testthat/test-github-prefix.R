@@ -98,26 +98,14 @@ test_that("prefixed projects share a GitHub release", {
       file.path(config$directories[["raw-data"]]$path, "sample.txt")
     )
     projr_build_patch("shared release", project = project)
-    assets <- .with_gh_prefix(
-      NULL,
-      .remote_ls_final_github_httr("fixture/destination", "published")
-    )
+    assets <- .gh_read_release_all("fixture/destination", "published", NULL)
     expect_setequal(
-      assets,
+      names(assets$assets),
       c(
         "team-b-raw-data-v9.9.9.zip",
         "team-b-manifest.zip",
-        paste0(
-          "team-a-",
-          c(
-            "raw-data-v1.2.3.zip",
-            "manifest.zip",
-            "VERSION.zip",
-            "CHANGELOG.zip",
-            "VERSION-history.csv",
-            "BUILD-history.csv"
-          )
-        )
+        "team-a-raw-data-v1.2.3.zip",
+        "team-a-projr.zip"
       )
     )
     expect_error(

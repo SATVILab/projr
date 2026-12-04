@@ -218,7 +218,7 @@ flowchart TD
    - For GitHub: manages `-empty.zip` placeholder files
    - For local: manages empty version directories
    - Ensures only one variant exists (full takes priority)
-5. **Update metadata** - Write the directory histories, VERSION file, and optional CHANGELOG.md. After the last label, record the publication (see "Publication records" below). Local destinations store histories in `manifests/`. GitHub Releases carry one `manifest.zip` asset.
+5. **Update metadata** - Write the directory histories, VERSION file, and optional CHANGELOG.md. After the last label, record the publication (see "Publication records" below). Local destinations store histories in `manifests/`. GitHub Releases carry all metadata in one `projr.zip` asset, uploaded once per publication.
 
 **Remote Variants:**
 

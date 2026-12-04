@@ -333,7 +333,8 @@ test_that("build.source fetches from a GitHub release", {
     expect_identical(sum(grepl("/releases/tags/", requests)), 1L)
     expect_setequal(
       downloads,
-      c("manifest.zip", "VERSION.zip", "raw-data-v0.1.2.zip")
+      # The producer's bundle is already cached in this session.
+      "raw-data-v0.1.2.zip"
     )
     requests <- downloads <- character()
     projr_source(inspect = "manifest")

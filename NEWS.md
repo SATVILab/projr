@@ -4,6 +4,11 @@
   (`<prefix>-output-v1.2.3.zip`, `<prefix>-manifest.zip`), so several projects
   can share one release (#1160). Readers detect the prefix when a release holds
   one project's metadata.
+* A GitHub release now keeps projr's metadata (directory histories, `VERSION`,
+  changelog and publication histories) in one `projr.zip` asset, replaced
+  once per publication instead of five separate assets (#1161). Releases from
+  earlier versions are read as before and converted on their next
+  publication. The directory label `projr` is now reserved.
 
 # projr 0.17.0
 

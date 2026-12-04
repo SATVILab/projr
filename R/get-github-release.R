@@ -14,7 +14,13 @@
 .gh_read_release <- function(repo, tag, token, api_url = NULL, reads = NULL) {
   release <- .gh_read_release_all(repo, tag, token, api_url, reads)
   if (!is.null(release)) {
-    release$assets <- .gh_asset_view(release$assets)
+    release$assets <- .gh_bundle_expand(
+      .gh_asset_view(release$assets),
+      repo,
+      tag,
+      api_url,
+      token
+    )
   }
   release
 }
@@ -43,14 +49,16 @@
 }
 
 .gh_prefix_detect <- function(assets, tag) {
-  if (any(c("manifest.zip", "manifest.csv", "VERSION.zip") %in% assets)) {
+  own <- c("projr.zip", "manifest.zip", "manifest.csv", "VERSION.zip")
+  if (any(own %in% assets)) {
     return(NULL)
   }
-  prefixes <- sub(
-    "-manifest\\.zip$",
+  pattern <- "-(projr|manifest)\\.zip$"
+  prefixes <- unique(sub(
+    pattern,
     "",
-    grep(".-manifest\\.zip$", assets, value = TRUE)
-  )
+    grep(paste0(".", pattern), assets, value = TRUE)
+  ))
   if (length(prefixes) > 1L) {
     stop(
       "GitHub release ",

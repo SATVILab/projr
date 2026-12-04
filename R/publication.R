@@ -438,7 +438,11 @@
     ),
     github = {
       location <- .pub_github_location(remote)
-      .dest_github_target_key(location$repo, location$tag)
+      paste0(
+        .dest_github_target_key(location$repo, location$tag),
+        "/",
+        .gh_prefix() %||% ""
+      )
     },
     .pub_where(type, remote)
   )
@@ -1019,6 +1023,10 @@
     version_file <- c(version_file, markers)
   }
   .remote_write_version_file(type, remote_pre, version_file)
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    .gh_bundle_flush(location$repo, location$tag)
+  }
   if (type != "hf") {
     .pub_refresh_prepared(type, remote_pre)
   }

@@ -4,7 +4,7 @@
 
 #' @title Write manifest metadata to a remote
 #' @description Updates per-directory histories in a local destination or in
-#'   the release's manifest.zip asset.
+#'   the release's manifest.zip (inside projr.zip).
 #' @param type Character scalar identifying the remote backend (`project`,
 #'   `local`, or `github`).
 #' @param remote Backend-specific remote handle (final destination) that will
@@ -80,36 +80,7 @@
 }
 
 .remote_replace_metadata_zip <- function(repo, tag, replacement, previous) {
-  name <- basename(previous)
-  replacing <- file.exists(previous)
-  tryCatch(
-    .gh_release_asset_upload_httr(
-      repo,
-      tag,
-      replacement,
-      asset_name = name,
-      overwrite = replacing
-    ),
-    error = function(e) {
-      # GitHub deletes the old asset before accepting its replacement. Only
-      # restore it into a vacant slot; a concurrent upload may have succeeded.
-      if (replacing) {
-        scope <- .pub_github_scope(repo, tag)
-        token <- scope$token %||% .auth_get_github_pat_find()
-        current <- .gh_read_release(repo, tag, token)
-        if (!is.null(current) && is.null(current$assets[[name]])) {
-          .gh_release_asset_upload_httr(
-            repo,
-            tag,
-            previous,
-            overwrite = FALSE,
-            token = token
-          )
-        }
-      }
-      stop(e)
-    }
-  )
+  .gh_bundle_put(repo, tag, basename(previous), replacement)
 }
 
 # All snapshot paths are derived from validated index entries.
@@ -205,13 +176,22 @@
     return(invisible(TRUE))
   }
   if (type == "github") {
-    remote_pre[["fn"]] <- "CHANGELOG.zip"
-    .remote_file_add_github(
+    stage <- .dir_create_tmp_random()
+    on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+    archive <- .zip_file(
       "CHANGELOG.md",
       .pub_state$frozen %||% .path_get(),
-      remote_pre,
-      replace = TRUE
+      "CHANGELOG.zip",
+      stage
     )
+    if (length(archive) && file.exists(archive)) {
+      .gh_bundle_put(
+        .gh_repo_get(),
+        .remote_misc_github_tag_format(remote_pre[["tag"]]),
+        "CHANGELOG.zip",
+        archive
+      )
+    }
   } else {
     .remote_file_add(
       type,

@@ -285,17 +285,10 @@ test_that("registered publishers send assets and metadata to the named repositor
     )
     projr_build_patch("test external repository", project = project)
     expect_identical(.gh_repo_get(), "fixture/source")
-    assets <- .remote_ls_final_github_httr("fixture/destination", "published")
+    assets <- .gh_read_release_all("fixture/destination", "published", NULL)
     expect_setequal(
-      assets,
-      c(
-        "raw-data-v1.2.3.zip",
-        "manifest.zip",
-        "VERSION.zip",
-        "CHANGELOG.zip",
-        "VERSION-history.csv",
-        "BUILD-history.csv"
-      )
+      names(assets$assets),
+      c("raw-data-v1.2.3.zip", "projr.zip")
     )
   })
 })

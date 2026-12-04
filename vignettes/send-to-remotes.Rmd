@@ -94,7 +94,7 @@ Parameters:
 - `branch` optionally sets the branch in the GitHub repository whose commit a newly created release should target. Use `branch: "@branch"` for the current checkout's branch. A missing branch or a conflicting existing Git tag stops release creation.
 - `content` -- directory label to archive (for example, `raw-data` or `output`).
 - `token` optionally names the token this remote uses (see below).
-- `prefix` optionally starts every asset name, so several projects can share one release: with `prefix: team-a`, the release holds `team-a-output-v1.2.3.zip` and `team-a-manifest.zip`. Each project sees only its own assets. Give every project sharing a release its own prefix. Readers find the prefix by themselves when the release holds one project; otherwise set it on the remote. A CAS remote cannot use a prefix.
+- `prefix` optionally starts every asset name, so several projects can share one release: with `prefix: team-a`, the release holds `team-a-output-v1.2.3.zip` and `team-a-projr.zip`. Each project sees only its own assets. Give every project sharing a release its own prefix. Readers find the prefix by themselves when the release holds one project; otherwise set it on the remote. A CAS remote cannot use a prefix.
 
 ### Tokens for GitHub remotes
 
@@ -436,8 +436,12 @@ How projr determines what already exists on the remote.
 | `"file"` | Download and hash actual remote files (slower, always accurate) |
 | `"none"` | Treat remote as empty (forces full upload) |
 
-Local archives keep their history in `manifests/`. A GitHub Release holds one
-`manifest.zip`. projr claims `projr-manifest.lock` on the release before
+Local archives keep their history in `manifests/`. A GitHub Release keeps
+projr's metadata in one `projr.zip` asset: the directory histories
+(`manifest.zip`), `VERSION.zip`, `CHANGELOG.zip`, `VERSION-history.csv` and
+`BUILD-history.csv`. Each publication replaces it once. Releases written by
+earlier projr versions, with those files as separate assets, still work; the
+first publication moves them into `projr.zip`. projr claims `projr-manifest.lock` on the release before
 sending the first selected directory and holds it while updating the
 publication history. If a second upload encounters the
 lock, retry it after the first upload finishes. If the first process was
