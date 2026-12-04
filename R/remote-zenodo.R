@@ -160,8 +160,9 @@
     return(NULL)
   }
   bucket <- deposition$links$bucket
+  listing <- if (.is_string(bucket)) .zen_json("GET", bucket, tag)
   files <- if (.is_string(bucket)) {
-    .zen_json("GET", bucket, tag)$contents
+    listing$contents
   } else {
     # A published record lists its files itself.
     lapply(deposition$files, function(file) {
@@ -179,8 +180,23 @@
     id = deposition$id,
     upload_url = "zenodo",
     bucket = bucket,
-    assets = assets
+    assets = assets,
+    quota = listing[c("quota_size", "max_file_size", "size")]
   )
+}
+
+# The largest file the draft accepts as `asset_name`, replacing any file of
+# that name, from the bucket's file size limit and remaining quota.
+.zen_upload_limit <- function(tag, asset_name) {
+  release <- .zen_release(tag)
+  quota <- release$quota
+  replaced <- as.numeric(release$assets[[asset_name]]$size %||% 0)
+  remaining <- if (!is.null(quota$quota_size)) {
+    quota$quota_size - (quota$size %||% 0) + replaced
+  } else {
+    Inf
+  }
+  min(remaining, quota$max_file_size %||% Inf)
 }
 
 .zen_upload <- function(tag, file_path, asset_name, overwrite) {
@@ -297,4 +313,69 @@
 # Whether a `remotes.zenodo.<title>` can receive builds.
 .yml_zenodo_publishes <- function(definition) {
   !is.null(definition[["draft"]]) || !is.null(definition[["concept"]])
+}
+
+# The project version a Zenodo destination holds: its open draft's, else the
+# latest published record's, as a new version's draft may lack its files.
+.zen_remote_version <- function(target, workspace) {
+  .with_remote_target("github", target, {
+    version <- .zen_version_read(target, workspace)
+    if (is.null(version) && startsWith(target$id, "concept-")) {
+      version <- .with_zen_read(.zen_version_read(target, workspace))
+    }
+    version
+  })
+}
+
+.with_zen_read <- function(code) {
+  previous <- options(projr.github.transport = "zenodo-read")
+  on.exit(options(previous), add = TRUE)
+  force(code)
+}
+
+.zen_version_read <- function(target, workspace) {
+  source <- list(
+    type = "github",
+    repo = target$repo,
+    tag = target$id,
+    token = target$token,
+    credential = .zen_token()
+  )
+  source$release <- .gh_read_release(source$repo, source$tag, NULL)
+  source$assets <- names(source$release$assets)
+  if (!length(source$assets)) {
+    return(NULL)
+  }
+  version <- .get_archive_version(source, workspace)
+  if (is.null(version)) {
+    stop(
+      "The Zenodo deposition contains files but has no valid project ",
+      "VERSION. Inspect it for an incomplete upload before retrying.",
+      call. = FALSE
+    )
+  }
+  version
+}
+
+# How messages name a remote type: "zenodo" for a Zenodo destination.
+.remote_type_shown <- function(type, title, yml = .yml_get(NULL)) {
+  if (type == "github" && !is.null(yml$remotes$zenodo[[title]])) {
+    return("zenodo")
+  }
+  type
+}
+
+# A destination as messages name it, such as "zenodo destination 'share'
+# (concept 123)".
+.remote_shown <- function(type, title, target) {
+  if (identical(target$transport, "zenodo")) {
+    return(paste0(
+      "zenodo destination '",
+      title,
+      "' (",
+      sub("-", " ", target$id %||% target$tag),
+      ")"
+    ))
+  }
+  paste0(type, " destination '", target$id, "'")
 }

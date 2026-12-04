@@ -268,3 +268,28 @@
   }
   invisible(TRUE)
 }
+
+# Stop before an upload the host would refuse: a GitHub release asset must be
+# under 2 GiB, and a Zenodo draft has a file size limit and a total quota.
+.gh_upload_size_check <- function(file_path, asset_name, tag) {
+  size <- file.size(file_path)
+  if (.zen_active()) {
+    limit <- .zen_upload_limit(tag, asset_name)
+    host <- "the Zenodo draft's remaining quota"
+  } else {
+    limit <- 2^31 - 1
+    host <- "GitHub's 2 GiB limit for a release asset"
+  }
+  if (size <= limit) {
+    return(invisible(TRUE))
+  }
+  stop(
+    asset_name,
+    " is ",
+    format(structure(size, class = "object_size"), units = "auto"),
+    ", over ",
+    host,
+    ". Set the destination's split max-size (such as 1.9GB) for its label.",
+    call. = FALSE
+  )
+}

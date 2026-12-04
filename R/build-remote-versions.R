@@ -97,7 +97,10 @@
         failed <- failed || !is.null(reason)
         outcome <- paste0(version, ", ", reason %||% "check passed")
       }
-      report <- c(report, paste0(type, ".", title, ": ", outcome))
+      report <- c(
+        report,
+        paste0(.remote_type_shown(type, title), ".", title, ": ", outcome)
+      )
     }
   }
   if (failed) {
@@ -147,9 +150,8 @@
 }
 
 .build_remote_version <- function(type, target, workspace) {
-  # ponytail: Zenodo archives are not version-checked yet; treated as empty.
   if (identical(target$transport, "zenodo")) {
-    return(NULL)
+    return(.zen_remote_version(target, workspace))
   }
   if (identical(target$structure, "cas")) {
     if (type == "local") {

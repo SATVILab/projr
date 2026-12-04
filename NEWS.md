@@ -19,7 +19,11 @@
   projr uploads to the unpublished draft only; publish on Zenodo's website.
   Files are prefixed (default: the GitHub owner-repo) and carry the same
   `projr.zip` metadata as a GitHub release, so several projects can share a
-  record. `projr_restore()` reads the published record.
+  record. `projr_restore()` reads the published record. The not-behind
+  check compares the open draft, or else the latest published record.
+* An upload stops before sending a file that is over GitHub's 2 GiB asset
+  limit, or the Zenodo draft's file limit or remaining quota, and suggests a
+  split `max-size`.
 
 # projr 0.17.0
 

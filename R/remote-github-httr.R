@@ -805,6 +805,7 @@
     asset_name <- basename(file_path)
   }
   .assert_string(asset_name, TRUE)
+  .gh_upload_size_check(file_path, asset_name, tag)
 
   scope <- .pub_github_scope(repo, tag, api_url, token)
   tok <- token %||%

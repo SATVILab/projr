@@ -13,6 +13,7 @@
   state$files <- list() # by deposition id: named list of raw content
   state$versions <- 0L
   state$draft <- NULL
+  state$quota <- NULL # bucket quota in bytes, if any
   state$record <- "101"
   state$files[["101"]] <- list()
   deposition <- function(id) {
@@ -88,7 +89,11 @@
       contents <- lapply(names(state$files[[id]]), function(key) {
         ids[[paste(id, key)]] %||% file_json(id, key)
       })
-      return(.test_github_response(200, list(contents = contents)))
+      used <- sum(lengths(state$files[[id]]))
+      quota <- if (!is.null(state$quota)) {
+        list(quota_size = state$quota, size = used)
+      }
+      return(.test_github_response(200, c(list(contents = contents), quota)))
     }
     if (grepl("^files/b[0-9]+/", path)) {
       id <- sub("^files/b([0-9]+)/.*$", "\\1", path)

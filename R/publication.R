@@ -415,6 +415,9 @@
 .pub_where <- function(type, remote_pre) {
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
+    if (.zen_active()) {
+      return(paste0("Zenodo deposition ", sub("-", " ", location$tag)))
+    }
     return(paste0("GitHub release ", location$tag, " in ", location$repo))
   }
   if (type == "s3") {
