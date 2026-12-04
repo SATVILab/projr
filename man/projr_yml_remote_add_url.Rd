@@ -62,8 +62,8 @@ producer's path relative to this project or an absolute path.}
 
 \item{token}{Name of the Zenodo token. For example, \code{token = "lab"} requires
 \code{ZENODO_TOKEN_LAB}. Omit the name to use \code{ZENODO_TOKEN} when set or to
-read public records anonymously. Authenticated requests require system
-libcurl 7.83.0 or later.}
+read public records anonymously. projr sends the token only to the
+configured HTTPS API host and port.}
 
 \item{draft}{Unpublished Zenodo deposition ID, used instead of \code{record} or
 \code{concept}. Requires a token with access to the draft. With

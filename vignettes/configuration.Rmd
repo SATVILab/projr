@@ -474,8 +474,9 @@ The name under `remotes.github` supplies the release tag and title unless
 repository. `repo: research-team/study-results` sends the files to a
 separate repository. A release such as `figures-main` can hold files from
 several project versions. Set `GITHUB_API_URL` in the calling environment
-to select a GitHub Enterprise HTTPS endpoint. Authenticated GitHub reads require
-system libcurl 7.83.0 or later. GitHub writes use the original endpoint.
+to select a GitHub Enterprise HTTPS endpoint. GitHub reads follow HTTPS
+redirects and drop credentials when the host or port changes. GitHub writes
+use the original endpoint.
 
 | Field under `remotes.<type>.<title>` | Values and effect |
 |---|---|
@@ -779,9 +780,10 @@ only while its files still match the original build's manifest.
 
 Zenodo API and file URLs must use HTTPS. projr sends the Zenodo token only
 to the configured API host and port. For a published record, projr downloads
-files hosted elsewhere anonymously. Drafts require download links under the
-configured API. Authenticated access requires system libcurl 7.83.0 or later
-to protect credentials on redirects.
+files hosted elsewhere anonymously. Authenticated reads follow HTTPS redirects
+and drop credentials when the host or port changes. Draft download links
+must be under the configured API path, and draft requests may only redirect
+within the configured API origin.
 
 The tracked build log omits URL credentials, query strings and fragments from
 URL remotes. Restore retrieves archived inputs using the recorded version and

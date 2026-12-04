@@ -46,7 +46,7 @@ test_that("only api.github.com counts as github.com", {
 test_that("downloads without a checksum are flagged", {
   skip_if(.is_test_select())
   dir <- withr::local_tempdir()
-  local_mocked_bindings(.download_file = function(url, dest, token) {
+  local_mocked_bindings(.download_file = function(url, dest, token, ...) {
     writeLines("x", dest)
   })
   target <- list(
@@ -220,10 +220,169 @@ test_that("GitHub write bodies stay on the original endpoint", {
       content = raw()
     )
   })
-  for (method in c("GET", "POST", "DELETE")) {
+  for (method in c("GET", "POST", "PUT", "PATCH", "DELETE")) {
     .gh_request(method, "https://fixture.invalid/path")
   }
-  expect_identical(follows, c(TRUE, FALSE, FALSE))
+  expect_identical(follows, c(TRUE, rep(FALSE, 4L)))
+})
+
+.test_http_redirects <- function(respond, env = parent.frame()) {
+  requests <- new.env(parent = emptyenv())
+  requests$urls <- character()
+  requests$headers <- list()
+  headers <- NULL
+  status <- NULL
+  setopt <- curl::handle_setopt
+  follow <- TRUE
+  local_mocked_bindings(
+    curl_version = function() list(version = "7.76.1"),
+    handle_setopt = function(handle, ...) {
+      follow <<- list(...)$followlocation %||% follow
+      setopt(handle, ...)
+    },
+    handle_setheaders = function(handle, .list) {
+      headers <<- .list
+      handle
+    },
+    handle_data = function(handle) list(status_code = status),
+    curl_fetch_stream = function(url, fun, handle) {
+      expect_false(follow)
+      requests$urls <- c(requests$urls, url)
+      requests$headers <- c(requests$headers, list(headers))
+      response <- respond(url)
+      status <<- response$status
+      fun(charToRaw(response$body %||% "an intermediate redirect body"))
+      list(
+        status_code = response$status,
+        headers = charToRaw(paste0(
+          "HTTP/1.1 ",
+          response$status,
+          "\r\n",
+          if (!is.null(response$location)) {
+            paste0("lOcAtIoN: ", response$location, "\r\n")
+          },
+          "\r\n"
+        ))
+      )
+    },
+    .package = "curl",
+    .env = env
+  )
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "1024", .local_envir = env)
+  requests
+}
+
+test_that("older libcurl follows GitHub redirects without forwarding credentials", {
+  skip_if(.is_test_select())
+  urls <- c(
+    "https://api.example.org/releases/latest",
+    "https://api.example.org/assets",
+    "https://API.EXAMPLE.ORG:443/assets?file=1",
+    "https://api.example.org:8443/assets",
+    "https://cdn.example.org/file?signature=fixture",
+    "https://api.example.org/final"
+  )
+  locations <- c(
+    "../assets",
+    "//API.EXAMPLE.ORG:443/assets?file=1",
+    urls[4:6]
+  )
+  statuses <- c(301L, 302L, 303L, 307L, 308L)
+  body <- "final data"
+  requests <- .test_http_redirects(function(url) {
+    i <- match(url, urls)
+    if (i == length(urls)) {
+      return(list(status = 200L, body = body))
+    }
+    list(status = statuses[[i]], location = locations[[i]])
+  })
+  headers <- c(
+    AuThOrIzAtIoN = "Bearer fixture",
+    cOoKiE = "id=1",
+    Accept = "*/*"
+  )
+  dest <- withr::local_tempfile()
+  response <- .gh_request(
+    "GET",
+    urls[[1L]],
+    headers,
+    dest_file = dest,
+    max_bytes = 16L
+  )
+  expect_identical(response$status, 200L)
+  expect_identical(response$body_raw, raw())
+  expect_identical(readBin(dest, "raw", 16), charToRaw(body))
+  expect_identical(requests$urls, urls)
+  expect_identical(
+    requests$headers,
+    c(rep(list(as.list(headers)), 3L), rep(list(list(Accept = "*/*")), 3L))
+  )
+
+  body <- strrep("x", 17L)
+  expect_error(
+    .gh_request("GET", urls[[1L]], headers, dest_file = dest, max_bytes = 16L),
+    "Maximum file size exceeded"
+  )
+  expect_identical(readBin(dest, "raw", 16), charToRaw("final data"))
+})
+
+test_that("credentialed reads reject invalid redirects and bound redirect loops", {
+  skip_if(.is_test_select())
+  location <- "http://api.example.org/downgrade"
+  requests <- .test_http_redirects(function(url) {
+    list(
+      status = 302L,
+      location = location
+    )
+  })
+  request <- function() {
+    .gh_request(
+      "GET",
+      "https://api.example.org/file",
+      c(Authorization = "fixture")
+    )
+  }
+  expect_error(request(), "HTTPS")
+  expect_length(requests$urls, 1L)
+  location <- NULL
+  expect_error(request(), "Location header")
+  expect_length(requests$urls, 2L)
+  location <- "/file"
+  expect_error(request(), "limit of 10 HTTP redirects")
+  expect_length(requests$urls, 13L)
+})
+
+test_that("Zenodo draft redirects stay on the API origin with older libcurl", {
+  skip_if(.is_test_select())
+  api <- "https://zenodo.example.org/api"
+  origin <- "zenodo.example.org:443"
+  location <- "/redirected"
+  requests <- .test_http_redirects(function(url) {
+    if (startsWith(url, api)) {
+      return(list(status = 302L, location = location))
+    }
+    list(status = 200L, body = '{"id":1}')
+  })
+  expect_equal(.zenodo_record_get(api, "draft", "fixture", origin)$id, 1L)
+  expect_identical(requests$headers[[2L]]$Authorization, "Bearer fixture")
+
+  location <- "https://cdn.example.org/file"
+  dest <- withr::local_tempfile()
+  expect_error(
+    .zenodo_record_get(api, "draft", "fixture", origin),
+    "API origin"
+  )
+  expect_error(
+    .download_file(paste0(api, "/file"), dest, "fixture", origin),
+    "API origin"
+  )
+  expect_length(requests$urls, 4L)
+  expect_false(file.exists(dest))
+
+  .download_file(paste0(api, "/file"), dest, "fixture")
+  expect_identical(tail(requests$urls, 1L), location)
+  expect_null(requests$headers[[6L]]$Authorization)
+  expect_identical(readLines(dest, warn = FALSE), '{"id":1}')
 })
 
 test_that("runtime readers validate the initial URL before transferring secrets or bytes", {
