@@ -140,7 +140,8 @@
     }
     content <- .dest_send_title_get_content(title, "github", archive_type)
     if (
-      length(.dest_github_release_items("github", content)) ||
+      (length(.dest_github_release_items("github", content, yml_title$structure)) &&
+        identical(tag, .template_version())) ||
         isTRUE(targets[[key]]$build_release)
     ) {
       target$build_release <- TRUE
@@ -188,9 +189,9 @@
         always_archive
       )
       content <- .dest_send_title_get_content(title, type, archive_type)
-      release_items <- .dest_github_release_items(type, content)
-      if (length(release_items)) {
-        .build_release_check(target, release_items)
+      artifacts <- setdiff(intersect(content, c("code", "package")), .opt_dir_get_label(NULL))
+      if (length(artifacts)) {
+        .build_release_check(type, target, artifacts)
       }
       place <- .dest_overlap_place(type, target)
       address <- if (type %in% c("s3", "hf")) {

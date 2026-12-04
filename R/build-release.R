@@ -1,21 +1,20 @@
-.build_release_check <- function(target, items) {
-  if (!identical(target$id, .template_version())) {
-    stop(
-      'Use tag: "@version" to publish code or package to GitHub.',
-      call. = FALSE
-    )
+.build_release_check <- function(type, target, items) {
+  if ("code" %in% items && (!.yml_git_get_commit(NULL) || !.git_repo_check_exists())) {
+    stop("Publishing code requires a Git checkout and build commits.", call. = FALSE)
   }
-  if (!.yml_git_get_push(NULL) || !.git_system_check_git()) {
-    stop(
-      "Publishing code or package requires Git commits, pushes and the Git executable.",
-      call. = FALSE
-    )
+  if (("code" %in% items || .yml_git_get_push(NULL)) && !.git_system_check_git()) {
+    stop("Publishing these build artifacts requires the Git executable.", call. = FALSE)
   }
-  if (identical(target$structure, "cas")) {
-    stop(
-      "GitHub CAS requires a stable release tag. Use an ordinary versioned release for code or package.",
-      call. = FALSE
-    )
+  if (type == "github" && !identical(target$structure, "cas")) {
+    if ("code" %in% items && !identical(target$id, .template_version())) {
+      stop(
+        'Use tag: "@version" to publish the current build code to GitHub.',
+        call. = FALSE
+      )
+    }
+    if (!.yml_git_get_push(NULL)) {
+      stop("Publishing code or package to GitHub requires Git pushes.", call. = FALSE)
+    }
   }
   if ("package" %in% items && !file.exists(.path_get("DESCRIPTION"))) {
     stop(
@@ -51,21 +50,52 @@
   invisible(TRUE)
 }
 
-# Freeze the R source package with the rest of the publication payload so a
-# retry can send the exact same tarball, even if the checkout later changes.
-.build_release_package <- function(commit, destination) {
-  workspace <- .dir_create_tmp_random()
-  on.exit(unlink(workspace, recursive = TRUE), add = TRUE)
-  source <- file.path(workspace, "source")
-  archive <- file.path(workspace, "source.tar")
-  fs::dir_create(c(source, destination))
+# Stage both the artifacts and their checksums with the other publication files.
+.build_publication_artifacts <- function(workspace, labels, commit = NULL) {
+  for (label in labels) {
+    destination <- fs::dir_create(file.path(workspace, label))
+    archive <- if (label == "package") {
+      .build_release_package(commit, destination)
+    } else {
+      if (!.is_string(commit)) {
+        stop("Cannot archive source code without a completed Git commit.", call. = FALSE)
+      }
+      archive <- file.path(destination, paste0("source-", .version_get_v(), ".tar.gz"))
+      .build_git_archive(commit, archive, "tar.gz")
+      archive
+    }
+    rows <- data.frame(
+      label = label,
+      fn = basename(archive),
+      version = .version_get_v(),
+      hash = unname(.hash_file(archive))
+    )
+    .manifest_store_write(rows, file.path(workspace, "manifests"), legacy_path = NULL)
+  }
+  invisible(TRUE)
+}
+
+.build_git_archive <- function(commit, archive, format) {
   .git_run_write(
-    c("archive", "--format=tar", "--output", archive, commit),
+    c("archive", paste0("--format=", format), "--output", archive, commit),
     stdout = TRUE,
     stderr = TRUE
   )
-  utils::untar(archive, exdir = source)
-  .cli_step("Building the R source package for the GitHub release")
+}
+
+# Build from the published commit when there is one. A local checkout without
+# Git can supply a source package directly.
+.build_release_package <- function(commit, destination) {
+  source <- .path_get()
+  if (.is_string(commit)) {
+    workspace <- .dir_create_tmp_random()
+    on.exit(unlink(workspace, recursive = TRUE), add = TRUE)
+    source <- fs::dir_create(file.path(workspace, "source"))
+    archive <- file.path(workspace, "source.tar")
+    .build_git_archive(commit, archive, "tar")
+    utils::untar(archive, exdir = source)
+  }
+  .cli_step("Building the R source package for publication")
   result <- processx::run(
     file.path(R.home("bin"), "R"),
     c(
@@ -75,13 +105,14 @@
     wd = destination,
     error_on_status = FALSE
   )
-  if (result$status != 0L || length(dir(destination, "[.]tar[.]gz$")) != 1L) {
+  files <- dir(destination, "[.]tar[.]gz$", full.names = TRUE)
+  if (result$status != 0L || length(files) != 1L) {
     stop(
       "Could not build the R source package.\n", result$stdout, result$stderr,
       call. = FALSE
     )
   }
-  invisible(TRUE)
+  files[[1L]]
 }
 
 .build_release_package_send <- function() {

@@ -743,7 +743,8 @@ projr_build_dev <- function(
       always_archive
     )
     version_release <- any(vapply(plan, function(entry) {
-      length(entry$release_items) > 0L
+      length(entry$release_items) > 0L &&
+        identical(entry$target$id, .template_version())
     }, logical(1)))
     if (.yml_git_get_tag(NULL) || version_release) {
       target$version_tag <- .version_get_v()

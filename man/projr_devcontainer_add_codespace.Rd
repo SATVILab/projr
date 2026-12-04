@@ -6,21 +6,23 @@
 \title{Add or update repository permissions for new GitHub Codespaces}
 \usage{
 projr_devcontainer_add_codespace(
-  repositories,
+  repositories = NULL,
   permissions = c(contents = "read"),
   repository = NULL,
   project = NULL
 )
 
 projr_devcontainer_update_codespace(
-  repositories,
+  repositories = NULL,
   permissions = c(contents = "read"),
   repository = NULL,
   project = NULL
 )
 }
 \arguments{
-\item{repositories}{Character vector of explicit \code{owner/repo} names.}
+\item{repositories}{Character vector of explicit \code{owner/repo} names.
+Defaults to the other same-owner GitHub repositories listed in the
+selected project's active \code{comp.repos}.}
 
 \item{permissions}{Named character vector with explicit read or write scopes.
 Updates replace the scopes for each named repository.}
@@ -33,7 +35,7 @@ Updates replace the scopes for each named repository.}
 Invisibly, the configuration path.
 }
 \description{
-Request explicit repositories under the same owner as the host repository.
+Request access to repositories under the same owner as the host repository.
 GitHub prompts the user to authorize the requested access when creating a
 new Codespace. Existing Codespaces retain their current authorization.
 }

@@ -73,6 +73,10 @@
 }
 
 .pub_payload_dir <- function(label, safe, create = TRUE) {
+  if (label %in% c("code", "package") && !label %in% .opt_dir_get_label(NULL)) {
+    workspace <- .pub_state$frozen %||% .pub_state$generated
+    return(file.path(workspace, label))
+  }
   if (!is.null(.pub_state$frozen)) {
     return(file.path(.pub_state$frozen, .stage_digest(label)))
   }
@@ -163,6 +167,8 @@
     use.names = FALSE
   ))
   labels <- unique(unlist(lapply(plan, `[[`, "labels"), use.names = FALSE))
+  artifacts <- .dest_generated_items(plan)
+  labels <- setdiff(labels, artifacts)
   for (label in labels) {
     source <- projr_path_get_dir(
       label,
@@ -213,13 +219,8 @@
   }
   manifests <- .manifest_project_dir()
   .hash_dir_files(manifests, allow_links = FALSE)
-  package <- any(vapply(plan, function(entry) {
-    "package" %in% entry$release_items
-  }, logical(1)))
-  if (package) {
-    .build_release_package(target$commit, file.path(payload, "package"))
-  }
   fs::dir_copy(manifests, file.path(payload, "manifests"))
+  .build_publication_artifacts(payload, artifacts, target$commit)
   if (file.exists(.path_join_remote(.path_get(), "CHANGELOG.md"))) {
     .dir_copy_file("CHANGELOG.md", .path_get(), payload)
   }
@@ -441,7 +442,20 @@
     stop("The saved changelog differs from the Git build.", call. = FALSE)
   }
   labels <- unique(unlist(lapply(plan, `[[`, "labels"), use.names = FALSE))
+  artifacts <- .dest_generated_items(plan)
   for (label in labels) {
+    if (label %in% artifacts) {
+      # These files were generated after the Git build commit and were frozen
+      # with the rest of the receipt. Verify their staged file lists and hashes.
+      expected <- .restore_build_files(.manifest_store_read(store, label, version))
+      if (
+        !length(expected) ||
+          !identical(.restore_build_hashes(file.path(payload, label)), expected)
+      ) {
+        stop("The saved ", label, " archive differs from its manifest.", call. = FALSE)
+      }
+      next
+    }
     dir <- .path_encode_component(label)
     index <- file.path(".projr/manifests", dir, "versions.csv")
     path <- file.path(store, dir, "versions.csv")

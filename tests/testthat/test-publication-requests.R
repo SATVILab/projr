@@ -6,6 +6,7 @@ test_that("a versioned GitHub release can publish package and archive labels tog
   upstream <- withr::local_tempdir()
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  hub <- .test_hf_fake()
   fail_upload <- .test_local_github_releases(character(), tag_commit = function(tag) {
     ref <- paste0("refs/tags/", tag)
     result <- processx::run(
@@ -27,6 +28,9 @@ test_that("a versioned GitHub release can publish package and archive labels tog
     yaml::write_yaml(config, "_projr.yml")
     expect_identical(.dest_send_title_get_content_auto(), "raw-data")
     config$remotes$content <- c("code", "package", "raw-data")
+    config$remotes$hf <- list(hub = list(repo = "ns/data", prefix = "study"))
+    config$remotes$local <- list(disk = list(path = "_archive"))
+    config$build$dest <- c("release", "hub", "disk")
     yaml::write_yaml(config, "_projr.yml")
     writeLines(c(
       "Package: releasedata",
@@ -68,6 +72,21 @@ test_that("a versioned GitHub release can publish package and archive labels tog
     utils::data("sample_data", package = "releasedata", lib.loc = lib, envir = data)
     expect_identical(data$sample_data, 1:3)
 
+    archived_package <- file.path("package/v1.0.1", package)
+    archived_code <- file.path("code/v1.0.1", "source-v1.0.1.tar.gz")
+    expect_true(all(file.exists(file.path("_archive", c(archived_package, archived_code)))))
+    expect_true(all(file.path("study", c(archived_package, archived_code)) %in% hub$files()))
+    expect_identical(
+      unname(tools::md5sum(download)),
+      unname(tools::md5sum(file.path("_archive", archived_package)))
+    )
+    restored <- projr_get("hf", remote = "hub", label = "package", out = withr::local_tempdir())
+    expect_identical(
+      unname(tools::md5sum(file.path(restored[["package"]], package))),
+      unname(tools::md5sum(download))
+    )
+    expect_true("datasets.R" %in% utils::untar(file.path("_archive", archived_code), list = TRUE))
+
     config$build$dest <- list(release = list(content = "code"))
     yaml::write_yaml(config, "_projr.yml")
     expect_true(projr_build_patch(project = project, msg = "Source release"))
@@ -75,9 +94,12 @@ test_that("a versioned GitHub release can publish package and archive labels tog
     expect_length(source$assets, 0L)
 
     config$build$dest$release$content <- "package"
+    config$remotes$github$release$tag <- "archive"
+    config$build$package <- FALSE
     yaml::write_yaml(config, "_projr.yml")
+    expect_false("package" %in% names(projr_yml_get()$build))
     expect_true(projr_build_patch(project = project, msg = "Package release"))
-    package_only <- .gh_read_release("fixture/project", "v1.0.3", "fixture-token")
+    package_only <- .gh_read_release("fixture/project", "archive", "fixture-token")
     expect_named(package_only$assets, "releasedata_1.0.3.tar.gz")
   }, force = TRUE, quiet = TRUE)
 })

@@ -1,3 +1,12 @@
+# projr (development version)
+
+* GitHub, Hugging Face, S3, and local archives accept explicit `package` and
+  `code` content. A production build shares one R source tarball across its
+  destinations. Ordinary GitHub releases can attach it under a stable tag.
+* Codespaces add and update helpers default to the active compendium's
+  same-owner GitHub repositories.
+* Projr ignores the obsolete `build.package` key when reading old YAML files.
+
 # projr 0.16.1
 
 * Production builds can push a Git version tag and publish an installable R

@@ -795,7 +795,7 @@ projr_use_data <- function(
 .opt_dir_get_label_send <- function(profile, type = NULL) {
   .opt_dir_get_label(profile) |>
     setdiff("project") |>
-    c("package", if (identical(type, "github")) "code") |>
+    c("package", "code") |>
     unique()
 }
 
