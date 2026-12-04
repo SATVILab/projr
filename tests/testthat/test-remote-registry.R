@@ -502,7 +502,10 @@ test_that("build.source selects registered remotes with fetch settings", {
     expect_error(projr_yml_check(), "not declared under remotes")
     config$build$source <- list(survey = list(content = list("output")))
     .yml_set(config)
-    expect_error(projr_yml_check(), "build.source.github:survey.content")
+    expect_error(
+      projr_yml_check(),
+      "build[.]source[.]survey[.]content: .output. matches nothing"
+    )
     config$build$source <- list(survey = list(strategy = "upload-all"))
     .yml_set(config)
     expect_error(projr_yml_check(), "strategy")
