@@ -1,6 +1,9 @@
-.build_copy_docs <- function(output_run, engines = .engines_get()) {
-  collected <- .build_copy_docs_targets(engines)
-
+.build_copy_docs <- function(
+  output_run,
+  engines = .engines_get(),
+  collected = .build_copy_docs_targets(engines)
+) {
+  force(collected)
   # Move project output before the standalone documents sharing its destination.
   if ("bookdown" %in% names(engines)) {
     .build_copy_docs_bookdown(output_run)
@@ -9,7 +12,15 @@
     .build_copy_docs_quarto_project(output_run)
   }
 
-  .build_copy_docs_paths(collected$source, output_run, collected$target)
+  for (label in unique(collected$label)) {
+    matches <- collected$label == label
+    .build_copy_docs_paths(
+      collected$source[matches],
+      output_run,
+      collected$target[matches],
+      label
+    )
+  }
   for (index in seq_along(engines)) {
     switch(
       names(engines)[[index]],
@@ -19,19 +30,31 @@
   }
 }
 
+.build_doc_output_label <- function(paths) {
+  attr(paths, "docs", exact = TRUE) %||% "docs"
+}
+
 # Keep the usual flat layout when names are unique. When documents share a
 # filename, keep each affected document and its assets together in its subdirectory.
 .build_copy_docs_targets <- function(engines) {
+  outputs <- engines[names(engines) == "document_output"]
   documents <- lapply(
-    engines[names(engines) == "document_output"],
+    outputs,
     function(paths) {
       paths[file.exists(paths)]
     }
   )
   source <- as.character(unlist(documents, use.names = FALSE))
   target <- basename(source)
+  group <- rep(seq_along(documents), lengths(documents))
+  label <- vapply(
+    outputs,
+    .build_doc_output_label,
+    character(1),
+    USE.NAMES = FALSE
+  )[group]
   if (!length(source)) {
-    return(list(source = source, target = target))
+    return(list(source = source, target = target, label = label))
   }
 
   project_dir <- if (any(names(engines) %in% c("quarto_project", "bookdown"))) {
@@ -41,18 +64,19 @@
     if (is.null(project_dir)) {
       return(rep(FALSE, length(paths)))
     }
-    file.exists(file.path(project_dir, paths))
+    label == "docs" & file.exists(file.path(project_dir, paths))
   }
-  group <- rep(seq_along(documents), lengths(documents))
-  overlap <- duplicated(target) |
-    duplicated(target, fromLast = TRUE) |
+  keys <- file.path(label, target)
+  overlap <- duplicated(keys) |
+    duplicated(keys, fromLast = TRUE) |
     in_project(target)
   nested <- group %in% group[overlap]
   target[nested] <- as.character(fs::path_rel(
     source[nested],
     start = .path_get()
   ))
-  conflict <- duplicated(target) |
+  conflict <- duplicated(file.path(label, target)) |
+    duplicated(fs::path_abs(source, start = .path_get())) |
     startsWith(target, "../") |
     in_project(target)
   if (any(conflict)) {
@@ -63,7 +87,7 @@
       call. = FALSE
     )
   }
-  list(source = source, target = target)
+  list(source = source, target = target, label = label)
 }
 
 # copy docs - rmd
@@ -411,18 +435,23 @@
     list()
 }
 
-.build_copy_docs_paths <- function(path, output_run, target = basename(path)) {
+.build_copy_docs_paths <- function(
+  path,
+  output_run,
+  target = basename(path),
+  label = "docs"
+) {
   count <- 0L
   for (i in seq_along(path)) {
     count <- count +
-      .build_copy_docs_paths_file(path[[i]], output_run, target[[i]])
-    .build_copy_docs_paths_dir(path[[i]], output_run, target[[i]])
+      .build_copy_docs_paths_file(path[[i]], output_run, target[[i]], label)
+    .build_copy_docs_paths_dir(path[[i]], output_run, target[[i]], label)
   }
   if (count > 0L) {
     destination <- if (output_run) {
-      .dir_get_label_unsafe("docs")
+      .dir_get_label_unsafe(label)
     } else {
-      .dir_get_label_safe_path("docs")
+      .dir_get_label_safe_path(label)
     }
     .cli_info(
       "Collected {count} rendered {ngettext(count, 'document', 'documents')} in {destination}"
@@ -434,13 +463,14 @@
 .build_copy_docs_paths_file <- function(
   path,
   output_run,
-  target = basename(path)
+  target = basename(path),
+  label = "docs"
 ) {
   if (!file.exists(path) || !fs::is_file(path)) {
     return(invisible(FALSE))
   }
 
-  file_to <- projr_path_get("docs", target, safe = !output_run)
+  file_to <- projr_path_get(label, target, safe = !output_run)
   fs::dir_create(dirname(file_to))
   if (fs::path_abs(path) == fs::path_abs(file_to)) {
     return(invisible(TRUE))
@@ -457,14 +487,15 @@
 .build_copy_docs_paths_dir <- function(
   path,
   output_run,
-  target = basename(path)
+  target = basename(path),
+  label = "docs"
 ) {
   if (!file.exists(path) || !fs::is_dir(path)) {
     return(invisible(FALSE))
   }
 
   path_dir_to <- file.path(
-    projr_path_get_dir("docs", safe = !output_run),
+    projr_path_get_dir(label, safe = !output_run),
     target
   )
   if (fs::path_abs(path) == fs::path_abs(path_dir_to)) {

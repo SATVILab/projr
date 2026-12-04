@@ -613,6 +613,7 @@ projr_build_dev <- function(
   .cli_step("Checking project configuration")
 
   projr_yml_check(NULL)
+  .build_docs_check(engines)
   .yml_hooks_check_exist(NULL)
   .build_python_check(engines, .is_dev_build(bump_component), stages)
   # whether it's an output run  or not
@@ -853,18 +854,22 @@ projr_build_dev <- function(
   engines
 ) {
   output_run <- .build_get_output_run(bump_component)
+  documents <- engines[names(engines) == "document_output"]
+  docs <- .build_copy_docs_targets(engines)
   .build_clear_post_safe(
     output_run,
     clear_output,
     names(engines),
-    as.character(unlist(engines[names(engines) == "document_output"]))
+    docs$source,
+    unique(vapply(documents, .build_doc_output_label, character(1)))
   )
   .build_copy(
     output_run,
     bump_component,
     version_run_on_list,
     engines,
-    clear_output
+    clear_output,
+    docs
   )
 }
 

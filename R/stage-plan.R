@@ -184,34 +184,43 @@
       call. = FALSE
     )
   }
-  # A renderer also writes to docs when its stage does not name that label.
+  # Renderers write these labels even if their stages do not declare them.
   # Collection and its cleanup happen after every stage has finished.
-  renders <- vapply(
-    nodes,
-    function(node) {
-      any(!names(node$engines) %in% c("r", "python"))
-    },
-    logical(1)
-  )
-  owners <- which(vapply(
-    nodes,
-    function(node) "docs" %in% node$outputs,
-    logical(1)
-  ))
-  if (any(renders) && "docs" %in% inputs) {
-    stop(
-      nodes[[which(renders)[[1L]]]]$id,
-      " produces rendered docs, which are collected after all stages. A stage cannot consume those docs.",
-      call. = FALSE
-    )
-  }
-  if (length(owners) && any(which(renders) != owners)) {
-    stop(
-      "Rendered documents and stage ",
-      nodes[[owners]]$id,
-      " would both write docs. Put them in one stage.",
-      call. = FALSE
-    )
+  nodes <- lapply(nodes, function(node) {
+    labels <- .build_docs_labels(node$engines)
+    node$docs <- unique(labels[!is.na(labels)])
+    node
+  })
+  for (label in unique(unlist(lapply(nodes, `[[`, "docs")))) {
+    renderers <- which(vapply(
+      nodes,
+      function(node) label %in% node$docs,
+      logical(1)
+    ))
+    if (label %in% inputs) {
+      stop(
+        nodes[[renderers[[1L]]]]$id,
+        " produces rendered ",
+        label,
+        ", which are collected after all stages. A stage cannot consume those docs.",
+        call. = FALSE
+      )
+    }
+    owner <- which(vapply(
+      nodes,
+      function(node) label %in% node$outputs,
+      logical(1)
+    ))
+    if (length(owner) && any(renderers != owner)) {
+      stop(
+        "Rendered documents and stage ",
+        nodes[[owner]]$id,
+        " would both write ",
+        label,
+        ". Put them in one stage.",
+        call. = FALSE
+      )
+    }
   }
   nodes
 }

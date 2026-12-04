@@ -384,7 +384,9 @@ projr_get_github <- function(
         held$content <- label %||% TRUE
       }
       held <- unlist(held[["content"]], use.names = FALSE)
-      if (!length(held) || (!is.null(label) && !any(label %in% held))) {
+      if (
+        !length(held) || (!is.null(label) && !length(.glob_select(held, label)))
+      ) {
         next
       }
     }

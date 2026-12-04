@@ -536,7 +536,7 @@ projr_restore <- function(
       if (identical(def$structure, "cas") && isTRUE(def$content)) {
         labels
       } else {
-        unlist(def$content, use.names = FALSE)
+        .glob_select(unlist(def$content, use.names = FALSE), labels)
       }
     }),
     declared

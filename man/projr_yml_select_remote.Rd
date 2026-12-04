@@ -29,8 +29,10 @@ projr_yml_source_add(
 \item{title}{character. A remote registered under \code{remotes}, by its title or
 as \verb{<type>:<title>} when the title is used by more than one type.}
 
-\item{content}{character vector or NULL. Labels to publish or fetch. NULL
-uses the remote's declared \code{content}, or else every eligible label.}
+\item{content}{character vector or NULL. Labels or wildcard patterns
+(\code{*} and \verb{?}) to publish or fetch. NULL uses the configured default
+(\code{content} for publishing or \code{get.content} for fetching), or else every
+eligible label.}
 
 \item{send_cue}{"always" or "if-change". When to send.}
 

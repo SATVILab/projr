@@ -799,6 +799,32 @@ projr_use_data <- function(
     unique()
 }
 
+.regex_escape <- function(x) {
+  gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
+}
+
+# Match names in memory. Escape everything except the two wildcard operators.
+.glob_select <- function(patterns, choices, key = NULL, literal = character()) {
+  matches <- lapply(patterns, function(pattern) {
+    found <- intersect(pattern, choices)
+    if (!length(found) && grepl("[*?]", pattern)) {
+      regex <- .regex_escape(pattern)
+      regex <- gsub("\\*", ".*", regex, fixed = TRUE)
+      regex <- gsub("\\?", ".", regex, fixed = TRUE)
+      found <- grep(
+        paste0("^", regex, "$"),
+        setdiff(choices, literal),
+        value = TRUE
+      )
+    }
+    if (!length(found) && !is.null(key)) {
+      stop(key, ": ", sQuote(pattern), " matches nothing.", call. = FALSE)
+    }
+    found
+  })
+  unique(as.character(unlist(matches, use.names = FALSE)))
+}
+
 .opt_dir_get_label_get <- function(profile) {
   .opt_dir_get_label(profile) |> setdiff(c("code", "project"))
 }

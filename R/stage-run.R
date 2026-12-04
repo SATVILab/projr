@@ -280,7 +280,11 @@
     result <- run()
     outputs <- .stage_directories(stage$outputs, staged_only)
     # The ordinary build collector installs rendered documents after the stage.
-    missing <- if (render) setdiff(outputs$missing, "docs") else outputs$missing
+    missing <- if (render) {
+      setdiff(outputs$missing, stage$docs %||% "docs")
+    } else {
+      outputs$missing
+    }
     if (length(missing)) {
       stop(
         "Stage ",

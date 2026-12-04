@@ -628,7 +628,11 @@
   } else if (isTRUE(content)) {
     .dest_send_title_get_content_auto()
   } else {
-    content
+    .yml_dest_content(
+      content,
+      names(yml[["directories"]]),
+      paste0("build.dest.", title, ".content")
+    )
   }
 }
 #' @title Content labels derived from archive parameters

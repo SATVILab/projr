@@ -204,6 +204,7 @@ projr_yml_check <- function(profile = NULL) {
       "ignore-even-if-inactive",
       "output",
       "include",
+      "documents",
       "license",
       "hash",
       "package",
@@ -211,6 +212,20 @@ projr_yml_check <- function(profile = NULL) {
     )
   )
   .yml_dir_check_label_projr(yml_label, label)
+  if ("documents" %in% names(yml_label)) {
+    if (!.yml_dir_label_class_detect_docs(label)) {
+      stop(
+        "directories.",
+        label,
+        ".documents requires a docs label.",
+        call. = FALSE
+      )
+    }
+    .assert_chr(
+      unlist(yml_label[["documents"]], use.names = FALSE),
+      nm = paste0("directories.", label, ".documents")
+    )
+  }
   yml_label |>
     .yml_dir_check_label_path(label, profile) |>
     .yml_dir_check_label_ignore() |>
@@ -391,6 +406,7 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_build_check_dest <- function(profile) {
   yml <- .yml_get(profile)
+  labels <- names(yml[["directories"]])
   if (!is.null(profile)) {
     # A single profile's file is read unresolved.
     .yml_build_legacy_stop(yml[["build"]])
@@ -484,24 +500,12 @@ projr_yml_check <- function(profile = NULL) {
           "^(gh[pousr]_|github_pat_)"
         )
       }
-      # Declares what the remote already holds; build.dest chooses what is sent.
       if ("content" %in% names(settings)) {
-        content <- unlist(settings[["content"]], use.names = FALSE)
-        if (length(content) && !is.character(content)) {
-          stop(
-            key,
-            ".content must list the labels the remote holds.",
-            call. = FALSE
-          )
-        }
-        if (length(content)) {
-          .assert_in(
-            content,
-            .opt_dir_get_label_send(profile, type),
-            TRUE,
-            nm = paste0(key, ".content")
-          )
-        }
+        .yml_dest_content(
+          settings[["content"]],
+          labels,
+          paste0(key, ".content")
+        )
       }
       if (!is.null(settings[["repo"]])) {
         repo <- settings[["repo"]]
@@ -566,14 +570,7 @@ projr_yml_check <- function(profile = NULL) {
         if (is.null(content)) {
           stop(key, ".content must list the labels to publish.", call. = FALSE)
         }
-        if (length(content)) {
-          .assert_in(
-            content,
-            .opt_dir_get_label_send(profile, type),
-            TRUE,
-            nm = paste0(key, ".content")
-          )
-        }
+        .yml_dest_content(content, labels, paste0(key, ".content"))
       }
     }
   }

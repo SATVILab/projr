@@ -615,6 +615,16 @@
   c("content", "cue", "inspect", "strategy", "conflict", "version")
 }
 
+.yml_dest_content <- function(content, labels, key) {
+  content <- unlist(content, use.names = FALSE)
+  if (length(content)) {
+    .assert_chr(content, nm = key)
+  }
+  labels <- setdiff(labels, "project")
+  generated <- setdiff(c("package", "code"), labels)
+  .glob_select(content, c(labels, generated), key, literal = generated)
+}
+
 # Expand `build.dest` into the `build.<type>.<title>` selections the rest of
 # the package reads. Each entry names a remote under `remotes`.
 .yml_build_dest_resolve <- function(yml) {
@@ -799,7 +809,12 @@
     # A content mapping replaces a lower one whole rather than merging.
     content <- Reduce(function(x, y) y[["content"]] %||% x, layers, NULL)
     raw <- labels[.yml_dir_label_class_detect_raw(labels)]
-    from <- .yml_source_content_map(content) %||% stats::setNames(raw, raw)
+    from <- .yml_source_content_map(
+      content,
+      raw,
+      paste0("build.source.", ref, ".content")
+    ) %||%
+      stats::setNames(raw, raw)
     out[[id]] <- c(
       remote,
       list(
@@ -815,13 +830,26 @@
 
 # `content` lists labels, or maps our label to the remote's (`ours: theirs`).
 # Returns the remote's labels named by ours.
-.yml_source_content_map <- function(content) {
+.yml_source_content_map <- function(content, labels, key) {
   content <- unlist(content)
   if (is.null(content)) {
     return(NULL)
   }
+  .assert_chr(content, nm = key)
   ours <- names(content) %||% rep("", length(content))
-  stats::setNames(unname(content), ifelse(nzchar(ours), ours, content))
+  mapped <- stats::setNames(unname(content[nzchar(ours)]), ours[nzchar(ours)])
+  entries <- lapply(seq_along(content), function(i) {
+    if (nzchar(ours[[i]])) {
+      return(mapped[ours[[i]]])
+    }
+    matched <- .glob_select(content[[i]], labels, key)
+    from <- stats::setNames(matched, matched)
+    rename <- intersect(matched, names(mapped))
+    from[rename] <- mapped[rename]
+    from
+  })
+  from <- unlist(entries)
+  from[!duplicated(names(from))]
 }
 
 # Archives used to be defined inline under `build.local`/`build.github`.

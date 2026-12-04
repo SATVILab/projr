@@ -698,24 +698,28 @@ test_that("a title registered under both types is selected as <type>:<title>", {
   )
 })
 
-test_that("build.dest without content sends the remote's declared content", {
+test_that("publishing expands content patterns after selecting the applicable content", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   writeLines("0.0.1", "VERSION")
-  write <- function(dest) {
+  write <- function(dest, remote_content = NULL) {
     yaml::write_yaml(
       list(
         directories = list(
           "raw-data" = list(path = "_raw_data"),
           output = list(path = "_output"),
-          docs = list(path = "docs")
+          docs = list(path = "docs"),
+          cache = list(path = "_cache")
         ),
-        remotes = list(
-          github = list(
-            inputs = list(content = c("raw-data", "docs")),
-            empty = list(content = list()),
-            plain = list()
+        remotes = c(
+          if (!is.null(remote_content)) list(content = remote_content),
+          list(
+            github = list(
+              inputs = list(content = c("raw-*", "docs", "raw-data")),
+              empty = list(content = list()),
+              plain = list()
+            )
           )
         ),
         build = list(dest = dest)
@@ -731,12 +735,25 @@ test_that("build.dest without content sends the remote's declared content", {
   expect_identical(sent("inputs"), c("raw-data", "docs"))
   # A remote without a declaration still sends every eligible label.
   expect_setequal(sent("plain"), .dest_send_title_get_content_auto())
+  write(list("inputs", "plain"), remote_content = "doc?")
+  expect_identical(sent("inputs"), c("raw-data", "docs"))
+  expect_identical(sent("plain"), "docs")
 
   # Content in build.dest, per archive or for all, takes precedence.
-  write(list(inputs = list(content = "docs")))
+  write(list(content = "output", inputs = list(content = "doc?")))
   expect_identical(sent("inputs"), "docs")
   write(list(content = "output", inputs = NULL))
   expect_identical(sent("inputs"), "output")
+  write(list(content = c("*", "package"), inputs = NULL))
+  expect_identical(
+    sent("inputs"),
+    c("raw-data", "output", "docs", "cache", "package")
+  )
+  write(list(content = "output-*", inputs = NULL))
+  expect_error(
+    .yml_build_check_dest(NULL),
+    "build.dest.inputs.content.*matches nothing"
+  )
 
   # A remote declared to hold nothing is not sent to.
   write(list("empty", "inputs"))

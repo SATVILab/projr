@@ -235,7 +235,7 @@ projr_source <- function(
         !(identical(definition$structure, "cas") && isTRUE(definition$content))
     ) {
       published <- unlist(definition[["content"]], use.names = FALSE)
-      for (x in intersect(labels, published)) {
+      for (x in intersect(labels, .glob_select(published, labels))) {
         holders[[x]] <- c(holders[[x]], id)
       }
       next
@@ -913,11 +913,14 @@ projr_source <- function(
 }
 
 # url and zenodo: one download serves every selected label. A pinned URL or a
-# Zenodo record already fetched, with local files unchanged, needs no download.
+# Zenodo selection already fetched, with local files unchanged, needs no download.
 .source_plan_download <- function(source, ref, workspace, stage, local) {
   def <- .yml_get(NULL)[["remotes"]][[source[["type"]]]][[source[["title"]]]]
   target <- .download_target(source[["type"]], def)
   version <- target$id %||% "latest"
+  selection <- if (source[["type"]] == "zenodo") {
+    digest::digest(list(target$files$path, isTRUE(def$extract)))
+  }
   current <- !isTRUE(target$mutable) &&
     !is.null(target$id) &&
     source[["cue"]] != "always" &&
@@ -927,6 +930,7 @@ projr_source <- function(
         record <- .source_record_read(label)
         identical(record$remote, ref) &&
           identical(record$version, version) &&
+          identical(record$download_selection, selection) &&
           identical(
             local[[label]][sort(names(local[[label]]))],
             record$files[sort(names(record$files))]
@@ -957,6 +961,7 @@ projr_source <- function(
       stage
     )
     plan$from <- NULL
+    plan$download_selection <- selection
     conflicts <- c(conflicts, plan[["conflict"]])
     plans[[label]] <- plan
   }
@@ -1210,6 +1215,9 @@ projr_source <- function(
       files = as.list(plan[["files"]])
     ) |>
       c(
+        if (!is.null(plan$download_selection)) {
+          list(download_selection = plan$download_selection)
+        },
         if (isTRUE(plan$cas)) {
           list(cas = TRUE, directories = as.list(plan$directories))
         }

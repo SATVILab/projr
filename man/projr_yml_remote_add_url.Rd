@@ -58,7 +58,8 @@ producer's path relative to this project or an absolute path.}
 
 \item{concept}{Zenodo concept number, used instead of \code{record}.}
 
-\item{files}{Zenodo file names to download. NULL downloads every file.}
+\item{files}{Zenodo file names or wildcard patterns (\code{*} and \verb{?}) to
+download. NULL downloads every file.}
 
 \item{token}{Name of the Zenodo token. For example, \code{token = "lab"} requires
 \code{ZENODO_TOKEN_LAB}. Omit the name to use \code{ZENODO_TOKEN} when set or to
