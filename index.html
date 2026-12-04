@@ -37,7 +37,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides">
 <li><a class="dropdown-item" href="articles/configuration.html">Project configuration</a></li>
     <li><a class="dropdown-item" href="articles/collaboration.html">Collaboration</a></li>
-    <li><a class="dropdown-item" href="articles/scripts-and-hooks.html">Scripts and hooks</a></li>
+    <li><a class="dropdown-item" href="articles/scripts-and-hooks.html">Scripts and documents</a></li>
     <li><a class="dropdown-item" href="articles/send-to-remotes.html">Archive files</a></li>
     <li><a class="dropdown-item" href="articles/restore-artifacts.html">Restore files</a></li>
     <li><a class="dropdown-item" href="articles/index.html">All guides</a></li>
@@ -89,12 +89,12 @@ Keep inputs in <code>_raw_data/</code> and write results to <code>_output/</code
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"remotes"</span>, <span class="st">"gh"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"SATVILab/projr@*release"</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satvilab.github.io/projr/">projr</a></span><span class="op">)</span></span></code></pre></div>
-<p>To install version 0.16.0 specifically, run <code>remotes::install_github("SATVILab/projr@v0.16.0")</code>. To install the current development code, use <code>SATVILab/projr@main</code>. <a href="https://github.com/SATVILab/projr/releases" class="external-link">Downloadable source packages</a></p>
+<p>To install version 0.17.0 specifically, use <code>SATVILab/projr@v0.17.0</code>; for the development version, use <code>SATVILab/projr@main</code>. Source tarballs are also on <a href="https://github.com/SATVILab/projr/releases" class="external-link">GitHub Releases</a>.</p>
 <div class="projr-workflow">
 <div class="section level3">
 <h3 id="read-an-input-and-write-a-result">Read an input and write a result<a class="anchor" aria-label="anchor" href="#read-an-input-and-write-a-result"></a>
 </h3>
-<p>Create <code>_raw_data/measurements.csv</code> with a single column named <code>value</code> and the values <code>2</code>, <code>4</code> and <code>6</code>. Save the following script as <code>analysis.R</code> in the project root. A production build writes the mean, <code>4</code>, to <code>_output/mean.txt</code>. The output path helper also lets a development build stage the result in its build folder, <code>.projr/v&lt;version&gt;/</code>.</p>
+<p>Create <code>_raw_data/measurements.csv</code> with a <code>value</code> column containing <code>2</code>, <code>4</code>, and <code>6</code>, and save the following script as <code>analysis.R</code> in the project root. <code>projr_path_get("output", ...)</code> writes <code>_output/mean.txt</code> on a published build and keeps preview builds separate.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">measurements</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"_raw_data/measurements.csv"</span><span class="op">)</span></span>
 <span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">measurements</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>
@@ -104,19 +104,18 @@ Keep inputs in <code>_raw_data/</code> and write results to <code>_output/</code
 <div class="section level3">
 <h3 id="publish-a-version">Publish a version<a class="anchor" aria-label="anchor" href="#publish-a-version"></a>
 </h3>
-<p>Run this in the R console. On the first build, projr shows the checkout’s full path and asks once before running the analysis, writing files and publishing the archive.</p>
+<p>Run this in the R console. The first time you build in a folder, projr asks once to confirm.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/projr_build.html">projr_build</a></span><span class="op">(</span>archive_github <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<p>The build creates the starter <code>_projr.yml</code> and uploads inputs and outputs to the <code>archive</code> release. Use a GitHub token with write access to the repository’s contents. People with read access can download the raw data.</p>
-<p>For an unattended job started at the checkout root, use <code>projr_build(project = ".", archive_github = TRUE)</code>.</p>
+<p>projr writes a starter <code>_projr.yml</code>, records a version, and uploads <code>_raw_data/</code> and <code>_output/</code> to the repository’s <code>archive</code> release on GitHub (using your GitHub token with write access).</p>
 </div>
 <div class="section level3">
 <h3 id="restore-the-inputs">Restore the inputs<a class="anchor" aria-label="anchor" href="#restore-the-inputs"></a>
 </h3>
-<p>Clone the same repository into a new folder and open it in R. Run the command below. projr finds the completed build for the checkout and verifies the restored inputs against its recorded hashes.</p>
+<p>Clone the repository into a new folder, open it in R, and run:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="reference/projr_restore.html">projr_restore</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>To run the production build in a fresh clone and compare the results with the saved files, see <a href="articles/restore-artifacts.html#check-whether-a-build-reproduces">Check whether a build reproduces</a>.</p>
+<p>projr downloads the recorded inputs for that version and checks that they match. To re-run the analysis in a fresh clone and verify the results too, see <a href="articles/restore-artifacts.html#check-whether-a-build-reproduces">Check whether a build reproduces</a>.</p>
 </div>
 </div>
 </div>
@@ -128,7 +127,7 @@ Keep inputs in <code>_raw_data/</code> and write results to <code>_output/</code
 <a class="projr-guide" href="articles/configuration.html"><span class="projr-guide-title">Project configuration <span aria-hidden="true">↗</span></span><span>Keep your existing folder names by declaring their paths in <code>_projr.yml</code>.</span></a>
 </div>
 <div>
-<a class="projr-guide" href="articles/scripts-and-hooks.html"><span class="projr-guide-title">Scripts and documents <span aria-hidden="true">↗</span></span><span>Choose R, Quarto and R Markdown files and set their build order.</span></a>
+<a class="projr-guide" href="articles/scripts-and-hooks.html"><span class="projr-guide-title">Scripts and documents <span aria-hidden="true">↗</span></span><span>Choose which scripts and documents to run, and in what order.</span></a>
 </div>
 <div>
 <a class="projr-guide" href="articles/restore-artifacts.html"><span class="projr-guide-title">Getting files <span aria-hidden="true">↗</span></span><span>Download finished reports or restore the inputs for a specific build.</span></a>

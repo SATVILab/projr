@@ -76,12 +76,10 @@ in the input folder because a build can clear previous results.
 
 ## Build and archive it
 
-Run this in the R console, from the project folder. On the first build,
-projr names the checkout’s full path and asks whether it may run the
-project’s scripts and hooks, write the configured files, and carry out
-requested Git or archive operations. Answer yes to approve those steps
-together. Later interactive builds in the same checkout reuse that
-approval.
+Run this in the R console, from the project folder. On the first build
+in a folder, projr shows its full path and asks once to confirm before
+running the analysis, writing files, and publishing the archive. Later
+interactive builds in the same folder reuse that approval.
 
 ``` r
 

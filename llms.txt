@@ -34,19 +34,17 @@ remotes::install_github("SATVILab/projr@*release")
 library(projr)
 ```
 
-To install version 0.16.0 specifically, run
-`remotes::install_github("SATVILab/projr@v0.16.0")`. To install the
-current development code, use `SATVILab/projr@main`. [Downloadable
-source packages](https://github.com/SATVILab/projr/releases)
+To install version 0.17.0 specifically, use `SATVILab/projr@v0.17.0`;
+for the development version, use `SATVILab/projr@main`. Source tarballs
+are also on [GitHub
+Releases](https://github.com/SATVILab/projr/releases).
 
 ### Read an input and write a result
 
-Create `_raw_data/measurements.csv` with a single column named `value`
-and the values `2`, `4` and `6`. Save the following script as
-`analysis.R` in the project root. A production build writes the mean,
-`4`, to `_output/mean.txt`. The output path helper also lets a
-development build stage the result in its build folder,
-`.projr/v<version>/`.
+Create `_raw_data/measurements.csv` with a `value` column containing
+`2`, `4`, and `6`, and save the following script as `analysis.R` in the
+project root. `projr_path_get("output", ...)` writes `_output/mean.txt`
+on a published build and keeps preview builds separate.
 
 ``` r
 
@@ -58,36 +56,30 @@ writeLines(as.character(result), output)
 
 ### Publish a version
 
-Run this in the R console. On the first build, projr shows the
-checkout’s full path and asks once before running the analysis, writing
-files and publishing the archive.
+Run this in the R console. The first time you build in a folder, projr
+asks once to confirm.
 
 ``` r
 
 projr_build(archive_github = TRUE)
 ```
 
-The build creates the starter `_projr.yml` and uploads inputs and
-outputs to the `archive` release. Use a GitHub token with write access
-to the repository’s contents. People with read access can download the
-raw data.
-
-For an unattended job started at the checkout root, use
-`projr_build(project = ".", archive_github = TRUE)`.
+projr writes a starter `_projr.yml`, records a version, and uploads
+`_raw_data/` and `_output/` to the repository’s `archive` release on
+GitHub (using your GitHub token with write access).
 
 ### Restore the inputs
 
-Clone the same repository into a new folder and open it in R. Run the
-command below. projr finds the completed build for the checkout and
-verifies the restored inputs against its recorded hashes.
+Clone the repository into a new folder, open it in R, and run:
 
 ``` r
 
 projr::projr_restore()
 ```
 
-To run the production build in a fresh clone and compare the results
-with the saved files, see [Check whether a build
+projr downloads the recorded inputs for that version and checks that
+they match. To re-run the analysis in a fresh clone and verify the
+results too, see [Check whether a build
 reproduces](https://satvilab.github.io/projr/articles/restore-artifacts.html#check-whether-a-build-reproduces).
 
 ## Adapt the workflow
@@ -96,8 +88,8 @@ reproduces](https://satvilab.github.io/projr/articles/restore-artifacts.html#che
 their paths in
 `_projr.yml`.](https://satvilab.github.io/projr/articles/configuration.md)
 
-[Scripts and documents ↗Choose R, Quarto and R Markdown files and set
-their build
+[Scripts and documents ↗Choose which scripts and documents to run, and
+in what
 order.](https://satvilab.github.io/projr/articles/scripts-and-hooks.md)
 
 [Getting files ↗Download finished reports or restore the inputs for a

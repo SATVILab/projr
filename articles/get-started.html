@@ -35,7 +35,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides">
 <li><a class="dropdown-item" href="../articles/configuration.html">Project configuration</a></li>
     <li><a class="dropdown-item" href="../articles/collaboration.html">Collaboration</a></li>
-    <li><a class="dropdown-item" href="../articles/scripts-and-hooks.html">Scripts and hooks</a></li>
+    <li><a class="dropdown-item" href="../articles/scripts-and-hooks.html">Scripts and documents</a></li>
     <li><a class="dropdown-item" href="../articles/send-to-remotes.html">Archive files</a></li>
     <li><a class="dropdown-item" href="../articles/restore-artifacts.html">Restore files</a></li>
     <li><a class="dropdown-item" href="../articles/index.html">All guides</a></li>
@@ -135,11 +135,9 @@ a build can clear previous results.</p>
 <h2 id="build-and-archive-it">Build and archive it<a class="anchor" aria-label="anchor" href="#build-and-archive-it"></a>
 </h2>
 <p>Run this in the R console, from the project folder. On the first
-build, projr names the checkout’s full path and asks whether it may run
-the project’s scripts and hooks, write the configured files, and carry
-out requested Git or archive operations. Answer yes to approve those
-steps together. Later interactive builds in the same checkout reuse that
-approval.</p>
+build in a folder, projr shows its full path and asks once to confirm
+before running the analysis, writing files, and publishing the archive.
+Later interactive builds in the same folder reuse that approval.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satvilab.github.io/projr/">projr</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build</a></span><span class="op">(</span>archive_github <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
