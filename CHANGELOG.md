@@ -1,5 +1,12 @@
 # Technical changelog
 
+## 0.18.1
+
+- With `transport: zenodo`, treat `code` and `package` as ordinary
+  labels rather than GitHub release items: skip the release-tag and push
+  checks and upload them as `<prefix>-code-v<version>.zip` and
+  `<prefix>-package-v<version>.zip` (#1168).
+
 ## 0.18.0
 
 - Flat GitHub releases accept a `prefix` (#1160), keep projr metadata in

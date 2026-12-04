@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.18.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.18.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,6 +44,10 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0181">0.18.1<a class="anchor" aria-label="anchor" href="#id_0181"></a></h2>
+<ul><li>With <code>transport: zenodo</code>, treat <code>code</code> and <code>package</code> as ordinary labels rather than GitHub release items: skip the release-tag and push checks and upload them as <code>&lt;prefix&gt;-code-v&lt;version&gt;.zip</code> and <code>&lt;prefix&gt;-package-v&lt;version&gt;.zip</code> (#1168).</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0180">0.18.0<a class="anchor" aria-label="anchor" href="#id_0180"></a></h2>
 <ul><li>Flat GitHub releases accept a <code>prefix</code> (#1160), keep projr metadata in one <code>&lt;prefix&gt;-projr.zip</code> bundle (#1161) and can split label archives into <code>-partNNofMM.zip</code> parts by size or file count (#1162).</li>
