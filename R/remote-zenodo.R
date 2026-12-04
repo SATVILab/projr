@@ -280,6 +280,36 @@
   )
 }
 
+# What sending `label` would upload, planned as `.dest_send_label()` plans
+# it, without changing anything.
+.zen_label_plan <- function(target, label) {
+  send <- target[["send"]]
+  remotes <- .dsl_get_remotes(
+    "github",
+    target[["id"]],
+    target[["path"]],
+    target[["path-append-label"]],
+    label,
+    target[["structure"]],
+    send[["strategy"]],
+    send[["inspect"]],
+    send[["cue"]]
+  )
+  .dsl_get_plan(
+    send[["strategy"]],
+    send[["inspect"]],
+    remotes[["version_comp"]],
+    "github",
+    label,
+    remotes[["remote_pre"]],
+    remotes[["remote_dest_full"]],
+    remotes[["remote_dest_empty"]],
+    remotes[["remote_comp"]],
+    send[["cue"]],
+    FALSE
+  )
+}
+
 .zen_size <- function(bytes) {
   format(
     structure(bytes, class = "object_size"),
@@ -305,8 +335,9 @@
 }
 
 # Before anything is sent, stop if the build's labels would not fit in the
-# draft's remaining quota or file count. ZIP sizes are estimated from the
-# uncompressed files. ponytail: a label skipped as unchanged still counts.
+# draft's remaining quota or file count. Each label is planned as its send
+# will plan it, so a label unchanged since its last upload adds nothing. ZIP
+# sizes are estimated from the uncompressed files.
 .zen_quota_check <- function(target, labels, output_run) {
   release <- .zen_release(target$id)
   if (is.null(release$bucket)) {
@@ -323,10 +354,29 @@
   freed <- bundle
   for (label in labels) {
     dir <- .pub_payload_dir(label, safe = !output_run, create = FALSE)
-    fn <- if (dir.exists(dir)) {
+    archives <- vapply(
+      paste0(
+        label,
+        c("", paste0("-", version)),
+        rep(c("", "-empty"), each = 2L),
+        ".zip"
+      ),
+      .gh_asset_name,
+      character(1L)
+    )
+    plan <- .zen_label_plan(target, label)
+    if (!length(plan$fn_add)) {
+      # Unchanged: nothing, or at most an empty marker archive, is uploaded.
+      need_files <- need_files + isTRUE(plan$ensure_remote_dest_exists)
+      next
+    }
+    replaces <- stems %in% archives
+    freed <- freed | replaces
+    # A replaced archive is rebuilt from the whole directory.
+    fn <- if (any(replaces)) {
       list.files(dir, recursive = TRUE, all.files = TRUE)
     } else {
-      character()
+      plan$fn_add
     }
     need_bytes <- need_bytes +
       sum(file.size(file.path(dir, fn))) +
@@ -339,17 +389,6 @@
       } else {
         1
       }
-    archives <- vapply(
-      paste0(
-        label,
-        c("", paste0("-", version)),
-        rep(c("", "-empty"), each = 2L),
-        ".zip"
-      ),
-      .gh_asset_name,
-      character(1L)
-    )
-    freed <- freed | stems %in% archives
   }
   left_bytes <- quota$size - sum(sizes[!freed])
   left_files <- quota$files - sum(!freed)

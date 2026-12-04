@@ -201,7 +201,8 @@ Zenodo instance, such as the sandbox. Once published, `projr_restore()` in the
 checkout reads the latest published record of the concept.
 
 Before sending anything to a Zenodo draft, projr checks that the build fits
-the record's quota: its labels (estimated from their uncompressed files), the
+the record's quota: the labels it will upload (estimated from their
+uncompressed files; a label unchanged since its last upload adds nothing), the
 metadata and the lock, against the space and file count left in the draft.
 Zenodo does not report a record's quota, so projr assumes Zenodo's defaults of
 50 GB and 100 files. If Zenodo has raised a record's quota, set

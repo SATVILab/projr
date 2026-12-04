@@ -39,9 +39,10 @@
   accepts `build_type = "source"`.
 * An upload to GitHub stops before sending a file over the 2 GiB asset limit
   and suggests a split `max-size`.
-* Before sending anything to a Zenodo draft, a build checks that all its labels
-  fit the record's remaining quota and file count, and otherwise stops with
-  nothing sent (#1166). Zenodo does not report quotas, so projr assumes its
+* Before sending anything to a Zenodo draft, a build checks that what it will
+  upload (labels unchanged since their last upload count for nothing) fits the
+  record's remaining quota and file count, and otherwise stops with nothing
+  sent (#1166). Zenodo does not report quotas, so projr assumes its
   defaults of 50 GB and 100 files per record; `PROJR_ZENODO_QUOTA` and
   `PROJR_ZENODO_MAX_FILES` set them for a record with a raised quota.
 * `projr_auth_gh()`, `projr_auth_hf()` and `projr_auth_zenodo()` store a token

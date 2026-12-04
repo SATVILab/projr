@@ -212,7 +212,7 @@ test_that("Zenodo requests wait and retry after HTTP 429", {
 
 # A project sending raw-data to concept 100, whose open draft 102 already
 # holds a file from outside projr.
-.test_zenodo_shared_draft <- function(zenodo, foreign = 40000L) {
+.test_zenodo_shared_draft <- function(zenodo, foreign = 40000L, size = 20000L) {
   zenodo$draft <- "102"
   zenodo$files[["102"]] <- list(other.dat = as.raw(seq_len(foreign) %% 256))
   config <- .yml_get("default")
@@ -227,7 +227,7 @@ test_that("Zenodo requests wait and retry after HTTP 429", {
   raw <- config$directories[["raw-data"]]$path
   dir.create(raw, showWarnings = FALSE)
   for (name in c("a.bin", "b.bin")) {
-    writeBin(as.raw(sample.int(256L, 20000L, TRUE) - 1L), file.path(raw, name))
+    writeBin(as.raw(sample.int(256L, size, TRUE) - 1L), file.path(raw, name))
   }
   config
 }
@@ -283,4 +283,19 @@ test_that("projr assumes Zenodo's default quota", {
   expect_false(.zen_quota(list(quota_size = 1e11))$assumed)
   withr::local_envvar(PROJR_ZENODO_MAX_FILES = "many")
   expect_error(.zen_quota(), "whole number")
+})
+
+test_that("an unchanged label does not count against the Zenodo quota", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    .test_zenodo_shared_draft(zenodo, size = 200000L)
+    # Room for raw-data once, not twice.
+    withr::local_envvar(PROJR_ZENODO_QUOTA = "700KB")
+    projr_build_patch("first", project = project)
+    projr_build_patch("unchanged", project = project)
+    expect_false("team-a-raw-data-v1.2.4.zip" %in% names(zenodo$files[["102"]]))
+  })
 })
