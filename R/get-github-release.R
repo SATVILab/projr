@@ -85,6 +85,9 @@
   api_url = NULL,
   reads = NULL
 ) {
+  if (.zen_active()) {
+    return(.zen_release(tag))
+  }
   url <- sprintf(
     "%s/repos/%s/releases/tags/%s",
     .github_api_base(api_url),

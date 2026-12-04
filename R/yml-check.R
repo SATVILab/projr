@@ -466,7 +466,7 @@ projr_yml_check <- function(profile = NULL) {
         switch(
           type,
           "local" = c("path", "ignore"),
-          "github" = c("repo", "tag", "branch", "token", "prefix"),
+          "github" = c("repo", "tag", "branch", "token", "prefix", "transport"),
           "s3" = c(
             "bucket",
             "prefix",
@@ -669,7 +669,18 @@ projr_yml_check <- function(profile = NULL) {
     fields <- if (type == "url") {
       c("url", "path", "sha256")
     } else {
-      c("record", "concept", "draft", "files", "token")
+      # prefix, send, content and structure apply when it receives builds.
+      c(
+        "record",
+        "concept",
+        "draft",
+        "files",
+        "token",
+        "prefix",
+        "send",
+        "content",
+        "structure"
+      )
     }
     .yml_check_remote_mapping(settings, key, c(fields, "extract", "get"))
     .assert_flag(settings[["extract"]], nm = paste0(key, ".extract"))

@@ -39,6 +39,10 @@
   }
 
   for (target in targets) {
+    # Zenodo credentials are checked with the other remotes' before the build.
+    if (identical(target[["transport"]], "zenodo")) {
+      next
+    }
     found <- .with_github_token(
       target[["token"]],
       nzchar(.auth_get_github_pat_find())
@@ -74,6 +78,7 @@
       target[["repo"]],
       token = target[["token"]],
       prefix = target[["prefix"]],
+      transport = target[["transport"]],
       {
         tag <- target[["tag"]]
         if (isTRUE(target$build_release)) {
@@ -129,7 +134,9 @@
       tag = tag,
       repo = repo,
       branch = yml_title[["branch"]],
-      token = yml_title[["token"]]
+      token = yml_title[["token"]],
+      prefix = yml_title[["prefix"]],
+      transport = yml_title[["transport"]]
     )
     if (
       key %in%

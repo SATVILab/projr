@@ -14,6 +14,12 @@
   `max-size` and `max-files`, uploading larger archives as
   `<archive>-partNNofMM.zip` parts (#1162). Settings can differ per label.
   Readers merge the parts and need no settings.
+* Builds can be sent to Zenodo (#303): select a `remotes.zenodo.<title>` with
+  `concept` (the concept's new-version draft) or `draft` in `build.dest`.
+  projr uploads to the unpublished draft only; publish on Zenodo's website.
+  Files are prefixed (default: the GitHub owner-repo) and carry the same
+  `projr.zip` metadata as a GitHub release, so several projects can share a
+  record. `projr_restore()` reads the published record.
 
 # projr 0.17.0
 

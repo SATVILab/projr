@@ -21,6 +21,10 @@
   use_gh_if_available = TRUE,
   use_gitcreds_if_needed = TRUE
 ) {
+  # A Zenodo archive sent through the GitHub layer uses its Zenodo token.
+  if (.zen_active()) {
+    return(.zen_token() %||% "")
+  }
   # 0. The named token of the remote in scope (`remotes.github.<title>.token`)
   name <- getOption("projr.github.token_name")
   if (.is_string(name)) {

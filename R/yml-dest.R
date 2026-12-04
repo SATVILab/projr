@@ -640,6 +640,24 @@
     remote <- .yml_remote_ref_resolve(ref, yml[["remotes"]], "build.dest")
     type <- remote[["type"]]
     title <- remote[["title"]]
+    if (type == "zenodo") {
+      # Sent like a GitHub release, through the Zenodo transport.
+      if (title %in% names(yml[["remotes"]][["github"]])) {
+        stop(
+          "Remotes github:",
+          title,
+          " and zenodo:",
+          title,
+          " share a name. Rename one to send to Zenodo.",
+          call. = FALSE
+        )
+      }
+      yml[["remotes"]][["github"]][[title]] <- .yml_zenodo_as_github(
+        yml[["remotes"]][["zenodo"]][[title]],
+        title
+      )
+      type <- "github"
+    }
     if (title %in% names(yml[["build"]][[type]])) {
       stop(
         "Select remote ",
@@ -736,6 +754,14 @@
       c(.opt_remote_get_type(), .opt_remote_source_type())
     )
   }
+  # A Zenodo archive a build sends to is read as its GitHub-shaped remote.
+  if (
+    "zenodo" %in%
+      types &&
+      identical(remotes[["github"]][[title]]$transport, "zenodo")
+  ) {
+    types <- "github"
+  }
   if (!length(types)) {
     stop(
       key,
@@ -758,7 +784,12 @@
       call. = FALSE
     )
   }
-  if (key == "build.dest" && types %in% .opt_remote_source_type()) {
+  if (
+    key == "build.dest" &&
+      types %in% .opt_remote_source_type() &&
+      !(types == "zenodo" &&
+        .yml_zenodo_publishes(remotes[["zenodo"]][[title]]))
+  ) {
     stop(
       "build.dest names ",
       types,

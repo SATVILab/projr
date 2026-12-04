@@ -171,6 +171,40 @@ In YAML, `path-append-label: false` omits the label directory. An archive then s
 
 Local destination names and paths and GitHub release names accept `@branch`, `@version`, and `@uuid`. For example, `archives/@branch/@version-@uuid` keeps a separate local archive for each build. Find the concrete title and destination in the **Resolved archive destinations** section of `.projr/BUILDLOG.md`. Use `projr_restore(version = "1.2.3")` in a checkout to restore the inputs from a build published with `archive_github = TRUE`. To copy published directories elsewhere, use `projr_get_local()` or `projr_get_github()` with `version` and `out`. The [restore guide](restore-artifacts.html) covers both workflows.
 
+## Zenodo destinations
+
+A Zenodo remote with `concept` or `draft` can receive builds. projr only
+uploads to an unpublished draft. Publish it on Zenodo's website when you are
+ready: several builds, or several projects, can add to the draft first.
+
+```yaml
+remotes:
+  zenodo:
+    deposit:
+      concept: 1234567 # add to the concept's new-version draft
+      # draft: 7654321 # or to an existing unpublished deposition
+      prefix: SATVILab-tb # default: the project's GitHub owner-repo
+build:
+  dest:
+    deposit:
+      content: [raw-data, output]
+      split: {max-size: 5GB}
+```
+
+With `concept`, projr uses the concept's open new-version draft, creating it
+when needed. A Zenodo draft holds files the way a GitHub release holds assets:
+each project's files start with its prefix (`SATVILab-tb-output-v1.2.3.zip`)
+and its metadata is in `SATVILab-tb-projr.zip`, so projects sharing a record
+keep separate histories. `split` works as for GitHub. Set `ZENODO_TOKEN`, or
+`token: <name>` and `ZENODO_TOKEN_<NAME>`. `PROJR_ZENODO_API` selects another
+Zenodo instance, such as the sandbox. Once published, `projr_restore()` in the
+checkout reads the latest published record of the concept.
+
+Zenodo cannot claim a draft atomically, so avoid building into one draft from
+two places at the same time. projr does not check that a Zenodo archive is
+behind the local build, and it does not set the record's metadata: fill in the
+title, creators and licence on Zenodo when publishing.
+
 ## S3-compatible destinations
 
 An `s3` remote stores files as objects in a bucket, with the same layout as a

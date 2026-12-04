@@ -23,9 +23,11 @@
   branch = NULL,
   token = NULL,
   prefix = NULL,
-  split = NULL
+  split = NULL,
+  transport = NULL
 ) {
   previous <- options(
+    projr.github.transport = transport,
     projr.github.repo = repo,
     projr.github.branch = branch,
     projr.github.token_name = token,

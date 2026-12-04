@@ -147,6 +147,10 @@
 }
 
 .build_remote_version <- function(type, target, workspace) {
+  # ponytail: Zenodo archives are not version-checked yet; treated as empty.
+  if (identical(target$transport, "zenodo")) {
+    return(NULL)
+  }
   if (identical(target$structure, "cas")) {
     if (type == "local") {
       .cas_store_preflight(target$id, character(), .path_get())

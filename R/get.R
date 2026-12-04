@@ -214,7 +214,10 @@ projr_get_github <- function(
     ))
   }
   # Each GitHub remote below sets its own token name; restore it on exit.
-  previous_token <- options(projr.github.token_name = NULL)
+  previous_token <- options(
+    projr.github.token_name = NULL,
+    projr.github.transport = NULL
+  )
   on.exit(options(previous_token), add = TRUE)
   .assert_string(direct)
   .assert_string(remote)
@@ -392,7 +395,12 @@ projr_get_github <- function(
     }
     if (type == "github") {
       # This remote's named token (remotes.github.<title>.token), if any.
-      options(projr.github.token_name = def$token)
+      options(
+        projr.github.token_name = def$token,
+        projr.github.transport = if (identical(def$transport, "zenodo")) {
+          if (startsWith(def$tag %||% "", "draft-")) "zenodo" else "zenodo-read"
+        }
+      )
     }
     target <- .get_remote_target(
       type,
