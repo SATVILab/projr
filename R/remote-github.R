@@ -823,6 +823,22 @@
     path_dir_local <- merged
     fn <- list.files(merged, recursive = TRUE, all.files = TRUE)
   }
+  settings <- .gh_split_for(remote[["fn"]])
+  if (!is.null(settings)) {
+    groups <- .gh_split_groups(fn, path_dir_local, settings)
+    if (length(groups) > 1L) {
+      return(.gh_split_upload(
+        repo,
+        tag,
+        groups,
+        path_dir_local,
+        remote[["fn"]],
+        stage,
+        api_url,
+        token
+      ))
+    }
+  }
   archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
   if (!length(archive) || !file.exists(archive)) {
     return(invisible(FALSE))

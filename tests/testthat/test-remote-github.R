@@ -210,7 +210,7 @@ test_that("GitHub manifest and VERSION archives round-trip offline", {
       .remote_get_manifest("github", remote, "raw-data", "1.0.0"),
       manifest
     )
-    fail_next_upload("manifest.zip", times = 2L)
+    fail_next_upload("projr.zip", times = 2L)
     expect_error(
       .remote_write_manifest(
         "github",
@@ -220,9 +220,10 @@ test_that("GitHub manifest and VERSION archives round-trip offline", {
       "503"
     )
     expect_identical(.remote_get_manifest("github", remote), expected)
+    # The first write moved the legacy asset into the bundle.
     expect_identical(
-      .remote_ls_final_github_httr(.gh_repo_get(), tags[1]),
-      "manifest.zip"
+      names(.gh_read_release_all(.gh_repo_get(), tags[1], NULL)$assets),
+      "projr.zip"
     )
     zip_path <- .remote_file_get_all_github_httr(
       .gh_repo_get(),
@@ -256,12 +257,7 @@ test_that("GitHub manifest and VERSION archives round-trip offline", {
     writeLines("importing", file.path(stage, "FORMAT"))
     incomplete <- file.path(stage, "partial.zip")
     withr::with_dir(stage, utils::zip(incomplete, "FORMAT", flags = "-q"))
-    .gh_release_asset_upload_httr(
-      .gh_repo_get(),
-      tags[1],
-      incomplete,
-      asset_name = "manifest.zip"
-    )
+    .gh_bundle_put(.gh_repo_get(), tags[1], "manifest.zip", incomplete)
     expect_error(
       .remote_get_manifest("github", remote),
       "Incomplete manifest.zip"
@@ -306,7 +302,7 @@ test_that("GitHub manifest and VERSION archives round-trip offline", {
     )
     expect_identical(readBin(retained_note, "raw", 4L), extra)
     previous_hash <- digest::digest(file = version_zip)
-    fail_next_upload("VERSION.zip", times = 2L)
+    fail_next_upload("projr.zip", times = 2L)
     expect_error(
       .remote_write_version_file("github", version_remote, "v1.2.4"),
       "503"
@@ -339,7 +335,7 @@ test_that("overlapping writes to one release preserve both directory histories o
         "Could not claim projr-manifest.lock"
       )
       expect_identical(
-        .remote_ls_final_github_httr(.gh_repo_get(), tags[1]),
+        names(.gh_read_release_all(.gh_repo_get(), tags[1], NULL)$assets),
         "projr-manifest.lock"
       )
       .remote_write_manifest("github", independent, second)
@@ -351,8 +347,8 @@ test_that("overlapping writes to one release preserve both directory histories o
   expect_identical(.remote_get_manifest("github", shared), rbind(second, first))
   expect_identical(.remote_get_manifest("github", independent), second)
   expect_identical(
-    .remote_ls_final_github_httr(.gh_repo_get(), tags[1]),
-    "manifest.zip"
+    names(.gh_read_release_all(.gh_repo_get(), tags[1], NULL)$assets),
+    "projr.zip"
   )
 })
 

@@ -97,7 +97,10 @@
         failed <- failed || !is.null(reason)
         outcome <- paste0(version, ", ", reason %||% "check passed")
       }
-      report <- c(report, paste0(type, ".", title, ": ", outcome))
+      report <- c(
+        report,
+        paste0(.remote_type_shown(type, title), ".", title, ": ", outcome)
+      )
     }
   }
   if (failed) {
@@ -147,6 +150,9 @@
 }
 
 .build_remote_version <- function(type, target, workspace) {
+  if (identical(target$transport, "zenodo")) {
+    return(.zen_remote_version(target, workspace))
+  }
   if (identical(target$structure, "cas")) {
     if (type == "local") {
       .cas_store_preflight(target$id, character(), .path_get())
@@ -172,10 +178,9 @@
       target,
       .auth_get_github_pat_find()
     )
-    source$release <- .gh_read_release(
-      source$repo,
-      source$tag,
-      source$credential
+    source$release <- .with_gh_prefix(
+      target$prefix,
+      .gh_read_release(source$repo, source$tag, source$credential)
     )
     if (
       is.null(source$release) &&

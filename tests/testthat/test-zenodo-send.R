@@ -1,0 +1,301 @@
+test_that("a build sends its labels and metadata to a Zenodo draft", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$scripts <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(deposit = list(content = "raw-data"))
+    config$remotes$zenodo <- list(
+      deposit = list(concept = 100L, prefix = "team-a")
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    raw <- config$directories[["raw-data"]]$path
+    dir.create(raw, showWarnings = FALSE)
+    writeLines("sample", file.path(raw, "sample.txt"))
+    projr_build_patch("to zenodo", project = project)
+    expect_identical(zenodo$draft, "102")
+    expect_setequal(
+      names(zenodo$files[["102"]]),
+      c("team-a-raw-data-v1.2.3.zip", "team-a-projr.zip")
+    )
+    # The published record is untouched until someone publishes the draft.
+    expect_length(zenodo$files[["101"]], 0L)
+    writeLines("changed", file.path(raw, "sample.txt"))
+    projr_build_patch("again", project = project)
+    expect_setequal(
+      names(zenodo$files[["102"]]),
+      c(
+        "team-a-raw-data-v1.2.3.zip",
+        "team-a-raw-data-v1.2.4.zip",
+        "team-a-projr.zip"
+      )
+    )
+  })
+})
+
+test_that("a checkout restores its inputs from the published Zenodo record", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$scripts <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(deposit = list(content = "raw-data"))
+    config$remotes$zenodo <- list(
+      deposit = list(concept = 100L, prefix = "team-a")
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    raw <- config$directories[["raw-data"]]$path
+    dir.create(raw, showWarnings = FALSE)
+    writeLines("sample", file.path(raw, "sample.txt"))
+    projr_build_patch("to zenodo", project = project)
+    # Publish the draft on "Zenodo's website".
+    zenodo$record <- zenodo$draft
+    zenodo$draft <- NULL
+    unlink(raw, recursive = TRUE)
+    projr_restore(destination = "deposit")
+    expect_identical(readLines(file.path(raw, "sample.txt")), "sample")
+  })
+})
+
+test_that("a Zenodo destination's version and quota are checked", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$scripts <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(deposit = list(content = "raw-data"))
+    config$remotes$zenodo <- list(
+      deposit = list(concept = 100L, prefix = "team-a")
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    raw <- config$directories[["raw-data"]]$path
+    dir.create(raw, showWarnings = FALSE)
+    writeLines("sample", file.path(raw, "sample.txt"))
+    projr_build_patch("first", project = project)
+    expect_identical(
+      .remote_shown(
+        "github",
+        "deposit",
+        .yml_zenodo_as_github(
+          config$remotes$zenodo$deposit,
+          "deposit"
+        )
+      ),
+      "zenodo destination 'deposit' (concept 100)"
+    )
+    # Publish, so no draft is open: the published record's version counts.
+    zenodo$record <- zenodo$draft
+    zenodo$draft <- NULL
+    rm(list = ls(.zen_state), envir = .zen_state)
+    projr_version_set("1.2.0-1")
+    expect_error(
+      projr_build_patch("behind", project = project),
+      "zenodo.deposit: v1.2.3, proposed version must be newer"
+    )
+    projr_version_set("1.2.3-1")
+    zenodo$quota <- 10
+    expect_error(
+      projr_build_patch("too big", project = project),
+      "has room for"
+    )
+  })
+})
+
+test_that("an upload over GitHub's asset limit stops before sending", {
+  skip_if(.is_test_select())
+  path <- withr::local_tempfile()
+  con <- file(path, "wb")
+  seek(con, 2^31, rw = "write")
+  writeBin(as.raw(1L), con)
+  close(con)
+  expect_error(
+    .gh_upload_size_check(path, "output-v1.zip", "tag"),
+    "over GitHub's 2 GiB limit.*split max-size"
+  )
+})
+
+test_that("a Zenodo write stops once another build takes the lock", {
+  skip_if(.is_test_select())
+  zenodo <- .test_local_zenodo()
+  zenodo$draft <- "102"
+  zenodo$files[["102"]] <- list()
+  withr::local_options(projr.github.transport = "zenodo")
+  lock <- withr::local_tempfile(lines = "a")
+  claim <- .zen_upload("draft-102", lock, "projr-manifest.lock", FALSE)
+  previous <- .pub_state$github
+  withr::defer(.pub_state$github <- previous)
+  .pub_state$github <- list2env(list(tag = "draft-102", claim_id = claim$id))
+  expect_no_error(.zen_upload("draft-102", lock, "x.zip", FALSE))
+  # Another build replaces the lock.
+  .pub_state$github$claim_id <- "someone-else"
+  expect_error(
+    .zen_upload("draft-102", lock, "y.zip", FALSE),
+    "Another build has claimed Zenodo deposition draft 102"
+  )
+  expect_error(
+    .zen_delete(.zen_release("draft-102")$assets[["x.zip"]]$id),
+    "Another build has claimed"
+  )
+})
+
+test_that("a build after publishing continues the record's history", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$scripts <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(deposit = list(content = "raw-data"))
+    config$remotes$zenodo <- list(
+      deposit = list(concept = 100L, prefix = "team-a")
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    raw <- config$directories[["raw-data"]]$path
+    dir.create(raw, showWarnings = FALSE)
+    writeLines("one", file.path(raw, "sample.txt"))
+    projr_build_patch("first", project = project)
+    # Publish; the next build opens a new version that copies the files.
+    zenodo$record <- zenodo$draft
+    zenodo$draft <- NULL
+    rm(list = ls(.zen_state), envir = .zen_state)
+    writeLines("two", file.path(raw, "sample.txt"))
+    projr_build_patch("second", project = project)
+    expect_identical(zenodo$draft, "103")
+    expect_true(all(
+      c("team-a-raw-data-v1.2.3.zip", "team-a-raw-data-v1.2.4.zip") %in%
+        names(zenodo$files[["103"]])
+    ))
+    # The new version's history holds both builds.
+    bundle <- withr::local_tempfile(fileext = ".zip")
+    writeBin(zenodo$files[["103"]][["team-a-projr.zip"]], bundle)
+    dir <- withr::local_tempdir()
+    utils::unzip(bundle, "BUILD-history.csv", exdir = dir)
+    history <- utils::read.csv(file.path(dir, "BUILD-history.csv"))
+    expect_identical(
+      sub("^v", "", history$build_version),
+      c("1.2.3", "1.2.4")
+    )
+  })
+})
+
+test_that("Zenodo requests wait and retry after HTTP 429", {
+  skip_if(.is_test_select())
+  calls <- 0L
+  local_mocked_bindings(
+    .gh_request = function(...) {
+      calls <<- calls + 1L
+      if (calls == 1L) {
+        return(list(status = 429L, headers = list(`retry-after` = "0")))
+      }
+      list(status = 200L, headers = list(), body_raw = charToRaw("{}"))
+    }
+  )
+  withr::local_envvar(PROJR_OUTPUT_LEVEL = "none")
+  expect_identical(.zen_call("GET", "deposit/depositions/1", "x")$status, 200L)
+  expect_identical(calls, 2L)
+})
+
+# A project sending raw-data to concept 100, whose open draft 102 already
+# holds a file from outside projr.
+.test_zenodo_shared_draft <- function(zenodo, foreign = 40000L, size = 20000L) {
+  zenodo$draft <- "102"
+  zenodo$files[["102"]] <- list(other.dat = as.raw(seq_len(foreign) %% 256))
+  config <- .yml_get("default")
+  config$build$scripts <- character()
+  config$build$local <- NULL
+  config$build$dest <- list(deposit = list(content = "raw-data"))
+  config$remotes$zenodo <- list(
+    deposit = list(concept = 100L, prefix = "team-a")
+  )
+  .yml_set(config)
+  projr_version_set("1.2.2-1")
+  raw <- config$directories[["raw-data"]]$path
+  dir.create(raw, showWarnings = FALSE)
+  for (name in c("a.bin", "b.bin")) {
+    writeBin(as.raw(sample.int(256L, size, TRUE) - 1L), file.path(raw, name))
+  }
+  config
+}
+
+test_that("a draft with files from outside projr takes a first build", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    .test_zenodo_shared_draft(zenodo)
+    projr_build_patch("first", project = project)
+    expect_setequal(
+      names(zenodo$files[["102"]]),
+      c("other.dat", "team-a-raw-data-v1.2.3.zip", "team-a-projr.zip")
+    )
+  })
+})
+
+test_that("a build that would overfill a Zenodo draft sends nothing", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .test_zenodo_shared_draft(zenodo)
+    # Each part fits on its own; together they do not.
+    config$build$dest$deposit$split <- list(`max-files` = 1L)
+    .yml_set(config)
+    withr::local_envvar(PROJR_ZENODO_QUOTA = "100KB")
+    expect_error(
+      projr_build_patch("too big", project = project),
+      "has room for .* Nothing was sent"
+    )
+    expect_identical(names(zenodo$files[["102"]]), "other.dat")
+    # Zenodo's default file limit applies when the size fits.
+    withr::local_envvar(
+      PROJR_ZENODO_QUOTA = "1GB",
+      PROJR_ZENODO_MAX_FILES = "4"
+    )
+    expect_error(
+      projr_build_patch("too many", project = project),
+      "and 3 files, but this build would add about .* in 4 files"
+    )
+    expect_identical(names(zenodo$files[["102"]]), "other.dat")
+  })
+})
+
+test_that("projr assumes Zenodo's default quota", {
+  skip_if(.is_test_select())
+  withr::local_envvar(PROJR_ZENODO_QUOTA = NA, PROJR_ZENODO_MAX_FILES = NA)
+  expect_identical(.zen_quota(), list(size = 50e9, files = 100, assumed = TRUE))
+  expect_false(.zen_quota(list(quota_size = 1e11))$assumed)
+  withr::local_envvar(PROJR_ZENODO_MAX_FILES = "many")
+  expect_error(.zen_quota(), "whole number")
+})
+
+test_that("an unchanged label does not count against the Zenodo quota", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    .test_zenodo_shared_draft(zenodo, size = 200000L)
+    # Room for raw-data once, not twice.
+    withr::local_envvar(PROJR_ZENODO_QUOTA = "700KB")
+    projr_build_patch("first", project = project)
+    projr_build_patch("unchanged", project = project)
+    expect_false("team-a-raw-data-v1.2.4.zip" %in% names(zenodo$files[["102"]]))
+  })
+})

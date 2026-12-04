@@ -415,6 +415,9 @@
 .pub_where <- function(type, remote_pre) {
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
+    if (.zen_active()) {
+      return(paste0("Zenodo deposition ", sub("-", " ", location$tag)))
+    }
     return(paste0("GitHub release ", location$tag, " in ", location$repo))
   }
   if (type == "s3") {
@@ -438,7 +441,11 @@
     ),
     github = {
       location <- .pub_github_location(remote)
-      .dest_github_target_key(location$repo, location$tag)
+      paste0(
+        .dest_github_target_key(location$repo, location$tag),
+        "/",
+        .gh_prefix() %||% ""
+      )
     },
     .pub_where(type, remote)
   )
@@ -531,7 +538,10 @@
   files <- c(.pub_files(), "VERSION.zip", "manifest.zip", "CHANGELOG.zip")
   assets <- Filter(function(x) x$name %in% files, assets)
   stats::setNames(
-    lapply(assets, function(x) as.character(x$id)),
+    # Zenodo files compare by checksum: a new version copies them under new IDs.
+    lapply(assets, function(x) {
+      as.character(x$checksum %||% x$bundle$checksum %||% x$id)
+    }),
     vapply(assets, function(x) x$name, character(1L))
   )
 }
@@ -1019,6 +1029,10 @@
     version_file <- c(version_file, markers)
   }
   .remote_write_version_file(type, remote_pre, version_file)
+  if (type == "github") {
+    location <- .pub_github_location(remote_pre)
+    .gh_bundle_flush(location$repo, location$tag)
+  }
   if (type != "hf") {
     .pub_refresh_prepared(type, remote_pre)
   }
@@ -1091,7 +1105,7 @@
         "/releases/download/",
         utils::URLencode(location$tag, reserved = TRUE),
         "/",
-        files
+        vapply(files, .gh_asset_name, character(1L))
       ),
       names(files)
     ))

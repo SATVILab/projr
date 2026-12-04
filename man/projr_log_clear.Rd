@@ -13,8 +13,8 @@ projr_log_clear(
 )
 }
 \arguments{
-\item{build_type}{Character. Either "output", "dev", or "all".
-Default is "all".}
+\item{build_type}{Character. \code{"output"}, \code{"dev"}, \code{"source"} (logs of
+\code{projr_source(log = TRUE)}), or \code{"all"}. Default is \code{"all"}.}
 
 \item{history}{Logical. Clear history files. Default is TRUE.}
 

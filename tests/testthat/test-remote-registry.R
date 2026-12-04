@@ -285,17 +285,10 @@ test_that("registered publishers send assets and metadata to the named repositor
     )
     projr_build_patch("test external repository", project = project)
     expect_identical(.gh_repo_get(), "fixture/source")
-    assets <- .remote_ls_final_github_httr("fixture/destination", "published")
+    assets <- .gh_read_release_all("fixture/destination", "published", NULL)
     expect_setequal(
-      assets,
-      c(
-        "raw-data-v1.2.3.zip",
-        "manifest.zip",
-        "VERSION.zip",
-        "CHANGELOG.zip",
-        "VERSION-history.csv",
-        "BUILD-history.csv"
-      )
+      names(assets$assets),
+      c("raw-data-v1.2.3.zip", "projr.zip")
     )
   })
 })
@@ -509,7 +502,10 @@ test_that("build.source selects registered remotes with fetch settings", {
     expect_error(projr_yml_check(), "not declared under remotes")
     config$build$source <- list(survey = list(content = list("output")))
     .yml_set(config)
-    expect_error(projr_yml_check(), "build.source.github:survey.content")
+    expect_error(
+      projr_yml_check(),
+      "build[.]source[.]survey[.]content: .output. matches nothing"
+    )
     config$build$source <- list(survey = list(strategy = "upload-all"))
     .yml_set(config)
     expect_error(projr_yml_check(), "strategy")

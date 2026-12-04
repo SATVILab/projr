@@ -29,7 +29,9 @@
 #' @param branch character or NULL. Branch a new release tag targets.
 #' @param bucket character. S3 bucket, which must already exist.
 #' @param prefix character or NULL. Key prefix in the bucket, or path prefix
-#'   in the Hugging Face repository; the root by default.
+#'   in the Hugging Face repository; the root by default. For GitHub, the
+#'   start of every asset name (`<prefix>-output-v1.2.3.zip`), so several
+#'   projects can share one release; none by default.
 #' @param repo_type "dataset" or "model". Hugging Face repository type.
 #'   Default (NULL) is "dataset".
 #' @param revision character or NULL. Hugging Face branch to publish to and
@@ -125,6 +127,7 @@ projr_yml_remote_add_github <- function(
   tag = NULL,
   branch = NULL,
   token = NULL,
+  prefix = NULL,
   structure = NULL,
   content = NULL,
   send_cue = NULL,
@@ -138,10 +141,17 @@ projr_yml_remote_add_github <- function(
   .assert_string(tag)
   .assert_string(branch)
   .assert_string(token)
+  .assert_string(prefix)
   .yml_remote_add_common(
     "github",
     title,
-    list(repo = repo, tag = tag, branch = branch, token = token),
+    list(
+      repo = repo,
+      tag = tag,
+      branch = branch,
+      token = token,
+      prefix = prefix
+    ),
     structure,
     NULL,
     content,

@@ -177,7 +177,7 @@
     return(NULL)
   }
   token <- .with_github_token(github$token, .auth_get_github_pat_find())
-  release <- .gh_read_release(repo, tag, token)
+  release <- .gh_read_release_prefixed(repo, tag, token, github$prefix)
   if (is.null(release)) {
     return(NULL)
   }

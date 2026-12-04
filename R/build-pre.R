@@ -20,7 +20,6 @@
   .build_env_check(output_run)
   .build_git_check(output_run)
   .build_github_check(output_run)
-  .build_exit_if_behind_upstream(output_run)
 }
 
 .build_pre_remotes_prepare <- function(
@@ -332,7 +331,27 @@
   }
   for (i in seq_along(remote_vec)) {
     switch(remote_vec[[i]], "github" = {
-      if (!.git_gh_check_auth()) stop()
+      yml <- .yml_get(NULL)
+      titles <- names(yml[["build"]][["github"]])
+      zenodo <- vapply(
+        titles,
+        function(title) {
+          identical(yml[["remotes"]][["github"]][[title]]$transport, "zenodo")
+        },
+        logical(1L)
+      )
+      for (title in titles[zenodo]) {
+        token <- yml[["remotes"]][["github"]][[title]]$token
+        if (is.null(.zenodo_token(token))) {
+          stop(
+            "Set ZENODO_TOKEN to send to Zenodo (",
+            title,
+            ").",
+            call. = FALSE
+          )
+        }
+      }
+      if (!all(zenodo) && !.git_gh_check_auth()) stop()
     })
   }
 }

@@ -36,6 +36,9 @@
       target[["repo"]],
       branch = target[["branch"]],
       token = target[["token"]],
+      prefix = target[["prefix"]],
+      split = target[["send"]][["split"]],
+      transport = target[["transport"]],
       code
     ),
     "s3" = .with_s3_target(target, code),

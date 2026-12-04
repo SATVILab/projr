@@ -164,16 +164,20 @@
     token <- if (isTRUE(file$send_token)) target$token
     .download_file(file$url, dest, token, target$required_origin)
     if (!is.na(file$algo)) {
-      actual <- switch(
-        file$algo,
-        md5 = unname(tools::md5sum(dest)),
-        sha256 = digest::digest(file = dest, algo = "sha256"),
-        stop(
-          "Unsupported checksum ",
+      actual <- .transfer_log_step(
+        paste("Verified the", file$algo, "checksum of"),
+        file$path,
+        switch(
           file$algo,
-          " for ",
-          file$path,
-          call. = FALSE
+          md5 = unname(tools::md5sum(dest)),
+          sha256 = digest::digest(file = dest, algo = "sha256"),
+          stop(
+            "Unsupported checksum ",
+            file$algo,
+            " for ",
+            file$path,
+            call. = FALSE
+          )
         )
       )
       if (!identical(tolower(actual), tolower(file$hash))) {
@@ -188,7 +192,11 @@
       )
     }
     if (isTRUE(extract) && grepl("[.]zip$", dest, ignore.case = TRUE)) {
-      .unzip_remote(dest, dirname(dest))
+      .transfer_log_step(
+        "Extracted",
+        file$path,
+        .unzip_remote(dest, dirname(dest))
+      )
       unlink(dest, expand = FALSE)
     }
   }
@@ -245,19 +253,24 @@
   jsonlite::parse_json(rawToChar(response$content))
 }
 
-# `token: <name>` reads ZENODO_TOKEN_<NAME>; otherwise ZENODO_TOKEN, if set.
+# `token: <name>` reads ZENODO_TOKEN_<NAME> (or stored token); otherwise ZENODO_TOKEN.
 .zenodo_token <- function(name = NULL) {
-  var <- if (is.null(name)) {
-    "ZENODO_TOKEN"
-  } else {
-    paste0("ZENODO_TOKEN_", toupper(gsub("[^A-Za-z0-9]", "_", name)))
-  }
-  value <- Sys.getenv(var)
+  value <- .auth_get_zenodo_token(name)
   if (nzchar(value)) {
     return(value)
   }
   if (!is.null(name)) {
-    stop("Set ", var, " for the Zenodo token named ", name, ".", call. = FALSE)
+    var <- .auth_zenodo_token_env_name(name)
+    stop(
+      "Set ",
+      var,
+      " or run projr_auth_zenodo(suffix = \"",
+      name,
+      "\") for the Zenodo token named ",
+      name,
+      ".",
+      call. = FALSE
+    )
   }
   NULL
 }

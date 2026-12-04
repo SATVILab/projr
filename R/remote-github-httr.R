@@ -27,6 +27,9 @@
   if (!is.null(.pub_github_scope(repo, tag, api_url, token))) {
     return(TRUE)
   }
+  if (.zen_active()) {
+    return(!is.null(.zen_deposition(tag)))
+  }
   base <- .github_api_base(api_url)
 
   # Encode tag safely (handles slashes, spaces, etc.)
@@ -122,7 +125,11 @@
       !grepl("^[0-9a-f]{40}$", sha)
   ) {
     stop(
-      "GitHub branch '", branch, "' does not identify a commit in ", repo, ".",
+      "GitHub branch '",
+      branch,
+      "' does not identify a commit in ",
+      repo,
+      ".",
       call. = FALSE
     )
   }
@@ -130,7 +137,13 @@
   existing <- .gh_tag_sha(repo, tag, api_url, token)
   if (!is.null(existing) && !identical(existing, sha)) {
     stop(
-      "Existing Git tag '", tag, "' does not point to branch '", branch, "' at ", sha, ".",
+      "Existing Git tag '",
+      tag,
+      "' does not point to branch '",
+      branch,
+      "' at ",
+      sha,
+      ".",
       call. = FALSE
     )
   }
@@ -207,6 +220,9 @@
   prerelease = FALSE,
   target_commitish = NULL
 ) {
+  if (.zen_active()) {
+    return(invisible(.zen_release(tag, create = TRUE)))
+  }
   base <- .github_api_base(api_url)
   url <- sprintf("%s/repos/%s/releases", base, repo)
 
@@ -311,6 +327,22 @@
   if (!is.null(scope)) {
     return(unname(scope$release$assets))
   }
+  if (.zen_active()) {
+    release <- .zen_release(tag)
+    if (is.null(release)) {
+      if (missing_ok) {
+        return(list())
+      }
+      stop("Release not found: ", tag, " in Zenodo.", call. = FALSE)
+    }
+    return(.gh_bundle_expand(
+      .gh_parts_group(.gh_asset_view(unname(release$assets))),
+      repo,
+      tag,
+      api_url,
+      token
+    ))
+  }
   base <- .github_api_base(api_url)
   tag_enc <- utils::URLencode(tag, reserved = TRUE)
   url <- sprintf("%s/repos/%s/releases/tags/%s", base, repo, tag_enc)
@@ -336,7 +368,13 @@
         call. = FALSE
       )
     }
-    return(assets)
+    return(.gh_bundle_expand(
+      .gh_parts_group(.gh_asset_view(assets)),
+      repo,
+      tag,
+      api_url,
+      tok
+    ))
   } else if (status == 404L) {
     if (missing_ok) {
       # GitHub returns 404 for private repositories the caller cannot read.
@@ -517,15 +555,17 @@
     stop("Expected exactly one fn to delete, got ", length(fn), call. = FALSE)
   }
 
-  assetid <- .gh_httr_get_assetid(
+  asset <- .remote_final_get_info_github_httr(
     repo = repo,
     tag = tag,
     asset_name = fn,
     api_url = api_url,
     token = token
   )
-
-  .gh_release_asset_delete_id(repo, assetid, api_url, token)
+  for (part in asset$parts %||% list(asset)) {
+    .gh_release_asset_delete_id(repo, part$id, api_url, token)
+  }
+  TRUE
 }
 
 .gh_release_asset_delete_id <- function(
@@ -534,6 +574,17 @@
   api_url = NULL,
   token = NULL
 ) {
+  if (.zen_active()) {
+    .zen_delete(assetid)
+    scope <- .pub_state$github
+    if (!is.null(scope)) {
+      scope$release$assets <- Filter(
+        function(x) !identical(x$id, assetid),
+        scope$release$assets
+      )
+    }
+    return(TRUE)
+  }
   base <- .github_api_base(api_url)
   url <- .gh_release_asset_api(repo, assetid, base)
 
@@ -639,7 +690,17 @@
   if (!identical(asset$name, fn)) {
     stop("GitHub asset metadata names a different file.", call. = FALSE)
   }
+  if (!is.null(asset$member)) {
+    return(.gh_bundle_extract(repo, tag, asset, dest_dir, api_url, token))
+  }
+  if (!is.null(asset$parts)) {
+    return(.gh_parts_download(repo, tag, asset, fn, dest_dir, api_url, token))
+  }
   dest_file <- .path_join_remote(dest_dir, fn)
+  if (!is.null(asset$zenodo_url)) {
+    fs::dir_create(dest_dir)
+    return(.zen_download(asset, dest_file))
+  }
   download_url <- .gh_release_asset_api(
     repo,
     asset$id,
@@ -744,20 +805,21 @@
     asset_name <- basename(file_path)
   }
   .assert_string(asset_name, TRUE)
+  .gh_upload_size_check(file_path, asset_name, tag)
 
   scope <- .pub_github_scope(repo, tag, api_url, token)
   tok <- token %||%
     scope$token %||%
     .auth_get_github_pat_find(api_url = api_url)
   release <- scope$release %||% .gh_release_for_upload(repo, tag, api_url, tok)
-  upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
-  upload_url <- .gh_upload_url(upload_url, api_url, repo, release$id)
-  upload_url <- paste0(upload_url, "?name=", curl::curl_escape(asset_name))
 
   existing <- Find(
     function(asset) identical(asset$name, asset_name),
     release$assets
   )
+  if (!is.null(existing$member)) {
+    stop("Write ", asset_name, " through .gh_bundle_put().", call. = FALSE)
+  }
   if (!is.null(existing) && !overwrite) {
     stop(
       "Asset '",
@@ -768,10 +830,35 @@
       call. = FALSE
     )
   }
+  # Check the upload address before deleting anything it would replace.
+  if (!.zen_active()) {
+    upload_url <- sub("\\{\\?name,label\\}$", "", release$upload_url)
+    upload_url <- .gh_upload_url(upload_url, api_url, repo, release$id)
+    upload_url <- paste0(
+      upload_url,
+      "?name=",
+      curl::curl_escape(.gh_asset_name(asset_name))
+    )
+  }
   .pub_github_backup(scope, asset_name)
+  if (!is.null(existing$parts)) {
+    for (part in existing$parts) {
+      .gh_release_asset_delete_id(repo, part$id, api_url, tok)
+    }
+    existing <- NULL
+  }
   if (!is.null(existing)) {
     # Delete exactly the observed ID. A concurrent replacement has another ID.
     .gh_release_asset_delete_id(repo, existing$id, api_url, tok)
+  }
+  if (.zen_active()) {
+    asset <- .gh_asset_view(list(
+      .zen_upload(tag, file_path, .gh_asset_name(asset_name), overwrite = TRUE)
+    ))[[1L]]
+    if (!is.null(scope)) {
+      scope$release$assets[[asset$name]] <- asset
+    }
+    return(asset)
   }
 
   # Prepare headers for upload
@@ -803,7 +890,7 @@
       resp$status
     }
     if (identical(status, 201L)) {
-      asset <- .gh_response_json(resp)
+      asset <- .gh_asset_view(list(.gh_response_json(resp)))[[1L]]
       if (!is.null(scope)) {
         scope$release$assets[[asset$name]] <- asset
       }

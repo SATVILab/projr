@@ -29,6 +29,8 @@
 #' @param inspect Character. `"manifest"`, `"file"` or `"none"`.
 #' @param conflict Character. `"error"`, `"local"` (keep changed local files)
 #'   or `"remote"` (replace them).
+#' @param log Logical. Write a detailed log of this call, including the
+#'   progress of each download, to `.projr/logs/source/`. Default is `FALSE`.
 #' @return Invisibly returns `TRUE`.
 #' @seealso [projr_restore()], [projr_get_local()], [projr_get_github()]
 #' @examples
@@ -36,6 +38,7 @@
 #' projr_source()
 #' projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
 #' projr_source(conflict = "remote")
+#' projr_source(log = TRUE)
 #' }
 #' @export
 projr_source <- function(
@@ -45,7 +48,25 @@ projr_source <- function(
   cue = NULL,
   strategy = NULL,
   inspect = NULL,
-  conflict = NULL
+  conflict = NULL,
+  log = FALSE
+) {
+  .assert_flag(log, TRUE)
+  .log_session(
+    "source",
+    log,
+    .source_run(label, remote, version, cue, strategy, inspect, conflict)
+  )
+}
+
+.source_run <- function(
+  label,
+  remote,
+  version,
+  cue,
+  strategy,
+  inspect,
+  conflict
 ) {
   fetch <- .opt_remote_fetch_get()
   .assert_chr(label)

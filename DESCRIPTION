@@ -27,9 +27,9 @@ Suggests:
     remotes, roxygen2, usethis, gert, gh, codemeta,
     cffr, pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.0.0),
     devtools, covr, htmltools, DT, rlang, withr, BiocManager,
-    pak, paws.storage, waldo, zip (>= 3.0.0)
+    pak, paws.storage, waldo, zip (>= 3.0.0), keyring
 Config/testthat/edition: 3
 URL: https://satvilab.github.io/projr/, https://github.com/SATVILab/projr
 BugReports: https://github.com/SATVILab/projr/issues
 VignetteBuilder: knitr
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

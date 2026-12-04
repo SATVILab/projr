@@ -187,75 +187,88 @@ test_that("production tags point to the package build and cannot be replaced", {
   git <- function(...) trimws(processx::run("git", c(...))$stdout)
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
 
-  usethis::with_project(project, {
-    git("init", "--initial-branch=main")
-    .test_setup_project_git_config()
-    git("init", "--bare", "--initial-branch=main", upstream)
-    writeLines(
-      c("build:", "  git: {tag: true}", "  scripts: datasets.R", "  renv: never"),
-      "_projr.yml"
-    )
-    writeLines(c(
-      "Package: taggeddata",
-      "Title: Test Package",
-      "Description: Generated data for a build fixture.",
-      "Version: 1.0.0",
-      "Author: Test Author",
-      "Maintainer: Test Author <test@example.org>",
-      "License: MIT",
-      "LazyData: true"
-    ), "DESCRIPTION")
-    writeLines(character(), "NAMESPACE")
-    writeLines("1.0.0", "VERSION")
-    writeLines(
-      c("measurements <- 1:3", "projr::projr_use_data(measurements)"),
-      "datasets.R"
-    )
-    git("add", ".")
-    git("commit", "-m", "Analysis")
-    git("remote", "add", "origin", upstream)
-    git("push", "-u", "origin", "main")
-    remote_git <- function(...) git("-C", upstream, ...)
+  usethis::with_project(
+    project,
+    {
+      git("init", "--initial-branch=main")
+      .test_setup_project_git_config()
+      git("init", "--bare", "--initial-branch=main", upstream)
+      writeLines(
+        c(
+          "build:",
+          "  git: {tag: true}",
+          "  scripts: datasets.R",
+          "  renv: never"
+        ),
+        "_projr.yml"
+      )
+      writeLines(
+        c(
+          "Package: taggeddata",
+          "Title: Test Package",
+          "Description: Generated data for a build fixture.",
+          "Version: 1.0.0",
+          "Author: Test Author",
+          "Maintainer: Test Author <test@example.org>",
+          "License: MIT",
+          "LazyData: true"
+        ),
+        "DESCRIPTION"
+      )
+      writeLines(character(), "NAMESPACE")
+      writeLines("1.0.0", "VERSION")
+      writeLines(
+        c("measurements <- 1:3", "projr::projr_use_data(measurements)"),
+        "datasets.R"
+      )
+      git("add", ".")
+      git("commit", "-m", "Analysis")
+      git("remote", "add", "origin", upstream)
+      git("push", "-u", "origin", "main")
+      remote_git <- function(...) git("-C", upstream, ...)
 
-    expect_true(projr_build_dev(project = project))
-    expect_identical(remote_git("tag"), "")
-    expect_true(projr_build_patch(project = project, msg = "Package build"))
-    built <- remote_git("rev-parse", "refs/tags/v1.0.1")
-    expect_identical(built, remote_git("rev-parse", "refs/heads/main"))
-    expect_true(.git_publication_accepted(
-      .git_publication_target(),
-      tag = "v1.0.1"
-    ))
+      expect_true(projr_build_dev(project = project))
+      expect_identical(remote_git("tag"), "")
+      expect_true(projr_build_patch(project = project, msg = "Package build"))
+      built <- remote_git("rev-parse", "refs/tags/v1.0.1")
+      expect_identical(built, remote_git("rev-parse", "refs/heads/main"))
+      expect_true(.git_publication_accepted(
+        .git_publication_target(),
+        tag = "v1.0.1"
+      ))
 
-    tagged <- withr::local_tempdir()
-    git("clone", "--branch", "v1.0.1", upstream, tagged)
-    lib <- withr::local_tempdir()
-    processx::run(
-      file.path(R.home("bin"), "R"),
-      c("CMD", "INSTALL", "-l", lib, tagged)
-    )
-    installed <- new.env(parent = emptyenv())
-    utils::data(
-      "measurements",
-      package = "taggeddata",
-      lib.loc = lib,
-      envir = installed
-    )
-    expect_identical(
-      as.character(utils::packageVersion("taggeddata", lib.loc = lib)),
-      "1.0.1"
-    )
-    expect_identical(installed$measurements, 1:3)
+      tagged <- withr::local_tempdir()
+      git("clone", "--branch", "v1.0.1", upstream, tagged)
+      lib <- withr::local_tempdir()
+      processx::run(
+        file.path(R.home("bin"), "R"),
+        c("CMD", "INSTALL", "-l", lib, tagged)
+      )
+      installed <- new.env(parent = emptyenv())
+      utils::data(
+        "measurements",
+        package = "taggeddata",
+        lib.loc = lib,
+        envir = installed
+      )
+      expect_identical(
+        as.character(utils::packageVersion("taggeddata", lib.loc = lib)),
+        "1.0.1"
+      )
+      expect_identical(installed$measurements, 1:3)
 
-    remote_git("tag", "v1.0.2", built)
-    expect_error(
-      projr_build_patch(project = project, msg = "Tag collision"),
-      "with tag v1.0.2",
-      class = "projr_build_push_failed"
-    )
-    expect_identical(remote_git("rev-parse", "refs/tags/v1.0.2"), built)
-    expect_identical(remote_git("rev-parse", "refs/heads/main"), built)
-  }, force = TRUE, quiet = TRUE)
+      remote_git("tag", "v1.0.2", built)
+      expect_error(
+        projr_build_patch(project = project, msg = "Tag collision"),
+        "with tag v1.0.2",
+        class = "projr_build_push_failed"
+      )
+      expect_identical(remote_git("rev-parse", "refs/tags/v1.0.2"), built)
+      expect_identical(remote_git("rev-parse", "refs/heads/main"), built)
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
 })
 
 test_that("branch-aware and custom build.git.tag templates isolate same-version builds", {
@@ -272,180 +285,227 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
 
   git("init", "--bare", "--initial-branch=main", upstream)
 
-  usethis::with_project(main_dir, {
-    git("init", "--initial-branch=main")
-    .test_setup_project_git_config()
-    writeLines(
-      c(
-        "build:",
-        "  git: {tag: true}",
-        "  scripts: record.R",
-        "  renv: never"
-      ),
-      "_projr.yml"
-    )
-    writeLines(
-      c(
-        "Package: branchtags",
-        "Title: Test Package",
-        "Description: Branch-aware tag fixture.",
-        "Version: 1.0.0",
-        "Author: Test Author",
-        "Maintainer: Test Author <test@example.org>",
-        "License: MIT"
-      ),
-      "DESCRIPTION"
-    )
-    writeLines(character(), "NAMESPACE")
-    writeLines("1.0.0", "VERSION")
-    writeLines(
-      c(
-        'writeLines(c(Sys.getenv("PROJR_BUILD_VERSION"), Sys.getenv("PROJR_BUILD_GIT_TAG")), "build-meta.txt")'
-      ),
-      "record.R"
-    )
-    git("add", ".")
-    git("commit", "-m", "Initial")
-    git("remote", "add", "origin", upstream)
-    git("push", "-u", "origin", "main")
-    base <- git("rev-parse", "HEAD")
+  usethis::with_project(
+    main_dir,
+    {
+      git("init", "--initial-branch=main")
+      .test_setup_project_git_config()
+      writeLines(
+        c(
+          "build:",
+          "  git: {tag: true}",
+          "  scripts: record.R",
+          "  renv: never"
+        ),
+        "_projr.yml"
+      )
+      writeLines(
+        c(
+          "Package: branchtags",
+          "Title: Test Package",
+          "Description: Branch-aware tag fixture.",
+          "Version: 1.0.0",
+          "Author: Test Author",
+          "Maintainer: Test Author <test@example.org>",
+          "License: MIT"
+        ),
+        "DESCRIPTION"
+      )
+      writeLines(character(), "NAMESPACE")
+      writeLines("1.0.0", "VERSION")
+      writeLines(
+        c(
+          'writeLines(c(Sys.getenv("PROJR_BUILD_VERSION"), Sys.getenv("PROJR_BUILD_GIT_TAG")), "build-meta.txt")'
+        ),
+        "record.R"
+      )
+      git("add", ".")
+      git("commit", "-m", "Initial")
+      git("remote", "add", "origin", upstream)
+      git("push", "-u", "origin", "main")
+      base <- git("rev-parse", "HEAD")
 
-    # Create two branches from the same 1.0.0 commit
-    git("branch", "feature/foo", base)
-    git("branch", "feature-foo", base)
-    git("push", "origin", "feature/foo", "feature-foo")
+      # Create two branches from the same 1.0.0 commit
+      git("branch", "feature/foo", base)
+      git("branch", "feature-foo", base)
+      git("push", "origin", "feature/foo", "feature-foo")
 
-    # Build 1.0.1 on main -> v1.0.1
-    expect_true(projr_build_patch(project = main_dir, msg = "Main build"))
-    main_commit <- remote_git("rev-parse", "refs/heads/main")
-    expect_identical(remote_git("rev-parse", "refs/tags/v1.0.1"), main_commit)
-    expect_identical(remote_git("cat-file", "-t", "refs/tags/v1.0.1"), "commit")
-    expect_identical(
-      remote_git("show", paste0(main_commit, ":VERSION")),
-      "v1.0.1"
-    )
-    expect_match(
-      remote_git("show", paste0(main_commit, ":DESCRIPTION")),
-      "Version: 1.0.1",
-      fixed = TRUE
-    )
-    expect_identical(readLines("build-meta.txt"), c("v1.0.1", "v1.0.1"))
-  }, force = TRUE, quiet = TRUE)
+      # Build 1.0.1 on main -> v1.0.1
+      expect_true(projr_build_patch(project = main_dir, msg = "Main build"))
+      main_commit <- remote_git("rev-parse", "refs/heads/main")
+      expect_identical(remote_git("rev-parse", "refs/tags/v1.0.1"), main_commit)
+      expect_identical(
+        remote_git("cat-file", "-t", "refs/tags/v1.0.1"),
+        "commit"
+      )
+      expect_identical(
+        remote_git("show", paste0(main_commit, ":VERSION")),
+        "v1.0.1"
+      )
+      expect_match(
+        remote_git("show", paste0(main_commit, ":DESCRIPTION")),
+        "Version: 1.0.1",
+        fixed = TRUE
+      )
+      expect_identical(readLines("build-meta.txt"), c("v1.0.1", "v1.0.1"))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
 
   # Same-version build 1.0.1 on feature/foo -> v1.0.1-feature_2ffoo
   git("clone", "--branch", "feature/foo", upstream, slash_dir)
-  usethis::with_project(slash_dir, {
-    .test_setup_project_git_config()
-    expect_true(projr_build_patch(project = slash_dir, msg = "Slash branch"))
-    slash_commit <- remote_git("rev-parse", "refs/heads/feature/foo")
-    expect_identical(
-      remote_git("rev-parse", "refs/tags/v1.0.1-feature_2ffoo"),
-      slash_commit
-    )
-    expect_identical(
-      remote_git("cat-file", "-t", "refs/tags/v1.0.1-feature_2ffoo"),
-      "commit"
-    )
-    expect_identical(
-      remote_git("show", paste0(slash_commit, ":VERSION")),
-      "v1.0.1"
-    )
-    expect_match(
-      remote_git("show", paste0(slash_commit, ":DESCRIPTION")),
-      "Version: 1.0.1",
-      fixed = TRUE
-    )
-    expect_identical(
-      readLines("build-meta.txt"),
-      c("v1.0.1", "v1.0.1-feature_2ffoo")
-    )
+  usethis::with_project(
+    slash_dir,
+    {
+      .test_setup_project_git_config()
+      expect_true(projr_build_patch(project = slash_dir, msg = "Slash branch"))
+      slash_commit <- remote_git("rev-parse", "refs/heads/feature/foo")
+      expect_identical(
+        remote_git("rev-parse", "refs/tags/v1.0.1-feature_2ffoo"),
+        slash_commit
+      )
+      expect_identical(
+        remote_git("cat-file", "-t", "refs/tags/v1.0.1-feature_2ffoo"),
+        "commit"
+      )
+      expect_identical(
+        remote_git("show", paste0(slash_commit, ":VERSION")),
+        "v1.0.1"
+      )
+      expect_match(
+        remote_git("show", paste0(slash_commit, ":DESCRIPTION")),
+        "Version: 1.0.1",
+        fixed = TRUE
+      )
+      expect_identical(
+        readLines("build-meta.txt"),
+        c("v1.0.1", "v1.0.1-feature_2ffoo")
+      )
 
-    # Conflicting tag on another commit blocks atomic push before changing remote
-    remote_git("tag", "v1.0.2-feature_2ffoo", slash_commit)
-    expect_error(
-      projr_build_patch(project = slash_dir, msg = "Conflicting branch tag"),
-      "with tag v1.0.2-feature_2ffoo",
-      class = "projr_build_push_failed"
-    )
-    expect_identical(
-      remote_git("rev-parse", "refs/heads/feature/foo"),
-      slash_commit
-    )
-    expect_identical(
-      remote_git("rev-parse", "refs/tags/v1.0.2-feature_2ffoo"),
-      slash_commit
-    )
-  }, force = TRUE, quiet = TRUE)
+      # Conflicting tag on another commit blocks atomic push before changing remote
+      remote_git("tag", "v1.0.2-feature_2ffoo", slash_commit)
+      expect_error(
+        projr_build_patch(project = slash_dir, msg = "Conflicting branch tag"),
+        "with tag v1.0.2-feature_2ffoo",
+        class = "projr_build_push_failed"
+      )
+      expect_identical(
+        remote_git("rev-parse", "refs/heads/feature/foo"),
+        slash_commit
+      )
+      expect_identical(
+        remote_git("rev-parse", "refs/tags/v1.0.2-feature_2ffoo"),
+        slash_commit
+      )
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
 
   # Same-version build 1.0.1 on feature-foo -> v1.0.1-feature-foo (distinct)
   git("clone", "--branch", "feature-foo", upstream, hyphen_dir)
-  usethis::with_project(hyphen_dir, {
-    .test_setup_project_git_config()
-    expect_true(projr_build_patch(project = hyphen_dir, msg = "Hyphen branch"))
-    hyphen_commit <- remote_git("rev-parse", "refs/heads/feature-foo")
-    expect_identical(
-      remote_git("rev-parse", "refs/tags/v1.0.1-feature-foo"),
-      hyphen_commit
-    )
-    expect_false(identical(
-      remote_git("rev-parse", "refs/tags/v1.0.1-feature-foo"),
-      remote_git("rev-parse", "refs/tags/v1.0.1-feature_2ffoo")
-    ))
+  usethis::with_project(
+    hyphen_dir,
+    {
+      .test_setup_project_git_config()
+      expect_true(projr_build_patch(
+        project = hyphen_dir,
+        msg = "Hyphen branch"
+      ))
+      hyphen_commit <- remote_git("rev-parse", "refs/heads/feature-foo")
+      expect_identical(
+        remote_git("rev-parse", "refs/tags/v1.0.1-feature-foo"),
+        hyphen_commit
+      )
+      expect_false(identical(
+        remote_git("rev-parse", "refs/tags/v1.0.1-feature-foo"),
+        remote_git("rev-parse", "refs/tags/v1.0.1-feature_2ffoo")
+      ))
 
-    # Custom template on feature-foo
-    writeLines(
-      c(
-        "build:",
-        '  git: {tag: "rel-@version-@branch"}',
-        "  scripts: record.R",
-        "  renv: never"
-      ),
-      "_projr.yml"
-    )
-    expect_true(projr_build_patch(project = hyphen_dir, msg = "Custom branch"))
-    expect_identical(
-      remote_git("rev-parse", "refs/tags/rel-v1.0.2-feature-foo"),
-      remote_git("rev-parse", "refs/heads/feature-foo")
-    )
-  }, force = TRUE, quiet = TRUE)
+      # Custom template on feature-foo
+      writeLines(
+        c(
+          "build:",
+          '  git: {tag: "rel-@version-@branch"}',
+          "  scripts: record.R",
+          "  renv: never"
+        ),
+        "_projr.yml"
+      )
+      expect_true(projr_build_patch(
+        project = hyphen_dir,
+        msg = "Custom branch"
+      ))
+      expect_identical(
+        remote_git("rev-parse", "refs/tags/rel-v1.0.2-feature-foo"),
+        remote_git("rev-parse", "refs/heads/feature-foo")
+      )
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
 
   # Custom template adds branch suffix even on main; false/omitted pushes no tag
-  usethis::with_project(main_dir, {
-    writeLines(
-      c(
-        "build:",
-        '  git: {tag: "@version-@branch"}',
-        "  scripts: record.R",
-        "  renv: never"
-      ),
-      "_projr.yml"
-    )
-    expect_true(projr_build_patch(project = main_dir, msg = "Main custom tag"))
-    expect_identical(
-      remote_git("rev-parse", "refs/tags/v1.0.2-main"),
-      remote_git("rev-parse", "refs/heads/main")
-    )
-    expect_identical(readLines("build-meta.txt"), c("v1.0.2", "v1.0.2-main"))
+  usethis::with_project(
+    main_dir,
+    {
+      writeLines(
+        c(
+          "build:",
+          '  git: {tag: "@version-@branch"}',
+          "  scripts: record.R",
+          "  renv: never"
+        ),
+        "_projr.yml"
+      )
+      expect_true(projr_build_patch(
+        project = main_dir,
+        msg = "Main custom tag"
+      ))
+      expect_identical(
+        remote_git("rev-parse", "refs/tags/v1.0.2-main"),
+        remote_git("rev-parse", "refs/heads/main")
+      )
+      expect_identical(readLines("build-meta.txt"), c("v1.0.2", "v1.0.2-main"))
 
-    tags_before <- strsplit(remote_git("tag"), "\n")[[1L]]
-    writeLines(
-      c("build:", "  git: {tag: false}", "  scripts: record.R", "  renv: never"),
-      "_projr.yml"
-    )
-    expect_true(projr_build_patch(project = main_dir, msg = "Tag disabled"))
-    expect_identical(strsplit(remote_git("tag"), "\n")[[1L]], tags_before)
+      tags_before <- strsplit(remote_git("tag"), "\n")[[1L]]
+      writeLines(
+        c(
+          "build:",
+          "  git: {tag: false}",
+          "  scripts: record.R",
+          "  renv: never"
+        ),
+        "_projr.yml"
+      )
+      expect_true(projr_build_patch(project = main_dir, msg = "Tag disabled"))
+      expect_identical(strsplit(remote_git("tag"), "\n")[[1L]], tags_before)
 
-    writeLines(
-      c("build:", "  git: true", "  scripts: record.R", "  renv: never"),
-      "_projr.yml"
-    )
-    expect_true(projr_build_patch(project = main_dir, msg = "Tag omitted"))
-    expect_identical(strsplit(remote_git("tag"), "\n")[[1L]], tags_before)
+      writeLines(
+        c("build:", "  git: true", "  scripts: record.R", "  renv: never"),
+        "_projr.yml"
+      )
+      expect_true(projr_build_patch(project = main_dir, msg = "Tag omitted"))
+      expect_identical(strsplit(remote_git("tag"), "\n")[[1L]], tags_before)
 
-    # Invalid build.git.tag templates are rejected during configuration checks
-    for (bad in list("", 123L, "@git-tag", "bad tag", "@version..@branch", "-@version")) {
-      yaml::write_yaml(list(build = list(git = list(tag = bad))), "_projr.yml")
-      expect_error(projr_yml_check("default"), "build\\.git\\.tag")
-    }
-  }, force = TRUE, quiet = TRUE)
+      # Invalid build.git.tag templates are rejected during configuration checks
+      for (bad in list(
+        "",
+        123L,
+        "@git-tag",
+        "bad tag",
+        "@version..@branch",
+        "-@version"
+      )) {
+        yaml::write_yaml(
+          list(build = list(git = list(tag = bad))),
+          "_projr.yml"
+        )
+        expect_error(projr_yml_check("default"), "build\\.git\\.tag")
+      }
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
 })

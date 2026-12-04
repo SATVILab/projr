@@ -92,7 +92,11 @@
     )) {
       target <- .yml_dest_get_title_complete(title, type, NULL, archive, always)
       content <- .dest_send_title_get_content(title, type, archive)
-      release_items <- .dest_github_release_items(type, content, target$structure)
+      release_items <- .dest_github_release_items(
+        type,
+        content,
+        target$structure
+      )
       key <- paste(type, title, sep = ":")
       result[[key]] <- list(
         type = type,
@@ -377,12 +381,17 @@
     archive_type,
     always_archive
   )
-  release_items <- .dest_github_release_items(type, content_vec, target$structure)
+  release_items <- .dest_github_release_items(
+    type,
+    content_vec,
+    target$structure
+  )
   content_vec <- content_vec[!content_vec %in% release_items]
   if (!length(content_vec) && !"package" %in% release_items) {
     return(invisible(TRUE))
   }
-  .cli_info("Updating {type} destination '{target$id}'")
+  shown <- .remote_shown(type, title, target)
+  .cli_info("Updating {shown}")
   if (identical(target$structure, "cas")) {
     return(.with_remote_target(
       type,
@@ -398,7 +407,18 @@
   }
   .with_remote_target(type, target, {
     # The destination root that every label's records share.
-    remote_pre <- .pub_remote_pre(type, target, c(content_vec, release_items)[[1L]])
+    remote_pre <- .pub_remote_pre(
+      type,
+      target,
+      c(content_vec, release_items)[[1L]]
+    )
+    if (identical(target$transport, "zenodo")) {
+      .zen_quota_check(
+        target,
+        content_vec,
+        .build_get_output_run(bump_component)
+      )
+    }
     # Hold one claim for the whole publication, and check the history before
     # anything is sent.
     release <- .pub_claim(type, remote_pre, shared = TRUE, labels = content_vec)
@@ -453,10 +473,8 @@
         stop(errorCondition(
           paste0(
             "Publishing to ",
-            type,
-            " destination '",
-            target[["id"]],
-            "' failed after sending ",
+            .remote_shown(type, title, target),
+            " failed after sending ",
             paste(sent, collapse = ", "),
             ". ",
             conditionMessage(e)
@@ -559,9 +577,12 @@
 }
 
 .dest_generated_items <- function(plan) {
-  labels <- unlist(lapply(plan, function(entry) {
-    c(entry$labels, intersect(entry$release_items, "package"))
-  }), use.names = FALSE)
+  labels <- unlist(
+    lapply(plan, function(entry) {
+      c(entry$labels, intersect(entry$release_items, "package"))
+    }),
+    use.names = FALSE
+  )
   setdiff(intersect(labels, c("code", "package")), .opt_dir_get_label(NULL))
 }
 

@@ -81,6 +81,8 @@
   tag_commit = NULL
 ) {
   api <- "https://fixture.invalid"
+  # Fixtures reuse asset IDs, which GitHub never does: forget cached bundles.
+  rm(list = ls(.gh_bundle_state), envir = .gh_bundle_state)
   # Each fake repository has its own namespace of immutable asset IDs.
   withr::local_envvar(
     c(R_USER_CACHE_DIR = withr::local_tempdir(.local_envir = env)),
@@ -118,7 +120,10 @@
         if (is.null(sha)) {
           return(.test_github_response(404))
         }
-        return(.test_github_response(200, list(object = list(type = "commit", sha = sha))))
+        return(.test_github_response(
+          200,
+          list(object = list(type = "commit", sha = sha))
+        ))
       }
       if (req$method == "POST" && identical(url, releases)) {
         body <- req$body_json

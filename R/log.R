@@ -38,7 +38,7 @@
 #' @return Character. Path to the build type log directory.
 #' @keywords internal
 .log_dir_get_type <- function(build_type = "output", create = TRUE) {
-  .assert_in_single(build_type, c("output", "dev"), TRUE)
+  .assert_in_single(build_type, c("output", "dev", "source"), TRUE)
   path <- .project_write_path(file.path(.log_dir_get_base(), build_type))
   if (create && !dir.exists(path)) {
     dir.create(path, recursive = TRUE)
@@ -336,8 +336,8 @@
 #' @description
 #' Delete build logs based on specified criteria.
 #'
-#' @param build_type Character. Either "output", "dev", or "all".
-#'   Default is "all".
+#' @param build_type Character. `"output"`, `"dev"`, `"source"` (logs of
+#'   `projr_source(log = TRUE)`), or `"all"`. Default is `"all"`.
 #' @param history Logical. Clear history files. Default is TRUE.
 #' @param output Logical. Clear output log files. Default is TRUE.
 #' @param before_date Character. Clear logs before this date (YYYY-MM-DD).
@@ -354,12 +354,16 @@ projr_log_clear <- function(
   before_version = NULL
 ) {
   # Validate inputs
-  .assert_in_single(build_type, c("all", "output", "dev"), TRUE)
+  .assert_in_single(build_type, c("all", "output", "dev", "source"), TRUE)
   .assert_flag(history, TRUE)
   .assert_flag(output, TRUE)
 
   # Determine which build types to clear
-  types <- if (build_type == "all") c("output", "dev") else build_type
+  types <- if (build_type == "all") {
+    c("output", "dev", "source")
+  } else {
+    build_type
+  }
 
   for (type in types) {
     type_dir <- .log_dir_get_type(type, create = FALSE)
@@ -777,4 +781,32 @@ projr_log_view <- function(
   # Print the selected lines
   cat(paste(to_show, collapse = "\n"), "\n")
   invisible(to_show)
+}
+
+# Run `code` with a detailed log of its own under `.projr/logs/<type>/`, as
+# for `projr_source(log = TRUE)` outside a build.
+.log_session <- function(type, enabled, code) {
+  if (!enabled) {
+    return(force(code))
+  }
+  previous <- Sys.getenv(c("PROJR_BUILD_LOG", "PROJR_LOG_DETAILED"), NA)
+  on.exit(
+    for (name in names(previous)) {
+      if (is.na(previous[[name]])) {
+        Sys.unsetenv(name)
+      } else {
+        do.call(Sys.setenv, as.list(previous[name]))
+      }
+    },
+    add = TRUE
+  )
+  Sys.setenv(PROJR_LOG_DETAILED = "TRUE")
+  started <- Sys.time()
+  log_file <- .log_build_init(build_type = type)$log_file
+  .cli_info("Detailed log: {log_file}")
+  success <- FALSE
+  on.exit(.log_build_finalize(success, started), add = TRUE, after = FALSE)
+  result <- force(code)
+  success <- TRUE
+  result
 }

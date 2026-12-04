@@ -1,9 +1,21 @@
 .build_release_check <- function(type, target, items) {
-  if ("code" %in% items && (!.yml_git_get_commit(NULL) || !.git_repo_check_exists())) {
-    stop("Publishing code requires a Git checkout and build commits.", call. = FALSE)
+  if (
+    "code" %in%
+      items &&
+      (!.yml_git_get_commit(NULL) || !.git_repo_check_exists())
+  ) {
+    stop(
+      "Publishing code requires a Git checkout and build commits.",
+      call. = FALSE
+    )
   }
-  if (("code" %in% items || .yml_git_get_push(NULL)) && !.git_system_check_git()) {
-    stop("Publishing these build artifacts requires the Git executable.", call. = FALSE)
+  if (
+    ("code" %in% items || .yml_git_get_push(NULL)) && !.git_system_check_git()
+  ) {
+    stop(
+      "Publishing these build artifacts requires the Git executable.",
+      call. = FALSE
+    )
   }
   if (type == "github" && !identical(target$structure, "cas")) {
     expected_tag <- .template_git_tag()
@@ -23,7 +35,10 @@
       stop(msg, call. = FALSE)
     }
     if (!.yml_git_get_push(NULL)) {
-      stop("Publishing code or package to GitHub requires Git pushes.", call. = FALSE)
+      stop(
+        "Publishing code or package to GitHub requires Git pushes.",
+        call. = FALSE
+      )
     }
   }
   if ("package" %in% items && !file.exists(.path_get("DESCRIPTION"))) {
@@ -40,10 +55,17 @@
   repo <- .gh_repo_get()
   token <- .auth_get_github_pat_find()
   commit <- .pub_state$git_context$commit
-  if (is.null(commit) || !identical(.gh_tag_sha(repo, tag, token = token), commit)) {
+  if (
+    is.null(commit) || !identical(.gh_tag_sha(repo, tag, token = token), commit)
+  ) {
     stop(
-      "GitHub tag ", tag, " in ", repo, " must point to the pushed build commit ",
-      commit, ". Check that the release is in the repository receiving the Git push.",
+      "GitHub tag ",
+      tag,
+      " in ",
+      repo,
+      " must point to the pushed build commit ",
+      commit,
+      ". Check that the release is in the repository receiving the Git push.",
       call. = FALSE
     )
   }
@@ -68,9 +90,15 @@
       .build_release_package(commit, destination)
     } else {
       if (!.is_string(commit)) {
-        stop("Cannot archive source code without a completed Git commit.", call. = FALSE)
+        stop(
+          "Cannot archive source code without a completed Git commit.",
+          call. = FALSE
+        )
       }
-      archive <- file.path(destination, paste0("source-", .version_get_v(), ".tar.gz"))
+      archive <- file.path(
+        destination,
+        paste0("source-", .version_get_v(), ".tar.gz")
+      )
       .build_git_archive(commit, archive, "tar.gz")
       archive
     }
@@ -80,7 +108,11 @@
       version = .version_get_v(),
       hash = unname(.hash_file(archive))
     )
-    .manifest_store_write(rows, file.path(workspace, "manifests"), legacy_path = NULL)
+    .manifest_store_write(
+      rows,
+      file.path(workspace, "manifests"),
+      legacy_path = NULL
+    )
   }
   invisible(TRUE)
 }
@@ -109,7 +141,11 @@
   result <- processx::run(
     file.path(R.home("bin"), "R"),
     c(
-      "CMD", "build", "--no-build-vignettes", "--no-manual", "--no-resave-data",
+      "CMD",
+      "build",
+      "--no-build-vignettes",
+      "--no-manual",
+      "--no-resave-data",
       source
     ),
     wd = destination,
@@ -118,7 +154,9 @@
   files <- dir(destination, "[.]tar[.]gz$", full.names = TRUE)
   if (result$status != 0L || length(files) != 1L) {
     stop(
-      "Could not build the R source package.\n", result$stdout, result$stderr,
+      "Could not build the R source package.\n",
+      result$stdout,
+      result$stderr,
       call. = FALSE
     )
   }
@@ -141,12 +179,23 @@
   asset <- basename(path)
   if (!is.null(scope$release$assets[[asset]])) {
     existing <- .gh_release_asset_uploaded(
-      scope$repo, scope$tag, asset, path, overwrite = FALSE
+      scope$repo,
+      scope$tag,
+      asset,
+      path,
+      overwrite = FALSE
     )
     if (is.list(existing)) {
       return(invisible(TRUE))
     }
-    stop("GitHub release ", scope$tag, " already has a different ", asset, ".", call. = FALSE)
+    stop(
+      "GitHub release ",
+      scope$tag,
+      " already has a different ",
+      asset,
+      ".",
+      call. = FALSE
+    )
   }
   .cli_info("Uploading {asset} to GitHub release '{scope$tag}'")
   .gh_release_asset_upload_httr(scope$repo, scope$tag, path, overwrite = FALSE)

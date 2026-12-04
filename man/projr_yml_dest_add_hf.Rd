@@ -37,7 +37,9 @@ Default (NULL) is "dataset".}
 read from. Default (NULL) is "main".}
 
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default.}
+in the Hugging Face repository; the root by default. For GitHub, the
+start of every asset name (\verb{<prefix>-output-v1.2.3.zip}), so several
+projects can share one release; none by default.}
 
 \item{token}{character or NULL. The name of the token this remote uses,
 never the token itself, so \verb{_projr.yml} can be shared: each person stores

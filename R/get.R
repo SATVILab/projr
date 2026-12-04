@@ -4,8 +4,8 @@
 #'   `out/<label>/`. projr verifies each file against the build manifest
 #'   before installing any of the selected directories.
 #' @details To inspect an archive's records, open `manifests/<label>/versions.csv`
-#'   at a local destination. On GitHub, download the release's `manifest.zip`
-#'   and open `<label>/versions.csv` inside it. The `snapshot` column
+#'   at a local destination. On GitHub, download the release's `projr.zip`,
+#'   and open `<label>/versions.csv` in the `manifest.zip` inside it. The `snapshot` column
 #'   identifies the matching `files-<snapshot>.csv`, which
 #'   lists the expected paths and hashes. Several builds can share a file list.
 #'   To query build history in a checkout, use [projr_manifest_changes()] or
@@ -214,7 +214,10 @@ projr_get_github <- function(
     ))
   }
   # Each GitHub remote below sets its own token name; restore it on exit.
-  previous_token <- options(projr.github.token_name = NULL)
+  previous_token <- options(
+    projr.github.token_name = NULL,
+    projr.github.transport = NULL
+  )
   on.exit(options(previous_token), add = TRUE)
   .assert_string(direct)
   .assert_string(remote)
@@ -392,7 +395,12 @@ projr_get_github <- function(
     }
     if (type == "github") {
       # This remote's named token (remotes.github.<title>.token), if any.
-      options(projr.github.token_name = def$token)
+      options(
+        projr.github.token_name = def$token,
+        projr.github.transport = if (identical(def$transport, "zenodo")) {
+          if (startsWith(def$tag %||% "", "draft-")) "zenodo" else "zenodo-read"
+        }
+      )
     }
     target <- .get_remote_target(
       type,
@@ -474,10 +482,11 @@ projr_get_github <- function(
       source$tag <- target
       source$direct_tag <- !is.null(tag) && is.null(remote)
       source$credential <- .gh_read_token(reads)
-      source$release <- .gh_read_release(
+      source$release <- .gh_read_release_prefixed(
         source$repo,
         target,
         source$credential,
+        def$prefix,
         reads = reads
       )
       if (is.null(source$release)) {

@@ -553,9 +553,16 @@ projr_build_dev <- function(
           args_by_engine,
           clear_output
         )
-        .ignore_auto_new_document_outputs(render_dirs, intermediates_before, documents)
+        .ignore_auto_new_document_outputs(
+          render_dirs,
+          intermediates_before,
+          documents
+        )
         .ignore_auto_document_products(
-          unlist(rendered[names(rendered) == "document_output"], use.names = FALSE),
+          unlist(
+            rendered[names(rendered) == "document_output"],
+            use.names = FALSE
+          ),
           documents
         )
 
@@ -645,6 +652,8 @@ projr_build_dev <- function(
   .build_readme_hook_check(output_run)
   if (output_run) {
     .build_check_restrictions(output_run)
+    # Before any slow work, such as raw-input downloads.
+    .build_exit_if_behind_upstream(output_run)
     Sys.setenv(
       PROJR_BUILD_GIT_TAG = if (.yml_git_get_tag(NULL)) {
         .git_tag_resolve()
@@ -774,10 +783,14 @@ projr_build_dev <- function(
       always_archive
     )
     git_tag <- .template_git_tag()
-    version_release <- any(vapply(plan, function(entry) {
-      length(entry$release_items) > 0L &&
-        identical(entry$target$id, git_tag)
-    }, logical(1)))
+    version_release <- any(vapply(
+      plan,
+      function(entry) {
+        length(entry$release_items) > 0L &&
+          identical(entry$target$id, git_tag)
+      },
+      logical(1)
+    ))
     if (.yml_git_get_tag(NULL) || version_release) {
       target$version_tag <- git_tag
     }
@@ -892,7 +905,10 @@ projr_build_dev <- function(
     clear_output,
     names(engines),
     docs$source,
-    unique(unlist(lapply(documents, .build_doc_output_label), use.names = FALSE))
+    unique(unlist(
+      lapply(documents, .build_doc_output_label),
+      use.names = FALSE
+    ))
   )
   .build_copy(
     output_run,

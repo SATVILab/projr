@@ -21,6 +21,10 @@
   use_gh_if_available = TRUE,
   use_gitcreds_if_needed = TRUE
 ) {
+  # A Zenodo archive sent through the GitHub layer uses its Zenodo token.
+  if (.zen_active()) {
+    return(.zen_token() %||% "")
+  }
   # 0. The named token of the remote in scope (`remotes.github.<title>.token`)
   name <- getOption("projr.github.token_name")
   if (.is_string(name)) {
@@ -63,9 +67,15 @@
     return(token)
   }
 
-  # 5. Final fallback to GITHUB_TOKEN
-  Sys.getenv("GITHUB_TOKEN", "") |>
+  # 5. Fallback to GITHUB_TOKEN
+  token <- Sys.getenv("GITHUB_TOKEN", "") |>
     .auth_token_normalize()
+  if (nzchar(token)) {
+    return(token)
+  }
+
+  # 6. Final fallback: stored token (keyring / protected file)
+  .auth_token_read_stored("github")
 }
 
 
@@ -127,7 +137,16 @@
   if (.is_string(pat)) {
     return(pat)
   }
-  .auth_get_github_pat_find_gitcreds(api_url, name = name)
+  gh_var <- paste0("GH_TOKEN_", toupper(gsub("[^A-Za-z0-9]", "_", name)))
+  pat <- .auth_token_normalize(Sys.getenv(gh_var))
+  if (.is_string(pat)) {
+    return(pat)
+  }
+  pat <- .auth_get_github_pat_find_gitcreds(api_url, name = name)
+  if (.is_string(pat)) {
+    return(pat)
+  }
+  .auth_token_read_stored("github", name)
 }
 
 # Run `code` with `name` as the GitHub token name for API calls.
