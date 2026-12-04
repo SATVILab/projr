@@ -189,14 +189,18 @@
     stop("No git repository detected but needed based on settings")
   }
   force(target)
+  tag <- target$version_tag
   .cli_step(
     "Pushing build {.version_get_v()} to {target$remote}/{sub('^refs/heads/', '', target$ref)}"
   )
-  tryCatch(.git_publication_push(target), error = function(e) {
+  if (!is.null(tag)) {
+    .cli_info("Publishing version tag '{tag}' with the build commit")
+  }
+  tryCatch(.git_publication_push(target, tag = tag), error = function(e) {
     # A lost response may hide a successful push. Only discard the pending
-    # publication when the server confirms the commit did not reach the branch.
+    # publication when the server confirms the required refs did not land.
     accepted <- tryCatch(
-      .git_publication_accepted(target),
+      .git_publication_accepted(target, tag = tag),
       error = function(e) NA
     )
     if (isTRUE(accepted)) {
@@ -216,13 +220,14 @@
       "/",
       sub("^refs/heads/", "", target$ref),
       ")",
+      if (!is.null(tag)) paste0(" with tag ", tag),
       if (.is_string(tip)) paste0(", upstream commit ", tip),
       ". No archive uploads were attempted. The build commit ",
       target$commit,
       " is available locally. Keep your source edits, fetch the upstream branch, ",
       "and build from its current tip if it advanced.",
       if (is.na(accepted) && !is.null(pending)) {
-        " If the server accepted this commit, use projr_publish_retry() once connectivity is restored."
+        " If the push succeeded, use projr_publish_retry() once connectivity is restored."
       },
       "\n",
       conditionMessage(e),

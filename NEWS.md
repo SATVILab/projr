@@ -1,3 +1,10 @@
+# projr 0.16.1
+
+* Production builds can push a Git version tag and publish an installable R
+  source tarball alongside research artifacts on a versioned GitHub Release.
+  Select `code` or `package` explicitly, including through the shared
+  `remotes.content` default.
+
 # projr 0.16.0
 
 * Production builds with Git pushing enabled push the build commit to its

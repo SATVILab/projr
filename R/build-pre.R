@@ -19,6 +19,9 @@
     return(invisible(FALSE))
   }
 
+  if (.yml_git_get_tag(NULL) && !.git_system_check_git()) {
+    stop("build.git.tag requires the Git executable.", call. = FALSE)
+  }
   .cli_debug("Checking production build prerequisites")
   .build_check_packages_available(output_run, engines)
   .build_renv_snapshot(output_run)

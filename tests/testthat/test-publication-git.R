@@ -177,3 +177,83 @@ test_that("a pushed build tracks its generated record when new files stay local"
     )
   }
 })
+
+test_that("production tags point to the package build and cannot be replaced", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  project <- withr::local_tempdir()
+  upstream <- withr::local_tempdir()
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+
+  usethis::with_project(project, {
+    git("init", "--initial-branch=main")
+    .test_setup_project_git_config()
+    git("init", "--bare", "--initial-branch=main", upstream)
+    writeLines(
+      c("build:", "  git: {tag: true}", "  scripts: datasets.R", "  renv: never"),
+      "_projr.yml"
+    )
+    writeLines(c(
+      "Package: taggeddata",
+      "Title: Test Package",
+      "Description: Generated data for a build fixture.",
+      "Version: 1.0.0",
+      "Author: Test Author",
+      "Maintainer: Test Author <test@example.org>",
+      "License: MIT",
+      "LazyData: true"
+    ), "DESCRIPTION")
+    writeLines(character(), "NAMESPACE")
+    writeLines("1.0.0", "VERSION")
+    writeLines(
+      c("measurements <- 1:3", "projr::projr_use_data(measurements)"),
+      "datasets.R"
+    )
+    git("add", ".")
+    git("commit", "-m", "Analysis")
+    git("remote", "add", "origin", upstream)
+    git("push", "-u", "origin", "main")
+    remote_git <- function(...) git("-C", upstream, ...)
+
+    expect_true(projr_build_dev(project = project))
+    expect_identical(remote_git("tag"), "")
+    expect_true(projr_build_patch(project = project, msg = "Package build"))
+    built <- remote_git("rev-parse", "refs/tags/v1.0.1")
+    expect_identical(built, remote_git("rev-parse", "refs/heads/main"))
+    expect_true(.git_publication_accepted(
+      .git_publication_target(),
+      tag = "v1.0.1"
+    ))
+
+    tagged <- withr::local_tempdir()
+    git("clone", "--branch", "v1.0.1", upstream, tagged)
+    lib <- withr::local_tempdir()
+    processx::run(
+      file.path(R.home("bin"), "R"),
+      c("CMD", "INSTALL", "-l", lib, tagged)
+    )
+    installed <- new.env(parent = emptyenv())
+    utils::data(
+      "measurements",
+      package = "taggeddata",
+      lib.loc = lib,
+      envir = installed
+    )
+    expect_identical(
+      as.character(utils::packageVersion("taggeddata", lib.loc = lib)),
+      "1.0.1"
+    )
+    expect_identical(installed$measurements, 1:3)
+
+    remote_git("tag", "v1.0.2", built)
+    expect_error(
+      projr_build_patch(project = project, msg = "Tag collision"),
+      "with tag v1.0.2",
+      class = "projr_build_push_failed"
+    )
+    expect_identical(remote_git("rev-parse", "refs/tags/v1.0.2"), built)
+    expect_identical(remote_git("rev-parse", "refs/heads/main"), built)
+  }, force = TRUE, quiet = TRUE)
+})

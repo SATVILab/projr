@@ -274,7 +274,7 @@ nested source documents.
 | Setting | Values and effect |
 |---|---|
 | `build.renv` | For projects with a renv lockfile or activation script, snapshot before rendering (`pre`), after (`post`), at both phases (`pre-and-post`, the default), or skip snapshots (`never`). `true` and `auto` select both phases. `false` selects neither. Initialize renv separately. |
-| `build.git` | A boolean, or a mapping with booleans `commit`, `add-untracked`, and `push`. The first build writes `false` when there is no Git checkout, or disables push when the branch has no upstream. For an existing configuration with these settings omitted the normal production defaults enable all three. |
+| `build.git` | A boolean, or a mapping with booleans `commit`, `add-untracked`, `push`, and `tag`. The first build writes `false` when there is no Git checkout, or disables push when the branch has no upstream. Production defaults enable commits, adding untracked files, and pushing. Version tags are opt-in. |
 | `build.restrictions.branch` | `true` allows any branch (default), a name or list allows those branches, and `false` or `[]` allows none. |
 | `build.restrictions.not_behind_git` | Defaults to `true`. Checks whether the local Git branch is behind its upstream. Existing configurations can use `not_behind`. |
 | `build.restrictions.not_behind_remote` | Defaults to `true`. Checks the archives selected for publication, including one-off archives. Set `false` to skip archive version checks or supply the titles of the archives to check. |
@@ -500,6 +500,60 @@ controls whether those one-off archives are sent even when unchanged.
 The first one-off archive also registers `remotes.github.archive: {}` or
 `remotes.local.archive: {path: _archive}` in `_projr.yml`, so projr knows
 where the files went. It does not add the archive to `build.dest`.
+
+### Installing a package from a production build
+
+Use `projr_use_data()` in your build scripts to include generated datasets in
+the package. Enable version tags in `_projr.yml` for a project that pushes its
+builds to GitHub.
+
+```yaml
+build:
+  git:
+    tag: true
+```
+
+With commits and pushing enabled, projr pushes a lightweight tag such as
+`v1.2.3` to the branch's upstream remote in the same Git transaction as the
+production commit. The tag identifies the commit containing the released
+`DESCRIPTION` and any tracked package data. It requires the Git executable
+and a remote that supports atomic pushes. A conflicting tag causes the push
+to fail before archive uploads. Development builds skip tagging.
+
+```r
+remotes::install_github("owner/repo@v1.2.3")
+```
+
+To also create a GitHub Release, select `code` or `package` explicitly on a
+GitHub destination in the repository receiving the Git push. Use
+`tag: "@version"` for a release named `v1.2.3`. Add any directory labels
+you want on the same release.
+
+```yaml
+remotes:
+  github:
+    release:
+      tag: "@version"
+build:
+  dest:
+    release:
+      content: [code, package, docs]
+```
+
+Use `remotes.content: [code, package]` to share a content default across
+selected remotes. Entries under `build.dest` and content declared for an
+individual remote take precedence. `build.dest` still selects which remotes
+receive the build.
+
+In this example `docs` is a declared directory. `code`, `package` and `cache`
+are all opt-in. For `code` and `package`, projr pushes the version tag as part
+of the build and creates the release using a GitHub token with write access.
+GitHub supplies the repository ZIP and tarball from that tag. `package` adds a
+separate `R CMD build` source tarball from the tagged commit. It can be installed
+from the downloaded file with `install.packages(file, repos = NULL, type = "source")`.
+`install_github()` continues to install the package from the Git ref.
+GitHub CAS archives require a stable tag, so use an ordinary release
+destination for this versioned release.
 
 ### Naming a destination for a branch or build
 

@@ -232,7 +232,7 @@ projr_yml_git_set_default <- function(
 
 .yml_git_get_ordered <- function(yml_git) {
   nm_vec_actual <- names(yml_git)
-  nm_vec_possible <- c("commit", "add-untracked", "push")
+  nm_vec_possible <- c("commit", "add-untracked", "push", "tag")
   nm_vec_ordered <- nm_vec_possible[nm_vec_possible %in% nm_vec_actual]
   yml_git[nm_vec_ordered]
 }
@@ -263,6 +263,11 @@ projr_yml_git_set_default <- function(
   .yml_git_get_field("push", profile, override_if_commit_false = TRUE)
 }
 
+.yml_git_get_tag <- function(profile) {
+  git <- .yml_git_get(profile)
+  is.list(git) && isTRUE(git[["tag"]]) && .yml_git_get_push(profile)
+}
+
 .yml_git_get <- function(profile) {
   .yml_get(profile)[["build"]][["git"]]
 }
@@ -272,6 +277,9 @@ projr_yml_git_set_default <- function(
 }
 
 .yml_git_simplify <- function(simplify_identical, simplify_default, profile) {
+  if ("tag" %in% names(.yml_git_get(profile))) {
+    return(invisible(FALSE))
+  }
   .yml_git_simplify_identical(simplify_identical, profile)
   .yml_git_simplify_default(simplify_default, profile)
 }

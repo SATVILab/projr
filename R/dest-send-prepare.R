@@ -72,7 +72,9 @@
   for (target in targets) {
     .with_github_repo(target[["repo"]], token = target[["token"]], {
       tag <- target[["tag"]]
-      if (!.remote_check_exists("github", id = tag)) {
+      if (isTRUE(target$build_release)) {
+        .build_release_ensure(tag)
+      } else if (!.remote_check_exists("github", id = tag)) {
         .cli_debug("GitHub release preparation: Creating missing tag '{tag}'")
         if (is.null(target[["branch"]])) {
           .remote_create("github", tag)
@@ -106,15 +108,12 @@
 
   targets <- list()
   for (title in titles) {
+    archive_type <- if (title %in% names(yml_github)) FALSE else archive_github
     yml_title <- .yml_dest_get_title_complete(
       title = title,
       type = "github",
       profile = profile,
-      archive_type = if (title %in% names(yml_github)) {
-        FALSE
-      } else {
-        archive_github
-      },
+      archive_type = archive_type,
       always_archive = always_archive
     )
 
@@ -138,6 +137,13 @@
         "'.",
         call. = FALSE
       )
+    }
+    content <- .dest_send_title_get_content(title, "github", archive_type)
+    if (
+      length(.dest_github_release_items("github", content)) ||
+        isTRUE(targets[[key]]$build_release)
+    ) {
+      target$build_release <- TRUE
     }
     targets[[key]] <- target
   }
@@ -181,8 +187,12 @@
         archive_type,
         always_archive
       )
-      place <- .dest_overlap_place(type, target)
       content <- .dest_send_title_get_content(title, type, archive_type)
+      release_items <- .dest_github_release_items(type, content)
+      if (length(release_items)) {
+        .build_release_check(target, release_items)
+      }
+      place <- .dest_overlap_place(type, target)
       address <- if (type %in% c("s3", "hf")) {
         .dest_overlap_place(type, utils::modifyList(target, list(id = ".")))
       } else if (type == "github") {

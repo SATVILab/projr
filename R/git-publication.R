@@ -1,5 +1,5 @@
-# A build pushes one named branch to its upstream. An explicit, non-forced
-# refspec keeps other refs and configured default push refspecs out of the push.
+# Explicit, non-forced refspecs push the build's upstream branch and its
+# optional version tag without following tags from the local checkout.
 .git_publication_target <- function() {
   if (.git_system_get() == "git") {
     read <- function(...) {
@@ -74,7 +74,7 @@
   gert::git_commit_id(ref)
 }
 
-.git_publication_accepted <- function(target) {
+.git_publication_accepted <- function(target, tag = NULL) {
   tip <- .git_publication_tip(target)
   if (.git_system_get() == "git") {
     result <- processx::run(
@@ -85,21 +85,39 @@
     if (result$status > 1L) {
       stop("Could not verify the published build commit.", call. = FALSE)
     }
-    return(result$status == 0L)
+    accepted <- result$status == 0L
+  } else {
+    accepted <- identical(
+      gert::git_merge_find_base(target$commit, tip),
+      target$commit
+    )
   }
-  identical(gert::git_merge_find_base(target$commit, tip), target$commit)
+  accepted && (is.null(tag) || .git_publication_tag_accepted(target, tag))
 }
 
-.git_publication_push <- function(target, commit = target$commit) {
-  if (.git_system_get() == "git") {
+.git_publication_tag_accepted <- function(target, tag) {
+  ref <- paste0("refs/tags/", tag)
+  refs <- c(ref, paste0(ref, "^{}"))
+  result <- .git_run_write(
+    c("ls-remote", "--", target$remote, refs),
+    stdout = TRUE,
+    stderr = TRUE
+  )
+  any(paste(target$commit, refs, sep = "\t") %in% result)
+}
+
+.git_publication_push <- function(target, commit = target$commit, tag = NULL) {
+  if (!is.null(tag) || .git_system_get() == "git") {
     .git_run_write(
       c(
         "push",
+        if (!is.null(tag)) "--atomic",
         "--no-follow-tags",
         .git_quiet_flag(),
         "--",
         target$remote,
-        paste0(commit, ":", target$ref)
+        paste0(commit, ":", target$ref),
+        if (!is.null(tag)) paste0(commit, ":refs/tags/", tag)
       ),
       stdout = TRUE,
       stderr = TRUE

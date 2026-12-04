@@ -77,7 +77,8 @@
   tags,
   env = parent.frame(),
   repo = "fixture/project",
-  checkout_repo = repo
+  checkout_repo = repo,
+  tag_commit = NULL
 ) {
   api <- "https://fixture.invalid"
   # Each fake repository has its own namespace of immutable asset IDs.
@@ -108,11 +109,30 @@
   fail <- list(name = NULL, times = 0L, stored = FALSE)
   repository <- paste0(api, "/repos/", repo)
   releases <- paste0(repository, "/releases")
-  release_urls <- paste0(releases, "/", seq_along(tags))
-  upload_urls <- paste0(release_urls, "/assets")
-
   handle <- function(req) {
     url <- sub("[?].*$", "", req$url)
+    if (!is.null(tag_commit)) {
+      refs <- paste0(repository, "/git/ref/tags/")
+      if (req$method == "GET" && startsWith(url, refs)) {
+        sha <- tag_commit(utils::URLdecode(substring(url, nchar(refs) + 1L)))
+        if (is.null(sha)) {
+          return(.test_github_response(404))
+        }
+        return(.test_github_response(200, list(object = list(type = "commit", sha = sha))))
+      }
+      if (req$method == "POST" && identical(url, releases)) {
+        body <- req$body_json
+        stopifnot(
+          identical(body$name, body$tag_name),
+          identical(body$target_commitish, tag_commit(body$tag_name)),
+          !body$tag_name %in% tags
+        )
+        tags <<- c(tags, body$tag_name)
+        return(.test_github_response(201))
+      }
+    }
+    release_urls <- paste0(releases, "/", seq_along(tags), recycle0 = TRUE)
+    upload_urls <- paste0(release_urls, "/assets", recycle0 = TRUE)
     if (req$method == "GET" && identical(url, repository)) {
       return(.test_github_response(200, list(full_name = repo)))
     }

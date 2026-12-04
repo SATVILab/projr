@@ -736,12 +736,25 @@ projr_build_dev <- function(
   pending <- NULL
   if (pushing) {
     target <- .git_publication_target()
+    plan <- .dest_send_plan(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
+    version_release <- any(vapply(plan, function(entry) {
+      length(entry$release_items) > 0L
+    }, logical(1)))
+    if (.yml_git_get_tag(NULL) || version_release) {
+      target$version_tag <- .version_get_v()
+    }
     pending <- .pub_pending_start(
       bump_component,
       archive_github,
       archive_local,
       always_archive,
-      target = target
+      target = target,
+      plan = plan
     )
     .build_git_push(output_run, target, pending)
   }

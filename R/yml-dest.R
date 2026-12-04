@@ -652,6 +652,8 @@
         declared[["content"]],
         use.names = FALSE
       )))
+    } else if (!"content" %in% names(selection) && "content" %in% names(yml[["remotes"]])) {
+      selection["content"] <- yml[["remotes"]]["content"]
     }
     yml[["build"]][[type]][title] <- list(selection)
   }
