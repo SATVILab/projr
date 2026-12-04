@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.16.2
 
 * Authenticated GitHub and Zenodo reads work with older libcurl versions,
   including 7.76.1 and 7.81.0. Redirects must use HTTPS and credentials
