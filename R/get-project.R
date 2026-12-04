@@ -85,11 +85,22 @@
   } else {
     definition$tag %||% definition$title %||% title
   }
+  git_tag_spec <- if (is.list(record$yml$build$git)) record$yml$build$git$tag
   if (optional) {
     tokens <- regmatches(
       template,
       gregexpr(.template_token_pattern, template, perl = TRUE)
     )[[1L]]
+    if ("@git-tag" %in% tokens) {
+      tag_template <- .git_tag_template(git_tag_spec, head = head %||% "")
+      tokens <- union(
+        tokens,
+        regmatches(
+          tag_template,
+          gregexpr(.template_token_pattern, tag_template, perl = TRUE)
+        )[[1L]]
+      )
+    }
     if (
       "@uuid" %in%
         tokens ||
@@ -99,15 +110,25 @@
       return(NULL)
     }
   }
-  .template_expand(
-    template,
-    version = version,
-    branch = .template_branch(head %||% ""),
-    uuid = stop(
+  no_uuid <- function() {
+    stop(
       "No recorded @uuid for ",
       title,
       ". Supply its concrete destination.",
       call. = FALSE
+    )
+  }
+  .template_expand(
+    template,
+    version = version,
+    branch = .template_branch(head %||% ""),
+    uuid = no_uuid(),
+    git_tag = .git_tag_resolve(
+      spec = git_tag_spec,
+      version = version,
+      head = head %||% "",
+      uuid = no_uuid(),
+      check_git = FALSE
     )
   )
 }

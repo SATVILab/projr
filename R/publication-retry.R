@@ -26,7 +26,7 @@
       !identical(record$id, basename(path)) ||
       !.is_string(record$version) ||
       (!is.null(record$target$version_tag) &&
-        !identical(record$target$version_tag, paste0("v", record$version))) ||
+        !.git_tag_is_valid(record$target$version_tag, check_git = FALSE)) ||
       !.is_string(record$target$commit) ||
       !grepl("^([a-f0-9]{40}|[a-f0-9]{64})$", record$target$commit) ||
       !length(record$destinations) ||
@@ -562,6 +562,7 @@
       PROJR_BUILD_HEAD = receipt$head,
       PROJR_BUILD_UUID = receipt$id,
       PROJR_BUILD_VERSION = .version_v_add(receipt$version),
+      PROJR_BUILD_GIT_TAG = target$version_tag %||% "",
       PROJR_BUILD_STARTED = receipt$started,
       PROJR_BUILD_FINISHED = receipt$finished
     ))

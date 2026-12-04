@@ -245,3 +245,47 @@ test_that("a frozen CAS cache keeps user empty directories and omits managed bui
   expect_identical(readLines(file.path(frozen, "data")), "user file")
   expect_true(dir.exists(file.path(frozen, "empty")))
 })
+
+test_that("pending publication receipts remain readable across legacy and branch-aware tags", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  id <- "11111111-1111-4111-8111-111111111111"
+  run <- fs::dir_create(file.path(root, id))
+  hex64 <- strrep("a", 64L)
+  base_receipt <- list(
+    format = 1L,
+    id = id,
+    target = list(
+      branch = "main",
+      remote = "origin",
+      ref = "refs/heads/main",
+      tracking = "refs/remotes/origin/main",
+      commit = strrep("b", 40L)
+    ),
+    version = "1.2.3",
+    destinations = list(list(
+      key = "local:archive",
+      expected = hex64,
+      builds = hex64,
+      cas = hex64,
+      place = hex64,
+      done = FALSE
+    ))
+  )
+
+  # Older receipt without version_tag and older receipt with v1.2.3
+  for (tag in list(NULL, "v1.2.3", "v1.2.3-feature_2ffoo", "release/v1.2.3")) {
+    receipt <- base_receipt
+    receipt$target$version_tag <- tag
+    .pub_pending_save(run, receipt)
+    parsed <- .pub_pending_read(run)
+    expect_identical(parsed$target$version_tag, tag)
+  }
+
+  for (bad in c("", "-v1.2.3", "v1.2.3 bad", "v1..2", "v1.2.3.lock")) {
+    receipt <- base_receipt
+    receipt$target$version_tag <- bad
+    .pub_pending_save(run, receipt)
+    expect_error(.pub_pending_read(run), "Invalid pending publication receipt")
+  }
+})

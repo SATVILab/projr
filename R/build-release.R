@@ -6,11 +6,21 @@
     stop("Publishing these build artifacts requires the Git executable.", call. = FALSE)
   }
   if (type == "github" && !identical(target$structure, "cas")) {
-    if ("code" %in% items && !identical(target$id, .template_version())) {
-      stop(
-        'Use tag: "@version" to publish the current build code to GitHub.',
-        call. = FALSE
-      )
+    expected_tag <- .template_git_tag()
+    if ("code" %in% items && !identical(target$id, expected_tag)) {
+      spec <- .yml_git_get_tag_spec(NULL)
+      msg <- if (is.null(spec) || isFALSE(spec)) {
+        'Use tag: "@version" or tag: "@git-tag" to publish the current build code to GitHub.'
+      } else {
+        paste0(
+          'GitHub release tag "',
+          target$id,
+          '" does not match the build Git tag "',
+          expected_tag,
+          '". Use tag: "@git-tag" to publish the current build code to GitHub.'
+        )
+      }
+      stop(msg, call. = FALSE)
     }
     if (!.yml_git_get_push(NULL)) {
       stop("Publishing code or package to GitHub requires Git pushes.", call. = FALSE)

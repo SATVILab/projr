@@ -163,6 +163,7 @@
           token,
           "@branch" = "[a-z0-9_-]*",
           "@version" = "v[0-9]*",
+          "@git-tag" = "*",
           "@uuid" = paste(
             strrep(hex, 8),
             strrep(hex, 4),
@@ -185,6 +186,7 @@
         token,
         "@branch" = "[a-z0-9_-]+",
         "@version" = "v[0-9]+([.-][0-9]+)*",
+        "@git-tag" = "[^/]+",
         "@uuid" = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
       )
     },

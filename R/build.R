@@ -645,6 +645,13 @@ projr_build_dev <- function(
   .build_readme_hook_check(output_run)
   if (output_run) {
     .build_check_restrictions(output_run)
+    Sys.setenv(
+      PROJR_BUILD_GIT_TAG = if (.yml_git_get_tag(NULL)) {
+        .git_tag_resolve()
+      } else {
+        .version_v_add(version_run_on_list$desc[["run"]])
+      }
+    )
     .build_preflight_destinations(
       version_run_on_list$desc[["run"]],
       bump_component,
@@ -766,12 +773,13 @@ projr_build_dev <- function(
       archive_local,
       always_archive
     )
+    git_tag <- .template_git_tag()
     version_release <- any(vapply(plan, function(entry) {
       length(entry$release_items) > 0L &&
-        identical(entry$target$id, .template_version())
+        identical(entry$target$id, git_tag)
     }, logical(1)))
     if (.yml_git_get_tag(NULL) || version_release) {
-      target$version_tag <- .version_get_v()
+      target$version_tag <- git_tag
     }
     pending <- .pub_pending_start(
       bump_component,

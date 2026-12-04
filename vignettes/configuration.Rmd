@@ -308,7 +308,7 @@ nested source documents.
 | Setting | Values and effect |
 |---|---|
 | `build.renv` | For projects with a renv lockfile or activation script, snapshot before rendering (`pre`), after (`post`), at both phases (`pre-and-post`, the default), or skip snapshots (`never`). `true` and `auto` select both phases. `false` selects neither. Initialize renv separately. |
-| `build.git` | A boolean, or a mapping with booleans `commit`, `add-untracked`, `push`, and `tag`. The first build writes `false` when there is no Git checkout, or disables push when the branch has no upstream. Production defaults enable commits, adding untracked files, and pushing. Version tags are opt-in. |
+| `build.git` | A boolean, or a mapping with booleans `commit`, `add-untracked`, and `push`, plus `tag` (boolean or template string). The first build writes `false` when there is no Git checkout, or disables push when the branch has no upstream. Production defaults enable commits, adding untracked files, and pushing. Automatic Git tags are opt-in: `tag: true` uses `@version` on `main` and `@version-@branch` on other branches, and an explicit template string such as `"@version-@branch"` always applies that template. |
 | `build.restrictions.branch` | `true` allows any branch (default), a name or list allows those branches, and `false` or `[]` allows none. |
 | `build.restrictions.not_behind_git` | Defaults to `true`. Checks whether the local Git branch is behind its upstream. Existing configurations can use `not_behind`. |
 | `build.restrictions.not_behind_remote` | Defaults to `true`. Checks the archives selected for publication, including one-off archives. Set `false` to skip archive version checks or supply the titles of the archives to check. |
@@ -554,12 +554,18 @@ build:
     tag: true
 ```
 
-With commits and pushing enabled, projr pushes a lightweight tag such as
-`v1.2.3` to the branch's upstream remote in the same Git transaction as the
-production commit. The tag identifies the commit containing the released
-`DESCRIPTION` and any tracked package data. It requires the Git executable
-and a remote that supports atomic pushes. A conflicting tag causes the push
-to fail before archive uploads. Development builds skip tagging.
+With commits and pushing enabled, projr resolves one lightweight Git tag per
+production build and pushes it to the branch's upstream remote in the same Git
+transaction as the production commit. With `tag: true`, `main` uses `@version`
+(such as `v1.2.3`) and other branches use `@version-@branch` with projr's
+branch encoding (for example, `v1.2.3-feature_2ffoo` on `feature/foo`, distinct
+from `v1.2.3-feature-foo` on `feature-foo`). Supply a template string such as
+`tag: "@version-@branch"` to always include the branch suffix, including on
+`main`. `VERSION`, `DESCRIPTION`, and `@version` keep the project version. The
+tag identifies the commit containing the released `DESCRIPTION` and any tracked
+package data. It requires the Git executable and a remote that supports atomic
+pushes. A conflicting tag on another commit causes the push to fail before
+archive uploads. Development builds skip tagging.
 
 ```r
 remotes::install_github("owner/repo@v1.2.3")
@@ -567,18 +573,21 @@ remotes::install_github("owner/repo@v1.2.3")
 
 To also create a GitHub Release, select `code` or `package` explicitly on a
 GitHub destination in the repository receiving the Git push. Use
-`tag: "@version"` for a release named `v1.2.3`. Add any directory labels
-you want on the same release.
+`tag: "@git-tag"` to match the build's resolved Git tag across branches (or
+`tag: "@version"` on `main` or when `build.git.tag` is omitted or `false`). Add
+any directory labels you want on the same release.
 
 ```yaml
-remotes:
-  github:
-    release:
-      tag: "@version"
 build:
+  git:
+    tag: true
   dest:
     release:
       content: [code, package, docs]
+remotes:
+  github:
+    release:
+      tag: "@git-tag"
 ```
 
 Use `remotes.content: [code, package]` to share a content default across
@@ -611,9 +620,10 @@ can contain the following placeholders.
 |---|---|
 | `@version` | `archive-@version` becomes `archive-v1.2.3` for build 1.2.3. |
 | `@branch` | `archive-@branch` on `feature/foo` becomes `archive-feature_2ffoo`. A detached checkout uses `__detached-` followed by the full commit SHA. |
+| `@git-tag` | Resolves to the build's Git tag (`v1.2.3` on `main` and `v1.2.3-feature_2ffoo` on `feature/foo` with `build.git.tag: true`, or the expanded `build.git.tag` template; `@version` when `build.git.tag` is omitted or `false`). |
 | `@uuid` | A fresh UUIDv4 for each build, shared by that build's scripts, renderers, paths and release operations. |
 
-The build supplies the values for all three placeholders. For example,
+The build supplies the values for these placeholders. For example,
 `figures-@branch` uses the branch of the analysis being built even when the
 release is hosted in a separate repository. The optional `branch` setting
 selects the commit for a new GitHub tag in that destination repository.
