@@ -108,9 +108,9 @@ projr_yml_remote_add_hf(
 
 - content:
 
-  character vector or NULL. Labels the remote already holds
-  (`remotes.<type>.<title>.content`). This does not select it for
-  publishing.
+  character vector or NULL. Labels or wildcard patterns (`*` and `?`)
+  for what the remote already holds (`remotes.<type>.<title>.content`).
+  This does not select it for publishing.
 
 - send_cue, send_strategy, send_inspect:
 

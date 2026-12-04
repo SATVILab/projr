@@ -1,5 +1,15 @@
 # Changelog
 
+## projr 0.16.3
+
+- Route standalone Quarto and R Markdown documents and their companion
+  assets to named documentation directories with
+  `directories.<label>.documents`. Each directory has its own manifest
+  and can be selected for archiving.
+- Use `*` and `?` in Zenodo file lists and remote content selections. A
+  change to the file selection triggers a fresh fetch of the same Zenodo
+  record when using `cue: if-change`.
+
 ## projr 0.16.2
 
 - Authenticated GitHub and Zenodo reads work with older libcurl

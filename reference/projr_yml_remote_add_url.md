@@ -83,7 +83,8 @@ projr_yml_remote_add_project(
 
 - files:
 
-  Zenodo file names to download. NULL downloads every file.
+  Zenodo file names or wildcard patterns (`*` and `?`) to download. NULL
+  downloads every file.
 
 - token:
 

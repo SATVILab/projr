@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,6 +42,11 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.16.3" id="projr-0163">projr 0.16.3<a class="anchor" aria-label="anchor" href="#projr-0163"></a></h2>
+<ul><li>Route standalone Quarto and R Markdown documents and their companion assets to named documentation directories with <code>directories.&lt;label&gt;.documents</code>. Each directory has its own manifest and can be selected for archiving.</li>
+<li>Use <code>*</code> and <code>?</code> in Zenodo file lists and remote content selections. A change to the file selection triggers a fresh fetch of the same Zenodo record when using <code>cue: if-change</code>.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.16.2" id="projr-0162">projr 0.16.2<a class="anchor" aria-label="anchor" href="#projr-0162"></a></h2>
 <ul><li><p>Authenticated GitHub and Zenodo reads work with older libcurl versions, including 7.76.1 and 7.81.0. Redirects must use HTTPS and credentials stay on the original host and port. Zenodo draft requests stay on the configured API origin.</p></li>

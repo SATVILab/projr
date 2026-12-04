@@ -147,6 +147,7 @@ and look up those paths.
 | `directories.<label>` field | Meaning |
 |----|----|
 | `path` | Required for configurable labels. An absolute path can point outside the checkout. |
+| `documents` | On a docs label, list standalone R Markdown or Quarto source paths or globs to collect there. |
 | `hash` | Include the directory in the version history. Defaults to true for raw data, outputs and docs, and false for cache. |
 | `include` | On an output label, list declared raw, docs or output labels to copy under their label names. An empty list requests no includes. |
 | `output` | Older source-side form. Use an output label or list to copy into those outputs, `true` for all other outputs, or `false` to skip. |
@@ -157,10 +158,10 @@ and look up those paths.
 | `ignore-git`, `ignore-rbuild` | Set either type separately. When `ignore` is also supplied, the choices must agree. |
 | `ignore-even-if-inactive` | Defaults to true. Applies that profile’s enabled ignore types while a different profile is active. |
 
-Use a raw, cache or output prefix when a label should participate in the
-corresponding build stage, for example `raw-site-a` and `output-tables`.
-Declare `docs` for collected documents. Builds stage their working files
-in `.projr/v<version>/`, which Git ignores. To keep them in a cache
+Use a raw, cache, output or docs prefix when a label should participate
+in the corresponding build stage, for example `raw-site-a` and
+`output-tables`. Builds stage their working files in
+`.projr/v<version>/`, which Git ignores. To keep them in a cache
 directory instead, for example on a larger disk, set `projr: true` on
 that cache label; builds then use `<cache>/projr/v<version>/`. Only one
 cache directory can set it. Labels used as directory lookups need a
@@ -196,6 +197,33 @@ exceptions. It also adds editable defaults for R session files,
 after initialization.
 
 ## Documents, R and Python scripts and hooks
+
+To collect standalone documents in different directories, give each docs
+label a `path` and a `documents` list of source paths or globs, relative
+to the checkout. The routes apply to whatever the build selects to
+render.
+
+``` yaml
+directories:
+  docs: {path: rendered/general}
+  docs-public:
+    path: rendered/public
+    documents: ["reports/public/*.qmd"]
+  docs-internal:
+    path: rendered/internal
+    documents: ["reports/internal/*.Rmd"]
+
+build:
+  scripts: ["reports/public/*.qmd", "reports/internal/*.Rmd", summary.qmd]
+```
+
+Each document and its companion assets go to the same directory. A
+standalone document that matches no route goes to `docs`. A document
+that matches two destinations is a configuration error. Give each
+destination its own directory. A Quarto project or Bookdown book goes to
+`docs` as one tree. Development builds use the corresponding build
+folders. Production builds use the configured paths, and each label can
+be selected separately in archive `content`.
 
 | Setting | Selection |
 |----|----|
@@ -503,6 +531,13 @@ looks for a remote that supplies a label, it trusts a remote’s declared
 `content` instead of checking the remote, and checks only the remotes
 that declare nothing. `content: []` says the remote holds no labels.
 
+In a `content` list, use quoted patterns such as
+`content: ["output-*", docs]`. `*` matches any number of characters and
+`?` matches one. For publishing, patterns match declared directory
+labels, including cache labels when the pattern matches them. To publish
+generated code or a source package, name `code` or `package` explicitly.
+Each pattern must match at least one label.
+
 Name an archive by its title when no other type uses that title, or as
 `<type>:<title>`, for example `github:reports`. The words `content`,
 `cue`, `inspect`, `strategy`, `conflict` and `version` cannot be archive
@@ -756,7 +791,9 @@ version and snapshot under **Raw-input sources** in
 
 To store a label under a different name, map ours to theirs in
 `content`, under `build.source` or `remotes.<type>.<title>.get`. A
-mapping replaces a lower one whole.
+mapping replaces a lower one whole. In a `content` list, a pattern such
+as `"raw-survey-*"` selects matching local raw labels with the same
+names on the remote. Use exact names on both sides of a mapping.
 
 ### Inputs from another projr project
 
@@ -813,7 +850,7 @@ remotes:
   zenodo:
     cytof:
       record: 1234567        # an exact version; or concept: <id> for the latest
-      files: [fcs.zip]       # optional subset
+      files: ["*.fcs", fcs.zip] # optional subset
       extract: true          # unzip ZIP files into the directory
       token: lab             # requires ZENODO_TOKEN_LAB when specified
 
@@ -827,13 +864,15 @@ build:
 `url` also takes `path`, the file name inside the directory (by default
 the URL’s last component). `version` must be `latest`. Downloads land in
 staging and are checked against the `sha256` pin or Zenodo’s checksum,
-then planned and installed like any other source. projr records the
-Zenodo record ID, or the URL’s `sha256`, as the version. When that
-version is already installed and the local files still match the record,
-`if-change` skips the file download. Resolving a Zenodo record or
-concept still reads its metadata. An unpinned URL is downloaded again on
-each `if-change` check. These remotes keep no history, so only what the
-URL or record serves now is available.
+then planned and installed like any other source. Zenodo `files` accepts
+exact names and patterns with `*` or `?`. Each entry must match at least
+one file, and overlapping entries select each file once. projr records
+the Zenodo record ID, or the URL’s `sha256`, as the version. When that
+version and file selection are already installed and the local files
+still match the record, `if-change` skips the file download. Resolving a
+Zenodo record or concept still reads its metadata. An unpinned URL is
+downloaded again on each `if-change` check. These remotes keep no
+history, so only what the URL or record serves now is available.
 
 Use `draft: <id>` to read files from an unpublished Zenodo deposition.
 Set `ZENODO_TOKEN`, or set `token: lab` and provide `ZENODO_TOKEN_LAB`,

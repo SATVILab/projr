@@ -39,8 +39,10 @@ projr_yml_source_add(
 
 - content:
 
-  character vector or NULL. Labels to publish or fetch. NULL uses the
-  remote's declared `content`, or else every eligible label.
+  character vector or NULL. Labels or wildcard patterns (`*` and `?`) to
+  publish or fetch. NULL uses the configured default (`content` for
+  publishing or `get.content` for fetching), or else every eligible
+  label.
 
 - send_cue:
 
