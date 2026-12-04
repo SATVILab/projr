@@ -447,12 +447,21 @@
     if (label %in% artifacts) {
       # These files were generated after the Git build commit and were frozen
       # with the rest of the receipt. Verify their staged file lists and hashes.
-      expected <- .restore_build_files(.manifest_store_read(store, label, version))
+      expected <- .restore_build_files(.manifest_store_read(
+        store,
+        label,
+        version
+      ))
       if (
         !length(expected) ||
           !identical(.restore_build_hashes(file.path(payload, label)), expected)
       ) {
-        stop("The saved ", label, " archive differs from its manifest.", call. = FALSE)
+        stop(
+          "The saved ",
+          label,
+          " archive differs from its manifest.",
+          call. = FALSE
+        )
       }
       next
     }

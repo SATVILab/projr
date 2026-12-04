@@ -346,7 +346,11 @@ projr_devcontainer_update_codespace <- function(
     )
     origin <- trimws(result$stdout)
     if (grepl(.init_github_remote_prefix, origin)) {
-      repository <- sub("\\.git$", "", sub(.init_github_remote_prefix, "", origin))
+      repository <- sub(
+        "\\.git$",
+        "",
+        sub(.init_github_remote_prefix, "", origin)
+      )
     }
   }
   .assert_detect_single(

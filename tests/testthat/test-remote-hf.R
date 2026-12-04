@@ -312,24 +312,38 @@ test_that("Hugging Face archives an R package without a Git checkout", {
   config$remotes$local$tree <- list(path = "_tree", structure = "cas")
   config$build$dest$tree <- list(content = "package")
   yaml::write_yaml(config, "_projr.yml")
-  writeLines(c(
-    "Package: exporteddata",
-    "Title: Test Package",
-    "Description: Test package archive.",
-    "Version: 0.0.1",
-    "Author: Test Author",
-    "Maintainer: Test Author <test@example.org>",
-    "License: MIT"
-  ), "DESCRIPTION")
+  writeLines(
+    c(
+      "Package: exporteddata",
+      "Title: Test Package",
+      "Description: Test package archive.",
+      "Version: 0.0.1",
+      "Author: Test Author",
+      "Maintainer: Test Author <test@example.org>",
+      "License: MIT"
+    ),
+    "DESCRIPTION"
+  )
   writeLines(character(), "NAMESPACE")
 
   expect_true(projr_build_patch(project = project, msg = "Archive package"))
   filename <- "exporteddata_0.0.2.tar.gz"
   expect_true(file.path("study/package/v0.0.2", filename) %in% fake$files())
-  restored <- projr_get("hf", remote = "hub", label = "package", out = withr::local_tempdir())
+  restored <- projr_get(
+    "hf",
+    remote = "hub",
+    label = "package",
+    out = withr::local_tempdir()
+  )
   tarball <- file.path(restored[["package"]], filename)
-  expect_true("exporteddata/DESCRIPTION" %in% utils::untar(tarball, list = TRUE))
-  tree <- projr_get_local(remote = "tree", label = "package", out = withr::local_tempdir())
+  expect_true(
+    "exporteddata/DESCRIPTION" %in% utils::untar(tarball, list = TRUE)
+  )
+  tree <- projr_get_local(
+    remote = "tree",
+    label = "package",
+    out = withr::local_tempdir()
+  )
   expect_identical(
     unname(tools::md5sum(file.path(tree[["package"]], filename))),
     unname(tools::md5sum(tarball))

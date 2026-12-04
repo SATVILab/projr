@@ -68,37 +68,59 @@ test_that("Codespaces defaults to the active compendium's repositories", {
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     processx::run("git", "init")
-    processx::run("git", c(
-      "remote", "add", "origin", "https://github.com/org/compendium.git"
-    ))
+    processx::run(
+      "git",
+      c(
+        "remote",
+        "add",
+        "origin",
+        "https://github.com/org/compendium.git"
+      )
+    )
     dir.create(".devcontainer")
     path <- ".devcontainer/devcontainer.json"
-    writeLines('{"image":"example","customizations":{"vscode":{"settings":{}}}}', path)
+    writeLines(
+      '{"image":"example","customizations":{"vscode":{"settings":{}}}}',
+      path
+    )
     projr_init_compendium("org/default", project = root)
-    projr_init_compendium(c(
-      "# external repositories are used by the analysis",
-      "org/data@main Data",
-      "https://github.com/ORG/analysis.git nested/analysis",
-      "git@github.com:org/report.git report --worktree",
-      "other/public public",
-      "hf:datasets/org/data",
-      "@variant compendium"
-    ), profile = "lab", project = root)
+    projr_init_compendium(
+      c(
+        "# external repositories are used by the analysis",
+        "org/data@main Data",
+        "https://github.com/ORG/analysis.git nested/analysis",
+        "git@github.com:org/report.git report --worktree",
+        "other/public public",
+        "hf:datasets/org/data",
+        "@variant compendium"
+      ),
+      profile = "lab",
+      project = root
+    )
     withr::local_envvar(PROJR_PROFILE = "lab")
 
     projr_devcontainer_add_codespace(project = root)
     read_config <- function() jsonlite::fromJSON(path, simplifyVector = FALSE)
-    read_repos <- function() read_config()$customizations$codespaces$repositories
+    read_repos <- function() {
+      read_config()$customizations$codespaces$repositories
+    }
     expect_named(read_repos(), c("org/data", "org/analysis", "org/report"))
-    expect_identical(read_repos()[["org/data"]]$permissions, list(contents = "read"))
+    expect_identical(
+      read_repos()[["org/data"]]$permissions,
+      list(contents = "read")
+    )
 
     projr_devcontainer_update_codespace(
       permissions = c(issues = "write"),
       project = root
     )
-    expect_true(all(vapply(read_repos(), function(repo) {
-      identical(repo$permissions, list(issues = "write"))
-    }, logical(1))))
+    expect_true(all(vapply(
+      read_repos(),
+      function(repo) {
+        identical(repo$permissions, list(issues = "write"))
+      },
+      logical(1)
+    )))
     expect_identical(read_config()$image, "example")
   })
 })
