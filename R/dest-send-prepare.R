@@ -155,7 +155,8 @@
       (length(.dest_github_release_items(
         "github",
         content,
-        yml_title$structure
+        yml_title$structure,
+        yml_title$transport
       )) &&
         identical(tag, .template_git_tag())) ||
         isTRUE(targets[[key]]$build_release)
