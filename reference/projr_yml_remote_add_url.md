@@ -89,8 +89,8 @@ projr_yml_remote_add_project(
 
   Name of the Zenodo token. For example, `token = "lab"` requires
   `ZENODO_TOKEN_LAB`. Omit the name to use `ZENODO_TOKEN` when set or to
-  read public records anonymously. Authenticated requests require system
-  libcurl 7.83.0 or later.
+  read public records anonymously. projr sends the token only to the
+  configured HTTPS API host and port.
 
 - draft:
 

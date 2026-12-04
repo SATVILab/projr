@@ -1,5 +1,23 @@
 # Changelog
 
+## projr 0.16.2
+
+- Authenticated GitHub and Zenodo reads work with older libcurl
+  versions, including 7.76.1 and 7.81.0. Redirects must use HTTPS and
+  credentials stay on the original host and port. Zenodo draft requests
+  stay on the configured API origin.
+
+- GitHub, Hugging Face, S3, and local archives accept explicit `package`
+  and `code` content. A production build shares one R source tarball
+  across its destinations. Ordinary GitHub releases can attach it under
+  a stable tag.
+
+- Codespaces add and update helpers default to the active compendium’s
+  same-owner GitHub repositories.
+
+- Projr ignores the obsolete `build.package` key when reading old YAML
+  files.
+
 ## projr 0.16.1
 
 - Production builds can push a Git version tag and publish an

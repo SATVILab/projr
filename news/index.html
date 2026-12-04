@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,6 +42,13 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.16.2" id="projr-0162">projr 0.16.2<a class="anchor" aria-label="anchor" href="#projr-0162"></a></h2>
+<ul><li><p>Authenticated GitHub and Zenodo reads work with older libcurl versions, including 7.76.1 and 7.81.0. Redirects must use HTTPS and credentials stay on the original host and port. Zenodo draft requests stay on the configured API origin.</p></li>
+<li><p>GitHub, Hugging Face, S3, and local archives accept explicit <code>package</code> and <code>code</code> content. A production build shares one R source tarball across its destinations. Ordinary GitHub releases can attach it under a stable tag.</p></li>
+<li><p>Codespaces add and update helpers default to the active compendium’s same-owner GitHub repositories.</p></li>
+<li><p>Projr ignores the obsolete <code>build.package</code> key when reading old YAML files.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.16.1" id="projr-0161">projr 0.16.1<a class="anchor" aria-label="anchor" href="#projr-0161"></a></h2>
 <ul><li>Production builds can push a Git version tag and publish an installable R source tarball alongside research artifacts on a versioned GitHub Release. Select <code>code</code> or <code>package</code> explicitly, including through the shared <code>remotes.content</code> default.</li>

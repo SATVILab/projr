@@ -515,9 +515,9 @@ unless `tag` supplies a different name. For example, `reports: {}` under
 repository. `repo: research-team/study-results` sends the files to a
 separate repository. A release such as `figures-main` can hold files
 from several project versions. Set `GITHUB_API_URL` in the calling
-environment to select a GitHub Enterprise HTTPS endpoint. Authenticated
-GitHub reads require system libcurl 7.83.0 or later. GitHub writes use
-the original endpoint.
+environment to select a GitHub Enterprise HTTPS endpoint. GitHub reads
+follow HTTPS redirects and drop credentials when the host or port
+changes. GitHub writes use the original endpoint.
 
 | Field under `remotes.<type>.<title>` | Values and effect |
 |----|----|
@@ -599,9 +599,16 @@ token with write access. GitHub supplies the repository ZIP and tarball
 from that tag. `package` adds a separate `R CMD build` source tarball
 from the tagged commit. It can be installed from the downloaded file
 with `install.packages(file, repos = NULL, type = "source")`.
-`install_github()` continues to install the package from the Git ref.
-GitHub CAS archives require a stable tag, so use an ordinary release
-destination for this versioned release.
+`install_github()` continues to install the package from the Git ref. An
+existing ordinary GitHub archive can also attach a versioned package
+tarball under its stable release tag. Select the same `package` content
+on a local, S3, or Hugging Face destination to publish this tarball
+under the `package` label. Select `code` on those destinations to
+publish a tarball of the build commit under the `code` label. The
+obsolete `build.package` key can be deleted from existing
+configurations. A GitHub CAS destination archives these files under
+their content labels inside the CAS store, using the store’s stable
+release tag.
 
 ### Naming a destination for a branch or build
 
@@ -839,9 +846,10 @@ the original build’s manifest.
 
 Zenodo API and file URLs must use HTTPS. projr sends the Zenodo token
 only to the configured API host and port. For a published record, projr
-downloads files hosted elsewhere anonymously. Drafts require download
-links under the configured API. Authenticated access requires system
-libcurl 7.83.0 or later to protect credentials on redirects.
+downloads files hosted elsewhere anonymously. Authenticated reads follow
+HTTPS redirects and drop credentials when the host or port changes.
+Draft download links must be under the configured API path, and draft
+requests may only redirect within the configured API origin.
 
 The tracked build log omits URL credentials, query strings and fragments
 from URL remotes. Restore retrieves archived inputs using the recorded

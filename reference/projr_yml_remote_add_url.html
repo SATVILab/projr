@@ -11,7 +11,7 @@ labels, e.g. content = c(&quot;raw-data&quot; = &quot;output&quot;)."></head><bo
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.16.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -136,8 +136,8 @@ producer's path relative to this project or an absolute path.</p></dd>
 <dt id="arg-token">token<a class="anchor" aria-label="anchor" href="#arg-token"></a></dt>
 <dd><p>Name of the Zenodo token. For example, <code>token = "lab"</code> requires
 <code>ZENODO_TOKEN_LAB</code>. Omit the name to use <code>ZENODO_TOKEN</code> when set or to
-read public records anonymously. Authenticated requests require system
-libcurl 7.83.0 or later.</p></dd>
+read public records anonymously. projr sends the token only to the
+configured HTTPS API host and port.</p></dd>
 
 
 <dt id="arg-draft">draft<a class="anchor" aria-label="anchor" href="#arg-draft"></a></dt>

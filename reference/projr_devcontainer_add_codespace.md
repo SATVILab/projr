@@ -1,6 +1,6 @@
 # Add or update repository permissions for new GitHub Codespaces
 
-Request explicit repositories under the same owner as the host
+Request access to repositories under the same owner as the host
 repository. GitHub prompts the user to authorize the requested access
 when creating a new Codespace. Existing Codespaces retain their current
 authorization.
@@ -9,14 +9,14 @@ authorization.
 
 ``` r
 projr_devcontainer_add_codespace(
-  repositories,
+  repositories = NULL,
   permissions = c(contents = "read"),
   repository = NULL,
   project = NULL
 )
 
 projr_devcontainer_update_codespace(
-  repositories,
+  repositories = NULL,
   permissions = c(contents = "read"),
   repository = NULL,
   project = NULL
@@ -27,7 +27,9 @@ projr_devcontainer_update_codespace(
 
 - repositories:
 
-  Character vector of explicit `owner/repo` names.
+  Character vector of explicit `owner/repo` names. Defaults to the other
+  same-owner GitHub repositories listed in the selected project's active
+  `comp.repos`.
 
 - permissions:
 
