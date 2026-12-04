@@ -95,7 +95,9 @@ projr_auth_gh <- function(
   if (is.null(suffix_norm) && !nzchar(Sys.getenv("GH_TOKEN", unset = ""))) {
     .auth_setenv("GH_TOKEN", token)
   }
-  .cli_success("Configured GitHub authentication ({env_var}, store: {used_store})")
+  .cli_success(
+    "Configured GitHub authentication ({env_var}, store: {used_store})"
+  )
   invisible(list(
     service = "github",
     suffix = suffix_norm,
@@ -402,7 +404,10 @@ projr_auth_status <- function(suffix = NULL) {
     return(FALSE)
   }
   choice <- utils::menu(
-    c("Install 'keyring' (recommended on Windows/macOS)", "Use protected token file"),
+    c(
+      "Install 'keyring' (recommended on Windows/macOS)",
+      "Use protected token file"
+    ),
     title = "Store token in the OS keyring?"
   )
   if (!identical(choice, 1L)) {
@@ -507,7 +512,10 @@ projr_auth_status <- function(suffix = NULL) {
   vars <- if (is.null(name)) {
     c("HF_TOKEN", "HF_PAT")
   } else {
-    c(.hf_token_env_name(name), paste0("HF_PAT_", toupper(gsub("[^A-Za-z0-9]", "_", name))))
+    c(
+      .hf_token_env_name(name),
+      paste0("HF_PAT_", toupper(gsub("[^A-Za-z0-9]", "_", name)))
+    )
   }
   for (v in vars) {
     val <- .auth_token_normalize(trimws(Sys.getenv(v, unset = "")))
@@ -530,11 +538,19 @@ projr_auth_status <- function(suffix = NULL) {
   }
   if (!is.null(suffix)) {
     if (nzchar(Sys.getenv(env_var, unset = ""))) {
-      return(list(env_var = env_var, available = TRUE, source = paste0("env:", env_var)))
+      return(list(
+        env_var = env_var,
+        available = TRUE,
+        source = paste0("env:", env_var)
+      ))
     }
     gh_scoped <- paste0("GH_TOKEN_", suffix)
     if (nzchar(Sys.getenv(gh_scoped, unset = ""))) {
-      return(list(env_var = env_var, available = TRUE, source = paste0("env:", gh_scoped)))
+      return(list(
+        env_var = env_var,
+        available = TRUE,
+        source = paste0("env:", gh_scoped)
+      ))
     }
     if (nzchar(.auth_get_github_pat_find_gitcreds(name = suffix))) {
       return(list(env_var = env_var, available = TRUE, source = "gitcreds"))
@@ -550,7 +566,11 @@ projr_auth_status <- function(suffix = NULL) {
 
   for (v in c("GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN")) {
     if (nzchar(Sys.getenv(v, unset = ""))) {
-      return(list(env_var = env_var, available = TRUE, source = paste0("env:", v)))
+      return(list(
+        env_var = env_var,
+        available = TRUE,
+        source = paste0("env:", v)
+      ))
     }
   }
   if (nzchar(.auth_get_github_pat_find_gitcreds())) {
@@ -570,7 +590,11 @@ projr_auth_status <- function(suffix = NULL) {
   pat_var <- if (is.null(suffix)) "HF_PAT" else paste0("HF_PAT_", suffix)
   for (v in c(env_var, pat_var)) {
     if (nzchar(Sys.getenv(v, unset = ""))) {
-      return(list(env_var = env_var, available = TRUE, source = paste0("env:", v)))
+      return(list(
+        env_var = env_var,
+        available = TRUE,
+        source = paste0("env:", v)
+      ))
     }
   }
   if (nzchar(.auth_keyring_read("huggingface", suffix))) {
@@ -585,7 +609,11 @@ projr_auth_status <- function(suffix = NULL) {
 .auth_status_zenodo <- function(suffix) {
   env_var <- .auth_zenodo_token_env_name(suffix)
   if (nzchar(Sys.getenv(env_var, unset = ""))) {
-    return(list(env_var = env_var, available = TRUE, source = paste0("env:", env_var)))
+    return(list(
+      env_var = env_var,
+      available = TRUE,
+      source = paste0("env:", env_var)
+    ))
   }
   if (nzchar(.auth_keyring_read("zenodo", suffix))) {
     return(list(env_var = env_var, available = TRUE, source = "keyring"))

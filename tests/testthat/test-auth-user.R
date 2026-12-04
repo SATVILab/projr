@@ -13,7 +13,11 @@ test_that("projr_auth_gh, projr_auth_hf, and projr_auth_zenodo store protected t
     ZENODO_TOKEN = ""
   ))
 
-  res_gh <- projr_auth_gh(token = "ghp_test_token_123", store = "file", verify = FALSE)
+  res_gh <- projr_auth_gh(
+    token = "ghp_test_token_123",
+    store = "file",
+    verify = FALSE
+  )
   expect_identical(res_gh$service, "github")
   expect_identical(res_gh$env_var, "GITHUB_PAT")
   expect_identical(res_gh$store, "file")
@@ -32,7 +36,9 @@ test_that("projr_auth_gh, projr_auth_hf, and projr_auth_zenodo store protected t
   expect_true(file.exists(file.path(auth_dir, "zenodo.token")))
 
   if (!identical(.Platform$OS.type, "windows")) {
-    mode_zen <- as.character(file.info(file.path(auth_dir, "zenodo.token"))$mode)
+    mode_zen <- as.character(
+      file.info(file.path(auth_dir, "zenodo.token"))$mode
+    )
     expect_identical(mode_zen, "600")
   }
 
@@ -72,7 +78,12 @@ test_that("suffixed projr_auth_* tokens coexist with default tokens", {
   projr_auth_hf(token = "hf_default", store = "file")
   projr_auth_hf(token = "hf_scoped", suffix = "projr", store = "file")
   projr_auth_zenodo(token = "zen_lab", suffix = "lab", store = "file")
-  projr_auth_gh(token = "gh_myproj", suffix = "myproj", store = "file", verify = FALSE)
+  projr_auth_gh(
+    token = "gh_myproj",
+    suffix = "myproj",
+    store = "file",
+    verify = FALSE
+  )
 
   expect_identical(Sys.getenv("HF_TOKEN"), "hf_default")
   expect_identical(Sys.getenv("HF_TOKEN_PROJR"), "hf_scoped")
@@ -90,16 +101,28 @@ test_that("suffixed projr_auth_* tokens coexist with default tokens", {
   expect_identical(.auth_github_named_token("myproj"), "gh_myproj")
 
   st <- projr_auth_status(suffix = "projr")
-  expect_identical(st$env_var, c("GITHUB_PAT_PROJR", "HF_TOKEN_PROJR", "ZENODO_TOKEN_PROJR"))
+  expect_identical(
+    st$env_var,
+    c("GITHUB_PAT_PROJR", "HF_TOKEN_PROJR", "ZENODO_TOKEN_PROJR")
+  )
   expect_identical(st$available[st$service == "hf"], TRUE)
   expect_identical(st$source[st$service == "hf"], "file")
 })
 
 test_that("projr_auth_* rejects invalid tokens and suffixes", {
   auth_dir <- withr::local_tempdir()
-  withr::local_options(list(projr.auth.dir = auth_dir, projr.auth.use_keyring = FALSE))
+  withr::local_options(list(
+    projr.auth.dir = auth_dir,
+    projr.auth.use_keyring = FALSE
+  ))
 
-  expect_error(projr_auth_zenodo(token = "has space", store = "file"), "whitespace")
+  expect_error(
+    projr_auth_zenodo(token = "has space", store = "file"),
+    "whitespace"
+  )
   expect_error(projr_auth_zenodo(token = "", store = "file"), "non-empty")
-  expect_error(projr_auth_hf(token = "ok", suffix = "bad suffix!", store = "file"), "Invalid token suffix")
+  expect_error(
+    projr_auth_hf(token = "ok", suffix = "bad suffix!", store = "file"),
+    "Invalid token suffix"
+  )
 })

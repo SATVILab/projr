@@ -40,6 +40,12 @@
 * An upload stops before sending a file that is over GitHub's 2 GiB asset
   limit, or the Zenodo draft's file limit or remaining quota, and suggests a
   split `max-size`.
+* `projr_auth_gh()`, `projr_auth_hf()` and `projr_auth_zenodo()` store a token
+  outside the project (Git credential store, OS keyring or a private file), and
+  `projr_auth_status()` shows where each token comes from. A `suffix` stores a
+  named token, such as `projr_auth_zenodo(suffix = "sandbox")` for
+  `token: sandbox`. `projr_devcontainer_auth_forward()` forwards host token
+  variables into a devcontainer without writing their values.
 
 # projr 0.17.0
 

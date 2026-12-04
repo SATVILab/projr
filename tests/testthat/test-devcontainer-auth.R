@@ -48,7 +48,10 @@ test_that("projr_devcontainer_auth_forward supports suffixed and explicit env va
   cfg <- jsonlite::read_json(dc_path)
   expect_identical(cfg$remoteEnv$HF_TOKEN_PROJR, "${localEnv:HF_TOKEN_PROJR}")
   expect_identical(cfg$remoteEnv$HF_PAT_PROJR, "${localEnv:HF_PAT_PROJR}")
-  expect_identical(cfg$remoteEnv$ZENODO_TOKEN_CUSTOM, "${localEnv:ZENODO_TOKEN_CUSTOM}")
+  expect_identical(
+    cfg$remoteEnv$ZENODO_TOKEN_CUSTOM,
+    "${localEnv:ZENODO_TOKEN_CUSTOM}"
+  )
 
   # overwrite = FALSE preserves existing entry
   cfg$remoteEnv$ZENODO_TOKEN_CUSTOM <- "custom-val"

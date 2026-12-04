@@ -84,6 +84,7 @@ reference:
   - projr_init_workspace
   - projr_init_devcontainer
   - projr_devcontainer_add_codespace
+  - projr_devcontainer_auth_forward
   - projr_init_gha
   - projr_init_git
   - projr_init_github
@@ -199,6 +200,14 @@ reference:
   desc: Functions for managing project data
   contents:
   - projr_use_data
+
+- title: Authentication
+  desc: Store and check tokens for GitHub, Hugging Face and Zenodo
+  contents:
+  - projr_auth_gh
+  - projr_auth_hf
+  - projr_auth_zenodo
+  - projr_auth_status
 
 - title: GitHub helpers
   desc: Functions for GitHub integration
