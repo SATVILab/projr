@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.18.1
 
 * A Zenodo draft can receive `code` and `package`: a tarball of the build
   commit and the R source package, uploaded as `<prefix>-code-v1.2.3.zip` and
