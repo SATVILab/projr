@@ -58,7 +58,7 @@
     path <- dirs[[i]]
     copy <- file.path(dir, i)
     if (dir.exists(path)) {
-      fs::dir_copy(path, copy)
+      .build_recovery_copy_dir(path, copy)
     }
     snapshot[[i]] <- list(path = path, copy = copy, existed = dir.exists(path))
   }
@@ -162,7 +162,7 @@
     }
     if (entry$existed) {
       fs::dir_create(dirname(entry$path))
-      fs::dir_copy(entry$copy, entry$path)
+      .build_recovery_copy_dir(entry$copy, entry$path)
     }
   }
   for (path in names(state$files)) {
@@ -186,4 +186,41 @@
   )
   .build_recovery_discard()
   invisible(TRUE)
+}
+
+# Copy a directory tree like fs::dir_copy(), using copy-on-write reflinks or
+# in-kernel copies per regular file when available and falling back to
+# fs::file_copy() otherwise.
+.build_recovery_copy_dir <- function(from, to) {
+  from <- fs::path_norm(from)
+  to <- fs::path_norm(to)
+  fs::dir_create(to)
+  entries <- fs::dir_info(from, all = TRUE, recurse = TRUE)
+  if (!nrow(entries)) {
+    return(invisible(to))
+  }
+  rel <- fs::path_rel(entries$path, from)
+  dst <- fs::path(to, rel)
+  is_dir <- entries$type == "directory"
+  if (any(is_dir)) {
+    fs::dir_create(dst[is_dir])
+  }
+  is_link <- entries$type == "symlink"
+  if (any(is_link)) {
+    fs::link_copy(entries$path[is_link], dst[is_link])
+  }
+  is_file <- entries$type == "file"
+  if (any(is_file)) {
+    src_files <- as.character(entries$path[is_file])
+    dst_files <- as.character(dst[is_file])
+    fallback <- !vapply(
+      seq_along(src_files),
+      function(i) file_clone_cpp(src_files[[i]], dst_files[[i]]),
+      logical(1L)
+    )
+    if (any(fallback)) {
+      fs::file_copy(src_files[fallback], dst_files[fallback])
+    }
+  }
+  invisible(to)
 }

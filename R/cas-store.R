@@ -42,6 +42,19 @@
   invisible(TRUE)
 }
 
+# Verify a copy made by `.cas_copy_hash()`. A file object must match the BLAKE3
+# digest of the bytes written; metadata records are small and decoded again.
+.cas_store_check_copy <- function(key, path, digests) {
+  object <- .cas_store_key_info(key)
+  if (object$kind != "file") {
+    return(.cas_store_check_key(key, path))
+  }
+  if (!identical(unname(digests[["blake3"]]), object$id)) {
+    stop("Corrupt CAS file object: ", object$id, call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 # The key has already been validated or comes from a fixed namespace. Never
 # follow links below the trusted base, including links at names yet to be written.
 .cas_local_path <- function(base, key) {
@@ -67,8 +80,8 @@
   fs::dir_create(dirname(path))
   stage <- tempfile(".projr-cas-", tmpdir = dirname(path))
   on.exit(unlink(stage, expand = FALSE))
-  fs::file_copy(source, stage)
-  .cas_store_check_key(key, stage)
+  digests <- .cas_copy_hash(source, stage)
+  .cas_store_check_copy(key, stage, digests)
   # Link only the finished private copy. The link is an atomic no-clobber
   # installation even when another writer computed the same object.
   if (!suppressWarnings(file.link(stage, path))) {

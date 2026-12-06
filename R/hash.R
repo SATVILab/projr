@@ -36,32 +36,41 @@
     return(character())
   }
   root <- as.character(fs::path_real(path_dir))
-  if (
-    is.null(dir_exc) && (.Platform$OS.type != "windows" || l10n_info()$`UTF-8`)
-  ) {
-    prefix <- if (endsWith(root, "/")) root else paste0(root, "/")
-    files <- tryCatch(
-      {
-        # Listing with dir_map preserves literal backslashes on Unix so we
-        # can leave those paths to the per-directory walker.
-        entries <- as.character(unlist(
-          fs::dir_map(root, identity, all = TRUE, recurse = TRUE),
-          use.names = FALSE
-        ))
-        if (
-          all(validEnc(entries)) &&
-            all(startsWith(entries, prefix)) &&
-            !any(grepl("\\", entries, fixed = TRUE))
-        ) {
-          types <- fs::file_info(entries, follow = FALSE)$type
-          if (all(types %in% c("file", "directory"))) {
-            substring(entries[types == "file"], nchar(prefix) + 1L)
-          }
-        }
-      },
+  if (.Platform$OS.type != "windows" || l10n_info()$`UTF-8`) {
+    # One C++ pass lists the tree. It raises `fallback` for links, special
+    # files, unusual names and listing errors, which the walker below judges.
+    # Literal exclusions are pruned during the pass; a literal match is also a
+    # regex match, so pruning never drops a path the walker would keep.
+    exc <- gsub("/+$|^\\^", "", dir_exc %||% character())
+    literal <- isTRUE(all(grepl("^[A-Za-z0-9 ._/~,@%=#&'-]*$", exc)))
+    listing <- tryCatch(
+      dir_walk_cpp(
+        root,
+        if (literal) exc else character(),
+        l10n_info()$`UTF-8`
+      ),
       error = function(error) NULL
     )
-    if (!is.null(files)) {
+    if (!is.null(listing) && !listing$fallback) {
+      files <- listing$files
+      if (!is.null(dir_exc)) {
+        # Apply the walker's rule: keep a file when neither it nor any of its
+        # parent directories matches an exclusion.
+        dirs <- listing$dirs
+        excluded <- dirs[!dirs %in% .path_filter_spec(dirs, dir_exc)]
+        files <- .path_filter_spec(files, dir_exc)
+        parent <- files
+        inside <- logical(length(files))
+        repeat {
+          nested <- !inside & grepl("/", parent, fixed = TRUE)
+          if (!length(excluded) || !any(nested)) {
+            break
+          }
+          parent[nested] <- sub("/[^/]*$", "", parent[nested])
+          inside[nested] <- parent[nested] %in% excluded
+        }
+        files <- files[!inside]
+      }
       files <- sort(files)
       # With collation ties, keep the order from the per-directory listing.
       if (!is.unsorted(files, strictly = TRUE)) {
@@ -134,48 +143,11 @@
     names(out) <- names(fn) %||% fn
     return(out)
   }
-  workers <- min(cores, length(fn))
-  hashes <- if (workers <= 1L) {
-    .hash_file_batch(fn, engine, algorithm)
+  workers <- min(as.integer(cores), length(fn))
+  hashes <- if (workers <= 1L || identical(engine, "cpp")) {
+    .hash_file_batch(fn, engine, algorithm, threads = workers)
   } else {
-    chunks <- lapply(parallel::splitIndices(length(fn), workers), function(i) {
-      fn[i]
-    })
-    if (.Platform$OS.type == "windows") {
-      pool <- parallel::makePSOCKcluster(workers)
-      on.exit(parallel::stopCluster(pool), add = TRUE)
-      parallel::clusterCall(pool, setwd, getwd())
-      parallel::clusterCall(pool, .libPaths, .libPaths())
-      # Use the exact loaded DLL, including when pkgload is running from source.
-      worker <- .hash_file_batch
-      environment(worker) <- baseenv()
-      dll <- getLoadedDLLs()[["projr"]][["path"]]
-      parts <- parallel::parLapply(pool, chunks, worker, engine, algorithm, dll)
-    } else {
-      parts <- parallel::mclapply(
-        chunks,
-        function(paths) {
-          tryCatch(
-            .hash_file_batch(paths, engine, algorithm),
-            error = identity
-          )
-        },
-        mc.cores = workers,
-        mc.set.seed = FALSE
-      )
-      for (part in parts) {
-        if (inherits(part, "error")) {
-          stop(part)
-        }
-        if (!is.character(part) || inherits(part, "try-error")) {
-          stop(
-            "A file hashing worker exited without returning hashes.",
-            call. = FALSE
-          )
-        }
-      }
-    }
-    unlist(parts, use.names = FALSE)
+    .hash_file_parallel(fn, engine, algorithm, workers)
   }
   if (isTRUE(prefix) && length(hashes)) {
     hashes <- paste0(algorithm, ":", hashes)
@@ -184,18 +156,66 @@
   hashes
 }
 
-.hash_file_batch <- function(fn, engine, algorithm = "blake3", dll = NULL) {
+.hash_file_parallel <- function(fn, engine, algorithm, workers) {
+  chunks <- lapply(parallel::splitIndices(length(fn), workers), function(i) {
+    fn[i]
+  })
+  if (.Platform$OS.type == "windows") {
+    pool <- parallel::makePSOCKcluster(workers)
+    on.exit(parallel::stopCluster(pool), add = TRUE)
+    parallel::clusterCall(pool, setwd, getwd())
+    parallel::clusterCall(pool, .libPaths, .libPaths())
+    # Use the exact loaded DLL, including when pkgload is running from source.
+    worker <- .hash_file_batch
+    environment(worker) <- baseenv()
+    dll <- getLoadedDLLs()[["projr"]][["path"]]
+    parts <- parallel::parLapply(pool, chunks, worker, engine, algorithm, dll)
+  } else {
+    parts <- parallel::mclapply(
+      chunks,
+      function(paths) {
+        tryCatch(
+          .hash_file_batch(paths, engine, algorithm),
+          error = identity
+        )
+      },
+      mc.cores = workers,
+      mc.set.seed = FALSE
+    )
+    for (part in parts) {
+      if (inherits(part, "error")) {
+        stop(part)
+      }
+      if (!is.character(part) || inherits(part, "try-error")) {
+        stop(
+          "A file hashing worker exited without returning hashes.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  unlist(parts, use.names = FALSE)
+}
+
+.hash_file_batch <- function(
+  fn,
+  engine,
+  algorithm = "blake3",
+  dll = NULL,
+  threads = 1L
+) {
   switch(
     engine,
     cpp = {
       paths <- path.expand(fn)
+      threads <- as.integer(threads)
       if (is.null(dll)) {
-        return(hash_files_cpp(paths, algorithm))
+        return(hash_files_cpp(paths, algorithm, threads))
       }
       routine <- getDLLRegisteredRoutines(dyn.load(dll))$.Call[[
         "_projr_hash_files_cpp"
       ]]
-      do.call(.Call, list(routine, paths, algorithm))
+      do.call(.Call, list(routine, paths, algorithm, threads))
     },
     legacy = vapply(
       fn,

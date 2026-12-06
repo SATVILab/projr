@@ -773,11 +773,11 @@ test_that("hash workers are limited to the number of files", {
       rep(as.character(Sys.getpid()), length(fn))
     }
   )
-  pids <- .hash_file(c("a", "b"), "cpp", 4L, algorithm = "blake3")
+  pids <- .hash_file(c("a", "b"), "legacy", 4L, algorithm = "blake3")
   expect_length(unique(pids), 2L)
   expect_false(paste0("blake3:", Sys.getpid()) %in% pids)
   expect_identical(
-    unname(.hash_file("a", "cpp", 4L, algorithm = "blake3")),
+    unname(.hash_file("a", "legacy", 4L, algorithm = "blake3")),
     paste0("blake3:", Sys.getpid())
   )
 })
