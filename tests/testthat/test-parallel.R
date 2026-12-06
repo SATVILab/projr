@@ -106,7 +106,14 @@ test_that("explicit groups run serially or with bounded R and Python children", 
     ),
     "finish.R"
   )
-  writeLines("writeLines('ready', 'ready.txt')", "prepare.R")
+  writeLines(
+    c(
+      'writeLines("ready", "ready.txt")',
+      'writeLines(as.character(Sys.getpid()), "prepare.pid")',
+      'Sys.setenv(WORKER_TEST_ENV = "present")'
+    ),
+    "prepare.R"
+  )
   writeLines(
     c(
       'stopifnot(file.exists("ready.txt"), Sys.getenv("WORKER_TEST_ENV") == "present")',
@@ -163,7 +170,7 @@ test_that("explicit groups run serially or with bounded R and Python children", 
     ),
     "finish.R"
   )
-  withr::local_envvar(c(WORKER_TEST_ENV = "present"))
+  withr::local_envvar(c(WORKER_TEST_ENV = "caller"))
   expected <- NULL
   for (policy in list(
     NULL,
@@ -179,10 +186,12 @@ test_that("explicit groups run serially or with bounded R and Python children", 
     hash <- unname(tools::md5sum("finished"))
     expected <- expected %||% hash
     expect_identical(hash, expected)
+    expect_false(as.integer(readLines("prepare.pid")) == Sys.getpid())
     expect_identical(
-      as.integer(readLines("first.pid")) == Sys.getpid(),
+      readLines("first.pid") == readLines("prepare.pid"),
       !overlap
     )
+    expect_identical(Sys.getenv("WORKER_TEST_ENV"), "caller")
     expect_identical(readLines("libraries.txt"), .libPaths())
     unlink(c(
       "ready.txt",

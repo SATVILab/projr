@@ -114,8 +114,14 @@ Renderers can still replace their own output files. Set `build.git: false` to
 disable automatic commits and pushes, and `build.renv: false` to disable
 dependency snapshots. If a package README uses the project package, projr
 installs the checked-out version into a temporary library for that render.
-Call `projr_init_renviron()` separately to add optional defaults to your R
-environment file.
+Call `projr_init_renviron()` to preview optional defaults for your R
+environment file. In an interactive session, confirm the indicated path to
+append the entries.
+
+Build hooks, R scripts and standalone R Markdown renders share a separate R
+session for each build. Load packages and source helpers in project code.
+Changes to the build session's objects, options and library paths stay in
+that session.
 
 ## Stage 1: Pre-Build
 

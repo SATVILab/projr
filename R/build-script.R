@@ -33,8 +33,6 @@
     .cli_step("Running Python script {fs::path_rel(path)}")
     return(.python_run(path))
   }
-  # Run script in an isolated child environment of the global environment
-  # This prevents scripts from cluttering the global environment or affecting each other
   .cli_step("Running R script {fs::path_rel(path)}")
   .build_source(path)
 }
@@ -98,6 +96,7 @@
     python,
     path,
     wd = .path_get(),
+    env = .build_user_context()$env,
     echo = TRUE,
     error_on_status = FALSE
   )
@@ -126,18 +125,158 @@
   )
 }
 
-# Production executes in the caller. A replay can supply its own R session
-# so that user code loads the analysis's locked packages, including projr.
-.build_user_call <- function(fun, args) {
-  session <- getOption("projr.reproduce.session")
-  if (is.null(session)) {
-    return(do.call(fun, args, envir = parent.frame()))
+.build_user_state <- new.env(parent = emptyenv())
+
+# Start the analysis session only when there is R code to run. A nested
+# build gets its own scope and returns to the previous one on exit.
+.build_user_start <- function(libraries = .libPaths()) {
+  previous <- .build_user_state$current
+  run <- new.env(parent = emptyenv())
+  run$libraries <- libraries
+  .build_user_state$current <- run
+  function() {
+    .build_user_state$current <- previous
+    session <- run$session
+    run$session <- NULL
+    if (!is.null(session)) {
+      on.exit(session$kill_tree())
+      session$close()
+    }
+    invisible(NULL)
   }
-  result <- session$run_with_output(fun, args)
+}
+
+.build_user_call <- function(fun, args) {
+  if (is.null(.build_user_state$current)) {
+    restore <- .build_user_start()
+    on.exit(restore())
+  }
+  run <- .build_user_state$current
+  current <- Sys.getenv()
+  if (is.null(run$session)) {
+    run$parent_env <- current
+    # Export the libraries so R processes the session starts, such as
+    # Quarto's knitr engine, use them too.
+    libs <- paste(run$libraries, collapse = .Platform$path.sep)
+    run$session <- callr::r_session$new(callr::r_session_options(
+      libpath = run$libraries,
+      user_profile = FALSE,
+      env = c(
+        callr::rcmd_safe_env(),
+        TERM = "dumb",
+        R_LIBS = libs,
+        R_LIBS_USER = libs,
+        R_LIBS_SITE = "NULL"
+      ),
+      extra = list(cleanup_tree = TRUE, supervise = TRUE)
+    ))
+    # Use the same source checkout when the caller loaded projr with pkgload.
+    path <- getNamespaceInfo(asNamespace("projr"), "path")
+    source <- if (!file.exists(file.path(path, "Meta", "package.rds"))) path
+    attach <- "package:projr" %in% search()
+    run$session$run(
+      function(source, attach, warn) {
+        options(warn = warn)
+        if (!is.null(source)) {
+          getExportedValue("pkgload", "load_all")(
+            source,
+            compile = FALSE,
+            attach = attach,
+            export_all = FALSE,
+            attach_testthat = FALSE,
+            quiet = TRUE
+          )
+        } else if (attach) {
+          attachNamespace(loadNamespace("projr"))
+        }
+        invisible(NULL)
+      },
+      list(source, attach, getOption("warn", 0L))
+    )
+  }
+
+  # The parent can change build metadata between steps. Apply its changes
+  # without discarding environment changes made by an earlier R step.
+  keys <- union(names(run$parent_env), names(current))
+  changed <- which(
+    is.na(run$parent_env[keys]) != is.na(current[keys]) |
+      run$parent_env[keys] != current[keys]
+  )
+  vars <- stats::setNames(unname(current[keys[changed]]), keys[changed])
+  run$parent_env <- current
+  environment(fun) <- globalenv()
+  result <- run$session$run_with_output(
+    function(fun, args, vars, wd) {
+      if (length(vars)) {
+        Sys.unsetenv(names(vars)[is.na(vars)])
+        if (any(!is.na(vars))) {
+          do.call(Sys.setenv, as.list(vars[!is.na(vars)]))
+        }
+      }
+      setwd(wd)
+      conditions <- list()
+      failure <- NULL
+      failed <- function(condition) {
+        failure <<- condition
+        NULL
+      }
+      value <- tryCatch(
+        withCallingHandlers(
+          do.call(fun, args),
+          message = function(condition) {
+            conditions[[length(conditions) + 1L]] <<- condition
+            tryInvokeRestart("muffleMessage")
+          },
+          warning = function(condition) {
+            warn <- getOption("warn", 0L)
+            if (warn >= 2L) {
+              return(invisible(NULL))
+            }
+            if (warn >= 0L) {
+              conditions[[length(conditions) + 1L]] <<- condition
+            }
+            tryInvokeRestart("muffleWarning")
+          }
+        ),
+        error = failed,
+        interrupt = failed
+      )
+      list(value = value, conditions = conditions, failure = failure)
+    },
+    list(fun, args, vars, getwd())
+  )
   cat(result$stdout)
   cat(result$stderr, file = stderr())
   if (!is.null(result$error)) {
-    stop(result$error)
+    stop(result$error$parent %||% result$error)
   }
-  result$result
+  if (result$code != 200L) {
+    stop("Build R session ended: ", result$message, call. = FALSE)
+  }
+  # Report child conditions through the caller's build log and R handlers.
+  response <- result$result
+  for (condition in response$conditions) {
+    if (inherits(condition, "message")) {
+      message(condition)
+    } else {
+      warning(condition)
+    }
+  }
+  if (!is.null(response$failure)) {
+    stop(response$failure)
+  }
+  response$value
+}
+
+# Subprocesses and stage checks see the environment and libraries that an
+# earlier R hook or script set for this build.
+.build_user_context <- function() {
+  run <- .build_user_state$current
+  if (is.null(run$session)) {
+    return(list(libraries = run$libraries %||% .libPaths()))
+  }
+  .build_user_call(
+    function() list(env = Sys.getenv(), libraries = .libPaths()),
+    list()
+  )
 }

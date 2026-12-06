@@ -7,6 +7,9 @@
 test_that("Quarto projects and documents finish in the foreground with their renderer options", {
   skip_if(.is_test_select())
   skip_if_not_installed("quarto")
+  local_mocked_bindings(.build_user_call = function(fun, args) {
+    do.call(fun, args)
+  })
   calls <- list()
   testthat::local_mocked_bindings(
     quarto_render = function(

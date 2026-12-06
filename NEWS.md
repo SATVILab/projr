@@ -28,6 +28,12 @@
   entries. The restore wrote its input with CRLF line endings, so Git saw a
   trailing carriage return on every path and left the index unchanged.
 
+* Build R scripts, hooks and standalone R Markdown now share a separate R
+  session for each build. The caller's workspace and session settings stay
+  isolated from project code. `projr_init_renviron()` previews changes and
+  asks for confirmation before editing. The renv restore and update helpers
+  read the lockfile directly (#146).
+
 # projr 0.19.0
 
 * Production builds record each version in `.projr/builds/v<version>.json`

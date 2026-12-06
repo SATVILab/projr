@@ -30,7 +30,7 @@ test_that("test projects use the requested prefix in the session temp directory"
   expect_true(dir.exists(path))
 })
 
-test_that("user R configuration is created only in the test HOME", {
+test_that("user R configuration points into the test HOME", {
   skip_if(.is_test_select())
   expect_identical(Sys.getenv("HOME"), .test_home)
   expect_identical(Sys.getenv("R_USER_CONFIG_DIR"), .test_home)
@@ -38,12 +38,10 @@ test_that("user R configuration is created only in the test HOME", {
     Sys.getenv("R_PROFILE_USER"),
     file.path(.test_home, ".Rprofile")
   )
-  path <- .init_renviron_create()
   expect_identical(
-    normalizePath(path),
-    normalizePath(file.path(.test_home, ".Renviron"))
+    Sys.getenv("R_ENVIRON_USER"),
+    file.path(.test_home, ".Renviron")
   )
-  expect_true(file.exists(path))
 })
 
 test_that("loading the installed package and running a first build confine their writes", {
