@@ -345,6 +345,20 @@ projr_profile_get <- function() {
   if ("renv" %in% names(value)) {
     stop("profile.renv is not supported yet.", call. = FALSE)
   }
+  # Shorthand: `profile: {always: [...], default: [...]}` means profile.projr.
+  shorthand <- intersect(names(value), c("default", "always"))
+  if (length(shorthand)) {
+    if ("projr" %in% names(value)) {
+      stop(
+        "Set profile.",
+        shorthand[[1]],
+        " either directly or under profile.projr, not both.",
+        call. = FALSE
+      )
+    }
+    value$projr <- value[shorthand]
+    value[shorthand] <- NULL
+  }
   if (length(value)) {
     .assert_in(names(value), c("projr", "quarto"), nm = "profile")
   }

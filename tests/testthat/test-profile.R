@@ -548,7 +548,33 @@ test_that("invalid profile keys are rejected", {
       expect_error(projr_yml_check(), "profile.projr.always")
       writeLines("profile: {projr: {default: 1}}", "_projr-local.yml")
       expect_error(projr_yml_check(), "profile.projr.default")
+      writeLines(
+        "profile: {always: a, projr: b}",
+        "_projr-local.yml"
+      )
+      expect_error(projr_profile_get(), "not both")
     }
+  )
+})
+
+test_that("profile.always and profile.default are shorthand for profile.projr", {
+  skip_if(.is_test_select())
+  expect_identical(
+    .profile_config_value(list(always = c("remotes", "directories"))),
+    .profile_config_value(list(
+      projr = list(always = c("remotes", "directories"))
+    ))
+  )
+  expect_identical(
+    .profile_config_value(list(
+      always = "remotes",
+      default = "standard",
+      quarto = "print"
+    )),
+    list(
+      projr = list(default = "standard", always = "remotes"),
+      quarto = "print"
+    )
   )
 })
 
