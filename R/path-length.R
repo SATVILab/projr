@@ -12,7 +12,13 @@
   if (!length(paths) || .path_long_ok()) {
     return(invisible(TRUE))
   }
-  paths <- as.character(fs::path_abs(paths))
+  # fs refuses paths at the limit on Windows, so make them absolute with base R.
+  paths <- gsub("\\", "/", as.character(paths), fixed = TRUE)
+  relative <- !grepl("^([A-Za-z]:)?/", paths)
+  paths[relative] <- file.path(
+    gsub("\\", "/", getwd(), fixed = TRUE),
+    paths[relative]
+  )
   over <- c(
     paths[nchar(paths) >= 260L],
     unique(dirname(paths))[nchar(unique(dirname(paths))) >= 248L]

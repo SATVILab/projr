@@ -1,3 +1,9 @@
+# projr (development version)
+
+* On Windows without long-path support, an over-long restore, extraction or
+  directory copy now stops with projr's path-limit message instead of an `fs`
+  "Total path length must be less than PATH_MAX" error (#1171).
+
 # projr 0.20.0
 
 * New opt-in `scripts` directory class (`directories.scripts`,

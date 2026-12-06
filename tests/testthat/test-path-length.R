@@ -45,6 +45,8 @@ test_that("an over-long ZIP extraction stops before writing", {
 test_that("restore and source stop before downloading over-long paths", {
   skip_if(.is_test_select())
   skip_if(.is_test_lite())
+  # fs cannot create the over-long fixture on Windows.
+  skip_on_os("windows")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,
@@ -86,6 +88,8 @@ test_that("an over-long directory copy stops before writing", {
 test_that("a build stops before including over-long paths", {
   skip_if(.is_test_select())
   skip_if(.is_test_lite())
+  # fs cannot create the over-long fixture on Windows.
+  skip_on_os("windows")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,
