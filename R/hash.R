@@ -36,32 +36,41 @@
     return(character())
   }
   root <- as.character(fs::path_real(path_dir))
-  if (
-    is.null(dir_exc) && (.Platform$OS.type != "windows" || l10n_info()$`UTF-8`)
-  ) {
-    prefix <- if (endsWith(root, "/")) root else paste0(root, "/")
-    files <- tryCatch(
-      {
-        # Listing with dir_map preserves literal backslashes on Unix so we
-        # can leave those paths to the per-directory walker.
-        entries <- as.character(unlist(
-          fs::dir_map(root, identity, all = TRUE, recurse = TRUE),
-          use.names = FALSE
-        ))
-        if (
-          all(validEnc(entries)) &&
-            all(startsWith(entries, prefix)) &&
-            !any(grepl("\\", entries, fixed = TRUE))
-        ) {
-          types <- fs::file_info(entries, follow = FALSE)$type
-          if (all(types %in% c("file", "directory"))) {
-            substring(entries[types == "file"], nchar(prefix) + 1L)
-          }
-        }
-      },
+  if (.Platform$OS.type != "windows" || l10n_info()$`UTF-8`) {
+    # One C++ pass lists the tree. It raises `fallback` for links, special
+    # files, unusual names and listing errors, which the walker below judges.
+    # Literal exclusions are pruned during the pass; a literal match is also a
+    # regex match, so pruning never drops a path the walker would keep.
+    exc <- gsub("/+$|^\\^", "", dir_exc %||% character())
+    literal <- isTRUE(all(grepl("^[A-Za-z0-9 ._/~,@%=#&'-]*$", exc)))
+    listing <- tryCatch(
+      dir_walk_cpp(
+        root,
+        if (literal) exc else character(),
+        l10n_info()$`UTF-8`
+      ),
       error = function(error) NULL
     )
-    if (!is.null(files)) {
+    if (!is.null(listing) && !listing$fallback) {
+      files <- listing$files
+      if (!is.null(dir_exc)) {
+        # Apply the walker's rule: keep a file when neither it nor any of its
+        # parent directories matches an exclusion.
+        dirs <- listing$dirs
+        excluded <- dirs[!dirs %in% .path_filter_spec(dirs, dir_exc)]
+        files <- .path_filter_spec(files, dir_exc)
+        parent <- files
+        inside <- logical(length(files))
+        repeat {
+          nested <- !inside & grepl("/", parent, fixed = TRUE)
+          if (!length(excluded) || !any(nested)) {
+            break
+          }
+          parent[nested] <- sub("/[^/]*$", "", parent[nested])
+          inside[nested] <- parent[nested] %in% excluded
+        }
+        files <- files[!inside]
+      }
       files <- sort(files)
       # With collation ties, keep the order from the per-directory listing.
       if (!is.unsorted(files, strictly = TRUE)) {
