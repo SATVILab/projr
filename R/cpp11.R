@@ -12,8 +12,8 @@ dir_walk_cpp <- function(root, prune, utf8_locale) {
   .Call(`_projr_dir_walk_cpp`, root, prune, utf8_locale)
 }
 
-hash_files_cpp <- function(paths, algorithm) {
-  .Call(`_projr_hash_files_cpp`, paths, algorithm)
+hash_files_cpp <- function(paths, algorithm, threads) {
+  .Call(`_projr_hash_files_cpp`, paths, algorithm, threads)
 }
 
 manifest_file_order <- function(files, hashes) {

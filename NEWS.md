@@ -7,6 +7,10 @@
   and XFS, and in-kernel copies elsewhere on Linux, so large outputs are no
   longer duplicated byte for byte before every build. Other systems copy as
   before (#1195).
+* With `settings.hashing.cores` above 1, the `cpp` hashing approach hashes
+  files on C++ threads in the R process instead of starting R worker
+  processes, and hands out files one at a time for better load balance. The
+  `legacy` approach keeps its worker processes (#1196).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,
