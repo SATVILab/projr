@@ -151,7 +151,7 @@
   outputs <- character()
   for (x in fn_vec) {
     .cli_step("Rendering R Markdown document {fs::path_rel(x)}")
-    args <- c(list(input = x), args_engine)
+    args <- .build_rmd_embed_args(x, c(list(input = x), args_engine))
     x_return <- try(.build_user_call(
       function(args, suffix) {
         output <- do.call(rmarkdown::render, args)
@@ -286,7 +286,9 @@
 # Standalone HTML should open offline, so a standalone Quarto document embeds
 # its resources unless it says otherwise, the caller passes the option, or
 # `settings.self-contained-html` is false. R Markdown's HTML formats already
-# embed by default. Projects (sites and books) are rendered as they are.
+# embed by default; when `settings.self-contained-html` is false, pass
+# `self_contained = FALSE` for standalone HTML formats unless the document or
+# `args_engine` sets it. Projects (sites and books) are rendered as they are.
 .build_quarto_embed_args <- function(path, args) {
   if (!.yml_settings_self_contained_html(NULL)) {
     return(args)
@@ -302,8 +304,67 @@
   args
 }
 
+.build_rmd_embed_args <- function(path, args) {
+  if (.yml_settings_self_contained_html(NULL)) {
+    return(args)
+  }
+  if (inherits(args[["output_format"]], "rmarkdown_output_format")) {
+    return(args)
+  }
+  if ("self_contained" %in% names(args[["output_options"]])) {
+    return(args)
+  }
+  if (.build_doc_sets_embedding(path)) {
+    return(args)
+  }
+  formats <- .build_rmd_target_formats(path, args[["output_format"]])
+  if (
+    !length(formats) ||
+      !all(vapply(formats, .build_rmd_supports_self_contained, logical(1)))
+  ) {
+    return(args)
+  }
+  args[["output_options"]] <- c(
+    args[["output_options"]],
+    list(self_contained = FALSE)
+  )
+  args
+}
+
+.build_rmd_target_formats <- function(path, output_format = NULL) {
+  if (is.character(output_format) && !identical(output_format, "all")) {
+    return(output_format)
+  }
+  front <- .build_frontmatter_get(path)
+  output <- front[["output"]]
+  if (is.null(output)) {
+    return("html_document")
+  }
+  if (is.character(output)) {
+    return(if (identical(output_format, "all")) output else output[[1L]])
+  }
+  if (is.list(output) && length(names(output))) {
+    return(
+      if (identical(output_format, "all")) {
+        names(output)
+      } else {
+        names(output)[[1L]]
+      }
+    )
+  }
+  "html_document"
+}
+
+.build_rmd_supports_self_contained <- function(format) {
+  bare <- sub("^[^:]+::", "", format)
+  if (bare %in% c("html_notebook", "html_vignette")) {
+    return(FALSE)
+  }
+  .build_copy_docs_rmd_is_html_format(format)
+}
+
 # Whether a document's front matter sets embedding itself, at any level
-# (for example under `format: html:`).
+# (for example under `format: html:` or `output: html_document:`).
 .build_doc_sets_embedding <- function(path) {
   lines <- readLines(path, warn = FALSE)
   fences <- which(trimws(lines) == "---")
@@ -318,5 +379,5 @@
     error = function(e) NULL
   )
   keys <- names(unlist(front))
-  any(grepl("(^|[.])(embed-resources|self-contained)$", keys))
+  any(grepl("(^|[.])(embed-resources|self[-_]contained)$", keys))
 }

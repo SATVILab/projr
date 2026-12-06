@@ -1,5 +1,9 @@
 # projr (development version)
 
+* `settings.self-contained-html: false` now also passes `self_contained: false`
+  to standalone R Markdown HTML formats (with document YAML and `args_engine`
+  taking precedence, leaving Quarto and Bookdown projects unchanged, and
+  collecting companion `<name>_files/` folders into `docs`) (#1241).
 * CRAN preparation (#146): `DESCRIPTION` lists the bundled BLAKE3 and
   licence-template authors and the optional system requirements, and
   `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
