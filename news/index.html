@@ -45,7 +45,11 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li>Builds on macOS no longer fail with “missing value where TRUE/FALSE needed” when hashing directories: the C++ directory walker returned a malformed flag there (<a href="https://github.com/SATVILab/projr/issues/1197" class="external-link">#1197</a>).</li>
+<ul><li><p>GitHub CAS retrieval resolves the temporary checkout before finding the producer locator, including on macOS (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>).</p></li>
+<li><p>Selective Git commits through gert resolve equivalent filesystem paths and handle filenames containing glob characters (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>).</p></li>
+<li><p>Windows path-length checks report planned copies and ZIP extractions before filesystem operations fail (<a href="https://github.com/SATVILab/projr/issues/1171" class="external-link">#1171</a>).</p></li>
+<li><p>Directory hashing preserves native filenames with malformed UTF-8 on R 4.1 and 4.2.</p></li>
+<li><p>Builds on macOS no longer fail with “missing value where TRUE/FALSE needed” when hashing directories: the C++ directory walker returned a malformed flag there (<a href="https://github.com/SATVILab/projr/issues/1197" class="external-link">#1197</a>).</p></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.20.0" id="projr-0200">projr 0.20.0<a class="anchor" aria-label="anchor" href="#projr-0200"></a></h2>
