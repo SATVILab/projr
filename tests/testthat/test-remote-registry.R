@@ -31,7 +31,7 @@ test_that("registered remotes resolve independently of the selected publications
       .yml_dest_get_title_complete("reader", "github", NULL, FALSE, TRUE)$id,
       "reader"
     )
-    expect_identical(.buildlog_get_destinations(), character())
+    expect_identical(.buildlog_get_destinations(), list())
     before <- readLines("_projr.yml")
     expect_error(
       projr_yml_dest_add_local("backup", "docs", "new-path", overwrite = FALSE),
@@ -56,26 +56,20 @@ test_that("registered remotes resolve independently of the selected publications
     expect_false(
       "cache" %in% .dest_send_title_get_content("shared", "github", FALSE)
     )
-    expect_true(any(grepl(
-      "snapshot-v1.2.3",
-      .buildlog_get_destinations(),
-      fixed = TRUE
-    )))
-    expect_true(any(grepl(
-      "archives/v1.2.3",
-      .buildlog_get_destinations(),
-      fixed = TRUE
-    )))
+    expect_identical(
+      .buildlog_get_destinations()$github$shared$destination,
+      "snapshot-v1.2.3"
+    )
+    expect_identical(
+      .buildlog_get_destinations()$local$backup$destination,
+      "archives/v1.2.3"
+    )
     config$build$dest$shared <- list(content = character())
     .yml_set(config)
     expect_true(projr_yml_check())
     expect_length(.dest_github_tags_needed(FALSE, TRUE), 0)
     expect_length(.remote_ls_dest(), 0)
-    expect_false(any(grepl(
-      "snapshot-v1.2.3",
-      .buildlog_get_destinations(),
-      fixed = TRUE
-    )))
+    expect_null(.buildlog_get_destinations()$github$shared)
     config$build$dest["shared"] <- list(NULL)
     config$remotes$github$reports <- list()
     config$build$dest["reports"] <- list(NULL)
@@ -211,11 +205,10 @@ test_that("GitHub preparation and asset transfer use the registered destination 
       )
     )
     expect_null(getOption("projr.github.repo"))
-    expect_true(any(grepl(
-      "saved-v1.2.3",
-      .buildlog_get_destinations("raw-data", FALSE),
-      fixed = TRUE
-    )))
+    expect_identical(
+      .buildlog_get_destinations("raw-data", FALSE)$github$archive$destination,
+      "saved-v1.2.3"
+    )
     expect_error(.with_github_repo("other/repo", stop("test")), "test")
     expect_null(getOption("projr.github.repo"))
   })

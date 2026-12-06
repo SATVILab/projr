@@ -61,9 +61,7 @@
 .project_state_upgrade <- function(root) {
   .path_check_no_links(file.path(root, ".projr"))
   old <- file.path(root, "_projr")
-  old_log <- file.path(root, "BUILDLOG.md")
-  has_log <- utils::file_test("-f", old_log) || fs::link_exists(old_log)
-  if (!dir.exists(old) && !has_log) {
+  if (!dir.exists(old)) {
     return(invisible(FALSE))
   }
 
@@ -77,17 +75,13 @@
     paths <- c(paths, "manifests")
   }
   sources <- file.path(old, paths)
-  old_dirs <- if (length(paths)) c(file.path(old, "config"), old)
-  if (has_log) {
-    sources <- c(sources, old_log)
-    paths <- c(paths, "BUILDLOG.md")
-  }
   if (!length(paths)) {
     return(invisible(FALSE))
   }
+  old_dirs <- c(file.path(old, "config"), old)
   targets <- file.path(root, ".projr", paths)
   links <- c(
-    if (length(old_dirs)) old,
+    old,
     file.path(root, ".projr"),
     dirname(sources),
     dirname(targets),
@@ -137,5 +131,46 @@
       suppressWarnings(file.remove(directory))
     }
   }
+  invisible(TRUE)
+}
+
+.project_old_buildlogs <- c(".projr/BUILDLOG.md", "BUILDLOG.md")
+.project_legacy_history <- file.path(
+  ".projr",
+  "legacy",
+  c("BUILDLOG.md", "CHANGELOG.md")
+)
+
+# Move the original Markdown files intact while production recovery is active.
+.project_archive_build_history <- function() {
+  if (length(.buildlog_versions())) {
+    return(invisible(FALSE))
+  }
+  root <- .path_get()
+  paths <- c(.project_old_buildlogs, "CHANGELOG.md")
+  .path_check_no_links(root, c(paths, .project_legacy_history))
+  logs <- .project_old_buildlogs[file.exists(.path_get(.project_old_buildlogs))]
+  if (length(logs) > 1L) {
+    stop(
+      "Both .projr/BUILDLOG.md and BUILDLOG.md exist. Reconcile them before building.",
+      call. = FALSE
+    )
+  }
+  sources <- .path_get(c(logs, "CHANGELOG.md"))
+  sources <- sources[file.exists(sources)]
+  if (!length(sources)) {
+    return(invisible(FALSE))
+  }
+  targets <- .path_get(".projr", "legacy", basename(sources))
+  if (any(file.exists(targets))) {
+    stop(
+      "Build history already exists at ",
+      paste(targets[file.exists(targets)], collapse = ", "),
+      ". Reconcile it before building.",
+      call. = FALSE
+    )
+  }
+  fs::dir_create(dirname(targets))
+  fs::file_move(sources, targets)
   invisible(TRUE)
 }

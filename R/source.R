@@ -1354,7 +1354,7 @@ projr_source <- function(
   labels <- unlist(lapply(sources, `[[`, "content"), use.names = FALSE)
   records <- Filter(Negate(is.null), lapply(labels, .source_record_read))
   if (!length(records)) {
-    return(character())
+    return(list())
   }
   entries <- lapply(records, function(record) {
     Filter(
@@ -1373,5 +1373,5 @@ projr_source <- function(
     )
   })
   names(entries) <- vapply(records, `[[`, character(1L), "label")
-  c("**Raw-input sources**", "", "```yaml", yaml::as.yaml(entries), "```", "")
+  entries
 }

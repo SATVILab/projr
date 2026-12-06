@@ -4,13 +4,17 @@
   version_run_on_list,
   total_time,
   destinations = .buildlog_get_destinations(),
-  pipeline_log = .buildlog_get_pipeline()
+  pipeline_log = .buildlog_get_pipeline(),
+  quarto_profiles = NULL
 ) {
   if (!.build_buildlog_check(bump_component)) {
     return(invisible(FALSE))
   }
   summary <- .buildlog_get_change_summary(bump_component)
-  .build_change_summary_display(bump_component, summary)
+  .build_change_summary_display(
+    bump_component,
+    .build_change_summary_render(summary)
+  )
   .buildlog_add(
     msg,
     bump_component,
@@ -18,7 +22,8 @@
     total_time,
     summary,
     destinations,
-    pipeline_log
+    pipeline_log,
+    quarto_profiles
   )
 }
 .build_buildlog_check <- function(bump_component) {
@@ -32,106 +37,156 @@
   total_time,
   summary = .buildlog_get_change_summary(bump_component),
   destinations = .buildlog_get_destinations(),
-  pipeline_log = .buildlog_get_pipeline()
+  pipeline_log = .buildlog_get_pipeline(),
+  quarto_profiles = NULL
 ) {
-  init_txt <- c("# BUILDLOG", "")
-  add_txt <- .buildlog_get_add(
-    msg,
-    bump_component,
-    version_run_on_list,
-    total_time,
-    summary,
-    destinations,
-    pipeline_log
+  version <- .version_v_add(version_run_on_list[["desc"]][["success"]])
+  path <- .project_write_path(.buildlog_record_path(version))
+  if (file.exists(path) || fs::link_exists(path)) {
+    stop("A build record already exists for ", version, ".", call. = FALSE)
+  }
+
+  record <- list(
+    version = version,
+    bump_component = bump_component,
+    author = .metadata_get_author_host(),
+    timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+    message = msg,
+    elapsed_seconds = as.numeric(total_time, units = "secs"),
+    change_summary = summary,
+    yml = .buildlog_get_projr_yml(),
+    profile = projr_profile_get(),
+    quarto_profiles = quarto_profiles,
+    pipeline = pipeline_log,
+    destinations = destinations,
+    raw_sources = .buildlog_get_sources(),
+    system_resources = .buildlog_get_system_resources(),
+    session_info = .buildlog_get_session_info()
   )
-  append_txt <- .buildlog_read()[-c(1, 2)]
-  c(init_txt, add_txt, append_txt) |>
-    .buildlog_write()
-  .path_get(".projr", "BUILDLOG.md") |>
-    .newline_append()
+
+  fs::dir_create(dirname(path))
+  temporary <- tempfile(tmpdir = dirname(path))
+  on.exit(unlink(temporary), add = TRUE)
+  jsonlite::write_json(
+    record,
+    temporary,
+    auto_unbox = TRUE,
+    pretty = TRUE,
+    null = "null",
+    digits = NA
+  )
+  fs::file_move(temporary, path)
+  invisible(record)
 }
 
-.buildlog_get_add <- function(
-  msg,
-  bump_component,
-  version_run_on_list,
-  total_time,
-  summary = .buildlog_get_change_summary(bump_component),
-  destinations = .buildlog_get_destinations(),
-  pipeline_log = .buildlog_get_pipeline()
-) {
-  header_txt <- .buildlog_get_header(
-    version_run_on_list,
-    bump_component
-  )
-  desc_txt <- .buildlog_get_desc(msg)
-  metadata_txt <- .buildlog_get_metadata(total_time)
-  system_resources_txt <- .buildlog_get_system_resources()
-  projr_yml_txt <- .buildlog_get_projr_yml()
-  session_info_txt <- .buildlog_get_session_info()
-  c(
-    header_txt,
-    desc_txt,
-    metadata_txt,
-    summary,
-    destinations,
-    .buildlog_get_sources(),
-    pipeline_log,
-    system_resources_txt,
-    projr_yml_txt,
-    session_info_txt,
-    "----",
-    ""
-  )
+.buildlog_record_dir <- ".projr/builds"
+.buildlog_legacy_paths <- c(
+  ".projr/legacy/BUILDLOG.md",
+  ".projr/BUILDLOG.md",
+  "BUILDLOG.md"
+)
+.buildlog_version_pattern <- "^v[0-9]+([.-][0-9]+)*$"
+
+.buildlog_record_path <- function(version) {
+  .assert_detect_single(version, .buildlog_version_pattern, required = TRUE)
+  .path_get(.buildlog_record_dir, paste0(version, ".json"))
 }
 
-.buildlog_get_header <- function(version_run_on_list, bump_component) {
-  version_txt <- .buildlog_get_version(version_run_on_list, bump_component)
-  c(
-    paste0(
-      version_txt,
-      ": ",
-      .change_get_author_time()
-    ),
-    ""
-  )
+.buildlog_sort_versions <- function(filenames) {
+  versions <- sub("[.]json$", "", filenames[endsWith(filenames, ".json")])
+  versions <- grep(.buildlog_version_pattern, versions, value = TRUE)
+  parsed <- numeric_version(sub("^v", "", versions), strict = FALSE)
+  versions[order(parsed, decreasing = TRUE, na.last = NA)]
 }
 
-
-.buildlog_get_version <- function(version_run_on_list, bump_component) {
-  version_init <- paste0("v", version_run_on_list[["desc"]][["success"]])
-  switch(
-    bump_component,
-    "patch" = paste0("#### ", version_init),
-    "minor" = paste0("### ", version_init),
-    "major" = paste0("## ", version_init)
-  )
+.buildlog_versions <- function() {
+  files <- list.files(.path_get(.buildlog_record_dir), full.names = TRUE)
+  .buildlog_sort_versions(basename(files[!dir.exists(files)]))
 }
 
-.buildlog_get_desc <- function(msg) {
-  c("**Description**", "", msg, "")
+.buildlog_parse_record <- function(text, version) {
+  record <- jsonlite::fromJSON(
+    text,
+    simplifyDataFrame = FALSE,
+    simplifyMatrix = FALSE
+  )
+  if (!is.list(record) || !identical(record[["version"]], version)) {
+    stop("Invalid build record for ", version, ".", call. = FALSE)
+  }
+  record
 }
 
-.buildlog_get_metadata <- function(total_time) {
-  c(
-    "**Metadata**",
-    "",
-    "- Total time: ",
-    .buildlog_get_metadata_time(total_time),
-    paste0("- `projr` profile: ", projr_profile_get()),
-    ""
-  )
+.buildlog_read_record <- function(version) {
+  path <- .buildlog_record_path(version)
+  if (file.exists(path)) {
+    .buildlog_parse_record(
+      paste(readLines(path, warn = FALSE), collapse = "\n"),
+      version
+    )
+  }
+}
+
+.buildlog_read_legacy <- function(path) {
+  path <- .path_get(path)
+  if (file.exists(path)) {
+    paste(readLines(path, warn = FALSE), collapse = "\n")
+  }
+}
+
+.buildlog_record <- function(version = NULL) {
+  record <- projr_buildlog(version)
+  if (is.null(record)) {
+    return(list(version = version))
+  }
+  .buildlog_for_consumer(record)
+}
+
+.buildlog_for_consumer <- function(record) {
+  if (is.list(record$pipeline)) {
+    record$pipeline <- as.character(unlist(
+      record$pipeline$name,
+      use.names = FALSE
+    ))
+  }
+  record
+}
+
+#' @title Read a recorded production build
+#' @description Read a production build's metadata, including its version,
+#'   message, configuration and resolved archive destinations. Older builds
+#'   supply the metadata recorded in the legacy Markdown log.
+#' @param version Character. Build version, optionally prefixed with `v`.
+#'   The default selects the latest recorded build.
+#' @return A named list, or NULL if the requested build has no record.
+#' @export
+#' @examples
+#' \dontrun{
+#' latest <- projr_buildlog()
+#' latest$version
+#' latest$destinations$github
+#' }
+projr_buildlog <- function(version = NULL) {
+  if (!is.null(version)) {
+    version <- .version_v_add(version)
+  }
+  current <- version %||% utils::head(.buildlog_versions(), 1L)
+  if (length(current)) {
+    record <- .buildlog_read_record(current)
+    if (!is.null(record)) {
+      return(record)
+    }
+  }
+  legacy <- .get_legacy_build_record(.buildlog_read_legacy, version)
+  if (
+    !is.null(legacy$version) &&
+      (is.null(version) || !is.null(legacy$markdown))
+  ) {
+    legacy
+  }
 }
 
 .buildlog_get_change_summary <- function(bump_component) {
-  output_run <- .build_get_output_run(bump_component)
-  summary <- .build_change_summary_get(output_run)
-
-  if (is.null(summary)) {
-    return(character(0))
-  }
-
-  summary
+  .build_change_summary_data(.build_get_output_run(bump_component))
 }
 
 .buildlog_get_metadata_time <- function(duration) {
@@ -179,16 +234,6 @@
     )
     for (key in .dest_send_type_get_title(type, archive_type)) {
       settings <- .yml_remote_definition(type, key, yml)
-      fields <- c(
-        key,
-        settings[["title"]],
-        settings[["tag"]],
-        settings[["path"]],
-        settings[["prefix"]]
-      )
-      if (!any(grepl(.template_token_pattern, fields, perl = TRUE))) {
-        next
-      }
       target <- .yml_dest_complete_title(settings, key, type)
       id <- target[["id"]]
       if (
@@ -197,23 +242,20 @@
       ) {
         id <- as.character(fs::path_rel(id, .path_get()))
       }
+      repo <- target[["repo"]]
+      if (is.null(repo) && type == "github") {
+        repo <- tryCatch(.gh_repo_get(), error = function(e) NULL)
+      }
       resolved[[type]][[key]] <- list(
         title = target[["title"]],
-        destination = id
+        destination = id,
+        repo = repo,
+        prefix = target[["prefix"]],
+        transport = target[["transport"]]
       )
     }
   }
-  if (!length(resolved)) {
-    return(character())
-  }
-  c(
-    "**Resolved archive destinations**",
-    "",
-    "```yaml",
-    yaml::as.yaml(resolved),
-    "```",
-    ""
-  )
+  resolved
 }
 
 .buildlog_get_projr_yml <- function() {
@@ -234,74 +276,35 @@
       .pub_strip_credentials(repos)
     }
   }
-  yml_projr <- yaml::as.yaml(config)
-  c("**`projr` config**", "", "```yaml", yml_projr, "```", "")
+  config
 }
 
 .buildlog_get_session_info <- function() {
-  session_info_txt <- tryCatch(
-    {
-      suppressWarnings(utils::capture.output(
-        utils::sessionInfo()
-      ))
-    },
-    error = function(e) {
-      c("Unable to capture session info")
-    }
+  session <- tryCatch(
+    suppressWarnings(utils::sessionInfo()),
+    error = function(e) NULL
   )
-
-  # Ensure R version is always included. R-devel reports
-  # "R Under development (unstable)" instead of "R version x.y.z".
-  if (!any(grepl("R version", session_info_txt))) {
-    session_info_txt <- c(
-      trimws(paste("R version", getRversion(), R.version$status)),
-      session_info_txt
-    )
+  if (is.null(session)) {
+    return(list(R.version = unclass(R.version)))
   }
-
-  c(
-    "**Session info**",
-    "",
-    "```",
-    session_info_txt,
-    "```",
-    ""
-  )
+  for (field in c("otherPkgs", "loadedOnly")) {
+    session[[field]] <- lapply(session[[field]], function(package) {
+      package$Version
+    })
+  }
+  unclass(session)
 }
 
 .buildlog_get_system_resources <- function() {
-  # Get system information
   sys_info <- Sys.info()
-
-  # Get OS information
-  os_name <- sys_info[["sysname"]]
-  os_release <- sys_info[["release"]]
-  os_version <- sys_info[["version"]]
-
-  # Get CPU information
-  cpu_cores <- parallel::detectCores(logical = TRUE)
-
-  # Get memory information (platform-specific)
-  memory_info <- .buildlog_get_memory_info()
-
-  # Get disk space information
-  disk_info <- .buildlog_get_disk_info()
-
-  # Get R platform information
-  r_platform <- R.version$platform
-  r_arch <- R.version$arch
-
-  c(
-    "**System Resources**",
-    "",
-    paste0("- OS: ", os_name, " ", os_release),
-    paste0("- OS Version: ", os_version),
-    paste0("- Architecture: ", r_arch),
-    paste0("- Platform: ", r_platform),
-    paste0("- CPU Cores: ", cpu_cores),
-    memory_info,
-    disk_info,
-    ""
+  list(
+    os = paste(sys_info[["sysname"]], sys_info[["release"]]),
+    os_version = sys_info[["version"]],
+    architecture = R.version$arch,
+    platform = R.version$platform,
+    cpu_cores = parallel::detectCores(logical = TRUE),
+    memory = .buildlog_get_memory_info(),
+    disk = .buildlog_get_disk_info()
   )
 }
 
@@ -321,7 +324,7 @@
       error = function(e) NULL
     )
     if (!is.null(mem_output) && length(mem_output) > 0 && mem_output != "") {
-      return(paste0("- Total RAM: ", mem_output))
+      return(mem_output)
     }
   } else if (sys_info[["sysname"]] == "Darwin") {
     # macOS: use sysctl
@@ -335,7 +338,7 @@
       # Convert bytes to GB
       mem_bytes <- as.numeric(mem_output)
       mem_gb <- round(mem_bytes / (1024^3), 2)
-      return(paste0("- Total RAM: ", mem_gb, " GB"))
+      return(paste0(mem_gb, " GB"))
     }
   } else if (sys_info[["sysname"]] == "Windows") {
     # Windows: memory.limit() returns memory in MB
@@ -345,12 +348,12 @@
     )
     if (!is.null(mem_mb) && is.finite(mem_mb)) {
       mem_gb <- round(mem_mb / 1024, 2)
-      return(paste0("- Total RAM: ", mem_gb, " GB"))
+      return(paste0(mem_gb, " GB"))
     }
   }
 
   # Fallback if unable to determine memory
-  return("- Total RAM: Unable to determine")
+  "Unable to determine"
 }
 
 .buildlog_get_disk_info <- function() {
@@ -373,29 +376,120 @@
 
   if (!is.null(disk_output) && length(disk_output) > 0 && disk_output != "") {
     if (Sys.info()[["sysname"]] == "Windows") {
-      return("- Disk Space: See Windows disk info")
+      return("See Windows disk info")
     } else {
-      return(paste0("- Disk Space: ", disk_output))
+      return(disk_output)
     }
   }
 
-  return("- Disk Space: Unable to determine")
+  "Unable to determine"
 }
 
-.buildlog_read <- function() {
-  path_buildlog <- .path_get(".projr", "BUILDLOG.md")
-  if (!file.exists(path_buildlog)) {
-    path_buildlog <- .path_get("BUILDLOG.md")
+#' @title Render recorded production build history
+#' @description Generate Markdown from the stored build records. With no
+#'   version, include available legacy history after the JSON records.
+#' @param version Character. Build version, optionally prefixed with `v`.
+#'   The default renders the full history.
+#' @return A character vector of Markdown lines.
+#' @export
+#' @examples
+#' \dontrun{
+#' cat(projr_buildlog_render(), sep = "\n")
+#' }
+projr_buildlog_render <- function(version = NULL) {
+  if (!is.null(version)) {
+    record <- projr_buildlog(version)
+    return(
+      if (is.null(record)) character() else .buildlog_render_record(record)
+    )
   }
-  if (!file.exists(path_buildlog)) {
-    return(c("# BUILDLOG", ""))
-  }
-  readLines(path_buildlog, warn = FALSE)
+
+  records <- lapply(.buildlog_versions(), .buildlog_read_record)
+  legacy <- unique(Filter(
+    Negate(is.null),
+    lapply(
+      .buildlog_legacy_paths,
+      .buildlog_read_legacy
+    )
+  ))
+  legacy <- lapply(
+    strsplit(as.character(legacy), "\n", fixed = TRUE),
+    function(lines) {
+      if (length(lines) && identical(lines[[1L]], "# BUILDLOG")) {
+        lines <- lines[-1L]
+      }
+      lines
+    }
+  )
+  c(
+    "# BUILDLOG",
+    "",
+    unlist(lapply(records, .buildlog_render_record)),
+    unlist(legacy)
+  )
 }
 
-.buildlog_write <- function(txt) {
-  path_buildlog <- .path_get(".projr", "BUILDLOG.md")
-  .project_write_path(path_buildlog)
-  fs::dir_create(dirname(path_buildlog))
-  writeLines(txt, path_buildlog)
+.buildlog_render_record <- function(record) {
+  if (!is.null(record$markdown)) {
+    return(record$markdown)
+  }
+  section <- function(title, data) {
+    if (!length(data)) {
+      return(character())
+    }
+    c(
+      paste0("**", title, "**"),
+      "",
+      "```yaml",
+      strsplit(
+        yaml::as.yaml(data),
+        "\n",
+        fixed = TRUE
+      )[[1L]],
+      "```",
+      ""
+    )
+  }
+  prefix <- switch(
+    record$bump_component,
+    patch = "####",
+    minor = "###",
+    major = "##"
+  )
+  c(
+    paste0(prefix, " ", record$version, ": ", .buildlog_author_time(record)),
+    "",
+    "**Description**",
+    "",
+    record$message,
+    "",
+    "**Metadata**",
+    "",
+    paste0(
+      "- Total time: ",
+      .buildlog_get_metadata_time(record$elapsed_seconds)
+    ),
+    paste0("- `projr` profile: ", paste(record$profile, collapse = ", ")),
+    if (length(record$quarto_profile)) {
+      paste0(
+        "- Quarto profile: ",
+        paste(record$quarto_profile, collapse = ", ")
+      )
+    },
+    "",
+    .build_change_summary_render(record$change_summary),
+    section("Resolved archive destinations", record$destinations),
+    section("Raw-input sources", record$raw_sources),
+    section("Pipeline", record$pipeline),
+    section("System Resources", record$system_resources),
+    section("`projr` config", record$yml),
+    section("Session info", record$session_info),
+    "----",
+    ""
+  )
+}
+
+.buildlog_author_time <- function(record) {
+  timestamp <- sub("T", " ", sub("Z$", "", record$timestamp))
+  paste0(record$author, " (", timestamp, ")")
 }

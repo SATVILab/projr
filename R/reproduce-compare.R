@@ -7,7 +7,7 @@
 
 .reproduce_baseline <- function(version, destination = "archive") {
   version <- .version_v_add(version)
-  record <- .get_build_record(.buildlog_read(), version)
+  record <- .buildlog_record(version)
   yml <- record$yml %||% .yml_get(NULL)
   store <- .manifest_project_dir()
   csv <- .path_get("manifest.csv")

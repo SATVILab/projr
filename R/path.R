@@ -462,8 +462,19 @@
   # Build folders (`.projr/v<version>/`) may be cleared; project state may not.
   protected <- .path_get(c(
     ".git",
-    file.path(".projr", c("config", "manifests", "logs", "source", "stages")),
-    file.path(".projr", "recovery"),
+    file.path(
+      ".projr",
+      c(
+        "config",
+        "manifests",
+        "builds",
+        "legacy",
+        "logs",
+        "source",
+        "stages",
+        "recovery"
+      )
+    ),
     "_projr",
     "renv"
   ))

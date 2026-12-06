@@ -1,11 +1,15 @@
 # Each build records the merged configuration used for that version, including
 # its active profiles and any concrete destinations needed to resolve @uuid.
-.get_build_record <- function(lines, version) {
+.get_build_record <- function(
+  lines,
+  version,
+  missing = list(version = version)
+) {
   headers <- grep("^#{2,4} v[0-9]+([.-][0-9]+)*:", lines)
   versions <- sub("^#{2,4} (v[0-9.-]+):.*", "\\1", lines[headers])
   pos <- if (is.null(version)) 1L else match(version, versions)
   if (!length(headers) || is.na(pos)) {
-    return(list(version = version))
+    return(missing)
   }
   start <- headers[pos]
   end <- c(headers[-1L] - 1L, length(lines))[pos]
@@ -57,8 +61,26 @@
       as.character(unlist(pipeline$name, use.names = FALSE))
     },
     destinations = block("**Resolved archive destinations**"),
-    raw_sources = block("**Raw-input sources**")
+    raw_sources = block("**Raw-input sources**"),
+    markdown = entry
   )
+}
+
+.get_legacy_build_record <- function(read, version) {
+  for (path in .buildlog_legacy_paths) {
+    log <- read(path)
+    if (!is.null(log)) {
+      record <- .get_build_record(
+        strsplit(log, "\n", fixed = TRUE)[[1L]],
+        version,
+        missing = NULL
+      )
+      if (!is.null(record)) {
+        return(record)
+      }
+    }
+  }
+  list(version = version)
 }
 
 .get_remote_target <- function(
@@ -178,11 +200,65 @@
     utils::URLencode(branch, reserved = TRUE)
   ))$sha
   .assert_detect_single(commit, "^[a-f0-9]{40}$", TRUE)
-  read <- function(path) {
-    get(paste0("/contents/", path), file = TRUE, ref = commit)
+  read <- function(path, optional = TRUE) {
+    get(
+      paste0("/contents/", path),
+      file = TRUE,
+      ref = commit,
+      optional = optional
+    )
   }
-  log <- read(".projr/BUILDLOG.md") %||% read("BUILDLOG.md") %||% ""
-  record <- .get_build_record(strsplit(log, "\n", fixed = TRUE)[[1L]], version)
+  list_builds <- function() {
+    listing <- get("/contents/.projr/builds", ref = commit, optional = TRUE)
+    if (length(listing) < 1000L) {
+      files <- Filter(
+        function(entry) is.list(entry) && identical(entry$type, "file"),
+        listing
+      )
+      return(vapply(files, function(entry) entry$name, character(1)))
+    }
+
+    # The Contents API caps listings at 1,000 entries. Read the full tree for
+    # this directory at the same commit before selecting the latest build.
+    state <- get("/contents/.projr", ref = commit)
+    builds <- Find(
+      function(entry) {
+        identical(entry$type, "dir") && identical(entry$name, "builds")
+      },
+      state
+    )
+    incomplete <- function() {
+      stop(
+        "Cannot list all GitHub build records. Supply an exact version.",
+        call. = FALSE
+      )
+    }
+    if (!.is_string(builds$sha) || !grepl("^[a-f0-9]{40}$", builds$sha)) {
+      incomplete()
+    }
+    tree <- get(paste0("/git/trees/", builds$sha))
+    if (!is.list(tree$tree) || isTRUE(tree$truncated)) {
+      incomplete()
+    }
+    files <- Filter(
+      function(entry) entry$mode %in% c("100644", "100755"),
+      tree$tree
+    )
+    vapply(files, function(entry) entry$path, character(1))
+  }
+  filenames <- if (is.null(version)) list_builds() else paste0(version, ".json")
+  record_version <- utils::head(.buildlog_sort_versions(filenames), 1L)
+  record_text <- if (length(record_version)) {
+    read(
+      paste0(".projr/builds/", record_version, ".json"),
+      optional = !is.null(version)
+    )
+  }
+  record <- if (is.null(record_text)) {
+    .get_legacy_build_record(read, version)
+  } else {
+    .buildlog_for_consumer(.buildlog_parse_record(record_text, record_version))
+  }
   config <- read("_projr.yml") %||%
     read(".projr/config/_projr.yml") %||%
     read(".projr/config/default.yml") %||%

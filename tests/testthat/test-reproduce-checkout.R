@@ -25,29 +25,36 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
         git("commit", "--quiet", "-m", subject)
         git("rev-parse", "HEAD")
       }
-      record <- function(version) {
-        .buildlog_add(
-          "Analysis",
-          "patch",
-          list(desc = list(success = version)),
-          1,
-          summary = character(),
-          destinations = character()
+      legacy <- function(version, path) {
+        writeLines(
+          c(
+            "# BUILDLOG",
+            paste0("## v", version, ": Analysis"),
+            if (file.exists(path)) readLines(path)[-1L]
+          ),
+          path
+        )
+      }
+      record <- function(version, message = "Analysis") {
+        jsonlite::write_json(
+          list(version = version, message = message),
+          paste0(".projr/builds/", version, ".json"),
+          auto_unbox = TRUE
         )
       }
       writeLines("build: {git: false}", "_projr.yml")
       writeLines("print(1)", "analysis.R")
       writeLines("v0.0.1", "VERSION")
       before <- save("Snapshot pre-build")
-      record("0.0.1")
       # Old projects kept this log at the root.
-      expect_true(file.rename(".projr/BUILDLOG.md", "BUILDLOG.md"))
+      legacy("0.0.1", "BUILDLOG.md")
       first <- save("Build v0.0.1: analysis")
       writeLines("print(2)", "analysis.R")
       writeLines("v0.0.2", "VERSION")
       before_second <- save("Snapshot pre-build")
-      .project_state_upgrade(producer)
-      record("0.0.2")
+      dir.create(".projr")
+      expect_true(file.rename("BUILDLOG.md", ".projr/BUILDLOG.md"))
+      legacy("0.0.2", ".projr/BUILDLOG.md")
       second <- save("Build v0.0.2: analysis")
       writeLines("print(3)", "analysis.R")
       tip <- save("Edit analysis after publishing")
@@ -59,9 +66,24 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
       save("Add release notes")
       git("checkout", "-q", "-b", "integration", tip)
       git("merge", "--no-ff", "--no-commit", "side")
-      writeLines("v0.1.0", "VERSION")
-      record("0.1.0")
+      dir.create(".projr/legacy")
+      expect_true(file.rename(
+        ".projr/BUILDLOG.md",
+        ".projr/legacy/BUILDLOG.md"
+      ))
+      dir.create(".projr/builds")
+      writeLines("v0.9.0", "VERSION")
+      record("v0.9.0")
       merged <- save("Record build in the merge")
+      writeLines("v0.10.0", "VERSION")
+      record("v0.10.0")
+      newest <- save("Record build v0.10.0")
+      git("checkout", "-q", "-b", "competing", merged)
+      writeLines("v0.10.0", "VERSION")
+      writeLines("print('competing code')", "analysis.R")
+      record("v0.10.0", "Competing analysis")
+      save("Record a competing v0.10.0")
+      git("merge", "--quiet", "--no-ff", "-X", "theirs", "integration")
       git("checkout", "-q", "analysis")
       git("clone", "--quiet", "--bare", "--", producer, upstream)
       git(
@@ -110,7 +132,28 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
         reproduce(repo = "fixture/analysis@feature/extra")$build_commit,
         first
       )
-      expect_identical(reproduce(branch = "integration")$build_commit, merged)
+      latest <- reproduce(branch = "integration")
+      expect_identical(latest$version, "v0.10.0")
+      expect_identical(latest$build_commit, newest)
+      resolved <- reproduce(branch = "competing", version = "0.10.0")
+      expect_identical(resolved$build_commit, newest)
+      expect_identical(resolved$code_commit, newest)
+      expect_identical(
+        readLines(file.path(resolved$path, "analysis.R")),
+        "print(3)"
+      )
+      expect_identical(
+        reproduce(branch = "integration", version = "0.9.0")$build_commit,
+        merged
+      )
+      expect_identical(
+        reproduce(branch = "integration", commit = merged)$build_commit,
+        merged
+      )
+      expect_identical(
+        reproduce(branch = "integration", version = "0.0.2")$build_commit,
+        second
+      )
       expect_error(reproduce(commit = before), "No completed build")
       expect_error(reproduce(version = "0.1.0"), "No completed build")
       expect_error(reproduce(commit = other), "outside branch")
@@ -168,13 +211,10 @@ test_that("a build logged at the next pre-build uses its own earlier code", {
       code <- git("rev-parse", "HEAD")
       writeLines("next", "input.R")
       writeLines("v1.1.0", "VERSION")
-      .buildlog_add(
-        "First analysis",
-        "major",
-        list(desc = list(success = "1.0.0")),
-        1,
-        summary = character(),
-        destinations = character()
+      dir.create(".projr")
+      writeLines(
+        c("# BUILDLOG", "## v1.0.0: First analysis"),
+        ".projr/BUILDLOG.md"
       )
       git("add", "-A")
       git("commit", "-qm", "Snapshot pre-build")
@@ -186,13 +226,13 @@ test_that("a build logged at the next pre-build uses its own earlier code", {
       expect_identical(readLines(file.path(checkout$path, "input.R")), "first")
 
       # This older build appears with no corresponding pre-build code snapshot.
-      .buildlog_add(
-        "Imported analysis",
-        "minor",
-        list(desc = list(success = "1.2.0")),
-        1,
-        summary = character(),
-        destinations = character()
+      writeLines(
+        c(
+          "# BUILDLOG",
+          "## v1.2.0: Imported analysis",
+          "## v1.0.0: First analysis"
+        ),
+        ".projr/BUILDLOG.md"
       )
       git("add", "-A")
       git("commit", "-qm", "Snapshot pre-build")

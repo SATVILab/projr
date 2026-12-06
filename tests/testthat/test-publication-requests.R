@@ -605,10 +605,9 @@ test_that("branch-aware Git tags match versioned GitHub releases and survive ret
       expect_true(all(
         c(package, "raw-data-v1.0.1.zip") %in% names(complete$assets)
       ))
-      expect_match(
-        paste(readLines(".projr/BUILDLOG.md"), collapse = "\n"),
-        "destination: v1.0.1-feature_2ffoo",
-        fixed = TRUE
+      expect_identical(
+        projr_buildlog()$destinations$github$release$destination,
+        "v1.0.1-feature_2ffoo"
       )
       archive_after <- .gh_read_release(
         "fixture/project",

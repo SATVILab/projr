@@ -41,10 +41,10 @@ Use a separate checkout for publishing if you have unfinished work. By
 default, a production build can commit tracked edits and untracked files
 outside the ignore rules. Setting `build.git.add-untracked: false` still
 allows tracked edits into the build commit. Stage any new scripts or
-documents the release needs. A build that pushes also stages its required
-release records, including its version, changelog, build log, and manifest
-files. If a Git ignore rule excludes a required new record, projr stops
-before pushing and identifies the file.
+documents the release needs. A production build also stages its required
+release records, including its version, changelog, JSON build record and
+manifest files. If a Git ignore rule excludes a required new record, projr
+identifies the file before committing.
 
 ## Publish a version series on each branch
 
@@ -87,8 +87,15 @@ checkout expands `@branch` using the commit SHA.
 
 When a maintenance fix also belongs on `main`, apply the source change to
 `main` and build its next version there. Keeping the fix in its own commit
-makes it easy to cherry-pick. The maintenance build's changelog, build log,
-and manifest rows describe the maintenance result and stay on that branch.
+makes it easy to cherry-pick. The maintenance build's changelog, JSON build
+record and manifest rows describe the maintenance result and stay on that
+branch.
+
+When merging branches with different build versions, keep both records
+under `.projr/builds/`. Run `projr_changelog(regenerate = TRUE)` and stage
+`CHANGELOG.md` to resolve a changelog conflict using the merged history.
+If both branches recorded the same version, Git reports the conflict on
+that version's JSON file.
 
 ## Keep working files in each checkout
 

@@ -143,7 +143,22 @@
     )
   }
 
-  if (stage == "post" && .yml_git_get_push(NULL)) {
+  if (stage == "post") {
+    restore_index <- .build_recovery_git_index()
+    committed <- FALSE
+    if (!is.null(restore_index)) {
+      on.exit(
+        if (!committed) {
+          tryCatch(restore_index(), error = function(error) {
+            message(
+              "Could not restore staged build history: ",
+              conditionMessage(error)
+            )
+          })
+        },
+        add = TRUE
+      )
+    }
     .git_stage_build_record(version_run_on_list$desc[["run"]])
   }
   msg <- .build_git_commit_get_msg(msg, stage)
@@ -153,6 +168,7 @@
     msg = msg,
     add_untracked = .yml_git_get_add_untracked(NULL)
   )
+  committed <- TRUE
   if (!isFALSE(result)) {
     .cli_info("Created Git commit for the {stage} stage")
   }

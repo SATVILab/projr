@@ -114,8 +114,10 @@ test_that("production stages roll back, publish verified results, and run afresh
     readLines(file.path(fetched[["output"]], "report.txt")),
     "Second analysis result"
   )
-  log <- readLines(".projr/BUILDLOG.md")
-  expect_match(paste(log, collapse = "\n"), "primary:fit:\\s+action: skip")
+  expect_identical(
+    projr_buildlog()$pipeline$stages[["primary:fit"]]$action,
+    "skip"
+  )
 
   saved <- list.files(".projr/stages", full.names = TRUE)
   expect_length(saved, 1)
@@ -201,7 +203,7 @@ test_that("projr_reproduce replays the recorded profile's stages in a fresh chec
     "fit.R",
     "report.R",
     "wrong.R",
-    ".projr/BUILDLOG.md",
+    ".projr/builds",
     ".projr/manifests"
   )
   git("commit", "-qm", "Completed staged production build")
@@ -263,7 +265,7 @@ test_that("projr_reproduce replays the recorded profile's stages in a fresh chec
     "_projr.yml",
     "flat.R",
     "VERSION",
-    ".projr/BUILDLOG.md",
+    ".projr/builds",
     ".projr/manifests"
   )
   git("commit", "-qm", "Complete a build with pipelines disabled")

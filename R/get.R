@@ -288,7 +288,14 @@ projr_get_github <- function(
           call. = FALSE
         )
       }
-      record <- .get_build_record(.buildlog_read(), version)
+      record <- if (
+        is.null(version) || grepl(.buildlog_version_pattern, version)
+      ) {
+        .buildlog_record(version)
+      } else {
+        # CAS versions can be names outside projr's numeric record filenames.
+        list(version = version)
+      }
       list(
         root = root,
         yml = .yml_get(NULL),

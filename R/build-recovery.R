@@ -1,19 +1,20 @@
 # Restoring managed files after a failed production build
 # =======================================================
 #
-# A production build records the files it manages before it changes any of
-# them: `VERSION` and `DESCRIPTION` (their bytes), and the final output and
-# docs directories, plus package `data/` and `R/sysdata.rda` (copied into
-# `.projr/recovery/<attempt>/`). If any step fails before the post-build Git
-# commit, they are restored exactly and directories the build created are
-# removed. From that commit on (and so for publication), the new state is
+# A production build keeps the bytes of `VERSION`, `DESCRIPTION`,
+# `R/sysdata.rda`, the build history files and the metadata it regenerates
+# (citation files, `renv.lock`, `NAMESPACE`). It copies the final outputs,
+# docs, package `data/`, the directory histories (`.projr/manifests/`) and
+# generated help (`man/`) into `.projr/recovery/<attempt>/`.
+# A failure before the post-build Git commit restores these files and removes
+# directories created by this build. From that commit on, the new state is
 # recorded in Git and the snapshot is discarded. The pre-build commit stays.
 #
 # Scripts and hooks can write anywhere; only these managed paths are restored.
 
 .recovery_state <- new.env(parent = emptyenv())
 
-.build_recovery_start <- function(root = getwd()) {
+.build_recovery_start <- function(root = getwd(), version = NULL) {
   .build_recovery_discard()
   root <- as.character(fs::path_real(root))
   # Keep the prefix short: Windows paths are limited to 260 characters, and
@@ -21,7 +22,30 @@
   attempt <- substr(gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)), 1, 8)
   dir <- file.path(root, ".projr", "recovery", attempt)
   files <- file.path(root, c("VERSION", "DESCRIPTION", "R/sysdata.rda"))
+  metadata <- if (!is.null(version)) {
+    c(
+      "CHANGELOG.md",
+      .build_recovery_generated,
+      fs::path_rel(.buildlog_record_path(.version_v_add(version)), root),
+      if (!length(.buildlog_versions())) {
+        c(.project_old_buildlogs, .project_legacy_history)
+      }
+    )
+  } else {
+    character()
+  }
+  .path_check_no_links(root, metadata)
+  files <- c(files, file.path(root, metadata))
+  metadata_dirs <- file.path(root, setdiff(dirname(metadata), c(".", ".projr")))
+  new_dirs <- metadata_dirs[!dir.exists(metadata_dirs)]
   dirs <- unique(.build_recovery_dirs(root))
+  # Project state a build rewrites; checked separately from the outputs,
+  # which must not overlap it.
+  state_dirs <- if (!is.null(version)) {
+    .path_check_no_links(root, .build_recovery_generated_dirs)
+    file.path(root, .build_recovery_generated_dirs)
+  }
+  dirs <- c(dirs, state_dirs)
   .project_write_path(c(files, dir, dirs), root)
   fs::dir_create(dirname(dir), mode = "0700")
   if (!dir.create(dir, mode = "0700", showWarnings = FALSE)) {
@@ -49,11 +73,25 @@
     root = root,
     dir = dir,
     dirs = snapshot,
-    files = contents
+    files = contents,
+    metadata = metadata,
+    index = c(metadata, if (length(state_dirs)) .build_recovery_generated_dirs),
+    new_dirs = new_dirs
   )
   ready <- TRUE
   invisible(TRUE)
 }
+
+# Files and directories the metadata step regenerates. A failure before the
+# post-build commit puts them back, so no record claims an unfinished build.
+.build_recovery_generated <- c(
+  "CITATION.cff",
+  "codemeta.json",
+  "inst/CITATION",
+  "renv.lock",
+  "NAMESPACE"
+)
+.build_recovery_generated_dirs <- c(".projr/manifests", "man")
 
 # Final output and docs directories inside the project, and package data.
 .build_recovery_dirs <- function(root) {
@@ -103,12 +141,20 @@
   invisible(NULL)
 }
 
+.build_recovery_git_index <- function() {
+  state <- .recovery_state[[paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))]]
+  if (length(state$index) && .git_system_get() == "git") {
+    .git_index_snapshot(state$index)
+  }
+}
+
 .build_recovery_restore <- function() {
   state <- .recovery_state[[paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))]]
   if (is.null(state)) {
     return(invisible(FALSE))
   }
   .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
+  .path_check_no_links(state$root, state$metadata)
   for (entry in state$dirs) {
     .path_check_no_links(state$root, fs::path_rel(entry$path, state$root))
     if (dir.exists(entry$path)) {
@@ -124,12 +170,19 @@
     bytes <- state$files[[path]]
     if (is.null(bytes)) {
       unlink(path, expand = FALSE)
-    } else {
+    } else if (!file.exists(path) || !identical(bytes, .pub_file_bytes(path))) {
+      fs::dir_create(dirname(path))
       writeBin(bytes, path)
     }
   }
+  for (directory in state$new_dirs) {
+    .path_check_no_links(state$root, fs::path_rel(directory, state$root))
+    if (!length(list.files(directory, all.files = TRUE, no.. = TRUE))) {
+      unlink(directory, recursive = TRUE, expand = FALSE)
+    }
+  }
   .cli_info(
-    "Restored the version files and final outputs as they were before the build"
+    "Restored the version, build history and final outputs as they were before the build"
   )
   .build_recovery_discard()
   invisible(TRUE)

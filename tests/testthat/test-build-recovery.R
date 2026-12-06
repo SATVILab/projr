@@ -101,7 +101,14 @@ test_that("a build nested in another does not restore its snapshot", {
 test_that("a failed post-build commit restores managed files", {
   skip_if(.is_test_select())
   project <- .test_recovery_project()
+  log <- charToRaw("# BUILDLOG\r\n\r\n## v0.0.1: Old build")
+  changes <- charToRaw("Earlier notes\r\n")
+  writeBin(log, "BUILDLOG.md")
+  writeBin(changes, "CHANGELOG.md")
   local_mocked_bindings(.build_post_commit_git = function(...) {
+    expect_true(file.exists(".projr/builds/v0.0.2.json"))
+    expect_identical(.pub_file_bytes(".projr/legacy/BUILDLOG.md"), log)
+    expect_identical(.pub_file_bytes(".projr/legacy/CHANGELOG.md"), changes)
     stop("commit failed")
   })
   expect_error(
@@ -110,7 +117,111 @@ test_that("a failed post-build commit restores managed files", {
   )
   expect_identical(projr_version_get(), "0.0.1")
   expect_identical(list.files("_output"), "old.txt")
+  expect_identical(.pub_file_bytes("BUILDLOG.md"), log)
+  expect_identical(.pub_file_bytes("CHANGELOG.md"), changes)
+  expect_false(dir.exists(".projr/builds"))
+  expect_false(dir.exists(".projr/legacy"))
   expect_false(dir.exists(".projr/recovery"))
+})
+
+test_that("production archives the old history before README rendering", {
+  skip_if(.is_test_select())
+  project <- .test_recovery_project()
+  fs::dir_create(".projr")
+  log <- c("# BUILDLOG", "", "## v0.0.1: Old build")
+  writeLines(log, ".projr/BUILDLOG.md")
+  writeLines("Earlier notes", "CHANGELOG.md")
+  expect_true(projr_build_dev(project = project))
+  expect_identical(readLines(".projr/BUILDLOG.md"), log)
+  expect_identical(readLines("CHANGELOG.md"), "Earlier notes")
+  expect_false(dir.exists(".projr/legacy"))
+  expect_false(dir.exists(".projr/builds"))
+
+  local_mocked_bindings(.build_readme_rmd_render = function(...) {
+    version <- .version_get_v()
+    expect_identical(projr_buildlog()$version, version)
+    expect_true(version %in% .manifest_store_index()$version)
+    expect_match(paste(readLines("CHANGELOG.md"), collapse = "\n"), version)
+    expect_true(any(grepl(
+      ".projr/legacy/CHANGELOG.md",
+      readLines("CHANGELOG.md"),
+      fixed = TRUE
+    )))
+  })
+  expect_true(projr_build_patch("A new build", project = project))
+  expect_identical(readLines(".projr/legacy/BUILDLOG.md"), log)
+  expect_false(file.exists(".projr/BUILDLOG.md"))
+  record <- .pub_file_bytes(".projr/builds/v0.0.2.json")
+  expect_true(projr_build_patch("Another build", project = project))
+  expect_identical(readLines(".projr/legacy/CHANGELOG.md"), "Earlier notes")
+  expect_identical(.pub_file_bytes(".projr/builds/v0.0.2.json"), record)
+})
+
+test_that("a rejected Git commit restores the selected history paths in the index", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  project <- .test_recovery_project()
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  git("init")
+  git("config", "--local", "user.name", "projr test")
+  git("config", "--local", "user.email", "projr@example.org")
+  git("config", "--local", "core.hooksPath", ".git/hooks")
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE, `add-untracked` = FALSE)
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("## v0.0.1: Old build", "BUILDLOG.md")
+  writeLines("Earlier notes", "CHANGELOG.md")
+  writeLines("original", "notes.txt")
+  cat(
+    'writeLines("staged by the analysis", "notes.txt")\n',
+    'processx::run("git", c("add", "notes.txt"))\n',
+    file = "analysis.R",
+    append = TRUE
+  )
+  git(
+    "add",
+    "_projr.yml",
+    "analysis.R",
+    "VERSION",
+    "BUILDLOG.md",
+    "CHANGELOG.md",
+    "notes.txt"
+  )
+  git("commit", "-m", "Initial")
+  hook <- file.path(".git", "hooks", "pre-commit")
+  writeLines(
+    c(
+      "#!/bin/sh",
+      'if test -n "$(git diff --cached --name-only -- .projr/builds)"; then',
+      "  exit 1",
+      "fi"
+    ),
+    hook
+  )
+  Sys.chmod(hook, "0755")
+  indexed_history <- function() {
+    git(
+      "ls-files",
+      "--stage",
+      "--",
+      "BUILDLOG.md",
+      "CHANGELOG.md",
+      ".projr/builds",
+      ".projr/legacy"
+    )
+  }
+  before <- indexed_history()
+  expect_error(
+    projr_build_patch("Rejected", project = project),
+    "git commit failed"
+  )
+  expect_identical(indexed_history(), before)
+  expect_identical(git("show", ":notes.txt"), "staged by the analysis")
+  expect_identical(readLines("BUILDLOG.md"), "## v0.0.1: Old build")
+  expect_identical(readLines("CHANGELOG.md"), "Earlier notes")
+  expect_false(dir.exists(".projr/builds"))
+  expect_false(dir.exists(".projr/legacy"))
 })
 
 test_that("nested production snapshots keep each build's recovery files", {
@@ -142,4 +253,92 @@ test_that("recovery snapshots exclude external outputs and reject project state"
   yaml::write_yaml(config, "_projr.yml")
   expect_error(.build_recovery_start(project), "overlaps project state")
   expect_false(dir.exists(".projr/recovery"))
+})
+
+test_that("a late failure restores manifests, citations, renv.lock and help", {
+  skip_if(.is_test_select())
+  project <- .test_recovery_project()
+  # Keep renv out: the lockfile is only a file the build must restore.
+  .yml_build_set_nm("never", "renv", "default")
+  # A completed build gives real directory histories to protect.
+  expect_true(projr_build_patch(msg = "First", project = project))
+  manifests <- list.files(".projr/manifests", recursive = TRUE)
+  manifest_bytes <- lapply(
+    file.path(".projr/manifests", manifests),
+    .pub_file_bytes
+  )
+  version <- projr_version_get()
+  fs::dir_create(c("man", "inst"))
+  writeLines("old help", file.path("man", "old.Rd"))
+  writeLines("cff: before", "CITATION.cff")
+  writeLines("citation before", file.path("inst", "CITATION"))
+  writeLines("{}", "renv.lock")
+  writeLines("export(old)", "NAMESPACE")
+  tracked <- c(
+    "man/old.Rd",
+    "CITATION.cff",
+    "inst/CITATION",
+    "renv.lock",
+    "NAMESPACE"
+  )
+  before <- lapply(stats::setNames(tracked, tracked), .pub_file_bytes)
+  version_next <- NULL
+  # Everything the metadata step writes is in place when README fails.
+  local_mocked_bindings(.build_readme_rmd_render = function(...) {
+    writeLines("cff: after", "CITATION.cff")
+    writeLines("{\"changed\": true}", "renv.lock")
+    writeLines("new help", file.path("man", "new.Rd"))
+    writeLines("codemeta", "codemeta.json")
+    version_next <<- .version_get()
+    expect_true(
+      .version_get_v() %in% .manifest_store_index()$version
+    )
+    stop("README failed")
+  })
+  expect_error(
+    projr_build_patch(msg = "Fails late", project = project),
+    "README failed"
+  )
+  expect_identical(
+    lapply(stats::setNames(tracked, tracked), .pub_file_bytes),
+    before
+  )
+  expect_identical(list.files("man"), "old.Rd")
+  expect_false(file.exists("codemeta.json"))
+  expect_identical(list.files(".projr/manifests", recursive = TRUE), manifests)
+  expect_identical(
+    lapply(file.path(".projr/manifests", manifests), .pub_file_bytes),
+    manifest_bytes
+  )
+  expect_identical(projr_version_get(), version)
+  expect_false(file.exists(paste0(".projr/builds/v", version_next, ".json")))
+})
+
+test_that("a failed build leaves no pre-build commit claiming its version", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  project <- .test_recovery_project()
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  git("init")
+  git("config", "--local", "user.name", "projr test")
+  git("config", "--local", "user.email", "projr@example.org")
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE)
+  yaml::write_yaml(config, "_projr.yml")
+  projr_version_set("0.0.1-1")
+  writeLines('stop("analysis failed")', "analysis.R")
+  git("add", "-A")
+  git("commit", "-m", "Initial")
+  writeLines("edited", "notes.txt")
+  expect_error(
+    projr_build_patch(msg = "Fails", project = project),
+    "analysis failed"
+  )
+  # The snapshot records the checkout as it was, at the development version.
+  expect_identical(git("log", "-1", "--format=%s"), "Snapshot pre-build")
+  expect_identical(git("show", "HEAD:VERSION"), "v0.0.1-1")
+  expect_identical(git("show", "HEAD:notes.txt"), "edited")
+  expect_identical(projr_version_get(), "0.0.1-1")
+  expect_identical(git("status", "--porcelain", "--untracked-files=no"), "")
 })

@@ -293,46 +293,6 @@ test_that(".build_change_summary_get handles no changes", {
   )
 })
 
-test_that(".build_change_summary_format_section formats correctly", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-
-      # Create test manifest data
-      projr_version_set("0.0.1")
-      .test_content_setup_label("output", safe = FALSE)
-      .build_manifest_post(TRUE)
-
-      projr_version_set("0.0.2")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
-      writeLines("new content", file.path(output_dir, "newfile.txt"))
-      .build_manifest_post(TRUE)
-
-      manifest_all <- .manifest_read_project()
-
-      # Test formatting
-      section <- .build_change_summary_format_section(
-        "Outputs",
-        "output",
-        manifest_all,
-        "0.0.1",
-        "0.0.2"
-      )
-
-      expect_true(is.character(section))
-      expect_true(any(grepl("\\*\\*Outputs Changes", section)))
-      expect_true(any(grepl("output", section)))
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
 test_that(".build_change_summary_get_debug returns correct structure", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
@@ -392,8 +352,9 @@ test_that(".buildlog_get_change_summary integrates correctly", {
 
       # Should return change summary
       result <- .buildlog_get_change_summary("patch")
-      expect_true(is.character(result))
-      expect_true(length(result) > 0)
+      expect_identical(result$current, "v0.0.2")
+      expect_identical(result$previous, "v0.0.1")
+      expect_gt(result$changes$Outputs$output$added, 0L)
     },
     force = TRUE,
     quiet = TRUE

@@ -59,6 +59,17 @@
   args_by_engine
 }
 
+.build_quarto_profiles <- function(engines, args_by_engine) {
+  quarto <- intersect(
+    engines,
+    c("quarto_project", "quarto_document", "notebook")
+  )
+  profiles <- lapply(quarto, function(engine) {
+    args_by_engine[[engine]][["profile"]] %||% .env_profile_get_quarto()
+  })
+  stats::setNames(profiles, quarto)
+}
+
 .build_engines <- function(
   engines,
   version_run_on_list,

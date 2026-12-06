@@ -51,12 +51,11 @@ Within a stage (pre- or post-build), hooks
 are run in the order specified in \code{_projr.yml}.
 They are not run in the same environment as the
 build process.
-The pre-build hooks are run immediately after
-bumping the project version (if that is done) and immediately
-before committing the present state of the code to Git.
-The post-build hooks are run immediately after
-committing the present state of the code to Git,
-and before distributing project artifacts to the remotes.
+The pre-build hooks run after raw inputs are fetched and
+immediately before the pre-build Git commit, so the project version is
+still the development version (\code{PROJR_BUILD_VERSION} holds the version
+being built). The post-build hooks run after the build commit has been
+pushed and the project artifacts have been sent to the remotes.
 
 Hooks are stored as simple character vectors in the YAML:
 \preformatted{
