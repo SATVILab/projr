@@ -125,13 +125,27 @@ string or sequence names projr profiles. A mapping names projr and
 Quarto profiles separately:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">profile</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">site-a</span><span class="kw">,</span><span class="at"> cluster</span><span class="kw">]</span></span></code></pre></div>
 <div class="sourceCode" id="cb2"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">profile</span><span class="kw">:</span></span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="at">  </span><span class="fu">projr</span><span class="kw">:</span><span class="at"> site-a</span></span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="at">  </span><span class="fu">quarto</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">print</span><span class="kw">]</span></span></code></pre></div>
-<p>projr uses the first of these that names projr profiles: the build’s
-<code>profile</code> argument, <code>PROJR_PROFILE</code>,
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="at">  </span><span class="fu">projr</span><span class="kw">:</span></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="at">    </span><span class="fu">always</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">remotes</span><span class="kw">]</span></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="at">    </span><span class="fu">default</span><span class="kw">:</span><span class="at"> site-a</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="at">  </span><span class="fu">quarto</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">print</span><span class="kw">]</span></span></code></pre></div>
+<p>Under <code>profile.projr</code>, <code>always</code> names profiles
+(for example modular files such as
+<code>.projr/config/remotes.yml</code>) that are always merged in below
+any active profiles, even when another profile is selected via
+<code>profile = ...</code>, <code>PROJR_PROFILE</code> or
+<code>_projr-local.yml</code>. <code>default</code> names the profile(s)
+used when no other projr profile is specified; shorthand
+<code>profile: &lt;profile&gt;</code> and
+<code>profile.projr: &lt;profile&gt;</code> map to
+<code>default</code>.</p>
+<p>projr uses the first of these that names projr default profiles: the
+build’s <code>profile</code> argument, <code>PROJR_PROFILE</code>,
 <code>profile</code> in <code>_projr-local.yml</code>, then
-<code>profile</code> in <code>_projr.yml</code>. For Quarto, the order
-is the <code>profile</code> option in <code>args_engine</code>,
+<code>profile</code> in <code>_projr.yml</code>, and merges
+<code>profile.projr.always</code> after them so selected profiles
+override <code>always</code> profiles. For Quarto, the order is the
+<code>profile</code> option in <code>args_engine</code>,
 <code>QUARTO_PROFILE</code>, then the two files. Environment variables
 outrank the files, so a single run can select profiles without editing a
 tracked file, and <code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code> can restore a build’s

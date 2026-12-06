@@ -47,4 +47,5 @@ character. Path to the cache (sub-)directory for `projr` builds.
 
 ## See also
 
-.path_get.path_get_dir
+[`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md),
+[`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)

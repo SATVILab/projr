@@ -80,6 +80,10 @@ projr_yml_git_set_default(
   named profile updates `_projr-<profile>.yml`. With `NULL`, read the
   merged active settings and write to `_projr.yml`.
 
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.
+
 ## Examples
 
 ``` r

@@ -2026,16 +2026,24 @@ sets it is an error.</p>
 <code>profile: site-a</code> or
 <code>profile: [site-a, cluster]</code>
 </td>
-<td>projr profiles, earlier ones taking precedence.</td>
+<td>Default projr profiles, earlier ones taking precedence.</td>
 </tr>
 <tr class="even">
 <td><code>profile: {projr: [site-a], quarto: [print]}</code></td>
-<td>projr and Quarto profiles separately.</td>
+<td>Default projr and Quarto profiles separately.</td>
+</tr>
+<tr class="odd">
+<td><code>profile: {projr: {always: [remotes], default: [site-a]}}</code></td>
+<td>Always-merged projr profiles (overridden by selected profiles)
+alongside default profiles.</td>
 </tr>
 </tbody>
 </table>
-<p>The local file’s value takes precedence over the default file’s. For
-Quarto, the <code>profile</code> option in <code>args_engine</code> and
+<p>The local file’s value takes precedence over the default file’s
+(<code>default</code> and <code>always</code> resolve independently, so
+a local <code>default</code> keeps the base file’s <code>always</code>
+unless overridden, e.g. with <code>always: []</code>). For Quarto, the
+<code>profile</code> option in <code>args_engine</code> and
 <code>QUARTO_PROFILE</code> take precedence over
 <code>profile.quarto</code>. <code>profile.renv</code> is an error until
 renv profiles are supported.</p>

@@ -15,9 +15,14 @@ projr_param_get(..., profile = NULL)
 - ...:
 
   character. Sequential names to specify path in list. For example,
-  .param_get("a", "b")`returns the value of`projr\$param\$a\$b\`.
+  `projr_param_get("a", "b")` returns the value of `projr$param$a$b`.
 
 - profile:
 
   character. If `NULL`, then the active profile is used. Default is
   `NULL`.
+
+## Value
+
+The requested parameter value, a list of all parameters when `...` is
+empty, or `NULL` if not found.

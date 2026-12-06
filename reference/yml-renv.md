@@ -38,6 +38,10 @@ projr_yml_renv_set(renv = NULL, simplify_default = TRUE, profile = "default")
   and written to `_projr.yml`. If another character vector, then the
   corresponding profile is used and written to `_projr-<profile>.yml`.
 
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.
+
 ## Examples
 
 ``` r

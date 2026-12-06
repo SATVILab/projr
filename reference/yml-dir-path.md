@@ -32,6 +32,10 @@ projr_yml_dir_path_rm(label, profile = "default")
   the default profile (`_projr.yml`). If another character vector,
   modifies `_projr-<profile>.yml`.
 
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.
+
 ## Examples
 
 ``` r

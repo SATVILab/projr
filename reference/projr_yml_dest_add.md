@@ -73,3 +73,7 @@ projr_yml_dest_add_local(
   character. Profile to write the settings to. If "default", then
   written to `_projr.yml`, otherwise written to `_projr-<profile>.yml`.
   The default is "default".
+
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.

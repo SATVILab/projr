@@ -49,6 +49,10 @@ projr_yml_hooks_add_post(path, overwrite = TRUE, profile = "default")
   character. Profile to add the hook to. If `"default"` (the default),
   the hook is added to the default profile, which is `_projr.yml`.
 
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.
+
 ## Details
 
 Within a stage (pre- or post-build), hooks are run in the order

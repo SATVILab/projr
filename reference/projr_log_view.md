@@ -36,3 +36,8 @@ projr_log_view(
 
   Logical. Whether to print a short header including the logfile path
   and last modification time. Default is TRUE.
+
+## Value
+
+Invisibly returns the displayed log lines as a character vector, or
+`NULL` when no log file is found.

@@ -26,7 +26,12 @@ Key architectural patterns:
   configured paths relative to the project root.
   - A `profile` key in the default or local file names projr profiles
     (string or sequence) or `projr`/`quarto` profiles (mapping).
-    Precedence: build `profile` argument or `args_engine`, then
+    `profile.projr` accepts a string/sequence (shorthand for `default`)
+    or a mapping with `default` and/or `always`. `always` profiles are
+    always merged in below selected profiles (`default`, `PROJR_PROFILE`
+    or build `profile`), with `default` and `always` resolved
+    independently across the local and default files. Precedence for
+    selected profiles: build `profile` argument or `args_engine`, then
     `PROJR_PROFILE`/`QUARTO_PROFILE`, then the local file, then the
     default file. A named profile file must not contain `profile`;
     `profile.renv` is an error until renv profiles are supported.

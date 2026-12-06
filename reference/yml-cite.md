@@ -80,6 +80,10 @@ projr_yml_cite_set_default(
   character. The profile to write to. Default is "default", in which
   case it writes to `_projr.yml`.
 
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.
+
 ## Examples
 
 ``` r

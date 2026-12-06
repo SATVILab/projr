@@ -68,3 +68,7 @@ projr_yml_dest_add_github(
   character or NULL. GitHub branch whose current commit a new release
   should target. Use `@branch` for the current checkout branch. The
   default uses GitHub's release target.
+
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.

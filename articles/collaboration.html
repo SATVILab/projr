@@ -158,12 +158,94 @@ source change to <code>main</code> and build its next version there.
 Keeping the fix in its own commit makes it easy to cherry-pick. The
 maintenance build’s changelog, JSON build record and manifest rows
 describe the maintenance result and stay on that branch.</p>
-<p>When merging branches with different build versions, keep both
-records under <code>.projr/builds/</code>. Run
-<code>projr_changelog(regenerate = TRUE)</code> and stage
-<code>CHANGELOG.md</code> to resolve a changelog conflict using the
-merged history. If both branches recorded the same version, Git reports
-the conflict on that version’s JSON file.</p>
+</div>
+<div class="section level2">
+<h2 id="what-happens-to-projr-records-when-branches-merge">What happens to projr records when branches merge<a class="anchor" aria-label="anchor" href="#what-happens-to-projr-records-when-branches-merge"></a>
+</h2>
+<p>Development builds (<code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>) leave version
+numbers, build records, manifests and <code>CHANGELOG.md</code>
+untouched once a branch is on a development version. Production builds
+(<code><a href="../reference/projr_build.html">projr_build_patch()</a></code>, <code><a href="../reference/projr_build.html">projr_build_minor()</a></code>,
+<code><a href="../reference/projr_build.html">projr_build_major()</a></code>) update four tracked bookkeeping
+surfaces:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>File</th>
+<th>On a merge of two branches with production builds</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code>VERSION</code> (and <code>DESCRIPTION</code>
+<code>Version:</code>)</td>
+<td>Single version string; always conflicts if both sides bumped.</td>
+</tr>
+<tr class="even">
+<td><code>.projr/builds/v&lt;version&gt;.json</code></td>
+<td>One file per version. Merges cleanly when versions differ; conflicts
+directly when both branches built the same version.</td>
+</tr>
+<tr class="odd">
+<td><code>.projr/manifests/&lt;label&gt;/files-&lt;sha256&gt;.csv</code></td>
+<td>Content-addressed immutable file lists; never conflict.</td>
+</tr>
+<tr class="even">
+<td><code>.projr/manifests/&lt;label&gt;/versions.csv</code></td>
+<td>Sorted by numeric version and records each snapshot’s earliest
+<code>directory_version</code>. Always conflicts when both sides built
+and hashed the same label.</td>
+</tr>
+<tr class="odd">
+<td><code>CHANGELOG.md</code></td>
+<td>Generated in descending version order from
+<code>.projr/builds/</code>. Always conflicts at the top when both sides
+ran production builds.</td>
+</tr>
+</tbody>
+</table>
+<p>How to reconcile depends on which branches ran production builds:</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong>Stale branch with only development builds merging an
+advancing <code>main</code>.</strong> Because the stale branch never ran
+a production build, <code>git merge main</code> (or
+<code>git rebase main</code>) fast-forwards <code>main</code>’s
+<code>VERSION</code>, <code>.projr/builds/</code>,
+<code>.projr/manifests/</code> and <code>CHANGELOG.md</code> without
+bookkeeping conflicts. You only resolve ordinary source-file conflicts,
+then build on <code>main</code>.</li>
+<li>
+<strong>Two branches with <em>different</em> production versions
+(for example <code>1.2.1</code> and <code>1.3.0</code>).</strong> Keep
+both <code>.projr/builds/v*.json</code> files, take the higher version
+in <code>VERSION</code> (and <code>DESCRIPTION</code>), combine each
+<code>.projr/manifests/&lt;label&gt;/versions.csv</code> so rows stay
+sorted by numeric version with valid <code>directory_version</code>
+values (do not use Git <code>merge=union</code>, which can leave rows
+unsorted or <code>directory_version</code> invalid), and rebuild
+<code>CHANGELOG.md</code> with
+<code>projr_changelog(regenerate = TRUE)</code>.</li>
+<li>
+<strong>Two branches with the <em>same</em> production version (for
+example both built <code>1.2.1</code>), or a stale branch with
+unpublished local builds.</strong> Two different production builds
+cannot share one version number. Keep <code>main</code>’s bookkeeping
+(<code>VERSION</code>, <code>DESCRIPTION</code> <code>Version:</code>,
+<code>CHANGELOG.md</code>, <code>.projr/builds/</code> and
+<code>.projr/manifests/</code>), merge only the source and analysis
+changes from the other branch, and run a fresh production build (such as
+<code>1.2.2</code>) on the combined repository.</li>
+</ol>
+<p>For <code>build.restrictions.branch</code> (<code>true</code> allows
+any branch by default; <code>false</code> or <code>[]</code> allows
+none; a branch name or list restricts production builds to those
+branches) and
+<code>not_behind_git</code>/<code>not_behind_remote</code>, see the <a href="config-reference.html#build.restrictions">configuration
+reference</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="keep-working-files-in-each-checkout">Keep working files in each checkout<a class="anchor" aria-label="anchor" href="#keep-working-files-in-each-checkout"></a>

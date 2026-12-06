@@ -25,4 +25,5 @@ file already exists.
 
 ## See also
 
-.profile_create_local.profile_get
+[`projr_profile_create_local()`](https://satvilab.github.io/projr/reference/projr_profile_create_local.md),
+[`projr_profile_get()`](https://satvilab.github.io/projr/reference/projr_profile_get.md)

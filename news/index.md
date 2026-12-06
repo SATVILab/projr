@@ -2,6 +2,18 @@
 
 ## projr (development version)
 
+- `vignettes/collaboration.Rmd` now explains how `VERSION`,
+  `DESCRIPTION`, `.projr/builds/`, `.projr/manifests/` and
+  `CHANGELOG.md` behave when branches merge, and how to recover from
+  dev-only, disjoint-version and colliding-version merges
+  ([\#1215](https://github.com/SATVILab/projr/issues/1215)).
+
+- `profile.projr` now accepts `always` alongside `default` (for example
+  `profile: {projr: {always: [remotes], default: [standard]}}`) so
+  modular configuration files are always merged in below any active
+  profiles, while shorthand `profile.projr: <profile>` continues to map
+  to `default`.
+
 - GitHub CAS retrieval resolves the temporary checkout before finding
   the producer locator, including on macOS
   ([\#1199](https://github.com/SATVILab/projr/issues/1199)).

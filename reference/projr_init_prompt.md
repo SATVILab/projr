@@ -39,6 +39,6 @@ projr_init_prompt(
   logical. Whether the GitHub repo created (if any) is public or not.
   Default is `FALSE`.
 
-## See also
+## Value
 
-.init_renviron
+Invisibly returns `TRUE` after initialising the project.

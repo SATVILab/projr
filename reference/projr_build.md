@@ -185,3 +185,7 @@ projr_build_patch(
   pipeline selected, these scripts take the place of `build.scripts` and
   combine with the pipeline's; add `pipeline = FALSE` to run only them.
   Default is `NULL`, using `build.scripts` (or automatic discovery).
+
+## Value
+
+Invisibly returns `TRUE` when the build completes.

@@ -89,11 +89,55 @@ commit makes it easy to cherry-pick. The maintenance build’s changelog,
 JSON build record and manifest rows describe the maintenance result and
 stay on that branch.
 
-When merging branches with different build versions, keep both records
-under `.projr/builds/`. Run `projr_changelog(regenerate = TRUE)` and
-stage `CHANGELOG.md` to resolve a changelog conflict using the merged
-history. If both branches recorded the same version, Git reports the
-conflict on that version’s JSON file.
+## What happens to projr records when branches merge
+
+Development builds
+([`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md))
+leave version numbers, build records, manifests and `CHANGELOG.md`
+untouched once a branch is on a development version. Production builds
+([`projr_build_patch()`](https://satvilab.github.io/projr/reference/projr_build.md),
+[`projr_build_minor()`](https://satvilab.github.io/projr/reference/projr_build.md),
+[`projr_build_major()`](https://satvilab.github.io/projr/reference/projr_build.md))
+update four tracked bookkeeping surfaces:
+
+| File | On a merge of two branches with production builds |
+|----|----|
+| `VERSION` (and `DESCRIPTION` `Version:`) | Single version string; always conflicts if both sides bumped. |
+| `.projr/builds/v<version>.json` | One file per version. Merges cleanly when versions differ; conflicts directly when both branches built the same version. |
+| `.projr/manifests/<label>/files-<sha256>.csv` | Content-addressed immutable file lists; never conflict. |
+| `.projr/manifests/<label>/versions.csv` | Sorted by numeric version and records each snapshot’s earliest `directory_version`. Always conflicts when both sides built and hashed the same label. |
+| `CHANGELOG.md` | Generated in descending version order from `.projr/builds/`. Always conflicts at the top when both sides ran production builds. |
+
+How to reconcile depends on which branches ran production builds:
+
+1.  **Stale branch with only development builds merging an advancing
+    `main`.** Because the stale branch never ran a production build,
+    `git merge main` (or `git rebase main`) fast-forwards `main`’s
+    `VERSION`, `.projr/builds/`, `.projr/manifests/` and `CHANGELOG.md`
+    without bookkeeping conflicts. You only resolve ordinary source-file
+    conflicts, then build on `main`.
+2.  **Two branches with *different* production versions (for example
+    `1.2.1` and `1.3.0`).** Keep both `.projr/builds/v*.json` files,
+    take the higher version in `VERSION` (and `DESCRIPTION`), combine
+    each `.projr/manifests/<label>/versions.csv` so rows stay sorted by
+    numeric version with valid `directory_version` values (do not use
+    Git `merge=union`, which can leave rows unsorted or
+    `directory_version` invalid), and rebuild `CHANGELOG.md` with
+    `projr_changelog(regenerate = TRUE)`.
+3.  **Two branches with the *same* production version (for example both
+    built `1.2.1`), or a stale branch with unpublished local builds.**
+    Two different production builds cannot share one version number.
+    Keep `main`’s bookkeeping (`VERSION`, `DESCRIPTION` `Version:`,
+    `CHANGELOG.md`, `.projr/builds/` and `.projr/manifests/`), merge
+    only the source and analysis changes from the other branch, and run
+    a fresh production build (such as `1.2.2`) on the combined
+    repository.
+
+For `build.restrictions.branch` (`true` allows any branch by default;
+`false` or `[]` allows none; a branch name or list restricts production
+builds to those branches) and `not_behind_git`/`not_behind_remote`, see
+the [configuration
+reference](https://satvilab.github.io/projr/articles/config-reference.html#build.restrictions).
 
 ## Keep working files in each checkout
 

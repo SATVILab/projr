@@ -76,8 +76,12 @@ projr_yml_script_add_post(
 
 - profile:
 
-  character. Profile to add the script to. If
-  ``` "default"`` (the default), the script is added to the default profile, which is  ```\_projr.yml\`.
+  character. Profile to add the script to. If `"default"` (the default),
+  the script is added to the default profile, which is `_projr.yml`.
+
+## Value
+
+Invisibly returns `TRUE` after updating the configuration file.
 
 ## Details
 

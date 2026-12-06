@@ -45,7 +45,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li><p>GitHub CAS retrieval resolves the temporary checkout before finding the producer locator, including on macOS (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>).</p></li>
+<ul><li><p><code>vignettes/collaboration.Rmd</code> now explains how <code>VERSION</code>, <code>DESCRIPTION</code>, <code>.projr/builds/</code>, <code>.projr/manifests/</code> and <code>CHANGELOG.md</code> behave when branches merge, and how to recover from dev-only, disjoint-version and colliding-version merges (<a href="https://github.com/SATVILab/projr/issues/1215" class="external-link">#1215</a>).</p></li>
+<li><p><code>profile.projr</code> now accepts <code>always</code> alongside <code>default</code> (for example <code>profile: {projr: {always: [remotes], default: [standard]}}</code>) so modular configuration files are always merged in below any active profiles, while shorthand <code>profile.projr: &lt;profile&gt;</code> continues to map to <code>default</code>.</p></li>
+<li><p>GitHub CAS retrieval resolves the temporary checkout before finding the producer locator, including on macOS (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>).</p></li>
 <li><p>Selective Git commits through gert resolve equivalent filesystem paths and handle filenames containing glob characters (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>).</p></li>
 <li><p>Windows path-length checks report planned copies and ZIP extractions before filesystem operations fail (<a href="https://github.com/SATVILab/projr/issues/1171" class="external-link">#1171</a>).</p></li>
 <li><p>Directory hashing preserves native filenames with malformed UTF-8 on R 4.1 and 4.2.</p></li>

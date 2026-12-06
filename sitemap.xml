@@ -2,6 +2,8 @@
 <url><loc>https://satvilab.github.io/projr/404.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/AGENTS.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/CHANGELOG.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/CODE_OF_CONDUCT.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/CONTRIBUTING.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/LICENSE-text.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/LICENSE.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/SECURITY.html</loc></url>
@@ -25,6 +27,7 @@
 <url><loc>https://satvilab.github.io/projr/copilot-instructions.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/index.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/live-release-fixture.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/live-remotes.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/news/index.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/cat.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/dot-auth_check_github.html</loc></url>
@@ -156,5 +159,7 @@
 <url><loc>https://satvilab.github.io/projr/reference/yml-renv.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-restrictions.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-script.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/ropensci-checklist.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/test-strategy.html</loc></url>
 </urlset>
 

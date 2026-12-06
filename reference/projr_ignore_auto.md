@@ -20,7 +20,8 @@ Called primarily for its side effects (modifying `.gitignore` and/or
 
 ## See also
 
-.ignore_add.ignore_add_git.ignore_add_rbuild
+[`projr_ignore_file()`](https://satvilab.github.io/projr/reference/projr_ignore.md),
+[`projr_ignore_dir()`](https://satvilab.github.io/projr/reference/projr_ignore.md)
 
 ## Examples
 

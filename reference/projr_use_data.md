@@ -71,6 +71,10 @@ projr_use_data(
   `.projr/v<version>/data/`) or directly to the package directory.
   Default is the temporary directory (TRUE).
 
+## Value
+
+Invisibly returns `TRUE` after saving the requested data object(s).
+
 ## Details
 
 Taken directly from the documentation for the original `usethis`

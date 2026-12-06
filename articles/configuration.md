@@ -46,16 +46,27 @@ profile: [site-a, cluster]
 
 ``` yaml
 profile:
-  projr: site-a
+  projr:
+    always: [remotes]
+    default: site-a
   quarto: [print]
 ```
 
-projr uses the first of these that names projr profiles: the build’s
-`profile` argument, `PROJR_PROFILE`, `profile` in `_projr-local.yml`,
-then `profile` in `_projr.yml`. For Quarto, the order is the `profile`
-option in `args_engine`, `QUARTO_PROFILE`, then the two files.
-Environment variables outrank the files, so a single run can select
-profiles without editing a tracked file, and
+Under `profile.projr`, `always` names profiles (for example modular
+files such as `.projr/config/remotes.yml`) that are always merged in
+below any active profiles, even when another profile is selected via
+`profile = ...`, `PROJR_PROFILE` or `_projr-local.yml`. `default` names
+the profile(s) used when no other projr profile is specified; shorthand
+`profile: <profile>` and `profile.projr: <profile>` map to `default`.
+
+projr uses the first of these that names projr default profiles: the
+build’s `profile` argument, `PROJR_PROFILE`, `profile` in
+`_projr-local.yml`, then `profile` in `_projr.yml`, and merges
+`profile.projr.always` after them so selected profiles override `always`
+profiles. For Quarto, the order is the `profile` option in
+`args_engine`, `QUARTO_PROFILE`, then the two files. Environment
+variables outrank the files, so a single run can select profiles without
+editing a tracked file, and
 [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
 can restore a build’s recorded profiles. A named profile file cannot
 contain `profile`, and renv profiles are not supported yet.

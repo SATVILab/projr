@@ -8,3 +8,8 @@ GitHub.
 ``` r
 projr_instr_auth_github()
 ```
+
+## Value
+
+Invisibly returns `NULL`, called for its side effect of printing
+authentication instructions.

@@ -38,3 +38,7 @@ projr_log_clear(
 
   Character. Clear logs before this version. Default is NULL (no version
   filter).
+
+## Value
+
+Invisibly returns `TRUE` after clearing matching log files.

@@ -65,7 +65,8 @@ in <code>projr</code> configuration.</p>
 <dl><dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>character.
 Sequential names to specify path in list.
-For example, .param_get("a", "b")<code>returns the value of</code>projr$param$a$b`.</p></dd>
+For example, <code>projr_param_get("a", "b")</code>
+returns the value of <code>projr$param$a$b</code>.</p></dd>
 
 
 <dt id="arg-profile">profile<a class="anchor" aria-label="anchor" href="#arg-profile"></a></dt>
@@ -74,6 +75,11 @@ If <code>NULL</code>, then the active profile is used.
 Default is <code>NULL</code>.</p></dd>
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p>The requested parameter value, a list of all parameters when <code>...</code>
+is empty, or <code>NULL</code> if not found.</p>
+    </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
