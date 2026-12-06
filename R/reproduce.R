@@ -18,7 +18,9 @@
 #'   missing snapshots and inputs. Defaults to `"archive"`.
 #' @details With neither selector, reproduce the latest completed build on the
 #'   branch. A version on its own selects that build and its code.
-#'   With a lockfile, projr restores its package versions with renv. With only
+#'   With a lockfile, projr restores its package versions with renv (using
+#'   `renv/profiles/<name>/renv.lock` when the build record or configuration
+#'   selects a renv profile via `profile.renv`). With only
 #'   a DESCRIPTION, pak installs its dependencies and their versions are
 #'   unpinned. With neither file, the analysis uses the available R libraries.
 #'   The input, output and cache paths used during replay must be inside the
@@ -28,8 +30,9 @@
 #'   identical, changed, missing and extra files, and a `files` data frame
 #'   with each label, relative path and status. The result also identifies the
 #'   checkout path, version, code commit, build record commit, archive metadata
-#'   commit and dependency method. `dependencies$packages` lists package names and versions and
-#'   `dependencies$pinned` indicates whether the run used a lockfile.
+#'   commit and dependency method. `dependencies$packages` lists package names and versions,
+#'   `dependencies$pinned` indicates whether the run used a lockfile, and
+#'   `dependencies$renv_profile` records any renv profile used.
 #'   A missing baseline cannot produce an exact match.
 #' @examples
 #' \dontrun{
@@ -120,7 +123,17 @@ projr_reproduce <- function(
       fs::dir_copy(inputs[[label]], target)
     }
   }
-  dependencies <- .reproduce_run(build$version, scratch)
+  renv_profile <- if (.is_string(record$renv_profile)) {
+    record$renv_profile
+  } else {
+    cfg <- .profile_config("renv")$profile
+    if (length(cfg)) cfg[[1L]]
+  }
+  dependencies <- .reproduce_run(
+    build$version,
+    scratch,
+    renv_profile = renv_profile
+  )
   result <- .reproduce_compare(baseline)
   c(result, build, list(dependencies = dependencies))
 }

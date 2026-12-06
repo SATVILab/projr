@@ -23,14 +23,15 @@
   dir <- file.path(root, ".projr", "recovery", attempt)
   files <- file.path(root, c("VERSION", "DESCRIPTION", "R/sysdata.rda"))
   metadata <- if (!is.null(version)) {
-    c(
+    unique(c(
       "CHANGELOG.md",
       .build_recovery_generated,
+      .renv_lockfile_rel(root),
       fs::path_rel(.buildlog_record_path(.version_v_add(version)), root),
       if (!length(.buildlog_versions())) {
         c(.project_old_buildlogs, .project_legacy_history)
       }
-    )
+    ))
   } else {
     character()
   }

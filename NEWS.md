@@ -1,5 +1,11 @@
 # projr (development version)
 
+* `profile.renv` in `_projr.yml` and `_projr-local.yml` (overridden by
+  `RENV_PROFILE`) now selects a single renv profile across dependency checks,
+  pre/post snapshots (`renv/profiles/<name>/renv.lock`), child R and render
+  sessions, build recovery, production build records (`renv_profile`), and
+  `projr_reproduce()`, restoring the calling session's `RENV_PROFILE` and
+  library paths on exit (#1232).
 * CRAN preparation (#146): `DESCRIPTION` lists the bundled BLAKE3 and
   licence-template authors and the optional system requirements, and
   `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
