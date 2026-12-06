@@ -116,7 +116,10 @@
   } else {
     info <- gert::git_info()
     branch <- info$shorthand
-    ref <- gert::git_config_get(paste0("branch.", branch, ".merge"))
+    # gert::git_config_get() needs gert >= 2.5; git_config() works in all.
+    config <- gert::git_config()
+    ref <- config$value[config$name == paste0("branch.", branch, ".merge")]
+    ref <- if (length(ref)) ref[[length(ref)]]
     remote <- info$remote
     branches <- gert::git_branch_list()
     tracking <- branches$upstream[branches$ref %in% info$head]

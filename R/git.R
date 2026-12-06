@@ -367,7 +367,7 @@
       ignored$path
     )
     stop(
-      "Git ignores required production build record path(s): ",
+      "Git ignore rules block required production build record path(s): ",
       .git_format_ignored(ignored),
       ". Update your ignore rules before building.",
       call. = FALSE
