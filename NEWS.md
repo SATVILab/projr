@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.19.0
 
 * Production builds record each version in `.projr/builds/v<version>.json`
   and regenerate `CHANGELOG.md` from those records (#1117). `projr_buildlog()`
