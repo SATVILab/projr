@@ -107,3 +107,12 @@ test_that("GitHub version lookup checks the size of its ZIP member", {
   expect_identical(.get_archive_version(source, dir), "v1.0.0")
   expect_identical(getOption("projr.github.token_name"), "original")
 })
+
+test_that("libcurl versions with a build suffix are compared by their numbers", {
+  skip_if(.is_test_select())
+  expect_true(.curl_version_at_least("8.4.0", "8.14.1-DEV"))
+  expect_true(.curl_version_at_least("8.4.0", "8.4.0"))
+  expect_false(.curl_version_at_least("8.4.0", "8.3.0"))
+  expect_false(.curl_version_at_least("8.4.0", "unknown"))
+  expect_type(.curl_version_at_least("8.4.0"), "logical")
+})

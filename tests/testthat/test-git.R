@@ -490,7 +490,9 @@ test_that("selective Git commits treat filenames literally", {
           .git_commit_file_gert("set[1].csv", "data"),
           "Unrelated files"
         )
-        processx::run("git", c("rm", "--cached", "--", "set1.csv"))
+        # Unstage with gert: Git for Windows may see gert's staged bytes as
+        # differing from the file (line endings) and refuse `git rm --cached`.
+        gert::git_rm("set1.csv")
         .git_commit_file_gert("set[1].csv", "data")
       } else {
         .git_commit_file_git("set[1].csv", "data")

@@ -397,6 +397,28 @@
 
 # The receipt and its cache live together. Check the original Git build and
 # its immutable manifest snapshots independently before using them on retry.
+# Describe the first line where the build's and the saved text differ.
+.pub_lines_diff <- function(built, saved) {
+  n <- max(length(built), length(saved))
+  line <- which(vapply(
+    seq_len(n),
+    function(i) !identical(built[i], saved[i]),
+    logical(1L)
+  ))[1L]
+  show <- function(x) {
+    if (is.na(x)) "<missing>" else encodeString(substr(x, 1L, 80L), quote = '"')
+  }
+  paste0(
+    " First difference at line ",
+    line,
+    ": build ",
+    show(built[line]),
+    ", saved ",
+    show(saved[line]),
+    "."
+  )
+}
+
 .pub_pending_verify_build <- function(receipt, payload, plan) {
   commit <- receipt$target$commit
   version <- .version_v_add(receipt$version)
@@ -414,7 +436,11 @@
       ".projr/manifests",
       "CHANGELOG.md"
     ))
-    read_build <- function(path) lines(git("show", paste0(commit, ":./", path)))
+    # A blob committed without CRLF conversion keeps its carriage returns,
+    # which readLines() drops from the saved copy (#1199).
+    read_build <- function(path) {
+      sub("\r$", "", lines(git("show", paste0(commit, ":./", path))))
+    }
   } else {
     # gert has no blob reader. Clone locally without a checkout, load the
     # build's index, and restore only the requested metadata in private.
@@ -447,12 +473,17 @@
     )
   }
   changelog <- file.path(payload, "CHANGELOG.md")
-  if (
-    !("CHANGELOG.md" %in% tracked) ||
-      !file.exists(changelog) ||
-      !identical(read_build("CHANGELOG.md"), readLines(changelog, warn = FALSE))
-  ) {
+  if (!("CHANGELOG.md" %in% tracked) || !file.exists(changelog)) {
     stop("The saved changelog differs from the Git build.", call. = FALSE)
+  }
+  built <- read_build("CHANGELOG.md")
+  saved <- readLines(changelog, warn = FALSE)
+  if (!identical(built, saved)) {
+    stop(
+      "The saved changelog differs from the Git build.",
+      .pub_lines_diff(built, saved),
+      call. = FALSE
+    )
   }
   labels <- unique(unlist(lapply(plan, `[[`, "labels"), use.names = FALSE))
   artifacts <- .dest_generated_items(plan)

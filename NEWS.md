@@ -1,12 +1,14 @@
 # projr (development version)
 
+* New opt-in `scripts` directory class (`directories.scripts`,
+  `directories.scripts-*`) for script folders. Reference them as
+  `"@<label>/..."` in `build.scripts`, `dev.scripts`, pipelines, stages and
+  hooks, and `projr_ignore_auto()` ignores rendered output beside documents in
+  them. Script directories are never hashed, cleared or archived.
 * File hashes use BLAKE3 by default and are stored as `<algorithm>:<hex>`.
   Choose `sha256` with `settings.hashing.algorithm`. Bare MD5 hashes in
   existing manifests, archives and fetch records stay readable and verifiable
   (#427, #1185).
-* With `clear-output: post`, clearing the final output directories after the
-  build no longer deletes files that scripts wrote there directly. Only files
-  present before the build and unchanged are removed (#1174).
 * Directory listings for hashing use one C++ pass, including when directories
   are excluded, instead of listing and then checking each entry again. Trees
   with links or special files still use the existing checks (#1197).
@@ -23,6 +25,19 @@
   (`PROJR_S3_CONCURRENCY`, default 8), and S3 publications that add many new
   objects list object shards instead of checking each object with a `HEAD`
   request (#1193, #1194).
+* Size-limited downloads no longer fail with "invalid version specification"
+  when libcurl reports a suffixed version such as `8.14.1-DEV` (common on
+  Windows and macOS) (#1199).
+* `projr_init(paths = ...)` accepts a supplied directory whose path is spelled
+  differently from its resolved form (a link, `/private/var` on macOS or a
+  Windows short name), and `projr_init_workspace()` keeps such folders
+  relative to the workspace root (#1199).
+* `projr_publish_retry()` ignores carriage returns in the build commit's
+  `CHANGELOG.md` when checking the saved changelog, and a mismatch now names
+  the first differing line (#1199).
+* With `clear-output: post`, clearing the final output directories after the
+  build no longer deletes files that scripts wrote there directly. Only files
+  present before the build and unchanged are removed (#1174).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,
