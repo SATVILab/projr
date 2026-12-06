@@ -713,7 +713,14 @@ projr_restore_check <- function(
   on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
   err <- NULL
   snap <- tryCatch(
-    .cas_get_stage(source, label, version, stage, hashing, expected = expected_hint),
+    .cas_get_stage(
+      source,
+      label,
+      version,
+      stage,
+      hashing,
+      expected = expected_hint
+    ),
     error = function(e) {
       err <<- conditionMessage(e)
       NULL
@@ -759,7 +766,16 @@ projr_restore_check <- function(
     }
   }
   list(
-    dir = .check_dir_row(label, arch, version, TRUE, TRUE, TRUE, "verified", ""),
+    dir = .check_dir_row(
+      label,
+      arch,
+      version,
+      TRUE,
+      TRUE,
+      TRUE,
+      "verified",
+      ""
+    ),
     issues = list()
   )
 }
@@ -777,11 +793,27 @@ projr_restore_check <- function(
   tryCatch(
     {
       if (source$type %in% c("local", "project")) {
-        .check_local_payload(source, producer, label, version, snap, hashing, verify)
+        .check_local_payload(
+          source,
+          producer,
+          label,
+          version,
+          snap,
+          hashing,
+          verify
+        )
       } else if (source$type == "github") {
         .with_github_token(
           source$token,
-          .check_github_payload(source, label, version, snap, workspace, hashing, verify)
+          .check_github_payload(
+            source,
+            label,
+            version,
+            snap,
+            workspace,
+            hashing,
+            verify
+          )
         )
       } else if (source$type == "s3") {
         .with_s3_target(
@@ -854,7 +886,11 @@ projr_restore_check <- function(
         available = FALSE,
         verified = FALSE,
         status = "missing_files",
-        detail = paste0("Directory ", label, " not declared in source project."),
+        detail = paste0(
+          "Directory ",
+          label,
+          " not declared in source project."
+        ),
         issues = .check_missing_issues(label, snap)
       ))
     }
@@ -965,7 +1001,13 @@ projr_restore_check <- function(
       available = FALSE,
       verified = FALSE,
       status = "missing_files",
-      detail = paste0("No matching directory found for ", label, " at ", version, "."),
+      detail = paste0(
+        "No matching directory found for ",
+        label,
+        " at ",
+        version,
+        "."
+      ),
       issues = .check_missing_issues(label, snap)
     )
 }
@@ -1007,7 +1049,13 @@ projr_restore_check <- function(
       available = FALSE,
       verified = FALSE,
       status = "missing_files",
-      detail = paste0("No release asset listed for ", label, " at ", version, "."),
+      detail = paste0(
+        "No release asset listed for ",
+        label,
+        " at ",
+        version,
+        "."
+      ),
       issues = .check_missing_issues(label, snap)
     ))
   }
@@ -1068,7 +1116,13 @@ projr_restore_check <- function(
       warning = function(w) stop(conditionMessage(w), call. = FALSE)
     )
   }
-  issues <- .check_compare_dir(stage, snap$files, hashing, label, snap$missing_hash)
+  issues <- .check_compare_dir(
+    stage,
+    snap$files,
+    hashing,
+    label,
+    snap$missing_hash
+  )
   if (!length(issues)) {
     return(list(ok = TRUE, available = TRUE, verified = TRUE))
   }
@@ -1172,12 +1226,25 @@ projr_restore_check <- function(
       available = FALSE,
       verified = FALSE,
       status = "missing_files",
-      detail = paste0("No matching remote files for ", label, " at ", version, "."),
+      detail = paste0(
+        "No matching remote files for ",
+        label,
+        " at ",
+        version,
+        "."
+      ),
       issues = .check_missing_issues(label, snap)
     )
 }
 
-.check_zenodo_payload <- function(source, label, snap, workspace, hashing, verify) {
+.check_zenodo_payload <- function(
+  source,
+  label,
+  snap,
+  workspace,
+  hashing,
+  verify
+) {
   target <- .download_target("zenodo", source$definition)
   if (!identical(target$id, source$version)) {
     return(list(
@@ -1185,7 +1252,11 @@ projr_restore_check <- function(
       available = FALSE,
       verified = FALSE,
       status = "missing_files",
-      detail = paste0("Zenodo did not return recorded version ", source$version, "."),
+      detail = paste0(
+        "Zenodo did not return recorded version ",
+        source$version,
+        "."
+      ),
       issues = .check_missing_issues(label, snap)
     ))
   }
@@ -1217,7 +1288,13 @@ projr_restore_check <- function(
     .download_fetch(target, full, source$definition$extract)
     .get_select_move(full, stage, source$root, source$files, label)
   }
-  issues <- .check_compare_dir(stage, snap$files, hashing, label, snap$missing_hash)
+  issues <- .check_compare_dir(
+    stage,
+    snap$files,
+    hashing,
+    label,
+    snap$missing_hash
+  )
   if (!length(issues)) {
     return(list(ok = TRUE, available = TRUE, verified = TRUE))
   }
@@ -1292,7 +1369,10 @@ projr_restore_check <- function(
   missing_hash <- character()
   valid <- !is.na(hashes) & nzchar(hashes) & .hash_is_valid(hashes)
   if (any(!valid)) {
-    missing_hash <- sort(unique(files[!valid & !is.na(files) & nzchar(files)]), method = "radix")
+    missing_hash <- sort(
+      unique(files[!valid & !is.na(files) & nzchar(files)]),
+      method = "radix"
+    )
   }
   keep <- valid & !is.na(files) & nzchar(files)
   out <- stats::setNames(hashes[keep], files[keep])
