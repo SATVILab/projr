@@ -2,6 +2,12 @@
 
 ## projr (development version)
 
+- Production builds now check during preflight whether Git ignores any
+  required build record paths (such as `.projr/manifests/<label>/` or
+  `.projr/builds/`) before running scripts or building the package,
+  reporting the ignored path and the matching ignore rule
+  ([\#1260](https://github.com/SATVILab/projr/issues/1260)).
+
 - Production builds no longer fail with “subscript out of bounds” after
   copying the built package when another output directory has no
   `package: true`.
