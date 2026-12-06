@@ -29,7 +29,9 @@ sets it:
 
 1.  `_projr-local.yml`
 2.  Named profiles, in the order they are selected (the first wins)
-3.  `_projr.yml`
+3.  `always` profiles from `profile.projr.always` that are not also
+    selected (the first wins)
+4.  `_projr.yml`
 
 Mappings merge key by key, so a profile can change one setting and keep
 the rest. Scalars and lists, including lists of mappings, replace the
@@ -56,7 +58,7 @@ No project needs all of these keys. Names such as `raw-data`, `shared`
 and `primary` are your own labels, remote titles and pipeline names.
 
 ``` yaml
-profile: [site-a]                  # projr profiles; or {projr: [...], quarto: [...]}
+profile: [site-a]                  # projr profiles; or {projr: [...] or {always: [...], default: [...]}, quarto: [...]}
 
 directories:
   raw-data:                        # label: raw*, cache*, output*, docs*, scripts*, or code
@@ -642,6 +644,10 @@ local files; a named profile file that sets it is an error.
 | `profile: site-a` or `profile: [site-a, cluster]` | Default projr profiles, earlier ones taking precedence. |
 | `profile: {projr: [site-a], quarto: [print]}` | Default projr and Quarto profiles separately. |
 | `profile: {projr: {always: [remotes], default: [site-a]}}` | Always-merged projr profiles (overridden by selected profiles) alongside default profiles. |
+| `profile: {always: [remotes], default: [site-a]}` | Shorthand for the line above; cannot be combined with `profile.projr`. |
+
+In every list the first-listed profile wins where profiles overlap, as
+in Quarto.
 
 The local file’s value takes precedence over the default file’s
 (`default` and `always` resolve independently, so a local `default`

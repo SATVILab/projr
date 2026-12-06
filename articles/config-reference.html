@@ -124,6 +124,9 @@ sets it:</p>
 <ol style="list-style-type: decimal">
 <li><code>_projr-local.yml</code></li>
 <li>Named profiles, in the order they are selected (the first wins)</li>
+<li>
+<code>always</code> profiles from <code>profile.projr.always</code>
+that are not also selected (the first wins)</li>
 <li><code>_projr.yml</code></li>
 </ol>
 <p>Mappings merge key by key, so a profile can change one setting and
@@ -154,7 +157,7 @@ Values are examples; the comments give the allowed values and defaults.
 No project needs all of these keys. Names such as <code>raw-data</code>,
 <code>shared</code> and <code>primary</code> are your own labels, remote
 titles and pipeline names.</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">profile</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">site-a</span><span class="kw">]</span><span class="co">                  # projr profiles; or {projr: [...], quarto: [...]}</span></span>
+<div class="sourceCode" id="cb1"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">profile</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">site-a</span><span class="kw">]</span><span class="co">                  # projr profiles; or {projr: [...] or {always: [...], default: [...]}, quarto: [...]}</span></span>
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
 <span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-data</span><span class="kw">:</span><span class="co">                        # label: raw*, cache*, output*, docs*, scripts*, or code</span></span>
@@ -2037,8 +2040,15 @@ sets it is an error.</p>
 <td>Always-merged projr profiles (overridden by selected profiles)
 alongside default profiles.</td>
 </tr>
+<tr class="even">
+<td><code>profile: {always: [remotes], default: [site-a]}</code></td>
+<td>Shorthand for the line above; cannot be combined with
+<code>profile.projr</code>.</td>
+</tr>
 </tbody>
 </table>
+<p>In every list the first-listed profile wins where profiles overlap,
+as in Quarto.</p>
 <p>The local file’s value takes precedence over the default file’s
 (<code>default</code> and <code>always</code> resolve independently, so
 a local <code>default</code> keeps the base file’s <code>always</code>

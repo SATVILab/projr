@@ -2,6 +2,11 @@
 
 ## projr (development version)
 
+- `profile.always` and `profile.default` are accepted as shorthand for
+  `profile.projr.always` and `profile.projr.default`. The configuration
+  guide now states the profile precedence rule: the first-listed profile
+  wins, as in Quarto.
+
 - New
   [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
   helper to resolve Git merge conflicts in `projr`’s own bookkeeping
