@@ -8,6 +8,12 @@
 - **Alexander Peslyak**. Contributor.  
   Bundled MD5 implementation
 
+- **BLAKE3 team**. Contributor.  
+  Bundled BLAKE3 portable C implementation (CC0 1.0)
+
+- **usethis authors**. Copyright holder.  
+  Licence templates in inst/templates
+
 ## Citation
 
 Source:

@@ -55,16 +55,25 @@ projr_path_get(
 
 Character. Path to directory requested.
 
-## Details
-
-DETAILS
-
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-if (interactive()) {
-  # EXAMPLE1
-}
-} # }
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-path")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("directories:", "  output:", "    path: _output"),
+  "_projr.yml"
+)
+
+# Staging path during a build
+projr_path_get("output", "table.csv")
+#> [1] ".projr/dev/output/table.csv"
+# Final path
+projr_path_get("output", "table.csv", safe = FALSE)
+#> [1] "_output/table.csv"
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

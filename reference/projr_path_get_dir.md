@@ -54,3 +54,24 @@ projr_path_get_dir(
 ## Value
 
 Character. Path to directory requested.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dir")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("directories:", "  raw-data:", "    path: _raw_data"),
+  "_projr.yml"
+)
+
+projr_path_get_dir("raw-data")
+#> [1] "_raw_data"
+dir.exists("_raw_data")
+#> [1] TRUE
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

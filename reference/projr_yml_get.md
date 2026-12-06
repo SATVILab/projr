@@ -30,3 +30,28 @@ A named list of project settings.
 ## See also
 
 [`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md)
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-yml-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("directories:", "  output:", "    path: _output"),
+  "_projr.yml"
+)
+
+projr_yml_get()
+#> $directories
+#> $directories$output
+#> $directories$output$path
+#> [1] "_output"
+#> 
+#> 
+#> 
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

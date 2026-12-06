@@ -2,6 +2,19 @@
 
 ## projr (development version)
 
+- CRAN preparation
+  ([\#146](https://github.com/SATVILab/projr/issues/146)): `DESCRIPTION`
+  lists the bundled BLAKE3 and licence-template authors and the optional
+  system requirements, and
+  [`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md),
+  [`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md),
+  [`projr_version_get()`](https://satvilab.github.io/projr/reference/projr_version_get.md),
+  [`projr_version_set()`](https://satvilab.github.io/projr/reference/projr_version_set.md),
+  [`projr_yml_get()`](https://satvilab.github.io/projr/reference/projr_yml_get.md)
+  and
+  [`projr_profile_get()`](https://satvilab.github.io/projr/reference/projr_profile_get.md)
+  have runnable examples that work in the temporary directory.
+
 - `profile.always` and `profile.default` are accepted as shorthand for
   `profile.projr.always` and `profile.projr.default`. The configuration
   guide now states the profile precedence rule: the first-listed profile

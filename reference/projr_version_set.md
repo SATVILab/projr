@@ -29,3 +29,24 @@ projr_version_set(version, only_if_exists = TRUE)
 ## Value
 
 Invisibly returns `TRUE` if successful.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-version-set")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("directories:", "  output:", "    path: _output"),
+  "_projr.yml"
+)
+writeLines("0.1.0", "VERSION")
+
+projr_version_set("0.2.0")
+readLines("VERSION")
+#> [1] "v0.2.0"
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```
