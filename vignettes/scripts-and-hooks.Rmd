@@ -255,11 +255,11 @@ production builds. Unlike scripts, there is no fallback between them.
 
 ### Execution details
 
-Hooks within a stage run in the order listed. Each R hook runs in an isolated
-child environment of the global environment, so objects created in one hook
-are not available in subsequent hooks. Each Python hook runs in its own
-Python process, like a Python build script. To share data between hooks, save to
-disk (e.g., `saveRDS()`).
+Hooks within a stage run in the order listed. R hooks and scripts share the
+build's R process, with a fresh evaluation environment for each file.
+Options, loaded packages and objects placed in that process's global workspace
+can be used by later R steps in the same build. Each Python hook runs in its
+own Python process. Use files to pass data between processes.
 
 Where hooks run in the build flow:
 

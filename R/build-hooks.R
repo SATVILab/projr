@@ -104,8 +104,6 @@
   if (!file.exists(path)) {
     stop(paste0("Hook '", path, "' does not exist."))
   }
-  # Run hook in an isolated child environment of the global environment
-  # This prevents hooks from cluttering the global environment or affecting each other
   label <- if (is.null(stage)) {
     "hook"
   } else if (stage == "post-output") {

@@ -147,8 +147,12 @@
   variables <- unique(grep("^[A-Za-z_][A-Za-z0-9_]*$", variables, value = TRUE))
   files <- c(env_files, file.path(root, c(locks, ".Renviron", ".Rprofile")))
   pinned <- all(file.exists(file.path(root, locks)))
+  session <- .build_user_context()
   packages <- if (r && pinned) {
-    utils::installed.packages(fields = "RemoteSha")[,
+    utils::installed.packages(
+      lib.loc = session$libraries,
+      fields = "RemoteSha"
+    )[,
       c("Package", "Version", "Built", "LibPath", "RemoteSha"),
       drop = FALSE
     ]
@@ -165,6 +169,7 @@
     info <- processx::run(
       .python_get(),
       c("-c", command),
+      env = session$env,
       error_on_status = FALSE
     )
     if (info$status == 0L) info$stdout
@@ -176,10 +181,11 @@
       R.version.string,
       R.version$platform,
       Sys.getlocale(),
-      .libPaths()
+      session$libraries
     ),
     environment = if (length(variables)) {
-      Sys.getenv(variables, unset = NA_character_)
+      env <- session$env %||% Sys.getenv()
+      stats::setNames(unname(env[variables]), variables)
     },
     packages = packages,
     python = interpreter

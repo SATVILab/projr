@@ -151,7 +151,10 @@
   .cli_step("Rendering README.Rmd")
   readme <- .readme_render_path()
   if (!.build_readme_rmd_render_detect_pkg_use()) {
-    return(.build_readme_rmd_render_impl(readme))
+    return(invisible(.build_user_call(
+      .build_readme_rmd_render_impl,
+      list(readme)
+    )))
   }
 
   .dep_install_only("pkgbuild")

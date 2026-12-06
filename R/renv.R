@@ -364,7 +364,12 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
 
 .ensure_biocmanager <- function() {
   if (!requireNamespace("BiocManager", quietly = TRUE)) {
-    try(renv::install("BiocManager", prompt = FALSE))
+    project <- getwd()
+    renv::install("BiocManager", project = project, prompt = FALSE)
+    loadNamespace(
+      "BiocManager",
+      lib.loc = renv::paths$library(project = project)
+    )
   }
 }
 
@@ -517,8 +522,7 @@ projr_renv_restore_and_update <- function(
   # Reads the current renv lockfile, extracts and categorizes packages as regular, Bioconductor, or GitHub.
   # Returns a list of package vectors.
 
-  renv::activate()
-  lockfile_list_pkg <- renv::lockfile_read()$Package
+  lockfile_list_pkg <- renv::lockfile_read("renv.lock")[["Packages"]]
   pkg_vec_regular <- character()
   pkg_vec_bioc <- character()
   pkg_vec_gh <- character()
@@ -643,6 +647,8 @@ projr_renv_restore_and_update <- function(
     )
     tryCatch(
       renv::restore(
+        project = getwd(),
+        lockfile = "renv.lock",
         packages = pkg_names,
         transactional = FALSE,
         prompt = FALSE
@@ -668,8 +674,7 @@ projr_renv_restore_and_update <- function(
 
   .ensure_cli()
 
-  installed_pkgs <- rownames(utils::installed.packages())
-  pkg_remaining <- pkg[!pkg %in% installed_pkgs]
+  pkg_remaining <- pkg[!.renv_project_has_packages(pkg)]
 
   if (length(pkg_remaining) == 0L) {
     return(invisible(FALSE))
@@ -681,9 +686,14 @@ projr_renv_restore_and_update <- function(
   .cli_info("Attempting to restore packages individually.")
 
   for (x in pkg_remaining) {
-    if (!requireNamespace(x, quietly = TRUE)) {
+    if (!.renv_project_has_packages(x)) {
       tryCatch(
-        renv::restore(packages = x, transactional = FALSE),
+        renv::restore(
+          project = getwd(),
+          lockfile = "renv.lock",
+          packages = x,
+          transactional = FALSE
+        ),
         error = function(e) {
           cli::cli_alert_danger(
             "Failed to restore package: {.pkg {x}}. Error: {e$message}"
@@ -694,6 +704,17 @@ projr_renv_restore_and_update <- function(
   }
 }
 
+.renv_project_has_packages <- function(packages) {
+  project <- getwd()
+  libraries <- c(
+    renv::paths$library(project = project),
+    renv::settings$external.libraries(project = project),
+    .Library
+  )
+  packages %in%
+    basename(find.package(packages, lib.loc = libraries, quiet = TRUE))
+}
+
 .renv_install <- function(pkg, biocmanager_install, is_bioc) {
   # Installs packages using renv. If is_bioc and biocmanager_install are TRUE, uses BiocManager::install().
   # Otherwise, uses renv::install(). Logs errors on failure.
@@ -702,12 +723,16 @@ projr_renv_restore_and_update <- function(
 
   if (is_bioc) {
     if (biocmanager_install) {
-      .ensure_biocmanager()
       .cli_info(
         "Installing Bioconductor packages using BiocManager: {paste(pkg, collapse = ', ')}"
       )
       tryCatch(
-        BiocManager::install(pkg, update = TRUE, ask = FALSE),
+        {
+          .ensure_biocmanager()
+          library <- renv::paths$library(project = getwd())
+          dir.create(library, recursive = TRUE, showWarnings = FALSE)
+          BiocManager::install(pkg, lib = library, update = TRUE, ask = FALSE)
+        },
         error = function(e) {
           cli::cli_alert_danger(
             "Failed to install Bioconductor packages using BiocManager: {paste(pkg, collapse = ', ')}. Error: {e$message}"
@@ -719,7 +744,7 @@ projr_renv_restore_and_update <- function(
         "Installing Bioconductor packages using renv: {paste(pkg, collapse = ', ')}"
       )
       tryCatch(
-        renv::install(paste0("bioc::", pkg), prompt = FALSE),
+        renv::install(paste0("bioc::", pkg), project = getwd(), prompt = FALSE),
         error = function(e) {
           cli::cli_alert_danger(
             "Failed to install Bioconductor packages via renv: {paste(pkg, collapse = ', ')}. Error: {e$message}"
@@ -730,7 +755,7 @@ projr_renv_restore_and_update <- function(
   } else {
     .cli_info("Installing packages: {paste(pkg, collapse = ', ')}")
     tryCatch(
-      renv::install(pkg, prompt = FALSE),
+      renv::install(pkg, project = getwd(), prompt = FALSE),
       error = function(e) {
         cli::cli_alert_danger(
           "Failed to install packages: {paste(pkg, collapse = ', ')}. Error: {e$message}"
@@ -746,7 +771,6 @@ projr_renv_restore_and_update <- function(
 
   .ensure_cli()
 
-  installed_pkgs <- rownames(utils::installed.packages())
   # Extract package names once to avoid repeated sub() calls
   pkg_names <- vapply(
     pkg,
@@ -754,7 +778,7 @@ projr_renv_restore_and_update <- function(
     character(1),
     USE.NAMES = FALSE
   )
-  pkg_remaining <- pkg[!pkg_names %in% installed_pkgs]
+  pkg_remaining <- pkg[!.renv_project_has_packages(pkg_names)]
 
   if (length(pkg_remaining) == 0L) {
     return(invisible(FALSE))
@@ -774,12 +798,7 @@ projr_renv_restore_and_update <- function(
     USE.NAMES = FALSE
   )
   pkg_still_missing <- pkg_remaining[
-    !vapply(
-      pkg_remaining_names,
-      function(x) requireNamespace(x, quietly = TRUE),
-      logical(1),
-      USE.NAMES = FALSE
-    )
+    !.renv_project_has_packages(pkg_remaining_names)
   ]
 
   if (length(pkg_still_missing) == 0L) {
@@ -800,18 +819,13 @@ projr_renv_restore_and_update <- function(
     USE.NAMES = FALSE
   )
   for (i in seq_along(pkg_still_missing)) {
-    if (!requireNamespace(pkg_still_missing_names[i], quietly = TRUE)) {
+    if (!.renv_project_has_packages(pkg_still_missing_names[i])) {
       .renv_install(pkg_still_missing[i], biocmanager_install, is_bioc)
     }
   }
 
   pkg_final_missing <- pkg_still_missing[
-    !vapply(
-      pkg_still_missing_names,
-      function(x) requireNamespace(x, quietly = TRUE),
-      logical(1),
-      USE.NAMES = FALSE
-    )
+    !.renv_project_has_packages(pkg_still_missing_names)
   ]
 
   if (length(pkg_final_missing) == 0L) {

@@ -138,12 +138,12 @@
   root <- as.character(.path_get())
   labels <- as.character(fs::path_rel(scripts, start = root))
   python <- if ("python" %in% names(engines)) .python_get()
-  session <- getOption("projr.reproduce.session")
-  libraries <- if (is.null(session)) {
-    .libPaths()
-  } else {
-    session$run(function() .libPaths())
-  }
+  context <- .build_user_context()
+  libraries <- context$libraries
+  # Share the frozen configuration but keep the claim in the parent.
+  overrides <- c(PROJR_BUILD_LOCK = "", PROJR_PARALLEL_WORKER = "true")
+  env <- context$env %||% "current"
+  env[names(overrides)] <- overrides
   rscript <- file.path(
     R.home("bin"),
     if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript"
@@ -226,13 +226,7 @@
         if (is_r) rscript else python,
         args,
         wd = root,
-        # Share the frozen configuration but keep the exclusive build claim
-        # in the parent. A build in a different checkout stays serial here.
-        env = c(
-          "current",
-          PROJR_BUILD_LOCK = "",
-          PROJR_PARALLEL_WORKER = "true"
-        ),
+        env = env,
         stdout = paste0(logs[[i]], ".out"),
         stderr = paste0(logs[[i]], ".err"),
         cleanup_tree = TRUE,

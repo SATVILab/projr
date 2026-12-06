@@ -2,16 +2,22 @@
 % Please edit documentation in R/init-helper.R
 \name{projr_init_renviron}
 \alias{projr_init_renviron}
-\title{Set environment variables for projr_init}
+\title{Preview environment variables for projr setup}
 \usage{
 projr_init_renviron()
 }
+\value{
+Invisibly returns \code{TRUE} when entries were appended and \code{FALSE}
+otherwise.
+}
 \description{
-Set environment variables for \code{projr_init.}
-When set, \code{projr_init} will use these variables
-to provide options to populate the metadata.
-This function creates the \code{.Renviron} file
-for the user if it does not exist.
-It then adds the variables to the \code{.Renviron} file
-without any values set.
+Lists optional project metadata variables missing from the user's
+\code{.Renviron} (or the file named by \code{R_ENVIRON_USER}). In an interactive
+session, asks before appending empty entries to that file. Fill in the
+desired values and restart R to use them in \code{\link[=projr_init_prompt]{projr_init_prompt()}}.
+}
+\examples{
+\dontrun{
+projr_init_renviron()
+}
 }

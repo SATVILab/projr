@@ -618,92 +618,73 @@
 # convenience environment variables
 # ============================
 
-#' @title Set environment variables for projr_init
+#' Preview environment variables for projr setup
 #'
-#' @description
-#' Set environment variables for `projr_init.`
-#' When set, `projr_init` will use these variables
-#' to provide options to populate the metadata.
-#' This function creates the `.Renviron` file
-#' for the user if it does not exist.
-#' It then adds the variables to the `.Renviron` file
-#' without any values set.
+#' Lists optional project metadata variables missing from the user's
+#' `.Renviron` (or the file named by `R_ENVIRON_USER`). In an interactive
+#' session, asks before appending empty entries to that file. Fill in the
+#' desired values and restart R to use them in [projr_init_prompt()].
+#'
+#' @return Invisibly returns `TRUE` when entries were appended and `FALSE`
+#'   otherwise.
+#' @examples
+#' \dontrun{
+#' projr_init_renviron()
+#' }
 #' @export
 projr_init_renviron <- function() {
-  .init_renviron_create() |>
-    .init_renviron_add()
-}
-
-.init_renviron_create <- function() {
-  path <- .path_scoped_r(
-    scope = "user",
-    ".Renviron",
-    envvar = "R_ENVIRON_USER"
-  )
-  if (!file.exists(path)) {
-    file.create(path)
+  path <- Sys.getenv("R_ENVIRON_USER")
+  if (!nzchar(path)) {
+    path <- file.path(fs::path_home_r(), ".Renviron")
   }
-  invisible(path)
-}
-
-# Path to a user-level (or project-level) R configuration file, as
-# usethis's internal use_scoped_path_r() finds it.
-.path_scoped_r <- function(
-  scope = c("user", "project"),
-  ...,
-  envvar = NULL
-) {
-  scope <- match.arg(scope)
-  if (scope == "user" && !is.null(envvar)) {
-    env <- Sys.getenv(envvar, unset = "")
-    if (!identical(env, "")) {
-      return(fs::path_expand(env))
+  path <- .path_allow_resolve(path)
+  existing <- if (file.exists(path)) {
+    if (!utils::file_test("-f", path)) {
+      stop("Expected a regular .Renviron file at ", path, call. = FALSE)
     }
+    readLines(path, warn = FALSE)
+  } else {
+    character()
   }
-  root <- switch(
-    scope,
-    user = fs::path_home_r(),
-    project = .path_get()
-  )
-  fs::path(root, ...)
-}
-
-.init_renviron_add <- function(path) {
-  renviron_txt <- readLines(path, warn = FALSE)
-  renviron_txt <- .init_renviron_txt_update(renviron_txt)
-  writeLines(renviron_txt, path)
-  .newline_append(path)
-  .cli_info(
-    "Edit the .Renviron file at {path} to have default options for projr_init setup metadata.\nThe following variables are availabe:\n",
-    "  - PROJR_PATH_YML\n  - PROJR_FIRST_NAME\n  - PROJR_LAST_NAME\n",
-    "  - PROJR_EMAIL\n  - PROJR_GITHUB_USER_NAME\n",
-    "There must be no white space in the line.\n",
-    "For example, `PROJR_FIRST_NAME=Mogley` is valid,\n",
-    "but `PROJR_FIRST_NAME = Mogley` is not.\n",
-    "Restart R once they are set to use them.\n",
-    "They should be available for all new projects for this user."
-  )
-}
-
-.init_renviron_txt_update <- function(txt) {
-  nm_vec <- c(
+  keys <- c(
     "PROJR_PATH_YML",
     "PROJR_FIRST_NAME",
     "PROJR_LAST_NAME",
     "PROJR_EMAIL",
     "PROJR_GITHUB_USER_NAME"
   )
-  for (x in nm_vec) {
-    txt <- .init_renviron_add_ind(x, txt)
+  defined <- trimws(sub(
+    "=.*$",
+    "",
+    existing[grepl("=", existing, fixed = TRUE)]
+  ))
+  missing <- setdiff(keys, defined)
+  if (!length(missing)) {
+    message("All projr setup entries are present in ", path, ".")
+    return(invisible(FALSE))
   }
-  txt
-}
 
-.init_renviron_add_ind <- function(nm, txt) {
-  if (!any(grepl(paste0("^", nm), txt))) {
-    txt <- c(txt, paste0(nm, "="))
+  entries <- paste0(missing, "=")
+  message("Optional entries for ", path, ":\n", paste(entries, collapse = "\n"))
+  if (
+    !.is_interactive_and_not_test() ||
+      !isTRUE(utils::askYesNo(
+        paste("Append these entries to", path, "?"),
+        default = FALSE
+      ))
+  ) {
+    return(invisible(FALSE))
   }
-  txt
+  cat(
+    if (length(existing)) "\n",
+    paste(entries, collapse = "\n"),
+    "\n",
+    sep = "",
+    file = path,
+    append = TRUE
+  )
+  message("Fill in the desired values in ", path, " and restart R.")
+  invisible(TRUE)
 }
 
 # ============================
