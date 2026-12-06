@@ -9,6 +9,9 @@
 * An output package (`directories.<label>.package`) is built after roxygen and
   the citation files, so its help, `NAMESPACE` and `inst/CITATION` match the
   build commit (#1174).
+* On Windows, a rejected build commit now restores the build's own Git index
+  entries. The restore wrote its input with CRLF line endings, so Git saw a
+  trailing carriage return on every path and left the index unchanged.
 
 # projr 0.19.0
 
