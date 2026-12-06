@@ -64,3 +64,24 @@ test_that("workspaces keep names and settings and use the selected repo list", {
     expect_true("other" %in% jsonlite::fromJSON(path)$folders$path)
   })
 })
+
+test_that("workspace folders spelled through a link stay relative", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  link <- file.path(withr::local_tempdir(), "link")
+  fs::link_create(root, link)
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    projr_init_compendium("owner/analysis analysis", "analysis", project = root)
+    path <- projr_init_workspace(folders = file.path(link, "analysis"))
+    expect_identical(
+      vapply(
+        jsonlite::fromJSON(path, simplifyVector = FALSE)$folders,
+        `[[`,
+        "",
+        "path"
+      ),
+      c(".", "analysis")
+    )
+  })
+})

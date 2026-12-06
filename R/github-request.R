@@ -150,6 +150,17 @@
   x[!vapply(x, is.null, logical(1))]
 }
 
+# Whether libcurl is at least `version`. Builds such as "8.14.1-DEV" carry a
+# suffix that numeric_version() rejects, so compare the leading numbers and
+# treat an unparseable version as older.
+.curl_version_at_least <- function(
+  version,
+  current = curl::curl_version()$version
+) {
+  current <- regmatches(current, regexpr("^[0-9]+([.][0-9]+)*", current))
+  length(current) == 1L && numeric_version(current) >= version
+}
+
 .gh_request_useragent <- function() {
   paste0(
     "libcurl/",
@@ -472,8 +483,7 @@
     if (
       check_response ||
         is.finite(limit) &&
-          (limit == 0 ||
-            numeric_version(curl::curl_version()$version) < "8.4.0")
+          (limit == 0 || !.curl_version_at_least("8.4.0"))
     ) {
       # Count actual bytes when libcurl cannot enforce the response's limit.
       con <- if (is.null(dest_file)) {

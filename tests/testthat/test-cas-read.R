@@ -160,10 +160,12 @@ test_that("an explicit CAS ID disambiguates versions and must agree with a suppl
 
 test_that("public GitHub CAS reads use the producer branch's exact locator", {
   skip_if(.is_test_select())
+  .test_skip_if_long_windows_path()
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("share", repo = "fixture/storage")
-  root <- withr::local_tempdir()
-  scratch <- withr::local_tempdir()
+  # The locator path is resolved (/private/var on macOS), so resolve its root.
+  root <- as.character(fs::path_real(withr::local_tempdir()))
+  scratch <- as.character(fs::path_real(withr::local_tempdir()))
   inputs <- fs::dir_create(file.path(root, "inputs"))
   writeLines("first", file.path(inputs, "file"))
   dest <- .cas_github_store(
@@ -254,6 +256,7 @@ test_that("reproduction can recover recorded output hashes from a CAS-only archi
 
 test_that("a fresh reproduction uses the build's published locator but keeps its code", {
   skip_if(.is_test_select())
+  .test_skip_if_long_windows_path()
   skip_if(!nzchar(Sys.which("git")))
   base <- withr::local_tempdir()
   producer <- fs::dir_create(file.path(base, "producer"))

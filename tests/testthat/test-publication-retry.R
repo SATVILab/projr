@@ -1,8 +1,10 @@
 test_that("an accepted build retries only its pending archive with the saved bytes", {
   skip_if(.is_test_select())
+  .test_skip_if_long_windows_path()
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
-  parent <- withr::local_tempdir()
+  # Resolve so the upload mock matches resolved remote paths (macOS /private).
+  parent <- as.character(fs::path_real(withr::local_tempdir()))
   project <- file.path(parent, "checkout")
   origin <- file.path(parent, "origin")
   first <- file.path(parent, "first")
