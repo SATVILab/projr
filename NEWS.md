@@ -1,5 +1,9 @@
 # projr (development version)
 
+* New `projr_reconcile()` helper to resolve Git merge conflicts in `projr`'s
+  own bookkeeping files (`VERSION`, `DESCRIPTION`'s `Version` field,
+  `CHANGELOG.md`, `.projr/builds/`, and `.projr/manifests/`), supporting both
+  disjoint-history `"merge"` and single-side `"ours"`/`"theirs"` modes (#1215).
 * `vignettes/collaboration.Rmd` now explains how `VERSION`, `DESCRIPTION`,
   `.projr/builds/`, `.projr/manifests/` and `CHANGELOG.md` behave when branches
   merge, and how to recover from dev-only, disjoint-version and colliding-version
