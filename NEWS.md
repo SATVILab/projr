@@ -1,3 +1,10 @@
+# projr (development version)
+
+* `vignettes/collaboration.Rmd` now explains how `VERSION`, `DESCRIPTION`,
+  `.projr/builds/`, `.projr/manifests/` and `CHANGELOG.md` behave when branches
+  merge, and how to recover from dev-only, disjoint-version and colliding-version
+  merges (#1215).
+
 # projr 0.20.0
 
 * New opt-in `scripts` directory class (`directories.scripts`,
