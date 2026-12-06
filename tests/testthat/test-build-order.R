@@ -135,3 +135,30 @@ test_that("a failing post hook keeps the completed build", {
   expect_identical(readLines("_output/new.txt"), "new")
   expect_identical(.buildlog_last_version(), "v0.0.2")
 })
+
+test_that("clear-output post keeps files scripts write to final outputs", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$`clear-output` <- "post"
+  yaml::write_yaml(config, "_projr.yml")
+  fs::dir_create(c("_output/old", "_output/kept"))
+  writeLines("stale", "_output/old/stale.txt")
+  writeLines("before", "_output/kept/rewritten.txt")
+  writeLines(
+    c(
+      'writeLines("staged", projr::projr_path_get("output", "staged.txt"))',
+      'writeLines("direct", file.path("_output", "direct.txt"))',
+      'Sys.sleep(1.1)',
+      'writeLines("after", file.path("_output", "kept", "rewritten.txt"))'
+    ),
+    "analysis.R"
+  )
+  expect_true(projr_build_patch(msg = "Post", project = project))
+  expect_setequal(
+    list.files("_output", recursive = TRUE),
+    c("staged.txt", "direct.txt", "kept/rewritten.txt")
+  )
+  expect_false(dir.exists("_output/old"))
+  expect_identical(readLines("_output/kept/rewritten.txt"), "after")
+})

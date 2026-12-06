@@ -45,6 +45,11 @@
 .build_clear_pre_output_label <- function(label, clear_output) {
   projr_path_get_dir(label, safe = TRUE, create = FALSE) |>
     .dir_clear_build()
+  if (clear_output == "post") {
+    # Remember what the final directory holds now, so clearing after the
+    # build keeps what scripts write there directly.
+    .build_clear_post_record(label)
+  }
   if (clear_output == "pre") {
     # clear unsafe directories, as if we are clearing
     # beforehand we are allowing user to save there
