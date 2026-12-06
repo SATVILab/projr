@@ -310,8 +310,7 @@ Production build:
   6. Post-output hooks
   7. Hash outputs, Git commit (if configured)
   8. Distribute to remotes
-  9. Set the development version
- 10. Post-build hooks
+  9. Post-build hooks
 
 Development build:
   1. Dev pre-build hooks
@@ -323,12 +322,12 @@ Development build:
 
 What hooks see in a production build:
 
-- `pre` and `post-output` hooks: `projr_version_get()` gives the
-  development version until the version bump, then the build version.
+- `pre` and `post-output` hooks: `projr_version_get()` gives the pre-build
+  version until the version bump, then the build version.
   `PROJR_BUILD_VERSION` always holds the version being built.
 - `post` hooks: the build is complete, so `projr_version_get()` gives the
-  new development version (for example `0.0.2-1`). Use
-  `PROJR_BUILD_VERSION` for the released version.
+  completed build version (for example `0.0.2`), matching
+  `PROJR_BUILD_VERSION`.
 
 Like scripts, all hook files are validated before the build starts.
 A missing hook file causes an immediate error. A failing `pre` or

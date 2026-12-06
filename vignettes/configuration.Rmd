@@ -371,8 +371,8 @@ nested source documents.
 
 Use `projr_build_dev()` to iterate. It preserves the current project version
 and can run before the project has one. If the version is that of the last
-completed production build, for example in a fresh clone, it first sets the
-development successor (such as `0.0.2-1`). An unversioned project stages its
+completed production build, it first sets the development successor (such as
+`0.0.2-1`). An unversioned project stages its
 working files in `.projr/dev/`. The `@version` placeholder requires
 a version set by a production build or by `projr_version_set()`.
 Development builds keep earlier build folders; set `dev.clear-old-builds: true`

@@ -630,7 +630,7 @@ Build steps with remotes configured:
 3. Hash output files, update manifest
 4. Git commit and push (if configured)
 5. Upload to remotes, creating a GitHub release only now, then record the publication at each one
-6. Set the development version and run post-build hooks
+6. Run post-build hooks
 
 Each destination keeps `VERSION-history.csv`, `BUILD-history.csv` and a
 readable `VERSION` generated from them. Open `VERSION` to see which directory

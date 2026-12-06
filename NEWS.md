@@ -1,5 +1,10 @@
 # projr (development version)
 
+* Production builds no longer bump `VERSION`/`DESCRIPTION` to a development
+  version (e.g. `0.0.2` to `0.0.2-1`) after completing, so the working tree
+  stays clean and matches the build commit and pushed version. `post` hooks now
+  see the completed build version via `projr_version_get()`, and the next
+  `projr_build_dev()` moves the checkout to its development successor (#1234).
 * `parallel` script groups now accept standalone `.Rmd` and `.qmd` documents
   alongside `.R` and `.py` scripts, rendering them concurrently in separate
   worker processes with `args_engine` options, ignore prediction, and standard
