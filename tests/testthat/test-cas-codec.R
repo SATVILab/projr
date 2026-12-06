@@ -82,6 +82,7 @@ test_that("CAS stage preserves empty directories, reuses fetched objects and ver
   file <- file.path(source, "a.txt")
   writeBin(charToRaw("same\n"), file)
   file.copy(file, file.path(source, "nested", "b.txt"))
+  file.copy(file, file.path(source, "nested.txt"))
   put <- function(key, path) {
     target <- file.path(store, key)
     fs::dir_create(dirname(target))
@@ -98,11 +99,15 @@ test_that("CAS stage preserves empty directories, reuses fetched objects and ver
   expect_false(identical(first, second))
   expect_identical(.cas_snapshot_read(first, get)$directories[[1L]]$tree, root)
   stage <- file.path(base, "stage")
-  .cas_tree_checkout(root, stage, get)
+  digest <- .cas_hash_file(file)
+  expect_identical(
+    .cas_tree_checkout(root, stage, get),
+    c("a.txt" = digest, "nested.txt" = digest, "nested/b.txt" = digest)
+  )
   expect_equal(sum(startsWith(gets, "objects/")), 1L)
   expect_true(dir.exists(file.path(stage, "empty")))
   expect_identical(readLines(file.path(stage, "nested", "b.txt")), "same")
-  object <- file.path(store, .cas_key("file", .cas_hash_file(file)))
+  object <- file.path(store, .cas_key("file", digest))
   writeBin(charToRaw("damage"), object)
   expect_error(
     .cas_tree_checkout(root, file.path(base, "broken"), get),

@@ -681,6 +681,16 @@ projr_build_dev <- function(
         .version_v_add(version_run_on_list$desc[["run"]])
       }
     )
+  }
+  # Read-only prerequisites and credentials, also before slow work.
+  .build_pre_check_prerequisites(output_run, engines)
+  .build_pre_remotes_prepare(
+    bump_component = bump_component,
+    archive_github = archive_github,
+    archive_local = archive_local,
+    always_archive = always_archive
+  )
+  if (output_run) {
     .build_preflight_destinations(
       version_run_on_list$desc[["run"]],
       bump_component,
@@ -701,18 +711,9 @@ projr_build_dev <- function(
     .build_ensure_version()
   }
 
-  # check required env vars are present, and
-  # that we're not behind upstream remote,
-  # and that we have Git and  Git remote setup
-  .build_pre_check(output_run, engines)
+  # renv pre snapshot, and Git and Git remote setup
+  .build_pre_check(output_run)
 
-  # Prepare remote destinations (GitHub releases)
-  .build_pre_remotes_prepare(
-    bump_component = bump_component,
-    archive_github = archive_github,
-    archive_local = archive_local,
-    always_archive = always_archive
-  )
   .build_pre_register_archives(output_run, archive_github, archive_local)
 
   # update reng, ignore files, doc directory and version
@@ -887,8 +888,8 @@ projr_build_dev <- function(
 
   .cli_step("Recording build metadata")
   .build_renv_snapshot(output_run, phase = "post")
-  .build_roxygenise(output_run)
-  .build_cite(output_run)
+  # Help, NAMESPACE and citation files were generated with the outputs, before
+  # the output package was built (.build_copy()).
   # hash raw-data and outputs, then save manifest table
   .build_manifest_post(output_run)
 

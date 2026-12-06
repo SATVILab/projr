@@ -2,7 +2,10 @@
 # Pre-build
 # ==========================
 
-.build_pre_check <- function(output_run, engines = NULL) {
+# Checks that change nothing in the project: renderers, packages, required
+# environment variables and remote credentials. They run before raw-input
+# downloads, so a missing prerequisite fails a build quickly.
+.build_pre_check_prerequisites <- function(output_run, engines = NULL) {
   missing <- .build_renv_missing_renderers(engines, output_run)
   if (length(missing)) {
     stop(.build_renv_render_status(missing)$message, call. = FALSE)
@@ -16,8 +19,16 @@
   }
   .cli_debug("Checking production build prerequisites")
   .build_check_packages_available(output_run, engines)
-  .build_renv_snapshot(output_run)
   .build_env_check(output_run)
+  invisible(TRUE)
+}
+
+# Steps that may write: the renv snapshot and Git setup.
+.build_pre_check <- function(output_run) {
+  if (!output_run) {
+    return(invisible(FALSE))
+  }
+  .build_renv_snapshot(output_run)
   .build_git_check(output_run)
   .build_github_check(output_run)
 }

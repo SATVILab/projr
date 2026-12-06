@@ -86,6 +86,39 @@ test_that("source and restore use CAS trees when a checkout lacks archive manife
   })
 })
 
+test_that("CAS reuses verified BLAKE3 hashes and checks older manifest algorithms", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  input <- fs::dir_create(file.path(base, "input"))
+  store <- file.path(base, "archive")
+  file <- file.path(input, "file")
+  writeLines("data", file)
+  .cas_store_publish(store, c(raw = input), "v1.0.0")
+
+  rehash <- .restore_build_hashes
+  rehashes <- 0L
+  local_mocked_bindings(.restore_build_hashes = function(...) {
+    rehashes <<- rehashes + 1L
+    rehash(...)
+  })
+  read <- function(expected, algorithm) {
+    .cas_get_stage(
+      .cas_get_source("local", "archive", NULL, store, NULL, base),
+      "raw",
+      "v1.0.0",
+      tempfile(tmpdir = base),
+      list(algorithm = algorithm),
+      expected
+    )$files
+  }
+  expected <- c(file = paste0("blake3:", .cas_hash_file(file)))
+  expect_identical(read(expected, "sha256"), expected)
+  expect_identical(rehashes, 0L)
+  expected <- c(file = digest::digest(file = file, algo = "md5"))
+  expect_identical(read(expected, "blake3"), expected)
+  expect_identical(rehashes, 1L)
+})
+
 test_that("an explicit CAS ID disambiguates versions and must agree with a supplied version", {
   skip_if(.is_test_select())
   base <- withr::local_tempdir()

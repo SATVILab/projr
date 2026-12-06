@@ -1,0 +1,202 @@
+test_that("projr_get_check distinguishes availability from byte verification and reports file issues", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  project <- file.path(base, "producer")
+  fs::dir_create(file.path(project, "inputs"))
+  writeLines(
+    c(
+      "directories:",
+      "  raw-data: {path: inputs}",
+      "remotes:",
+      "  local:",
+      "    archive: {path: archive}"
+    ),
+    file.path(project, "_projr.yml")
+  )
+  writeLines("v0.1.0", file.path(project, "VERSION"))
+  archived <- file.path(project, "archive", "raw-data", "v0.1.0")
+  fs::dir_create(archived)
+  f1 <- file.path(archived, "a.txt")
+  f2 <- file.path(archived, "b.txt")
+  writeLines("alpha", f1)
+  writeLines("beta", f2)
+  h1 <- paste0("md5:", unname(tools::md5sum(f1)))
+  h2 <- paste0("md5:", unname(tools::md5sum(f2)))
+  rows <- data.frame(
+    label = "raw-data",
+    version = "v0.1.0",
+    hash = c(h1, h2),
+    fn = c("a.txt", "b.txt"),
+    stringsAsFactors = FALSE
+  )
+  .manifest_store_write(
+    rows,
+    file.path(project, ".projr", "manifests"),
+    legacy_path = NULL
+  )
+  .manifest_store_write(
+    rows,
+    file.path(project, "archive", "manifests"),
+    legacy_path = NULL
+  )
+  builds <- fs::dir_create(file.path(project, ".projr", "builds"))
+  jsonlite::write_json(
+    list(
+      version = "v0.1.0",
+      yml = list(directories = list(`raw-data` = list(path = "inputs")))
+    ),
+    file.path(builds, "v0.1.0.json"),
+    auto_unbox = TRUE
+  )
+
+  # Availability check does not claim byte verification and writes nothing.
+  out_dir <- file.path(base, "consumer")
+  fs::dir_create(out_dir)
+  withr::local_dir(out_dir)
+  avail <- projr_get_check("local", path = project, label = "raw-data")
+  expect_true(avail$ok)
+  expect_false(avail$verify)
+  expect_identical(avail$version, "v0.1.0")
+  expect_identical(avail$directories$label, "raw-data")
+  expect_true(avail$directories$manifest)
+  expect_true(avail$directories$available)
+  expect_false(avail$directories$verified)
+  expect_identical(avail$directories$status, "available")
+  expect_identical(nrow(avail$issues), 0L)
+  expect_identical(
+    list.files(out_dir, all.files = TRUE, no.. = TRUE),
+    character()
+  )
+
+  # Full verification checks bytes and marks verified = TRUE.
+  ver <- projr_get_check(
+    "local",
+    path = project,
+    label = "raw-data",
+    verify = TRUE
+  )
+  expect_true(ver$ok)
+  expect_true(ver$directories$verified)
+  expect_identical(ver$directories$status, "verified")
+  expect_identical(nrow(ver$issues), 0L)
+
+  # Hash mismatch: verify = FALSE still sees listed files; verify = TRUE flags a.txt.
+  writeLines("corrupted", f1)
+  avail_corrupt <- projr_get_check("local", path = project, label = "raw-data")
+  expect_true(avail_corrupt$ok)
+  expect_false(avail_corrupt$directories$verified)
+
+  ver_corrupt <- projr_get_check(
+    "local",
+    path = project,
+    label = "raw-data",
+    verify = TRUE
+  )
+  expect_false(ver_corrupt$ok)
+  expect_false(ver_corrupt$directories$verified)
+  expect_identical(ver_corrupt$directories$status, "verification_failed")
+  expect_identical(ver_corrupt$issues$file, "a.txt")
+  expect_identical(ver_corrupt$issues$issue, "hash_mismatch")
+  expect_identical(ver_corrupt$issues$expected, h1)
+  expect_false(identical(ver_corrupt$issues$actual, h1))
+
+  # Missing file is identified by path.
+  unlink(f2)
+  ver_missing <- projr_get_check(
+    "local",
+    path = project,
+    label = "raw-data",
+    verify = TRUE
+  )
+  expect_false(ver_missing$ok)
+  expect_true("missing_file" %in% ver_missing$issues$issue)
+  expect_true(
+    "b.txt" %in%
+      ver_missing$issues$file[ver_missing$issues$issue == "missing_file"]
+  )
+
+  # Missing recorded hash is identified by path.
+  writeLines("alpha", f1)
+  writeLines("beta", f2)
+  rows_no_hash <- rows
+  rows_no_hash$hash[rows_no_hash$fn == "b.txt"] <- ""
+  unlink(file.path(project, ".projr", "manifests"), recursive = TRUE)
+  unlink(file.path(project, "archive", "manifests"), recursive = TRUE)
+  .manifest_store_write(
+    rows_no_hash,
+    file.path(project, ".projr", "manifests"),
+    legacy_path = NULL
+  )
+  .manifest_store_write(
+    rows_no_hash,
+    file.path(project, "archive", "manifests"),
+    legacy_path = NULL
+  )
+
+  ver_no_hash <- projr_get_check(
+    "local",
+    path = project,
+    label = "raw-data",
+    verify = TRUE
+  )
+  expect_false(ver_no_hash$ok)
+  expect_identical(ver_no_hash$issues$file, "b.txt")
+  expect_identical(ver_no_hash$issues$issue, "missing_hash")
+
+  # Unreachable path returns a structured failure without throwing.
+  missing_res <- projr_get_check(
+    "local",
+    path = file.path(base, "does-not-exist"),
+    label = "raw-data"
+  )
+  expect_false(missing_res$ok)
+  expect_identical(missing_res$directories$status, "error")
+})
+
+test_that("projr_restore_check reports GitHub archive availability and stays read-only", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("gert")
+  .test_local_github_releases("archive")
+  project <- .test_setup_project(rm_engine = TRUE)
+  clone <- file.path(withr::local_tempdir(), "clone")
+  usethis::with_project(project, {
+    yml <- .yml_get("default")
+    yml$directories <- list(
+      "raw-data" = list(path = "_raw_data"),
+      "raw-blank" = list(path = "_raw_blank"),
+      output = list(path = "_output"),
+      cache = list(path = "_tmp")
+    )
+    yml$build <- list(
+      scripts = list(),
+      git = list(commit = TRUE, push = FALSE)
+    )
+    .yml_set(yml, "default")
+    writeLines("original", projr_path_get("raw-data", "data.txt"))
+    fs::dir_create(projr_path_get_dir("raw-blank", safe = FALSE))
+    projr_build_patch("First build", archive_github = TRUE)
+    gert::git_clone(project, clone)
+  })
+
+  usethis::with_project(clone, {
+    # Clone has no local _raw_data yet; restore check must stay read-only.
+    expect_false(file.exists("_raw_data/data.txt"))
+    res_avail <- projr_restore_check()
+    expect_true(res_avail$ok)
+    expect_setequal(res_avail$directories$label, c("raw-data", "raw-blank"))
+    expect_true(all(res_avail$directories$manifest))
+    expect_true(all(res_avail$directories$available))
+    expect_false(any(res_avail$directories$verified))
+    expect_true(all(res_avail$directories$status == "available"))
+    expect_false(file.exists("_raw_data/data.txt"))
+
+    # Even with local edits, verify = TRUE must not touch local inputs.
+    fs::dir_create("_raw_data")
+    writeLines("local-edit", "_raw_data/data.txt")
+    res_ver <- projr_restore_check(verify = TRUE)
+    expect_true(res_ver$ok)
+    expect_true(all(res_ver$directories$verified))
+    expect_true(all(res_ver$directories$status == "verified"))
+    expect_identical(readLines("_raw_data/data.txt"), "local-edit")
+  })
+})
