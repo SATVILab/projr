@@ -3,6 +3,11 @@
 * Builds on macOS no longer fail with "missing value where TRUE/FALSE needed"
   when hashing directories: the C++ directory walker returned a malformed flag
   there (#1197).
+* `projr_get_github()` reads a GitHub CAS archive's checkout locator when the
+  temporary directory is reached through a link, as on macOS (#1199).
+* Selective Git commits through gert find the selected file when its path and
+  the repository path are spelled differently (links, Windows short names)
+  (#1199).
 
 # projr 0.20.0
 

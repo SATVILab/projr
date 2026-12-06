@@ -505,6 +505,25 @@ test_that("selective Git commits treat filenames literally", {
   }
 })
 
+test_that("gert commits a selected file named through a linked path", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("gert")
+  skip_on_os("windows")
+  repo <- withr::local_tempdir()
+  link <- file.path(withr::local_tempdir(), "link")
+  fs::link_create(repo, link)
+  gert::git_init(repo)
+  gert::git_config_set("user.name", "Test", repo = repo)
+  gert::git_config_set("user.email", "test@example.invalid", repo = repo)
+  writeLines("selected", file.path(repo, "data.csv"))
+  # Spelled differently from gert's repository path (#1199).
+  withr::with_dir(
+    repo,
+    .git_commit_file_gert(file.path(link, "data.csv"), "data")
+  )
+  expect_identical(gert::git_ls(repo = repo)$path, "data.csv")
+})
+
 test_that("build ignores cover local credentials created after preflight", {
   skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")

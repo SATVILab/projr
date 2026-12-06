@@ -7,8 +7,11 @@ test_that("a production build commits and archives with gert only", {
   archive <- file.path(parent, "archive")
   fs::dir_create(project)
 
+  # Hide git. On Windows an empty PATH is unset and child R sessions cannot
+  # start, so keep only R's own directory there (#1199).
+  path <- if (.Platform$OS.type == "windows") R.home("bin") else ""
   withr::with_envvar(
-    c(PATH = "", PROJR_GIT_USE_GERT = "TRUE"),
+    c(PATH = path, PROJR_GIT_USE_GERT = "TRUE"),
     {
       usethis::with_project(
         project,
