@@ -296,8 +296,9 @@ These keys apply to production builds unless the notes say otherwise.
 |---|---|---|---|
 | `build.scripts` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` runs no scripts. Also used by development builds without `dev.scripts`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
-| `build.hooks.post` | As `pre` | None | Runs after the build. |
-| `build.hooks.both` | As `pre` | None | Runs in both phases. |
+| `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
+| `build.hooks.post` | As `pre` | None | Runs after the build is published and the development version is set. A failure here is reported but does not fail the build. |
+| `build.hooks.both` | As `pre` | None | Runs in `pre` and `post`. |
 | `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
@@ -406,7 +407,7 @@ default. See [fetching raw inputs](configuration.html#fetching-raw-inputs).
 | Key | Values | Default | Notes |
 |---|---|---|---|
 | `dev.scripts` | As `build.scripts` | `build.scripts` | **Replaced whole.** The `scripts` argument of `projr_build_dev()` takes precedence. |
-| `dev.hooks.pre`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
+| `dev.hooks.pre`, `dev.hooks.post-output`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
 | `dev.pipeline` | As `build.pipeline` | Scripts of `build.pipeline` | **Replaced whole.** When inherited, the pipeline's hooks do not run. |
 | `dev.clear-old-builds` | `true`, `false` | `false` | Deletes earlier build folders after a successful development build. |
 
@@ -546,7 +547,7 @@ with `build.pipeline`, `dev.pipeline` or the `pipeline` argument. See
 | Key | Values | Default | Notes |
 |---|---|---|---|
 | `pipelines.<name>.scripts` | As `build.scripts` | None | **Replaced whole.** |
-| `pipelines.<name>.hooks.pre`, `.post`, `.both` | Path or list | None | Build-wide hooks. |
+| `pipelines.<name>.hooks.pre`, `.post-output`, `.post`, `.both` | Path or list | None | Build-wide hooks, as under `build.hooks`. |
 | `pipelines.<name>.stages.<stage>.scripts` | As `build.scripts` | None | Required. **Replaced whole.** Stage names cannot contain `:` or `,`. |
 | `pipelines.<name>.stages.<stage>.inputs` | List of directory labels | None | |
 | `pipelines.<name>.stages.<stage>.outputs` | List of directory labels | None | Required unless `always-run: true`. Each label has one producing stage. |

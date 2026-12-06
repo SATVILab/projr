@@ -182,13 +182,22 @@ test_that("post-hook errors and interrupts keep their cause in the detailed log"
           c(output, detailed),
           fixed = TRUE
         )))
-        cause <- if (kind == "error") "hook failed" else "Build interrupted"
-        evidence <- c(
-          "Development Build: Post-Build",
-          "Running post-build hook hook.R",
-          cause,
-          "[X] FAILED"
-        )
+        # A failing post hook follows a completed build; an interrupt stops it.
+        evidence <- if (kind == "error") {
+          c(
+            "Development Build: Post-Build",
+            "Running post-build hook hook.R",
+            "The build completed, but a post-build hook failed: hook failed",
+            "[OK] SUCCESS"
+          )
+        } else {
+          c(
+            "Development Build: Post-Build",
+            "Running post-build hook hook.R",
+            "Build interrupted",
+            "[X] FAILED"
+          )
+        }
         positions <- vapply(
           evidence,
           function(x) match(TRUE, grepl(x, detailed, fixed = TRUE)),

@@ -1,3 +1,17 @@
+# Hook phases in the order a build runs them. `post-output` runs after
+# outputs are collected and before they are hashed, so its changes are part
+# of the build; `post` runs once the build is complete and published.
+# `both` adds a hook to `pre` and `post`.
+.hook_phases <- c("pre", "post-output", "post")
+.hook_keys <- c(.hook_phases, "both")
+
+.hook_phase_hooks <- function(hooks, stage) {
+  c(
+    as.character(unlist(hooks[[stage]])),
+    if (stage %in% c("pre", "post")) as.character(unlist(hooks[["both"]]))
+  )
+}
+
 .build_hooks_run <- function(stage, is_dev_build = FALSE) {
   for (path in .build_hooks_paths(stage, is_dev_build)) {
     .hook_run(path, stage)
@@ -14,8 +28,7 @@
   # For dev builds, use dev.hooks and ignore build.hooks
   # For production builds, use build.hooks and ignore dev.hooks
   if (is_dev_build) {
-    hooks <- .yml_dev_get_hooks(NULL)
-    return(c(as.character(hooks[[stage]]), as.character(hooks[["both"]])))
+    return(.hook_phase_hooks(.yml_dev_get_hooks(NULL), stage))
   }
 
   # Production builds: use build.hooks
@@ -58,8 +71,7 @@
       lapply(stages, \(stage) c(stage$pre, stage$post)),
       use.names = FALSE
     ),
-    .build_hooks_paths("pre", is_dev_build),
-    .build_hooks_paths("post", is_dev_build)
+    unlist(lapply(.hook_phases, .build_hooks_paths, is_dev_build))
   )
   if (any(.script_is_python(paths))) {
     .python_get()
@@ -69,6 +81,10 @@
 
 .build_post_hooks_run <- function(is_dev_build = FALSE) {
   .build_hooks_run("post", is_dev_build)
+}
+
+.build_post_output_hooks_run <- function(is_dev_build = FALSE) {
+  .build_hooks_run("post-output", is_dev_build)
 }
 
 .build_pre_hooks_run <- function(is_dev_build = FALSE) {
@@ -90,7 +106,13 @@
   }
   # Run hook in an isolated child environment of the global environment
   # This prevents hooks from cluttering the global environment or affecting each other
-  label <- if (is.null(stage)) "hook" else paste0(stage, "-build hook")
+  label <- if (is.null(stage)) {
+    "hook"
+  } else if (stage == "post-output") {
+    "post-output hook"
+  } else {
+    paste0(stage, "-build hook")
+  }
   .cli_step("Running {label} {path}")
   if (.script_is_python(path)) {
     return(.python_run(path))

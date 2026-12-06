@@ -10,6 +10,9 @@
   # this always happens because rmds' and qmds'
   # outputs need to be collected after build
   .build_copy_docs(output_run, engines, docs)
+  # Outputs are still where the scripts wrote them. Changes made here are
+  # moved, included and hashed with the rest of the build.
+  .build_post_output_hooks_run(!output_run)
 
   copy_output <- .build_copy_check(output_run)
   directories <- .yml_get(NULL)[["directories"]]

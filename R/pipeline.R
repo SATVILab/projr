@@ -107,7 +107,7 @@
   }
   scripts <- unlist(lapply(nodes, `[[`, "scripts"), use.names = TRUE)
   hooks_first <- .pipeline_inline_first("hooks", mode)
-  hooks <- lapply(c(pre = "pre", post = "post"), function(stage) {
+  hooks <- lapply(stats::setNames(.hook_phases, .hook_phases), function(stage) {
     own <- if (!inherit_scripts) {
       unlist(lapply(pipelines, function(pipeline) {
         .pipeline_hooks_stage(pipeline[["hooks"]], stage)
@@ -121,13 +121,14 @@
     name = names,
     scripts = scripts %||% character(),
     pre = hooks[["pre"]],
+    `post-output` = hooks[["post-output"]],
     post = hooks[["post"]],
     stages = if (any(!vapply(nodes, `[[`, logical(1), "barrier"))) nodes
   )
 }
 
 .pipeline_hooks_stage <- function(hooks, stage) {
-  c(as.character(unlist(hooks[[stage]])), as.character(unlist(hooks[["both"]])))
+  .hook_phase_hooks(hooks, stage)
 }
 
 # Inline entries run first unless the highest-precedence file that sets
@@ -169,7 +170,7 @@
     .yml_check_remote_mapping(
       hooks,
       paste0(key, ".hooks"),
-      c("pre", "post", "both")
+      .hook_keys
     )
     for (stage in names(hooks)) {
       .assert_chr(
@@ -204,6 +205,8 @@
   detail <- paste0(
     "Pipeline hooks: pre [",
     paste(plan[["pre"]], collapse = ", "),
+    "], post-output [",
+    paste(plan[["post-output"]], collapse = ", "),
     "], post [",
     paste(plan[["post"]], collapse = ", "),
     "]"
@@ -223,7 +226,11 @@
   entry <- list(
     name = plan[["name"]],
     scripts = unname(plan[["scripts"]]),
-    hooks = list(pre = plan[["pre"]], post = plan[["post"]])
+    hooks = list(
+      pre = plan[["pre"]],
+      `post-output` = plan[["post-output"]],
+      post = plan[["post"]]
+    )
   )
   if (length(decisions)) {
     entry$stages <- decisions
