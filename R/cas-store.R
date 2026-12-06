@@ -370,7 +370,6 @@
     get,
     prefetch = access$prefetch
   )
-  invisible(stage)
 }
 
 # A tracked project reference contains the same canonical document as the

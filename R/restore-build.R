@@ -570,7 +570,12 @@ projr_restore <- function(
     utils::unzip(zip, files = files, exdir = directory),
     warning = function(w) stop(conditionMessage(w), call. = FALSE)
   )
-  if (!identical(.restore_build_hashes(directory, hashing, expected = expected), expected)) {
+  if (
+    !identical(
+      .restore_build_hashes(directory, hashing, expected = expected),
+      expected
+    )
+  ) {
     stop(
       "Archive file hash does not match the selected build snapshot.",
       call. = FALSE

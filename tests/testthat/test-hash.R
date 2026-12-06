@@ -567,12 +567,18 @@ test_that("both engines hash named, binary and Unicode paths exactly as earlier 
         .hash_file(paths, engine, algorithm = algorithm, prefix = FALSE),
         raw_expected
       )
-      expect_identical(names(.hash_file(files, engine, algorithm = algorithm)), files)
+      expect_identical(
+        names(.hash_file(files, engine, algorithm = algorithm)),
+        files
+      )
       expect_identical(
         .hash_file(character(), engine, algorithm = algorithm),
         stats::setNames(character(), character())
       )
-      expect_identical(.hash_file(NULL, engine, algorithm = algorithm), character())
+      expect_identical(
+        .hash_file(NULL, engine, algorithm = algorithm),
+        character()
+      )
     }
   }
   expect_error(
@@ -674,6 +680,7 @@ test_that("directory hashing keeps hidden files, nested paths and file order", {
     "sub/projr/keep",
     "a",
     "sub/.hidden",
+    "sub/\u00e9.txt",
     "projr/drop",
     "sub/excluded/drop"
   )
@@ -702,6 +709,29 @@ test_that("directory hashing follows readable links and skips broken ones", {
   expected <- c("linked-directory/file", "linked-file", "nested/file")
   expect_identical(.hash_dir(root, "2.0.0")$fn, expected)
   expect_identical(.hash_dir(root, "2.0.0", "nested")$fn, expected[1:2])
+  expect_error(.hash_dir_files(root, allow_links = FALSE), "symbolic links")
+})
+
+test_that("directory scans keep native filenames with invalid UTF-8 bytes", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  skip_if_not(l10n_info()$`UTF-8`)
+  root <- withr::local_tempdir()
+  filename <- rawToChar(as.raw(c(255L, 255L, 252L)))
+  skip_if_not(file.create(file.path(root, filename)))
+  expect_warning(expect_identical(.hash_dir_files(root), filename), NA)
+})
+
+test_that("directory scans preserve the order of collation ties", {
+  skip_if(.is_test_select())
+  suppressWarnings(withr::local_locale(c(LC_COLLATE = "C.UTF-8")))
+  root <- withr::local_tempdir()
+  filenames <- c("\u00e9", "e\u0301", "a", "A", "\u00c1", "A\u0301")
+  skip_if_not(all(file.create(file.path(root, filenames))))
+  expected <- sort(list.files(root))
+  skip_if_not(length(expected) == length(filenames))
+  skip_if_not(is.unsorted(expected, strictly = TRUE))
+  expect_identical(.hash_dir_files(root), expected)
 })
 
 test_that("parallel file hashing matches serial hashes and recovers from worker errors", {
@@ -716,15 +746,21 @@ test_that("parallel file hashing matches serial hashes and recovers from worker 
   writeLines("small", paths[1])
   writeBin(rep(as.raw(0:255), 1000), paths[2])
   for (engine in c("cpp", "legacy")) {
-    serial <- .hash_file(paths, engine, 1L)
-    expect_identical(.hash_file(paths, engine, 2L), serial)
+    serial <- .hash_file(paths, engine, 1L, algorithm = "blake3")
+    expect_identical(
+      .hash_file(paths, engine, 2L, algorithm = "blake3"),
+      serial
+    )
     expect_error(
-      .hash_file(c(paths, "missing-file"), engine, 2L),
+      .hash_file(c(paths, "missing-file"), engine, 2L, algorithm = "blake3"),
       "missing-file"
     )
-    expect_identical(.hash_file(paths[2:1], engine, 4L), serial[2:1])
     expect_identical(
-      .hash_file(character(), engine, 2L),
+      .hash_file(paths[2:1], engine, 4L, algorithm = "blake3"),
+      serial[2:1]
+    )
+    expect_identical(
+      .hash_file(character(), engine, 2L, algorithm = "blake3"),
       setNames(character(), character())
     )
   }
@@ -737,11 +773,11 @@ test_that("hash workers are limited to the number of files", {
       rep(as.character(Sys.getpid()), length(fn))
     }
   )
-  pids <- .hash_file(c("a", "b"), "cpp", 4L)
+  pids <- .hash_file(c("a", "b"), "cpp", 4L, algorithm = "blake3")
   expect_length(unique(pids), 2L)
   expect_false(paste0("blake3:", Sys.getpid()) %in% pids)
   expect_identical(
-    unname(.hash_file("a", "cpp", 4L)),
+    unname(.hash_file("a", "cpp", 4L, algorithm = "blake3")),
     paste0("blake3:", Sys.getpid())
   )
 })
@@ -768,14 +804,11 @@ test_that("hash format detection and validation support prefixed and legacy bare
   writeLines("alpha", f1)
   writeLines("beta", f2)
 
-  b3 <- .hash_file(c("a.txt" = f1, "b.txt" = f2), algorithm = "blake3")
-  s256 <- .hash_file(c("a.txt" = f1, "b.txt" = f2), algorithm = "sha256")
-  m_pref <- .hash_file(c("a.txt" = f1, "b.txt" = f2), algorithm = "md5")
-  m_bare <- .hash_file(
-    c("a.txt" = f1, "b.txt" = f2),
-    algorithm = "md5",
-    prefix = FALSE
-  )
+  paths <- c("a.txt" = f1, "b.txt" = f2)
+  b3 <- .hash_file(paths, "cpp", 1L, algorithm = "blake3")
+  s256 <- .hash_file(paths, "cpp", 1L, algorithm = "sha256")
+  m_pref <- .hash_file(paths, "cpp", 1L, algorithm = "md5")
+  m_bare <- .hash_file(paths, "cpp", 1L, algorithm = "md5", prefix = FALSE)
 
   expect_true(all(.hash_is_valid(c(b3, s256, m_pref, m_bare))))
   expect_false(.hash_is_valid("not-a-hash"))
@@ -810,7 +843,10 @@ test_that("hash format detection and validation support prefixed and legacy bare
     m_bare
   )
 
-  mixed <- c("a.txt" = unname(m_bare[["a.txt"]]), "b.txt" = unname(s256[["b.txt"]]))
+  mixed <- c(
+    "a.txt" = unname(m_bare[["a.txt"]]),
+    "b.txt" = unname(s256[["b.txt"]])
+  )
   expect_true(isTRUE(.hash_spec_detect(mixed)$mixed))
   expect_identical(
     .restore_build_hashes(root, hashing, expected = mixed),
@@ -881,9 +917,13 @@ test_that("projr_source accepts legacy bare MD5 fetch records without false conf
     label = "raw-data",
     fn = "x.txt",
     version = "v0.2.0",
-    hash = unname(.hash_file(file.path(dir_v2, "x.txt"), algorithm = "blake3"))
+    hash = unname(.hash_file(file.path(dir_v2, "x.txt"), "cpp", 1L, "blake3"))
   )
-  .manifest_store_write(rbind(rows_v1, rows_v2), file.path(archive, "manifests"), NULL)
+  .manifest_store_write(
+    rbind(rows_v1, rows_v2),
+    file.path(archive, "manifests"),
+    NULL
+  )
   writeLines("0.2.0", file.path(archive, "VERSION"))
 
   project <- file.path(base, "consumer")
@@ -913,8 +953,14 @@ test_that("projr_source accepts legacy bare MD5 fetch records without false conf
   expect_true(projr_source(version = "0.1.0"))
   expect_identical(readLines("inputs/x.txt"), "old")
   # Record has bare MD5 from v0.1.0; upgrading to blake3 v0.2.0 must not conflict
-  expect_true(grepl("^[0-9a-f]{32}$", .source_record_read("raw-data")$files[["x.txt"]]))
+  expect_true(grepl(
+    "^[0-9a-f]{32}$",
+    .source_record_read("raw-data")$files[["x.txt"]]
+  ))
   expect_true(projr_source(version = "0.2.0"))
   expect_identical(readLines("inputs/x.txt"), "new")
-  expect_true(startsWith(.source_record_read("raw-data")$files[["x.txt"]], "blake3:"))
+  expect_true(startsWith(
+    .source_record_read("raw-data")$files[["x.txt"]],
+    "blake3:"
+  ))
 })
