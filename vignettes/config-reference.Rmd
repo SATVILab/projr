@@ -625,6 +625,10 @@ a named profile file that sets it is an error.
 | `profile: site-a` or `profile: [site-a, cluster]` | Default projr profiles, earlier ones taking precedence. |
 | `profile: {projr: [site-a], quarto: [print]}` | Default projr and Quarto profiles separately. |
 | `profile: {projr: {always: [remotes], default: [site-a]}}` | Always-merged projr profiles (overridden by selected profiles) alongside default profiles. |
+| `profile: {always: [remotes], default: [site-a]}` | Shorthand for the line above; cannot be combined with `profile.projr`. |
+
+In every list the first-listed profile wins where profiles overlap, as in
+Quarto.
 
 The local file's value takes precedence over the default file's (`default` and
 `always` resolve independently, so a local `default` keeps the base file's
