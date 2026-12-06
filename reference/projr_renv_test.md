@@ -37,3 +37,12 @@ projr_renv_test(files_to_copy = NULL, delete_lib = TRUE)
 `TRUE` if
 [`renv::restore()`](https://rstudio.github.io/renv/reference/restore.html)
 succeeds, `FALSE` otherwise.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# Installs packages from the network into a temporary library
+projr_renv_test()
+} # }
+```

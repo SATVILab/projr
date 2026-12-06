@@ -130,6 +130,8 @@ Main functions for project workflow
   : Clone and build the projects of a compendium
 - [`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md)
   : Install uv for projr
+- [`projr_cache_clear()`](https://satvilab.github.io/projr/reference/projr_cache_clear.md)
+  : Clear projr's user cache
 - [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
   : Set up Hugging Face repositories for publishing
 - [`projr_get()`](https://satvilab.github.io/projr/reference/projr_get.md)

@@ -49,20 +49,41 @@ Invisible TRUE if license was set successfully.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Simple format - just license type
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-license-set")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  raw-data:",
+    "    path: _raw_data",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Simple format: just the licence type
 projr_yml_dir_license_set("CC-BY", "output")
 
-# Full format with custom authors and year
+# Full format with authors and year
 projr_yml_dir_license_set(
   "MIT",
   "raw-data",
   authors = c("Jane Doe", "John Smith"),
   year = 2024
 )
-
-# Set license for multiple directories
-projr_yml_dir_license_set("Apache-2.0", "output")
-projr_yml_dir_license_set("Apache-2.0", "docs")
-} # }
+projr_yml_dir_license_get("raw-data")
+#> $type
+#> [1] "MIT"
+#> 
+#> $authors
+#> [1] "Jane Doe"   "John Smith"
+#> 
+#> $year
+#> [1] 2024
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

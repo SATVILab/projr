@@ -101,7 +101,7 @@ Invisibly, a data frame with one row per remote: `title`, `repo`,
 
 ``` r
 if (FALSE) { # \dontrun{
-projr_init_hf(repo = "my-lab/study-data")
-projr_init_hf() # check every hf remote
+# Needs network access and a Hugging Face token
+projr_init_hf("hub", repo = "owner/data", token = "projr")
 } # }
 ```

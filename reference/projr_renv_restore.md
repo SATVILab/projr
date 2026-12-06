@@ -66,6 +66,7 @@ arguments.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Installs packages from the network into the project library
 # Restore all packages
 projr_renv_restore()
 

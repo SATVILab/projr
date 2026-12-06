@@ -92,6 +92,7 @@ frame with columns `service`, `suffix`, `env_var`, `available`, and
 
 ``` r
 if (FALSE) { # \dontrun{
+# Stores credentials; asks for tokens interactively
 projr_auth_gh()
 projr_auth_hf(suffix = "projr")
 projr_auth_zenodo()

@@ -189,3 +189,49 @@ projr_build_patch(
 ## Value
 
 Invisibly returns `TRUE` when the build completes.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-build")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+
+# \donttest{
+# Run analysis.R, bump the patch version and move its output to _output
+projr_build_patch(msg = "First build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+projr_version_get()
+#> [1] "0.0.2"
+list.files("_output")
+#> [1] "result.txt"
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

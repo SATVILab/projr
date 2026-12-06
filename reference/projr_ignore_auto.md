@@ -25,7 +25,39 @@ Called primarily for its side effects (modifying `.gitignore` and/or
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-ignore-auto")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
 projr_ignore_auto()
-} # }
+readLines(".gitignore")
+#>  [1] "# Start of projr section: do not edit by hand (update with projr_ignore_auto())"
+#>  [2] "/_output/**"                                                                    
+#>  [3] ""                                                                               
+#>  [4] "/.projr/manifests/.versions.lock"                                               
+#>  [5] "/.projr/build.lock"                                                             
+#>  [6] "/.projr/recovery/"                                                              
+#>  [7] "/.projr/pending-publications/"                                                  
+#>  [8] "/.projr/logs/**"                                                                
+#>  [9] "/.projr/source/**"                                                              
+#> [10] "/.projr/stages/"                                                                
+#> [11] "/.projr/v*/"                                                                    
+#> [12] "/.projr/dev/"                                                                   
+#> [13] ".Renviron"                                                                      
+#> [14] ".env"                                                                           
+#> [15] ".env.local"                                                                     
+#> [16] ".httr-oauth"                                                                    
+#> [17] "_environment.local"                                                             
+#> [18] "# End of projr section"                                                         
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

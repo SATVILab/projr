@@ -29,11 +29,29 @@ Invisible character vector of labels that were updated.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Update all directories with license configurations
-projr_yml_dir_license_update()
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-license-update")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  raw-data:",
+    "    path: _raw_data",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-# Update specific directories
-projr_yml_dir_license_update(c("raw-data", "output"))
-} # }
+projr_yml_dir_license_set("CC-BY", "raw-data")
+dir.create("_raw_data")
+
+# Write LICENSE files into every directory with a licence configured
+projr_yml_dir_license_update()
+#> ℹ Updated license settings for: raw-data
+file.exists("_raw_data/LICENSE")
+#> [1] TRUE
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

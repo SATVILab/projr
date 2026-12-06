@@ -27,3 +27,27 @@ file already exists.
 
 [`projr_profile_create_local()`](https://satvilab.github.io/projr/reference/projr_profile_create_local.md),
 [`projr_profile_get()`](https://satvilab.github.io/projr/reference/projr_profile_get.md)
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-profile-create")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_profile_create("test")
+file.exists("_projr-test.yml")
+#> [1] TRUE
+projr_profile_delete("test")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

@@ -127,30 +127,81 @@ or
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Query changes between v0.0.1 and v0.0.2
-projr_manifest_changes("0.0.1", "0.0.2")
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-manifest")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+writeLines(
+  'writeLines("changed", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+projr_build_patch(msg = "Second build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.3
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.3/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
 
-# Query changes in output directory only
-projr_manifest_changes("0.0.1", "0.0.2", label = "output")
-
-# Query changes from earliest version to current
+# Files added, modified or removed between the two builds
 projr_manifest_changes()
-} # }
-
-if (FALSE) { # \dontrun{
-# Query all changes from v0.0.1 to current
-projr_manifest_range("0.0.1")
-
-# Query changes in a specific range
-projr_manifest_range("0.0.1", "0.0.5")
-} # }
-
-if (FALSE) { # \dontrun{
-# Query last changes for current version
+#>    label         fn change_type
+#> 1 output result.txt    modified
+#>                                                                 hash_from
+#> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
+#>                                                                   hash_to
+#> 1 blake3:cbeb7950aa328c4cf8da7a717ddd45858f5b9e40d3ec6b8d3ad329b887d789bd
+projr_manifest_changes(label = "output")
+#>    label         fn change_type
+#> 1 output result.txt    modified
+#>                                                                 hash_from
+#> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
+#>                                                                   hash_to
+#> 1 blake3:cbeb7950aa328c4cf8da7a717ddd45858f5b9e40d3ec6b8d3ad329b887d789bd
+projr_manifest_range(projr_buildlog()$version)
+#>    label         fn version_first version_last_change
+#> 1 output result.txt        v0.0.3              v0.0.3
+#>                                                                      hash
+#> 1 blake3:cbeb7950aa328c4cf8da7a717ddd45858f5b9e40d3ec6b8d3ad329b887d789bd
 projr_manifest_last_change()
-
-# Query last changes as of v0.0.5
-projr_manifest_last_change("0.0.5")
-} # }
+#>    label version_last_change n_files
+#> 1 output              v0.0.3       1
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

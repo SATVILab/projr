@@ -72,3 +72,29 @@ projr_yml_dest_add_github(
 ## Value
 
 Invisibly returns `TRUE` after updating the configuration file.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-github")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Publishes to a GitHub release of the project's repository at builds
+projr_yml_dest_add_github("archive", content = "output")
+projr_yml_get()$remotes$github
+#> $archive
+#> named list()
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

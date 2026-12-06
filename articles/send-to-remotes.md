@@ -410,9 +410,10 @@ install Python for this. projr uses the first of:
 1.  a Python that already has `huggingface_hub` (1.0 or later) and
     `hf_xet` (`PROJR_PYTHON`, else `python3`, else `python`);
 2.  [uv](https://docs.astral.sh/uv/), which downloads a suitable Python
-    and the packages into its own cache the first time (a few seconds)
-    and reuses them after that, without touching any other Python on the
-    computer.
+    and the packages into projr’s cache directory the first time (a few
+    seconds; projr asks first in an interactive session) and reuses them
+    after that, without touching any other Python on the computer.
+    `projr_cache_clear("uv")` removes them.
 
 If neither is available, projr offers to download uv into its own cache
 directory (see

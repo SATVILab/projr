@@ -77,3 +77,26 @@ projr_yml_dest_add_local(
 ## Value
 
 Invisibly returns `TRUE` after updating the configuration file.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-local")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dest_add_local("archive", content = "output", path = "_archive")
+projr_yml_get()$build$dest
+#> NULL
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

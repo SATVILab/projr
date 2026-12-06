@@ -78,8 +78,42 @@ Invisibly returns `TRUE`.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-add")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  raw-data:",
+    "    path: _raw_data",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_remote_add_local("archive", path = "_archive")
+#> ℹ Registered local remote 'archive'. To publish to it, run projr_yml_dest_add("archive").
+# Publish the output to it at each production build
 projr_yml_dest_add("archive", content = "output")
+# Fetch raw data from it at each build
 projr_yml_source_add("archive", content = "raw-data")
-} # }
+projr_yml_get()$build
+#> $source
+#> $source$archive
+#> $source$archive$content
+#> [1] "raw-data"
+#> 
+#> 
+#> 
+#> $local
+#> $local$archive
+#> $local$archive$content
+#> [1] "output"
+#> 
+#> 
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

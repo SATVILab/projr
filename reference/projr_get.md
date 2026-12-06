@@ -110,10 +110,52 @@ or
 ## Examples
 
 ``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+# Copy the output of the latest build of a local project
+out <- file.path(tempdir(), "projr-example-get-out")
+projr_get_local(path = dir, label = "output", out = out)
+#> ✔ Verified output for build v0.0.2
+#>                                         output 
+#> "/tmp/Rtmpf8JqZp/projr-example-get-out/output" 
+unlink(out, recursive = TRUE)
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+
 if (FALSE) { # \dontrun{
-projr_get_local(path = "../analysis", label = "output", out = "downloads")
-# An exact snapshot from a local tree-v1 store
-projr_get_local(path = "../cas-store", snapshot = snapshot_id, out = "downloads")
+# Need network access to GitHub
 projr_get_github(repo = "owner/analysis@main", label = "raw-data")
 projr_get("github", remote = "reports", version = "1.2.0", out = "downloads")
 } # }

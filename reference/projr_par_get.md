@@ -26,3 +26,40 @@ projr_param_get(..., profile = NULL)
 
 The requested parameter value, a list of all parameters when `...` is
 empty, or `NULL` if not found.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-par-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "parameters:",
+    "  alpha: 0.05",
+    "  groups:",
+    "    treated: 10"
+  ),
+  "_projr.yml"
+)
+
+projr_par_get()
+#> $alpha
+#> [1] 0.05
+#> 
+#> $groups
+#> $groups$treated
+#> [1] 10
+#> 
+#> 
+projr_par_get("alpha")
+#> [1] 0.05
+projr_par_get("groups", "treated")
+#> [1] 10
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

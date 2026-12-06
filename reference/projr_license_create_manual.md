@@ -51,19 +51,29 @@ Invisible character vector of labels where licenses were created.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Create MIT license in raw-data directory
-projr_license_create_manual("MIT", "raw-data")
-
-# Create CC-BY license in all raw data directories
-projr_license_create_manual("CC-BY")
-
-# Create with custom authors
-projr_license_create_manual(
-  "Apache-2.0",
-  "raw-data",
-  authors = c("Jane Doe", "John Smith"),
-  year = 2024
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-license-manual")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  raw-data:",
+    "    path: _raw_data",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
 )
-} # }
+
+dir.create("_raw_data")
+# A LICENSE file in the raw data directory, without changing _projr.yml
+projr_license_create_manual("MIT", "raw-data", authors = "Jane Doe")
+#> ℹ Created LICENSE files for: raw-data
+#> ℹ These licenses are not in YAML config and can be manually edited. They will not be overwritten during builds.
+readLines("_raw_data/LICENSE", n = 3)
+#> [1] "MIT License"                 ""                           
+#> [3] "Copyright (c) 2026 Jane Doe"
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

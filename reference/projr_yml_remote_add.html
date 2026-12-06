@@ -268,15 +268,33 @@ read from. Default (NULL) is "main".</p></dd>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="fu">projr_yml_remote_add_s3</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="st">"archive"</span>,</span></span>
-<span class="r-in"><span>  bucket <span class="op">=</span> <span class="st">"my-analysis"</span>,</span></span>
-<span class="r-in"><span>  endpoint <span class="op">=</span> <span class="st">"https://my-namespace.s3.hf.co"</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># A minimal project in the temporary directory</span></span></span>
+<span class="r-in"><span><span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"projr-example-remote-add"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">dir</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">old_wd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/getwd.html" class="external-link">setwd</a></span><span class="op">(</span><span class="va">dir</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="st">"directories:"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"  output:"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"    path: _output"</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span>,</span></span>
+<span class="r-in"><span>  <span class="st">"_projr.yml"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="projr_yml_select_remote.html">projr_yml_dest_add</a></span><span class="op">(</span><span class="st">"archive"</span>, content <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"raw-data"</span>, <span class="st">"output"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">projr_yml_remote_add_hf</span><span class="op">(</span><span class="st">"hub"</span>, repo <span class="op">=</span> <span class="st">"my-namespace/my-analysis-data"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Register remotes; none is published to until selected with</span></span></span>
+<span class="r-in"><span><span class="co"># projr_yml_dest_add()</span></span></span>
+<span class="r-in"><span><span class="fu">projr_yml_remote_add_local</span><span class="op">(</span><span class="st">"archive"</span>, path <span class="op">=</span> <span class="st">"_archive"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Registered local remote 'archive'. To publish to it, run projr_yml_dest_add("archive").</span>
+<span class="r-in"><span><span class="fu">projr_yml_remote_add_github</span><span class="op">(</span><span class="st">"reports"</span>, repo <span class="op">=</span> <span class="st">"owner/analysis"</span>, tag <span class="op">=</span> <span class="st">"archive"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Registered github remote 'reports'. To publish to it, run projr_yml_dest_add("reports").</span>
+<span class="r-in"><span><span class="fu">projr_yml_remote_add_s3</span><span class="op">(</span><span class="st">"bucket"</span>, bucket <span class="op">=</span> <span class="st">"my-bucket"</span>, prefix <span class="op">=</span> <span class="st">"study"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Registered s3 remote 'bucket'. To publish to it, run projr_yml_dest_add("bucket").</span>
+<span class="r-in"><span><span class="fu">projr_yml_remote_add_hf</span><span class="op">(</span><span class="st">"hub"</span>, repo <span class="op">=</span> <span class="st">"owner/data"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Registered hf remote 'hub'. To publish to it, run projr_yml_dest_add("hub").</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="projr_yml_get.html">projr_yml_get</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">remotes</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "local"  "github" "s3"     "hf"    </span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/getwd.html" class="external-link">setwd</a></span><span class="op">(</span><span class="va">old_wd</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">dir</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

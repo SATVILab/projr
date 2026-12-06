@@ -27,11 +27,21 @@ The path to the uv executable, invisibly.
 
 projr uses uv to run its Python helpers, such as the one for Hugging
 Face repositories: uv provides a suitable Python and the helper's
-packages in its own cache, so no Python setup is needed. projr uses an
-existing uv first (`PROJR_UV`, the `PATH`, or the standalone installer's
-location) and only calls this when none is found, after asking (or
-automatically when `PROJR_AUTO_INSTALL=TRUE`).
+packages, kept under the same directory unless `UV_CACHE_DIR` or
+`UV_PYTHON_INSTALL_DIR` is set, so no Python setup is needed. projr uses
+an existing uv first (`PROJR_UV`, the `PATH`, or the standalone
+installer's location) and only calls this when none is found, after
+asking (or automatically when `PROJR_AUTO_INSTALL=TRUE`).
 
 projr installs uv 0.13.10 by default. Set `PROJR_UV_VERSION` (for
 example `"0.13.12"`) to install another release; its archive is then
 checked only against the checksum published beside it.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# Downloads uv from GitHub
+projr_uv_install()
+} # }
+```

@@ -219,13 +219,31 @@ Invisibly returns `TRUE`.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-projr_yml_remote_add_s3(
-  "archive",
-  bucket = "my-analysis",
-  endpoint = "https://my-namespace.s3.hf.co"
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-remote-add")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
 )
-projr_yml_dest_add("archive", content = c("raw-data", "output"))
-projr_yml_remote_add_hf("hub", repo = "my-namespace/my-analysis-data")
-} # }
+
+# Register remotes; none is published to until selected with
+# projr_yml_dest_add()
+projr_yml_remote_add_local("archive", path = "_archive")
+#> ℹ Registered local remote 'archive'. To publish to it, run projr_yml_dest_add("archive").
+projr_yml_remote_add_github("reports", repo = "owner/analysis", tag = "archive")
+#> ℹ Registered github remote 'reports'. To publish to it, run projr_yml_dest_add("reports").
+projr_yml_remote_add_s3("bucket", bucket = "my-bucket", prefix = "study")
+#> ℹ Registered s3 remote 'bucket'. To publish to it, run projr_yml_dest_add("bucket").
+projr_yml_remote_add_hf("hub", repo = "owner/data")
+#> ℹ Registered hf remote 'hub'. To publish to it, run projr_yml_dest_add("hub").
+names(projr_yml_get()$remotes)
+#> [1] "local"  "github" "s3"     "hf"    
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

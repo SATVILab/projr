@@ -34,6 +34,7 @@ Invisibly returns TRUE after all destinations have been published.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Needs a production build whose publication was interrupted
 projr_publish_retry(project = ".", version = "1.2.3")
 } # }
 ```

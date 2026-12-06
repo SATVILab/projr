@@ -66,8 +66,66 @@ A list with:
 ## Examples
 
 ``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-get-check")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+projr_get_check("local", path = dir, label = "output", verify = TRUE)
+#> ✔ output [project:/tmp/Rtmpf8JqZp/projr-example-get-check]: verified
+#> $ok
+#> [1] TRUE
+#> 
+#> $verify
+#> [1] TRUE
+#> 
+#> $version
+#> [1] "v0.0.2"
+#> 
+#> $directories
+#>    label                                         archive version manifest
+#> 1 output project:/tmp/Rtmpf8JqZp/projr-example-get-check  v0.0.2     TRUE
+#>   available verified   status detail
+#> 1      TRUE     TRUE verified       
+#> 
+#> $issues
+#> [1] label    file     issue    expected actual  
+#> <0 rows> (or 0-length row.names)
+#> 
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+
 if (FALSE) { # \dontrun{
-projr_get_check("local", path = "../analysis", label = "output")
+# Needs network access to GitHub
 projr_get_check("github", repo = "owner/analysis@main", verify = TRUE)
 } # }
 ```

@@ -699,10 +699,18 @@ Automatic R discovery skips configured hooks, underscore-prefixed
 scripts and <code>renv_repos.R</code>.</p>
 <p>Renderers retain their own working-directory conventions, including
 Quarto’s <code>execute-dir</code> and R Markdown’s
-<code>knit_root_dir</code>. To pass options from R, use
-<code>args_engine</code> in the build call. Group options by engine when
-the selection mixes engines. See <a href="build-process.html#options-for-a-build-engine">options for a build
-engine</a>.</p>
+<code>knit_root_dir</code>. When the <code>quarto</code> R package is
+not installed, projr renders and inspects Quarto documents, notebooks
+and projects directly through the Quarto CLI (<code>QUARTO_PATH</code>
+or <code>quarto</code> on <code>PATH</code>), mapping
+<code>args_engine</code> options (<code>profile</code>,
+<code>output_file</code>, <code>metadata</code>,
+<code>execute_params</code>, <code>quarto_args</code>, etc.) to CLI
+flags while keeping the build’s working directory, R executable and renv
+libraries. To pass options from R, use <code>args_engine</code> in the
+build call. Group options by engine when the selection mixes engines.
+See <a href="build-process.html#options-for-a-build-engine">options for
+a build engine</a>.</p>
 <p>The collected document and its companion assets stay together. Where
 basenames collide, projr preserves the affected documents’
 project-relative subdirectories. Renderer intermediates such as
@@ -797,13 +805,15 @@ older location <code>metadata.version-format</code> is still read.</td>
 </tr>
 <tr class="even">
 <td><code>settings.self-contained-html</code></td>
-<td>Defaults to <code>true</code>: a standalone Quarto document rendered
-to HTML embeds its images and other resources, so the file opens
-offline. A document’s own <code>embed-resources</code> or
-<code>self-contained</code> option, or one passed through
-<code>args_engine</code>, takes precedence. Set <code>false</code> to
-leave Quarto’s default. R Markdown HTML is already self-contained by
-default; Quarto and Bookdown projects are unaffected.</td>
+<td>Defaults to <code>true</code>: standalone Quarto and R Markdown HTML
+documents embed their images and other resources so each file opens
+offline. Set <code>false</code> to leave Quarto’s default and pass
+<code>self_contained: false</code> to standalone R Markdown HTML formats
+(collecting each document’s <code>&lt;name&gt;_files/</code> folder
+alongside its HTML). A document’s own <code>embed-resources</code>,
+<code>self-contained</code>, or <code>self_contained</code> option, or
+one passed through <code>args_engine</code>, takes precedence. Quarto
+and Bookdown projects are unaffected.</td>
 </tr>
 <tr class="odd">
 <td><code>parameters</code></td>

@@ -58,8 +58,9 @@ or removed during reconciliation.
 
 ``` r
 if (FALSE) { # \dontrun{
-  projr_reconcile()
-  projr_reconcile(strategy = "ours")
-  projr_reconcile(strategy = "merge", commit = TRUE)
+# Needs a Git merge with conflicts in projr's files
+projr_reconcile()
+projr_reconcile(strategy = "ours")
+projr_reconcile(strategy = "merge", commit = TRUE)
 } # }
 ```

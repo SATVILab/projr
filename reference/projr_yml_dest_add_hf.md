@@ -112,3 +112,38 @@ projr_yml_dest_add_hf(
 ## Value
 
 Invisibly returns `TRUE`.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-hf")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dest_add_hf(
+  "hub",
+  content = "output",
+  repo = "owner/data",
+  repo_type = "dataset"
+)
+projr_yml_get()$remotes$hf
+#> $hub
+#> $hub$repo
+#> [1] "owner/data"
+#> 
+#> $hub$`repo-type`
+#> [1] "dataset"
+#> 
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

@@ -27,8 +27,23 @@ Invisible TRUE if license configuration was removed.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Remove license configuration for output directory
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-license-rm")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dir_license_set("CC-BY", "output")
 projr_yml_dir_license_rm("output")
-} # }
+projr_yml_dir_license_get("output")
+#> NULL
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

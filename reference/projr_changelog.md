@@ -25,8 +25,45 @@ A character vector of Markdown lines, returned invisibly when
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-changelog")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
 cat(projr_changelog(), sep = "\n")
-projr_changelog(regenerate = TRUE)
-} # }
+#> # CHANGELOG
+#> 
+#> - Patch (v0.0.2): runner (2026-12-06 18:57:59)
+#>   - First build
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

@@ -42,3 +42,41 @@ projr_log_clear(
 ## Value
 
 Invisibly returns `TRUE` after clearing matching log files.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-log-clear")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+projr_build_dev(project = dir)
+#> 
+#> ── Development Build: Pre-Build Preparation ────────────────────────────────────
+#> • Checking project configuration
+#> 
+#> ── Development Build: Build ────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Development Build: Post-Build ───────────────────────────────────────────────
+#> ✔ Build completed successfully
+projr_log_clear()
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

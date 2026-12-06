@@ -168,35 +168,65 @@ or
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Query when a specific file last changed
-projr_manifest_file_last_change("data.csv", label = "output")
-
-# Search all directories for a file
-projr_manifest_file_last_change("report.pdf")
-} # }
-
-if (FALSE) { # \dontrun{
-# Check if a file changed between versions
-projr_manifest_file_changed("data.csv", "output", "0.0.1", "0.0.2")
-
-# Check against current version
-projr_manifest_file_changed("data.csv", "output", "0.0.1")
-} # }
-
-if (FALSE) { # \dontrun{
-# Get full history for a file
-projr_manifest_file_history("data.csv", label = "output")
-
-# Search all directories
-projr_manifest_file_history("config.yml")
-} # }
-
-if (FALSE) { # \dontrun{
-# Get when a file first appeared
-projr_manifest_file_first("data.csv", label = "output")
-
-# Search all directories
-projr_manifest_file_first("README.md")
-} # }
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-manifest-file")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+version <- projr_version_get()
+projr_manifest_file_last_change("result.txt", label = "output")
+#>    label         fn version_last_change
+#> 1 output result.txt              v0.0.2
+#>                                                                      hash
+#> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
+projr_manifest_file_history("result.txt", label = "output")
+#>    label         fn version
+#> 1 output result.txt  v0.0.2
+#>                                                                      hash
+#> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
+#>   change_type
+#> 1     current
+projr_manifest_file_first("result.txt", label = "output")
+#>    label         fn version_first
+#> 1 output result.txt        v0.0.2
+#>                                                                      hash
+#> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
+projr_manifest_file_changed("result.txt", "output", version_from = version)
+#>    label         fn changed change_type
+#> 1 output result.txt   FALSE   unchanged
+#>                                                                 hash_from
+#> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
+#>                                                                   hash_to
+#> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

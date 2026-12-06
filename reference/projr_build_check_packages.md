@@ -45,19 +45,32 @@ A list with the following elements:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Check packages for current project
-pkg_status <- projr_build_check_packages()
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-check-packages")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-if (!pkg_status$available) {
-  cat("Missing packages:", paste(pkg_status$missing, collapse = ", "), "\n")
-  cat("Install commands:\n")
-  cat(paste(pkg_status$install_cmds, collapse = "\n"), "\n")
-
-  # In CI/CD, you could execute:
-  # for (cmd in pkg_status$install_cmds) {
-  #   eval(parse(text = cmd))
-  # }
-}
-} # }
+projr_build_check_packages()
+#> $available
+#> [1] TRUE
+#> 
+#> $missing
+#> character(0)
+#> 
+#> $install_cmds
+#> character(0)
+#> 
+#> $message
+#> [1] "No additional packages are required for the build."
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

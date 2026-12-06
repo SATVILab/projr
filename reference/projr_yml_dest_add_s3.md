@@ -99,3 +99,30 @@ projr_yml_dest_add_s3(
 ## Value
 
 Invisibly returns `TRUE`.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-s3")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dest_add_s3("bucket", content = "output", bucket = "my-bucket")
+projr_yml_get()$remotes$s3
+#> $bucket
+#> $bucket$bucket
+#> [1] "my-bucket"
+#> 
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

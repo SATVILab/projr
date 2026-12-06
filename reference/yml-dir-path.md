@@ -39,14 +39,25 @@ Invisibly returns `TRUE` after updating the configuration file.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Set path for output directory
-projr_yml_dir_path_set("output", "_my_output")
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dir-path")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-# Set path for cache directory
-projr_yml_dir_path_set("cache", "_my_cache")
-
-# Remove a profile-specific path override
-projr_yml_dir_path_rm("output", profile = "analysis")
-} # }
+projr_yml_dir_path_set("output", "results")
+projr_yml_get()$directories$output
+#> $path
+#> [1] "results"
+#> 
+projr_yml_dir_path_rm("output")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

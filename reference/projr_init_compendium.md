@@ -49,7 +49,28 @@ Invisibly, the path to the updated YAML file.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-projr_init_compendium(c("owner/analysis analysis"), "analysis")
-} # }
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-compendium")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:"
+  ),
+  "_projr.yml"
+)
+
+projr_init_compendium(
+  repos = "owner/analysis analysis",
+  projects = "analysis"
+)
+projr_yml_get()$comp
+#> $repos
+#> [1] "owner/analysis analysis"
+#> 
+#> $projects
+#> [1] "analysis"
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

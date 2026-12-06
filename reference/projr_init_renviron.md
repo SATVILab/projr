@@ -21,6 +21,7 @@ otherwise.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Edits your user .Renviron file
 projr_init_renviron()
 } # }
 ```

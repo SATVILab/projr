@@ -1842,7 +1842,11 @@ last part or <code>1</code>/<code>9000</code> in place of
 <code>true</code>, <code>false</code>
 </td>
 <td><code>true</code></td>
-<td>Embeds resources in standalone Quarto HTML.</td>
+<td>Embeds resources in standalone Quarto and R Markdown HTML. Set
+<code>false</code> to disable embedding (passes
+<code>self_contained: false</code> to standalone R Markdown HTML formats
+and leaves Quarto’s default); document YAML and <code>args_engine</code>
+take precedence, and Quarto/Bookdown projects are unaffected.</td>
 </tr>
 <tr class="odd">
 <td><code>settings.hashing.approach</code></td>
@@ -2156,11 +2160,17 @@ environment variables.</p>
 precedence.</td>
 </tr>
 <tr class="even">
+<td><code>QUARTO_PATH</code></td>
+<td>Quarto CLI discovery</td>
+<td>Path to the <code>quarto</code> executable when rendering or
+inspecting via the CLI fallback.</td>
+</tr>
+<tr class="odd">
 <td><code>RENV_PROFILE</code></td>
 <td><code>profile.renv</code></td>
 <td>Single renv profile name (or <code>"default"</code>).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>pipeline</code> build argument</td>
 <td>
@@ -2169,7 +2179,7 @@ precedence.</td>
 <td>
 <code>pipeline = FALSE</code> selects none.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>scripts</code> argument of <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>
 </td>
@@ -2178,7 +2188,7 @@ precedence.</td>
 </td>
 <td>With a pipeline, replaces the inline scripts.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>clear_output</code> build argument</td>
 <td>
@@ -2187,27 +2197,27 @@ precedence.</td>
 </td>
 <td></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>PROJR_CLEAR_OUTPUT</code></td>
 <td><code>build.clear-output</code></td>
 <td>
 <code>pre</code>, <code>post</code> or <code>never</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>archive_github</code>, <code>archive_local</code> build
 arguments</td>
 <td><code>build.dest</code></td>
 <td>Add a one-off archive for one build.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>force_stages</code> build argument</td>
 <td>Stage reuse</td>
 <td>
 <code>TRUE</code> or qualified stage names.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>GITHUB_PAT_&lt;NAME&gt;</code>,
 <code>HF_TOKEN_&lt;NAME&gt;</code>,

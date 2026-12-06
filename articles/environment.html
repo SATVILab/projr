@@ -332,13 +332,14 @@ build scripts and hooks. When unset, projr uses <code>python3</code>,
 then <code>python</code>, from the <code>PATH</code>.</p>
 <p><code>PROJR_UV</code> names the uv executable projr uses to run its
 own Python helpers, such as the one for Hugging Face repositories. uv
-provides a suitable Python and the helper’s packages in its own cache,
-so these helpers need no Python setup. When unset, projr looks for
-<code>uv</code> on the <code>PATH</code>, in <code>~/.local/bin</code>
-and <code>~/.cargo/bin</code>, and in its cache directory. If none is
-found, projr offers to download uv (see
-<code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code>); <code>PROJR_UV_VERSION</code> picks
-the release.</p>
+provides a suitable Python and the helper’s packages, kept in projr’s
+cache directory (see below) unless you set <code>UV_CACHE_DIR</code> or
+<code>UV_PYTHON_INSTALL_DIR</code>, so these helpers need no Python
+setup. When unset, projr looks for <code>uv</code> on the
+<code>PATH</code>, in <code>~/.local/bin</code> and
+<code>~/.cargo/bin</code>, and in its cache directory. If none is found,
+projr offers to download uv (see <code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code>);
+<code>PROJR_UV_VERSION</code> picks the release.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_OUTPUT_LEVEL <span class="op">=</span> <span class="st">"debug"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_LOG_DETAILED <span class="op">=</span> <span class="st">"FALSE"</span><span class="op">)</span></span>
@@ -440,6 +441,48 @@ different remotes can use different accounts; see
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/instr_auth.html">projr_instr_auth_github</a></span><span class="op">(</span><span class="op">)</span>  <span class="co"># setup instructions</span></span></code></pre></div>
 </div>
+</div>
+<div class="section level2">
+<h2 id="files-projr-keeps-outside-projects">Files projr keeps outside projects<a class="anchor" aria-label="anchor" href="#files-projr-keeps-outside-projects"></a>
+</h2>
+<p>Outside a project, projr writes only to its user directories from
+<code><a href="https://rdrr.io/r/tools/userdir.html" class="external-link">tools::R_user_dir()</a></code>, which follow R’s
+<code>R_USER_CONFIG_DIR</code> and <code>R_USER_CACHE_DIR</code> (and
+the XDG variables on Linux):</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Location</th>
+<th>Contents</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>tools::R_user_dir("projr", "config")</code></td>
+<td>Build approvals for each checkout, <code><a href="../reference/projr_path_allow.html">projr_path_allow()</a></code>
+approvals and tokens stored by <code>projr_auth_*()</code>
+</td>
+</tr>
+<tr class="even">
+<td><code>tools::R_user_dir("projr", "cache")/github/</code></td>
+<td>Release metadata (<code>VERSION.zip</code>,
+<code>manifest.zip</code>) read outside builds. Entries unused for 30
+days, and the least recently used beyond 50, are removed whenever one is
+added</td>
+</tr>
+<tr class="odd">
+<td><code>tools::R_user_dir("projr", "cache")/uv/</code></td>
+<td>The uv executable from <code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code>, and the
+Python and packages uv downloads for projr’s helpers</td>
+</tr>
+</tbody>
+</table>
+<p>Nothing in a project depends on the cache. Remove it with
+<code><a href="../reference/projr_cache_clear.html">projr_cache_clear()</a></code>, or only part of it with
+<code>projr_cache_clear("github")</code> or
+<code>projr_cache_clear("uv")</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="precedence">Precedence<a class="anchor" aria-label="anchor" href="#precedence"></a>

@@ -49,3 +49,28 @@ character. Path to the cache (sub-)directory for `projr` builds.
 
 [`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md),
 [`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-cache-build")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Where a build stages output before moving it to _output
+projr_path_get_cache_build("output", "table.csv")
+#> [1] ".projr/dev/output/table.csv"
+projr_path_get_cache_build_dir("output")
+#> [1] ".projr/dev/output"
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

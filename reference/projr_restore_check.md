@@ -74,8 +74,70 @@ A list with:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-projr_restore_check()
-projr_restore_check(version = "1.2.3", verify = TRUE)
-} # }
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-restore-check")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  raw-data:",
+    "    path: _raw_data",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# Archive the raw data and output in a local folder
+projr_yml_dest_add_local("archive", content = c("raw-data", "output"), path = "_archive")
+dir.create("_raw_data")
+writeLines("a,b", "_raw_data/data.csv")
+# \donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> ℹ Local base: none, proposed: v0.0.2 (base_version_not_behind).
+#> ℹ local.archive: empty, check passed
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ℹ Updating local destination '/tmp/Rtmpf8JqZp/projr-example-restore-check/_archive'
+#> ✔ Build completed successfully
+projr_restore_check(destination = "archive", verify = TRUE)
+#> ✔ raw-data [local:/tmp/Rtmpf8JqZp/projr-example-restore-check/_archive]: verified
+#> $ok
+#> [1] TRUE
+#> 
+#> $verify
+#> [1] TRUE
+#> 
+#> $version
+#> [1] "v0.0.2"
+#> 
+#> $directories
+#>      label                                                    archive version
+#> 1 raw-data local:/tmp/Rtmpf8JqZp/projr-example-restore-check/_archive  v0.0.2
+#>   manifest available verified   status detail
+#> 1     TRUE      TRUE     TRUE verified       
+#> 
+#> $issues
+#> [1] label    file     issue    expected actual  
+#> <0 rows> (or 0-length row.names)
+#> 
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

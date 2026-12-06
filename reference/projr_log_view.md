@@ -41,3 +41,54 @@ projr_log_view(
 
 Invisibly returns the displayed log lines as a character vector, or
 `NULL` when no log file is found.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-log-view")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+projr_build_dev(project = dir)
+#> 
+#> ── Development Build: Pre-Build Preparation ────────────────────────────────────
+#> • Checking project configuration
+#> 
+#> ── Development Build: Build ────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Development Build: Post-Build ───────────────────────────────────────────────
+#> ✔ Build completed successfully
+projr_log_view()
+#> Log file: /tmp/Rtmpf8JqZp/projr-example-log-view/.projr/logs/dev/output/2026-Dec-06/18-58-05-6a53d01e-bca3-4d96-9635-a8444b651e1c.qmd
+#> Modified: 2026-12-06 18:58:06
+#> 
+#> ## Development Build: Post-Build
+#> [18:58:06] **DEBUG**: Development builds skip production metadata and publication 
+#> 
+#> ---
+#> 
+#> # Build Summary
+#> 
+#> - **Status**: [OK] SUCCESS
+#> - **Duration**: 0.43 seconds
+#> - **Completed**: 2026-12-06 18:58:06 
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

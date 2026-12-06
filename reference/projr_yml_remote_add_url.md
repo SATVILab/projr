@@ -120,8 +120,48 @@ Invisibly, TRUE.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-remote-read")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Read-only sources for raw data
+projr_yml_remote_add_url("reference", url = "https://example.org/data.zip")
+projr_yml_remote_add_zenodo("published", record = "123456")
 projr_yml_remote_add_project("producer", path = "../producer", stage = "dev")
-projr_yml_source_add("producer", content = c("raw-data" = "output"))
-} # }
+projr_yml_get()$remotes
+#> $url
+#> $url$reference
+#> $url$reference$url
+#> [1] "https://example.org/data.zip"
+#> 
+#> 
+#> 
+#> $zenodo
+#> $zenodo$published
+#> $zenodo$published$record
+#> [1] "123456"
+#> 
+#> 
+#> 
+#> $project
+#> $project$producer
+#> $project$producer$path
+#> [1] "../producer"
+#> 
+#> $project$producer$stage
+#> [1] "dev"
+#> 
+#> 
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

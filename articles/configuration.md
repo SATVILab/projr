@@ -476,9 +476,15 @@ Automatic R discovery skips configured hooks, underscore-prefixed
 scripts and `renv_repos.R`.
 
 Renderers retain their own working-directory conventions, including
-Quarto’s `execute-dir` and R Markdown’s `knit_root_dir`. To pass options
-from R, use `args_engine` in the build call. Group options by engine
-when the selection mixes engines. See [options for a build
+Quarto’s `execute-dir` and R Markdown’s `knit_root_dir`. When the
+`quarto` R package is not installed, projr renders and inspects Quarto
+documents, notebooks and projects directly through the Quarto CLI
+(`QUARTO_PATH` or `quarto` on `PATH`), mapping `args_engine` options
+(`profile`, `output_file`, `metadata`, `execute_params`, `quarto_args`,
+etc.) to CLI flags while keeping the build’s working directory, R
+executable and renv libraries. To pass options from R, use `args_engine`
+in the build call. Group options by engine when the selection mixes
+engines. See [options for a build
 engine](https://satvilab.github.io/projr/articles/build-process.html#options-for-a-build-engine).
 
 The collected document and its companion assets stay together. Where
@@ -500,7 +506,7 @@ nested source documents.
 | `build.clear-output` | `never` (default), `pre` or `post`: when production builds clear the final output directories. The `clear_output` argument and the `PROJR_CLEAR_OUTPUT` environment variable take precedence. |
 | `build.cite` | A boolean or a mapping of booleans `cff`, `inst-citation`, and `codemeta`. Selects citation files for production build updates. |
 | `settings.version-format` | Defaults to `major.minor.patch-dev`. Supported formats also allow `major.minor` or `major` before the development component, a dot separator before it, and a final `1` or `9000` in place of `dev`. The older location `metadata.version-format` is still read. |
-| `settings.self-contained-html` | Defaults to `true`: a standalone Quarto document rendered to HTML embeds its images and other resources, so the file opens offline. A document’s own `embed-resources` or `self-contained` option, or one passed through `args_engine`, takes precedence. Set `false` to leave Quarto’s default. R Markdown HTML is already self-contained by default; Quarto and Bookdown projects are unaffected. |
+| `settings.self-contained-html` | Defaults to `true`: standalone Quarto and R Markdown HTML documents embed their images and other resources so each file opens offline. Set `false` to leave Quarto’s default and pass `self_contained: false` to standalone R Markdown HTML formats (collecting each document’s `<name>_files/` folder alongside its HTML). A document’s own `embed-resources`, `self-contained`, or `self_contained` option, or one passed through `args_engine`, takes precedence. Quarto and Bookdown projects are unaffected. |
 | `parameters` | Project-specific values available inside scripts, for example `parameters: {seed: 42}` and `projr_par_get("seed")`. |
 
 Use

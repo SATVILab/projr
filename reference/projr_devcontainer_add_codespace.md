@@ -58,6 +58,7 @@ opt-in `setupmjr` authentication.
 
 ``` r
 if (FALSE) { # \dontrun{
-projr_devcontainer_add_codespace("my-org/data", repository = "my-org/analysis")
+# Needs a GitHub repository for the Codespace
+projr_devcontainer_add_codespace(repositories = "owner/data")
 } # }
 ```

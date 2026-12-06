@@ -507,9 +507,10 @@ later) and <code>hf_xet</code> (<code>PROJR_PYTHON</code>, else
 <code>python3</code>, else <code>python</code>);</li>
 <li>
 <a href="https://docs.astral.sh/uv/" class="external-link">uv</a>, which downloads a
-suitable Python and the packages into its own cache the first time (a
-few seconds) and reuses them after that, without touching any other
-Python on the computer.</li>
+suitable Python and the packages into projr’s cache directory the first
+time (a few seconds; projr asks first in an interactive session) and
+reuses them after that, without touching any other Python on the
+computer. <code>projr_cache_clear("uv")</code> removes them.</li>
 </ol>
 <p>If neither is available, projr offers to download uv into its own
 cache directory (see <code><a href="../reference/projr_uv_install.html">projr_uv_install()</a></code>), or does so

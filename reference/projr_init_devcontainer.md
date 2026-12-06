@@ -56,6 +56,7 @@ Invisibly, the configuration path.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Looks up the container image over the network
 projr_init_devcontainer(r_version = "lockfile")
 } # }
 ```

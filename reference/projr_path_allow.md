@@ -48,12 +48,36 @@ with columns `projects` and `paths`.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-path-allow")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Keep this example's approvals in the temporary directory
+old_config <- Sys.getenv("R_USER_CONFIG_DIR", unset = NA)
+Sys.setenv(R_USER_CONFIG_DIR = file.path(tempdir(), "projr-example-config"))
+
 # Let this checkout restore into a shared data directory
-projr_path_allow("/data/shared")
-# Let every project under ~/work write anywhere
-projr_path_allow("*", projects = "~/work")
+projr_path_allow(file.path(tempdir(), "shared"))
 projr_path_allow_get()
-projr_path_allow_rm("/data/shared")
-} # }
+#>                                   projects                  paths
+#> 1 /tmp/Rtmpf8JqZp/projr-example-path-allow /tmp/Rtmpf8JqZp/shared
+projr_path_allow_rm(file.path(tempdir(), "shared"))
+
+if (is.na(old_config)) {
+  Sys.unsetenv("R_USER_CONFIG_DIR")
+} else {
+  Sys.setenv(R_USER_CONFIG_DIR = old_config)
+}
+unlink(file.path(tempdir(), "projr-example-config"), recursive = TRUE)
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

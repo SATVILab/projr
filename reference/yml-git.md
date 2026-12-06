@@ -87,17 +87,27 @@ Invisibly returns `TRUE` after updating the configuration file.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# set all to TRUE
-projr_yml_git_set(all = TRUE)
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-git")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-# set all to FALSE
-projr_yml_git_set(all = FALSE)
-
-# set only add_untracked to FALSE
-projr_yml_git_set(add_untracked = FALSE)
-
-# revert to defaults
+# Commit at each build, but do not push
+projr_yml_git_set(push = FALSE)
+projr_yml_get()$build$git
+#> $push
+#> [1] FALSE
+#> 
+# Revert to the defaults
 projr_yml_git_set_default()
-} # }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

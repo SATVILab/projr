@@ -130,6 +130,7 @@ clone. Archives can be stored elsewhere.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="co"># Needs Git and network access to GitHub</span></span></span>
 <span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">projr_reproduce</span><span class="op">(</span><span class="st">"owner/study"</span>, branch <span class="op">=</span> <span class="st">"analysis"</span>, version <span class="op">=</span> <span class="st">"1.2.3"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">result</span><span class="op">$</span><span class="va">exact</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">files</span>, <span class="va">status</span> <span class="op">!=</span> <span class="st">"identical"</span><span class="op">)</span></span></span>

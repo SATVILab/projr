@@ -62,12 +62,28 @@ Invisibly returns `TRUE`.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-restrictions")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
 projr_yml_restrictions_set(branch = c("main", "dev"))
 projr_yml_restrictions_set(not_behind_git = FALSE)
-projr_yml_restrictions_set(
-  not_behind_remote = c("github:reports", "backup"),
-  rule = "target"
-)
-} # }
+projr_yml_get()$build$restrictions
+#> $branch
+#> [1] "main" "dev" 
+#> 
+#> $not_behind_git
+#> [1] FALSE
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

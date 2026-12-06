@@ -64,6 +64,7 @@ or built project directories.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Needs the `repos` tool, Git and network access
 projr_comp_clone()
 projr_comp_run(profile = "report-primary")
 } # }

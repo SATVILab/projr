@@ -19,3 +19,24 @@ projr_yml_check(profile = NULL)
 ## Value
 
 Returns `TRUE` if all checks pass. Otherwise throws an error.
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-check")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_check()
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

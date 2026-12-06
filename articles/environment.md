@@ -151,10 +151,12 @@ When unset, projr uses `python3`, then `python`, from the `PATH`.
 
 `PROJR_UV` names the uv executable projr uses to run its own Python
 helpers, such as the one for Hugging Face repositories. uv provides a
-suitable Python and the helper’s packages in its own cache, so these
-helpers need no Python setup. When unset, projr looks for `uv` on the
-`PATH`, in `~/.local/bin` and `~/.cargo/bin`, and in its cache
-directory. If none is found, projr offers to download uv (see
+suitable Python and the helper’s packages, kept in projr’s cache
+directory (see below) unless you set `UV_CACHE_DIR` or
+`UV_PYTHON_INSTALL_DIR`, so these helpers need no Python setup. When
+unset, projr looks for `uv` on the `PATH`, in `~/.local/bin` and
+`~/.cargo/bin`, and in its cache directory. If none is found, projr
+offers to download uv (see
 [`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md));
 `PROJR_UV_VERSION` picks the release.
 
@@ -199,6 +201,24 @@ accounts; see
 
 projr_instr_auth_github()  # setup instructions
 ```
+
+## Files projr keeps outside projects
+
+Outside a project, projr writes only to its user directories from
+[`tools::R_user_dir()`](https://rdrr.io/r/tools/userdir.html), which
+follow R’s `R_USER_CONFIG_DIR` and `R_USER_CACHE_DIR` (and the XDG
+variables on Linux):
+
+| Location | Contents |
+|----|----|
+| `tools::R_user_dir("projr", "config")` | Build approvals for each checkout, [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md) approvals and tokens stored by `projr_auth_*()` |
+| `tools::R_user_dir("projr", "cache")/github/` | Release metadata (`VERSION.zip`, `manifest.zip`) read outside builds. Entries unused for 30 days, and the least recently used beyond 50, are removed whenever one is added |
+| `tools::R_user_dir("projr", "cache")/uv/` | The uv executable from [`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md), and the Python and packages uv downloads for projr’s helpers |
+
+Nothing in a project depends on the cache. Remove it with
+[`projr_cache_clear()`](https://satvilab.github.io/projr/reference/projr_cache_clear.md),
+or only part of it with `projr_cache_clear("github")` or
+`projr_cache_clear("uv")`.
 
 ## Precedence
 

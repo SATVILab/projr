@@ -222,7 +222,11 @@ library and restore the calling session on exit.
   and hooks. Keep each renderer’s default code execution directory and
   honor its native options, including Quarto’s `execute-dir` and R
   Markdown’s `knit_root_dir`. Run Quarto synchronously so output
-  collection and hooks see the completed render in RStudio.
+  collection and hooks see the completed render in RStudio; when the
+  `quarto` R package is not installed, fall back to the Quarto CLI
+  (`QUARTO_PATH` or `quarto` on `PATH`) via `processx`, mapping
+  `args_engine` options to CLI flags and accepting either the package or
+  the CLI in dependency checks.
 - Keep `args_engine` as the public build argument. Count distinct
   selected build engines. One engine accepts flat options even across
   repeated documents. With several engines, require named option lists

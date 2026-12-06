@@ -108,17 +108,52 @@ Invisibly returns `TRUE`.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-projr_source()
-projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
-projr_source(conflict = "remote")
-projr_source(log = TRUE)
-projr_source(
-  "raw-preprocessed",
-  remote = "preprocessed",
-  from = "output-processed-data",
-  root = "raw-data-processed",
-  files = c("**/*.fcs", "!**/qc/**")
+# A producer project with one completed build
+producer <- file.path(tempdir(), "projr-example-producer")
+dir.create(producer)
+old_wd <- setwd(producer)
+writeLines(
+  c("directories:", "  output:", "    path: _output", "build:", "  git: false"),
+  "_projr.yml"
 )
-} # }
+writeLines(
+  'writeLines("a,b", projr::projr_path_get("output", "data.csv"))',
+  "make.R"
+)
+# \donttest{
+# Builds take a few seconds
+projr_build_patch(project = producer)
+#> 
+#> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.2
+#> 
+#> ── Output Build: Build ─────────────────────────────────────────────────────────
+#> • Running R script make.R
+#> 
+#> ── Output Build: Post-Build ────────────────────────────────────────────────────
+#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+
+# A consumer project that reads the producer's output as raw data
+consumer <- file.path(tempdir(), "projr-example-consumer")
+dir.create(consumer)
+setwd(consumer)
+writeLines(
+  c("directories:", "  raw-data:", "    path: _raw_data"),
+  "_projr.yml"
+)
+projr_yml_remote_add_project("producer", path = producer)
+projr_yml_source_add("producer", content = c("raw-data" = "output"))
+projr_source()
+#> • Checking raw-input sources
+#> ✔ Verified output for build v0.0.2
+#> ℹ Updated raw-data from project:producer: none -> v0.0.2 (1 written, 0 removed).
+list.files("_raw_data")
+#> [1] "data.csv"
+unlink(consumer, recursive = TRUE)
+# }
+setwd(old_wd)
+unlink(producer, recursive = TRUE)
 ```

@@ -82,14 +82,32 @@ the automated ignore management system of `projr`.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Manually ignore files and directories
-projr_ignore(c("output", "tempfile.log"))
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-ignore")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-# Specifically ignore directories
-projr_ignore_dir("data")
-
-# Specifically ignore files
-projr_ignore_file("README.md")
-} # }
+projr_ignore(c("scratch.log", "scratch/"))
+projr_ignore_file("notes.txt")
+projr_ignore_dir("tmp")
+readLines(".gitignore")
+#> [1] "tmp/**"                                                                         
+#> [2] "notes.txt"                                                                      
+#> [3] "scratch//**"                                                                    
+#> [4] "scratch.log"                                                                    
+#> [5] ""                                                                               
+#> [6] "# Start of projr section: do not edit by hand (update with projr_ignore_auto())"
+#> [7] "/_output/**"                                                                    
+#> [8] ""                                                                               
+#> [9] "# End of projr section"                                                         
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

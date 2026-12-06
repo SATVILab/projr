@@ -43,7 +43,20 @@ Invisibly, the path to the workspace file.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-workspace")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:"
+  ),
+  "_projr.yml"
+)
+
 projr_init_workspace(folders = c("analysis", "report"))
-} # }
+list.files(all.files = TRUE, no.. = TRUE)
+#> [1] "_projr.yml"                    "entire-project.code-workspace"
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

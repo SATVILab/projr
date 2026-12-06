@@ -222,3 +222,27 @@ Generated R Markdown displays project metadata as text. Package citation
 generation uses literal author and citation records and omits fields or
 citation files that require other R code. Setup reuses existing
 DESCRIPTION, README, licence and citation files.
+
+## Examples
+
+``` r
+dir <- file.path(tempdir(), "projr-example-init")
+dir.create(dir)
+old_wd <- setwd(dir)
+
+# The standard project files, without Git or prompts
+projr_init(git = FALSE, interactive = FALSE)
+#> ℹ Preparing directories for raw-data, cache, output
+#> ℹ Rendered README.Rmd.
+list.files(all.files = TRUE, no.. = TRUE)
+#> [1] ".gitignore" ".projr"     "R"          "README.Rmd" "README.md" 
+#> [6] "VERSION"    "_projr.yml" "_raw_data"  "_tmp"      
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+
+if (FALSE) { # \dontrun{
+# Needs Git, and GitHub credentials for the repository
+projr_init(git = TRUE, github = TRUE)
+} # }
+```

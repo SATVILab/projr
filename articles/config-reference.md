@@ -596,7 +596,7 @@ after it run last.
 | Key | Values | Default | Notes |
 |----|----|----|----|
 | `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | `metadata.version-format` is the older location. |
-| `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto HTML. |
+| `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto and R Markdown HTML. Set `false` to disable embedding (passes `self_contained: false` to standalone R Markdown HTML formats and leaves Quarto’s default); document YAML and `args_engine` take precedence, and Quarto/Bookdown projects are unaffected. |
 | `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
 | `settings.hashing.cores` | Positive whole number | `1` | Files hashed at once: C++ threads with `cpp`, R worker processes with `legacy`. |
 | `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |
@@ -695,6 +695,7 @@ for the full list of environment variables.
 | `profile` build argument | `PROJR_PROFILE`, `profile` key |  |
 | `PROJR_PROFILE` | `profile` key | Comma- or semicolon-separated. |
 | `QUARTO_PROFILE` | `profile.quarto` | `args_engine` `profile` option takes precedence. |
+| `QUARTO_PATH` | Quarto CLI discovery | Path to the `quarto` executable when rendering or inspecting via the CLI fallback. |
 | `RENV_PROFILE` | `profile.renv` | Single renv profile name (or `"default"`). |
 | `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |
 | `scripts` argument of [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) | `dev.scripts`, `build.scripts` | With a pipeline, replaces the inline scripts. |

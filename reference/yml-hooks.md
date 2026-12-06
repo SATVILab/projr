@@ -76,3 +76,33 @@ Hooks are stored as simple character vectors in the YAML:
         post-output: ["output-hook.R"]
         post: ["post-hook.R"]
         both: ["both-hook.R"]
+
+## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-hooks")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_hooks_add_pre("check.R")
+projr_yml_hooks_add_post("notify.R")
+projr_yml_get()$build$hooks
+#> $pre
+#> [1] "check.R"
+#> 
+#> $post
+#> [1] "notify.R"
+#> 
+projr_yml_hooks_rm_all()
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

@@ -72,9 +72,194 @@ The default renders the full history.</p></dd>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># A minimal project in the temporary directory</span></span></span>
+<span class="r-in"><span><span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"projr-example-buildlog-render"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">dir</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">old_wd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/getwd.html" class="external-link">setwd</a></span><span class="op">(</span><span class="va">dir</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="st">"directories:"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"  output:"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"    path: _output"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"build:"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"  git: false"</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span>,</span></span>
+<span class="r-in"><span>  <span class="st">"_projr.yml"</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="st">'writeLines("result", projr::projr_path_get("output", "result.txt"))'</span>,</span></span>
+<span class="r-in"><span>  <span class="st">"analysis.R"</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># \donttest{</span></span></span>
+<span class="r-in"><span><span class="co"># Builds take a few seconds</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"First build"</span>, project <span class="op">=</span> <span class="va">dir</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Output Build: Pre-Build Preparation</span> <span style="color: #00BBBB;">─────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> • Checking project configuration</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> • Setting build version to 0.0.2</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Output Build: Build</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> • Running R script analysis.R</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Output Build: Post-Build</span> <span style="color: #00BBBB;">────────────────────────────────────────────────────</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Copied output from .projr/v0.0.2/output to _output</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> • Recording build metadata</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BB00;">✔</span> Build completed successfully</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">projr_buildlog_render</span><span class="op">(</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # BUILDLOG</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> #### v0.0.2: runner (2026-12-06 18:57:58)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> **Description**</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> First build</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> **Metadata**</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - Total time: 0s</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - `projr` profile: default</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> **Pipeline**</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```yaml</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> name: []</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> **System Resources**</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```yaml</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> os: Linux 7.0.0-1020-azure</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> os_version: '#21-Ubuntu SMP PREEMPT Tue Oct 27 22:34:38 UTC 2026'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> architecture: x86_64</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> platform: x86_64-pc-linux-gnu</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> cpu_cores: 4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> memory: 15Gi</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> disk: 145G total, 85G available</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> **`projr` config**</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```yaml</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> directories:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     path: _output</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> build:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   git: no</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> **Session info**</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```yaml</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> R.version:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   platform: x86_64-pc-linux-gnu</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   arch: x86_64</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   os: linux-gnu</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   system: x86_64, linux-gnu</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   status: ''</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   major: '4'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   minor: '6.2'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   year: '2026'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   month: '10'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   day: '29'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   svn rev: '90784'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   language: R</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   version.string: R version 4.6.2 (2026-10-29)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   nickname: Diversified Portfolio</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> platform: x86_64-pc-linux-gnu</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> locale: LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=C.UTF-8;LC_COLLATE=C;LC_MONETARY=C.UTF-8;LC_MESSAGES=C.UTF-8;LC_PAPER=C.UTF-8;LC_NAME=C;LC_ADDRESS=C;LC_TELEPHONE=C;LC_MEASUREMENT=C.UTF-8;LC_IDENTIFICATION=C</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> tzone: UTC</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> tzcode_type: system (glibc)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> running: Ubuntu 26.04.1 LTS</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> RNGkind:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - Mersenne-Twister</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - Inversion</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - Rejection</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> basePkgs:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - stats</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - graphics</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - grDevices</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - utils</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - datasets</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - methods</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - base</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> otherPkgs:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   projr: 0.20.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> loadedOnly:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sass: 0.5.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   renv: 1.3.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   xml2: 1.6.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   digest: 0.6.39</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   magrittr: 2.0.5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   evaluate: 1.0.5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   bookdown: '0.48'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   pkgload: 1.5.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   fastmap: 1.2.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   rprojroot: 2.1.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   jsonlite: 2.0.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   processx: 3.10.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   pkgbuild: 1.4.8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sessioninfo: 1.2.4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   whisker: 0.4.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   ps: 1.9.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   httr: 1.4.9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   purrr: 1.2.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   fansi: 1.0.7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   textshaping: 1.1.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   jquerylib: 0.1.4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   cli: 3.6.6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   rlang: 1.3.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   ellipsis: 0.3.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   remotes: 2.5.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   withr: 3.0.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   cachem: 1.1.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   yaml: 2.3.12</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   devtools: 2.5.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   otel: 0.3.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   parallel: 4.6.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   tools: 4.6.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   uuid: 1.2-2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   memoise: 2.0.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   filelock: 1.0.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   vctrs: 0.7.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   R6: 2.6.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   lifecycle: 1.0.5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   fs: 2.1.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   htmlwidgets: 1.6.4</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   usethis: 3.2.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   ragg: 1.5.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   fontawesome: 0.5.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   pkgconfig: 2.0.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   desc: 1.4.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   callr: 3.8.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   later: 1.4.8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   pkgdown: 2.2.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   pillar: 1.11.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   bslib: 0.12.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Rcpp: 1.1.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   glue: 1.8.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   systemfonts: 1.3.5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   xfun: '0.63'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   tibble: 3.3.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   rstudioapi: 0.19.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   knitr: '1.52'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   quarto: 1.5.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   htmltools: 0.5.9</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   rmarkdown: '2.32'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   compiler: 4.6.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   downlit: 0.4.5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   askpass: 1.2.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   openssl: 2.6.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> matprod: default</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> BLAS: /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> LA_version: 3.12.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ```</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ----</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-in"><span><span class="co"># }</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/getwd.html" class="external-link">setwd</a></span><span class="op">(</span><span class="va">old_wd</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">dir</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

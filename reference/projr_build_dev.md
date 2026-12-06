@@ -130,8 +130,40 @@ Invisibly returns `TRUE` after a successful build.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
-projr_build_dev(scripts = list(list(parallel = c("fit.R", "check.py"))))
-} # }
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-build-dev")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+
+# \donttest{
+# Run analysis.R; the output stays in the build cache
+projr_build_dev(project = dir)
+#> 
+#> ── Development Build: Pre-Build Preparation ────────────────────────────────────
+#> • Checking project configuration
+#> 
+#> ── Development Build: Build ────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Development Build: Post-Build ───────────────────────────────────────────────
+#> ✔ Build completed successfully
+projr_path_get("output", "result.txt")
+#> [1] ".projr/dev/output/result.txt"
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```
