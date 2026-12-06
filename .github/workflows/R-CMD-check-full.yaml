@@ -52,9 +52,23 @@ jobs:
           http-user-agent: ${{ matrix.config.http-user-agent }}
           use-public-rspm: true
 
+      # CRAN no longer serves Windows binaries for R 4.1, and current sources
+      # outgrow Rtools40. Use the last Posit snapshot with R 4.1 binaries for
+      # projr's dependencies (it lacks ragg, so skip devtools -> pkgdown).
+      - name: Use a dated binary snapshot on Windows R 4.1
+        if: matrix.config.os == 'windows-latest' && matrix.config.r == '4.1'
+        shell: Rscript {0}
+        run: |
+          site <- file.path(R.home("etc"), "Rprofile.site")
+          cat(
+            'options(repos = c(CRAN = "https://packagemanager.posit.co/cran/2026-04-01"))\n',
+            file = site,
+            append = TRUE
+          )
+
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: ${{ (matrix.config.os == 'windows-latest' && matrix.config.r == '4.1') && 'any::rcmdcheck, devtools=?ignore' || 'any::rcmdcheck' }}
           needs: check
 
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
