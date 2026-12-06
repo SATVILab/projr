@@ -144,6 +144,11 @@ test_that("projr_build_copy_pkg works", {
       # ----------------------
       # package: TRUE
       .yml_dir_set_pkg(TRUE, "output", "default")
+      # another output label without `package` must not break the copy
+      yml <- .yml_get_default_raw()
+      yml[["directories"]][["output-fcs"]] <- list(path = "_output_fcs")
+      .yml_set(yml)
+      expect_identical(.build_copy_pkg_get_label(), "output")
       # ensure there is something to build the package out of
       x <- "1"
       projr_use_data(x, safe = FALSE)

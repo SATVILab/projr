@@ -628,3 +628,49 @@ test_that("a README renders with the current project package in a temporary libr
     force = TRUE
   )
 })
+
+test_that(".build_cite_cff_update_file handles real CITATION.cff layouts", {
+  skip_if(.is_test_select())
+  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      version <- projr_version_get()
+      # No preferred-citation block, unquoted version
+      writeLines(
+        c("cff-version: 1.2.0", "version: 0.0.0", "title: T"),
+        "CITATION.cff"
+      )
+      .build_cite_cff_update_file()
+      expect_identical(
+        readLines("CITATION.cff")[[2]],
+        paste0("version: ", version)
+      )
+      # preferred-citation as the last line
+      writeLines(c("version: '0.0.0'", "preferred-citation:"), "CITATION.cff")
+      .build_cite_cff_update_file()
+      expect_identical(
+        readLines("CITATION.cff")[[1]],
+        paste0("version: ", version)
+      )
+      # Nested version is updated with its indentation
+      writeLines(
+        c(
+          "version: \"0.0.0\"",
+          "preferred-citation:",
+          "  type: manual",
+          "  version: 0.0.0",
+          "license: MIT"
+        ),
+        "CITATION.cff"
+      )
+      .build_cite_cff_update_file()
+      expect_identical(
+        readLines("CITATION.cff")[[4]],
+        paste0("  version: ", version)
+      )
+    },
+    quiet = TRUE,
+    force = TRUE
+  )
+})

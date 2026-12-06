@@ -246,6 +246,9 @@ test_that(".pkg_nm_get works", {
       pkg_name <- .pkg_nm_get()
       expect_true(is.character(pkg_name))
       expect_identical(length(pkg_name), 1L)
+      # A DESCRIPTION without a Package field falls back to the folder name
+      writeLines("Title: No package field", "DESCRIPTION")
+      expect_identical(.pkg_nm_get(), basename(.path_get()))
     }
   )
 })

@@ -135,10 +135,10 @@
   # copy to output directories
   label_list <- .build_copy_pkg_get_label()
 
-  for (x in label_list) {
+  for (label in label_list) {
     pkg_files <- .build_copy_pkg_build_path_get() |>
       .file_ls(full.names = TRUE)
-    dest_path <- projr_path_get_dir(x[[1]], "pkg", safe = !output_run)
+    dest_path <- projr_path_get_dir(label, "pkg", safe = !output_run)
 
     fs::file_copy(pkg_files, dest_path)
     .cli_info("Copied built package to {dest_path}")
@@ -148,20 +148,18 @@
 }
 
 .build_copy_pkg_check <- function() {
-  .build_copy_pkg_get_label() |>
-    unlist() |>
-    stats::setNames(NULL) |>
-    .is_len_pos()
+  .is_len_pos(.build_copy_pkg_get_label())
 }
 
 .build_copy_pkg_get_label <- function() {
-  # sapply needed here as function can return character() (length 0)
-  sapply(
+  # Output labels with `package: true`; others give character().
+  lapply(
     .yml_dir_get_label_output(NULL),
     .yml_dir_get_pkg_complete,
-    profile = NULL,
-    USE.NAMES = FALSE
-  )
+    profile = NULL
+  ) |>
+    unlist(use.names = FALSE) |>
+    as.character()
 }
 
 .build_copy_pkg_build <- function() {
