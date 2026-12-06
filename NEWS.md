@@ -1,5 +1,10 @@
 # projr (development version)
 
+* `parallel` script groups now accept standalone `.Rmd` and `.qmd` documents
+  alongside `.R` and `.py` scripts, rendering them concurrently in separate
+  worker processes with `args_engine` options, ignore prediction, and standard
+  output/companion-asset collection while rejecting Quarto/Bookdown project
+  members and colliding intermediate paths across branches (#1233).
 * `projr_init_prompt()`, deprecated since 0.16.0, is removed. Use
   `projr_init()`, which offers the same prompts in an interactive session (or
   `projr_init_full()`).
