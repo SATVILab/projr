@@ -139,6 +139,10 @@ The build validates the environment before starting:
     checks](https://satvilab.github.io/projr/articles/configuration.html#archive-version-checks)
     to change the rule or the selection.
 
+These checks change nothing in the project. They run before projr
+fetches `build.source` inputs, so a missing package, environment
+variable or token stops the build before any download.
+
 Run
 [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
 at any time to check package requirements. Production builds also check
@@ -152,7 +156,9 @@ checks.
 
 Checks the selected archive destinations and their available publication
 histories. A destination listed only under `remotes` stays available for
-reading.
+reading. projr creates any missing GitHub release when it sends the
+build, after the build commit. A build that fails earlier leaves no new
+release or tag.
 
 #### Documentation and dependency snapshot
 
@@ -413,10 +419,13 @@ See the Manifest System section below for query functions.
 
 #### Documentation updates
 
-For production builds, projr updates:
+For production builds, projr updates roxygen2 `.Rd` files and
+`NAMESPACE` (if roxygen comments exist) and `CITATION.cff`,
+`codemeta.json` and `inst/CITATION` (version numbers) while collecting
+outputs. An output package (`directories.<label>.package`) is built
+after them, so it carries the same help and citation as the build
+commit. After hashing, projr updates:
 
-- roxygen2 `.Rd` files (if roxygen comments exist)
-- `CITATION.cff`, `codemeta.json`, `inst/CITATION` (version numbers)
 - `README.md`, rendered from the root `README.Rmd` when present and
   `build.readme` is enabled. You can commit the Markdown and its figures
   in `README_files/` together.

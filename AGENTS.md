@@ -61,8 +61,10 @@ Key architectural patterns:
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
   the SHA-256 of a file list. Each distinct list of relative paths and
-  MD5 hashes is stored once. In file history queries, an unchanged file
-  keeps the version where it first appeared or most recently changed.
+  `<algorithm>:<hex>` file hashes is stored once (legacy bare
+  32-character MD5 hashes remain readable and verifiable). In file
+  history queries, an unchanged file keeps the version where it first
+  appeared or most recently changed.
 - **Remote destinations**: A unified dispatcher pattern (`R/remote.R`)
   routes file operations to local, GitHub, or OSF backends.
 - **Internal vs. exported functions**: Internal helpers use a `.` prefix
@@ -152,12 +154,15 @@ builds), `inspect`, `strategy` and `conflict`.
   verification. Treat their IDs as mutable for fetch cues and verify
   their files against the original build manifest on restore.
 
-Set the file hashing approach and worker limit under `settings.hashing`.
-The defaults are `approach: cpp` and `cores: 1`. A positive whole-number
-core count can parallelize file hashing with either the C++ or
-historical `legacy` approach. Both preserve file ordering, identical
-MD5s and per-directory histories. Existing `settings.hash-engine`
-configurations remain readable.
+Set the file hashing approach, worker limit and algorithm under
+`settings.hashing`. The defaults are `approach: cpp`, `cores: 1` and
+`algorithm: blake3` (`blake3` or `sha256`). New file hashes are prefixed
+with `<algorithm>:<hex>`, while legacy bare 32-character MD5 hashes in
+existing manifests, archives and fetch records remain readable and
+verifiable. A positive whole-number core count can parallelize file
+hashing with either the C++ or historical `legacy` approach. Both
+preserve file ordering, identical hashes and per-directory histories.
+Existing `settings.hash-engine` configurations remain readable.
 
 Production builds use `build.renv: pre-and-post` by default. Accept
 `pre`, `post`, `pre-and-post`, and `never`. Historical `auto` and `true`
@@ -464,11 +469,15 @@ protected from cleanup and replay.
   `not_behind_git`, accepting the historical `not_behind` spelling.
   Development builds skip both checks.
 - Compare each destination’s preflight observation again under its
-  publication claim before changing payloads. For a production build
-  with Git pushing enabled, the upstream branch must accept its build
-  commit before projr creates a release or sends files. On a collision
-  preserve local work and identify the branch, version and destination
-  progress. Retry accepted builds with
+  publication claim before changing payloads. Check prerequisites and
+  credentials before fetching `build.source` inputs, and create releases
+  only when sending, after the build commit, so a failed build leaves
+  none. For a production build with Git pushing enabled, the upstream
+  branch must accept its build commit before projr creates a release or
+  sends files. Generate help, `NAMESPACE` and citation files before
+  building an output package. On a collision preserve local work and
+  identify the branch, version and destination progress. Retry accepted
+  builds with
   [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
   in the publishing checkout, reusing their original version, run
   identity and verified files. Preserve subsequent CAS locator commits

@@ -196,6 +196,9 @@ An empty archive passes. By default the local base must be at least as
 recent as the upload, and the proposed version must be newer. See <a href="configuration.html#archive-version-checks">archive version
 checks</a> to change the rule or the selection.</li>
 </ol>
+<p>These checks change nothing in the project. They run before projr
+fetches <code>build.source</code> inputs, so a missing package,
+environment variable or token stops the build before any download.</p>
 <p>Run <code><a href="../reference/projr_build_check_packages.html">projr_build_check_packages()</a></code> at any time to check
 package requirements. Production builds also check for
 <code>rmarkdown</code> when the project contains
@@ -209,7 +212,9 @@ README render and its dependency checks.</p>
 </h4>
 <p>Checks the selected archive destinations and their available
 publication histories. A destination listed only under
-<code>remotes</code> stays available for reading.</p>
+<code>remotes</code> stays available for reading. projr creates any
+missing GitHub release when it sends the build, after the build commit.
+A build that fails earlier leaves no new release or tag.</p>
 </div>
 <div class="section level4">
 <h4 id="documentation-and-dependency-snapshot">Documentation and dependency snapshot<a class="anchor" aria-label="anchor" href="#documentation-and-dependency-snapshot"></a>
@@ -517,12 +522,14 @@ index</li>
 <div class="section level4">
 <h4 id="documentation-updates">Documentation updates<a class="anchor" aria-label="anchor" href="#documentation-updates"></a>
 </h4>
-<p>For production builds, projr updates:</p>
+<p>For production builds, projr updates roxygen2 <code>.Rd</code> files
+and <code>NAMESPACE</code> (if roxygen comments exist) and
+<code>CITATION.cff</code>, <code>codemeta.json</code> and
+<code>inst/CITATION</code> (version numbers) while collecting outputs.
+An output package (<code>directories.&lt;label&gt;.package</code>) is
+built after them, so it carries the same help and citation as the build
+commit. After hashing, projr updates:</p>
 <ul>
-<li>roxygen2 <code>.Rd</code> files (if roxygen comments exist)</li>
-<li>
-<code>CITATION.cff</code>, <code>codemeta.json</code>,
-<code>inst/CITATION</code> (version numbers)</li>
 <li>
 <code>README.md</code>, rendered from the root
 <code>README.Rmd</code> when present and <code>build.readme</code> is

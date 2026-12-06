@@ -1,5 +1,20 @@
 # Changelog
 
+## projr (development version)
+
+- Production builds check packages, required environment variables and
+  remote credentials before fetching `build.source` inputs, so a missing
+  prerequisite fails before any download
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+- GitHub releases are created when a build sends its files, after the
+  build commit. A build that fails earlier no longer leaves an empty
+  release or tag
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+- An output package (`directories.<label>.package`) is built after
+  roxygen and the citation files, so its help, `NAMESPACE` and
+  `inst/CITATION` match the build commit
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
 ## projr 0.19.0
 
 - Production builds record each version in
