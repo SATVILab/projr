@@ -15,6 +15,9 @@ jobs:
     runs-on: ${{ matrix.config.os }}
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
     timeout-minutes: 120
+    # Windows R 4.1 cannot install current dependencies (ragg needs a newer
+    # Rtools); report it without failing the run (#1199).
+    continue-on-error: ${{ matrix.config.os == 'windows-latest' && matrix.config.r == '4.1' }}
 
     strategy:
       fail-fast: false
@@ -51,9 +54,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
-          # Rtools40 (R 4.1 on Windows) cannot build ragg >= 1.4 (pulled in
-          # via devtools -> pkgdown); pin the last version it can build.
-          extra-packages: ${{ (matrix.config.os == 'windows-latest' && matrix.config.r == '4.1') && 'any::rcmdcheck, ragg@1.3.3' || 'any::rcmdcheck' }}
+          extra-packages: any::rcmdcheck
           needs: check
 
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0

@@ -525,9 +525,9 @@ with_dir <- function(new, code) {
 .pkg_nm_get <- function() {
   if (file.exists(.path_get("DESCRIPTION"))) {
     fn_desc <- readLines(.path_get("DESCRIPTION"), warn = FALSE)
-    line <- fn_desc[grepl("^Package:", fn_desc)][[1]]
-    pkg_desc <- sub("^Package: ", "", line) |> trimws()
-    if (pkg_desc == "{{ Package }}") {
+    line <- fn_desc[grepl("^Package:", fn_desc)]
+    pkg_desc <- sub("^Package: ", "", utils::head(line, 1L)) |> trimws()
+    if (!length(pkg_desc) || pkg_desc %in% c("", "{{ Package }}")) {
       basename(.path_get())
     } else {
       pkg_desc

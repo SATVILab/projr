@@ -81,25 +81,27 @@
 
 .build_cite_cff_update_file <- function() {
   file_vec <- readLines(.path_get("CITATION.cff"), warn = FALSE)
-  file_vec <- gsub(
-    "^version::\\s*\"?[^\"]*\"",
-    paste0("version: ", projr_version_get()),
-    file_vec
-  )
-  # Update the preferred-citation version if it exists
-  preferred_citation_index <- grep("^preferred-citation:", file_vec)[[1]]
-  if (length(preferred_citation_index) > 0) {
-    for (i in (preferred_citation_index + 1):length(file_vec)) {
-      if (grepl("^\\s*version\\s*:\\s*\"?[^\"]*\"", file_vec[i])) {
-        file_vec[i] <- gsub(
-          "^\\s*version\\s*:\\s*\"?[^\"]*\"",
-          paste0("  version: ", projr_version_get()),
-          file_vec[i]
-        )
-        break
-      } else if (!grepl("^\\s", file_vec[i])) {
-        break
-      }
+  version <- projr_version_get()
+  # Top-level `version:` (quoted or not; `version::` kept for old files).
+  file_vec <- sub("^version::?\\s*.*$", paste0("version: ", version), file_vec)
+  # The first indented `version:` in the preferred-citation block, if any.
+  start <- utils::head(grep("^preferred-citation:", file_vec), 1L)
+  block <- if (length(start)) {
+    seq_along(file_vec)[-seq_len(start)]
+  } else {
+    integer()
+  }
+  for (i in block) {
+    if (!grepl("^\\s", file_vec[[i]])) {
+      break
+    }
+    if (grepl("^\\s+version\\s*:", file_vec[[i]])) {
+      file_vec[[i]] <- sub(
+        "^(\\s+)version\\s*:.*$",
+        paste0("\\1version: ", version),
+        file_vec[[i]]
+      )
+      break
     }
   }
   writeLines(file_vec, .project_write_path(.path_get("CITATION.cff")))
