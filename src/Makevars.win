@@ -1,0 +1,1 @@
+# Rtools provides winpthreads automatically for std::thread.

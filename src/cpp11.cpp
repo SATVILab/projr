@@ -20,10 +20,10 @@ extern "C" SEXP _projr_claim_file_create(SEXP paths, SEXP contents) {
   END_CPP11
 }
 // hash-files.cpp
-cpp11::strings hash_files_cpp(cpp11::strings paths, std::string algorithm);
-extern "C" SEXP _projr_hash_files_cpp(SEXP paths, SEXP algorithm) {
+cpp11::strings hash_files_cpp(cpp11::strings paths, std::string algorithm, int threads);
+extern "C" SEXP _projr_hash_files_cpp(SEXP paths, SEXP algorithm, SEXP threads) {
   BEGIN_CPP11
-    return cpp11::as_sexp(hash_files_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(paths), cpp11::as_cpp<cpp11::decay_t<std::string>>(algorithm)));
+    return cpp11::as_sexp(hash_files_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(paths), cpp11::as_cpp<cpp11::decay_t<std::string>>(algorithm), cpp11::as_cpp<cpp11::decay_t<int>>(threads)));
   END_CPP11
 }
 // manifest.cpp
@@ -45,7 +45,7 @@ extern "C" {
 static const R_CallMethodDef CallEntries[] = {
     {"_projr_cas_blake3_derive",   (DL_FUNC) &_projr_cas_blake3_derive,   2},
     {"_projr_claim_file_create",   (DL_FUNC) &_projr_claim_file_create,   2},
-    {"_projr_hash_files_cpp",      (DL_FUNC) &_projr_hash_files_cpp,      2},
+    {"_projr_hash_files_cpp",      (DL_FUNC) &_projr_hash_files_cpp,      3},
     {"_projr_manifest_file_bytes", (DL_FUNC) &_projr_manifest_file_bytes, 3},
     {"_projr_manifest_file_order", (DL_FUNC) &_projr_manifest_file_order, 2},
     {NULL, NULL, 0}

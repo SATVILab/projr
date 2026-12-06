@@ -134,48 +134,11 @@
     names(out) <- names(fn) %||% fn
     return(out)
   }
-  workers <- min(cores, length(fn))
-  hashes <- if (workers <= 1L) {
-    .hash_file_batch(fn, engine, algorithm)
+  workers <- min(as.integer(cores), length(fn))
+  hashes <- if (workers <= 1L || identical(engine, "cpp")) {
+    .hash_file_batch(fn, engine, algorithm, threads = workers)
   } else {
-    chunks <- lapply(parallel::splitIndices(length(fn), workers), function(i) {
-      fn[i]
-    })
-    if (.Platform$OS.type == "windows") {
-      pool <- parallel::makePSOCKcluster(workers)
-      on.exit(parallel::stopCluster(pool), add = TRUE)
-      parallel::clusterCall(pool, setwd, getwd())
-      parallel::clusterCall(pool, .libPaths, .libPaths())
-      # Use the exact loaded DLL, including when pkgload is running from source.
-      worker <- .hash_file_batch
-      environment(worker) <- baseenv()
-      dll <- getLoadedDLLs()[["projr"]][["path"]]
-      parts <- parallel::parLapply(pool, chunks, worker, engine, algorithm, dll)
-    } else {
-      parts <- parallel::mclapply(
-        chunks,
-        function(paths) {
-          tryCatch(
-            .hash_file_batch(paths, engine, algorithm),
-            error = identity
-          )
-        },
-        mc.cores = workers,
-        mc.set.seed = FALSE
-      )
-      for (part in parts) {
-        if (inherits(part, "error")) {
-          stop(part)
-        }
-        if (!is.character(part) || inherits(part, "try-error")) {
-          stop(
-            "A file hashing worker exited without returning hashes.",
-            call. = FALSE
-          )
-        }
-      }
-    }
-    unlist(parts, use.names = FALSE)
+    .hash_file_parallel(fn, engine, algorithm, workers)
   }
   if (isTRUE(prefix) && length(hashes)) {
     hashes <- paste0(algorithm, ":", hashes)
@@ -184,18 +147,66 @@
   hashes
 }
 
-.hash_file_batch <- function(fn, engine, algorithm = "blake3", dll = NULL) {
+.hash_file_parallel <- function(fn, engine, algorithm, workers) {
+  chunks <- lapply(parallel::splitIndices(length(fn), workers), function(i) {
+    fn[i]
+  })
+  if (.Platform$OS.type == "windows") {
+    pool <- parallel::makePSOCKcluster(workers)
+    on.exit(parallel::stopCluster(pool), add = TRUE)
+    parallel::clusterCall(pool, setwd, getwd())
+    parallel::clusterCall(pool, .libPaths, .libPaths())
+    # Use the exact loaded DLL, including when pkgload is running from source.
+    worker <- .hash_file_batch
+    environment(worker) <- baseenv()
+    dll <- getLoadedDLLs()[["projr"]][["path"]]
+    parts <- parallel::parLapply(pool, chunks, worker, engine, algorithm, dll)
+  } else {
+    parts <- parallel::mclapply(
+      chunks,
+      function(paths) {
+        tryCatch(
+          .hash_file_batch(paths, engine, algorithm),
+          error = identity
+        )
+      },
+      mc.cores = workers,
+      mc.set.seed = FALSE
+    )
+    for (part in parts) {
+      if (inherits(part, "error")) {
+        stop(part)
+      }
+      if (!is.character(part) || inherits(part, "try-error")) {
+        stop(
+          "A file hashing worker exited without returning hashes.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  unlist(parts, use.names = FALSE)
+}
+
+.hash_file_batch <- function(
+  fn,
+  engine,
+  algorithm = "blake3",
+  dll = NULL,
+  threads = 1L
+) {
   switch(
     engine,
     cpp = {
       paths <- path.expand(fn)
+      threads <- as.integer(threads)
       if (is.null(dll)) {
-        return(hash_files_cpp(paths, algorithm))
+        return(hash_files_cpp(paths, algorithm, threads))
       }
       routine <- getDLLRegisteredRoutines(dyn.load(dll))$.Call[[
         "_projr_hash_files_cpp"
       ]]
-      do.call(.Call, list(routine, paths, algorithm))
+      do.call(.Call, list(routine, paths, algorithm, threads))
     },
     legacy = vapply(
       fn,
