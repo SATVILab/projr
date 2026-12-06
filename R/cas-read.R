@@ -1,5 +1,5 @@
 # Snapshot references index the archive without opening any directory trees.
-# Only a selected tree is materialized. Its MD5 file list bridges the existing
+# Only a selected tree is materialized. Its file hashes bridge the existing
 # checkout manifest and local-edit protections to the BLAKE3 archive format.
 .cas_get_source <- function(
   type,
@@ -155,8 +155,17 @@
   if (is.null(id)) {
     stop("No CAS snapshot for ", label, " at ", version, ".", call. = FALSE)
   }
-  .cas_store_read(source$cas, id, label, stage)
-  files <- .restore_build_hashes(stage, hashing, expected = expected)
+  verified <- .cas_store_read(source$cas, id, label, stage)
+  spec <- .hash_spec_detect(expected)
+  algorithm <- spec$algorithm %||% hashing$algorithm %||% "blake3"
+  files <- if (identical(algorithm, "blake3") && !isTRUE(spec$mixed)) {
+    stats::setNames(
+      paste0("blake3:", verified, recycle0 = TRUE),
+      names(verified)
+    )
+  } else {
+    .restore_build_hashes(stage, hashing, expected = expected)
+  }
   if (!grepl("^v?[0-9]+([.-][0-9]+)*$", version)) {
     # Downloading an explicitly identified foreign snapshot also works with a
     # free-text version. Projr's versioned history uses numeric versions.

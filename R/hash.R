@@ -36,6 +36,42 @@
     return(character())
   }
   root <- as.character(fs::path_real(path_dir))
+  if (
+    is.null(dir_exc) && (.Platform$OS.type != "windows" || l10n_info()$`UTF-8`)
+  ) {
+    prefix <- if (endsWith(root, "/")) root else paste0(root, "/")
+    files <- tryCatch(
+      {
+        # Listing with dir_map preserves literal backslashes on Unix so we
+        # can leave those paths to the per-directory walker.
+        entries <- as.character(unlist(
+          fs::dir_map(root, identity, all = TRUE, recurse = TRUE),
+          use.names = FALSE
+        ))
+        if (
+          all(validEnc(entries)) &&
+            all(startsWith(entries, prefix)) &&
+            !any(grepl("\\", entries, fixed = TRUE))
+        ) {
+          types <- fs::file_info(entries, follow = FALSE)$type
+          if (all(types %in% c("file", "directory"))) {
+            substring(entries[types == "file"], nchar(prefix) + 1L)
+          }
+        }
+      },
+      error = function(error) NULL
+    )
+    if (!is.null(files)) {
+      files <- sort(files)
+      # With collation ties, keep the order from the per-directory listing.
+      if (!is.unsorted(files, strictly = TRUE)) {
+        return(files)
+      }
+    }
+  }
+
+  # Exclusions prune subtrees, and links and filesystem errors need the
+  # original per-directory checks.
   walk <- function(directory, prefix, ancestors) {
     names <- list.files(directory, all.files = TRUE, no.. = TRUE)
     paths <- if (nzchar(prefix)) file.path(prefix, names) else names

@@ -710,3 +710,75 @@ test_that("directory and file queries preserve history when a snapshot recurs", 
     force = TRUE
   )
 })
+
+test_that("last change checks only the snapshots needed by each label", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE)
+  usethis::with_project(project, {
+    projr_version_set("1.10.0")
+    output <- data.frame(
+      label = "output",
+      fn = c("old", rep("current", 3), "", ""),
+      version = c("v1.1", "v1.2", "v1.3", "v1.9", "v1.10", "v1.10.0"),
+      hash = c("old-hash", rep("current-hash", 3), "", "")
+    )
+    raw <- transform(output[2L, ], label = "raw-data", version = "v1.3")
+    docs <- .empty_tbl_get_manifest("docs", "v1.10")
+    store <- .manifest_project_dir()
+    .manifest_store_write(rbind(output, raw, docs), store, legacy_path = NULL)
+    expected <- data.frame(
+      label = c("output", "raw-data"),
+      version_last_change = c("v1.9", "v1.3"),
+      n_files = c(1L, 1L)
+    )
+    expect_identical(projr_manifest_last_change(), expected)
+    expect_identical(
+      projr_manifest_last_change("1.2"),
+      transform(expected[1L, ], version_last_change = "v1.2")
+    )
+
+    index <- .manifest_store_index(store, "output")
+    old <- index$snapshot[index$version == "v1.1"]
+    writeLines(
+      "corrupt",
+      file.path(store, "output", paste0("files-", old, ".csv"))
+    )
+    expect_identical(projr_manifest_last_change(), expected)
+    expect_error(
+      projr_manifest_last_change("1.1"),
+      "snapshot checksum mismatch"
+    )
+  })
+})
+
+test_that("range compacts repeated snapshots while preserving their order", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE)
+  usethis::with_project(project, {
+    rows <- data.frame(
+      label = "output",
+      fn = c("z", "a", "z", "z", "z", "z"),
+      version = paste0("v1.", 1:6),
+      hash = "hash"
+    )
+    store <- .manifest_project_dir()
+    .manifest_store_write(rows, store, legacy_path = NULL)
+    index <- .manifest_store_index(store, "output")
+    .manifest_store_write_csv(
+      index[c(3L, 2L, 4L, 1L, 5L, 6L), ],
+      file.path(store, "output", "versions.csv")
+    )
+    expected <- data.frame(
+      label = "output",
+      fn = c("z", "a"),
+      version_first = c("v1.1", "v1.2"),
+      version_last_change = c("v1.6", "v1.2"),
+      hash = "hash"
+    )
+    expect_identical(projr_manifest_range("1.1", "1.6"), expected)
+    expect_identical(
+      nrow(.manifest_query_range_rows("1.1", "1.6", snapshot_bounds = TRUE)),
+      4L
+    )
+  })
+})

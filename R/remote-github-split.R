@@ -126,22 +126,23 @@
   } else {
     settings$files
   }
-  groups <- list()
-  current <- character()
+  membership <- integer(length(fn))
+  part <- 1L
+  start <- 1L
   total <- 0
   for (i in seq_along(fn)) {
-    full <- length(current) >= files_target ||
+    full <- i - start >= files_target ||
       total + sizes[[i]] > settings$size ||
       (settings$mode == "even" && total >= size_target)
-    if (length(current) && full) {
-      groups <- c(groups, list(current))
-      current <- character()
+    if (i > start && full) {
+      part <- part + 1L
+      start <- i
       total <- 0
     }
-    current <- c(current, fn[[i]])
+    membership[[i]] <- part
     total <- total + sizes[[i]]
   }
-  c(groups, list(current))
+  unname(split(as.character(fn), factor(membership, levels = seq_len(part))))
 }
 
 .gh_split_part_names <- function(name, n) {

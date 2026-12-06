@@ -361,8 +361,8 @@
   walk(directory, "", 0L)
 }
 
-# The caller owns the private stage. Only verified bytes in that stage are
-# offered to the ordinary rollback-capable installer.
+# The caller owns the private stage. Return the BLAKE3 digest of each staged
+# file after verifying the copy against the tree.
 .cas_tree_checkout <- function(id, directory, get, prefetch = NULL) {
   fs::dir_create(directory)
   if (
@@ -403,7 +403,7 @@
       )
       prefetch(unique(keys))
     }
-    for (entry in tree$entries) {
+    lapply(tree$entries, function(entry) {
       target <- file.path(path, entry$name)
       if (entry$kind == "tree") {
         if (!dir.create(target)) {
@@ -421,14 +421,17 @@
           stop(.size_limit_message("The restored CAS directory"), call. = FALSE)
         }
         fs::file_copy(source, target, overwrite = FALSE)
-        if (!identical(.cas_hash_file(target), entry$hash)) {
+        hash <- .cas_hash_file(target)
+        if (!identical(hash, entry$hash)) {
           stop("Corrupt CAS file object: ", entry$hash, call. = FALSE)
         }
-        files[[entry$hash]] <- target
+        files[[hash]] <- target
+        stats::setNames(hash, paste0(prefix, entry$name))
       }
-    }
+    })
   }
   .cas_digests(id)
-  walk(id, directory, "", 0L)
-  invisible(directory)
+  verified <- unlist(walk(id, directory, "", 0L), use.names = TRUE) %||%
+    character()
+  invisible(verified[order(names(verified) %||% character(), method = "radix")])
 }
