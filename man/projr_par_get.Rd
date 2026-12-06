@@ -12,11 +12,16 @@ projr_param_get(..., profile = NULL)
 \arguments{
 \item{...}{character.
 Sequential names to specify path in list.
-For example, .param_get("a", "b")\verb{returns the value of}projr$param$a$b`.}
+For example, \code{projr_param_get("a", "b")}
+returns the value of \code{projr$param$a$b}.}
 
 \item{profile}{character.
 If \code{NULL}, then the active profile is used.
 Default is \code{NULL}.}
+}
+\value{
+The requested parameter value, a list of all parameters when \code{...}
+is empty, or \code{NULL} if not found.
 }
 \description{
 Get project parameters from \code{param} key

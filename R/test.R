@@ -103,7 +103,8 @@
 # - Comprehensive tests (exhaustive parameter combinations)
 # - Integration tests
 # - Remote-dependent tests (GitHub, S3, Hugging Face, Zenodo)
-# Automatically enabled when NOT_CRAN is false/unset
+# Automatically enabled by tests/testthat/setup.R during R CMD check when
+# NOT_CRAN is not true.
 .is_test_cran <- function() {
   # Explicitly set via R_PKG_TEST_CRAN
   .is_env_var_true("R_PKG_TEST_CRAN")

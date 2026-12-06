@@ -53,6 +53,9 @@ configuration file (as the default will be equal to it).}
 The profile to write to.
 Default is "default", in which case it writes to \verb{_projr.yml}.}
 }
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
+}
 \description{
 .yml_cite_set\verb{sets the citation options in}_projr.yml`.
 

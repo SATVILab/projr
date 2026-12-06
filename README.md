@@ -65,6 +65,13 @@ documents the R functions.
 ## Getting help
 
 If you encounter a bug or have a feature request, please [file an issue](https://github.com/SATVILab/projr/issues).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
+
+## Code of Conduct
+
+Please note that the `projr` project is released with a
+[Contributor Code of Conduct](CODE_OF_CONDUCT.md). By contributing to this
+project, you agree to abide by its terms.
 
 ## Licence
 

@@ -26,6 +26,9 @@ Default is NULL (no date filter).}
 \item{before_version}{Character. Clear logs before this version.
 Default is NULL (no version filter).}
 }
+\value{
+Invisibly returns \code{TRUE} after clearing matching log files.
+}
 \description{
 Delete build logs based on specified criteria.
 }

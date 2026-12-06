@@ -50,6 +50,9 @@ Profile to write the settings to. Default is "default".}
 release should target. Use \verb{@branch} for the current checkout branch.
 The default uses GitHub's release target.}
 }
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
+}
 \description{
 Register a GitHub release as an archive and select it for production
 builds. The release settings are written under \verb{remotes.github.<title>},

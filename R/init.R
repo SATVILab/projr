@@ -21,7 +21,7 @@
 #' Whether the GitHub repo created (if any)
 #' is public or not.
 #' Default is `FALSE`.
-#' @seealso.init_renviron
+#' @return Invisibly returns `TRUE` after initialising the project.
 #' @export
 projr_init_prompt <- function(
   yml_path_from = NULL,

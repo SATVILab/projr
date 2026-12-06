@@ -47,6 +47,7 @@
 #' otherwise written to `_projr-<profile>.yml`.
 #' The default is "default".
 #'
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @export
 #' @rdname projr_yml_dest_add
 projr_yml_dest_add_local <- function(
@@ -121,6 +122,7 @@ projr_yml_dest_add_local <- function(
 #' What to look at to find files on the remote. Default is NULL.
 #' @param profile character.
 #' Profile to write the settings to. Default is "default".
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @export
 projr_yml_dest_add_github <- function(
   title,

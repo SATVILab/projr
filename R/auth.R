@@ -230,6 +230,8 @@
 #' @description Print easy-to-follow,
 #' step-by-step instructions for authorisation
 #' to GitHub.
+#' @return Invisibly returns `NULL`, called for its side effect of printing
+#'   authentication instructions.
 #' @export
 #' @rdname instr_auth
 projr_instr_auth_github <- function() {

@@ -8,7 +8,7 @@ test_that("a production build commits and archives with gert only", {
   fs::dir_create(project)
 
   withr::with_envvar(
-    c(PATH = "", PROJR_GIT_USE_GERT = "TRUE"),
+    c(PATH = withr::local_tempdir(), PROJR_GIT_USE_GERT = "TRUE"),
     {
       usethis::with_project(
         project,

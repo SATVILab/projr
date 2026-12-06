@@ -245,6 +245,6 @@ cpp11::list dir_walk_cpp(cpp11::strings root, cpp11::strings prune, bool utf8_lo
   return cpp11::writable::list({
     "files"_nm = files,
     "dirs"_nm = dirs,
-    "fallback"_nm = cpp11::writable::logicals({walk.fallback ? TRUE : FALSE})
+    "fallback"_nm = cpp11::as_sexp(walk.fallback)
   });
 }

@@ -620,6 +620,9 @@
   clear = FALSE,
   disjoint = TRUE
 ) {
+  # Check lengths first: fs cannot resolve an over-long path on Windows.
+  targets <- file.path(to, files)
+  .path_assert_length(c(targets, file.path(c(to, file.path(to, dirs)), ".")))
   .path_check_no_links(from)
   source <- .path_allow_resolve(from)
   destination <- .path_allow_resolve(to)
@@ -630,8 +633,6 @@
     stop("Source and destination directories overlap.", call. = FALSE)
   }
   .path_join_remote(to, c(files, dirs))
-  targets <- file.path(to, files)
-  .path_assert_length(targets)
   parents <- c(to, file.path(to, dirs), dirname(targets))
   while (length(parents)) {
     if (!clear && any(file.exists(parents) & !dir.exists(parents))) {

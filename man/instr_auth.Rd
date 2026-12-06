@@ -6,6 +6,10 @@
 \usage{
 projr_instr_auth_github()
 }
+\value{
+Invisibly returns \code{NULL}, called for its side effect of printing
+authentication instructions.
+}
 \description{
 Print easy-to-follow,
 step-by-step instructions for authorisation

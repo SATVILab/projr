@@ -58,6 +58,7 @@
 #'   `_projr.yml`. A named profile updates `_projr-<profile>.yml`.
 #'   With `NULL`, read the merged active settings and write to `_projr.yml`.
 #'
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @examples
 #' \dontrun{
 #' # set all to TRUE

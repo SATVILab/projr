@@ -12,11 +12,15 @@
   if (!length(paths) || .path_long_ok()) {
     return(invisible(TRUE))
   }
-  paths <- as.character(fs::path_abs(paths))
-  over <- c(
-    paths[nchar(paths) >= 260L],
-    unique(dirname(paths))[nchar(unique(dirname(paths))) >= 248L]
+  # fs refuses paths at the limit on Windows, so make them absolute with base R.
+  paths <- gsub("\\", "/", path.expand(as.character(paths)), fixed = TRUE)
+  relative <- !grepl("^([A-Za-z]:)?/", paths)
+  paths[relative] <- file.path(
+    gsub("\\", "/", getwd(), fixed = TRUE),
+    paths[relative]
   )
+  parents <- unique(dirname(paths))
+  over <- c(paths[nchar(paths) >= 260L], parents[nchar(parents) >= 248L])
   if (!length(over)) {
     return(invisible(TRUE))
   }
@@ -51,10 +55,10 @@
 .path_long_registry <- function() {
   isTRUE(tryCatch(
     # readRegistry() exists only on Windows.
-    getExportedValue("utils", "readRegistry")(
+    suppressWarnings(getExportedValue("utils", "readRegistry")(
       "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
       hive = "HLM"
-    )$LongPathsEnabled ==
+    ))$LongPathsEnabled ==
       1L,
     error = function(e) FALSE
   ))

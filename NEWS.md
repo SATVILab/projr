@@ -4,6 +4,18 @@
   `profile: {projr: {always: [remotes], default: [standard]}}`) so modular
   configuration files are always merged in below any active profiles, while
   shorthand `profile.projr: <profile>` continues to map to `default`.
+* GitHub CAS retrieval resolves the temporary checkout before finding the
+  producer locator, including on macOS (#1199).
+* Selective Git commits through gert resolve equivalent filesystem paths and
+  handle filenames containing glob characters (#1199).
+* Windows path-length checks report planned copies and ZIP extractions before
+  filesystem operations fail (#1171).
+* Directory hashing preserves native filenames with malformed UTF-8 on
+  R 4.1 and 4.2.
+
+* Builds on macOS no longer fail with "missing value where TRUE/FALSE needed"
+  when hashing directories: the C++ directory walker returned a malformed flag
+  there (#1197).
 
 # projr 0.20.0
 
