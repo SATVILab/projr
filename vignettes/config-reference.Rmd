@@ -57,7 +57,9 @@ needs all of these keys. Names such as `raw-data`, `shared` and `primary` are
 your own labels, remote titles and pipeline names.
 
 ```yaml
-profile: [site-a]                  # projr profiles; or {projr: [...] or {always: [...], default: [...]}, quarto: [...]}
+profile: [site-a]                  # projr profiles, first listed wins
+# or: profile: {always: [remotes, directories], default: [site-a], quarto: [print]}
+# (same as profile: {projr: {always: [...], default: [...]}, quarto: [...]})
 
 directories:
   raw-data:                        # label: raw*, cache*, output*, docs*, scripts*, or code
