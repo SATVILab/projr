@@ -18,7 +18,8 @@ projr_build(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 
 projr_build_major(
@@ -31,7 +32,8 @@ projr_build_major(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 
 projr_build_minor(
@@ -44,7 +46,8 @@ projr_build_minor(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 
 projr_build_patch(
@@ -57,7 +60,8 @@ projr_build_patch(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 }
 \arguments{
@@ -102,8 +106,8 @@ Names of pipelines under \code{pipelines} to run in order, or \code{FALSE} to ru
 none. Entries can be globs; a glob's matches run in their order under
 \code{pipelines}, and each pipeline runs once.
 Overrides \code{build.pipeline} (or \code{dev.pipeline} for development builds) for
-this build. Inline \code{scripts} and \code{hooks}, and the \code{scripts} argument of
-\code{projr_build_dev()}, still combine with it. Default is \code{NULL}, using the
+this build. Inline \code{scripts} and \code{hooks}, and the \code{scripts} argument,
+still combine with it. Default is \code{NULL}, using the
 configured selection.}
 
 \item{archive_github}{\code{TRUE},\code{FALSE} orcharacter vector of
@@ -160,6 +164,15 @@ may also need approval through \code{\link[=projr_path_allow]{projr_path_allow()
 \item{force_stages}{Run all selected stages afresh with \code{TRUE}, or supply
 exact pipeline-qualified names such as \code{"primary:fit"}. The default
 \code{FALSE} reuses stages whose declared inputs and outputs still match.}
+
+\item{scripts}{Character vector of paths or a list of script selections.
+Overrides \code{build.scripts} for this build (for \code{projr_build_dev()}, see its
+own \code{scripts} details). Use an empty character vector (\code{character()}) or
+\code{""} to skip running scripts and rendering documents—useful for recording
+and archiving raw-data snapshots without running the analysis. With a
+pipeline selected, these scripts take the place of \code{build.scripts} and
+combine with the pipeline's; add \code{pipeline = FALSE} to run only them.
+Default is \code{NULL}, using \code{build.scripts} (or automatic discovery).}
 }
 \description{
 Run a production build, record its input and output hashes,
