@@ -44,7 +44,7 @@ test_that("projr_build_output works", {
         safe = FALSE
       )))
       desc_file <- read.dcf(file.path(dir_test, "DESCRIPTION"))
-      expect_identical(desc_file[1, "Version"][[1]], "0.0.1-1")
+      expect_identical(desc_file[1, "Version"][[1]], "0.0.1")
       # run repeat build
       projr_build("minor", msg = "test")
     },
@@ -69,20 +69,20 @@ test_that("Version bumping works correctly for each component", {
       # debugonce(.build_post_finalise_artefacts)
       # debugonce(.build_copy_docs_bookdown)
       projr_build_patch(msg = "Patch bump test")
-      expect_identical(projr_version_get(), "1.2.4-1")
+      expect_identical(projr_version_get(), "1.2.4")
 
       # Test minor bump
       projr_build_minor(msg = "Minor bump test")
-      expect_identical(projr_version_get(), "1.3.0-1")
+      expect_identical(projr_version_get(), "1.3.0")
 
       # Test major bump
       projr_build_major(msg = "Major bump test")
-      expect_identical(projr_version_get(), "2.0.0-1")
+      expect_identical(projr_version_get(), "2.0.0")
 
       # Test custom bump_component parameter
       desc::desc_set_version("3.4.5")
       projr_build(bump_component = "patch", msg = "Custom patch")
-      expect_identical(projr_version_get(), "3.4.6-1")
+      expect_identical(projr_version_get(), "3.4.6")
     },
     quiet = TRUE,
     force = TRUE
@@ -669,45 +669,8 @@ test_that(".build_ensure_version does nothing when DESCRIPTION exists", {
   )
 })
 
-# Test .build_post_dev
-test_that(".build_post_dev appends dev component after production build", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Disable git operations for this test
-      .yml_git_set_commit(FALSE, TRUE, NULL)
-      .yml_git_set_push(FALSE, TRUE, NULL)
-
-      # Set initial version
-      projr_version_set("1.0.0")
-
-      # Create version list (simulating post-build state)
-      version_run_on_list <- list(
-        version_run_on = "1.0.0",
-        version_post = "1.0.0"
-      )
-
-      # Call .build_post_dev with production build
-      .build_post_dev(
-        bump_component = "patch",
-        version_run_on_list = version_run_on_list,
-        msg = "test"
-      )
-
-      # Version should now have dev component
-      current_version <- projr_version_get()
-      expect_true(grepl("-", current_version))
-      expect_true(grepl("^1\\.0\\.0-", current_version))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_post_dev leaves the dev version uncommitted", {
+# Production builds leave the version on the completed release version
+test_that("production builds leave working tree clean at the released version and bump cleanly", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
@@ -716,56 +679,36 @@ test_that(".build_post_dev leaves the dev version uncommitted", {
     code = {
       .yml_git_set_commit(TRUE, TRUE, NULL)
       .yml_git_set_push(FALSE, TRUE, NULL)
-      projr_version_set("1.0.0")
-      .git_commit_all(msg = "Build v1.0.0: test", add_untracked = TRUE)
-      head_before <- gert::git_log(max = 1)$commit[[1]]
 
-      .build_post_dev(
-        bump_component = "patch",
-        version_run_on_list = list(desc = list(success = "1.0.0")),
-        msg = "test"
-      )
+      projr_build_patch(msg = "First patch", scripts = character())
+      expect_identical(projr_version_get(), "0.0.1")
+      expect_identical(nrow(gert::git_status()), 0L)
 
+      # Next patch, minor and major builds advance cleanly from release versions
+      # without creating a spurious pre-build snapshot commit.
+      n_commits_1 <- nrow(gert::git_log())
+      projr_build_patch(msg = "Second patch", scripts = character())
+      expect_identical(projr_version_get(), "0.0.2")
+      expect_identical(nrow(gert::git_status()), 0L)
+      expect_identical(nrow(gert::git_log()), n_commits_1 + 1L)
+
+      projr_build_minor(msg = "First minor", scripts = character())
+      expect_identical(projr_version_get(), "0.1.0")
+      expect_identical(nrow(gert::git_status()), 0L)
+
+      projr_build_major(msg = "First major", scripts = character())
+      expect_identical(projr_version_get(), "1.0.0")
+      expect_identical(nrow(gert::git_status()), 0L)
+
+      # A development build after a production build moves to the dev successor.
+      projr_build_dev(scripts = character())
       expect_identical(projr_version_get(), "1.0.0-1")
-      expect_identical(gert::git_log(max = 1)$commit[[1]], head_before)
-      # The bump stays in the working tree (DESCRIPTION here; VERSION in a
-      # project without one).
-      expect_true(any(
-        c("VERSION", "DESCRIPTION") %in% gert::git_status()$file
-      ))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
 
-test_that(".build_post_dev skips dev bump for dev builds", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Set initial dev version
-      projr_version_set("1.0.0-1")
-      initial_version <- projr_version_get()
-
-      # Create version list
-      version_run_on_list <- list(
-        version_run_on = "1.0.0-1",
-        version_post = "1.0.0-1"
-      )
-
-      # Call .build_post_dev with dev build (NULL bump_component)
-      result <- .build_post_dev(
-        bump_component = NULL,
-        version_run_on_list = version_run_on_list,
-        msg = "test"
-      )
-
-      # Should return FALSE and not change version
-      expect_false(result)
-      expect_identical(projr_version_get(), initial_version)
+      # Next production build from the dev version advances cleanly and leaves
+      # the working tree clean at the released version.
+      projr_build_patch(msg = "After dev", scripts = character())
+      expect_identical(projr_version_get(), "1.0.1")
+      expect_identical(nrow(gert::git_status()), 0L)
     },
     quiet = TRUE,
     force = TRUE
@@ -889,7 +832,7 @@ test_that("an analysis can list dependencies in DESCRIPTION without a Version fi
       unlink("VERSION")
       projr_build_patch(project = ".")
       expect_identical(readLines("observed"), "0.0.2")
-      expect_identical(readLines("VERSION"), "v0.0.2-1")
+      expect_identical(readLines("VERSION"), "v0.0.2")
       expect_identical(readBin("DESCRIPTION", "raw", 100L), description)
     },
     quiet = TRUE,

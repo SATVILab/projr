@@ -57,7 +57,7 @@ test_that("CRAN workflow: init -> build -> send to local -> restore", {
       # ===== Phase 4: Build project and send to remote =====
       projr_build_patch()
       version <- projr_version_get()
-      expect_identical(version, "0.0.1-1")
+      expect_identical(version, "0.0.1")
 
       # Verify files were sent to remote
       remote_version_dir <- file.path(temp_remote_path, "raw-data", "v0.0.1")

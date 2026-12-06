@@ -238,8 +238,8 @@ projr_build_patch <- function(
 #' @description Runs the selected scripts and renders documents for development.
 #' Development builds preserve the project's version and can run before its
 #' first versioned build. The exception: if the version is that of the last
-#' completed production build (for example in a fresh clone), the build first
-#' sets its development successor, such as `0.0.2-1`. Staged outputs are available in the build folder,
+#' completed production build, the build first sets its development successor,
+#' such as `0.0.2-1`. Staged outputs are available in the build folder,
 #' `.projr/v<version>/` (see [projr_path_get_cache_build()]).
 #'
 #' @param scripts Character vector of paths or a list of script selections.
@@ -873,8 +873,7 @@ projr_build_dev <- function(
     output_run || .yml_dev_get_clear_old_builds(NULL)
   )
 
-  # The build is complete: set the development version, then run post hooks.
-  .build_post_dev(bump_component, version_run_on_list, msg)
+  # The build is complete: run post hooks on the completed build version.
 
   # A hook can make its own Git commit. Preserve the historical push of that
   # commit without issuing a second push for an ordinary build.
@@ -1043,29 +1042,10 @@ projr_build_dev <- function(
 }
 
 # A development build that starts on a completed production build's version
-# first moves to its development successor, which the post-build step sets
-# but leaves uncommitted, so a fresh clone or a reset can lose it.
+# first moves to its development successor (e.g. 0.0.2 -> 0.0.2-1).
 .build_pending_dev_version <- function() {
   released <- .version_completed_file()
   if (!is.null(released) && identical(.buildlog_last_version(), released)) {
     .version_dev_successor()
   }
-}
-
-.build_post_dev <- function(bump_component, version_run_on_list, msg) {
-  output_run <- .build_get_output_run(bump_component)
-
-  # Only bump to dev version for production builds
-  if (!output_run) {
-    return(invisible(FALSE))
-  }
-
-  version_dev <- .version_dev_successor()
-
-  # Set the dev version
-  .cli_step("Setting development version to {version_dev}")
-  # Left uncommitted so the pushed branch ends at the build commit;
-  # the next build's pre-build snapshot commits it.
-  projr_version_set(version_dev)
-  invisible(TRUE)
 }

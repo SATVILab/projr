@@ -1,0 +1,624 @@
+test_that("parallel document validation enforces project boundaries and collisions before hooks", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("dir-a")
+  dir.create("dir-b")
+  file.create(
+    "init.R",
+    "report.Rmd",
+    "report.qmd",
+    "other.Rmd",
+    "other.qmd",
+    "dir-a/same.Rmd",
+    "dir-b/same.Rmd",
+    "dir-a/same.qmd",
+    "dir-b/same.qmd",
+    "note.ipynb"
+  )
+  writeLines('file.create("hook-ran.txt")', "pre.R")
+
+  # Standalone .Rmd and .qmd allowed in parallel groups
+  config <- list(
+    directories = list(
+      docs = list(path = "docs"),
+      cache = list(path = "cache")
+    ),
+    build = list(
+      git = FALSE,
+      renv = "never",
+      hooks = list(pre = "pre.R"),
+      scripts = list(list(parallel = c("report.Rmd", "other.qmd")))
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
+  expect_identical(names(engines), c("rmd", "quarto_document"))
+
+  # Same basename in different directories is allowed
+  config$build$scripts <- list(list(
+    parallel = c("dir-a/same.Rmd", "dir-b/same.Rmd")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
+  expect_identical(names(engines), c("rmd", "rmd"))
+
+  # Same document in two branches is rejected
+  config$build$scripts <- list(list(
+    parallel = c("report.Rmd", "./report.Rmd")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    .engines_get(.scripts_get(NULL, "patch", NULL)),
+    "repeats script"
+  )
+
+  # Same stem in same directory across branches is rejected (colliding intermediates)
+  config$build$scripts <- list(list(
+    parallel = c("report.Rmd", "report.qmd")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    .engines_get(.scripts_get(NULL, "patch", NULL)),
+    "colliding intermediate paths"
+  )
+  expect_error(
+    projr_build_dev(project = root),
+    "colliding intermediate paths"
+  )
+  expect_false(file.exists("hook-ran.txt"))
+
+  # Notebooks remain rejected in parallel groups
+  config$build$scripts <- list(list(
+    parallel = c("note.ipynb", "init.R")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    .engines_get(.scripts_get(NULL, "patch", NULL)),
+    "standalone R Markdown or Quarto documents"
+  )
+
+  # Quarto project members rejected in parallel, standalone Rmd allowed
+  writeLines("project:\n  type: default\n", "_quarto.yml")
+  config$build$scripts <- list(list(
+    parallel = c("report.qmd", "init.R")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    .engines_get(.scripts_get(NULL, "patch", NULL)),
+    "cannot include Quarto project documents"
+  )
+  expect_error(
+    projr_build_dev(project = root),
+    "cannot include Quarto project documents"
+  )
+  expect_false(file.exists("hook-ran.txt"))
+
+  config$build$scripts <- list(list(
+    parallel = c("report.Rmd", "other.Rmd")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_identical(
+    names(.engines_get(.scripts_get(NULL, "patch", NULL))),
+    c("rmd", "rmd")
+  )
+  unlink("_quarto.yml")
+
+  # Bookdown project members rejected in parallel, standalone qmd allowed
+  writeLines("book_filename: book\n", "_bookdown.yml")
+  config$build$scripts <- list(list(
+    parallel = c("report.Rmd", "init.R")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    .engines_get(.scripts_get(NULL, "patch", NULL)),
+    "cannot include Bookdown project documents"
+  )
+  config$build$scripts <- list(list(
+    parallel = c("report.qmd", "other.qmd")
+  ))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_identical(
+    names(.engines_get(.scripts_get(NULL, "patch", NULL))),
+    c("quarto_document", "quarto_document")
+  )
+  unlink("_bookdown.yml")
+})
+
+test_that("standalone R Markdown documents render sequentially and in parallel with assets, options and collection", {
+  skip_if_not_installed("rmarkdown")
+  skip_if(!rmarkdown::pandoc_available(), "pandoc not available")
+
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  withr::local_dir(project)
+  dir.create("dir-a")
+  dir.create("dir-b")
+
+  config <- .yml_get("default")
+  config$build$scripts <- list(
+    list(
+      parallel = list(
+        "report-a.Rmd",
+        "report-b.Rmd",
+        "dir-a/shared.Rmd",
+        "dir-b/shared.Rmd"
+      )
+    ),
+    "combine.R"
+  )
+
+  writeLines(
+    c(
+      "---",
+      "title: Report A",
+      "output:",
+      "  html_document:",
+      "    self_contained: false",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "```{r}",
+      'writeLines(as.character(Sys.getpid()), "a.pid")',
+      'if (Sys.getenv("OVERLAP") == "yes") {',
+      '  deadline <- Sys.time() + 20',
+      '  while (!file.exists("b.pid") && Sys.time() < deadline) Sys.sleep(0.05)',
+      '  stopifnot(file.exists("b.pid"))',
+      "} else {",
+      '  stopifnot(!file.exists("b.pid"))',
+      "}",
+      'cat("TAG_A:", params$tag, "\\n")',
+      "plot(1:5, 1:5)",
+      'writeLines("a", "a.done")',
+      "```"
+    ),
+    "report-a.Rmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Report B",
+      "output: html_document",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "```{r}",
+      'writeLines(as.character(Sys.getpid()), "b.pid")',
+      'if (Sys.getenv("OVERLAP") == "yes") {',
+      '  deadline <- Sys.time() + 20',
+      '  while (!file.exists("a.pid") && Sys.time() < deadline) Sys.sleep(0.05)',
+      '  stopifnot(file.exists("a.pid"))',
+      "}",
+      'cat("TAG_B:", params$tag, "\\n")',
+      'writeLines("b", "b.done")',
+      "```"
+    ),
+    "report-b.Rmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Shared A",
+      "output: html_document",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "`r paste('DIR_A', params$tag)`"
+    ),
+    "dir-a/shared.Rmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Shared B",
+      "output: html_document",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "`r paste('DIR_B', params$tag)`"
+    ),
+    "dir-b/shared.Rmd"
+  )
+  writeLines(
+    c(
+      'stopifnot(file.exists("a.done"), file.exists("b.done"))',
+      'writeLines("combined", "combine.done")'
+    ),
+    "combine.R"
+  )
+
+  # Ignore prediction covers parallel documents
+  .yml_set(config)
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore", warn = FALSE)
+  expect_true(any(grepl("report-a\\.html", gitignore)))
+  expect_true(any(grepl("dir-a/shared\\.html", gitignore)))
+
+  for (policy in list(NULL, list(enabled = TRUE, workers = 2))) {
+    config$settings$parallel <- policy
+    .yml_set(config)
+    overlap <- identical(policy$workers, 2)
+    unlink(c("a.pid", "b.pid", "a.done", "b.done", "combine.done"))
+    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    unlink(docs_dir, recursive = TRUE)
+
+    withr::with_envvar(c(OVERLAP = if (overlap) "yes" else "no"), {
+      projr_build_dev(
+        args_engine = list(rmd = list(params = list(tag = "custom-tag"))),
+        project = project
+      )
+    })
+
+    expect_true(file.exists("combine.done"))
+    if (overlap) {
+      expect_false(identical(readLines("a.pid"), readLines("b.pid")))
+    }
+
+    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    expect_true(file.exists(file.path(docs_dir, "report-a.html")))
+    expect_true(dir.exists(file.path(docs_dir, "report-a_files")))
+    expect_true(file.exists(file.path(docs_dir, "report-b.html")))
+    expect_true(file.exists(file.path(docs_dir, "dir-a", "shared.html")))
+    expect_true(file.exists(file.path(docs_dir, "dir-b", "shared.html")))
+    expect_true(any(grepl(
+      "TAG_A: custom-tag",
+      readLines(file.path(docs_dir, "report-a.html"), warn = FALSE)
+    )))
+    expect_true(any(grepl(
+      "TAG_B: custom-tag",
+      readLines(file.path(docs_dir, "report-b.html"), warn = FALSE)
+    )))
+    expect_true(any(grepl(
+      "DIR_A custom-tag",
+      readLines(file.path(docs_dir, "dir-a", "shared.html"), warn = FALSE)
+    )))
+    expect_true(any(grepl(
+      "DIR_B custom-tag",
+      readLines(file.path(docs_dir, "dir-b", "shared.html"), warn = FALSE)
+    )))
+  }
+})
+
+test_that("failed parallel Rmd document kills sibling workers and names the document", {
+  skip_if_not_installed("rmarkdown")
+  skip_if(!rmarkdown::pandoc_available(), "pandoc not available")
+
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  withr::local_dir(project)
+  config <- .yml_get("default")
+  config$settings$parallel <- list(enabled = TRUE, workers = 2)
+  config$dev$scripts <- list(
+    list(parallel = c("bad-doc.Rmd", "slow-doc.Rmd")),
+    "after.R"
+  )
+  .yml_set(config)
+
+  writeLines(
+    c(
+      "---",
+      "title: Bad Doc",
+      "output: html_document",
+      "---",
+      "",
+      "```{r}",
+      'deadline <- Sys.time() + 20',
+      'while (!file.exists("slow.ready") && Sys.time() < deadline) Sys.sleep(0.05)',
+      'stopifnot(file.exists("slow.ready"))',
+      'stop("rmd boom diagnostic")',
+      "```"
+    ),
+    "bad-doc.Rmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Slow Doc",
+      "output: html_document",
+      "---",
+      "",
+      "```{r}",
+      'held <- filelock::lock("slow.lock")',
+      'file.create("slow.ready")',
+      "Sys.sleep(30)",
+      "```"
+    ),
+    "slow-doc.Rmd"
+  )
+  writeLines('file.create("after.ran")', "after.R")
+
+  expect_error(
+    projr_build_dev(project = project),
+    "bad-doc\\.Rmd.*failed(.|\n)*rmd boom diagnostic"
+  )
+  expect_true(file.exists("slow.ready"))
+  expect_false(file.exists("after.ran"))
+  held <- filelock::lock("slow.lock", timeout = 0)
+  expect_false(is.null(held))
+  if (!is.null(held)) filelock::unlock(held)
+})
+
+test_that("standalone Quarto documents render sequentially and in parallel with assets, options and collection", {
+  skip_if_not_installed("quarto")
+  skip_if(!nzchar(Sys.which("quarto")), "quarto CLI not available")
+
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  withr::local_dir(project)
+  dir.create("sub-a")
+  dir.create("sub-b")
+
+  config <- .yml_get("default")
+  config$build$scripts <- list(
+    list(
+      parallel = list(
+        "doc-a.qmd",
+        "doc-b.qmd",
+        "sub-a/note.qmd",
+        "sub-b/note.qmd"
+      )
+    ),
+    "after.R"
+  )
+
+  writeLines(
+    c(
+      "---",
+      "title: Doc A",
+      "format:",
+      "  html:",
+      "    embed-resources: false",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "```{r}",
+      'writeLines(as.character(Sys.getpid()), "qa.pid")',
+      'if (Sys.getenv("OVERLAP") == "yes") {',
+      '  deadline <- Sys.time() + 30',
+      '  while (!file.exists("qb.pid") && Sys.time() < deadline) Sys.sleep(0.05)',
+      '  stopifnot(file.exists("qb.pid"))',
+      "} else {",
+      '  stopifnot(!file.exists("qb.pid"))',
+      "}",
+      'cat("QTAG_A:", params$tag, "\\n")',
+      "plot(1:5, 1:5)",
+      'writeLines("a", "qa.done")',
+      "```"
+    ),
+    "doc-a.qmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Doc B",
+      "format: html",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "```{r}",
+      'writeLines(as.character(Sys.getpid()), "qb.pid")',
+      'if (Sys.getenv("OVERLAP") == "yes") {',
+      '  deadline <- Sys.time() + 30',
+      '  while (!file.exists("qa.pid") && Sys.time() < deadline) Sys.sleep(0.05)',
+      '  stopifnot(file.exists("qa.pid"))',
+      "}",
+      'cat("QTAG_B:", params$tag, "\\n")',
+      'writeLines("b", "qb.done")',
+      "```"
+    ),
+    "doc-b.qmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Note A",
+      "format: html",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "```{r}",
+      'cat("SUB_A:", params$tag, "\\n")',
+      "```"
+    ),
+    "sub-a/note.qmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Note B",
+      "format: html",
+      "params:",
+      "  tag: default",
+      "---",
+      "",
+      "```{r}",
+      'cat("SUB_B:", params$tag, "\\n")',
+      "```"
+    ),
+    "sub-b/note.qmd"
+  )
+  writeLines(
+    c(
+      'stopifnot(file.exists("qa.done"), file.exists("qb.done"))',
+      'writeLines("after", "after.done")'
+    ),
+    "after.R"
+  )
+
+  # Ignore prediction covers parallel Quarto documents
+  .yml_set(config)
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore", warn = FALSE)
+  expect_true(any(grepl("doc-a\\.html", gitignore)))
+  expect_true(any(grepl("sub-a/note\\.html", gitignore)))
+
+  for (policy in list(NULL, list(enabled = TRUE, workers = 2))) {
+    config$settings$parallel <- policy
+    .yml_set(config)
+    overlap <- identical(policy$workers, 2)
+    unlink(c("qa.pid", "qb.pid", "qa.done", "qb.done", "after.done"))
+    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    unlink(docs_dir, recursive = TRUE)
+
+    withr::with_envvar(c(OVERLAP = if (overlap) "yes" else "no"), {
+      projr_build_dev(
+        args_engine = list(
+          quarto_document = list(execute_params = list(tag = "q-custom"))
+        ),
+        project = project
+      )
+    })
+
+    expect_true(file.exists("after.done"))
+    if (overlap) {
+      expect_false(identical(readLines("qa.pid"), readLines("qb.pid")))
+    }
+
+    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    expect_true(file.exists(file.path(docs_dir, "doc-a.html")))
+    expect_true(dir.exists(file.path(docs_dir, "doc-a_files")))
+    expect_true(file.exists(file.path(docs_dir, "doc-b.html")))
+    expect_true(file.exists(file.path(docs_dir, "sub-a", "note.html")))
+    expect_true(file.exists(file.path(docs_dir, "sub-b", "note.html")))
+    expect_true(any(grepl(
+      "QTAG_A: q-custom",
+      readLines(file.path(docs_dir, "doc-a.html"), warn = FALSE)
+    )))
+    expect_true(any(grepl(
+      "QTAG_B: q-custom",
+      readLines(file.path(docs_dir, "doc-b.html"), warn = FALSE)
+    )))
+    expect_true(any(grepl(
+      "SUB_A: q-custom",
+      readLines(file.path(docs_dir, "sub-a", "note.html"), warn = FALSE)
+    )))
+    expect_true(any(grepl(
+      "SUB_B: q-custom",
+      readLines(file.path(docs_dir, "sub-b", "note.html"), warn = FALSE)
+    )))
+  }
+})
+
+test_that("failed parallel Quarto document kills sibling workers and names the document", {
+  skip_if_not_installed("quarto")
+  skip_if(!nzchar(Sys.which("quarto")), "quarto CLI not available")
+
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  withr::local_dir(project)
+  config <- .yml_get("default")
+  config$settings$parallel <- list(enabled = TRUE, workers = 2)
+  config$dev$scripts <- list(
+    list(parallel = c("bad-q.qmd", "slow-q.qmd")),
+    "after.R"
+  )
+  .yml_set(config)
+
+  writeLines(
+    c(
+      "---",
+      "title: Bad Q",
+      "format: html",
+      "---",
+      "",
+      "```{r}",
+      'deadline <- Sys.time() + 30',
+      'while (!file.exists("slowq.ready") && Sys.time() < deadline) Sys.sleep(0.05)',
+      'stopifnot(file.exists("slowq.ready"))',
+      'stop("qmd boom diagnostic")',
+      "```"
+    ),
+    "bad-q.qmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Slow Q",
+      "format: html",
+      "---",
+      "",
+      "```{r}",
+      'held <- filelock::lock("slowq.lock")',
+      'file.create("slowq.ready")',
+      "Sys.sleep(30)",
+      "```"
+    ),
+    "slow-q.qmd"
+  )
+  writeLines('file.create("after.ran")', "after.R")
+
+  expect_error(
+    projr_build_dev(project = project),
+    "bad-q\\.qmd.*failed(.|\n)*qmd boom diagnostic"
+  )
+  expect_true(file.exists("slowq.ready"))
+  expect_false(file.exists("after.ran"))
+  held <- filelock::lock("slowq.lock", timeout = 0)
+  expect_false(is.null(held))
+  if (!is.null(held)) filelock::unlock(held)
+})
+
+test_that("pipelines and stages with parallel documents validate and collect outputs", {
+  skip_if_not_installed("rmarkdown")
+  skip_if(!rmarkdown::pandoc_available(), "pandoc not available")
+
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  withr::local_dir(project)
+  writeLines(
+    c(
+      "---",
+      "title: Stage A",
+      "output: html_document",
+      "---",
+      "",
+      "Stage A body."
+    ),
+    "stage-a.Rmd"
+  )
+  writeLines(
+    c(
+      "---",
+      "title: Stage B",
+      "output: html_document",
+      "---",
+      "",
+      "Stage B body."
+    ),
+    "stage-b.Rmd"
+  )
+  writeLines('writeLines("post", "post.txt")', "after-stage.R")
+
+  config <- .yml_get("default")
+  config$settings$parallel <- list(enabled = TRUE, workers = 2)
+  config$pipelines <- list(
+    reports = list(
+      stages = list(
+        render = list(
+          `always-run` = TRUE,
+          scripts = list(list(parallel = c("stage-a.Rmd", "stage-b.Rmd")))
+        )
+      )
+    )
+  )
+  config$dev <- list(pipeline = "reports")
+  .yml_set(config)
+
+  expect_true(projr_build_dev(project = project))
+  docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+  expect_true(file.exists(file.path(docs_dir, "stage-a.html")))
+  expect_true(file.exists(file.path(docs_dir, "stage-b.html")))
+
+  # Downstream stage cannot consume rendered docs produced by parallel doc stage
+  config$pipelines$reports$stages$consume <- list(
+    `always-run` = TRUE,
+    inputs = "docs",
+    scripts = "after-stage.R"
+  )
+  .yml_set(config)
+  expect_error(
+    projr_build_dev(project = project),
+    "A stage cannot consume those docs"
+  )
+})
