@@ -1,5 +1,10 @@
 # projr (development version)
 
+* Content-addressed (`structure: cas`) archives copy and hash each object in
+  one pass. S3 checkouts download objects concurrently
+  (`PROJR_S3_CONCURRENCY`, default 8), and S3 publications that add many new
+  objects list object shards instead of checking each object with a `HEAD`
+  request (#1193, #1194).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,

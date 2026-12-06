@@ -111,6 +111,62 @@
       }
       invisible(NULL)
     }
+  } else {
+    # S3 downloads a bounded pool of presigned URLs at once. Each object is
+    # verified before it enters the scratch store, as in get().
+    function(keys) {
+      keys <- unique(keys)
+      for (key in keys) {
+        .cas_store_key_info(key)
+      }
+      keys <- keys[!file.exists(file.path(scratch, keys))]
+      if (length(keys) < 2L || !.s3_get_many_enabled()) {
+        return(invisible(NULL))
+      }
+      fetched <- 0
+      for (start in seq.int(1L, length(keys), by = 256L)) {
+        batch <- keys[start:min(length(keys), start + 255L)]
+        fetched <- fetched + prefetch_batch(batch)
+        # One call covers objects that a single checkout materializes.
+        if (fetched > .size_limit()) {
+          stop(.size_limit_message("The CAS download"), call. = FALSE)
+        }
+      }
+      invisible(NULL)
+    }
+  }
+  prefetch_batch <- function(batch) {
+    paths <- file.path(scratch, batch)
+    fs::dir_create(dirname(paths))
+    partials <- vapply(
+      paths,
+      function(path) tempfile(tmpdir = dirname(path)),
+      ""
+    )
+    on.exit(unlink(partials, expand = FALSE))
+    scoped(.s3_get_many(vapply(batch, full, ""), partials))
+    for (i in seq_along(batch)) {
+      .cas_store_check_key(batch[[i]], partials[[i]])
+      fs::file_move(partials[[i]], paths[[i]])
+    }
+    sum(file.size(paths))
+  }
+
+  # Once a publication has found new objects, it lists each object shard once
+  # instead of sending a HEAD per object. A key absent from the listing goes
+  # straight to the exclusive PUT, which still detects a concurrent writer.
+  # Republishing unchanged files keeps one HEAD per object and no listings.
+  shards <- new.env(parent = emptyenv())
+  absent <- 0L
+  listed <- function(key) {
+    shard <- dirname(key)
+    if (is.null(shards[[shard]])) {
+      if (absent < 32L) {
+        return(TRUE)
+      }
+      shards[[shard]] <- scoped(.s3_list_rel(full(shard)))
+    }
+    basename(key) %in% shards[[shard]]
   }
 
   pending <- character()
@@ -129,8 +185,13 @@
     }
     object <- .cas_store_key_info(key)
     remote <- full(key)
-    head <- if (!hf) scoped(.s3_cas_head(remote))
+    head <- if (!hf && (object$kind != "file" || listed(key))) {
+      scoped(.s3_cas_head(remote))
+    }
     exists <- if (hf) .hf_exists(remote) else !is.null(head)
+    if (!exists) {
+      absent <<- absent + 1L
+    }
     if (exists) {
       # The Hub reports a SHA-256 for LFS content. It covers the exact stored
       # bytes and avoids fetching large unchanged objects during publication.
@@ -140,7 +201,7 @@
         if (
           length(sha) &&
             !is.na(sha) &&
-            identical(sha, digest::digest(file = path, algo = "sha256"))
+            identical(sha, .hash_file_batch(path, "cpp", "sha256"))
         ) {
           return(invisible(TRUE))
         }

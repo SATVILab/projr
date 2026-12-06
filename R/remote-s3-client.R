@@ -214,14 +214,7 @@
   checksum <- head$ChecksumSHA256
   length(checksum) == 1L &&
     !identical(head$ChecksumType, "COMPOSITE") &&
-    identical(
-      checksum,
-      as.character(jsonlite::base64_enc(digest::digest(
-        file = path,
-        algo = "sha256",
-        raw = TRUE
-      )))
-    )
+    identical(checksum, .hex_base64(.hash_file_batch(path, "cpp", "sha256")))
 }
 
 # Download through a short-lived presigned URL, streamed to disk. Some
@@ -242,6 +235,40 @@
   )
   .download_file(url, path)
   invisible(path)
+}
+
+# Concurrent S3 downloads (`PROJR_S3_CONCURRENCY`, default 8; 1 = sequential).
+.s3_concurrency <- function() {
+  value <- suppressWarnings(as.integer(Sys.getenv("PROJR_S3_CONCURRENCY", "8")))
+  if (is.na(value) || value < 1L) 8L else value
+}
+
+.s3_get_many_enabled <- function() {
+  .s3_concurrency() > 1L && .download_many_supported()
+}
+
+# Download objects concurrently to `paths`, owned and removed by the caller.
+.s3_get_many <- function(keys, paths) {
+  client <- .s3_client()
+  urls <- vapply(
+    keys,
+    function(key) {
+      url <- client$generate_presigned_url(
+        client_method = "get_object",
+        params = list(Bucket = .s3_bucket(), Key = .s3_key(key)),
+        expires_in = 900L
+      )
+      .yml_check_remote_s3(
+        list(bucket = .s3_bucket(), endpoint = sub("[?#].*$", "", url)),
+        "S3 download"
+      )
+      url
+    },
+    "",
+    USE.NAMES = FALSE
+  )
+  .download_many(urls, paths, keys, .s3_concurrency())
+  invisible(paths)
 }
 
 # Files larger than this are uploaded in parts of this size, which Hugging
