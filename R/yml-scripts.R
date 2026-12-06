@@ -79,7 +79,9 @@
   }
 
   included <- !startsWith(yml_scripts, "!")
-  yml_scripts[included] <- .path_get(yml_scripts[included])
+  yml_scripts[included] <- .path_get(
+    .scripts_expand_dir_ref(yml_scripts[included], profile)
+  )
   yml_scripts
 }
 

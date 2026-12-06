@@ -74,6 +74,9 @@
   if (.yml_dir_label_class_detect_docs(x)) {
     return("docs")
   }
+  if (.yml_dir_label_class_detect_scripts(x)) {
+    return("scripts")
+  }
   stop("label '", x, "' not valid", call. = FALSE)
 }
 
@@ -101,6 +104,10 @@
 }
 .yml_dir_label_class_detect_docs <- function(x) {
   grepl("^docs", .dir_label_strip(x))
+}
+
+.yml_dir_label_class_detect_scripts <- function(x) {
+  grepl("^scripts", .dir_label_strip(x))
 }
 
 
@@ -209,6 +216,10 @@
 
 .yml_dir_get_label_docs <- function(profile) {
   .yml_dir_get_label_nm("docs", profile)
+}
+
+.yml_dir_get_label_scripts <- function(profile) {
+  .yml_dir_get_label_nm("scripts", profile)
 }
 
 .yml_dir_get_label_nm <- function(nm, profile) {
