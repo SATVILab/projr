@@ -43,6 +43,13 @@ access to that deposition. If its current files differ from the recorded
 names or hashes, restoration from the draft stops before installing them,
 including with \code{clear = TRUE}.
 }
+\details{
+On Windows without long-path support, projr stops before downloading if a
+planned file path would reach 260 characters (248 for its folder). Move the
+project to a shorter location or enable long paths (\code{LongPathsEnabled} in
+the registry, with R 4.2 or later, and \verb{git config core.longpaths true}).
+Set \code{PROJR_CHECK_PATH_LENGTH=FALSE} to skip the check.
+}
 \examples{
 \dontrun{
 projr_restore()

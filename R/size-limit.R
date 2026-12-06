@@ -67,6 +67,7 @@
   .size_check_zip(path, entries = entries)
   paths <- sub("/$", "", entries$Name)
   .path_join_remote(directory, paths)
+  .path_assert_length(file.path(directory, paths))
   if (anyDuplicated(paths)) {
     stop("Duplicate member in ZIP archive: ", basename(path), call. = FALSE)
   }

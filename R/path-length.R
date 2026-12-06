@@ -1,0 +1,61 @@
+# Windows path length
+# ===================
+#
+# Without long-path support, Windows rejects a file path of 260 characters or
+# more (259 usable, as the limit counts the terminating null) and a directory
+# path of 248 or more (room is kept for an 8.3 file name). Check planned file
+# paths before writing, so a restore, fetch or extraction stops with a clear
+# message instead of a low-level error partway through.
+
+# Stop if a planned file, or the directory holding it, is too long.
+.path_assert_length <- function(paths) {
+  if (!length(paths) || .path_long_ok()) {
+    return(invisible(TRUE))
+  }
+  paths <- as.character(fs::path_abs(paths))
+  over <- c(
+    paths[nchar(paths) >= 260L],
+    unique(dirname(paths))[nchar(unique(dirname(paths))) >= 248L]
+  )
+  if (!length(over)) {
+    return(invisible(TRUE))
+  }
+  longest <- over[which.max(nchar(over))]
+  stop(
+    length(over),
+    " planned path(s) exceed Windows' path limit (260 characters for a ",
+    "file, 248 for a folder). The longest has ",
+    nchar(longest),
+    " characters:\n",
+    longest,
+    "\nMove the project to a shorter location, or enable long paths: set ",
+    "LongPathsEnabled to 1 under ",
+    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem (R >= 4.2) and run ",
+    "`git config --global core.longpaths true`. ",
+    "PROJR_CHECK_PATH_LENGTH=FALSE skips this check.",
+    call. = FALSE
+  )
+}
+
+# Whether this R session can use long paths.
+.path_long_ok <- function() {
+  if (
+    !.is_windows() || toupper(Sys.getenv("PROJR_CHECK_PATH_LENGTH")) == "FALSE"
+  ) {
+    return(TRUE)
+  }
+  getRversion() >= "4.2.0" && .path_long_registry()
+}
+
+# An unreadable setting counts as disabled.
+.path_long_registry <- function() {
+  isTRUE(tryCatch(
+    # readRegistry() exists only on Windows.
+    getExportedValue("utils", "readRegistry")(
+      "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+      hive = "HLM"
+    )$LongPathsEnabled ==
+      1L,
+    error = function(e) FALSE
+  ))
+}
