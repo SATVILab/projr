@@ -117,6 +117,14 @@ and stops if local changes would be lost.</p></dd>
     <p>Invisibly returns <code>TRUE</code> after restoring and verifying the selected
 directories, or <code>FALSE</code> if the checkout declares no raw directories.</p>
     </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>On Windows without long-path support, projr stops before downloading if a
+planned file path would reach 260 characters (248 for its folder). Move the
+project to a shorter location or enable long paths (<code>LongPathsEnabled</code> in
+the registry, with R 4.2 or later, and <code>git config core.longpaths true</code>).
+Set <code>PROJR_CHECK_PATH_LENGTH=FALSE</code> to skip the check.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>

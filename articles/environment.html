@@ -286,6 +286,24 @@ reserved and filtered out automatically.</p>
 CAS file objects count once per output path</td>
 </tr>
 <tr class="odd">
+<td><code>PROJR_CHECK_PATH_LENGTH</code></td>
+<td>
+<code>TRUE</code>/<code>FALSE</code>
+</td>
+<td><code>TRUE</code></td>
+<td>
+<code>FALSE</code> skips the Windows path-length check before
+restores, fetches, ZIP extraction and directory copies</td>
+</tr>
+<tr class="even">
+<td><code>PROJR_S3_CONCURRENCY</code></td>
+<td>Whole number</td>
+<td><code>8</code></td>
+<td>Concurrent object downloads from S3 content-addressed
+(<code>structure: cas</code>) archives; <code>1</code> downloads one at
+a time</td>
+</tr>
+<tr class="odd">
 <td><code>PROJR_UV_VERSION</code></td>
 <td>uv release, such as <code>0.13.12</code>
 </td>
@@ -299,7 +317,8 @@ own pinned release against checksums it records</td>
 <code>debug</code> shows detailed messages including remote operations.
 Warnings and errors remain visible at every level.</p>
 <p><code>PROJR_CLEAR_OUTPUT</code> controls when output directories are
-cleared: <code>pre</code> clears before build, <code>post</code> after,
+cleared: <code>pre</code> clears before build, <code>post</code> after
+(keeping files that scripts wrote there during the build),
 <code>never</code> (the default) skips clearing. It takes precedence
 over <code>build.clear-output</code> in <code>_projr.yml</code>.</p>
 <p><code>PROJR_LOG_DETAILED</code> controls detailed <code>.qmd</code>
@@ -393,12 +412,30 @@ environment or configuration setting. Set console verbosity with
 <code>token: &lt;name&gt;</code>
 </td>
 </tr>
+<tr class="odd">
+<td><code>HF_TOKEN</code></td>
+<td>Hugging Face fallback, checked before the active
+<code>hf auth login</code>
+</td>
+</tr>
+<tr class="even">
+<td><code>ZENODO_TOKEN</code></td>
+<td>Zenodo uploads and draft reads for remotes without
+<code>token</code>
+</td>
+</tr>
+<tr class="odd">
+<td><code>ZENODO_TOKEN_&lt;NAME&gt;</code></td>
+<td>The token for Zenodo remotes with
+<code>token: &lt;name&gt;</code>
+</td>
+</tr>
 </tbody>
 </table>
-<p>Falls back to <code>gitcreds</code> if neither GitHub variable is
-set. Store tokens in <code>_environment.local</code> only — never commit
-them. A remote’s <code>token</code> key names its token so different
-remotes can use different accounts; see
+<p>GitHub falls back to <code>gitcreds</code> if neither GitHub variable
+is set. Store tokens in <code>_environment.local</code> only — never
+commit them. A remote’s <code>token</code> key names its token so
+different remotes can use different accounts; see
 <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/instr_auth.html">projr_instr_auth_github</a></span><span class="op">(</span><span class="op">)</span>  <span class="co"># setup instructions</span></span></code></pre></div>

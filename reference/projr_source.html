@@ -7,7 +7,12 @@ Arguments override the configured get settings for this call. Files that
 still match the last fetch are updated. Files changed locally since then
 are conflicts: an interactive session asks whether to keep or replace them,
 and otherwise conflict decides. Nothing changes until every selected label
-has been checked."><meta property="og:description" content="Checks and fetches directories from the remotes that supply them, outside a
+has been checked.
+On Windows without long-path support, projr stops before downloading if a
+planned file path would reach 260 characters (248 for its folder). Move the
+project to a shorter location or enable long paths (LongPathsEnabled in
+the registry, with R 4.2 or later, and git config core.longpaths true).
+Set PROJR_CHECK_PATH_LENGTH=FALSE to skip the check."><meta property="og:description" content="Checks and fetches directories from the remotes that supply them, outside a
 build. Without remote, projr_source() uses the remotes selected under
 build.source, or else every remote registered under remotes. A label
 offered by more than one registered remote must be fetched with remote.
@@ -15,7 +20,12 @@ Arguments override the configured get settings for this call. Files that
 still match the last fetch are updated. Files changed locally since then
 are conflicts: an interactive session asks whether to keep or replace them,
 and otherwise conflict decides. Nothing changes until every selected label
-has been checked."></head><body>
+has been checked.
+On Windows without long-path support, projr stops before downloading if a
+planned file path would reach 260 characters (248 for its folder). Move the
+project to a shorter location or enable long paths (LongPathsEnabled in
+the registry, with R 4.2 or later, and git config core.longpaths true).
+Set PROJR_CHECK_PATH_LENGTH=FALSE to skip the check."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -70,6 +80,11 @@ still match the last fetch are updated. Files changed locally since then
 are conflicts: an interactive session asks whether to keep or replace them,
 and otherwise <code>conflict</code> decides. Nothing changes until every selected label
 has been checked.</p>
+<p>On Windows without long-path support, projr stops before downloading if a
+planned file path would reach 260 characters (248 for its folder). Move the
+project to a shorter location or enable long paths (<code>LongPathsEnabled</code> in
+the registry, with R 4.2 or later, and <code>git config core.longpaths true</code>).
+Set <code>PROJR_CHECK_PATH_LENGTH=FALSE</code> to skip the check.</p>
     </div>
 
     <div class="section level2">

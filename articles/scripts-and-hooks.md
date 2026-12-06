@@ -122,6 +122,39 @@ starts with automatic discovery and skips the matches. The quoted YAML
 entry `"!analysis/scratch.R"` also works. For a one-off selection in R,
 use a string such as `"!analysis/scratch.R"`.
 
+### Script directories
+
+To name the folders that hold your code, declare a label starting with
+`scripts` under `directories`. Then refer to its files as
+`@<label>/<path>` in `build.scripts`, `dev.scripts`, hooks, pipeline
+scripts and stage `scripts`, `hooks` and `files`. Quote these entries,
+because YAML reserves a leading `@`.
+
+``` yaml
+directories:
+  scripts:
+    path: analysis/scripts
+  scripts-eda:
+    path: eda
+
+build:
+  scripts:
+    - "@scripts/*.R"
+    - exclude: "@scripts/scratch.R"
+    - "@scripts-eda/02-eda.R"
+  hooks:
+    pre: "@scripts/setup.R"
+```
+
+Moving the folder then needs one change to its `path`. A reference to an
+undeclared `scripts` label is an error. Script directories stay tracked
+by Git and are excluded from R package builds by default.
+[`projr_ignore_auto()`](https://satvilab.github.io/projr/reference/projr_ignore_auto.md)
+ignores rendered outputs and intermediates beside their documents,
+including documents the build does not run. Builds never hash, stage,
+clear or archive these directories, and automatic script discovery does
+not search them.
+
 ### Execution order
 
 An inclusion that matches no files causes an error before the build
@@ -140,9 +173,9 @@ documents, projr renders those documents together at the position of the
 last one in the list. In the first example, `tables.R` appears between
 two project documents, so it runs before the project renders. R and
 Python scripts keep their positions around the project render. The
-selected documents stay in the project’s YAML through post-build hooks,
-and projr restores that YAML before switching to the development
-version.
+selected documents stay in the project’s YAML until outputs are
+collected (including `post-output` hooks). projr then restores that
+YAML, so the README, the build commit and archives hold your file.
 
 ![The example runs prepare.R, then tables.R, then renders analysis.qmd
 and report.qmd together, then runs
@@ -222,10 +255,19 @@ process.
 
 ### Configuration format
 
-Hooks are plain character vectors organized by stage. Three stage keys
-are available: `pre` (before the build), `post` (after the build), and
-`both` (runs at both stages). File paths are relative to the project
-root.
+Hooks are plain character vectors organized by stage. File paths are
+relative to the project root. Four stage keys are available:
+
+- `pre`: before the build, after raw inputs are fetched.
+- `post-output`: after scripts and renders, while outputs are still in
+  the build folder and before they are hashed. Use it for hooks that
+  change outputs (compress figures, add files): their changes are
+  recorded in the manifest, archived and checked by
+  [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md).
+- `post`: after the build is complete, committed and published. Use it
+  for notifications and other follow-up work. Changes to outputs here
+  are not part of the build.
+- `both`: runs in `pre` and `post`.
 
 ``` yaml
 build:
@@ -233,8 +275,10 @@ build:
     pre:
       - hooks/setup.R
       - hooks/download-data.R
+    post-output:
+      - hooks/compress-figures.R
     post:
-      - hooks/cleanup.R
+      - hooks/notify.R
     both:
       - hooks/log-timestamp.R
 
@@ -248,12 +292,12 @@ production builds. Unlike scripts, there is no fallback between them.
 
 ### Execution details
 
-Hooks within a stage run in the order listed. Each R hook runs in an
-isolated child environment of the global environment, so objects created
-in one hook are not available in subsequent hooks. Each Python hook runs
-in its own Python process, like a Python build script. To share data
-between hooks, save to disk (e.g.,
-[`saveRDS()`](https://rdrr.io/r/base/readRDS.html)).
+Hooks within a stage run in the order listed. R hooks and scripts share
+the build’s R process, with a fresh evaluation environment for each
+file. Options, loaded packages and objects placed in that process’s
+global workspace can be used by later R steps in the same build. Each
+Python hook runs in its own Python process. Use files to pass data
+between processes.
 
 Where hooks run in the build flow:
 
@@ -263,19 +307,37 @@ Where hooks run in the build flow:
       3. Version bump
       4. Clear output directories
       5. Render scripts
-      6. Git commit outputs (if configured)
-      7. Distribute to remotes
-      8. Post-build hooks
+      6. Post-output hooks
+      7. Hash outputs, Git commit (if configured)
+      8. Distribute to remotes
+      9. Set the development version
+     10. Post-build hooks
 
     Development build:
       1. Dev pre-build hooks
       2. Clear output directories
       3. Render scripts
-      4. Dev post-build hooks
+      4. Dev post-output hooks
+      5. Dev post-build hooks
+
+What hooks see in a production build:
+
+- `pre` and `post-output` hooks:
+  [`projr_version_get()`](https://satvilab.github.io/projr/reference/projr_version_get.md)
+  gives the development version until the version bump, then the build
+  version. `PROJR_BUILD_VERSION` always holds the version being built.
+- `post` hooks: the build is complete, so
+  [`projr_version_get()`](https://satvilab.github.io/projr/reference/projr_version_get.md)
+  gives the new development version (for example `0.0.2-1`). Use
+  `PROJR_BUILD_VERSION` for the released version.
 
 Like scripts, all hook files are validated before the build starts. A
-missing hook file causes an immediate error. If a hook fails at runtime,
-the build stops.
+missing hook file causes an immediate error. A failing `pre` or
+`post-output` hook fails the build and restores the project. A failing
+`post` hook does not undo the completed build: projr records the build
+as successful, then reports the hook’s error.
+[`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
+runs `pre` and `post-output` hooks but not `post` hooks.
 
 ### Managing hooks with R
 
@@ -283,7 +345,8 @@ the build stops.
 
 projr_yml_hooks_add(path = "hooks/setup.R", stage = "pre")
 projr_yml_hooks_add_pre("hooks/check-auth.R")
-projr_yml_hooks_add_post("hooks/cleanup.R")
+projr_yml_hooks_add_post("hooks/notify.R")
+projr_yml_hooks_add("hooks/compress-figures.R", stage = "post-output")
 
 # Append instead of overwriting
 projr_yml_hooks_add("hooks/extra.R", stage = "pre", overwrite = FALSE)
@@ -368,9 +431,9 @@ dev:
 
 A pipeline’s `scripts` accept the same entries as `build.scripts`:
 paths, glob patterns, `- exclude:` items and quoted `"!path"`
-exclusions. Its `hooks` accept `pre`, `post` and `both`. Rendering,
-project handling and hook execution work as described above. Pipeline
-names cannot contain `:` or `,`.
+exclusions. Its `hooks` accept `pre`, `post-output`, `post` and `both`.
+Rendering, project handling and hook execution work as described above.
+Pipeline names cannot contain `:` or `,`.
 
 Development builds use `dev.pipeline`. Without it, they inherit the
 scripts from `build.pipeline` and run `dev.hooks`. To run the pipeline

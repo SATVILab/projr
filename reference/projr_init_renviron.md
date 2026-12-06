@@ -1,13 +1,26 @@
-# Set environment variables for projr_init
+# Preview environment variables for projr setup
 
-Set environment variables for `projr_init.` When set, `projr_init` will
-use these variables to provide options to populate the metadata. This
-function creates the `.Renviron` file for the user if it does not exist.
-It then adds the variables to the `.Renviron` file without any values
-set.
+Lists optional project metadata variables missing from the user's
+`.Renviron` (or the file named by `R_ENVIRON_USER`). In an interactive
+session, asks before appending empty entries to that file. Fill in the
+desired values and restart R to use them in
+[`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md).
 
 ## Usage
 
 ``` r
 projr_init_renviron()
+```
+
+## Value
+
+Invisibly returns `TRUE` when entries were appended and `FALSE`
+otherwise.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+projr_init_renviron()
+} # }
 ```

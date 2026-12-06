@@ -59,7 +59,7 @@ and `primary` are your own labels, remote titles and pipeline names.
 profile: [site-a]                  # projr profiles; or {projr: [...], quarto: [...]}
 
 directories:
-  raw-data:                        # label: raw*, cache*, output*, docs*, or code
+  raw-data:                        # label: raw*, cache*, output*, docs*, scripts*, or code
     path: _raw_data                # required (except data)
     ignore: true                   # true | false | ignore | no-ignore | manual
     ignore-git: true               # as ignore, Git only
@@ -81,6 +81,8 @@ directories:
   docs:
     path: docs
     documents: ["reports/*.qmd"]   # docs labels only; paths or globs
+  scripts:
+    path: analysis                 # opt-in; reference files as "@scripts/fit.R"
 
 parameters:                        # free-form values for projr_par_get()
   seed: 42
@@ -97,6 +99,7 @@ build:
     - report.qmd
   hooks:
     pre: hooks/check.R             # string or list; .R or .py
+    post-output: hooks/tidy.R      # before outputs are hashed
     post: [hooks/record.R]
     both: hooks/log.R
   pipeline: primary                # replaced whole; name, glob, list, false or []
@@ -148,7 +151,7 @@ dev:
 pipelines:
   primary:
     scripts: [prepare.R, report.qmd]  # replaced whole
-    hooks: {pre: hooks/check.R}       # pre | post | both
+    hooks: {pre: hooks/check.R}       # pre | post-output | post | both
   staged:
     stages:                        # instead of scripts
       fit:
@@ -218,6 +221,7 @@ settings:
   hashing:
     approach: cpp                  # cpp | legacy; default cpp
     cores: 1                       # positive whole number; default 1
+    algorithm: blake3              # blake3 | sha256; default blake3
   parallel:
     enabled: false                 # default false
     workers: 2                     # positive whole number; default 2
@@ -267,23 +271,32 @@ rejects any other top-level key.
 
 Each key under `directories` is a label. A label’s class comes from its
 start, ignoring case, hyphens and underscores: `raw` (inputs), `cache`,
-`output` or `docs`. `code` is also accepted. `data` is built in and
-always refers to the package’s `data/` folder. `project` and `projr`
-cannot be declared, labels must not end in `-empty`, and each label must
-be a distinct directory name. See [directory
+`output`, `docs` or `scripts`. `code` is also accepted. `data` is built
+in and always refers to the package’s `data/` folder. `project` and
+`projr` cannot be declared, labels must not end in `-empty`, and each
+label must be a distinct directory name. `scripts` labels are opt-in
+source directories. They are tracked in Git and ignored in
+`.Rbuildignore` by default, and
+[`projr_ignore_auto()`](https://satvilab.github.io/projr/reference/projr_ignore_auto.md)
+scans them for document outputs and intermediates, including documents a
+build does not run. projr never hashes, stages, clears or archives them,
+and they cannot be stage inputs or outputs. Refer to a file in one as
+`"@<label>/<path>"` (quoted, as it starts with `@`) in `build.scripts`,
+`dev.scripts`, hooks, pipeline scripts and stage `scripts`, `hooks` and
+`files`. See [directory
 declarations](https://satvilab.github.io/projr/articles/configuration.html#directory-declarations).
 
 | Key | Values | Default | Notes |
 |----|----|----|----|
-| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data`. Accepts [templates](#templates). Raw, cache and output paths cannot be inside `R/`, `man/` or `tests/`. |
-| `directories.<label>.ignore` | `true`, `false`, `ignore`, `no-ignore`, `manual` | `true`; `false` for `data` | Sets Git and R build ignore rules together. |
+| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data`. Accepts [templates](#templates). Raw, cache, output and scripts paths cannot be inside `R/`, `man/` or `tests/`. |
+| `directories.<label>.ignore` | `true`, `false`, `ignore`, `no-ignore`, `manual` | `true`; `false` for `data` | Sets Git and R build ignore rules together. For `scripts`, `ignore-git` defaults to `false` and `ignore-rbuild` defaults to `true`. |
 | `directories.<label>.ignore-git` | As `ignore` | As `ignore` | Git rule only. Must agree with `ignore` when both are set. |
 | `directories.<label>.ignore-rbuild` | As `ignore` | As `ignore` | `.Rbuildignore` rule only. Must agree with `ignore` when both are set. |
 | `directories.<label>.ignore-even-if-inactive` | `true`, `false` | `true` | Keeps this profile’s ignore rules while another profile is active. |
-| `directories.<label>.hash` | `true`, `false` | `true`; `false` for cache labels | Records the directory in the version history. |
-| `directories.<label>.license` | License name, or a mapping of `type`, `authors`, `year` | None | `CC-BY`, `CC0`, `Apache-2.0`, `MIT` or `Proprietary`, plus lower-case variants such as `mit`. See [`vignette("directory-licenses")`](https://satvilab.github.io/projr/articles/directory-licenses.md). |
+| `directories.<label>.hash` | `true`, `false` | `true`; `false` for cache labels | Records the directory in the version history. Not for `scripts` labels. |
+| `directories.<label>.license` | License name, or a mapping of `type`, `authors`, `year` | None | `CC-BY`, `CC0`, `Apache-2.0`, `MIT` or `Proprietary`, plus lower-case variants such as `mit`. Not for `scripts` labels. See [`vignette("directory-licenses")`](https://satvilab.github.io/projr/articles/directory-licenses.md). |
 | `directories.<label>.include` | List of raw, docs or output labels | None | Output labels only. Copies each label under a subdirectory of the same name. |
-| `directories.<label>.output` | `true`, `false`, or output label(s) | None | Older source-side form of `include`. |
+| `directories.<label>.output` | `true`, `false`, or output label(s) | None | Older source-side form of `include`. Not for `scripts` labels. |
 | `directories.<label>.package` | `true`, `false` | `false` | Output labels only. Also builds the R source package into `pkg/`. |
 | `directories.<label>.documents` | List of paths or globs | None | Docs labels only. Standalone documents to collect in this label. |
 | `directories.<label>.projr` | `true`, `false` | `false` | Cache labels only, and at most one. Stages build folders in `<cache>/projr/`. |
@@ -298,12 +311,13 @@ These keys apply to production builds unless the notes say otherwise.
 |----|----|----|----|
 | `build.scripts` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` runs no scripts. Also used by development builds without `dev.scripts`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
-| `build.hooks.post` | As `pre` | None | Runs after the build. |
-| `build.hooks.both` | As `pre` | None | Runs in both phases. |
+| `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
+| `build.hooks.post` | As `pre` | None | Runs after the build is published and the development version is set. A failure here is reported but does not fail the build. |
+| `build.hooks.both` | As `pre` | None | Runs in `pre` and `post`. |
 | `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
-| `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. |
+| `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. `post` removes only files that were there before the build and are unchanged, keeping files scripts wrote there directly. |
 | `build.renv` | `pre`, `post`, `pre-and-post`, `never`; `true`, `auto`, `false` | `pre-and-post` | `true` and `auto` mean `pre-and-post`; `false` means `never`. Only applies to projects that use renv. |
 
 A script entry is one of:
@@ -413,7 +427,7 @@ inputs](https://satvilab.github.io/projr/articles/configuration.html#fetching-ra
 | Key | Values | Default | Notes |
 |----|----|----|----|
 | `dev.scripts` | As `build.scripts` | `build.scripts` | **Replaced whole.** The `scripts` argument of [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
-| `dev.hooks.pre`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
+| `dev.hooks.pre`, `dev.hooks.post-output`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
 | `dev.pipeline` | As `build.pipeline` | Scripts of `build.pipeline` | **Replaced whole.** When inherited, the pipeline’s hooks do not run. |
 | `dev.clear-old-builds` | `true`, `false` | `false` | Deletes earlier build folders after a successful development build. |
 
@@ -559,7 +573,7 @@ stages](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#depende
 | Key | Values | Default | Notes |
 |----|----|----|----|
 | `pipelines.<name>.scripts` | As `build.scripts` | None | **Replaced whole.** |
-| `pipelines.<name>.hooks.pre`, `.post`, `.both` | Path or list | None | Build-wide hooks. |
+| `pipelines.<name>.hooks.pre`, `.post-output`, `.post`, `.both` | Path or list | None | Build-wide hooks, as under `build.hooks`. |
 | `pipelines.<name>.stages.<stage>.scripts` | As `build.scripts` | None | Required. **Replaced whole.** Stage names cannot contain `:` or `,`. |
 | `pipelines.<name>.stages.<stage>.inputs` | List of directory labels | None |  |
 | `pipelines.<name>.stages.<stage>.outputs` | List of directory labels | None | Required unless `always-run: true`. Each label has one producing stage. |
@@ -578,7 +592,8 @@ after it run last.
 | `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | `metadata.version-format` is the older location. |
 | `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto HTML. |
 | `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
-| `settings.hashing.cores` | Positive whole number | `1` | Workers for file hashing. |
+| `settings.hashing.cores` | Positive whole number | `1` | Files hashed at once: C++ threads with `cpp`, R worker processes with `legacy`. |
+| `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |
 | `settings.parallel.enabled` | `true`, `false` | `false` | Runs `parallel` script branches concurrently. |
 | `settings.parallel.workers` | Positive whole number | `2` | Maximum concurrent branches. |
 

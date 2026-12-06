@@ -205,17 +205,19 @@ milestone, or archive for posterity.</p>
 </h4>
 <p>Both build types follow the same phases:</p>
 <ol style="list-style-type: decimal">
+<li>Run pre-build hooks</li>
+<li>Commit to Git (if configured)</li>
+<li>Bump version (final builds only)</li>
 <li>Clear output directories, if <code>build.clear-output</code> or
 <code>PROJR_CLEAR_OUTPUT</code> asks for it</li>
-<li>Run pre-build hooks</li>
 <li>Hash input files for the manifest</li>
-<li>Bump version (final builds only)</li>
 <li>Execute build scripts / render documents</li>
+<li>Run post-output hooks</li>
 <li>Hash output files, write manifest</li>
 <li>Commit to Git (if configured)</li>
-<li>Run post-build hooks</li>
 <li>Distribute to remote destinations (final builds only)</li>
 <li>Bump to dev version (final builds only, e.g. 0.0.2 → 0.0.2-1)</li>
+<li>Run post-build hooks</li>
 </ol>
 <hr>
 </div>
@@ -228,7 +230,7 @@ directory histories in <code>.projr/manifests/</code>. Within each
 label, <code>versions.csv</code> identifies which file list belonged to
 each build. An unchanged directory points back to its earliest matching
 version. Open its <code>files-&lt;snapshot&gt;.csv</code> to inspect the
-relative filenames and their MD5 hashes.</p>
+relative filenames and their hashes.</p>
 <p>Query the manifest to see what changed:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Changes between two versions</span></span>

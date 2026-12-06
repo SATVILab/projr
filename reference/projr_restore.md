@@ -52,6 +52,15 @@ projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 Invisibly returns `TRUE` after restoring and verifying the selected
 directories, or `FALSE` if the checkout declares no raw directories.
 
+## Details
+
+On Windows without long-path support, projr stops before downloading if
+a planned file path would reach 260 characters (248 for its folder).
+Move the project to a shorter location or enable long paths
+(`LongPathsEnabled` in the registry, with R 4.2 or later, and
+`git config core.longpaths true`). Set `PROJR_CHECK_PATH_LENGTH=FALSE`
+to skip the check.
+
 ## Examples
 
 ``` r

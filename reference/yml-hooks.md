@@ -33,11 +33,11 @@ projr_yml_hooks_add_post(path, overwrite = TRUE, profile = "default")
 
 - stage:
 
-  "pre", "post", or "both". Whether to run the hook before the build
-  ("pre"), after the build ("post"), or in both stages ("both"). Hooks
-  with stage "pre" are stored under `build.hooks.pre`, hooks with stage
-  "post" are stored under `build.hooks.post`, and hooks with stage
-  "both" are stored under `build.hooks.both`.
+  "pre", "post-output", "post", or "both". Whether to run the hook
+  before the build ("pre"), after scripts and renders but before outputs
+  are hashed ("post-output"), after the build is complete and published
+  ("post"), or in "pre" and "post" ("both"). Hooks are stored under
+  `build.hooks.<stage>`.
 
 - overwrite:
 
@@ -56,8 +56,12 @@ specified in `_projr.yml`. They are not run in the same environment as
 the build process. The pre-build hooks run after raw inputs are fetched
 and immediately before the pre-build Git commit, so the project version
 is still the development version (`PROJR_BUILD_VERSION` holds the
-version being built). The post-build hooks run after the build commit
-has been pushed and the project artifacts have been sent to the remotes.
+version being built). The post-output hooks run after scripts and
+renders, while outputs are still in the build folder; their changes are
+hashed, committed and archived with the build. The post-build hooks run
+last, after the build is committed, pushed and sent to the remotes and
+the development version is set; a failing post-build hook is reported
+without undoing the build.
 
 Hooks are stored as simple character vectors in the YAML:
 
@@ -65,5 +69,6 @@ Hooks are stored as simple character vectors in the YAML:
     build:
       hooks:
         pre: ["pre-hook.R"]
+        post-output: ["output-hook.R"]
         post: ["post-hook.R"]
         both: ["both-hook.R"]

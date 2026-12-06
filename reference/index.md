@@ -38,10 +38,14 @@ Main functions for project workflow
   [`projr_get_local()`](https://satvilab.github.io/projr/reference/projr_get.md)
   [`projr_get_github()`](https://satvilab.github.io/projr/reference/projr_get.md)
   : Download directories from another projr analysis
+- [`projr_get_check()`](https://satvilab.github.io/projr/reference/projr_get_check.md)
+  : Check whether directories can be retrieved from a source
 - [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
   : Fetch raw inputs from their sources
 - [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
   : Restore the files used by a checked-out build
+- [`projr_restore_check()`](https://satvilab.github.io/projr/reference/projr_restore_check.md)
+  : Check whether recorded raw inputs for a build can be restored
 - [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
   : Rebuild an analysis and compare its files with a completed build
 - [`projr_restore_repo()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)
@@ -99,7 +103,7 @@ Helper functions for project initialisation
   [`projr_init_ignore()`](https://satvilab.github.io/projr/reference/projr_init.md)
   : Initialize a projr project
 - [`projr_init_renviron()`](https://satvilab.github.io/projr/reference/projr_init_renviron.md)
-  : Set environment variables for projr_init
+  : Preview environment variables for projr setup
 
 ## Version management
 

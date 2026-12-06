@@ -12,6 +12,13 @@ then are conflicts: an interactive session asks whether to keep or
 replace them, and otherwise `conflict` decides. Nothing changes until
 every selected label has been checked.
 
+On Windows without long-path support, projr stops before downloading if
+a planned file path would reach 260 characters (248 for its folder).
+Move the project to a shorter location or enable long paths
+(`LongPathsEnabled` in the registry, with R 4.2 or later, and
+`git config core.longpaths true`). Set `PROJR_CHECK_PATH_LENGTH=FALSE`
+to skip the check.
+
 ## Usage
 
 ``` r

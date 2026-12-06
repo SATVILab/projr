@@ -315,6 +315,15 @@ name. <code>data</code> and <code>project</code> are built in:
 <code>projr_path_get_dir("project", "data")</code>, and declaring it
 under <code>directories</code> is an error. The suffix
 <code>-empty</code> is reserved for archive metadata.</p>
+<p>A label starting with <code>scripts</code>, such as
+<code>scripts</code> or <code>scripts-eda</code>, declares a folder of
+code. Refer to its files as <code>"@scripts/fit.R"</code> in script,
+hook, pipeline and stage paths. projr keeps it tracked by Git, excludes
+it from R package builds by default and never hashes, clears or archives
+it. It cannot set <code>hash</code>, <code>license</code>,
+<code>include</code>, <code>output</code> or <code>package</code>. See
+<a href="scripts-and-hooks.html#script-directories">script
+directories</a>.</p>
 <p><code>projr_path_get("output-figures", "plot.png")</code> returns a
 filename and creates its parent if needed.
 <code>projr_path_get_dir("output-figures")</code> returns a directory.
@@ -400,9 +409,10 @@ it succeeds. Production builds always clear theirs.</td>
 <td>
 <code>build.hooks</code>, <code>dev.hooks</code>
 </td>
-<td>Each accepts <code>pre</code>, <code>post</code>, and
-<code>both</code>. Supply R or Python script paths under the stage. Dev
-and production hooks are configured independently.</td>
+<td>Each accepts <code>pre</code>, <code>post-output</code>,
+<code>post</code>, and <code>both</code>. Supply R or Python script
+paths under the stage. Dev and production hooks are configured
+independently.</td>
 </tr>
 <tr class="odd">
 <td><code>pipelines.&lt;name&gt;</code></td>
@@ -513,13 +523,14 @@ together when the selection reaches <code>results.qmd</code>. Then
 <code>summarise.R</code> runs. Projr temporarily sets Quarto’s
 <code>project.render</code> (and <code>book.chapters</code> for a book),
 or Bookdown’s <code>rmd_files</code>. It keeps the selected
-configuration through post-build hooks, then restores the original YAML,
-including on failure. For Quarto document exclusions this also covers
-active profile and included configuration files inside the checkout. A
-Quarto book needs its index page whenever it renders any remaining
-chapters. An R-only selection runs just those scripts. Documents for a
-different engine render individually in their listed positions. Choose
-one project configuration when both <code>_quarto.yml</code> and
+configuration until outputs are collected, then restores the original
+YAML before the README render and the build commit, and also on failure.
+For Quarto document exclusions this also covers active profile and
+included configuration files inside the checkout. A Quarto book needs
+its index page whenever it renders any remaining chapters. An R-only
+selection runs just those scripts. Documents for a different engine
+render individually in their listed positions. Choose one project
+configuration when both <code>_quarto.yml</code> and
 <code>_bookdown.yml</code> are present.</p>
 <p>When script selection is omitted, projr builds the Quarto or Bookdown
 project using its own settings and then runs top-level R scripts
@@ -737,14 +748,20 @@ Development builds skip both checks.</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
 <span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hashing</span><span class="kw">:</span></span>
 <span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="at">    </span><span class="fu">approach</span><span class="kw">:</span><span class="at"> cpp</span></span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span></code></pre></div>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="at">    </span><span class="fu">algorithm</span><span class="kw">:</span><span class="at"> blake3</span></span></code></pre></div>
 <p><code>cpp</code> streams files through the native implementation.
 <code>legacy</code> uses the historical R hashing method. Both produce
-the same file MD5s and use the same directory histories.
-<code>cores</code> is a positive integer. Increase it to distribute
-files across workers during a hashing phase. The default uses a single
-worker. The earlier <code>settings.hash-engine</code> spelling is
-accepted for compatibility.</p>
+the same file hashes and use the same directory histories.
+<code>cores</code> is a positive integer. Increase it to hash several
+files at once: on C++ threads with <code>cpp</code>, or in R worker
+processes with <code>legacy</code>. The default uses a single worker.
+<code>algorithm</code> is <code>blake3</code> (the default) or
+<code>sha256</code>. New hashes are stored as
+<code>&lt;algorithm&gt;:&lt;hex&gt;</code>; bare MD5 hashes recorded by
+earlier versions of projr stay readable and verifiable. The earlier
+<code>settings.hash-engine</code> spelling is accepted for
+compatibility.</p>
 <p>Each production build records its selected inputs before rendering
 and its outputs afterward. Each directory has its own history. For
 example, a change in <code>output</code> adds a new file list for that
@@ -780,10 +797,9 @@ inside the <code>projr.zip</code> asset</td>
 build’s version, the earliest version that recorded identical contents
 there, and the snapshot identifier. The matching
 <code>files-&lt;snapshot&gt;.csv</code> lists relative filenames and
-their MD5 hashes. A directory that returns to an earlier state reuses
-the same list. projr can also read a legacy root
-<code>manifest.csv</code> and imports its history on the next production
-build.</p>
+their hashes. A directory that returns to an earlier state reuses the
+same list. projr can also read a legacy root <code>manifest.csv</code>
+and imports its history on the next production build.</p>
 <p>Run <code><a href="../reference/projr_manifest_query.html">projr_manifest_changes()</a></code> in the checkout to compare
 two builds, or <code><a href="../reference/projr_manifest_file_query.html">projr_manifest_file_history()</a></code> to see when an
 individual file changed. An archive records the builds it received, so
@@ -1203,7 +1219,7 @@ labels. It reads the checkout’s production version, or the most recent
 completed build record when on the follow-up development commit. Supply
 <code>version = "1.2.3"</code> for a specific build or
 <code>destination</code> for another release tag. It verifies every
-selected directory’s paths and MD5s before installing any downloads.
+selected directory’s paths and hashes before installing any downloads.
 Local changes and extra files stop the restore unless you explicitly
 allow replacement with <code>clear = TRUE</code>.</p>
 <p>Run <code><a href="../reference/projr_source.html">projr_source()</a></code> to fetch the raw labels from their

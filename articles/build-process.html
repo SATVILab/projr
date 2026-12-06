@@ -165,8 +165,13 @@ own output files. Set <code>build.git: false</code> to disable automatic
 commits and pushes, and <code>build.renv: false</code> to disable
 dependency snapshots. If a package README uses the project package,
 projr installs the checked-out version into a temporary library for that
-render. Call <code><a href="../reference/projr_init_renviron.html">projr_init_renviron()</a></code> separately to add
-optional defaults to your R environment file.</p>
+render. Call <code><a href="../reference/projr_init_renviron.html">projr_init_renviron()</a></code> to preview optional
+defaults for your R environment file. In an interactive session, confirm
+the indicated path to append the entries.</p>
+<p>Build hooks, R scripts and standalone R Markdown renders share a
+separate R session for each build. Load packages and source helpers in
+project code. Changes to the build session’s objects, options and
+library paths stay in that session.</p>
 </div>
 <div class="section level3">
 <h3 id="stage-1-pre-build">Stage 1: Pre-Build<a class="anchor" aria-label="anchor" href="#stage-1-pre-build"></a>
@@ -259,7 +264,10 @@ Dev build from dev (no change):
 <div class="section level4">
 <h4 id="hooks">Hooks<a class="anchor" aria-label="anchor" href="#hooks"></a>
 </h4>
-<p>Pre-build hooks run after validation, before rendering.</p>
+<p>Pre-build hooks run after validation and any
+<code>build.source</code> fetches, before the pre-build commit and
+rendering. <code>post-output</code> hooks run after rendering, before
+outputs are hashed, and <code>post</code> hooks run last.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Add hooks from R</span></span>
 <span><span class="fu"><a href="../reference/yml-hooks.html">projr_yml_hooks_add_pre</a></span><span class="op">(</span><span class="st">"setup-data.R"</span><span class="op">)</span></span>
@@ -290,7 +298,8 @@ based on the <code>clear_output</code> setting:</p>
 <li>
 <code>"pre"</code>: clear now</li>
 <li>
-<code>"post"</code>: clear after build completes</li>
+<code>"post"</code>: clear after the build completes, removing only
+files that were there before the build and are unchanged</li>
 <li>
 <code>"never"</code> (the default): don’t clear</li>
 </ul>
@@ -452,12 +461,13 @@ the selected engine names before starting the build.</p>
 <div class="section level4">
 <h4 id="script-execution">Script execution<a class="anchor" aria-label="anchor" href="#script-execution"></a>
 </h4>
-<p>R build scripts and hooks run via <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code>. Use
-<code><a href="../reference/projr_path_get_dir.html">projr_path_get_dir()</a></code> inside a script to write to the
-correct output directories. Python scripts and hooks run in a separate
-Python process from the project root, using <code>PROJR_PYTHON</code>,
-<code>python3</code> or <code>python</code>, and inherit the build’s
-environment variables such as <code>PROJR_BUILD_VERSION</code>. See
+<p>R build scripts and hooks are sourced in the build’s separate R
+session, not in your own. Use <code><a href="../reference/projr_path_get_dir.html">projr_path_get_dir()</a></code> inside a
+script to write to the correct output directories. Python scripts and
+hooks run in a separate Python process from the project root, using
+<code>PROJR_PYTHON</code>, <code>python3</code> or <code>python</code>,
+and inherit the build’s environment variables such as
+<code>PROJR_BUILD_VERSION</code>. See
 <code><a href="../articles/scripts-and-hooks.html">vignette("scripts-and-hooks")</a></code>.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span>, safe <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -481,7 +491,9 @@ directories:</p>
 </li>
 </ul>
 <p>If <code>clear_output = "post"</code>, the final directories are
-cleared before copying.</p>
+cleared before copying: projr removes the files that were there before
+the build and are unchanged. Files a script wrote or rewrote directly in
+a final directory during the build are kept.</p>
 <p>An output directory can include other declared directories by label.
 For example, to publish a bundle of raw measurements, rendered reports
 and tables, configure the receiving output:</p>
@@ -668,14 +680,6 @@ parameters:</p>
 details.</p>
 </div>
 <div class="section level4">
-<h4 id="post-build-hooks">Post-build hooks<a class="anchor" aria-label="anchor" href="#post-build-hooks"></a>
-</h4>
-<p>Post-build hooks run after distribution. If publication creates a CAS
-snapshot locator commit or a post-build hook creates a commit, projr
-pushes those additional commits when Git pushing is enabled. See
-<code><a href="../articles/scripts-and-hooks.html">vignette("scripts-and-hooks")</a></code>.</p>
-</div>
-<div class="section level4">
 <h4 id="dev-version-bump">Dev version bump<a class="anchor" aria-label="anchor" href="#dev-version-bump"></a>
 </h4>
 <p>After publication, a production build sets the development version
@@ -683,6 +687,18 @@ pushes those additional commits when Git pushing is enabled. See
 use the released version. projr leaves this change uncommitted, so this
 development version stays in the checkout. The next build’s pre-build
 snapshot commits it.</p>
+</div>
+<div class="section level4">
+<h4 id="post-build-hooks">Post-build hooks<a class="anchor" aria-label="anchor" href="#post-build-hooks"></a>
+</h4>
+<p>Post-build hooks run last, once the build is complete and the
+development version is set. A failing post-build hook does not undo the
+build: projr records it as successful and then reports the error. If
+publication creates a CAS snapshot locator commit or a post-build hook
+creates a commit, projr pushes those additional commits when Git pushing
+is enabled. Hooks that change outputs belong under
+<code>post-output</code>, which runs before hashing. See
+<code><a href="../articles/scripts-and-hooks.html">vignette("scripts-and-hooks")</a></code>.</p>
 <hr>
 </div>
 </div>
@@ -704,9 +720,10 @@ raw-data,v1.3.0,v1.0.0,abcd…</code></pre>
 <p>Here the data changed in v1.2.0 and returned to its original contents
 in v1.3.0. The four builds share two file lists. Open
 <code>raw-data/files-&lt;snapshot&gt;.csv</code> to see each relative
-filename (<code>fn</code>) and its MD5 (<code>hash</code>). The full
-SHA-256 in the index identifies those exact CSV bytes. A change in
-<code>output/</code> updates that label’s history independently.</p>
+filename (<code>fn</code>) and its hash (<code>hash</code>, such as
+<code>blake3:&lt;hex&gt;</code>). The full SHA-256 in the index
+identifies those exact CSV bytes. A change in <code>output/</code>
+updates that label’s history independently.</p>
 <p>An existing project can continue reading its root
 <code>manifest.csv</code>. Its next production build imports the old
 history and writes subsequent updates under

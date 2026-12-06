@@ -2,18 +2,119 @@
 
 ## projr (development version)
 
+- New opt-in `scripts` directory class (`directories.scripts`,
+  `directories.scripts-*`) for script folders. Reference them as
+  `"@<label>/..."` in `build.scripts`, `dev.scripts`, pipelines, stages
+  and hooks, and
+  [`projr_ignore_auto()`](https://satvilab.github.io/projr/reference/projr_ignore_auto.md)
+  ignores rendered output beside documents in them. Script directories
+  are never hashed, cleared or archived.
+
+- File hashes use BLAKE3 by default and are stored as
+  `<algorithm>:<hex>`. Choose `sha256` with
+  `settings.hashing.algorithm`. Bare MD5 hashes in existing manifests,
+  archives and fetch records stay readable and verifiable
+  ([\#427](https://github.com/SATVILab/projr/issues/427),
+  [\#1185](https://github.com/SATVILab/projr/issues/1185)).
+
+- Directory listings for hashing use one C++ pass, including when
+  directories are excluded, instead of listing and then checking each
+  entry again. Trees with links or special files still use the existing
+  checks ([\#1197](https://github.com/SATVILab/projr/issues/1197)).
+
+- Production build recovery snapshots use copy-on-write clones on APFS,
+  Btrfs and XFS, and in-kernel copies elsewhere on Linux, so large
+  outputs are no longer duplicated byte for byte before every build.
+  Other systems copy as before
+  ([\#1195](https://github.com/SATVILab/projr/issues/1195)).
+
+- With `settings.hashing.cores` above 1, the `cpp` hashing approach
+  hashes files on C++ threads in the R process instead of starting R
+  worker processes, and hands out files one at a time for better load
+  balance. The `legacy` approach keeps its worker processes
+  ([\#1196](https://github.com/SATVILab/projr/issues/1196)).
+
+- Content-addressed (`structure: cas`) archives copy and hash each
+  object in one pass. S3 checkouts download objects concurrently
+  (`PROJR_S3_CONCURRENCY`, default 8), and S3 publications that add many
+  new objects list object shards instead of checking each object with a
+  `HEAD` request
+  ([\#1193](https://github.com/SATVILab/projr/issues/1193),
+  [\#1194](https://github.com/SATVILab/projr/issues/1194)).
+
+- Size-limited downloads no longer fail with “invalid version
+  specification” when libcurl reports a suffixed version such as
+  `8.14.1-DEV` (common on Windows and macOS)
+  ([\#1199](https://github.com/SATVILab/projr/issues/1199)).
+
+- `projr_init(paths = ...)` accepts a supplied directory whose path is
+  spelled differently from its resolved form (a link, `/private/var` on
+  macOS or a Windows short name), and
+  [`projr_init_workspace()`](https://satvilab.github.io/projr/reference/projr_init_workspace.md)
+  keeps such folders relative to the workspace root
+  ([\#1199](https://github.com/SATVILab/projr/issues/1199)).
+
+- [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
+  ignores carriage returns in the build commit’s `CHANGELOG.md` when
+  checking the saved changelog, and a mismatch now names the first
+  differing line
+  ([\#1199](https://github.com/SATVILab/projr/issues/1199)).
+
+- With `clear-output: post`, clearing the final output directories after
+  the build no longer deletes files that scripts wrote there directly.
+  Only files present before the build and unchanged are removed
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
+- New `post-output` hook phase (`build.hooks.post-output`, also under
+  `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and
+  renders, while outputs are still in the build folder, so its changes
+  are hashed, committed, archived and checked by
+  [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
+- `post` hooks now run last, after the build is published and the
+  development version is set:
+  [`projr_version_get()`](https://satvilab.github.io/projr/reference/projr_version_get.md)
+  gives the development version and `PROJR_BUILD_VERSION` the released
+  one. A failing `post` hook no longer marks a published build as
+  failed; projr records the build, then reports the error.
+  [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
+  no longer runs `post` hooks
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
+- The renderer configuration projr edits to select documents
+  (`_quarto.yml`, `_bookdown.yml`) is restored once outputs are
+  collected, so the README, the build commit and code archives hold the
+  authored file
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
 - Production builds check packages, required environment variables and
   remote credentials before fetching `build.source` inputs, so a missing
   prerequisite fails before any download
   ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
 - GitHub releases are created when a build sends its files, after the
   build commit. A build that fails earlier no longer leaves an empty
   release or tag
   ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
 - An output package (`directories.<label>.package`) is built after
   roxygen and the citation files, so its help, `NAMESPACE` and
   `inst/CITATION` match the build commit
   ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
+- On Windows, a rejected build commit now restores the build’s own Git
+  index entries. The restore wrote its input with CRLF line endings, so
+  Git saw a trailing carriage return on every path and left the index
+  unchanged.
+
+- Build R scripts, hooks and standalone R Markdown now share a separate
+  R session for each build. The caller’s workspace and session settings
+  stay isolated from project code.
+  [`projr_init_renviron()`](https://satvilab.github.io/projr/reference/projr_init_renviron.md)
+  previews changes and asks for confirmation before editing. The renv
+  restore and update helpers read the lockfile directly
+  ([\#146](https://github.com/SATVILab/projr/issues/146)).
 
 ## projr 0.19.0
 

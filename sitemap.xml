@@ -96,6 +96,7 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_devcontainer_auth_forward.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_env_set.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_get.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_get_check.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_ignore.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_ignore_auto.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_init.html</loc></url>
@@ -126,6 +127,7 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_renv_test.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_reproduce.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_restore.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_restore_check.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_restore_repo.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_source.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_unignore_manual.html</loc></url>

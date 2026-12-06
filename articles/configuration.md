@@ -178,6 +178,14 @@ for example `projr_path_get_dir("project", "data")`, and declaring it
 under `directories` is an error. The suffix `-empty` is reserved for
 archive metadata.
 
+A label starting with `scripts`, such as `scripts` or `scripts-eda`,
+declares a folder of code. Refer to its files as `"@scripts/fit.R"` in
+script, hook, pipeline and stage paths. projr keeps it tracked by Git,
+excludes it from R package builds by default and never hashes, clears or
+archives it. It cannot set `hash`, `license`, `include`, `output` or
+`package`. See [script
+directories](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#script-directories).
+
 `projr_path_get("output-figures", "plot.png")` returns a filename and
 creates its parent if needed. `projr_path_get_dir("output-figures")`
 returns a directory. Use `create = FALSE` for lookup only. Both accept
@@ -238,7 +246,7 @@ separately in archive `content`.
 | `build.scripts` | Ordered inputs for a production build. Also used by dev builds when `dev.scripts` is absent. |
 | `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
 | `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`, `.projr/dev/`) after it succeeds. Production builds always clear theirs. |
-| `build.hooks`, `dev.hooks` | Each accepts `pre`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
+| `build.hooks`, `dev.hooks` | Each accepts `pre`, `post-output`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
 | `pipelines.<name>` | Define an ordered `scripts` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
 | `pipelines.<name>.stages.<stage>` | Specify `scripts`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
 | `pipelines.<name>.stages.<stage>.files` | File paths or globs from the project root for additional dependencies, such as a sourced R file or a parameter file. Each entry must match an existing file. |
@@ -305,14 +313,15 @@ Here `prepare.R` and `check-data.R` run first. Quarto builds `intro.qmd`
 and `results.qmd` together when the selection reaches `results.qmd`.
 Then `summarise.R` runs. Projr temporarily sets Quarto’s
 `project.render` (and `book.chapters` for a book), or Bookdown’s
-`rmd_files`. It keeps the selected configuration through post-build
-hooks, then restores the original YAML, including on failure. For Quarto
-document exclusions this also covers active profile and included
-configuration files inside the checkout. A Quarto book needs its index
-page whenever it renders any remaining chapters. An R-only selection
-runs just those scripts. Documents for a different engine render
-individually in their listed positions. Choose one project configuration
-when both `_quarto.yml` and `_bookdown.yml` are present.
+`rmd_files`. It keeps the selected configuration until outputs are
+collected, then restores the original YAML before the README render and
+the build commit, and also on failure. For Quarto document exclusions
+this also covers active profile and included configuration files inside
+the checkout. A Quarto book needs its index page whenever it renders any
+remaining chapters. An R-only selection runs just those scripts.
+Documents for a different engine render individually in their listed
+positions. Choose one project configuration when both `_quarto.yml` and
+`_bookdown.yml` are present.
 
 When script selection is omitted, projr builds the Quarto or Bookdown
 project using its own settings and then runs top-level R scripts
@@ -453,14 +462,18 @@ settings:
   hashing:
     approach: cpp
     cores: 1
+    algorithm: blake3
 ```
 
 `cpp` streams files through the native implementation. `legacy` uses the
-historical R hashing method. Both produce the same file MD5s and use the
-same directory histories. `cores` is a positive integer. Increase it to
-distribute files across workers during a hashing phase. The default uses
-a single worker. The earlier `settings.hash-engine` spelling is accepted
-for compatibility.
+historical R hashing method. Both produce the same file hashes and use
+the same directory histories. `cores` is a positive integer. Increase it
+to hash several files at once: on C++ threads with `cpp`, or in R worker
+processes with `legacy`. The default uses a single worker. `algorithm`
+is `blake3` (the default) or `sha256`. New hashes are stored as
+`<algorithm>:<hex>`; bare MD5 hashes recorded by earlier versions of
+projr stay readable and verifiable. The earlier `settings.hash-engine`
+spelling is accepted for compatibility.
 
 Each production build records its selected inputs before rendering and
 its outputs afterward. Each directory has its own history. For example,
@@ -477,7 +490,7 @@ these histories alone.
 Open `versions.csv` in any of those directories to find a build’s
 version, the earliest version that recorded identical contents there,
 and the snapshot identifier. The matching `files-<snapshot>.csv` lists
-relative filenames and their MD5 hashes. A directory that returns to an
+relative filenames and their hashes. A directory that returns to an
 earlier state reuses the same list. projr can also read a legacy root
 `manifest.csv` and imports its history on the next production build.
 
@@ -722,7 +735,7 @@ restores the declared raw directory labels. It reads the checkout’s
 production version, or the most recent completed build record when on
 the follow-up development commit. Supply `version = "1.2.3"` for a
 specific build or `destination` for another release tag. It verifies
-every selected directory’s paths and MD5s before installing any
+every selected directory’s paths and hashes before installing any
 downloads. Local changes and extra files stop the restore unless you
 explicitly allow replacement with `clear = TRUE`.
 

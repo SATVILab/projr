@@ -138,17 +138,19 @@ milestone, or archive for posterity.
 
 Both build types follow the same phases:
 
-1.  Clear output directories, if `build.clear-output` or
+1.  Run pre-build hooks
+2.  Commit to Git (if configured)
+3.  Bump version (final builds only)
+4.  Clear output directories, if `build.clear-output` or
     `PROJR_CLEAR_OUTPUT` asks for it
-2.  Run pre-build hooks
-3.  Hash input files for the manifest
-4.  Bump version (final builds only)
-5.  Execute build scripts / render documents
-6.  Hash output files, write manifest
-7.  Commit to Git (if configured)
-8.  Run post-build hooks
-9.  Distribute to remote destinations (final builds only)
-10. Bump to dev version (final builds only, e.g. 0.0.2 → 0.0.2-1)
+5.  Hash input files for the manifest
+6.  Execute build scripts / render documents
+7.  Run post-output hooks
+8.  Hash output files, write manifest
+9.  Commit to Git (if configured)
+10. Distribute to remote destinations (final builds only)
+11. Bump to dev version (final builds only, e.g. 0.0.2 → 0.0.2-1)
+12. Run post-build hooks
 
 ------------------------------------------------------------------------
 
@@ -158,7 +160,7 @@ Each production build links its inputs and outputs through the directory
 histories in `.projr/manifests/`. Within each label, `versions.csv`
 identifies which file list belonged to each build. An unchanged
 directory points back to its earliest matching version. Open its
-`files-<snapshot>.csv` to inspect the relative filenames and their MD5
+`files-<snapshot>.csv` to inspect the relative filenames and their
 hashes.
 
 Query the manifest to see what changed:

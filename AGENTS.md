@@ -187,10 +187,19 @@ session on exit.
   `["!scratch.R"]`) filters automatic discovery, retaining the
   project-first order and its native membership for untouched documents.
 - Resolve paths and glob patterns in `_projr.yml` from the project root.
-  Keep each renderer’s default code execution directory and honor its
-  native options, including Quarto’s `execute-dir` and R Markdown’s
-  `knit_root_dir`. Run Quarto synchronously so output collection and
-  post-build hooks see the completed render in RStudio.
+  Opt-in `directories.scripts*` labels (prefix class, not in the starter
+  YAML) declare script directories that default to `ignore-git: false`
+  and `ignore-rbuild: true`, respect `ignore-even-if-inactive` across
+  profiles, are scanned by
+  [`projr_ignore_auto()`](https://satvilab.github.io/projr/reference/projr_ignore_auto.md)
+  for document outputs/intermediates (including unrun documents), are
+  never hashed/staged/cleared/archived or used as stage inputs/outputs,
+  and can be referenced as `@<label>/...` in `build.scripts`,
+  `dev.scripts`, `pipelines`, `stages` (`scripts`, `hooks`, `files`),
+  and hooks. Keep each renderer’s default code execution directory and
+  honor its native options, including Quarto’s `execute-dir` and R
+  Markdown’s `knit_root_dir`. Run Quarto synchronously so output
+  collection and hooks see the completed render in RStudio.
 - Keep `args_engine` as the public build argument. Count distinct
   selected build engines. One engine accepts flat options even across
   repeated documents. With several engines, require named option lists
@@ -215,10 +224,10 @@ session on exit.
   parent and terminate worker process trees on failure.
 - Define named pipelines under top-level `pipelines.<name>` with
   `scripts` (same entries as `build.scripts`) and `hooks` (`pre`,
-  `post`, `both`). Reject names containing `:` or `,`. Select with
-  `build.pipeline`; when `dev.pipeline` is absent, dev builds inherit
-  the scripts from `build.pipeline` and skip its pipeline and stage
-  hooks. The `pipeline` argument of
+  `post-output`, `post`, `both`). Reject names containing `:` or `,`.
+  Select with `build.pipeline`; when `dev.pipeline` is absent, dev
+  builds inherit the scripts from `build.pipeline` and skip its pipeline
+  and stage hooks. The `pipeline` argument of
   [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md),
   the bump helpers and
   [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
@@ -274,6 +283,12 @@ session on exit.
 - Report the selected pipelines and their scripts in the console, their
   hooks in the detailed log, and their names, scripts and hooks in the
   production build record.
+- Hook phases: `pre` (before the pre-build commit), `post-output` (after
+  collecting documents, before outputs move from the build folder, are
+  included and hashed; reproduction runs it) and `post` (last, after
+  publication and the dev version; a failure is reported after the build
+  is recorded as successful; reproduction skips it). `both` covers `pre`
+  and `post`.
 - Build scripts are `.R` and `.py` scripts and `.qmd` and `.Rmd`
   documents; hooks are `.R` or `.py`. Run `.py` files (the `python`
   engine) with `PROJR_PYTHON`, else the first working `python3`, else
@@ -303,10 +318,10 @@ session on exit.
   and `renv_repos.R`.
 - Save the original project YAML bytes before preparation, apply the
   selection after the pre-build commit, and keep it through output
-  collection and post-build hooks. Restore the saved bytes immediately
-  before switching to the dev version and on failure. Render Bookdown in
-  a fresh R session so a preceding standalone render cannot supply
-  another book’s configuration.
+  collection and `post-output` hooks. Restore the saved bytes before the
+  README render and build commit, and on failure. Render Bookdown in a
+  fresh R session so a preceding standalone render cannot supply another
+  book’s configuration.
 - Keep path lookups with `create = FALSE` read-only. Stage the
   renderer’s output directory only when the build includes that project.
   Preserve its original YAML bytes for both automatic and explicit
@@ -958,6 +973,8 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `PROJR_ZENODO_MAX_FILES` | count | File limit of such a Zenodo record (default 100) |
 | `PROJR_LOG_PROGRESS_SECONDS` | seconds | Interval between transfer progress lines in the detailed log (default 30) |
 | `PROJR_PYTHON` | path or command | Python for `.py` scripts and hooks (default `python3`, then `python`) |
+| `PROJR_CHECK_PATH_LENGTH` | `TRUE` / `FALSE` | `FALSE` skips the Windows path-length check before restores, fetches, extraction and directory copies (build includes, docs collection, local archives) |
+| `PROJR_S3_CONCURRENCY` | count | Concurrent S3 CAS object downloads (default 8; `1` = sequential) |
 | `PROJR_MAX_DOWNLOAD_SIZE` | size (`50GB`) / `none` | Largest download or unpacked ZIP archive (default `20GB`) |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |

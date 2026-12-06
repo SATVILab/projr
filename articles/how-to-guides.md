@@ -435,7 +435,7 @@ settings:
 ```
 
 Set `approach: legacy` to use the historical R implementation. Both
-approaches produce the same MD5s at any core count, so changing either
+approaches produce the same hashes at any core count, so changing either
 setting preserves the directory version for unchanged files.
 
 Compare two versions:

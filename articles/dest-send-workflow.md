@@ -2,8 +2,8 @@
 
 This vignette explains the internal workflow for sending content to
 remote destinations during builds. It describes the three main stages
-that occur when projr uploads artifacts to GitHub releases or local
-directories.
+that occur when projr uploads artifacts to a remote destination, such as
+a GitHub release or a local directory.
 
 ## Overview
 
@@ -295,9 +295,10 @@ build:
 
 With these settings, the first build uploads the directory’s files. If
 the next build has the same filenames and contents, projr can reuse the
-first upload. The release’s `manifest.zip` records both builds with the
-same snapshot ID. If a file changes, the new version gets its own files
-and file list. Older versions remain available on the release.
+first upload. The `manifest.zip` member of the release’s `projr.zip`
+asset records both builds with the same snapshot ID. If a file changes,
+the new version gets its own files and file list. Older versions remain
+available on the release.
 
 For a destination that always holds the current files, change the
 definition to `structure: latest` and use the settings below under
@@ -341,8 +342,8 @@ the publication there:
 projr writes the directory rows first. The build row marks publication
 as complete at that destination. A failed transfer can leave some
 payload files in place before the build row is written. On GitHub both
-history files are release assets. At a local destination they sit beside
-`VERSION`.
+history files are members of the release’s `projr.zip` asset. At a local
+destination they sit beside `VERSION`.
 
 projr then regenerates `VERSION` from these files. It shows the 10 most
 recent builds by directory, explains the check behind each directory

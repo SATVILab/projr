@@ -917,13 +917,15 @@ call.</p>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_major</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 1.0.0)</span></span></code></pre></div>
 <p>Build steps with remotes configured:</p>
 <ol style="list-style-type: decimal">
-<li>Clear output directories, run pre-build hooks, hash input files</li>
-<li>Bump version</li>
-<li>Render documents and scripts</li>
+<li>Check each destination’s version, fetch <code>build.source</code>
+inputs, run pre-build hooks, make the pre-build commit, bump version,
+clear output directories, hash input files</li>
+<li>Render documents and scripts, then run post-output hooks</li>
 <li>Hash output files, update manifest</li>
-<li>Git commit (if configured)</li>
-<li>Upload to remotes, then record the publication at each one</li>
-<li>Run post-build hooks</li>
+<li>Git commit and push (if configured)</li>
+<li>Upload to remotes, creating a GitHub release only now, then record
+the publication at each one</li>
+<li>Set the development version and run post-build hooks</li>
 </ol>
 <p>Each destination keeps <code>VERSION-history.csv</code>,
 <code>BUILD-history.csv</code> and a readable <code>VERSION</code>

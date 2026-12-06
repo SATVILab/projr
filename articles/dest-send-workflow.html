@@ -90,8 +90,8 @@
   }
 </script><p>This vignette explains the internal workflow for sending content to
 remote destinations during builds. It describes the three main stages
-that occur when projr uploads artifacts to GitHub releases or local
-directories.</p>
+that occur when projr uploads artifacts to a remote destination, such as
+a GitHub release or a local directory.</p>
 <div class="section level2">
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
@@ -424,10 +424,10 @@ defaults.</p>
 <span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">output</span><span class="kw">]</span></span></code></pre></div>
 <p>With these settings, the first build uploads the directory’s files.
 If the next build has the same filenames and contents, projr can reuse
-the first upload. The release’s <code>manifest.zip</code> records both
-builds with the same snapshot ID. If a file changes, the new version
-gets its own files and file list. Older versions remain available on the
-release.</p>
+the first upload. The <code>manifest.zip</code> member of the release’s
+<code>projr.zip</code> asset records both builds with the same snapshot
+ID. If a file changes, the new version gets its own files and file list.
+Older versions remain available on the release.</p>
 <p>For a destination that always holds the current files, change the
 definition to <code>structure: latest</code> and use the settings below
 under <code>send</code>.</p>
@@ -472,8 +472,8 @@ remotes (without credentials) of the checkout.</li>
 <p>projr writes the directory rows first. The build row marks
 publication as complete at that destination. A failed transfer can leave
 some payload files in place before the build row is written. On GitHub
-both history files are release assets. At a local destination they sit
-beside <code>VERSION</code>.</p>
+both history files are members of the release’s <code>projr.zip</code>
+asset. At a local destination they sit beside <code>VERSION</code>.</p>
 <p>projr then regenerates <code>VERSION</code> from these files. It
 shows the 10 most recent builds by directory, explains the check behind
 each directory copy, lists build details and the source Git remotes, and

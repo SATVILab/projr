@@ -112,7 +112,13 @@ and `build.renv: false` to disable dependency snapshots. If a package
 README uses the project package, projr installs the checked-out version
 into a temporary library for that render. Call
 [`projr_init_renviron()`](https://satvilab.github.io/projr/reference/projr_init_renviron.md)
-separately to add optional defaults to your R environment file.
+to preview optional defaults for your R environment file. In an
+interactive session, confirm the indicated path to append the entries.
+
+Build hooks, R scripts and standalone R Markdown renders share a
+separate R session for each build. Load packages and source helpers in
+project code. Changes to the build session’s objects, options and
+library paths stay in that session.
 
 ### Stage 1: Pre-Build
 
@@ -201,7 +207,9 @@ projr_version_set("0.1.0")
 
 #### Hooks
 
-Pre-build hooks run after validation, before rendering.
+Pre-build hooks run after validation and any `build.source` fetches,
+before the pre-build commit and rendering. `post-output` hooks run after
+rendering, before outputs are hashed, and `post` hooks run last.
 
 ``` r
 
@@ -232,7 +240,8 @@ Sets the project to the run version, then clears output directories
 based on the `clear_output` setting:
 
 - `"pre"`: clear now
-- `"post"`: clear after build completes
+- `"post"`: clear after the build completes, removing only files that
+  were there before the build and are unchanged
 - `"never"` (the default): don’t clear
 
 ``` r
@@ -351,8 +360,8 @@ engine names before starting the build.
 
 #### Script execution
 
-R build scripts and hooks run via
-[`source()`](https://rdrr.io/r/base/source.html). Use
+R build scripts and hooks are sourced in the build’s separate R session,
+not in your own. Use
 [`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
 inside a script to write to the correct output directories. Python
 scripts and hooks run in a separate Python process from the project
@@ -379,7 +388,9 @@ directories:
 - Safe `docs` directory → `docs`
 
 If `clear_output = "post"`, the final directories are cleared before
-copying.
+copying: projr removes the files that were there before the build and
+are unchanged. Files a script wrote or rewrote directly in a final
+directory during the build are kept.
 
 An output directory can include other declared directories by label. For
 example, to publish a bundle of raw measurements, rendered reports and
@@ -542,13 +553,6 @@ See
 [`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md)
 for full configuration details.
 
-#### Post-build hooks
-
-Post-build hooks run after distribution. If publication creates a CAS
-snapshot locator commit or a post-build hook creates a commit, projr
-pushes those additional commits when Git pushing is enabled. See
-[`vignette("scripts-and-hooks")`](https://satvilab.github.io/projr/articles/scripts-and-hooks.md).
-
 #### Dev version bump
 
 After publication, a production build sets the development version (for
@@ -556,6 +560,17 @@ example, `0.0.2-1`) so later development builds do not use the released
 version. projr leaves this change uncommitted, so this development
 version stays in the checkout. The next build’s pre-build snapshot
 commits it.
+
+#### Post-build hooks
+
+Post-build hooks run last, once the build is complete and the
+development version is set. A failing post-build hook does not undo the
+build: projr records it as successful and then reports the error. If
+publication creates a CAS snapshot locator commit or a post-build hook
+creates a commit, projr pushes those additional commits when Git pushing
+is enabled. Hooks that change outputs belong under `post-output`, which
+runs before hashing. See
+[`vignette("scripts-and-hooks")`](https://satvilab.github.io/projr/articles/scripts-and-hooks.md).
 
 ------------------------------------------------------------------------
 
@@ -579,9 +594,9 @@ raw-data,v1.3.0,v1.0.0,abcd…
 Here the data changed in v1.2.0 and returned to its original contents in
 v1.3.0. The four builds share two file lists. Open
 `raw-data/files-<snapshot>.csv` to see each relative filename (`fn`) and
-its MD5 (`hash`). The full SHA-256 in the index identifies those exact
-CSV bytes. A change in `output/` updates that label’s history
-independently.
+its hash (`hash`, such as `blake3:<hex>`). The full SHA-256 in the index
+identifies those exact CSV bytes. A change in `output/` updates that
+label’s history independently.
 
 An existing project can continue reading its root `manifest.csv`. Its
 next production build imports the old history and writes subsequent

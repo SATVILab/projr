@@ -473,11 +473,13 @@ from</li>
 <code>versions.csv</code> has one row per recorded build. Builds with
 identical files point to the same
 <code>files-&lt;snapshot&gt;.csv</code>. Each file list contains paths
-relative to the directory and their MD5 hashes. For example, a list for
-an input folder might contain a single empty file named
+relative to the directory and their hashes, written as
+<code>&lt;algorithm&gt;:&lt;hex&gt;</code> (BLAKE3 by default; bare MD5
+hashes from earlier versions of projr stay readable). For example, a
+list for an input folder might contain a single empty file named
 <code>notes.txt</code>.</p>
 <pre class="csv"><code>"fn","hash"
-"notes.txt","d41d8cd98f00b204e9800998ecf8427e"</code></pre>
+"notes.txt","blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"</code></pre>
 <p>Local archives keep these histories in <code>manifests/</code>. A
 GitHub release stores the histories for its published directories
 together in <code>manifest.zip</code>, inside its <code>projr.zip</code>
