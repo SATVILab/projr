@@ -284,10 +284,12 @@ test_that("an unselected local remote serves its recorded build including a flat
   )
   settings <- NULL
   original_hash <- .hash_file
-  testthat::local_mocked_bindings(.hash_file = function(fn, engine, cores) {
-    settings <<- list(approach = engine, cores = cores)
-    original_hash(fn, engine, cores)
-  })
+  testthat::local_mocked_bindings(
+    .hash_file = function(fn, engine, cores, ...) {
+      settings <<- list(approach = engine, cores = cores)
+      original_hash(fn, engine, cores, ...)
+    }
+  )
   usethis::with_project(
     base,
     {

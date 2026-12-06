@@ -245,7 +245,11 @@
       )
     }
     exists <- !is.null(path) && dir.exists(path)
-    actual <- if (exists) .restore_build_hashes(path) else character()
+    actual <- if (exists) {
+      .restore_build_hashes(path, expected = expected)
+    } else {
+      character()
+    }
     paths <- sort(
       as.character(union(names(expected), names(actual))),
       method = "radix"

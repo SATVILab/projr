@@ -42,7 +42,16 @@ test_that(".hash_file works with single file", {
       # Verify it returns a character vector of length 1
       expect_true(is.character(hash_result))
       expect_identical(length(hash_result), 1L)
-      expect_identical(hash_result, tools::md5sum(test_file))
+      expect_identical(
+        hash_result,
+        stats::setNames(
+          paste0(
+            "blake3:",
+            digest::digest(file = test_file, algo = "blake3", serialize = FALSE)
+          ),
+          test_file
+        )
+      )
 
       # Verify same content produces same hash
       hash_result2 <- .hash_file(test_file)
@@ -84,7 +93,17 @@ test_that(".hash_file works with multiple files", {
       # Verify results
       expect_true(is.character(hash_result))
       expect_identical(length(hash_result), 3L)
-      expect_identical(hash_result, tools::md5sum(c(file1, file2, file3)))
+      expected_multi <- vapply(
+        c(file1, file2, file3),
+        function(p) {
+          paste0(
+            "blake3:",
+            digest::digest(file = p, algo = "blake3", serialize = FALSE)
+          )
+        },
+        character(1)
+      )
+      expect_identical(hash_result, expected_multi)
 
       # file1 and file3 should have same hash (same content) - use unname() to ignore path names
       expect_identical(unname(hash_result[1]), unname(hash_result[3]))
@@ -501,25 +520,60 @@ test_that("both engines hash named, binary and Unicode paths exactly as earlier 
     files[c(3, 1, 2, 3)],
     c("large", "empty", "text", "repeat")
   )
-  expected <- vapply(
-    paths,
-    digest::digest,
-    character(1),
-    serialize = FALSE,
-    file = TRUE
-  )
-  expect_identical(
-    unname(expected[2:3]),
-    c("d41d8cd98f00b204e9800998ecf8427e", "900150983cd24fb0d6963f7d28e17f72")
-  )
-  for (engine in c("cpp", "legacy")) {
-    expect_identical(.hash_file(paths, engine), expected)
-    expect_identical(names(.hash_file(files, engine)), files)
-    expect_identical(
-      .hash_file(character(), engine),
-      stats::setNames(character(), character())
+  for (algorithm in c("blake3", "sha256", "md5")) {
+    raw_expected <- vapply(
+      paths,
+      digest::digest,
+      character(1),
+      algo = algorithm,
+      serialize = FALSE,
+      file = TRUE
     )
-    expect_identical(.hash_file(NULL, engine), character())
+    prefixed_expected <- stats::setNames(
+      paste0(algorithm, ":", raw_expected),
+      names(paths)
+    )
+    if (algorithm == "md5") {
+      expect_identical(
+        unname(raw_expected[2:3]),
+        c(
+          "d41d8cd98f00b204e9800998ecf8427e",
+          "900150983cd24fb0d6963f7d28e17f72"
+        )
+      )
+    } else if (algorithm == "sha256") {
+      expect_identical(
+        unname(raw_expected[2:3]),
+        c(
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        )
+      )
+    } else if (algorithm == "blake3") {
+      expect_identical(
+        unname(raw_expected[2:3]),
+        c(
+          "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
+        )
+      )
+    }
+    for (engine in c("cpp", "legacy")) {
+      expect_identical(
+        .hash_file(paths, engine, algorithm = algorithm),
+        prefixed_expected
+      )
+      expect_identical(
+        .hash_file(paths, engine, algorithm = algorithm, prefix = FALSE),
+        raw_expected
+      )
+      expect_identical(names(.hash_file(files, engine, algorithm = algorithm)), files)
+      expect_identical(
+        .hash_file(character(), engine, algorithm = algorithm),
+        stats::setNames(character(), character())
+      )
+      expect_identical(.hash_file(NULL, engine, algorithm = algorithm), character())
+    }
   }
   expect_error(
     .hash_file(c(files, paste0(files[2], ".missing")), "cpp"),
@@ -536,24 +590,28 @@ test_that("hashing settings apply across profiles and share directory histories"
       withr::local_envvar(c(PROJR_PROFILE = "sample"))
       expect_identical(
         .yml_settings_hashing(),
-        list(approach = "cpp", cores = 1L)
+        list(approach = "cpp", cores = 1L, algorithm = "blake3")
       )
       root <- .yml_get("default")
-      root$settings <- list(hashing = list(approach = "legacy", cores = 2L))
+      root$settings <- list(
+        hashing = list(approach = "legacy", cores = 2L, algorithm = "sha256")
+      )
       .yml_set(root)
       expect_identical(.yml_settings_hash_engine(), "legacy")
+      expect_identical(.yml_settings_hash_algorithm(), "sha256")
       .yml_set(
         list(settings = list(hashing = list(approach = "cpp"))),
         "sample"
       )
       expect_identical(
         .yml_settings_hashing(),
-        list(approach = "cpp", cores = 2L)
+        list(approach = "cpp", cores = 2L, algorithm = "sha256")
       )
       raw_data <- projr_path_get_dir("raw-data")
       fs::dir_create(raw_data)
       writeLines("same content", file.path(raw_data, "engine-test.txt"))
       first <- .manifest_hash_label("raw-data", TRUE, "1.0")
+      expect_true(startsWith(first$hash, "sha256:"))
       .manifest_store_write(first)
 
       # A local profile using the earlier spelling still overrides the named profile.
@@ -565,7 +623,7 @@ test_that("hashing settings apply across profiles and share directory histories"
       )
       expect_identical(
         .yml_settings_hashing(),
-        list(approach = "legacy", cores = 1L)
+        list(approach = "legacy", cores = 1L, algorithm = "sha256")
       )
       second <- .manifest_hash_label("raw-data", TRUE, "1.1")
       .manifest_store_write(second)
@@ -577,6 +635,11 @@ test_that("hashing settings apply across profiles and share directory histories"
       expect_length(unique(index$snapshot), 1L)
       expect_identical(first$hash, second$hash)
 
+      .yml_set(
+        list(settings = list(hashing = list(algorithm = "md5"))),
+        "local"
+      )
+      expect_error(projr_yml_check(), "settings[.]hashing[.]algorithm")
       .yml_set(
         list(settings = list(hashing = list(approach = "unknown"))),
         "local"
@@ -676,10 +739,10 @@ test_that("hash workers are limited to the number of files", {
   )
   pids <- .hash_file(c("a", "b"), "cpp", 4L)
   expect_length(unique(pids), 2L)
-  expect_false(as.character(Sys.getpid()) %in% pids)
+  expect_false(paste0("blake3:", Sys.getpid()) %in% pids)
   expect_identical(
     unname(.hash_file("a", "cpp", 4L)),
-    as.character(Sys.getpid())
+    paste0("blake3:", Sys.getpid())
   )
 })
 
@@ -694,4 +757,164 @@ test_that("hashing confines file and directory links to the selected directory",
   fs::link_delete(file.path(root, "external"))
   fs::link_create(root, file.path(root, "self"))
   expect_error(.hash_dir_files(root), "cycle")
+})
+
+
+test_that("hash format detection and validation support prefixed and legacy bare MD5 hashes", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  f1 <- file.path(root, "a.txt")
+  f2 <- file.path(root, "b.txt")
+  writeLines("alpha", f1)
+  writeLines("beta", f2)
+
+  b3 <- .hash_file(c("a.txt" = f1, "b.txt" = f2), algorithm = "blake3")
+  s256 <- .hash_file(c("a.txt" = f1, "b.txt" = f2), algorithm = "sha256")
+  m_pref <- .hash_file(c("a.txt" = f1, "b.txt" = f2), algorithm = "md5")
+  m_bare <- .hash_file(
+    c("a.txt" = f1, "b.txt" = f2),
+    algorithm = "md5",
+    prefix = FALSE
+  )
+
+  expect_true(all(.hash_is_valid(c(b3, s256, m_pref, m_bare))))
+  expect_false(.hash_is_valid("not-a-hash"))
+  expect_false(.hash_is_valid("sha1:0123456789abcdef0123456789abcdef01234567"))
+
+  expect_identical(
+    .hash_spec_detect(b3),
+    list(algorithm = "blake3", prefix = TRUE)
+  )
+  expect_identical(
+    .hash_spec_detect(s256),
+    list(algorithm = "sha256", prefix = TRUE)
+  )
+  expect_identical(
+    .hash_spec_detect(m_pref),
+    list(algorithm = "md5", prefix = TRUE)
+  )
+  expect_identical(
+    .hash_spec_detect(m_bare),
+    list(algorithm = "md5", prefix = FALSE)
+  )
+
+  hashing <- list(approach = "cpp", cores = 1L, algorithm = "blake3")
+  expect_identical(.restore_build_hashes(root, hashing, expected = b3), b3)
+  expect_identical(.restore_build_hashes(root, hashing, expected = s256), s256)
+  expect_identical(
+    .restore_build_hashes(root, hashing, expected = m_pref),
+    m_pref
+  )
+  expect_identical(
+    .restore_build_hashes(root, hashing, expected = m_bare),
+    m_bare
+  )
+
+  mixed <- c("a.txt" = unname(m_bare[["a.txt"]]), "b.txt" = unname(s256[["b.txt"]]))
+  expect_true(isTRUE(.hash_spec_detect(mixed)$mixed))
+  expect_identical(
+    .restore_build_hashes(root, hashing, expected = mixed),
+    mixed
+  )
+})
+
+test_that("builds record prefixed blake3 by default and sha256 when configured, and restore both", {
+  skip_if(.is_test_select())
+  for (algo in c("blake3", "sha256")) {
+    project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+    archive <- withr::local_tempdir()
+    usethis::with_project(project, quiet = TRUE, force = TRUE, {
+      config <- .yml_get("default")
+      if (algo != "blake3") {
+        config$settings <- list(hashing = list(algorithm = algo))
+      }
+      config$remotes <- list(
+        local = list(
+          archive = list(
+            path = archive,
+            content = c("raw-data", "output"),
+            structure = "archive"
+          )
+        )
+      )
+      config$build$dest <- "local:archive"
+      config$build$scripts <- character()
+      .yml_set(config)
+      projr_version_set("0.1.0")
+      input <- projr_path_get("raw-data", "input.txt")
+      writeLines(paste("payload", algo), input)
+      projr_build_patch(msg = paste("build", algo), project = project)
+
+      rows <- .manifest_read_project(label = "raw-data", version = "v0.1.1")
+      expected <- paste0(
+        algo,
+        ":",
+        digest::digest(file = input, algo = algo, serialize = FALSE)
+      )
+      expect_identical(rows$hash, expected)
+
+      unlink(input)
+      expect_true(projr_restore("raw-data", destination = "local:archive"))
+      expect_identical(readLines(input), paste("payload", algo))
+    })
+  }
+})
+
+test_that("projr_source accepts legacy bare MD5 fetch records without false conflicts", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  archive <- file.path(base, "archive")
+  dir_v1 <- file.path(archive, "raw-data", "v0.1.0")
+  dir_v2 <- file.path(archive, "raw-data", "v0.2.0")
+  fs::dir_create(c(dir_v1, dir_v2))
+  writeLines("old", file.path(dir_v1, "x.txt"))
+  writeLines("new", file.path(dir_v2, "x.txt"))
+
+  # Legacy bare MD5 archive manifest for v0.1.0, upgraded blake3 manifest for v0.2.0
+  rows_v1 <- data.frame(
+    label = "raw-data",
+    fn = "x.txt",
+    version = "v0.1.0",
+    hash = unname(tools::md5sum(file.path(dir_v1, "x.txt")))
+  )
+  rows_v2 <- data.frame(
+    label = "raw-data",
+    fn = "x.txt",
+    version = "v0.2.0",
+    hash = unname(.hash_file(file.path(dir_v2, "x.txt"), algorithm = "blake3"))
+  )
+  .manifest_store_write(rbind(rows_v1, rows_v2), file.path(archive, "manifests"), NULL)
+  writeLines("0.2.0", file.path(archive, "VERSION"))
+
+  project <- file.path(base, "consumer")
+  fs::dir_create(project)
+  yaml::write_yaml(
+    list(
+      directories = list(
+        `raw-data` = list(path = "inputs"),
+        output = list(path = "_output"),
+        cache = list(path = "_tmp")
+      ),
+      remotes = list(
+        local = list(
+          upstream = list(
+            path = archive,
+            content = "raw-data",
+            structure = "archive"
+          )
+        )
+      ),
+      build = list(source = "local:upstream")
+    ),
+    file.path(project, "_projr.yml")
+  )
+
+  withr::local_dir(project)
+  expect_true(projr_source(version = "0.1.0"))
+  expect_identical(readLines("inputs/x.txt"), "old")
+  # Record has bare MD5 from v0.1.0; upgrading to blake3 v0.2.0 must not conflict
+  expect_true(grepl("^[0-9a-f]{32}$", .source_record_read("raw-data")$files[["x.txt"]]))
+  expect_true(projr_source(version = "0.2.0"))
+  expect_identical(readLines("inputs/x.txt"), "new")
+  expect_true(startsWith(.source_record_read("raw-data")$files[["x.txt"]], "blake3:"))
 })
