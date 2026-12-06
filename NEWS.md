@@ -1,5 +1,8 @@
 # projr (development version)
 
+* Directory listings for hashing use one C++ pass, including when directories
+  are excluded, instead of listing and then checking each entry again. Trees
+  with links or special files still use the existing checks (#1197).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,
