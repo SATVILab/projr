@@ -551,7 +551,7 @@ test_that("damaged history at a destination stops the build before it runs", {
     projr_build_patch(msg = "Blocked", project = project),
     class = "projr_publication_history"
   )
-  expect_identical(projr_version_get(), "0.0.2-1")
+  expect_identical(projr_version_get(), "0.0.2")
   expect_false(file.exists("analysis-ran"))
   expect_identical(.pub_file_bytes(".projr/builds/v0.0.2.json"), buildlog)
   expect_false(file.exists(".projr/build.lock"))

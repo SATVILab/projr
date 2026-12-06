@@ -39,7 +39,7 @@ test_that("a production build commits and archives with gert only", {
           .git_commit_all("fixture")
           projr_build_patch(project = project, msg = "Release")
 
-          expect_identical(projr_version_get(), "1.0.1-1")
+          expect_identical(projr_version_get(), "1.0.1")
           expect_identical(readLines("_output/result.txt"), "built")
           expect_identical(
             readLines(file.path(archive, "output", "v1.0.1", "result.txt")),

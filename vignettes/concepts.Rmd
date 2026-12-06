@@ -158,8 +158,7 @@ Both build types follow the same phases:
 8. Hash output files, write manifest
 9. Commit to Git (if configured)
 10. Distribute to remote destinations (final builds only)
-11. Bump to dev version (final builds only, e.g. 0.0.2 → 0.0.2-1)
-12. Run post-build hooks
+11. Run post-build hooks
 
 ---
 

@@ -193,7 +193,7 @@ test_that("release preparation and rendering use the same bumped version and UUI
       rendered <- readLines("render.txt")
       expect_match(rendered, "^v0\\.0\\.1/")
       expect_identical(preparations, rep(rendered, 2L))
-      expect_identical(projr_version_get(), "0.0.1-1")
+      expect_identical(projr_version_get(), "0.0.1")
       expect_false(identical(.template_expand("@version/@uuid"), rendered))
     },
     force = TRUE,

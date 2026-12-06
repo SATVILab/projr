@@ -89,7 +89,7 @@ test_that("a build stops before changing anything while another holds the claim"
   # Once the claim is gone the build runs and releases its own claim.
   unlink(".projr/build.lock")
   projr_build_patch(msg = "Allowed", project = project)
-  expect_identical(projr_version_get(), "0.0.2-1")
+  expect_identical(projr_version_get(), "0.0.2")
   expect_false(file.exists(".projr/build.lock"))
 })
 

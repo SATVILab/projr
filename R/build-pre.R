@@ -275,11 +275,6 @@
   # (including docs directory)
   .cli_debug("Updating ignore files")
   .build_ignore(output_run, archive_local, documents)
-
-  if (output_run) {
-    .cli_debug("Ensuring development version")
-    .build_ensure_dev_version()
-  }
 }
 
 .build_pre_setup_for_output_run <- function(
@@ -490,12 +485,6 @@
 
 .build_version_set_pre <- function(version_run_on_list) {
   projr_version_set(version_run_on_list$desc[["run"]])
-  invisible(TRUE)
-}
-
-.build_ensure_dev_version <- function() {
-  .version_get(dev_force = TRUE) |>
-    projr_version_set()
   invisible(TRUE)
 }
 
