@@ -98,7 +98,7 @@ test_that("a development build inside the README preserves the production archiv
       expect_identical(readLines("version-during-readme"), "0.6.0")
       manifest <- .remote_get_manifest("github", c(tag = "archive"), "raw-data")
       expect_identical(manifest$version, "v0.6.0")
-      expect_identical(manifest$hash, unname(tools::md5sum(input)))
+      expect_identical(manifest$hash, unname(.hash_file(input)))
       unlink(input)
       projr_restore("raw-data")
       expect_identical(readLines(input), "original measurements")

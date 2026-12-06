@@ -29,14 +29,16 @@ test_that("a build shares each file hash batch across its eligible directory lab
 
     original <- .hash_file
     batches <- list()
-    testthat::local_mocked_bindings(.hash_file = function(fn, engine, cores) {
-      batches[[length(batches) + 1L]] <<- list(
-        files = basename(fn),
-        engine = engine,
-        cores = cores
-      )
-      original(fn, engine, cores)
-    })
+    testthat::local_mocked_bindings(
+      .hash_file = function(fn, engine, cores, ...) {
+        batches[[length(batches) + 1L]] <<- list(
+          files = basename(fn),
+          engine = engine,
+          cores = cores
+        )
+        original(fn, engine, cores, ...)
+      }
+    )
     projr_build_patch(msg = "Hash directory batches")
     expect_length(batches, 2L)
     expect_setequal(
@@ -60,9 +62,13 @@ test_that("a build shares each file hash batch across its eligible directory lab
     expect_identical(rows$hash[rows$label == "raw-unused"], "")
     expect_identical(
       rows$hash[rows$label == "output-second"],
-      digest::digest(
-        file = projr_path_get("output-second", "result-two.txt", safe = FALSE),
-        algo = "md5"
+      paste0(
+        "blake3:",
+        digest::digest(
+          file = projr_path_get("output-second", "result-two.txt", safe = FALSE),
+          algo = "blake3",
+          serialize = FALSE
+        )
       )
     )
   })
