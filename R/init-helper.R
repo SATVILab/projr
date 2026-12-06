@@ -30,7 +30,10 @@
   }
   if (
     inherits(
-      try(yaml::read_yaml(path, eval.expr = FALSE), silent = TRUE),
+      try(
+        yaml::read_yaml(path, eval.expr = FALSE, readLines.warn = FALSE),
+        silent = TRUE
+      ),
       "try-error"
     )
   ) {
@@ -54,7 +57,11 @@
     return(invisible(FALSE))
   }
   path_yml <- .yml_get_path("default")
-  yml_projr <- yaml::read_yaml(path_yml, eval.expr = FALSE)
+  yml_projr <- yaml::read_yaml(
+    path_yml,
+    eval.expr = FALSE,
+    readLines.warn = FALSE
+  )
   if (!"build" %in% names(yml_projr)) {
     return(invisible(FALSE))
   }

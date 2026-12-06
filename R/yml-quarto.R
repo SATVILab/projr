@@ -9,7 +9,7 @@
   }
 
   # Read and parse the YAML file into an R list using the yaml package
-  yaml::read_yaml(path_yml, eval.expr = FALSE)
+  yaml::read_yaml(path_yml, eval.expr = FALSE, readLines.warn = FALSE)
 }
 
 # Helper function to write updates to the Quarto YAML configuration

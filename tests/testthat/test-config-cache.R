@@ -148,3 +148,33 @@ test_that("the cache can be disabled between independent reads", {
   projr_yml_get()
   expect_gt(count, parsed)
 })
+
+test_that("configuration files without a final newline read silently", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
+  dir.create(".projr/config", recursive = TRUE)
+  writeChar(
+    "metadata:\n  version-format: major.minor.patch-dev",
+    "_projr.yml",
+    eos = NULL
+  )
+  writeChar(
+    "directories:\n  output:\n    path: _out",
+    ".projr/config/directories.yml",
+    eos = NULL
+  )
+  writeChar(
+    "directories:\n  output:\n    path: _local",
+    "_projr-local.yml",
+    eos = NULL
+  )
+  expect_no_warning(
+    path <- projr_path_get_dir("output", safe = FALSE, create = FALSE)
+  )
+  expect_identical(basename(path), "_local")
+  expect_no_warning(nested <- .yml_get_profile_ind_raw("directories"))
+  expect_identical(nested$directories$output$path, "_out")
+  expect_no_warning(.yml_get_default_raw())
+  expect_no_warning(.yml_get_profile_ind_raw("local"))
+})

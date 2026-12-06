@@ -1,5 +1,8 @@
 # projr 0.21.0
 
+* Reading `_projr.yml`, profile files and `.projr/config/*.yml` no longer warns
+  "incomplete final line found" when a file lacks a trailing newline.
+
 * Quarto documents, Jupyter notebooks, and Quarto projects now render and
   inspect directly through the Quarto CLI (`QUARTO_PATH` or `quarto` on `PATH`)
   via `processx` when the `quarto` R package is not installed, honouring

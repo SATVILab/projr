@@ -69,7 +69,7 @@
   } else {
     .init_yml_get_path_from(yml_path_from)
   }
-  config <- yaml::read_yaml(template, eval.expr = FALSE)
+  config <- yaml::read_yaml(template, eval.expr = FALSE, readLines.warn = FALSE)
   metadata <- config[["metadata"]] %||% list()
   desc_path <- .init_project_file(root, file.path(root, "DESCRIPTION"))
   desc_exists <- file.exists(desc_path)
