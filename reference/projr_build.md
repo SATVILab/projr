@@ -18,7 +18,8 @@ projr_build(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 
 projr_build_major(
@@ -31,7 +32,8 @@ projr_build_major(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 
 projr_build_minor(
@@ -44,7 +46,8 @@ projr_build_minor(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 
 projr_build_patch(
@@ -57,7 +60,8 @@ projr_build_patch(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 )
 ```
 
@@ -111,10 +115,8 @@ projr_build_patch(
   `FALSE` to run none. Entries can be globs; a glob's matches run in
   their order under `pipelines`, and each pipeline runs once. Overrides
   `build.pipeline` (or `dev.pipeline` for development builds) for this
-  build. Inline `scripts` and `hooks`, and the `scripts` argument of
-  [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md),
-  still combine with it. Default is `NULL`, using the configured
-  selection.
+  build. Inline `scripts` and `hooks`, and the `scripts` argument, still
+  combine with it. Default is `NULL`, using the configured selection.
 
 - archive_github:
 
@@ -170,3 +172,16 @@ projr_build_patch(
   Run all selected stages afresh with `TRUE`, or supply exact
   pipeline-qualified names such as `"primary:fit"`. The default `FALSE`
   reuses stages whose declared inputs and outputs still match.
+
+- scripts:
+
+  Character vector of paths or a list of script selections. Overrides
+  `build.scripts` for this build (for
+  [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md),
+  see its own `scripts` details). Use an empty character vector
+  ([`character()`](https://rdrr.io/r/base/character.html)) or `""` to
+  skip running scripts and rendering documents—useful for recording and
+  archiving raw-data snapshots without running the analysis. With a
+  pipeline selected, these scripts take the place of `build.scripts` and
+  combine with the pipeline's; add `pipeline = FALSE` to run only them.
+  Default is `NULL`, using `build.scripts` (or automatic discovery).

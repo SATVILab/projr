@@ -70,7 +70,8 @@ component to increment.</p>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scripts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">projr_build_major</span><span class="op">(</span></span>
@@ -83,7 +84,8 @@ component to increment.</p>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scripts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">projr_build_minor</span><span class="op">(</span></span>
@@ -96,7 +98,8 @@ component to increment.</p>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scripts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">projr_build_patch</span><span class="op">(</span></span>
@@ -109,7 +112,8 @@ component to increment.</p>
 <span>  always_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scripts <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -167,8 +171,8 @@ Names of pipelines under <code>pipelines</code> to run in order, or <code>FALSE<
 none. Entries can be globs; a glob's matches run in their order under
 <code>pipelines</code>, and each pipeline runs once.
 Overrides <code>build.pipeline</code> (or <code>dev.pipeline</code> for development builds) for
-this build. Inline <code>scripts</code> and <code>hooks</code>, and the <code>scripts</code> argument of
-<code><a href="projr_build_dev.html">projr_build_dev()</a></code>, still combine with it. Default is <code>NULL</code>, using the
+this build. Inline <code>scripts</code> and <code>hooks</code>, and the <code>scripts</code> argument,
+still combine with it. Default is <code>NULL</code>, using the
 configured selection.</p></dd>
 
 
@@ -237,6 +241,17 @@ may also need approval through <code><a href="projr_path_allow.html">projr_path_
 <dd><p>Run all selected stages afresh with <code>TRUE</code>, or supply
 exact pipeline-qualified names such as <code>"primary:fit"</code>. The default
 <code>FALSE</code> reuses stages whose declared inputs and outputs still match.</p></dd>
+
+
+<dt id="arg-scripts">scripts<a class="anchor" aria-label="anchor" href="#arg-scripts"></a></dt>
+<dd><p>Character vector of paths or a list of script selections.
+Overrides <code>build.scripts</code> for this build (for <code><a href="projr_build_dev.html">projr_build_dev()</a></code>, see its
+own <code>scripts</code> details). Use an empty character vector (<code><a href="https://rdrr.io/r/base/character.html" class="external-link">character()</a></code>) or
+<code>""</code> to skip running scripts and rendering documents—useful for recording
+and archiving raw-data snapshots without running the analysis. With a
+pipeline selected, these scripts take the place of <code>build.scripts</code> and
+combine with the pipeline's; add <code>pipeline = FALSE</code> to run only them.
+Default is <code>NULL</code>, using <code>build.scripts</code> (or automatic discovery).</p></dd>
 
 </dl></div>
 

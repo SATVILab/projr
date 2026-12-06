@@ -95,9 +95,8 @@ projr_build_dev(
   `FALSE` to run none. Entries can be globs; a glob's matches run in
   their order under `pipelines`, and each pipeline runs once. Overrides
   `build.pipeline` (or `dev.pipeline` for development builds) for this
-  build. Inline `scripts` and `hooks`, and the `scripts` argument of
-  `projr_build_dev()`, still combine with it. Default is `NULL`, using
-  the configured selection.
+  build. Inline `scripts` and `hooks`, and the `scripts` argument, still
+  combine with it. Default is `NULL`, using the configured selection.
 
 - clear_output:
 
