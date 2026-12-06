@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.20.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.21.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,24 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0210">0.21.0<a class="anchor" aria-label="anchor" href="#id_0210"></a></h2>
+<ul><li>Production builds no longer bump to a development version afterwards; <code>post</code> hooks see the released version (#1234).</li>
+<li>
+<code>profile.renv</code> selects one renv profile for a build’s checks, snapshots, child sessions and <code><a href="reference/projr_reproduce.html">projr_reproduce()</a></code> (#1232); <code>profile.always</code> and <code>profile.default</code> shorthand for <code>profile.projr.*</code>, first listed wins.</li>
+<li>
+<code>parallel</code> script groups accept standalone <code>.Rmd</code> and <code>.qmd</code> documents (#1233).</li>
+<li>Quarto renders through the Quarto CLI when the quarto R package is missing (#1237).</li>
+<li>
+<code>settings.self-contained-html: false</code> also applies to standalone R Markdown HTML (#1241).</li>
+<li>
+<code><a href="reference/projr_restore_repo.html">projr_restore_repo()</a></code> and <code><a href="reference/projr_restore_repo.html">projr_restore_repo_wd()</a></code> accept <code>version</code> (#1230).</li>
+<li>New <code><a href="reference/projr_reconcile.html">projr_reconcile()</a></code> resolves Git merge conflicts in projr’s records.</li>
+<li>New <code><a href="reference/projr_cache_clear.html">projr_cache_clear()</a></code>; uv and GitHub metadata caches live under <code><a href="https://rdrr.io/r/tools/userdir.html" class="external-link">tools::R_user_dir()</a></code> and are pruned. Runnable or <code>\donttest</code> examples on every help page; <code>options(projr.supervise = FALSE)</code> turns off the build session’s processx supervisor (CRAN preparation).</li>
+<li>
+<code>projr_init_prompt()</code> (deprecated since 0.16.0) is removed.</li>
+<li>Fixes: macOS builds (“missing value where TRUE/FALSE needed”), Windows path-length checks and <code>clear-output: post</code> on Windows, malformed UTF-8 filenames in hashing, the build session’s library paths, and leftover forked hashing workers.</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0200">0.20.0<a class="anchor" aria-label="anchor" href="#id_0200"></a></h2>
 <ul><li>Build R scripts, hooks and R Markdown run in one separate R session per build, leaving the caller’s session unchanged; <code>PROJR_PROFILE</code> is restored exactly and <code><a href="reference/projr_init_renviron.html">projr_init_renviron()</a></code> asks before writing (#146).</li>
