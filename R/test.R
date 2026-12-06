@@ -102,7 +102,7 @@
 # CRAN mode skips:
 # - Comprehensive tests (exhaustive parameter combinations)
 # - Integration tests
-# - Remote-dependent tests (GitHub/OSF)
+# - Remote-dependent tests (GitHub, S3, Hugging Face, Zenodo)
 # Automatically enabled when NOT_CRAN is false/unset
 .is_test_cran <- function() {
   # Explicitly set via R_PKG_TEST_CRAN

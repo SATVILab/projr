@@ -6,7 +6,7 @@ Configuration for autonomous coding agents (e.g., Google Jules, GitHub Copilot) 
 
 ## Core Philosophy / Project Context
 
-`projr` is an R package that facilitates reproducible and archived research projects. Its primary goal is to automate the full lifecycle of a research build: rendering documents, bumping versions, committing to Git, and archiving outputs to remote destinations (GitHub Releases, OSF, or local directories).
+`projr` is an R package that facilitates reproducible and archived research projects. Its primary goal is to automate the full lifecycle of a research build: rendering documents, bumping versions, committing to Git, and archiving outputs to remote destinations (local directories, GitHub Releases, S3, Hugging Face or Zenodo).
 
 Key architectural patterns:
 
@@ -15,7 +15,7 @@ Key architectural patterns:
   - A `profile` key in the default or local file names projr profiles (string or sequence) or `projr`/`quarto` profiles (mapping). Precedence: build `profile` argument or `args_engine`, then `PROJR_PROFILE`/`QUARTO_PROFILE`, then the local file, then the default file. A named profile file must not contain `profile`; `profile.renv` is an error until renv profiles are supported.
 - **Directory paths**: Require a default configuration at the root or in `.projr/config/`. On the first build, write the starter at the project root if both supported locations lack a base YAML. The starter disables Git outside a repository and disables pushing for a repository with no upstream. Keep existing configurations intact. The reserved `data` label resolves to the package’s root `data/` directory (or its safe build cache). Other directory labels require an explicit path in the merged active configuration. The initialization template declares conventional paths explicitly. Stage build files in `.projr/v<version>/` (`.projr/dev/` before a version exists), or in `<cache>/projr/` for the one cache label with `projr: true`. Remove only those build folders when clearing; the rest of `.projr/` is project state. A production build snapshots `VERSION`, `DESCRIPTION`, the final output and docs directories inside the project, package `data/`, `R/sysdata.rda` and the records it regenerates (build record, `CHANGELOG.md`, `.projr/manifests/`, citation files, `renv.lock`, `NAMESPACE`, `man/`) (into the Git-ignored `.projr/recovery/`) before changing them, and restores them exactly, with their Git index entries, on any failure before the post-build commit; from that commit on it keeps the new state. The pre-build commit precedes the version bump and output clearing. Only the build that took the snapshot restores it. Production builds clear their build folders when they finish; development builds only with `dev.clear-old-builds: true` (default `false`). Require a docs directory when rendering documents. Resolve configured paths, safe build paths and ignore rules from the project root, including when called from a nested renderer working directory.
 - **Manifest tracking**: Production builds record each hashed directory independently under `.projr/manifests/<label>/`. Its `versions.csv` maps project versions to the earliest matching directory version and the SHA-256 of a file list. Each distinct list of relative paths and `<algorithm>:<hex>` file hashes is stored once (legacy bare 32-character MD5 hashes remain readable and verifiable). In file history queries, an unchanged file keeps the version where it first appeared or most recently changed.
-- **Remote destinations**: A unified dispatcher pattern (`R/remote.R`) routes file operations to local, GitHub, or OSF backends.
+- **Remote destinations**: A unified dispatcher pattern (`R/remote.R`) routes file operations to local, GitHub, S3 and Hugging Face backends (Zenodo through the GitHub layer).
 - **Internal vs. exported functions**: Internal helpers use a `.` prefix (e.g., `.hash_file()`); exported functions use the `projr_` prefix (e.g., `projr_build_patch()`).
 
 The public `projr_manifest_*()` functions read the current checkout's history. A destination's history reflects the builds it received. The same list of files can therefore have a different first recorded version in the checkout and in an archive. Compare the snapshot identifiers and verify the files when retrieving a build. Keep manifest queries local and use the retrieval and restore APIs for archive reads.
@@ -160,7 +160,7 @@ After recording the manifest and before rendering `README.Rmd`, write one immuta
 
 ### Suggested / optional dependencies
 
-`gert`, `gh` (Git/GitHub), `osfr` (OSF), `rmarkdown`, `quarto`, `bookdown`, `knitr` (document rendering), `testthat` ≥ 3.0 (testing), `devtools`, `usethis`, `roxygen2` (development). `usethis` is for tests only (`usethis::with_project()`): projr's own code must not call it. Project setup creates GitHub repositories through `.gh_request()` (`.gh_repo_create_httr()`) and writes licence and README files from `inst/templates/` (`R/init-template.R`).
+`gert`, `gh` (Git/GitHub), `rmarkdown`, `quarto`, `bookdown`, `knitr` (document rendering), `testthat` ≥ 3.0 (testing), `devtools`, `usethis`, `roxygen2` (development). `usethis` is for tests only (`usethis::with_project()`): projr's own code must not call it. Project setup creates GitHub repositories through `.gh_request()` (`.gh_repo_create_httr()`) and writes licence and README files from `inst/templates/` (`R/init-template.R`).
 
 ### What NOT to use
 
@@ -370,7 +370,6 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `GITHUB_PAT` | token | GitHub authentication (highest priority) |
 | `GITHUB_PAT_<NAME>` | token | Token for GitHub remotes with `token: <name>` (then git credential `https://<name>@github.com`, then the usual chain) |
 | `HF_TOKEN_<NAME>` | token | Token for hf remotes with `token: <name>` (then huggingface_hub's stored token `<name>`, then `HF_TOKEN`/active login) |
-| `OSF_PAT` | token | OSF authentication |
 
 
 ## Ponytail

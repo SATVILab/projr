@@ -7,7 +7,7 @@
 #'   or GitHub release/tag) exists before attempting downstream operations.
 #' @param type Character scalar identifying the remote backend (`local`
 #'   or `github`).
-#' @param id Backend-specific identifier (filesystem path, GitHub tag, OSF id).
+#' @param id Backend-specific identifier (filesystem path, GitHub tag, S3 or Hugging Face prefix).
 #' @param ... Additional arguments forwarded to backend-specific helpers (e.g.,
 #'   authentication or API parameters).
 #' @return Logical flag indicating whether the remote exists.
@@ -141,7 +141,7 @@
 #'   or GitHub release) needed for subsequent uploads.
 #' @inheritParams .remote_check_exists
 #' @param name Human readable name/title for the remote destination.
-#' @param ... Additional backend-specific arguments (e.g., OSF parent, GitHub
+#' @param ... Additional backend-specific arguments (e.g., GitHub
 #'   release settings).
 #' @return Backend-specific identifier for the created remote.
 #' @keywords internal
@@ -173,7 +173,7 @@
 #'   release or directories inside a destination path).
 #' @inheritParams .remote_check_exists
 #' @param remote_pre Backend-specific object representing the parent remote
-#'   (e.g., base path, OSF node, GitHub release tag).
+#'   (e.g., base path or GitHub release tag).
 #' @return Character vector or list of backend objects describing available
 #'   final remotes.
 #' @keywords internal
@@ -206,7 +206,7 @@
 #' @description Resolves the identifier for a remote into an object that helper
 #'   functions can use for file and metadata operations.
 #' @inheritParams .remote_check_exists
-#' @return Backend-specific remote handle (path, GitHub tag list, OSF object).
+#' @return Backend-specific remote handle (path or GitHub tag list).
 #' @keywords internal
 #' @noRd
 
@@ -228,7 +228,7 @@
 
 #' @title Compose a final remote destination
 #' @description Creates the backend-specific representation of a final remote
-#'   destination (path, OSF object, GitHub asset name) using consistent rules
+#'   destination (path or GitHub asset name) using consistent rules
 #'   for labels, versions, and optional custom paths.
 #' @inheritParams .remote_check_exists
 #' @param label Directory label whose contents will live at the remote.
@@ -243,7 +243,7 @@
 #' @param empty Logical flag indicating whether an "empty" variant (used for
 #'   GitHub placeholder assets) should be produced.
 #' @details
-#' The final remote is created for hierarchical remotes (local, OSF),
+#' The final remote is created for hierarchical remotes (local, S3, Hugging Face),
 #' but not for flat remotes (GitHub assets), as such a final
 #' remote cannot be created empty.
 #' @return Backend-specific remote handle suitable for existence checks and
@@ -313,7 +313,7 @@
 
 #' @title Compose a final remote destination
 #' @description Creates the backend-specific representation of a final remote
-#'   destination (path, OSF object, GitHub asset name) using consistent rules
+#'   destination (path or GitHub asset name) using consistent rules
 #'   for labels, versions, and optional custom paths.
 #' @inheritParams .remote_check_exists
 #' @param label Directory label whose contents will live at the remote.
@@ -583,7 +583,7 @@
 # hierarchical remotes
 #' @title Compose relative paths for hierarchical remotes
 #' @description Implements the label/version stacking rules for hierarchical
-#'   remotes (local directories and OSF objects).
+#'   remotes (local directories and object-store prefixes).
 #' @inheritParams .remote_get_path_rel
 #' @return Character relative path built according to structure/pre options.
 #' @keywords internal

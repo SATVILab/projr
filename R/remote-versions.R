@@ -818,7 +818,6 @@
     "local" = ,
     "s3" = ,
     "hf" = .remote_detect_structure_local(remote),
-    "osf" = .remote_detect_structure_osf(remote),
     "github" = .remote_detect_structure_github(remote)
   )
 }
@@ -839,16 +838,6 @@
     return("latest")
   }
   "archive"
-}
-
-#' @title Detect structure for OSF remotes
-#' @description This function has been removed as OSF support is no longer available.
-#' @param remote OSF remote object (deprecated).
-#' @return Always errors indicating OSF is not supported.
-#' @keywords internal
-#' @noRd
-.remote_detect_structure_osf <- function(remote) {
-  stop("OSF remote support has been removed from projr")
 }
 
 #' @title Detect structure for GitHub remotes

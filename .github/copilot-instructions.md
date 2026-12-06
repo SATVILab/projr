@@ -2,7 +2,7 @@
 
 ## Purpose & Scope
 
-Core development standards for the projr R package. This package manages reproducible research projects with version control, automated builds, and multi-destination deployment (local, GitHub, OSF).
+Core development standards for the projr R package. This package manages reproducible research projects with version control, automated builds, and multi-destination deployment (local, GitHub, S3, Hugging Face, Zenodo).
 
 For language-specific and topic-specific guidelines, see `.github/instructions/` directory.
 
@@ -17,8 +17,8 @@ See detailed guidelines in `.github/instructions/`:
 - `yaml-configuration.instructions.md` - YAML config guidelines (applies to `**/*.{yml,yaml}`)
 - `build-system.instructions.md` - Build process, logging, manifest system (applies to build/manifest/hash files)
 - `git-version-control.instructions.md` - Git integration and version management (applies to git files)
-- `authentication.instructions.md` - Authentication for GitHub/OSF (applies to auth files)
-- `remote-system.instructions.md` - Remote destinations (GitHub, OSF, local) and file operations (applies to `R/remote*.R`)
+- `authentication.instructions.md` - Authentication for GitHub (applies to auth files)
+- `remote-system.instructions.md` - Remote destinations (local, GitHub, S3, Hugging Face, Zenodo) and file operations (applies to `R/remote*.R`)
 
 ---
 
@@ -82,7 +82,7 @@ See detailed guidelines in `.github/instructions/`:
 
 **Git:** Auto-commits/pushes via `build.git` settings; uses Git CLI or `gert`
 
-**Remotes:** Local, GitHub, OSF destinations; restore: `projr_content_update()`, `projr_restore_repo()`
+**Remotes:** Local, GitHub, S3, Hugging Face and Zenodo destinations; restore: `projr_content_update()`, `projr_restore_repo()`
 
 **Directory licenses:** Per-directory LICENSE files; YAML (auto-regenerated) or manual (`projr_license_create_manual()`); templates: CC-BY, CC0, Apache-2.0, MIT, Proprietary
 
@@ -92,7 +92,6 @@ See detailed guidelines in `.github/instructions/`:
 
 **GitHub:** Set `GITHUB_PAT`; use `.auth_check_github()` before `gh::`/`gitcreds::` calls; see `projr_instr_auth_github()`
 
-**OSF:** Set `OSF_PAT`; use `.auth_check_osf()` before `osfr::` calls; see `projr_instr_auth_osf()`
 
 ---
 
