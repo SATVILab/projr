@@ -123,7 +123,7 @@ projr_restore <- function(
         is.null(files) ||
           (length(files) &&
             !all(file.exists(file.path(paths[[i]], names(files))))) ||
-          !identical(.restore_build_hashes(paths[[i]]), files)
+          !identical(.restore_build_hashes(paths[[i]], expected = files), files)
       ) {
         return(NULL)
       }
@@ -137,7 +137,14 @@ projr_restore <- function(
   fs::dir_create(workspace)
   on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
   .cli_info("Checking {paste(labels, collapse = ', ')} against build {version}")
-  existing <- stats::setNames(lapply(paths, .restore_build_hashes), labels)
+  existing <- stats::setNames(
+    Map(
+      function(path, snap) .restore_build_hashes(path, expected = snap$files),
+      paths,
+      snapshots
+    ),
+    labels
+  )
   todo <- cas |
     !vapply(
       seq_along(labels),
@@ -421,7 +428,7 @@ projr_restore <- function(
       anyDuplicated(files) ||
       !all(.path_rel_is_safe(files)) ||
       anyNA(rows$hash) ||
-      any(!grepl("^[0-9a-f]{32}$", rows$hash))
+      any(!.hash_is_valid(rows$hash))
   ) {
     stop("Invalid file list in build snapshot.", call. = FALSE)
   }
@@ -429,7 +436,11 @@ projr_restore <- function(
   hashes[order(files, method = "radix")]
 }
 
-.restore_build_hashes <- function(path, hashing = .yml_settings_hashing()) {
+.restore_build_hashes <- function(
+  path,
+  hashing = .yml_settings_hashing(),
+  expected = NULL
+) {
   if (!dir.exists(path)) {
     return(character())
   }
@@ -438,8 +449,52 @@ projr_restore <- function(
     return(character())
   }
   files <- sort(files, method = "radix")
+  engine <- hashing$approach %||% "cpp"
+  cores <- hashing$cores %||% 1L
+  algorithm <- hashing$algorithm %||% "blake3"
+  prefix <- TRUE
+  spec <- if (!is.null(expected)) .hash_spec_detect(expected)
+  if (!is.null(spec) && !isTRUE(spec$mixed)) {
+    algorithm <- spec$algorithm
+    prefix <- spec$prefix
+  } else if (isTRUE(spec$mixed) && !is.null(names(expected))) {
+    out <- character(length(files))
+    names(out) <- files
+    specs <- lapply(files, function(f) {
+      if (f %in% names(expected)) .hash_spec_one(expected[[f]]) else NULL
+    })
+    keys <- vapply(
+      specs,
+      function(s) {
+        if (is.null(s)) {
+          paste0(algorithm, ":", prefix)
+        } else {
+          paste0(s$algorithm, ":", s$prefix)
+        }
+      },
+      character(1)
+    )
+    for (key in unique(keys)) {
+      idx <- which(keys == key)
+      parts <- strsplit(key, ":", fixed = TRUE)[[1L]]
+      out[idx] <- unname(.hash_file(
+        file.path(path, files[idx]),
+        engine = engine,
+        cores = cores,
+        algorithm = parts[[1L]],
+        prefix = identical(parts[[2L]], "TRUE")
+      ))
+    }
+    return(out)
+  }
   stats::setNames(
-    unname(.hash_file(file.path(path, files), hashing$approach, hashing$cores)),
+    unname(.hash_file(
+      file.path(path, files),
+      engine = engine,
+      cores = cores,
+      algorithm = algorithm,
+      prefix = prefix
+    )),
     files
   )
 }
@@ -515,7 +570,7 @@ projr_restore <- function(
     utils::unzip(zip, files = files, exdir = directory),
     warning = function(w) stop(conditionMessage(w), call. = FALSE)
   )
-  if (!identical(.restore_build_hashes(directory, hashing), expected)) {
+  if (!identical(.restore_build_hashes(directory, hashing, expected = expected), expected)) {
     stop(
       "Archive file hash does not match the selected build snapshot.",
       call. = FALSE

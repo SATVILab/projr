@@ -143,16 +143,23 @@
   id
 }
 
-.cas_get_stage <- function(source, label, version, stage, hashing) {
+.cas_get_stage <- function(
+  source,
+  label,
+  version,
+  stage,
+  hashing,
+  expected = NULL
+) {
   id <- .cas_get_reference(source, version, label)
   if (is.null(id)) {
     stop("No CAS snapshot for ", label, " at ", version, ".", call. = FALSE)
   }
   .cas_store_read(source$cas, id, label, stage)
-  files <- .restore_build_hashes(stage, hashing)
+  files <- .restore_build_hashes(stage, hashing, expected = expected)
   if (!grepl("^v?[0-9]+([.-][0-9]+)*$", version)) {
     # Downloading an explicitly identified foreign snapshot also works with a
-    # free-text version. Projr's versioned MD5 history uses numeric versions.
+    # free-text version. Projr's versioned history uses numeric versions.
     return(list(files = files, versions = version))
   }
   rows <- if (length(files)) {

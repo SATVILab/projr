@@ -14,7 +14,8 @@
   existing_hashes = NULL,
   select = NULL
 ) {
-  hashing <- producer$hashing %||% list(approach = "cpp", cores = 1L)
+  hashing <- producer$hashing %||%
+    list(approach = "cpp", cores = 1L, algorithm = "blake3")
   if (any(fs::link_exists(paths))) {
     stop("Destination is a symbolic link.", call. = FALSE)
   }
@@ -113,10 +114,23 @@
     if (file.exists(path) && !dir.exists(path)) {
       stop("Destination is a file or link: ", path, call. = FALSE)
     }
-    existing <- existing_hashes[[label]] %||%
-      .restore_build_hashes(path, hashing)
+    existing_cached <- existing_hashes[[label]]
+    existing_for <- function(target) {
+      if (
+        !is.null(existing_cached) &&
+          (!length(existing_cached) ||
+            !length(target) ||
+            identical(
+              .hash_spec_detect(existing_cached),
+              .hash_spec_detect(target)
+            ))
+      ) {
+        return(existing_cached)
+      }
+      .restore_build_hashes(path, hashing, expected = target)
+    }
     # CAS records directory shape as well as file membership. Verify the
-    # selected remote before an empty or matching MD5 list can bypass it.
+    # selected remote before an empty or matching file list can bypass it.
     archives <- Filter(function(source) !is.null(source$cas), sources)
     cas <- Filter(
       function(source) !is.null(.cas_get_reference(source, version, label)),
@@ -146,11 +160,32 @@
       fs::dir_create(dirname(path))
       stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
       dest <- file.path(stages[[label]], "new")
-      snap <- .cas_get_stage(source, label, version, dest, hashing)
-      for (project in Filter(
+      project_sources <- Filter(
         function(s) s$type %in% c("metadata", "project"),
         sources
-      )) {
+      )
+      expected_hint <- NULL
+      for (project in project_sources) {
+        candidate <- .restore_build_snapshot(
+          project$store,
+          project$csv,
+          label,
+          version
+        )
+        if (length(candidate$files)) {
+          expected_hint <- candidate$files
+          break
+        }
+      }
+      snap <- .cas_get_stage(
+        source,
+        label,
+        version,
+        dest,
+        hashing,
+        expected = expected_hint
+      )
+      for (project in project_sources) {
         expected <- .restore_build_snapshot(
           project$store,
           project$csv,
@@ -171,6 +206,7 @@
           )
         }
       }
+      existing <- existing_for(snap$files)
       dirs <- .cas_read_dirs(path)
       selected <- .cas_read_dirs(dest)
       if (
@@ -296,6 +332,7 @@
           .restore_matching_versions(source$store, label, snap)
         ))
       }
+      existing <- existing_for(expected)
       if (dir.exists(path) && identical(existing, expected)) {
         found <- TRUE
         break
@@ -342,7 +379,12 @@
           .download_fetch(target, full, source$definition$extract)
           .get_select_move(full, dest, source$root, source$files, label)
         }
-        if (!identical(.restore_build_hashes(dest, hashing), snap$files)) {
+        if (
+          !identical(
+            .restore_build_hashes(dest, hashing, expected = snap$files),
+            snap$files
+          )
+        ) {
           stop(
             "Zenodo ",
             source$version,
@@ -511,7 +553,13 @@
     if (length(files)) {
       .dir_copy_file(snap$fetch %||% files, path, dest)
     }
-    if (identical(.restore_build_hashes(dest, hashing), .get_expected(snap))) {
+    expected_snap <- .get_expected(snap)
+    if (
+      identical(
+        .restore_build_hashes(dest, hashing, expected = expected_snap),
+        expected_snap
+      )
+    ) {
       return(TRUE)
     }
     unlink(
@@ -622,7 +670,13 @@
     for (file in snap$fetch %||% files) {
       .s3_get(.s3_key(key, file), .path_join_remote(dest, file))
     }
-    if (identical(.restore_build_hashes(dest, hashing), .get_expected(snap))) {
+    expected_snap <- .get_expected(snap)
+    if (
+      identical(
+        .restore_build_hashes(dest, hashing, expected = expected_snap),
+        expected_snap
+      )
+    ) {
       return(TRUE)
     }
     unlink(
@@ -662,7 +716,13 @@
       .hf_key_vec(file.path(key, files)),
       .path_join_remote(dest, files)
     )
-    if (identical(.restore_build_hashes(dest, hashing), .get_expected(snap))) {
+    expected_snap <- .get_expected(snap)
+    if (
+      identical(
+        .restore_build_hashes(dest, hashing, expected = expected_snap),
+        expected_snap
+      )
+    ) {
       return(TRUE)
     }
     unlink(

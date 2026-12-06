@@ -212,7 +212,7 @@ test_that("reproduction can recover recorded output hashes from a CAS-only archi
     expected <- .reproduce_baseline("v1.0.0", "local:history")
     expect_identical(
       expected$output,
-      c(report = unname(tools::md5sum(file.path(input, "report"))))
+      c(report = unname(.hash_file(file.path(input, "report"))))
     )
     expect_false(file.exists("result"))
     expect_false(file.exists(".projr/manifests"))

@@ -45,8 +45,9 @@
     paths <- file.path(rep(directories, counts)[has_file], filenames[has_file])
     hashes <- .hash_file(
       unique(paths),
-      engine %||% hashing$approach,
-      hashing$cores
+      engine = engine %||% hashing$approach,
+      cores = hashing$cores,
+      algorithm = hashing$algorithm
     )
     rows$hash[has_file] <- unname(hashes[paths])
   }
