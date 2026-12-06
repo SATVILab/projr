@@ -140,10 +140,10 @@ test_that("the isolated analysis session shares hook state, renders nested docum
     R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)
   ))
   analysis <- NULL
-  pre <- .build_pre_hooks_run
-  testthat::local_mocked_bindings(.build_pre_hooks_run = function(...) {
-    analysis <<- getOption("projr.reproduce.session")
-    pre(...)
+  call <- .build_user_call
+  testthat::local_mocked_bindings(.build_user_call = function(...) {
+    on.exit(analysis <<- .build_user_state$current$session)
+    call(...)
   })
   project <- withr::local_tempdir()
   usethis::with_project(
@@ -216,7 +216,7 @@ test_that("the isolated analysis session shares hook state, renders nested docum
       expect_error(.reproduce_render("v1.0.0"), "renderer failed")
       expect_identical(readLines("VERSION"), "v1.0.0-1")
       expect_false(analysis$is_alive())
-      expect_null(getOption("projr.reproduce.session"))
+      expect_null(.build_user_state$current)
     },
     quiet = TRUE,
     force = TRUE

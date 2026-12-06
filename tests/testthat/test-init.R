@@ -827,13 +827,32 @@ test_that("projr_init_renv works", {
   )
 })
 
-test_that("projr_init_renviron works", {
-  skip_if(.is_test_cran())
+test_that("projr_init_renviron previews entries and writes only on confirmation", {
   skip_if(.is_test_select())
+  path <- file.path(withr::local_tempdir(), ".Renviron")
+  withr::local_envvar(c(R_ENVIRON_USER = path))
+  interactive <- FALSE
+  local_mocked_bindings(.is_interactive_and_not_test = function() interactive)
+  withr::local_options(askYesNo = function(...) stop("Unexpected prompt"))
+  expect_message(expect_false(projr_init_renviron()), "PROJR_FIRST_NAME=")
+  expect_false(file.exists(path))
 
-  # This function creates/updates user .Renviron, so we need to be careful
-  # Just test that it runs without error
-  expect_message(projr_init_renviron())
+  writeLines("PROJR_FIRST_NAME=Alice", path)
+  before <- readBin(path, "raw", n = file.size(path))
+  interactive <- TRUE
+  approve <- FALSE
+  withr::local_options(askYesNo = function(msg, default, ...) {
+    expect_match(msg, basename(path), fixed = TRUE)
+    expect_false(default)
+    approve
+  })
+  expect_message(expect_false(projr_init_renviron()), "PROJR_EMAIL=")
+  expect_identical(readBin(path, "raw", n = file.size(path)), before)
+  approve <- TRUE
+  expect_message(expect_true(projr_init_renviron()), "PROJR_EMAIL=")
+  expect_identical(readBin(path, "raw", n = length(before)), before)
+  expect_equal(sum(startsWith(readLines(path), "PROJR_FIRST_NAME=")), 1L)
+  expect_message(expect_false(projr_init_renviron()), "already|present")
 })
 
 # ========================================

@@ -374,9 +374,9 @@ projr_build_dev <- function(
   restore_context <- .template_context_start()
   on.exit(restore_context(), add = TRUE, after = FALSE)
   if (!is.null(profile)) {
-    old_profile <- Sys.getenv("PROJR_PROFILE")
-    Sys.setenv(PROJR_PROFILE = profile)
-    on.exit(Sys.setenv(PROJR_PROFILE = old_profile), add = TRUE, after = FALSE)
+    .assert_string(profile, TRUE)
+    old_profile <- .set_envvar(c(PROJR_PROFILE = unname(profile)))
+    on.exit(.set_envvar(old_profile), add = TRUE, after = FALSE)
   }
   bump_component <- .build_output_get_bump_component(bump_component)
   if (!is.null(pipeline)) {
@@ -451,6 +451,8 @@ projr_build_dev <- function(
   }
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
+  restore_session <- .build_user_start()
+  on.exit(restore_session(), add = TRUE, after = FALSE)
   clear_output <- .build_get_clear_output(clear_output)
 
   build_type <- if (output_run) "output" else "dev"
@@ -479,6 +481,15 @@ projr_build_dev <- function(
     .log_history_add(build_type, bump_component, msg, success)
   }
   record_failure <- function(condition) {
+    tryCatch(
+      restore_session(),
+      error = function(error) {
+        message(
+          "Could not close the build R session: ",
+          conditionMessage(error)
+        )
+      }
+    )
     tryCatch(
       .build_recovery_restore(),
       error = function(restore_error) {

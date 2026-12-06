@@ -145,12 +145,12 @@ projr_path_get <- function(
 
 .dir_check_label_strip <- function(label) {
   label_strip <- .dir_label_strip(label)
-  label_valid <- grepl("^docs|^raw|^cache|^output", label_strip) ||
+  label_valid <- grepl("^docs|^raw|^cache|^output|^scripts", label_strip) ||
     label %in% c("project", "data", "code")
   if (!label_valid) {
     stop(
       paste0("label '", label, "' not valid.\n"),
-      "Use 'project', 'code', 'data' or a label beginning with 'docs', 'raw', 'cache' or 'output'\n",
+      "Use 'project', 'code', 'data' or a label beginning with 'docs', 'raw', 'cache', 'output' or 'scripts'\n",
       "However, it can:\n",
       " - be capitalised any which way, e.g. RAW-DATA or rAw-dAtA)\n",
       " - have any suffix, e.g. 'raw-data-foo' or 'raw-data-foo-bar'\n",

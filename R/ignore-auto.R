@@ -25,13 +25,13 @@ projr_ignore_auto <- function() {
 .ignore_auto <- function(archive_local, documents = character()) {
   previous <- setwd(.path_get())
   on.exit(setwd(previous))
-  configured <- trimws(c(.yml_scripts_get(NULL), .yml_dev_get_scripts(NULL)))
-  configured <- configured[nzchar(configured) & !startsWith(configured, "!")]
+  configured <- .ignore_auto_configured_scripts()
   documents <- c(
     documents,
     .scripts_get_inc_all_qmd(),
     .scripts_get_inc_all_rmd(),
     .scripts_get_inc_all_notebooks(),
+    .ignore_auto_scripts_documents(),
     .scripts_expand_patterns(configured, select = TRUE)
   )
   documents <- documents[
@@ -57,6 +57,92 @@ projr_ignore_auto <- function() {
   .ignore_auto_document_outputs(documents)
   .ignore_auto_dest_local(archive_local)
   invisible(TRUE)
+}
+
+.ignore_auto_configured_scripts <- function() {
+  yml <- .yml_get(NULL)
+  pipeline_scripts <- unlist(
+    lapply(yml[["pipelines"]], function(pipeline) {
+      if (!is.list(pipeline)) {
+        return(character())
+      }
+      if ("stages" %in% names(pipeline) && is.list(pipeline[["stages"]])) {
+        return(unlist(
+          lapply(pipeline[["stages"]], function(stage) {
+            if (is.list(stage) && !is.null(stage[["scripts"]])) {
+              tryCatch(
+                .yml_scripts_normalize(stage[["scripts"]], "stages.scripts"),
+                error = function(e) character()
+              )
+            }
+          }),
+          use.names = FALSE
+        ))
+      }
+      if (!is.null(pipeline[["scripts"]])) {
+        tryCatch(
+          .yml_scripts_normalize(pipeline[["scripts"]], "pipelines.scripts"),
+          error = function(e) character()
+        )
+      }
+    }),
+    use.names = FALSE
+  )
+  configured <- trimws(c(
+    .yml_scripts_get(NULL),
+    .yml_dev_get_scripts(NULL),
+    pipeline_scripts
+  ))
+  configured[nzchar(configured) & !startsWith(configured, "!")]
+}
+
+.ignore_auto_scripts_documents <- function() {
+  root <- .path_get()
+  profiles <- .yml_dir_get_profiles()
+  active_profiles <- projr_profile_get()
+  directories <- c(profiles, list(.yml_dir_get(NULL)))
+  active <- c(names(profiles) %in% active_profiles, TRUE)
+
+  paths <- character()
+  for (i in seq_along(directories)) {
+    labels <- names(directories[[i]])
+    labels <- labels[.yml_dir_label_class_detect_scripts(labels)]
+    for (label in labels) {
+      directory <- directories[[i]][[label]]
+      keep <- directory[["ignore-even-if-inactive"]] %||% TRUE
+      .assert_flag(keep, TRUE)
+      if (!active[i] && !keep) {
+        next
+      }
+      if (.ignore_get_setting(label, "git", directory)) {
+        next
+      }
+      rel <- .ignore_diryml_path_get(label, directory, root)
+      if (!length(rel)) {
+        next
+      }
+      rel <- tryCatch(.template_expand(rel), error = function(e) rel)
+      dir_path <- fs::path_abs(rel, start = root)
+      if (!dir.exists(dir_path)) {
+        next
+      }
+      found <- list.files(
+        dir_path,
+        pattern = "\\.(qmd|rmd|ipynb)$",
+        ignore.case = TRUE,
+        recursive = TRUE,
+        full.names = TRUE
+      )
+      found <- found[
+        !grepl(
+          "(^|/)(\\.quarto|\\.ipynb_checkpoints|[^/]+_(files|cache))(/|$)",
+          as.character(fs::path_rel(found, start = dir_path))
+        )
+      ]
+      paths <- c(paths, found)
+    }
+  }
+  unique(paths)
 }
 
 # ===========================================================================
