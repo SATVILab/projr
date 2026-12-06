@@ -81,9 +81,11 @@ and
 [`projr_version_set()`](https://satvilab.github.io/projr/reference/projr_version_set.md)
 to inspect or change it directly.
 
-After a production build, the version is bumped to a development suffix
-(e.g. `0.0.2` becomes `0.0.2-1`) so that development work is always
-distinguishable from released versions.
+A production build leaves `VERSION`/`DESCRIPTION` at the completed
+version (e.g. `0.0.2`) so the working tree stays clean. The next
+[`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
+moves the checkout to its development successor (e.g. `0.0.2-1`) so
+development work stays distinguishable from released versions.
 
 #### Sharing outputs
 

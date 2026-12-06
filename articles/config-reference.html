@@ -158,8 +158,8 @@ No project needs all of these keys. Names such as <code>raw-data</code>,
 <code>shared</code> and <code>primary</code> are your own labels, remote
 titles and pipeline names.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">profile</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">site-a</span><span class="kw">]</span><span class="co">                  # projr profiles, first listed wins</span></span>
-<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="co"># or: profile: {always: [remotes, directories], default: [site-a], quarto: [print]}</span></span>
-<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="co"># (same as profile: {projr: {always: [...], default: [...]}, quarto: [...]})</span></span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="co"># or: profile: {always: [remotes, directories], default: [site-a], quarto: [print], renv: analysis}</span></span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="co"># (same as profile: {projr: {always: [...], default: [...]}, quarto: [...], renv: analysis})</span></span>
 <span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a></span>
 <span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
 <span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-data</span><span class="kw">:</span><span class="co">                        # label: raw*, cache*, output*, docs*, scripts*, or code</span></span>
@@ -611,8 +611,9 @@ output changes are part of the build.</td>
 <td>As <code>pre</code>
 </td>
 <td>None</td>
-<td>Runs after the build is published and the development version is
-set. A failure here is reported but does not fail the build.</td>
+<td>Runs after the build is published, with the project at the completed
+build version. A failure here is reported but does not fail the
+build.</td>
 </tr>
 <tr class="odd">
 <td><code>build.hooks.both</code></td>
@@ -683,9 +684,12 @@ path or extension-specific glob);</li>
 starting with <code>!</code>;</li>
 <li>
 <code>parallel:</code> followed by a list of branches. Each branch
-is a script, a list of scripts run in order, or a mapping with
-<code>scripts</code> and optional <code>writes</code> (output or cache
-labels the branch writes exclusively).</li>
+is an <code>.R</code>/<code>.py</code> script or standalone
+<code>.Rmd</code>/<code>.qmd</code> document, a list of these run in
+order, or a mapping with <code>scripts</code> and optional
+<code>writes</code> (output or cache labels the branch writes
+exclusively). Quarto and Bookdown project documents stay outside
+parallel groups.</li>
 </ul>
 <p>See <a href="scripts-and-hooks.html#build-scripts">build scripts</a>
 and <a href="scripts-and-hooks.html#build-hooks">build hooks</a>.</p>
@@ -2034,8 +2038,10 @@ sets it is an error.</p>
 <td>Default projr profiles, earlier ones taking precedence.</td>
 </tr>
 <tr class="even">
-<td><code>profile: {projr: [site-a], quarto: [print]}</code></td>
-<td>Default projr and Quarto profiles separately.</td>
+<td><code>profile: {projr: [site-a], quarto: [print], renv: analysis}</code></td>
+<td>Default projr, Quarto and renv profiles separately.
+<code>renv</code> takes one profile name (or
+<code>"default"</code>).</td>
 </tr>
 <tr class="odd">
 <td><code>profile: {projr: {always: [remotes], default: [site-a]}}</code></td>
@@ -2057,8 +2063,15 @@ a local <code>default</code> keeps the base file’s <code>always</code>
 unless overridden, e.g. with <code>always: []</code>). For Quarto, the
 <code>profile</code> option in <code>args_engine</code> and
 <code>QUARTO_PROFILE</code> take precedence over
-<code>profile.quarto</code>. <code>profile.renv</code> is an error until
-renv profiles are supported.</p>
+<code>profile.quarto</code>. For renv, <code>RENV_PROFILE</code> takes
+precedence over <code>profile.renv</code> in
+<code>_projr-local.yml</code>, then <code>_projr.yml</code>.
+<code>profile.renv</code> selects one renv profile
+(<code>renv/profiles/&lt;name&gt;/renv.lock</code>) for dependency
+checks, snapshots, child R and render sessions, and
+<code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code>; projr never initializes renv and errors
+before changing files if the profile has no lockfile or activation. See
+<a href="configuration.html#renv-profiles">renv profiles</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="templates">Templates<a class="anchor" aria-label="anchor" href="#templates"></a>
@@ -2143,6 +2156,11 @@ environment variables.</p>
 precedence.</td>
 </tr>
 <tr class="even">
+<td><code>RENV_PROFILE</code></td>
+<td><code>profile.renv</code></td>
+<td>Single renv profile name (or <code>"default"</code>).</td>
+</tr>
+<tr class="odd">
 <td>
 <code>pipeline</code> build argument</td>
 <td>
@@ -2151,7 +2169,7 @@ precedence.</td>
 <td>
 <code>pipeline = FALSE</code> selects none.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>scripts</code> argument of <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>
 </td>
@@ -2160,7 +2178,7 @@ precedence.</td>
 </td>
 <td>With a pipeline, replaces the inline scripts.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>clear_output</code> build argument</td>
 <td>
@@ -2169,27 +2187,27 @@ precedence.</td>
 </td>
 <td></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>PROJR_CLEAR_OUTPUT</code></td>
 <td><code>build.clear-output</code></td>
 <td>
 <code>pre</code>, <code>post</code> or <code>never</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>archive_github</code>, <code>archive_local</code> build
 arguments</td>
 <td><code>build.dest</code></td>
 <td>Add a one-off archive for one build.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>force_stages</code> build argument</td>
 <td>Stage reuse</td>
 <td>
 <code>TRUE</code> or qualified stage names.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>GITHUB_PAT_&lt;NAME&gt;</code>,
 <code>HF_TOKEN_&lt;NAME&gt;</code>,
@@ -2253,26 +2271,22 @@ to.</td>
 <td>Error. Only the default and local files can set it.</td>
 </tr>
 <tr class="odd">
-<td><code>profile.renv</code></td>
-<td>Error until renv profiles are supported.</td>
-</tr>
-<tr class="even">
 <td>Unknown top-level keys</td>
 <td>Error from <code><a href="../reference/projr_yml_check.html">projr_yml_check()</a></code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>build.package</code></td>
 <td>Ignored. Delete it.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>build.restrictions.not_behind</code></td>
 <td>Still read as <code>not_behind_git</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.hash-engine</code></td>
 <td>Still read as <code>settings.hashing.approach</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>metadata.version-format</code></td>
 <td>Still read. Use <code>settings.version-format</code>.</td>
 </tr>

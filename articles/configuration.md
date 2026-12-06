@@ -38,7 +38,7 @@ specify a value. Local overrides still win.
 
 To choose profiles without an argument, add a `profile` key to
 `_projr.yml` or `_projr-local.yml`. A string or sequence names projr
-profiles. A mapping names projr and Quarto profiles separately:
+profiles. A mapping names projr, Quarto and renv profiles separately:
 
 ``` yaml
 profile: [site-a, cluster]
@@ -50,6 +50,7 @@ profile:
     always: [remotes]
     default: site-a
   quarto: [print]
+  renv: analysis
 ```
 
 Under `profile.projr`, `always` names profiles (for example modular
@@ -90,12 +91,13 @@ build’s `profile` argument, `PROJR_PROFILE`, `profile` in
 `_projr-local.yml`, then `profile` in `_projr.yml`, and merges
 `profile.projr.always` after them so selected profiles override `always`
 profiles. For Quarto, the order is the `profile` option in
-`args_engine`, `QUARTO_PROFILE`, then the two files. Environment
-variables outrank the files, so a single run can select profiles without
-editing a tracked file, and
+`args_engine`, `QUARTO_PROFILE`, then the two files. For renv, the order
+is `RENV_PROFILE`, `profile.renv` in `_projr-local.yml`, then
+`profile.renv` in `_projr.yml`. Environment variables outrank the files,
+so a single run can select profiles without editing a tracked file, and
 [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
 can restore a build’s recorded profiles. A named profile file cannot
-contain `profile`, and renv profiles are not supported yet.
+contain `profile`.
 
 Builds freeze the merged settings for their checkout. Scripts, hooks and
 child renderers see those settings throughout the run, including after a
@@ -104,6 +106,111 @@ example, `projr_yml_get("default")` to inspect the file on disk. Outside
 a build, projr checks the selected files’ contents on each lookup and
 reuses the parsed settings until an input changes. Set
 `options(projr.cache = FALSE)` to disable reuse between calls.
+
+### renv profiles
+
+An [renv profile](https://rstudio.github.io/renv/articles/profiles.html)
+keeps an independent package library and lockfile under
+`renv/profiles/<name>/` inside the same project, instead of the root
+`renv.lock`. This is useful when one repository needs separate
+dependency sets—for example, a lightweight `report` profile for
+rendering figures and manuscripts alongside a heavier `analysis` profile
+for modelling or HPC runs.
+
+Set `profile.renv` in `_projr.yml` or `_projr-local.yml` to a single
+profile name (or set `RENV_PROFILE` in your environment). Precedence is:
+
+1.  `RENV_PROFILE` environment variable (if non-empty)
+2.  `profile.renv` in `_projr-local.yml`
+3.  `profile.renv` in `_projr.yml`
+
+Use `"default"` to explicitly select the root `renv.lock` (for example
+in `_projr-local.yml` to override a named profile in `_projr.yml`). As
+with other `profile` keys, named `_projr-<profile>.yml` files cannot set
+`profile.renv`.
+
+When a renv profile is active, projr uses it consistently across the
+entire build:
+
+- **Validation before changes:** projr never initializes renv. Before
+  modifying any project files, a build checks that the selected renv
+  profile has a lockfile (`renv/profiles/<name>/renv.lock`) or
+  activation directory (`renv/activate.R` and `renv/profiles/<name>/`)
+  and stops with a clear error if it does not. Projects without renv
+  continue to skip renv unless `profile.renv` is explicitly configured.
+- **Dependency checks and snapshots:**
+  [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md),
+  renderer checks, and pre/post
+  [`renv::snapshot()`](https://rstudio.github.io/renv/reference/snapshot.html)
+  calls check the profile’s library and write to
+  `renv/profiles/<name>/renv.lock`. Failed production builds restore
+  that profile’s lockfile along with other managed metadata.
+- **Child R and render sessions:** the build sets `RENV_PROFILE` and
+  places the profile’s library first on
+  [`.libPaths()`](https://rdrr.io/r/base/libPaths.html) / `R_LIBS_USER`
+  for child R scripts, hooks, Quarto, R Markdown and Bookdown renders,
+  then restores the calling session’s `RENV_PROFILE` and library paths
+  on exit.
+- **Build record and reproduction:** production builds record
+  `renv_profile` in `.projr/builds/v<version>.json`.
+  [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
+  reads that recorded profile (or falls back to `profile.renv` in the
+  checkout), restores packages from `renv/profiles/<name>/renv.lock`
+  into an isolated library, and runs the replay with `RENV_PROFILE` set.
+
+#### Worked example
+
+Create and activate the `analysis` profile once with renv:
+
+``` r
+
+renv::activate(profile = "analysis")
+renv::install("dplyr")
+renv::snapshot(prompt = FALSE)
+```
+
+This creates `renv/profiles/analysis/renv.lock` and its library under
+`renv/profiles/analysis/renv/library/`. Point projr at that profile in
+`_projr.yml`:
+
+``` yaml
+profile:
+  renv: analysis
+
+directories:
+  raw-data: {path: _raw_data}
+  cache: {path: _tmp}
+  output: {path: _output}
+  docs: {path: docs}
+
+build:
+  scripts: [analysis.R]
+  renv: pre-and-post
+```
+
+Running `projr_build_patch("Initial model fit")` now:
+
+1.  Validates that `renv/profiles/analysis/` is initialized.
+2.  Runs `analysis.R` in a child R session with `RENV_PROFILE=analysis`
+    and the `analysis` library first on
+    [`.libPaths()`](https://rdrr.io/r/base/libPaths.html).
+3.  Snapshots dependencies into `renv/profiles/analysis/renv.lock`
+    (leaving any root `renv.lock` untouched).
+4.  Records `"renv_profile": "analysis"` in `.projr/builds/v0.0.1.json`.
+5.  Restores your interactive session’s `RENV_PROFILE` and
+    [`.libPaths()`](https://rdrr.io/r/base/libPaths.html) on exit.
+
+On another machine, `projr_reproduce("owner/study", version = "0.0.1")`
+reads `"renv_profile": "analysis"` from the build record and restores
+from `renv/profiles/analysis/renv.lock`. To test a different profile
+locally without editing `_projr.yml`, override it in `_projr-local.yml`:
+
+``` yaml
+profile:
+  renv: report
+```
+
+or for a single run with `Sys.setenv(RENV_PROFILE = "report")`.
 
 Use
 [`projr_yml_get()`](https://satvilab.github.io/projr/reference/projr_yml_get.md)
@@ -293,13 +400,14 @@ separately in archive `content`.
 | `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds inherit scripts from `build.pipeline`, with its hooks enabled only when that pipeline is explicitly selected for development. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
 Use a `parallel` entry in a script list to group independent branches.
-Each branch contains a script or a sequence of scripts that run in
-order. An optional branch mapping accepts `scripts` and `writes` for
-exclusive output or cache directory labels. `settings.parallel.enabled`
-defaults to `false`. With `true`, `settings.parallel.workers` limits
-concurrent scripts (default two). The hashing worker limit is configured
-separately. A local profile can choose the limit for one machine. See
-the [parallel script group
+Each branch contains a script, a standalone `.Rmd` or `.qmd` document,
+or a sequence of these that run in order (Quarto and Bookdown project
+documents stay outside parallel groups). An optional branch mapping
+accepts `scripts` and `writes` for exclusive output or cache directory
+labels. `settings.parallel.enabled` defaults to `false`. With `true`,
+`settings.parallel.workers` limits concurrent workers (default two). The
+hashing worker limit is configured separately. A local profile can
+choose the limit for one machine. See the [parallel script group
 example](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#parallel-script-groups).
 
 A script selection accepts `.R`, `.py`, `.Rmd`, `.qmd` and `.ipynb`
@@ -399,10 +507,10 @@ Use
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
 to iterate. It preserves the current project version and can run before
 the project has one. If the version is that of the last completed
-production build, for example in a fresh clone, it first sets the
-development successor (such as `0.0.2-1`). An unversioned project stages
-its working files in `.projr/dev/`. The `@version` placeholder requires
-a version set by a production build or by
+production build, it first sets the development successor (such as
+`0.0.2-1`). An unversioned project stages its working files in
+`.projr/dev/`. The `@version` placeholder requires a version set by a
+production build or by
 [`projr_version_set()`](https://satvilab.github.io/projr/reference/projr_version_set.md).
 Development builds keep earlier build folders; set
 `dev.clear-old-builds: true` to delete them after a successful build.

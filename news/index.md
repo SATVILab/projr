@@ -2,6 +2,33 @@
 
 ## projr (development version)
 
+- `profile.renv` in `_projr.yml` and `_projr-local.yml` (overridden by
+  `RENV_PROFILE`) now selects a single renv profile across dependency
+  checks, pre/post snapshots (`renv/profiles/<name>/renv.lock`), child R
+  and render sessions, build recovery, production build records
+  (`renv_profile`), and
+  [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md),
+  restoring the calling session’s `RENV_PROFILE` and library paths on
+  exit ([\#1232](https://github.com/SATVILab/projr/issues/1232)).
+
+- Production builds no longer bump `VERSION`/`DESCRIPTION` to a
+  development version (e.g. `0.0.2` to `0.0.2-1`) after completing, so
+  the working tree stays clean and matches the build commit and pushed
+  version. `post` hooks now see the completed build version via
+  [`projr_version_get()`](https://satvilab.github.io/projr/reference/projr_version_get.md),
+  and the next
+  [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
+  moves the checkout to its development successor
+  ([\#1234](https://github.com/SATVILab/projr/issues/1234)).
+
+- `parallel` script groups now accept standalone `.Rmd` and `.qmd`
+  documents alongside `.R` and `.py` scripts, rendering them
+  concurrently in separate worker processes with `args_engine` options,
+  ignore prediction, and standard output/companion-asset collection
+  while rejecting Quarto/Bookdown project members and colliding
+  intermediate paths across branches
+  ([\#1233](https://github.com/SATVILab/projr/issues/1233)).
+
 - `projr_init_prompt()`, deprecated since 0.16.0, is removed. Use
   [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md),
   which offers the same prompts in an interactive session (or

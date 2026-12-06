@@ -266,7 +266,8 @@ The destination send process is triggered during post-build operations:
 3.  **Post-build** - Hash output files, commit the build, and push it
     when configured
 4.  **Destination Send** - Upload to remotes (this workflow)
-5.  **Dev Version Bump** - Increment to next dev version
+5.  **Post-build Hooks** - Run `post` hooks on the completed build
+    version
 
 For each selected destination and directory label, projr determines
 which version to compare, plans the file operations, and records the

@@ -248,11 +248,15 @@ with its name.</li>
 </ul>
 <p>Version transitions:</p>
 <pre><code>Production (patch) from dev:
-  0.0.1-1 → 0.0.2 → 0.0.2-1 (success)
+  0.0.1-1 → 0.0.2 (success)
   0.0.1-1 → 0.0.2 → 0.0.1-1 (failure)
 
-Dev build from release:
-  0.0.1 → 0.0.1
+Production (patch) from release:
+  0.0.1 → 0.0.2 (success)
+  0.0.1 → 0.0.2 → 0.0.1 (failure)
+
+Dev build from last completed release:
+  0.0.1 → 0.0.1-1
 
 Dev build from dev (no change):
   0.0.1-1 → 0.0.1-1</code></pre>
@@ -680,20 +684,12 @@ parameters:</p>
 details.</p>
 </div>
 <div class="section level4">
-<h4 id="dev-version-bump">Dev version bump<a class="anchor" aria-label="anchor" href="#dev-version-bump"></a>
-</h4>
-<p>After publication, a production build sets the development version
-(for example, <code>0.0.2-1</code>) so later development builds do not
-use the released version. projr leaves this change uncommitted, so this
-development version stays in the checkout. The next build’s pre-build
-snapshot commits it.</p>
-</div>
-<div class="section level4">
 <h4 id="post-build-hooks">Post-build hooks<a class="anchor" aria-label="anchor" href="#post-build-hooks"></a>
 </h4>
-<p>Post-build hooks run last, once the build is complete and the
-development version is set. A failing post-build hook does not undo the
-build: projr records it as successful and then reports the error. If
+<p>Post-build hooks run last, once the build is complete and published,
+with the project at the completed build version (for example,
+<code>0.0.2</code>). A failing post-build hook does not undo the build:
+projr records it as successful and then reports the error. If
 publication creates a CAS snapshot locator commit or a post-build hook
 creates a commit, projr pushes those additional commits when Git pushing
 is enabled. Hooks that change outputs belong under
@@ -916,8 +912,10 @@ Detailed per-build logs can be disabled:</p>
 <span><span class="fu"><a href="../reference/projr_log_view.html">projr_log_view</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>In this example, the GitHub release holds the archived inputs and
 results. Git records the code and build history when commits are
-enabled. The working copy then has the development version, such as
-<code>0.0.2-1</code>.</p>
+enabled, leaving the working copy clean at the completed build version
+(such as <code>0.0.2</code>). The next <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>
+moves the checkout to its development successor
+(<code>0.0.2-1</code>).</p>
 <hr>
 </div>
 <div class="section level3">

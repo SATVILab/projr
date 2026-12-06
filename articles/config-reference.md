@@ -59,8 +59,8 @@ and `primary` are your own labels, remote titles and pipeline names.
 
 ``` yaml
 profile: [site-a]                  # projr profiles, first listed wins
-# or: profile: {always: [remotes, directories], default: [site-a], quarto: [print]}
-# (same as profile: {projr: {always: [...], default: [...]}, quarto: [...]})
+# or: profile: {always: [remotes, directories], default: [site-a], quarto: [print], renv: analysis}
+# (same as profile: {projr: {always: [...], default: [...]}, quarto: [...], renv: analysis})
 
 directories:
   raw-data:                        # label: raw*, cache*, output*, docs*, scripts*, or code
@@ -316,7 +316,7 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.scripts` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` runs no scripts. Also used by development builds without `dev.scripts`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
 | `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
-| `build.hooks.post` | As `pre` | None | Runs after the build is published and the development version is set. A failure here is reported but does not fail the build. |
+| `build.hooks.post` | As `pre` | None | Runs after the build is published, with the project at the completed build version. A failure here is reported but does not fail the build. |
 | `build.hooks.both` | As `pre` | None | Runs in `pre` and `post`. |
 | `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
@@ -330,9 +330,11 @@ A script entry is one of:
   (also `.typ`, `.tex` and `.md` by explicit path or extension-specific
   glob);
 - `exclude: <path or glob>`, or a quoted string starting with `!`;
-- `parallel:` followed by a list of branches. Each branch is a script, a
-  list of scripts run in order, or a mapping with `scripts` and optional
-  `writes` (output or cache labels the branch writes exclusively).
+- `parallel:` followed by a list of branches. Each branch is an
+  `.R`/`.py` script or standalone `.Rmd`/`.qmd` document, a list of
+  these run in order, or a mapping with `scripts` and optional `writes`
+  (output or cache labels the branch writes exclusively). Quarto and
+  Bookdown project documents stay outside parallel groups.
 
 See [build
 scripts](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#build-scripts)
@@ -644,7 +646,7 @@ local files; a named profile file that sets it is an error.
 | Form | Meaning |
 |----|----|
 | `profile: site-a` or `profile: [site-a, cluster]` | Default projr profiles, earlier ones taking precedence. |
-| `profile: {projr: [site-a], quarto: [print]}` | Default projr and Quarto profiles separately. |
+| `profile: {projr: [site-a], quarto: [print], renv: analysis}` | Default projr, Quarto and renv profiles separately. `renv` takes one profile name (or `"default"`). |
 | `profile: {projr: {always: [remotes], default: [site-a]}}` | Always-merged projr profiles (overridden by selected profiles) alongside default profiles. |
 | `profile: {always: [remotes], default: [site-a]}` | Shorthand for the line above; cannot be combined with `profile.projr`. |
 
@@ -655,8 +657,15 @@ The local file’s value takes precedence over the default file’s
 (`default` and `always` resolve independently, so a local `default`
 keeps the base file’s `always` unless overridden, e.g. with
 `always: []`). For Quarto, the `profile` option in `args_engine` and
-`QUARTO_PROFILE` take precedence over `profile.quarto`. `profile.renv`
-is an error until renv profiles are supported.
+`QUARTO_PROFILE` take precedence over `profile.quarto`. For renv,
+`RENV_PROFILE` takes precedence over `profile.renv` in
+`_projr-local.yml`, then `_projr.yml`. `profile.renv` selects one renv
+profile (`renv/profiles/<name>/renv.lock`) for dependency checks,
+snapshots, child R and render sessions, and
+[`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md);
+projr never initializes renv and errors before changing files if the
+profile has no lockfile or activation. See [renv
+profiles](https://satvilab.github.io/projr/articles/configuration.html#renv-profiles).
 
 ## Templates
 
@@ -686,6 +695,7 @@ for the full list of environment variables.
 | `profile` build argument | `PROJR_PROFILE`, `profile` key |  |
 | `PROJR_PROFILE` | `profile` key | Comma- or semicolon-separated. |
 | `QUARTO_PROFILE` | `profile.quarto` | `args_engine` `profile` option takes precedence. |
+| `RENV_PROFILE` | `profile.renv` | Single renv profile name (or `"default"`). |
 | `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |
 | `scripts` argument of [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) | `dev.scripts`, `build.scripts` | With a pipeline, replaces the inline scripts. |
 | `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` |  |
@@ -704,7 +714,6 @@ for the full list of environment variables.
 | `build.dest: false`, `build.source: false` | Error. Use `[]` to select no remotes. |
 | `directories.project`, `directories.projr` | Error. `project` always means the project root; `projr` is reserved. |
 | Profile file containing `profile` | Error. Only the default and local files can set it. |
-| `profile.renv` | Error until renv profiles are supported. |
 | Unknown top-level keys | Error from [`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md). |
 | `build.package` | Ignored. Delete it. |
 | `build.restrictions.not_behind` | Still read as `not_behind_git`. |

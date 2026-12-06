@@ -188,11 +188,15 @@ projr tracks three version numbers during a production build:
 Version transitions:
 
     Production (patch) from dev:
-      0.0.1-1 → 0.0.2 → 0.0.2-1 (success)
+      0.0.1-1 → 0.0.2 (success)
       0.0.1-1 → 0.0.2 → 0.0.1-1 (failure)
 
-    Dev build from release:
-      0.0.1 → 0.0.1
+    Production (patch) from release:
+      0.0.1 → 0.0.2 (success)
+      0.0.1 → 0.0.2 → 0.0.1 (failure)
+
+    Dev build from last completed release:
+      0.0.1 → 0.0.1-1
 
     Dev build from dev (no change):
       0.0.1-1 → 0.0.1-1
@@ -553,23 +557,16 @@ See
 [`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md)
 for full configuration details.
 
-#### Dev version bump
-
-After publication, a production build sets the development version (for
-example, `0.0.2-1`) so later development builds do not use the released
-version. projr leaves this change uncommitted, so this development
-version stays in the checkout. The next build’s pre-build snapshot
-commits it.
-
 #### Post-build hooks
 
-Post-build hooks run last, once the build is complete and the
-development version is set. A failing post-build hook does not undo the
-build: projr records it as successful and then reports the error. If
-publication creates a CAS snapshot locator commit or a post-build hook
-creates a commit, projr pushes those additional commits when Git pushing
-is enabled. Hooks that change outputs belong under `post-output`, which
-runs before hashing. See
+Post-build hooks run last, once the build is complete and published,
+with the project at the completed build version (for example, `0.0.2`).
+A failing post-build hook does not undo the build: projr records it as
+successful and then reports the error. If publication creates a CAS
+snapshot locator commit or a post-build hook creates a commit, projr
+pushes those additional commits when Git pushing is enabled. Hooks that
+change outputs belong under `post-output`, which runs before hashing.
+See
 [`vignette("scripts-and-hooks")`](https://satvilab.github.io/projr/articles/scripts-and-hooks.md).
 
 ------------------------------------------------------------------------
@@ -797,8 +794,10 @@ projr_log_view()
 
 In this example, the GitHub release holds the archived inputs and
 results. Git records the code and build history when commits are
-enabled. The working copy then has the development version, such as
-`0.0.2-1`.
+enabled, leaving the working copy clean at the completed build version
+(such as `0.0.2`). The next
+[`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
+moves the checkout to its development successor (`0.0.2-1`).
 
 ------------------------------------------------------------------------
 

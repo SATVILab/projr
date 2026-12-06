@@ -138,9 +138,12 @@ projects, bookdown).</p>
 versioning</strong> (<code>major.minor.patch</code>). Use
 <code><a href="../reference/projr_version_get.html">projr_version_get()</a></code> and <code><a href="../reference/projr_version_set.html">projr_version_set()</a></code> to
 inspect or change it directly.</p>
-<p>After a production build, the version is bumped to a development
-suffix (e.g. <code>0.0.2</code> becomes <code>0.0.2-1</code>) so that
-development work is always distinguishable from released versions.</p>
+<p>A production build leaves
+<code>VERSION</code>/<code>DESCRIPTION</code> at the completed version
+(e.g. <code>0.0.2</code>) so the working tree stays clean. The next
+<code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code> moves the checkout to its development
+successor (e.g. <code>0.0.2-1</code>) so development work stays
+distinguishable from released versions.</p>
 </div>
 <div class="section level4">
 <h4 id="sharing-outputs">Sharing outputs<a class="anchor" aria-label="anchor" href="#sharing-outputs"></a>

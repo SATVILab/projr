@@ -25,16 +25,18 @@ Key architectural patterns:
   the same name. Update the selected file in place and interpret
   configured paths relative to the project root.
   - A `profile` key in the default or local file names projr profiles
-    (string or sequence) or `projr`/`quarto` profiles (mapping).
+    (string or sequence) or `projr`/`quarto`/`renv` profiles (mapping).
     `profile.projr` accepts a string/sequence (shorthand for `default`)
     or a mapping with `default` and/or `always`. `always` profiles are
     always merged in below selected profiles (`default`, `PROJR_PROFILE`
     or build `profile`), with `default` and `always` resolved
-    independently across the local and default files. Precedence for
-    selected profiles: build `profile` argument or `args_engine`, then
-    `PROJR_PROFILE`/`QUARTO_PROFILE`, then the local file, then the
-    default file. A named profile file must not contain `profile`;
-    `profile.renv` is an error until renv profiles are supported.
+    independently across the local and default files. `profile.renv`
+    names a single renv profile (precedence: `RENV_PROFILE`, local file,
+    default file). Precedence for selected profiles: build `profile`
+    argument or `args_engine`, then
+    `PROJR_PROFILE`/`QUARTO_PROFILE`/`RENV_PROFILE`, then the local
+    file, then the default file. A named profile file must not contain
+    `profile`.
 - **Directory paths**: Require a default configuration at the root or in
   `.projr/config/`. On the first build, write the starter at the project
   root if both supported locations lack a base YAML. The starter
@@ -183,13 +185,19 @@ Production builds use `build.renv: pre-and-post` by default. Accept
 `pre`, `post`, `pre-and-post`, and `never`. Historical `auto` and `true`
 select both phases and `false` disables snapshots. Only snapshot a
 project with its renv lockfile or activation script. Builds never
-initialize renv. Check dependencies before remote preparation and
-rendering. Take the post-render snapshot noninteractively and report
-missing package names before modifying the lockfile. When adding
-DESCRIPTION makes renv choose an empty package library, builds may reuse
-the same checkout’s populated analysis library. Keep parent checks and
-render processes on the chosen project library and restore the calling
-session on exit.
+initialize renv. When `profile.renv` (or `RENV_PROFILE` in a renv
+project) selects an renv profile, validate that the profile has a
+lockfile (`renv/profiles/<name>/renv.lock`) or activation before
+modifying files, use that profile’s lockfile and library for dependency
+checks, snapshots, recovery and child R/render sessions, record
+`renv_profile` in the production build record, and restore the calling
+session’s `RENV_PROFILE` and libraries on exit. Check dependencies
+before remote preparation and rendering. Take the post-render snapshot
+noninteractively and report missing package names before modifying the
+lockfile. When adding DESCRIPTION makes renv choose an empty package
+library, builds may reuse the same checkout’s populated analysis
+library. Keep parent checks and render processes on the chosen project
+library and restore the calling session on exit.
 
 ### Build script selection and rendering
 
@@ -229,14 +237,20 @@ session on exit.
   whole selection, including automatic discovery when only exclusions
   are supplied.
 - Allow `parallel` entries in script selections. Each branch is one
-  R/Python script, an ordered list, or a mapping with `scripts` and
-  optional exclusive output/cache directory labels under `writes`. With
+  R/Python script or standalone `.Rmd`/`.qmd` document, an ordered list,
+  or a mapping with `scripts` and optional exclusive output/cache
+  directory labels under `writes`. With
   `settings.parallel.enabled: true` and more than one worker, execute
-  ready branches up to `settings.parallel.workers` (default two).
-  Otherwise execute branches in declaration order. Finish all branches
-  before the next step. Validate directory collisions and renderer
-  boundaries before hooks. Keep the build claim and recovery in the
-  parent and terminate worker process trees on failure.
+  ready branches up to `settings.parallel.workers` (default two),
+  passing matching `args_engine` options and collecting standalone
+  document outputs and companion assets identically to sequential
+  renders. Otherwise execute branches in declaration order. Finish all
+  branches before the next step. Validate directory collisions,
+  intermediate-path collisions across branches (same document or same
+  stem in the same directory; same basename in different directories is
+  allowed), and Quarto/Bookdown project boundaries (rejecting project
+  members inside parallel groups) before hooks. Keep the build claim and
+  recovery in the parent and terminate worker process trees on failure.
 - Define named pipelines under top-level `pipelines.<name>` with
   `scripts` (same entries as `build.scripts`) and `hooks` (`pre`,
   `post-output`, `post`, `both`). Reject names containing `:` or `,`.
@@ -301,9 +315,9 @@ session on exit.
 - Hook phases: `pre` (before the pre-build commit), `post-output` (after
   collecting documents, before outputs move from the build folder, are
   included and hashed; reproduction runs it) and `post` (last, after
-  publication and the dev version; a failure is reported after the build
-  is recorded as successful; reproduction skips it). `both` covers `pre`
-  and `post`.
+  publication, with the project at the completed build version; a
+  failure is reported after the build is recorded as successful;
+  reproduction skips it). `both` covers `pre` and `post`.
 - Build scripts are `.R` and `.py` scripts and `.qmd` and `.Rmd`
   documents; hooks are `.R` or `.py`. Run `.py` files (the `python`
   engine) with `PROJR_PYTHON`, else the first working `python3`, else
@@ -341,13 +355,13 @@ session on exit.
   renderer’s output directory only when the build includes that project.
   Preserve its original YAML bytes for both automatic and explicit
   project selections.
-- Development builds must leave `VERSION` and `DESCRIPTION` version
-  fields untouched on success and failure, with one exception: a
-  development build that starts on the version of the last completed
-  production build first sets its development successor, as the
-  post-build step would have. They may use an existing version in
-  `@version` templates and must be able to run before the first version
-  exists.
+- Production builds leave `VERSION` and `DESCRIPTION` on the completed
+  build version so the working tree stays clean. Development builds must
+  leave `VERSION` and `DESCRIPTION` version fields untouched on success
+  and failure, with one exception: a development build that starts on
+  the version of the last completed production build first sets its
+  development successor. They may use an existing version in `@version`
+  templates and must be able to run before the first version exists.
 - Production package checks include `rmarkdown` for a root `README.Rmd`,
   and `pkgbuild` when it uses its own project package.
   `build.readme: false` skips the README render and those dependencies.
@@ -625,7 +639,9 @@ default ordinary archive layout and its existing histories readable.
   reachable as of a commit. When both a commit and version are
   specified, use that commit’s code with the named version’s inputs and
   expected outputs.
-- Restore dependencies from the code checkout’s lockfile. With only a
+- Restore dependencies from the code checkout’s lockfile (using
+  `renv/profiles/<name>/renv.lock` and setting `RENV_PROFILE` when the
+  build record or configuration names a renv profile). With only a
   DESCRIPTION, use pak and report the unpinned versions. Restore
   verified raw inputs, clear the clone’s outputs and run its production
   scripts and hooks. Run the analysis without bumping its version,
