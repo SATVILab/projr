@@ -1,5 +1,5 @@
-# README for projr_init() and projr_init_prompt()
-# ===============================================
+# README for projr_init()
+# ======================
 #
 # Laid out like setupmjr's `repo readme`: a title, "This repository ...", up
 # to two contacts, and Links and Details sections. The opening sentence and
@@ -9,8 +9,8 @@
 # overwritten.
 
 # Answers for the README. `nm_list` may hold `title`, `first`, `last` and
-# `email` from projr_init_prompt(); they are offered as defaults. Outside an
-# interactive session the defaults (and a placeholder purpose) are used.
+# `email`; they are offered as defaults. Outside an interactive session the
+# defaults (and a placeholder purpose) are used.
 .init_readme_answers <- function(nm_list = list()) {
   name <- trimws(paste(nm_list[["first"]] %||% "", nm_list[["last"]] %||% ""))
   defaults <- list(

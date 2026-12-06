@@ -1,5 +1,8 @@
 # projr (development version)
 
+* `projr_init_prompt()`, deprecated since 0.16.0, is removed. Use
+  `projr_init()`, which offers the same prompts in an interactive session (or
+  `projr_init_full()`).
 * `profile.always` and `profile.default` are accepted as shorthand for
   `profile.projr.always` and `profile.projr.default`. The configuration guide
   now states the profile precedence rule: the first-listed profile wins, as in
