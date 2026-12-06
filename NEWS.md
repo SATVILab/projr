@@ -1,5 +1,15 @@
 # projr (development version)
 
+* Size-limited downloads no longer fail with "invalid version specification"
+  when libcurl reports a suffixed version such as `8.14.1-DEV` (common on
+  Windows and macOS) (#1199).
+* `projr_init(paths = ...)` accepts a supplied directory whose path is spelled
+  differently from its resolved form (a link, `/private/var` on macOS or a
+  Windows short name), and `projr_init_workspace()` keeps such folders
+  relative to the workspace root (#1199).
+* `projr_publish_retry()` ignores carriage returns in the build commit's
+  `CHANGELOG.md` when checking the saved changelog, and a mismatch now names
+  the first differing line (#1199).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,

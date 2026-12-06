@@ -634,7 +634,11 @@ test_that("nested and failed builds restore their own environment", {
     inner <- .build_env_start("inner.env")
     expect_identical(Sys.getenv("PROJR_TEST_INNER"), "value")
     inner()
-    expect_identical(Sys.getenv("PROJR_TEST_INNER", unset = NA), "")
+    # Windows cannot hold an empty variable: setting "" removes it.
+    expect_identical(
+      Sys.getenv("PROJR_TEST_INNER", unset = NA),
+      if (.Platform$OS.type == "windows") NA_character_ else ""
+    )
     expect_identical(Sys.getenv("PROJR_TEST_OUTER"), "value")
     outer()
     expect_identical(Sys.getenv("PROJR_TEST_OUTER", unset = NA), NA_character_)

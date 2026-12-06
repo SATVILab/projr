@@ -233,3 +233,24 @@ test_that("setup distinguishes a supplied external directory from configured pat
   expect_error(projr_init(interactive = FALSE, readme = FALSE), "not approved")
   expect_false(dir.exists(external))
 })
+
+test_that("a supplied directory reached through a link authorizes setup", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  target <- withr::local_tempdir()
+  link <- file.path(withr::local_tempdir(), "link")
+  fs::link_create(target, link)
+  # Spelled as supplied, not as resolved (/private/var on macOS, #1199).
+  external <- file.path(link, "data")
+  withr::local_dir(root)
+  local_mocked_bindings(.path_write_allowed = function(path, action) {
+    !identical(as.character(path), as.character(external))
+  })
+  expect_true(projr_init(
+    interactive = FALSE,
+    paths = list(`raw-data` = external),
+    readme = FALSE
+  ))
+  expect_true(dir.exists(file.path(target, "data")))
+})

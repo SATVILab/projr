@@ -1,5 +1,6 @@
 test_that("local CAS shares immutable objects and binds project references", {
   skip_if(.is_test_select())
+  .test_skip_if_long_windows_path()
   root <- withr::local_tempdir()
   project <- file.path(root, "checkout")
   input <- file.path(project, "input")
