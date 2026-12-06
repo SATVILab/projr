@@ -100,7 +100,7 @@ test_that("post-output hooks change outputs before they are hashed", {
   recorded <- .manifest_read_project("output", "v0.0.2", "new.txt")
   expect_identical(
     recorded$hash,
-    unname(tools::md5sum("_output/new.txt"))
+    unname(.hash_file("_output/new.txt"))
   )
 })
 

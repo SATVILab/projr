@@ -567,12 +567,18 @@ test_that("both engines hash named, binary and Unicode paths exactly as earlier 
         .hash_file(paths, engine, algorithm = algorithm, prefix = FALSE),
         raw_expected
       )
-      expect_identical(names(.hash_file(files, engine, algorithm = algorithm)), files)
+      expect_identical(
+        names(.hash_file(files, engine, algorithm = algorithm)),
+        files
+      )
       expect_identical(
         .hash_file(character(), engine, algorithm = algorithm),
         stats::setNames(character(), character())
       )
-      expect_identical(.hash_file(NULL, engine, algorithm = algorithm), character())
+      expect_identical(
+        .hash_file(NULL, engine, algorithm = algorithm),
+        character()
+      )
     }
   }
   expect_error(
@@ -810,7 +816,10 @@ test_that("hash format detection and validation support prefixed and legacy bare
     m_bare
   )
 
-  mixed <- c("a.txt" = unname(m_bare[["a.txt"]]), "b.txt" = unname(s256[["b.txt"]]))
+  mixed <- c(
+    "a.txt" = unname(m_bare[["a.txt"]]),
+    "b.txt" = unname(s256[["b.txt"]])
+  )
   expect_true(isTRUE(.hash_spec_detect(mixed)$mixed))
   expect_identical(
     .restore_build_hashes(root, hashing, expected = mixed),
@@ -883,7 +892,11 @@ test_that("projr_source accepts legacy bare MD5 fetch records without false conf
     version = "v0.2.0",
     hash = unname(.hash_file(file.path(dir_v2, "x.txt"), algorithm = "blake3"))
   )
-  .manifest_store_write(rbind(rows_v1, rows_v2), file.path(archive, "manifests"), NULL)
+  .manifest_store_write(
+    rbind(rows_v1, rows_v2),
+    file.path(archive, "manifests"),
+    NULL
+  )
   writeLines("0.2.0", file.path(archive, "VERSION"))
 
   project <- file.path(base, "consumer")
@@ -913,8 +926,14 @@ test_that("projr_source accepts legacy bare MD5 fetch records without false conf
   expect_true(projr_source(version = "0.1.0"))
   expect_identical(readLines("inputs/x.txt"), "old")
   # Record has bare MD5 from v0.1.0; upgrading to blake3 v0.2.0 must not conflict
-  expect_true(grepl("^[0-9a-f]{32}$", .source_record_read("raw-data")$files[["x.txt"]]))
+  expect_true(grepl(
+    "^[0-9a-f]{32}$",
+    .source_record_read("raw-data")$files[["x.txt"]]
+  ))
   expect_true(projr_source(version = "0.2.0"))
   expect_identical(readLines("inputs/x.txt"), "new")
-  expect_true(startsWith(.source_record_read("raw-data")$files[["x.txt"]], "blake3:"))
+  expect_true(startsWith(
+    .source_record_read("raw-data")$files[["x.txt"]],
+    "blake3:"
+  ))
 })

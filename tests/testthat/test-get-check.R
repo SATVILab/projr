@@ -63,10 +63,18 @@ test_that("projr_get_check distinguishes availability from byte verification and
   expect_false(avail$directories$verified)
   expect_identical(avail$directories$status, "available")
   expect_identical(nrow(avail$issues), 0L)
-  expect_identical(list.files(out_dir, all.files = TRUE, no.. = TRUE), character())
+  expect_identical(
+    list.files(out_dir, all.files = TRUE, no.. = TRUE),
+    character()
+  )
 
   # Full verification checks bytes and marks verified = TRUE.
-  ver <- projr_get_check("local", path = project, label = "raw-data", verify = TRUE)
+  ver <- projr_get_check(
+    "local",
+    path = project,
+    label = "raw-data",
+    verify = TRUE
+  )
   expect_true(ver$ok)
   expect_true(ver$directories$verified)
   expect_identical(ver$directories$status, "verified")
@@ -102,7 +110,10 @@ test_that("projr_get_check distinguishes availability from byte verification and
   )
   expect_false(ver_missing$ok)
   expect_true("missing_file" %in% ver_missing$issues$issue)
-  expect_true("b.txt" %in% ver_missing$issues$file[ver_missing$issues$issue == "missing_file"])
+  expect_true(
+    "b.txt" %in%
+      ver_missing$issues$file[ver_missing$issues$issue == "missing_file"]
+  )
 
   # Missing recorded hash is identified by path.
   writeLines("alpha", f1)
