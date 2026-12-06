@@ -9,6 +9,8 @@ vignette: >
 
 Use this reference to look up a YAML setting, understand which files a build
 will touch, or restore a saved result. For a first build, follow the [getting started guide](get-started.html).
+For a compact list of every key and its allowed values, see the
+[configuration key reference](config-reference.html).
 
 ## The project root and profiles
 
