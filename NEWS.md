@@ -1,5 +1,9 @@
 # projr (development version)
 
+* `profile.projr` now accepts `always` alongside `default` (for example
+  `profile: {projr: {always: [remotes], default: [standard]}}`) so modular
+  configuration files are always merged in below any active profiles, while
+  shorthand `profile.projr: <profile>` continues to map to `default`.
 * GitHub CAS retrieval resolves the temporary checkout before finding the
   producer locator, including on macOS (#1199).
 * Selective Git commits through gert resolve equivalent filesystem paths and

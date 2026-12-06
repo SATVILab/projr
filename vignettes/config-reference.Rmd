@@ -621,13 +621,15 @@ a named profile file that sets it is an error.
 
 | Form | Meaning |
 |---|---|
-| `profile: site-a` or `profile: [site-a, cluster]` | projr profiles, earlier ones taking precedence. |
-| `profile: {projr: [site-a], quarto: [print]}` | projr and Quarto profiles separately. |
+| `profile: site-a` or `profile: [site-a, cluster]` | Default projr profiles, earlier ones taking precedence. |
+| `profile: {projr: [site-a], quarto: [print]}` | Default projr and Quarto profiles separately. |
+| `profile: {projr: {always: [remotes], default: [site-a]}}` | Always-merged projr profiles (overridden by selected profiles) alongside default profiles. |
 
-The local file's value takes precedence over the default file's. For Quarto,
-the `profile` option in `args_engine` and `QUARTO_PROFILE` take precedence
-over `profile.quarto`. `profile.renv` is an error until renv profiles are
-supported.
+The local file's value takes precedence over the default file's (`default` and
+`always` resolve independently, so a local `default` keeps the base file's
+`always` unless overridden, e.g. with `always: []`). For Quarto, the `profile`
+option in `args_engine` and `QUARTO_PROFILE` take precedence over
+`profile.quarto`. `profile.renv` is an error until renv profiles are supported.
 
 ## Templates
 
