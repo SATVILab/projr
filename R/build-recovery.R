@@ -2,8 +2,10 @@
 # =======================================================
 #
 # A production build keeps the bytes of `VERSION`, `DESCRIPTION`,
-# `R/sysdata.rda` and the build history files it changes. It copies the final
-# outputs, docs and package `data/` into `.projr/recovery/<attempt>/`.
+# `R/sysdata.rda`, the build history files and the metadata it regenerates
+# (citation files, `renv.lock`, `NAMESPACE`). It copies the final outputs,
+# docs, package `data/`, the directory histories (`.projr/manifests/`) and
+# generated help (`man/`) into `.projr/recovery/<attempt>/`.
 # A failure before the post-build Git commit restores these files and removes
 # directories created by this build. From that commit on, the new state is
 # recorded in Git and the snapshot is discarded. The pre-build commit stays.
@@ -23,6 +25,7 @@
   metadata <- if (!is.null(version)) {
     c(
       "CHANGELOG.md",
+      .build_recovery_generated,
       fs::path_rel(.buildlog_record_path(.version_v_add(version)), root),
       if (!length(.buildlog_versions())) {
         c(.project_old_buildlogs, .project_legacy_history)
@@ -36,6 +39,13 @@
   metadata_dirs <- file.path(root, setdiff(dirname(metadata), c(".", ".projr")))
   new_dirs <- metadata_dirs[!dir.exists(metadata_dirs)]
   dirs <- unique(.build_recovery_dirs(root))
+  # Project state a build rewrites; checked separately from the outputs,
+  # which must not overlap it.
+  state_dirs <- if (!is.null(version)) {
+    .path_check_no_links(root, .build_recovery_generated_dirs)
+    file.path(root, .build_recovery_generated_dirs)
+  }
+  dirs <- c(dirs, state_dirs)
   .project_write_path(c(files, dir, dirs), root)
   fs::dir_create(dirname(dir), mode = "0700")
   if (!dir.create(dir, mode = "0700", showWarnings = FALSE)) {
@@ -65,11 +75,23 @@
     dirs = snapshot,
     files = contents,
     metadata = metadata,
+    index = c(metadata, if (length(state_dirs)) .build_recovery_generated_dirs),
     new_dirs = new_dirs
   )
   ready <- TRUE
   invisible(TRUE)
 }
+
+# Files and directories the metadata step regenerates. A failure before the
+# post-build commit puts them back, so no record claims an unfinished build.
+.build_recovery_generated <- c(
+  "CITATION.cff",
+  "codemeta.json",
+  "inst/CITATION",
+  "renv.lock",
+  "NAMESPACE"
+)
+.build_recovery_generated_dirs <- c(".projr/manifests", "man")
 
 # Final output and docs directories inside the project, and package data.
 .build_recovery_dirs <- function(root) {
@@ -121,8 +143,8 @@
 
 .build_recovery_git_index <- function() {
   state <- .recovery_state[[paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))]]
-  if (length(state$metadata) && .git_system_get() == "git") {
-    .git_index_snapshot(state$metadata)
+  if (length(state$index) && .git_system_get() == "git") {
+    .git_index_snapshot(state$index)
   }
 }
 

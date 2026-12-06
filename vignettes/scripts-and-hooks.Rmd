@@ -254,9 +254,9 @@ Where hooks run in the build flow:
 ```
 Production build:
   1. Pre-build hooks
-  2. Version bump
-  3. Clear output directories
-  4. Git commit (if configured)
+  2. Git commit (if configured)
+  3. Version bump
+  4. Clear output directories
   5. Render scripts
   6. Git commit outputs (if configured)
   7. Distribute to remotes

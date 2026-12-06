@@ -254,3 +254,91 @@ test_that("recovery snapshots exclude external outputs and reject project state"
   expect_error(.build_recovery_start(project), "overlaps project state")
   expect_false(dir.exists(".projr/recovery"))
 })
+
+test_that("a late failure restores manifests, citations, renv.lock and help", {
+  skip_if(.is_test_select())
+  project <- .test_recovery_project()
+  # Keep renv out: the lockfile is only a file the build must restore.
+  .yml_build_set_nm("never", "renv", "default")
+  # A completed build gives real directory histories to protect.
+  expect_true(projr_build_patch(msg = "First", project = project))
+  manifests <- list.files(".projr/manifests", recursive = TRUE)
+  manifest_bytes <- lapply(
+    file.path(".projr/manifests", manifests),
+    .pub_file_bytes
+  )
+  version <- projr_version_get()
+  fs::dir_create(c("man", "inst"))
+  writeLines("old help", file.path("man", "old.Rd"))
+  writeLines("cff: before", "CITATION.cff")
+  writeLines("citation before", file.path("inst", "CITATION"))
+  writeLines("{}", "renv.lock")
+  writeLines("export(old)", "NAMESPACE")
+  tracked <- c(
+    "man/old.Rd",
+    "CITATION.cff",
+    "inst/CITATION",
+    "renv.lock",
+    "NAMESPACE"
+  )
+  before <- lapply(stats::setNames(tracked, tracked), .pub_file_bytes)
+  version_next <- NULL
+  # Everything the metadata step writes is in place when README fails.
+  local_mocked_bindings(.build_readme_rmd_render = function(...) {
+    writeLines("cff: after", "CITATION.cff")
+    writeLines("{\"changed\": true}", "renv.lock")
+    writeLines("new help", file.path("man", "new.Rd"))
+    writeLines("codemeta", "codemeta.json")
+    version_next <<- .version_get()
+    expect_true(
+      .version_get_v() %in% .manifest_store_index()$version
+    )
+    stop("README failed")
+  })
+  expect_error(
+    projr_build_patch(msg = "Fails late", project = project),
+    "README failed"
+  )
+  expect_identical(
+    lapply(stats::setNames(tracked, tracked), .pub_file_bytes),
+    before
+  )
+  expect_identical(list.files("man"), "old.Rd")
+  expect_false(file.exists("codemeta.json"))
+  expect_identical(list.files(".projr/manifests", recursive = TRUE), manifests)
+  expect_identical(
+    lapply(file.path(".projr/manifests", manifests), .pub_file_bytes),
+    manifest_bytes
+  )
+  expect_identical(projr_version_get(), version)
+  expect_false(file.exists(paste0(".projr/builds/v", version_next, ".json")))
+})
+
+test_that("a failed build leaves no pre-build commit claiming its version", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
+  project <- .test_recovery_project()
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  git("init")
+  git("config", "--local", "user.name", "projr test")
+  git("config", "--local", "user.email", "projr@example.org")
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE)
+  yaml::write_yaml(config, "_projr.yml")
+  projr_version_set("0.0.1-1")
+  writeLines('stop("analysis failed")', "analysis.R")
+  git("add", "-A")
+  git("commit", "-m", "Initial")
+  writeLines("edited", "notes.txt")
+  expect_error(
+    projr_build_patch(msg = "Fails", project = project),
+    "analysis failed"
+  )
+  # The snapshot records the checkout as it was, at the development version.
+  expect_identical(git("log", "-1", "--format=%s"), "Snapshot pre-build")
+  expect_identical(git("show", "HEAD:VERSION"), "v0.0.1-1")
+  expect_identical(git("show", "HEAD:notes.txt"), "edited")
+  expect_identical(projr_version_get(), "0.0.1-1")
+  expect_identical(git("status", "--porcelain", "--untracked-files=no"), "")
+})

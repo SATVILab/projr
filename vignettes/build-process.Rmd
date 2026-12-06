@@ -79,11 +79,15 @@ for how interactive approval is remembered.
 
 If a production build fails before its post-build Git commit, projr puts back
 what it manages as it was before the build: `VERSION` and `DESCRIPTION`, the
-final output and docs directories inside the project, and package `data/` and
-`R/sysdata.rda`. It removes any of those directories the build created. It
-keeps a temporary copy in `.projr/recovery/` while the build runs, so a build
-needs free disk space for its final outputs; raw data is not copied. The
-pre-build commit is kept. A failure from the post-build commit onwards, for
+final output and docs directories inside the project, package `data/` and
+`R/sysdata.rda`, and the records the build writes (the build record,
+`CHANGELOG.md`, the directory histories in `.projr/manifests/`, citation
+files, `renv.lock`, `NAMESPACE` and `man/`). It removes any of those files and
+directories the build created, and restores their entries in the Git index if
+the post-build commit is rejected. It keeps a temporary copy in
+`.projr/recovery/` while the build runs, so a build needs free disk space for
+its final outputs; raw data is not copied. The pre-build commit is kept; it is
+made before the build sets its version. A failure from the post-build commit onwards, for
 example while publishing or in a post-build hook, keeps the new state, which
 that commit records. Scripts and hooks can write anywhere, and those other
 writes are not undone.
@@ -187,6 +191,10 @@ projr_yml_hooks_add("logger.R", stage = "both")
 
 See `vignette("scripts-and-hooks")` for full configuration details.
 
+### Pre-build git commit
+
+When `build.git.commit` is `TRUE`, projr records changes in the checkout with the message `"Snapshot pre-build"`. This includes tracked edits and, by default, untracked files outside the ignore rules. The commit comes after the pre-build hooks and before projr sets the run version or clears outputs, so a failed build leaves no commit that records its version.
+
 ### Output directory preparation
 
 Sets the project to the run version, then clears output directories based on the `clear_output` setting:
@@ -212,10 +220,6 @@ The argument takes precedence over `PROJR_CLEAR_OUTPUT`, which takes
 precedence over `build.clear-output`.
 
 Safe directories (in the build folder, e.g. `.projr/v0.0.2/output`) are always cleared. Unsafe directories (final locations, e.g. `_output`) follow the setting above.
-
-### Pre-build git commit
-
-When `build.git.commit` is `TRUE`, projr records changes in the checkout with the message `"Snapshot pre-build"`. This includes tracked edits and, by default, untracked files outside the ignore rules.
 
 ### Pre-build manifest
 

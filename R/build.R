@@ -708,19 +708,20 @@ projr_build_dev <- function(
   # For dev builds, use dev.hooks; for production builds, use build.hooks
   .build_pre_hooks_run(.is_dev_build(bump_component))
 
+  # Commit the checkout as it stands, before this build sets its version or
+  # clears outputs: a failed build then leaves no commit claiming the version.
+  .build_pre_commit_git(
+    bump_component,
+    version_run_on_list,
+    msg
+  )
+
   # clear output and docs directories, and set
   # run version to output run version if need be
   .build_pre_setup_for_output_run(
     version_run_on_list,
     output_run,
     clear_output
-  )
-
-  # commit any unstaged files pre-run
-  .build_pre_commit_git(
-    bump_component,
-    version_run_on_list,
-    msg
   )
 
   # Output Git information for debug (after pre-build commit)
