@@ -31,7 +31,8 @@ The merged configuration takes each value from the highest layer that sets it:
 
 1. `_projr-local.yml`
 2. Named profiles, in the order they are selected (the first wins)
-3. `_projr.yml`
+3. `always` profiles from `profile.projr.always` that are not also selected (the first wins)
+4. `_projr.yml`
 
 Mappings merge key by key, so a profile can change one setting and keep the
 rest. Scalars and lists, including lists of mappings, replace the lower value. The
@@ -56,7 +57,7 @@ needs all of these keys. Names such as `raw-data`, `shared` and `primary` are
 your own labels, remote titles and pipeline names.
 
 ```yaml
-profile: [site-a]                  # projr profiles; or {projr: [...], quarto: [...]}
+profile: [site-a]                  # projr profiles; or {projr: [...] or {always: [...], default: [...]}, quarto: [...]}
 
 directories:
   raw-data:                        # label: raw*, cache*, output*, docs*, scripts*, or code
