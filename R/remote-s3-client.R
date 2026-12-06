@@ -252,7 +252,14 @@
 
 # Upload a local file. With `if_none_match`, the upload fails if the key
 # already exists (an exclusive create), and returns FALSE in that case.
-.s3_put <- function(path, key, if_none_match = FALSE, checksum = FALSE) {
+# `sha256` may supply the hex SHA-256 of the file's bytes for the checksum.
+.s3_put <- function(
+  path,
+  key,
+  if_none_match = FALSE,
+  checksum = FALSE,
+  sha256 = NULL
+) {
   if (file.size(path) > .s3_part_size()) {
     return(.s3_put_multipart(path, key, if_none_match))
   }
@@ -265,12 +272,16 @@
     args$IfNoneMatch <- "*"
   }
   if (checksum) {
-    args$ChecksumSHA256 <- jsonlite::base64_enc(digest::digest(
-      args$Body,
-      algo = "sha256",
-      serialize = FALSE,
-      raw = TRUE
-    ))
+    args$ChecksumSHA256 <- if (.is_string(sha256)) {
+      .hex_base64(sha256)
+    } else {
+      jsonlite::base64_enc(digest::digest(
+        args$Body,
+        algo = "sha256",
+        serialize = FALSE,
+        raw = TRUE
+      ))
+    }
   }
   tryCatch(
     {
@@ -297,6 +308,15 @@
       stop(e)
     }
   )
+}
+
+# S3 checksum headers carry the base64 of the raw digest.
+.hex_base64 <- function(hex) {
+  starts <- seq.int(1L, nchar(hex), by = 2L)
+  as.character(jsonlite::base64_enc(as.raw(strtoi(
+    substring(hex, starts, starts + 1L),
+    16L
+  ))))
 }
 
 .s3_delete <- function(keys) {

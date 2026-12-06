@@ -157,15 +157,20 @@
     # validate the bytes actually handed to the provider.
     frozen <- file.path(scratch, key)
     fs::dir_create(dirname(frozen))
-    fs::file_copy(path, frozen)
-    .cas_store_check_key(key, frozen)
+    digests <- .cas_copy_hash(
+      path,
+      frozen,
+      sha256 = !hf && object$kind == "file"
+    )
+    .cas_store_check_copy(key, frozen, digests)
     if (!hf) {
       if (
         !scoped(.s3_put(
           frozen,
           remote,
           if_none_match = TRUE,
-          checksum = object$kind == "file"
+          checksum = object$kind == "file",
+          sha256 = digests[["sha256"]]
         ))
       ) {
         unlink(frozen, expand = FALSE)

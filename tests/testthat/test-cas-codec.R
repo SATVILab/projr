@@ -150,3 +150,55 @@ test_that("a directory prefetch groups verified sibling keys", {
     )
   )
 })
+
+test_that("CAS copy-and-hash writes a new verified copy in one pass", {
+  skip_if(.is_test_select())
+  dir <- withr::local_tempdir()
+  for (size in c(0, 1, 65536, 65537, 200000)) {
+    source <- file.path(dir, paste0("source-", size, "-é"))
+    writeBin(as.raw(seq_len(size) %% 251), source)
+    copy <- file.path(dir, paste0("copy-", size, "-ü"))
+    digests <- .cas_copy_hash(source, copy, sha256 = TRUE)
+    expect_identical(
+      unname(digests),
+      c(
+        .hash_file_batch(source, "cpp", "blake3"),
+        .hash_file_batch(source, "cpp", "sha256")
+      )
+    )
+    expect_identical(
+      .cas_hash_file(source),
+      digest::digest(file = source, algo = "blake3")
+    )
+    expect_identical(
+      readBin(copy, "raw", size + 1),
+      readBin(source, "raw", size + 1)
+    )
+  }
+  expect_true(is.na(.cas_copy_hash(source, file.path(dir, "plain"))[[
+    "sha256"
+  ]]))
+  # Existing destinations, including dangling links, are never replaced.
+  before <- readBin(copy, "raw", 200001)
+  expect_error(.cas_copy_hash(file.path(dir, "plain"), copy), "already exists")
+  expect_identical(readBin(copy, "raw", 200001), before)
+  if (.Platform$OS.type != "windows") {
+    file.symlink(file.path(dir, "elsewhere"), file.path(dir, "link"))
+    expect_error(
+      .cas_copy_hash(source, file.path(dir, "link")),
+      "already exists"
+    )
+    expect_false(file.exists(file.path(dir, "elsewhere")))
+  }
+  # A failed read removes the partial destination.
+  expect_error(.cas_copy_hash(dir, file.path(dir, "partial")), "Could not read")
+  expect_false(file.exists(file.path(dir, "partial")))
+  expect_error(.cas_copy_hash(file.path(dir, "missing"), file.path(dir, "new")))
+  expect_false(file.exists(file.path(dir, "new")))
+  expect_identical(
+    .hex_base64(.hash_file_batch(source, "cpp", "sha256")),
+    as.character(jsonlite::base64_enc(
+      digest::digest(file = source, algo = "sha256", raw = TRUE)
+    ))
+  )
+})
