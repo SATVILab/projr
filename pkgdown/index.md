@@ -27,7 +27,7 @@ remotes::install_github("SATVILab/projr@*release")
 library(projr)
 ```
 
-To install version 0.18.1 specifically, use `SATVILab/projr@v0.18.1`; for the
+To install version 0.19.0 specifically, use `SATVILab/projr@v0.19.0`; for the
 development version, use `SATVILab/projr@main`. Source tarballs are also on
 [GitHub Releases](https://github.com/SATVILab/projr/releases).
 
