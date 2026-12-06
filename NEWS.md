@@ -1,5 +1,8 @@
 # projr (development version)
 
+* `projr_init_prompt()`, deprecated since 0.16.0, is removed. Use
+  `projr_init()`, which offers the same prompts in an interactive session (or
+  `projr_init_full()`).
 * CRAN preparation (#146): `DESCRIPTION` lists the bundled BLAKE3 and
   licence-template authors and the optional system requirements, and
   `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
