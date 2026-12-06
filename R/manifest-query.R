@@ -34,19 +34,45 @@
 #' }
 #' Returns a 0-row data.frame if no changes found.
 #'
-#' @examples
-#' \dontrun{
-#' # Query changes between v0.0.1 and v0.0.2
-#' projr_manifest_changes("0.0.1", "0.0.2")
-#'
-#' # Query changes in output directory only
-#' projr_manifest_changes("0.0.1", "0.0.2", label = "output")
-#'
-#' # Query changes from earliest version to current
-#' projr_manifest_changes()
-#' }
-#'
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-manifest")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
+#' writeLines(
+#'   'writeLines("changed", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' projr_build_patch(msg = "Second build", project = dir)
+#'
+#' # Files added, modified or removed between the two builds
+#' projr_manifest_changes()
+#' projr_manifest_changes(label = "output")
+#' projr_manifest_range(projr_buildlog()$version)
+#' projr_manifest_last_change()
+#' \dontshow{options(old_opt)}
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_manifest_changes <- function(
   version_from = NULL,
   version_to = NULL,
@@ -108,15 +134,6 @@ projr_manifest_changes <- function(
 #'   \item{hash}{File hash at that last version}
 #' }
 #'
-#' @examples
-#' \dontrun{
-#' # Query all changes from v0.0.1 to current
-#' projr_manifest_range("0.0.1")
-#'
-#' # Query changes in a specific range
-#' projr_manifest_range("0.0.1", "0.0.5")
-#' }
-#'
 #' @export
 projr_manifest_range <- function(
   version_start = NULL,
@@ -148,15 +165,6 @@ projr_manifest_range <- function(
 #'   \item{label}{Directory label}
 #'   \item{version_last_change}{Most recent version that recorded files in this directory}
 #'   \item{n_files}{Number of files in directory at this version}
-#' }
-#'
-#' @examples
-#' \dontrun{
-#' # Query last changes for current version
-#' projr_manifest_last_change()
-#'
-#' # Query last changes as of v0.0.5
-#' projr_manifest_last_change("0.0.5")
 #' }
 #'
 #' @export
@@ -535,16 +543,39 @@ projr_manifest_last_change <- function(version = NULL) {
 #' }
 #' Returns a 0-row data.frame if file not found.
 #'
-#' @examples
-#' \dontrun{
-#' # Query when a specific file last changed
-#' projr_manifest_file_last_change("data.csv", label = "output")
-#'
-#' # Search all directories for a file
-#' projr_manifest_file_last_change("report.pdf")
-#' }
-#'
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-manifest-file")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
+#' version <- projr_version_get()
+#' projr_manifest_file_last_change("result.txt", label = "output")
+#' projr_manifest_file_history("result.txt", label = "output")
+#' projr_manifest_file_first("result.txt", label = "output")
+#' projr_manifest_file_changed("result.txt", "output", version_from = version)
+#' \dontshow{options(old_opt)}
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_manifest_file_last_change <- function(
   fn,
   label = NULL,
@@ -581,15 +612,6 @@ projr_manifest_file_last_change <- function(
 #'   \item{hash_to}{File hash in version_to (NA for removed files)}
 #' }
 #' Returns a 0-row data.frame if file not found in either version.
-#'
-#' @examples
-#' \dontrun{
-#' # Check if a file changed between versions
-#' projr_manifest_file_changed("data.csv", "output", "0.0.1", "0.0.2")
-#'
-#' # Check against current version
-#' projr_manifest_file_changed("data.csv", "output", "0.0.1")
-#' }
 #'
 #' @export
 projr_manifest_file_changed <- function(
@@ -634,15 +656,6 @@ projr_manifest_file_changed <- function(
 #' }
 #' Returns a 0-row data.frame if file not found.
 #'
-#' @examples
-#' \dontrun{
-#' # Get full history for a file
-#' projr_manifest_file_history("data.csv", label = "output")
-#'
-#' # Search all directories
-#' projr_manifest_file_history("config.yml")
-#' }
-#'
 #' @export
 projr_manifest_file_history <- function(fn, label = NULL) {
   .assert_string(fn, TRUE)
@@ -671,15 +684,6 @@ projr_manifest_file_history <- function(fn, label = NULL) {
 #'   \item{hash}{File hash at first appearance}
 #' }
 #' Returns a 0-row data.frame if file not found.
-#'
-#' @examples
-#' \dontrun{
-#' # Get when a file first appeared
-#' projr_manifest_file_first("data.csv", label = "output")
-#'
-#' # Search all directories
-#' projr_manifest_file_first("README.md")
-#' }
 #'
 #' @export
 projr_manifest_file_first <- function(fn, label = NULL) {

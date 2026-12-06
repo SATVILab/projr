@@ -1,4 +1,5 @@
 # Keep ordinary tests independent of the user's credentials and Git settings.
+# withr is in Suggests but always available here: testthat imports it.
 .test_home <- tempfile("projr-test-home-")
 dir.create(.test_home)
 .test_git_config <- file.path(.test_home, "gitconfig")
@@ -12,6 +13,10 @@ withr::local_envvar(
     R_PROFILE_USER = file.path(.test_home, ".Rprofile"),
     XDG_CONFIG_HOME = .test_home,
     R_USER_CONFIG_DIR = .test_home,
+    R_USER_CACHE_DIR = .test_home,
+    R_USER_DATA_DIR = .test_home,
+    XDG_CACHE_HOME = .test_home,
+    XDG_DATA_HOME = .test_home,
     GIT_CONFIG_GLOBAL = .test_git_config,
     GIT_CONFIG_NOSYSTEM = "1",
     GIT_AUTHOR_NAME = "DarthVader",

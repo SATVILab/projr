@@ -192,6 +192,25 @@ projr_path_get_cache_build_dir <- function(
 
 #' @rdname projr_path_get_cache_build
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-cache-build")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Where a build stages output before moving it to _output
+#' projr_path_get_cache_build("output", "table.csv")
+#' projr_path_get_cache_build_dir("output")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_path_get_cache_build <- function(..., create = FALSE, profile = NULL) {
   .cache_path_for_caller(.path_get_cache_auto_version(
     ...,

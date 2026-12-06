@@ -37,13 +37,26 @@ In both cases, the earlier profile takes precedence, e.g.
 \verb{QUARTO_PROFILE=test,basic} will activate the \code{test} profile first.
 }
 \examples{
-# Activate only the local overrides
-\dontrun{
-projr_env_set("_environment.local")
-}
-# Activate all available defaults in the standard order
-\dontrun{
-projr_env_set()
-}
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-env")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
+writeLines("EXAMPLE_SETTING=on", "_environment.local")
+
+# Activate only the local overrides
+projr_env_set("_environment.local")
+Sys.getenv("EXAMPLE_SETTING")
+
+Sys.unsetenv("EXAMPLE_SETTING")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

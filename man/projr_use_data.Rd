@@ -64,13 +64,23 @@ Taken directly from the documentation for the original
 \code{usethis} function, and adjusted slightly.
 }
 \examples{
-\dontrun{
-x <- 1:10
-y <- 1:100
+# A minimal package project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-use-data")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("Package: example", "Title: Example", "Version: 0.0.1"),
+  "DESCRIPTION"
+)
+writeLines(c("build:", "  git: false"), "_projr.yml")
 
-projr_use_data(x, y) # For external use
-projr_use_data(x, y, internal = TRUE) # For internal use
-}
+x <- 1:10
+# Outside a build, write straight to data/
+projr_use_data(x, safe = FALSE)
+list.files("data")
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }
 \seealso{
 The \href{https://r-pkgs.org/data.html}{data chapter} of \href{https://r-pkgs.org}{R Packages}.

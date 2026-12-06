@@ -13,3 +13,23 @@ Invisibly returns \code{TRUE} if \verb{_projr-local.yml} was deleted, or
 \description{
 Deletes \verb{_projr-local.yml} file.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-profile-delete-local")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_profile_create_local()
+projr_profile_delete_local()
+file.exists("_projr-local.yml")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

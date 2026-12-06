@@ -35,15 +35,44 @@
 #' @param overwrite Allow replacement of changed or extra files in the selected
 #'   output directories. Matching files can be reused with either setting.
 #' @return A named character vector of absolute paths to the verified directories.
+#' @export
 #' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-get")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
+#' # Copy the output of the latest build of a local project
+#' out <- file.path(tempdir(), "projr-example-get-out")
+#' projr_get_local(path = dir, label = "output", out = out)
+#' unlink(out, recursive = TRUE)
+#' \dontshow{options(old_opt)}
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
+#'
 #' \dontrun{
-#' projr_get_local(path = "../analysis", label = "output", out = "downloads")
-#' # An exact snapshot from a local tree-v1 store
-#' projr_get_local(path = "../cas-store", snapshot = snapshot_id, out = "downloads")
+#' # Need network access to GitHub
 #' projr_get_github(repo = "owner/analysis@main", label = "raw-data")
 #' projr_get("github", remote = "reports", version = "1.2.0", out = "downloads")
 #' }
-#' @export
 projr_get <- function(type, ...) {
   .assert_in_single(type, .opt_remote_get_type(), TRUE)
   switch(

@@ -71,3 +71,22 @@ production builds. The address is written under \verb{remotes.s3.<title>}, and
 the selection, with its \code{content}, under \code{build.dest}. To register without
 selecting, use \code{projr_yml_remote_add_s3()}.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-s3")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dest_add_s3("bucket", content = "output", bucket = "my-bucket")
+projr_yml_get()$remotes$s3
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

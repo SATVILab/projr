@@ -253,11 +253,12 @@
 #'
 #' @return Invisibly returns `TRUE` when entries were appended and `FALSE`
 #'   otherwise.
+#' @export
 #' @examples
 #' \dontrun{
+#' # Edits your user .Renviron file
 #' projr_init_renviron()
 #' }
-#' @export
 projr_init_renviron <- function() {
   path <- Sys.getenv("R_ENVIRON_USER")
   if (!nzchar(path)) {

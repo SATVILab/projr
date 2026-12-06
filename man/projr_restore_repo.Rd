@@ -47,7 +47,12 @@ the current directory.
 }
 \examples{
 \dontrun{
+# Needs Git and network access to GitHub
+# Clone a repository into a subdirectory and restore its raw inputs
 projr_restore_repo("owner/repo")
+projr_restore_repo("owner/repo", path = "my-project")
+# Clone into the current directory
+projr_restore_repo_wd("owner/repo")
 projr_restore_repo("owner/repo", label = "raw-data", remote = "github:archive")
 projr_restore_repo("owner/repo", version = "1.0.0")
 }

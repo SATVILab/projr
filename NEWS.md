@@ -1,5 +1,22 @@
 # projr (development version)
 
+* CRAN preparation (#146), continued: most exported help pages now have
+  examples that run in the temporary directory (builds, restores and other
+  slower examples under `\donttest{}`); the remaining `\dontrun{}` examples
+  say what they need (credentials, network access, Git or interactive input).
+  New `projr_cache_clear()` removes projr's user cache. The GitHub metadata
+  cache drops entries unused for 30 days, and the least recently used beyond
+  50. uv's package cache and downloaded Pythons for projr's helpers now live
+  under projr's cache directory instead of uv's default location in the home
+  directory (unless `UV_CACHE_DIR` or `UV_PYTHON_INSTALL_DIR` is set), and
+  projr asks before uv first fills it in an interactive session.
+* Parallel hashing with `settings.hashing.approach: legacy` now uses socket
+  workers on every platform instead of forked ones, which R could not reap
+  after callr had started a process, delaying R's exit by ten seconds with
+  "unable to terminate some child processes". Setting `options(projr.supervise = FALSE)` stops the build's R session
+  starting a processx supervisor, which keeps two connections open in the
+  calling session; the help-page examples use it. The supervisor stays on by
+  default so the build's R session stops if the calling R process dies.
 * `settings.self-contained-html: false` now also passes `self_contained: false`
   to standalone R Markdown HTML formats (with document YAML and `args_engine`
   taking precedence, leaving Quarto and Bookdown projects unchanged, and

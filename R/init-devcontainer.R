@@ -18,6 +18,7 @@
 #' @export
 #' @examples
 #' \dontrun{
+#' # Looks up the container image over the network
 #' projr_init_devcontainer(r_version = "lockfile")
 #' }
 projr_init_devcontainer <- function(
@@ -198,7 +199,8 @@ projr_init_devcontainer <- function(
 #' @export
 #' @examples
 #' \dontrun{
-#' projr_devcontainer_add_codespace("my-org/data", repository = "my-org/analysis")
+#' # Needs a GitHub repository for the Codespace
+#' projr_devcontainer_add_codespace(repositories = "owner/data")
 #' }
 projr_devcontainer_add_codespace <- function(
   repositories = NULL,
@@ -355,9 +357,8 @@ projr_devcontainer_update_codespace <- function(
 #' @export
 #' @examples
 #' \dontrun{
-#' projr_devcontainer_auth_forward(c("github", "hf", "zenodo"))
-#' projr_devcontainer_auth_forward("hf", suffix = "projr")
-#' projr_devcontainer_auth_forward("HF_TOKEN_PROJR")
+#' # Forwards your local credentials into the container
+#' projr_devcontainer_auth_forward(c("GITHUB_PAT", "HF_TOKEN"))
 #' }
 projr_devcontainer_auth_forward <- function(
   tokens,

@@ -40,19 +40,27 @@
 #' .ignore_manual` for manually ignoring paths, and .ignore_auto` for
 #' dynamically managed ignore entries.
 #'
-#' @examples
-#' \dontrun{
-#' # Manually unignore files and directories
-#' projr_unignore_manual(c("output", "tempfile.log"))
-#'
-#' # Specifically unignore directories
-#' projr_unignore_manual_dir("data")
-#'
-#' # Specifically unignore files
-#' projr_unignore_manual_file("README.md")
-#' }
-#'
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-unignore")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Keep README.md trackable even if a broader rule ignores it
+#' projr_unignore_manual("README.md")
+#' projr_unignore_manual_dir("data")
+#' readLines(".gitignore")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_unignore_manual <- function(unignore) {
   unignore <- setdiff(unignore, "")
   if (!.is_chr(unignore)) {

@@ -27,22 +27,34 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Simple format - just license type
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-license-set")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  raw-data:",
+#'     "    path: _raw_data",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Simple format: just the licence type
 #' projr_yml_dir_license_set("CC-BY", "output")
 #'
-#' # Full format with custom authors and year
+#' # Full format with authors and year
 #' projr_yml_dir_license_set(
 #'   "MIT",
 #'   "raw-data",
 #'   authors = c("Jane Doe", "John Smith"),
 #'   year = 2024
 #' )
-#'
-#' # Set license for multiple directories
-#' projr_yml_dir_license_set("Apache-2.0", "output")
-#' projr_yml_dir_license_set("Apache-2.0", "docs")
-#' }
+#' projr_yml_dir_license_get("raw-data")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dir_license_set <- function(
   type,
   label,
@@ -97,10 +109,23 @@ projr_yml_dir_license_set <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Get license for output directory
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-license-get")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_dir_license_set("CC-BY", "output")
 #' projr_yml_dir_license_get("output")
-#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dir_license_get <- function(label, profile = "default") {
   .assert_string(label, TRUE)
   .assert_string(profile)
@@ -125,10 +150,24 @@ projr_yml_dir_license_get <- function(label, profile = "default") {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Remove license configuration for output directory
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-license-rm")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_dir_license_set("CC-BY", "output")
 #' projr_yml_dir_license_rm("output")
-#' }
+#' projr_yml_dir_license_get("output")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dir_license_rm <- function(label, profile = "default") {
   .assert_string(label, TRUE)
   .assert_string(profile)
@@ -158,13 +197,29 @@ projr_yml_dir_license_rm <- function(label, profile = "default") {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Update all directories with license configurations
-#' projr_yml_dir_license_update()
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-license-update")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  raw-data:",
+#'     "    path: _raw_data",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
 #'
-#' # Update specific directories
-#' projr_yml_dir_license_update(c("raw-data", "output"))
-#' }
+#' projr_yml_dir_license_set("CC-BY", "raw-data")
+#' dir.create("_raw_data")
+#'
+#' # Write LICENSE files into every directory with a licence configured
+#' projr_yml_dir_license_update()
+#' file.exists("_raw_data/LICENSE")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dir_license_update <- function(labels = NULL, profile = "default") {
   .assert_chr(labels)
   .assert_string(profile)
@@ -260,21 +315,27 @@ projr_yml_dir_license_update <- function(labels = NULL, profile = "default") {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Create MIT license in raw-data directory
-#' projr_license_create_manual("MIT", "raw-data")
-#'
-#' # Create CC-BY license in all raw data directories
-#' projr_license_create_manual("CC-BY")
-#'
-#' # Create with custom authors
-#' projr_license_create_manual(
-#'   "Apache-2.0",
-#'   "raw-data",
-#'   authors = c("Jane Doe", "John Smith"),
-#'   year = 2024
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-license-manual")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  raw-data:",
+#'     "    path: _raw_data",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
 #' )
-#' }
+#'
+#' dir.create("_raw_data")
+#' # A LICENSE file in the raw data directory, without changing _projr.yml
+#' projr_license_create_manual("MIT", "raw-data", authors = "Jane Doe")
+#' readLines("_raw_data/LICENSE", n = 3)
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_license_create_manual <- function(
   type,
   labels = NULL,

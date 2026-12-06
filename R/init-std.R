@@ -66,6 +66,22 @@
 #'   helpers may return `FALSE` for a skipped step.
 #'
 #' @export
+#' @examples
+#' dir <- file.path(tempdir(), "projr-example-init")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#'
+#' # The standard project files, without Git or prompts
+#' projr_init(git = FALSE, interactive = FALSE)
+#' list.files(all.files = TRUE, no.. = TRUE)
+#'
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
+#'
+#' \dontrun{
+#' # Needs Git, and GitHub credentials for the repository
+#' projr_init(git = TRUE, github = TRUE)
+#' }
 projr_init <- function(
   git = NULL,
   git_commit = NULL,

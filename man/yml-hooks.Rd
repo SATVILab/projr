@@ -73,3 +73,24 @@ build:
     both: ["both-hook.R"]
 }
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-hooks")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_hooks_add_pre("check.R")
+projr_yml_hooks_add_post("notify.R")
+projr_yml_get()$build$hooks
+projr_yml_hooks_rm_all()
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

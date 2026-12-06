@@ -42,14 +42,22 @@ The option controls whether \code{renv::snapshot()} is called
 before and after production rendering.
 }
 \examples{
-\dontrun{
-# snapshot after rendering
-projr_yml_renv_set("post")
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-renv")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-# disable renv snapshots
+# Do not snapshot renv at builds
 projr_yml_renv_set(FALSE)
-
-# revert to default (removes setting from YAML)
-projr_yml_renv_set("pre-and-post", simplify_default = TRUE)
-}
+projr_yml_get()$build$renv
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

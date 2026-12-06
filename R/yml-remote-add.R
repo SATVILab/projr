@@ -77,18 +77,31 @@
 #'   `_projr.yml`.
 #'
 #' @return Invisibly returns `TRUE`.
-#' @examples
-#' \dontrun{
-#' projr_yml_remote_add_s3(
-#'   "archive",
-#'   bucket = "my-analysis",
-#'   endpoint = "https://my-namespace.s3.hf.co"
-#' )
-#' projr_yml_dest_add("archive", content = c("raw-data", "output"))
-#' projr_yml_remote_add_hf("hub", repo = "my-namespace/my-analysis-data")
-#' }
 #' @export
 #' @rdname projr_yml_remote_add
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-remote-add")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Register remotes; none is published to until selected with
+#' # projr_yml_dest_add()
+#' projr_yml_remote_add_local("archive", path = "_archive")
+#' projr_yml_remote_add_github("reports", repo = "owner/analysis", tag = "archive")
+#' projr_yml_remote_add_s3("bucket", bucket = "my-bucket", prefix = "study")
+#' projr_yml_remote_add_hf("hub", repo = "owner/data")
+#' names(projr_yml_get()$remotes)
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_remote_add_local <- function(
   title,
   path,
@@ -281,12 +294,28 @@ projr_yml_remote_add_hf <- function(
 #' @param profile Configuration file to write.
 #' @param overwrite Replace an existing registration of the same type and title.
 #' @return Invisibly, TRUE.
-#' @examples
-#' \dontrun{
-#' projr_yml_remote_add_project("producer", path = "../producer", stage = "dev")
-#' projr_yml_source_add("producer", content = c("raw-data" = "output"))
-#' }
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-remote-read")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Read-only sources for raw data
+#' projr_yml_remote_add_url("reference", url = "https://example.org/data.zip")
+#' projr_yml_remote_add_zenodo("published", record = "123456")
+#' projr_yml_remote_add_project("producer", path = "../producer", stage = "dev")
+#' projr_yml_get()$remotes
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_remote_add_url <- function(
   title,
   url,
@@ -395,13 +424,32 @@ projr_yml_remote_add_project <- function(
 #' @param profile character. projr profile to write to. "default" writes to
 #'   `_projr.yml`.
 #' @return Invisibly returns `TRUE`.
-#' @examples
-#' \dontrun{
-#' projr_yml_dest_add("archive", content = "output")
-#' projr_yml_source_add("archive", content = "raw-data")
-#' }
 #' @export
 #' @rdname projr_yml_select_remote
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-dest-add")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  raw-data:",
+#'     "    path: _raw_data",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_remote_add_local("archive", path = "_archive")
+#' # Publish the output to it at each production build
+#' projr_yml_dest_add("archive", content = "output")
+#' # Fetch raw data from it at each build
+#' projr_yml_source_add("archive", content = "raw-data")
+#' projr_yml_get()$build
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dest_add <- function(
   title,
   content = NULL,

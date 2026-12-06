@@ -40,19 +40,25 @@ overwritten during builds. If a license configuration exists in the YAML
 for a directory, it will take precedence and overwrite the manual license.
 }
 \examples{
-\dontrun{
-# Create MIT license in raw-data directory
-projr_license_create_manual("MIT", "raw-data")
-
-# Create CC-BY license in all raw data directories
-projr_license_create_manual("CC-BY")
-
-# Create with custom authors
-projr_license_create_manual(
-  "Apache-2.0",
-  "raw-data",
-  authors = c("Jane Doe", "John Smith"),
-  year = 2024
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-license-manual")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  raw-data:",
+    "    path: _raw_data",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
 )
-}
+
+dir.create("_raw_data")
+# A LICENSE file in the raw data directory, without changing _projr.yml
+projr_license_create_manual("MIT", "raw-data", authors = "Jane Doe")
+readLines("_raw_data/LICENSE", n = 3)
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

@@ -19,9 +19,32 @@ message, configuration and resolved archive destinations. Older builds
 supply the metadata recorded in the legacy Markdown log.
 }
 \examples{
-\dontrun{
-latest <- projr_buildlog()
-latest$version
-latest$destinations$github
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-buildlog")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+\donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+record <- projr_buildlog()
+record$version
+\dontshow{options(old_opt)}
 }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

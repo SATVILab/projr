@@ -18,6 +18,7 @@ desired values and restart R to use them in \code{\link[=projr_init]{projr_init(
 }
 \examples{
 \dontrun{
+# Edits your user .Renviron file
 projr_init_renviron()
 }
 }

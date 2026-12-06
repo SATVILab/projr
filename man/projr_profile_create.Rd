@@ -24,6 +24,26 @@ creates a blank file.
 The file is ignored from the R build process and, if
 it is the \code{local} profile, from Git as well.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-profile-create")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_profile_create("test")
+file.exists("_projr-test.yml")
+projr_profile_delete("test")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}
 \seealso{
 \code{\link[=projr_profile_create_local]{projr_profile_create_local()}}, \code{\link[=projr_profile_get]{projr_profile_get()}}
 }

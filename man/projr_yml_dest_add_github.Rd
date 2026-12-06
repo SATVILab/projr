@@ -58,3 +58,23 @@ Register a GitHub release as an archive and select it for production
 builds. The release settings are written under \verb{remotes.github.<title>},
 and the selection, with its \code{content}, under \code{build.dest}.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-github")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Publishes to a GitHub release of the project's repository at builds
+projr_yml_dest_add_github("archive", content = "output")
+projr_yml_get()$remotes$github
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

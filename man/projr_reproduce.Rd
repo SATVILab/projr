@@ -61,6 +61,7 @@ clone. Archives can be stored elsewhere.
 }
 \examples{
 \dontrun{
+# Needs Git and network access to GitHub
 result <- projr_reproduce("owner/study", branch = "analysis", version = "1.2.3")
 result$exact
 subset(result$files, status != "identical")

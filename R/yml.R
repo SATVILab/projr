@@ -39,6 +39,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 #' @inherit projr_yml_get description return
 #' @param profile A profile name, or `NULL` for the merged active settings.
 #' @seealso [projr_yml_get()], [projr_yml_check()]
+#' @keywords internal
 .yml_get <- function(profile) {
   if (!is.null(profile)) {
     return(.yml_get_profile(profile))

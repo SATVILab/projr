@@ -19,6 +19,25 @@
 #'
 #' @seealso [projr_profile_create_local()], [projr_profile_get()]
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-create")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_profile_create("test")
+#' file.exists("_projr-test.yml")
+#' projr_profile_delete("test")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_create <- function(profile) {
   # Validate that profile is provided
   if (missing(profile)) {
@@ -58,6 +77,26 @@ projr_profile_create <- function(profile) {
 #' Empty settings are by default indicated by `~`.
 #' @return Invisibly returns `TRUE` if `_projr-local.yml` was created.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-local")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Settings for this machine only (ignored by Git)
+#' projr_profile_create_local()
+#' file.exists("_projr-local.yml")
+#' projr_profile_delete_local()
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_create_local <- function() {
   .profile_create_local()
 }
@@ -447,6 +486,25 @@ projr_profile_get <- function() {
 #' @return \code{invisible(TRUE)}.
 #'
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-delete")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_profile_create("test")
+#' projr_profile_delete("test")
+#' file.exists("_projr-test.yml")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_delete <- function(profile) {
   .profile_delete_check(profile)
   .profile_delete_impl(profile)
@@ -480,6 +538,25 @@ projr_profile_delete <- function(profile) {
 #' @return Invisibly returns `TRUE` if `_projr-local.yml` was deleted, or
 #'   `FALSE` if it did not exist.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-delete-local")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_profile_create_local()
+#' projr_profile_delete_local()
+#' file.exists("_projr-local.yml")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_delete_local <- function() {
   .profile_delete("local")
 }

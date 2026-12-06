@@ -27,6 +27,7 @@ A retry runs no scripts or hooks and preserves the checkout version.
 }
 \examples{
 \dontrun{
+# Needs a production build whose publication was interrupted
 projr_publish_retry(project = ".", version = "1.2.3")
 }
 }

@@ -35,18 +35,26 @@
 #' and written to `_projr-<profile>.yml`.
 #'
 #' @return Invisibly returns `TRUE` after updating the configuration file.
-#' @examples
-#' \dontrun{
-#' # snapshot after rendering
-#' projr_yml_renv_set("post")
-#'
-#' # disable renv snapshots
-#' projr_yml_renv_set(FALSE)
-#'
-#' # revert to default (removes setting from YAML)
-#' projr_yml_renv_set("pre-and-post", simplify_default = TRUE)
-#' }
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-renv")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Do not snapshot renv at builds
+#' projr_yml_renv_set(FALSE)
+#' projr_yml_get()$build$renv
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_renv_set <- function(
   renv = NULL,
   simplify_default = TRUE,
