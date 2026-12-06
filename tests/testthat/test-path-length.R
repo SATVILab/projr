@@ -52,10 +52,17 @@ test_that("restore and source stop before downloading over-long paths", {
       yml <- .yml_get("default")
       yml$build <- list(git = FALSE, scripts = list())
       .yml_set(yml, "default")
-      deep <- projr_path_get("raw-data", strrep("e", 120), strrep("f", 120))
-      writeLines("first", deep)
+      relative <- file.path(strrep("e", 50), strrep("f", 30))
+      writeLines("first", projr_path_get("raw-data", relative))
       projr_build_patch("Publish inputs", archive_local = TRUE)
       unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
+      # The archived fixture fits on Windows. Restore into a longer path.
+      yml$directories[["raw-data"]]$path <- strrep("g", 185L - nchar(getwd()))
+      .yml_set(yml, "default")
+      deep <- file.path(
+        projr_path_get_dir("raw-data", safe = FALSE, create = FALSE),
+        relative
+      )
 
       local_mocked_bindings(
         .path_long_ok = function() FALSE,
@@ -97,11 +104,10 @@ test_that("a build stops before including over-long paths", {
       )
       yml$build$scripts <- list()
       .yml_set(yml, "default")
-      deep <- file.path(strrep("h", 120), strrep("i", 120))
-      writeLines(
-        "input",
-        projr_path_get("raw-data", strrep("h", 120), strrep("i", 120))
-      )
+      raw <- projr_path_get_dir("raw-data", format = "absolute")
+      # The input fits, but the build staging path adds more directory names.
+      deep <- file.path(strrep("h", 50), strrep("i", 250L - nchar(raw) - 52L))
+      writeLines("input", projr_path_get("raw-data", deep))
       local_mocked_bindings(.path_long_ok = function() FALSE)
       expect_error(projr_build_dev(), "path limit")
       dev <- projr_path_get_dir("output-bundle", safe = TRUE, create = FALSE)
