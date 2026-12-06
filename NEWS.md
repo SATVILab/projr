@@ -1,5 +1,9 @@
 # projr (development version)
 
+* `settings.self-contained-html: false` now also passes `self_contained: false`
+  to standalone R Markdown HTML formats (with document YAML and `args_engine`
+  taking precedence, leaving Quarto and Bookdown projects unchanged, and
+  collecting companion `<name>_files/` folders into `docs`) (#1241).
 * `projr_restore_repo()` and `projr_restore_repo_wd()` now accept a `version`
   argument (validated before cloning and passed to `projr_source()`) so a
   cloned repository can restore an exact completed build version (#1230).
