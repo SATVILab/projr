@@ -2,6 +2,17 @@
 
 ## projr (development version)
 
+- Production builds no longer fail with “subscript out of bounds” after
+  copying the built package when another output directory has no
+  `package: true`.
+
+- The `CITATION.cff` version update no longer fails without a
+  `preferred-citation` block (or with one as the last line), and now
+  updates unquoted `version:` fields.
+
+- A `DESCRIPTION` without a `Package` field no longer breaks
+  package-name lookup.
+
 - Reading `_projr.yml`, profile files and `.projr/config/*.yml` no
   longer warns “incomplete final line found” when a file lacks a
   trailing newline.

@@ -45,7 +45,10 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li>Reading <code>_projr.yml</code>, profile files and <code>.projr/config/*.yml</code> no longer warns “incomplete final line found” when a file lacks a trailing newline.</li>
+<ul><li><p>Production builds no longer fail with “subscript out of bounds” after copying the built package when another output directory has no <code>package: true</code>.</p></li>
+<li><p>The <code>CITATION.cff</code> version update no longer fails without a <code>preferred-citation</code> block (or with one as the last line), and now updates unquoted <code>version:</code> fields.</p></li>
+<li><p>A <code>DESCRIPTION</code> without a <code>Package</code> field no longer breaks package-name lookup.</p></li>
+<li><p>Reading <code>_projr.yml</code>, profile files and <code>.projr/config/*.yml</code> no longer warns “incomplete final line found” when a file lacks a trailing newline.</p></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.21.0" id="projr-0210">projr 0.21.0<a class="anchor" aria-label="anchor" href="#projr-0210"></a></h2>
