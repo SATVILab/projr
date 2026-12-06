@@ -278,11 +278,12 @@ paths, and each label can be selected separately in archive `content`.
 | `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds inherit scripts from `build.pipeline`, with its hooks enabled only when that pipeline is explicitly selected for development. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
 Use a `parallel` entry in a script list to group independent branches. Each
-branch contains a script or a sequence of scripts that run in order. An
-optional branch mapping accepts `scripts` and `writes` for exclusive output
-or cache directory labels. `settings.parallel.enabled` defaults to `false`.
-With `true`, `settings.parallel.workers` limits concurrent scripts (default
-two). The hashing worker limit is configured separately. A local profile
+branch contains a script, a standalone `.Rmd` or `.qmd` document, or a sequence
+of these that run in order (Quarto and Bookdown project documents stay outside
+parallel groups). An optional branch mapping accepts `scripts` and `writes` for
+exclusive output or cache directory labels. `settings.parallel.enabled` defaults
+to `false`. With `true`, `settings.parallel.workers` limits concurrent workers
+(default two). The hashing worker limit is configured separately. A local profile
 can choose the limit for one machine. See the [parallel script group example](scripts-and-hooks.html#parallel-script-groups).
 
 A script selection accepts `.R`, `.py`, `.Rmd`, `.qmd` and `.ipynb` paths

@@ -57,12 +57,13 @@
   grouped <- which(nzchar(groups))
   for (group in unique(groups[grouped])) {
     members <- which(groups == group)
-    if (any(!engines[members] %in% c("r", "python"))) {
+    if (
+      any(!engines[members] %in% c("r", "python", "rmd", "quarto_document"))
+    ) {
       stop(
         "Parallel group ",
         group,
-        " accepts only R and Python scripts. ",
-        "Keep document renders in the ordered sequence.",
+        " accepts only R scripts, Python scripts, and standalone R Markdown or Quarto documents.",
         call. = FALSE
       )
     }
@@ -82,6 +83,29 @@
         ".",
         call. = FALSE
       )
+    }
+    doc_members <- members[engines[members] %in% c("rmd", "quarto_document")]
+    if (length(doc_members) > 1L) {
+      doc_files <- normalizePath(
+        unname(scripts[doc_members]),
+        winslash = "/",
+        mustWork = TRUE
+      )
+      doc_owners <- unique(data.frame(
+        stem = tools::file_path_sans_ext(doc_files),
+        branch = branches[doc_members],
+        stringsAsFactors = FALSE
+      ))
+      if (anyDuplicated(doc_owners$stem)) {
+        stop(
+          "Parallel group ",
+          group,
+          " renders documents with colliding intermediate paths: ",
+          doc_owners$stem[[anyDuplicated(doc_owners$stem)]],
+          ".",
+          call. = FALSE
+        )
+      }
     }
     for (i in members) {
       attr(steps[[i]], "parallel_group") <- group
@@ -114,6 +138,26 @@
       )
     }
     if (length(chapters) > 0L) {
+      grouped_chapters <- intersect(chapters, grouped)
+      if (length(grouped_chapters) > 0L) {
+        renderer <- if (project == "quarto_project") "Quarto" else "Bookdown"
+        stop(
+          "Parallel group ",
+          groups[[grouped_chapters[[1L]]]],
+          " cannot include ",
+          renderer,
+          " project documents: ",
+          paste(
+            as.character(fs::path_rel(
+              scripts[grouped_chapters],
+              start = .path_get()
+            )),
+            collapse = ", "
+          ),
+          ".",
+          call. = FALSE
+        )
+      }
       if (any(grouped > min(chapters) & grouped < max(chapters))) {
         stop(
           "A renderer project cannot be split across a parallel group.",

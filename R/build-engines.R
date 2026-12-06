@@ -87,11 +87,28 @@
     if (workers > 1L && nzchar(groups[[index]])) {
       members <- which(groups == groups[[index]])
       if (length(members) > 1L) {
-        error <- tryCatch(
-          .parallel_run(engines[members], workers),
+        group_outputs <- tryCatch(
+          .parallel_run(
+            engines[members],
+            workers,
+            args_by_engine = args_by_engine
+          ),
           error = conditionMessage
         )
-        .build_engine_error(error, version_run_on_list)
+        if (is.character(group_outputs)) {
+          .build_engine_error(group_outputs, version_run_on_list)
+        }
+        for (k in seq_along(members)) {
+          idx <- members[[k]]
+          if (names(engines)[[idx]] %in% .standalone_document_engines()) {
+            script <- engines[[idx]]
+            outputs <- group_outputs[[k]]
+            engines[[idx]] <- setdiff(outputs, collected[[script]])
+            attr(engines[[idx]], "docs") <- docs[[idx]]
+            collected[[script]] <- union(collected[[script]], outputs)
+            names(engines)[[idx]] <- "document_output"
+          }
+        }
         finished[members] <- TRUE
         next
       }

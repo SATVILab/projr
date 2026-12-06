@@ -26,13 +26,14 @@ test_that("groups preserve selection order, exclusions and sequential barriers",
     attr(engines[[3L]], "parallel_branch")
   ))
   expect_identical(.parallel_settings(), 1L)
+  file.create("draft.typ")
   config$pipelines$fit$scripts <- list(list(
-    parallel = c("report.qmd", "init.R")
+    parallel = c("draft.typ", "init.R")
   ))
   yaml::write_yaml(config, "_projr.yml")
   expect_error(
     .engines_get(.scripts_get(NULL, "patch", NULL)),
-    "only R and Python"
+    "standalone R Markdown or Quarto documents"
   )
   config$pipelines$fit$scripts <- list(list(parallel = c("a.R", "./a.R")))
   yaml::write_yaml(config, "_projr.yml")
