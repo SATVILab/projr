@@ -100,6 +100,7 @@ test_that("GitHub CAS refuses damaged ZIPs, missing members and unsafe members",
 
 test_that("GitHub CAS reuses the verified preflight ZIP and checks the frozen base on commit", {
   skip_if(.is_test_select())
+  .test_skip_if_long_windows_path()
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("share")
   project <- withr::local_tempdir()

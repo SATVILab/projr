@@ -42,7 +42,8 @@ test_that("default write area: drive and network-share paths", {
 test_that("approvals cover chosen projects and paths", {
   skip_if(.is_test_select())
   withr::local_envvar(R_USER_CONFIG_DIR = withr::local_tempdir())
-  base <- withr::local_tempdir()
+  # Callers resolve paths before checking approval (/private/var on macOS).
+  base <- as.character(fs::path_real(withr::local_tempdir()))
   root <- file.path(base, "work", "proj")
   fs::dir_create(root)
   writeLines("{}", file.path(root, "_projr.yml"))

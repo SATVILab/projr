@@ -49,8 +49,21 @@ projr_init_workspace <- function(
   if (length(repos)) {
     folders <- .workspace_repo_folders(repos, root)
   }
+  # Resolve both sides so an absolute folder spelled differently from the
+  # root (links, /private/var, Windows short names) stays relative (#1199).
+  resolve <- function(paths) {
+    vapply(
+      as.character(paths),
+      .path_resolve_links,
+      character(1L),
+      allow_broken = TRUE,
+      USE.NAMES = FALSE
+    )
+  }
+  root_resolved <- resolve(root)
   relative <- function(paths) {
-    as.character(fs::path_rel(fs::path_abs(paths, start = root), start = root))
+    paths <- resolve(fs::path_abs(paths, start = root))
+    as.character(fs::path_rel(paths, start = root_resolved))
   }
   paths <- unique(relative(c(".", folders)))
   filename <- if (is.null(profile)) {

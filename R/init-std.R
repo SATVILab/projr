@@ -191,9 +191,16 @@ projr_init_git <- function(commit = TRUE) {
     root <- as.character(fs::path_real(.path_get()))
     .project_write_path(missing[.path_within(resolved, root)], root)
     # Only the concrete locations the caller supplied authorize this setup.
-    supplied <- fs::path_abs(as.character(unlist(explicit)), start = root)
+    # Resolve them as `resolved` was, so links, /private/var on macOS and
+    # Windows short names compare equal (#1199).
+    supplied <- vapply(
+      fs::path_abs(as.character(unlist(explicit)), start = root),
+      .path_allow_resolve,
+      character(1L)
+    )
+    case <- if (.Platform$OS.type == "windows") tolower else identity
     .path_write_require(
-      missing[!resolved %in% supplied],
+      missing[!case(resolved) %in% case(supplied)],
       "create project directories in"
     )
     .dir_create(paths)
