@@ -44,6 +44,11 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
+<ul><li>Publishing with gert no longer requires gert 2.5.0 or later (it called <code><a href="https://docs.ropensci.org/gert/reference/git_config.html" class="external-link">gert::git_config_get()</a></code>).</li>
+<li>The build-record ignore preflight error now reads “Git ignore rules block required production build record path(s)”.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.21.1" id="projr-0211">projr 0.21.1<a class="anchor" aria-label="anchor" href="#projr-0211"></a></h2>
 <ul><li><p>projr compiles on Windows with R 4.1 (Rtools40), whose headers lack <code>WC_ERR_INVALID_CHARS</code>.</p></li>
 <li><p>Production builds now check during preflight whether Git ignores any required build record paths (such as <code>.projr/manifests/&lt;label&gt;/</code> or <code>.projr/builds/</code>) before running scripts or building the package, reporting the ignored path and the matching ignore rule (<a href="https://github.com/SATVILab/projr/issues/1260" class="external-link">#1260</a>).</p></li>

@@ -59,7 +59,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.2: runner (2026-12-06 22:08:39)
+#> #### v0.0.2: runner (2026-12-06 23:14:49)
 #> 
 #> **Description**
 #> 
@@ -79,13 +79,13 @@ cat(projr_buildlog_render(), sep = "\n")
 #> **System Resources**
 #> 
 #> ```yaml
-#> os: Linux 7.0.0-1018-aws
-#> os_version: '#19-Ubuntu SMP PREEMPT Tue Nov 10 20:30:58 UTC 2026'
+#> os: Linux 7.0.0-1020-azure
+#> os_version: '#21-Ubuntu SMP PREEMPT Tue Oct 27 22:34:38 UTC 2026'
 #> architecture: x86_64
 #> platform: x86_64-pc-linux-gnu
 #> cpu_cores: 4
 #> memory: 15Gi
-#> disk: 145G total, 89G available
+#> disk: 145G total, 85G available
 #> ```
 #> 
 #> **`projr` config**
