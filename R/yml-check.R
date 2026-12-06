@@ -944,7 +944,7 @@ projr_yml_check <- function(profile = NULL) {
   yml_hooks <- .yml_hooks_get(profile)
   if (!is.null(yml_hooks)) {
     # Validate that only valid stage keys exist
-    valid_stages <- c("pre", "post", "both")
+    valid_stages <- .hook_keys
     .assert_in(names(yml_hooks), valid_stages)
 
     # Validate that each stage contains character vectors
@@ -962,7 +962,7 @@ projr_yml_check <- function(profile = NULL) {
   yml_dev_hooks <- .yml_dev_get_hooks(profile)
   if (!is.null(yml_dev_hooks)) {
     # Validate that only valid stage keys exist
-    valid_stages <- c("pre", "post", "both")
+    valid_stages <- .hook_keys
     .assert_in(names(yml_dev_hooks), valid_stages)
 
     # Validate that each stage contains character vectors
@@ -1018,7 +1018,7 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_hooks_check_exist <- function(profile = NULL) {
   # Check hooks (from build.hooks)
-  for (stage in c("pre", "post")) {
+  for (stage in .hook_phases) {
     hooks <- .yml_hooks_get_stage(stage, profile)
     if (!is.null(hooks)) {
       for (hook in hooks) {
@@ -1032,7 +1032,7 @@ projr_yml_check <- function(profile = NULL) {
   # Check dev hooks (from dev.hooks)
   dev_hooks_yml <- .yml_dev_get_hooks(profile)
   if (!is.null(dev_hooks_yml)) {
-    for (stage in c("both", "pre", "post")) {
+    for (stage in .hook_keys) {
       if (stage %in% names(dev_hooks_yml)) {
         dev_hooks <- dev_hooks_yml[[stage]]
         if (!is.null(dev_hooks)) {

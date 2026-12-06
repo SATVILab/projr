@@ -16,7 +16,7 @@ test_that("replay renders production scripts between its hooks using empty outpu
         "  output: {path: artifacts, include: raw-data}",
         "build:",
         "  scripts: fail.R",
-        "  hooks: {pre: pre.R, post: post.R}",
+        "  hooks: {pre: pre.R, post-output: post.R, post: notify.R}",
         "  dest: shared",
         "dev: {scripts: fail.R}",
         "remotes: {local: {shared: {path: elsewhere}}}"
@@ -41,12 +41,13 @@ test_that("replay renders production scripts between its hooks using empty outpu
       )
       writeLines(
         c(
-          "stopifnot(file.exists('artifacts/raw-data/input.txt'))",
           "cat('post', file = 'order', append = TRUE, sep = '\\n')",
           "cat('Hook: ran\\n', file = 'DESCRIPTION', append = TRUE)"
         ),
         "post.R"
       )
+      # Post hooks follow publication; a replay publishes nothing.
+      writeLines("writeLines('notified', 'notified')", "notify.R")
       initial <- "Package: replayfixture\r\nVersion: 1.2.3.9000\r\nTitle: Fixture\r\n"
       writeBin(charToRaw(initial), "DESCRIPTION")
       writeLines("v1.2.3.9000", "VERSION")
@@ -54,6 +55,7 @@ test_that("replay renders production scripts between its hooks using empty outpu
       expect_true(.reproduce_render("v1.2.3", profile = "production"))
       expect_identical(readLines("artifacts/version.txt"), "1.2.3")
       expect_identical(readLines("order"), c("pre", "run", "run", "post"))
+      expect_false(file.exists("notified"))
       expect_identical(readLines("_projr.yml"), config)
       expect_identical(readLines("VERSION"), "v1.2.3.9000")
       hook_newline <- if (.Platform$OS.type == "windows") "\r\n" else "\n"
@@ -174,7 +176,7 @@ test_that("the isolated analysis session shares hook state, renders nested docum
           "directories:",
           "  cache: {path: scratch}",
           "  docs: {path: _docs}",
-          "build: {scripts: [analysis.R, analysis/report.Rmd], hooks: {pre: pre.R, post: post.R}}"
+          "build: {scripts: [analysis.R, analysis/report.Rmd], hooks: {pre: pre.R, post-output: post.R}}"
         ),
         "_projr.yml"
       )

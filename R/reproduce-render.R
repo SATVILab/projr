@@ -77,9 +77,9 @@
 ) {
   plan <- .pipeline_plan("build")
   hooks <- if (is.null(plan)) {
-    c(.yml_hooks_get_stage("pre", NULL), .yml_hooks_get_stage("post", NULL))
+    unlist(lapply(.hook_phases, .yml_hooks_get_stage, NULL))
   } else {
-    c(plan[["pre"]], plan[["post"]])
+    unlist(plan[.hook_phases])
   }
   sources <- unique(c(
     unlist(engines, use.names = FALSE),
@@ -247,8 +247,9 @@
         dirs[.yml_dir_get_label_raw(NULL)]
       )
     }
+    # Runs the post-output hooks. Post hooks follow publication, so a
+    # reproduction, which publishes nothing, skips them.
     .build_post_finalise_artefacts("patch", NULL, "pre", rendered)
-    .build_post_hooks_run()
   })
   invisible(TRUE)
 }

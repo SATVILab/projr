@@ -36,182 +36,206 @@ test_that("engine steps keep explicit order and put the automatic project first"
 })
 
 for (project in c("quarto_project", "quarto_book", "bookdown")) {
-  test_that(paste(project, "uses selected chapters through post-build hooks"), {
-    skip_if(.is_test_cran())
-    skip_if(.is_test_select())
-    dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  test_that(
+    paste(project, "uses selected chapters through post-output hooks"),
+    {
+      skip_if(.is_test_cran())
+      skip_if(.is_test_select())
+      dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
-    usethis::with_project(
-      dir_test,
-      {
-        is_quarto <- project != "bookdown"
-        is_dev <- project == "quarto_book"
-        .test_setup_project_lit_docs(
-          if (is_quarto) "quarto_project" else "bookdown"
-        )
-        if (project == "quarto_book") {
-          .yml_quarto_set(list(
-            project = list(type = "book"),
-            book = list(
-              title = "Test book",
-              chapters = "index.qmd",
-              appendices = "excluded.qmd"
-            )
-          ))
-        }
-        extension <- if (is_quarto) "qmd" else "Rmd"
-        config_file <- if (is_quarto) "_quarto.yml" else "_bookdown.yml"
-        chapters <- paste0(c("index", "chapter"), ".", extension)
-        if (project == "quarto_project") {
-          dir.create("reports")
-          chapters[[2L]] <- file.path("reports", chapters[[2L]])
-        }
-        excluded <- paste0("excluded.", extension)
-        render_field <- if (project == "quarto_book") {
-          '[["book"]][["chapters"]]'
-        } else if (is_quarto) {
-          '[["project"]][["render"]]'
-        } else {
-          '[["rmd_files"]]'
-        }
-        for (index in seq_along(chapters)) {
-          log_path <- if (dirname(chapters[[index]]) == ".") {
-            "order.txt"
+      usethis::with_project(
+        dir_test,
+        {
+          is_quarto <- project != "bookdown"
+          is_dev <- project == "quarto_book"
+          .test_setup_project_lit_docs(
+            if (is_quarto) "quarto_project" else "bookdown"
+          )
+          if (project == "quarto_book") {
+            .yml_quarto_set(list(
+              project = list(type = "book"),
+              book = list(
+                title = "Test book",
+                chapters = "index.qmd",
+                appendices = "excluded.qmd"
+              )
+            ))
+          }
+          extension <- if (is_quarto) "qmd" else "Rmd"
+          config_file <- if (is_quarto) "_quarto.yml" else "_bookdown.yml"
+          chapters <- paste0(c("index", "chapter"), ".", extension)
+          if (project == "quarto_project") {
+            dir.create("reports")
+            chapters[[2L]] <- file.path("reports", chapters[[2L]])
+          }
+          excluded <- paste0("excluded.", extension)
+          render_field <- if (project == "quarto_book") {
+            '[["book"]][["chapters"]]'
+          } else if (is_quarto) {
+            '[["project"]][["render"]]'
           } else {
-            "../order.txt"
+            '[["rmd_files"]]'
+          }
+          for (index in seq_along(chapters)) {
+            log_path <- if (dirname(chapters[[index]]) == ".") {
+              "order.txt"
+            } else {
+              "../order.txt"
+            }
+            writeLines(
+              c(
+                "---",
+                paste("title: Chapter", index),
+                "---",
+                "",
+                paste("# Chapter", index),
+                "",
+                "```{r}",
+                paste0(
+                  "cat('chapter",
+                  index,
+                  "\\n', file = '",
+                  log_path,
+                  "', append = TRUE)"
+                ),
+                "```"
+              ),
+              chapters[[index]]
+            )
           }
           writeLines(
             c(
-              "---",
-              paste("title: Chapter", index),
-              "---",
-              "",
-              paste("# Chapter", index),
+              "# Excluded",
               "",
               "```{r}",
-              paste0(
-                "cat('chapter",
-                index,
-                "\\n', file = '",
-                log_path,
-                "', append = TRUE)"
-              ),
+              "stop('excluded chapter ran')",
               "```"
             ),
-            chapters[[index]]
+            excluded
           )
-        }
-        writeLines(
-          c("# Excluded", "", "```{r}", "stop('excluded chapter ran')", "```"),
-          excluded
-        )
-        writeLines(
-          "cat('first\n', file = 'order.txt', append = TRUE)",
-          "first.R"
-        )
-        writeLines(
-          "cat('middle\n', file = 'order.txt', append = TRUE)",
-          "middle.R"
-        )
-        writeLines("cat('last\n', file = 'order.txt', append = TRUE)", "last.R")
-        writeLines(
-          c(
-            paste0(
-              "selection <- yaml::read_yaml('",
-              config_file,
-              "')",
-              render_field
-            ),
-            "writeLines(selection, 'post-selection.txt')"
-          ),
-          "check-selection.R"
-        )
-
-        config <- .yml_get("default")
-        config[["directories"]][["docs"]][["path"]] <- "published/site"
-        selection <- list(
-          scripts = c(
-            "first.R",
-            chapters[[1L]],
-            "middle.R",
-            chapters[[2L]],
+          writeLines(
+            "cat('first\n', file = 'order.txt', append = TRUE)",
+            "first.R"
+          )
+          writeLines(
+            "cat('middle\n', file = 'order.txt', append = TRUE)",
+            "middle.R"
+          )
+          writeLines(
+            "cat('last\n', file = 'order.txt', append = TRUE)",
             "last.R"
-          ),
-          hooks = list(post = "check-selection.R")
-        )
-        if (is_dev) {
-          config[["dev"]] <- selection
-        } else {
-          config[["build"]][["scripts"]] <- selection[["scripts"]]
-          config[["build"]][["hooks"]] <- selection[["hooks"]]
-          config[["build"]][["git"]] <- FALSE
-        }
-        .yml_set(config, "default")
+          )
+          writeLines(
+            c(
+              paste0(
+                "selection <- yaml::read_yaml('",
+                config_file,
+                "')",
+                render_field
+              ),
+              "writeLines(selection, 'post-selection.txt')"
+            ),
+            "check-selection.R"
+          )
+          # Post hooks run after the build commit and see the authored file.
+          writeLines(
+            paste0("file.copy('", config_file, "', 'post-config.yml')"),
+            "check-original.R"
+          )
 
-        args_engine <- list()
-        if (project == "quarto_project") {
-          writeLines("project: {output-dir: print-site}", "_quarto-print.yml")
-          args_engine <- list(quarto_project = list(profile = "print"))
-        }
-        if (project == "bookdown") {
-          # A prior standalone render using bookdown::gitbook caches the old YAML.
-          rmarkdown::render(chapters[[1L]], quiet = TRUE)
-          unlink("order.txt")
-          args_engine <- list(
-            bookdown = list(
-              envir = list2env(
-                list(expected_root = getwd()),
-                parent = globalenv()
+          config <- .yml_get("default")
+          config[["directories"]][["docs"]][["path"]] <- "published/site"
+          selection <- list(
+            scripts = c(
+              "first.R",
+              chapters[[1L]],
+              "middle.R",
+              chapters[[2L]],
+              "last.R"
+            ),
+            hooks = list(
+              `post-output` = "check-selection.R",
+              post = "check-original.R"
+            )
+          )
+          if (is_dev) {
+            config[["dev"]] <- selection
+          } else {
+            config[["build"]][["scripts"]] <- selection[["scripts"]]
+            config[["build"]][["hooks"]] <- selection[["hooks"]]
+            config[["build"]][["git"]] <- FALSE
+          }
+          .yml_set(config, "default")
+
+          args_engine <- list()
+          if (project == "quarto_project") {
+            writeLines("project: {output-dir: print-site}", "_quarto-print.yml")
+            args_engine <- list(quarto_project = list(profile = "print"))
+          }
+          if (project == "bookdown") {
+            # A prior standalone render using bookdown::gitbook caches the old YAML.
+            rmarkdown::render(chapters[[1L]], quiet = TRUE)
+            unlink("order.txt")
+            args_engine <- list(
+              bookdown = list(
+                envir = list2env(
+                  list(expected_root = getwd()),
+                  parent = globalenv()
+                )
               )
             )
-          )
-          cat(
-            "\n```{r}\nstopifnot(identical(getwd(), expected_root))\n```\n",
-            file = chapters[[1L]],
-            append = TRUE
-          )
-        }
-        original <- readBin(config_file, "raw", n = file.size(config_file))
-        if (is_dev) {
-          projr_build_dev()
-        } else {
-          projr_build_patch(
-            msg = "Test selected chapters",
-            args_engine = args_engine
-          )
-        }
-
-        expect_identical(
-          readBin(config_file, "raw", n = file.size(config_file)),
-          original
-        )
-        expect_identical(
-          readLines("order.txt"),
-          c("first", "middle", "chapter1", "chapter2", "last")
-        )
-        expect_identical(readLines("post-selection.txt"), chapters)
-        if (is_quarto) {
-          expect_null(.yml_quarto_get()[["project"]][["render"]])
-          if (project == "quarto_book") {
-            expect_identical(
-              .yml_quarto_get()[["book"]][["appendices"]],
-              excluded
+            cat(
+              "\n```{r}\nstopifnot(identical(getwd(), expected_root))\n```\n",
+              file = chapters[[1L]],
+              append = TRUE
             )
           }
-        } else {
-          expect_identical(.yml_bd_get()[["rmd_files"]], "index.Rmd")
-        }
-        docs <- projr_path_get_dir("docs", safe = is_dev)
-        expect_true(file.exists(file.path(docs, "index.html")))
-        if (project == "quarto_project") {
-          expect_true(file.exists(file.path(docs, "reports", "chapter.html")))
-          expect_false(dir.exists("print-site"))
-        }
-      },
-      force = TRUE,
-      quiet = TRUE
-    )
-  })
+          original <- readBin(config_file, "raw", n = file.size(config_file))
+          if (is_dev) {
+            projr_build_dev()
+          } else {
+            projr_build_patch(
+              msg = "Test selected chapters",
+              args_engine = args_engine
+            )
+          }
+
+          expect_identical(
+            readBin(config_file, "raw", n = file.size(config_file)),
+            original
+          )
+          expect_identical(
+            readLines("order.txt"),
+            c("first", "middle", "chapter1", "chapter2", "last")
+          )
+          expect_identical(readLines("post-selection.txt"), chapters)
+          expect_identical(
+            readBin("post-config.yml", "raw", n = file.size("post-config.yml")),
+            original
+          )
+          if (is_quarto) {
+            expect_null(.yml_quarto_get()[["project"]][["render"]])
+            if (project == "quarto_book") {
+              expect_identical(
+                .yml_quarto_get()[["book"]][["appendices"]],
+                excluded
+              )
+            }
+          } else {
+            expect_identical(.yml_bd_get()[["rmd_files"]], "index.Rmd")
+          }
+          docs <- projr_path_get_dir("docs", safe = is_dev)
+          expect_true(file.exists(file.path(docs, "index.html")))
+          if (project == "quarto_project") {
+            expect_true(file.exists(file.path(docs, "reports", "chapter.html")))
+            expect_false(dir.exists("print-site"))
+          }
+        },
+        force = TRUE,
+        quiet = TRUE
+      )
+    }
+  )
 }
 
 test_that("unscoped arguments for multiple engines fail before a production build writes files", {
@@ -570,7 +594,7 @@ for (project_type in c("bookdown", "quarto_book")) {
             ),
             "check-config.R"
           )
-          config$dev$hooks <- list(post = "check-config.R")
+          config$dev$hooks <- list(`post-output` = "check-config.R")
           .yml_set(config)
           args <- if (quarto) {
             list(quarto_project = list(profile = "report"))

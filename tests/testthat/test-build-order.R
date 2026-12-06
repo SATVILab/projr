@@ -84,3 +84,54 @@ test_that("the output package is built after help and citation files", {
   expect_true(projr_build_patch(msg = "Order", project = project))
   expect_identical(steps, c("roxygen", "cite", "package", "manifest"))
 })
+
+test_that("post-output hooks change outputs before they are hashed", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  writeLines(
+    'cat("added by hook\\n", file = projr::projr_path_get("output", "new.txt"), append = TRUE)',
+    "hook-output.R"
+  )
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$hooks <- list(`post-output` = "hook-output.R")
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch(msg = "Hooked", project = project))
+  expect_identical(readLines("_output/new.txt"), c("new", "added by hook"))
+  recorded <- .manifest_read_project("output", "v0.0.2", "new.txt")
+  expect_identical(
+    recorded$hash,
+    unname(.hash_file("_output/new.txt"))
+  )
+})
+
+test_that("post hooks run on the completed build with the dev version", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  writeLines(
+    c(
+      'writeLines(c(projr::projr_version_get(), Sys.getenv("PROJR_BUILD_VERSION")), "seen.txt")'
+    ),
+    "hook-post.R"
+  )
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$hooks <- list(post = "hook-post.R")
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch(msg = "Hooked", project = project))
+  expect_identical(readLines("seen.txt"), c("0.0.2-1", "v0.0.2"))
+})
+
+test_that("a failing post hook keeps the completed build", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  writeLines('stop("notification failed")', "hook-post.R")
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$hooks <- list(post = "hook-post.R")
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    projr_build_patch(msg = "Hooked", project = project),
+    "The build completed, but a post-build hook failed: .*notification failed"
+  )
+  expect_identical(projr_version_get(), "0.0.2-1")
+  expect_identical(readLines("_output/new.txt"), "new")
+  expect_identical(.buildlog_last_version(), "v0.0.2")
+})

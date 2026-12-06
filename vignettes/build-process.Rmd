@@ -482,14 +482,19 @@ See `vignette("send-to-remotes")` for full configuration details.
 
 ### Post-build hooks
 
-Post-build hooks run after distribution. If publication creates a CAS
-snapshot locator commit or a post-build hook creates a commit, projr pushes
-those additional commits when Git pushing is enabled.
-See `vignette("scripts-and-hooks")`.
-
 ### Dev version bump
 
 After publication, a production build sets the development version (for example, `0.0.2-1`) so later development builds do not use the released version. projr leaves this change uncommitted, so this development version stays in the checkout. The next build's pre-build snapshot commits it.
+
+### Post-build hooks
+
+Post-build hooks run last, once the build is complete and the development
+version is set. A failing post-build hook does not undo the build: projr
+records it as successful and then reports the error. If publication creates
+a CAS snapshot locator commit or a post-build hook creates a commit, projr
+pushes those additional commits when Git pushing is enabled. Hooks that
+change outputs belong under `post-output`, which runs before hashing. See
+`vignette("scripts-and-hooks")`.
 
 ---
 

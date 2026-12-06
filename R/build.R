@@ -471,6 +471,7 @@ projr_build_dev <- function(
 
   # Track build success for logging
   build_success <- FALSE
+  hook_error <- NULL
   time_start <- Sys.time()
 
   finish_log <- function(success) {
@@ -586,7 +587,7 @@ projr_build_dev <- function(
         .cli_stage_header("Post-Build", build_type)
         total_time <- Sys.time() - time_start
         Sys.setenv(PROJR_BUILD_FINISHED = .pub_time_utc())
-        .build_post(
+        hook_error <- .build_post(
           version_run_on_list,
           bump_component,
           msg,
@@ -617,7 +618,19 @@ projr_build_dev <- function(
     interrupt = record_failure
   )
 
+  if (!is.null(hook_error)) {
+    # Keep the hook's condition class for callers; add what happened.
+    hook_error$message <- paste0(
+      "The build completed, but a post-build hook failed: ",
+      conditionMessage(hook_error)
+    )
+    hook_error$call <- NULL
+    .log_build_append(conditionMessage(hook_error), "error")
+  }
   finish_log(TRUE)
+  if (!is.null(hook_error)) {
+    stop(hook_error)
+  }
   # The detailed log already ends with the build status.
   if (.cli_should_show("std")) {
     cli::cli_alert_success("Build completed successfully")
@@ -772,13 +785,17 @@ projr_build_dev <- function(
 ) {
   output_run <- .build_get_output_run(bump_component)
 
-  # move artefacts to unsafe, final directories
+  # move artefacts to unsafe, final directories (runs post-output hooks)
   .build_post_finalise_artefacts(
     bump_component,
     version_run_on_list,
     clear_output,
     engines
   )
+  # Outputs are collected: put back the renderer configuration projr edited
+  # to select documents, so README, the build commit and archives hold the
+  # authored file.
+  restore_project()
 
   # update documentation
   .build_post_document(
@@ -844,19 +861,25 @@ projr_build_dev <- function(
     output_run || .yml_dev_get_clear_old_builds(NULL)
   )
 
+  # The build is complete: set the development version, then run post hooks.
+  .build_post_dev(bump_component, version_run_on_list, msg)
+
   # A hook can make its own Git commit. Preserve the historical push of that
   # commit without issuing a second push for an ordinary build.
   hook_head <- if (pushing && length(.build_hooks_paths("post", FALSE))) {
     .git_publication_target()$commit
   }
-  .build_post_hooks_run(.is_dev_build(bump_component))
+  # A failing post hook does not undo a completed build; .build() reports it
+  # after recording the build as successful.
+  hook_error <- tryCatch(
+    {
+      .build_post_hooks_run(.is_dev_build(bump_component))
+      NULL
+    },
+    error = identity
+  )
 
-  restore_project()
-
-  # initiate dev version
-  .build_post_dev(bump_component, version_run_on_list, msg)
-
-  if (!is.null(hook_head)) {
+  if (is.null(hook_error) && !is.null(hook_head)) {
     after <- .git_publication_target()
     if (
       identical(after$branch, target$branch) &&
@@ -866,7 +889,7 @@ projr_build_dev <- function(
     }
   }
 
-  invisible(TRUE)
+  invisible(hook_error)
 }
 
 # update lock file, help files, citation files, README

@@ -148,8 +148,9 @@ renders those documents together at the position of the last one in the
 list. In the first example, `tables.R` appears between two project documents,
 so it runs before the project renders. R and Python scripts keep their
 positions around the project render. The selected documents stay in the project's
-YAML through post-build hooks, and projr restores that YAML before switching
-to the development version.
+YAML until outputs are collected (including `post-output` hooks). projr then
+restores that YAML, so the README, the build commit and archives hold your
+file.
 
 ![The example runs prepare.R, then tables.R, then renders analysis.qmd and report.qmd together, then runs summarize.R.](figures/project-script-order.svg)
 
@@ -218,9 +219,18 @@ Hooks run custom R or Python scripts at specific points in the build process.
 
 ### Configuration format
 
-Hooks are plain character vectors organized by stage. Three stage keys are
-available: `pre` (before the build), `post` (after the build), and `both`
-(runs at both stages). File paths are relative to the project root.
+Hooks are plain character vectors organized by stage. File paths are
+relative to the project root. Four stage keys are available:
+
+- `pre`: before the build, after raw inputs are fetched.
+- `post-output`: after scripts and renders, while outputs are still in the
+  build folder and before they are hashed. Use it for hooks that change
+  outputs (compress figures, add files): their changes are recorded in the
+  manifest, archived and checked by `projr_reproduce()`.
+- `post`: after the build is complete, committed and published. Use it for
+  notifications and other follow-up work. Changes to outputs here are not
+  part of the build.
+- `both`: runs in `pre` and `post`.
 
 ```yaml
 build:
@@ -228,8 +238,10 @@ build:
     pre:
       - hooks/setup.R
       - hooks/download-data.R
+    post-output:
+      - hooks/compress-figures.R
     post:
-      - hooks/cleanup.R
+      - hooks/notify.R
     both:
       - hooks/log-timestamp.R
 
@@ -258,27 +270,43 @@ Production build:
   3. Version bump
   4. Clear output directories
   5. Render scripts
-  6. Git commit outputs (if configured)
-  7. Distribute to remotes
-  8. Post-build hooks
+  6. Post-output hooks
+  7. Hash outputs, Git commit (if configured)
+  8. Distribute to remotes
+  9. Set the development version
+ 10. Post-build hooks
 
 Development build:
   1. Dev pre-build hooks
   2. Clear output directories
   3. Render scripts
-  4. Dev post-build hooks
+  4. Dev post-output hooks
+  5. Dev post-build hooks
 ```
 
+What hooks see in a production build:
+
+- `pre` and `post-output` hooks: `projr_version_get()` gives the
+  development version until the version bump, then the build version.
+  `PROJR_BUILD_VERSION` always holds the version being built.
+- `post` hooks: the build is complete, so `projr_version_get()` gives the
+  new development version (for example `0.0.2-1`). Use
+  `PROJR_BUILD_VERSION` for the released version.
+
 Like scripts, all hook files are validated before the build starts.
-A missing hook file causes an immediate error. If a hook fails at runtime,
-the build stops.
+A missing hook file causes an immediate error. A failing `pre` or
+`post-output` hook fails the build and restores the project. A failing
+`post` hook does not undo the completed build: projr records the build as
+successful, then reports the hook's error. `projr_reproduce()` runs `pre`
+and `post-output` hooks but not `post` hooks.
 
 ### Managing hooks with R
 
 ```{r eval=FALSE}
 projr_yml_hooks_add(path = "hooks/setup.R", stage = "pre")
 projr_yml_hooks_add_pre("hooks/check-auth.R")
-projr_yml_hooks_add_post("hooks/cleanup.R")
+projr_yml_hooks_add_post("hooks/notify.R")
+projr_yml_hooks_add("hooks/compress-figures.R", stage = "post-output")
 
 # Append instead of overwriting
 projr_yml_hooks_add("hooks/extra.R", stage = "pre", overwrite = FALSE)

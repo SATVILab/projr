@@ -1,5 +1,17 @@
 # projr (development version)
 
+* New `post-output` hook phase (`build.hooks.post-output`, also under
+  `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
+  while outputs are still in the build folder, so its changes are hashed,
+  committed, archived and checked by `projr_reproduce()` (#1174).
+* `post` hooks now run last, after the build is published and the development
+  version is set: `projr_version_get()` gives the development version and
+  `PROJR_BUILD_VERSION` the released one. A failing `post` hook no longer
+  marks a published build as failed; projr records the build, then reports the
+  error. `projr_reproduce()` no longer runs `post` hooks (#1174).
+* The renderer configuration projr edits to select documents (`_quarto.yml`,
+  `_bookdown.yml`) is restored once outputs are collected, so the README, the
+  build commit and code archives hold the authored file (#1174).
 * Production builds check packages, required environment variables and remote
   credentials before fetching `build.source` inputs, so a missing prerequisite
   fails before any download (#1174).
