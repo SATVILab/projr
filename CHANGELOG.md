@@ -1,5 +1,31 @@
 # Technical changelog
 
+## 0.21.0
+
+* Production builds no longer bump to a development version afterwards;
+  `post` hooks see the released version (#1234).
+* `profile.renv` selects one renv profile for a build's checks, snapshots,
+  child sessions and `projr_reproduce()` (#1232); `profile.always` and
+  `profile.default` shorthand for `profile.projr.*`, first listed wins.
+* `parallel` script groups accept standalone `.Rmd` and `.qmd` documents
+  (#1233).
+* Quarto renders through the Quarto CLI when the quarto R package is missing
+  (#1237).
+* `settings.self-contained-html: false` also applies to standalone R Markdown
+  HTML (#1241).
+* `projr_restore_repo()` and `projr_restore_repo_wd()` accept `version`
+  (#1230).
+* New `projr_reconcile()` resolves Git merge conflicts in projr's records.
+* New `projr_cache_clear()`; uv and GitHub metadata caches live under
+  `tools::R_user_dir()` and are pruned. Runnable or `\donttest` examples on
+  every help page; `options(projr.supervise = FALSE)` turns off the build
+  session's processx supervisor (CRAN preparation).
+* `projr_init_prompt()` (deprecated since 0.16.0) is removed.
+* Fixes: macOS builds ("missing value where TRUE/FALSE needed"), Windows
+  path-length checks and `clear-output: post` on Windows, malformed UTF-8
+  filenames in hashing, the build session's library paths, and leftover forked
+  hashing workers.
+
 ## 0.20.0
 
 * Build R scripts, hooks and R Markdown run in one separate R session per

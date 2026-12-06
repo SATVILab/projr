@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.21.0
 
 * Quarto documents, Jupyter notebooks, and Quarto projects now render and
   inspect directly through the Quarto CLI (`QUARTO_PATH` or `quarto` on `PATH`)
