@@ -552,7 +552,10 @@
 
 # Labels a build could have published here, for "not published" rows.
 .pub_eligible_labels <- function() {
-  setdiff(.opt_dir_get_label(NULL), "project")
+  setdiff(
+    .opt_dir_get_label(NULL),
+    c("project", .yml_dir_get_label_scripts(NULL))
+  )
 }
 
 .pub_dirs_update <- function(dirs, builds, records, run) {
