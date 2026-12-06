@@ -1,5 +1,19 @@
 # Technical changelog
 
+## 0.21.1
+
+- Production builds no longer fail with “subscript out of bounds” after
+  copying the built package when another output directory has no
+  `package: true`.
+- Production builds stop before running scripts if Git ignores a
+  required build record path, naming the ignore rule (#1260).
+- projr compiles on Windows with R 4.1 (Rtools40).
+- Reading YAML configuration no longer warns “incomplete final line
+  found”.
+- The `CITATION.cff` version update handles files without a
+  `preferred-citation` block and unquoted versions; a `DESCRIPTION`
+  without a `Package` field no longer breaks package-name lookup.
+
 ## 0.21.0
 
 - Production builds no longer bump to a development version afterwards;
