@@ -36,9 +36,8 @@ devcontainers without writing any literal secrets into the repository.
 }
 \examples{
 \dontrun{
-projr_devcontainer_auth_forward(c("github", "hf", "zenodo"))
-projr_devcontainer_auth_forward("hf", suffix = "projr")
-projr_devcontainer_auth_forward("HF_TOKEN_PROJR")
+# Forwards your local credentials into the container
+projr_devcontainer_auth_forward(c("GITHUB_PAT", "HF_TOKEN"))
 }
 }
 \seealso{

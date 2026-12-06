@@ -277,19 +277,53 @@ test_that("concurrent writers preserve both versions of a shared directory", {
   skip_if(.is_test_cran())
   skip_on_os("windows")
   store <- withr::local_tempdir()
+  # Separate R processes (not forks, which processx's SIGCHLD handler leaves
+  # unreaped) load projr, then write together once `go` exists.
+  go <- file.path(withr::local_tempdir(), "go")
+  path <- getNamespaceInfo(asNamespace("projr"), "path")
+  source <- if (!file.exists(file.path(path, "Meta", "package.rds"))) path
   jobs <- lapply(1:4, function(i) {
-    parallel::mcparallel({
-      rows <- data.frame(
-        label = "raw-data",
-        fn = "shared.txt",
-        version = paste0("v", i),
-        hash = "0011"
-      )
-      .manifest_store_write(rows, store, NULL)
-    })
+    callr::r_bg(
+      function(source, store, go, i) {
+        ns <- if (is.null(source)) {
+          asNamespace("projr")
+        } else {
+          load_all <- getExportedValue("pkgload", "load_all")
+          load_all(source, quiet = TRUE, compile = FALSE)$env
+        }
+        rows <- data.frame(
+          label = "raw-data",
+          fn = "shared.txt",
+          version = paste0("v", i),
+          hash = "0011"
+        )
+        file.create(paste0(go, "-ready-", i))
+        while (!file.exists(go)) {
+          Sys.sleep(0.05)
+        }
+        get(".manifest_store_write", envir = ns)(rows, store, NULL)
+        TRUE
+      },
+      list(source, store, go, i),
+      libpath = .libPaths()
+    )
   })
-  results <- parallel::mccollect(jobs)
-  expect_false(any(vapply(results, inherits, logical(1), "try-error")))
+  withr::defer(
+    for (job in jobs) {
+      job$kill()
+    }
+  )
+  ready <- paste0(go, "-ready-", 1:4)
+  deadline <- Sys.time() + 120
+  while (!all(file.exists(ready)) && Sys.time() < deadline) {
+    Sys.sleep(0.05)
+  }
+  file.create(go)
+  for (job in jobs) {
+    job$wait(60000)
+  }
+  results <- lapply(jobs, function(job) job$get_result())
+  expect_true(all(vapply(results, isTRUE, logical(1))))
   index <- .manifest_store_index(store)
   expect_identical(index$version, paste0("v", 1:4))
   expect_length(unique(index$snapshot), 1L)

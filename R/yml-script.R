@@ -55,6 +55,26 @@
 #' committing the present state of the code to Git,
 #' and before distributing project artefacts to the remotes.
 #' @return Invisibly returns `TRUE` after updating the configuration file.
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-script")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_script_add_pre("prepare.R", title = "prepare")
+#' projr_yml_script_add_post("summarise.R", title = "summarise")
+#' projr_yml_script_rm("prepare")
+#' projr_yml_script_rm_all()
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_script_add <- function(
   path,
   title,

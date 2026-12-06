@@ -170,44 +170,22 @@
   hashes
 }
 
+# Socket workers on every platform: forked workers (`mclapply()`) are not
+# reaped when processx (callr) has replaced the SIGCHLD handler, which delays
+# R's exit and makes parallel report that it cannot terminate them.
 .hash_file_parallel <- function(fn, engine, algorithm, workers) {
   chunks <- lapply(parallel::splitIndices(length(fn), workers), function(i) {
     fn[i]
   })
-  if (.Platform$OS.type == "windows") {
-    pool <- parallel::makePSOCKcluster(workers)
-    on.exit(parallel::stopCluster(pool), add = TRUE)
-    parallel::clusterCall(pool, setwd, getwd())
-    parallel::clusterCall(pool, .libPaths, .libPaths())
-    # Use the exact loaded DLL, including when pkgload is running from source.
-    worker <- .hash_file_batch
-    environment(worker) <- baseenv()
-    dll <- getLoadedDLLs()[["projr"]][["path"]]
-    parts <- parallel::parLapply(pool, chunks, worker, engine, algorithm, dll)
-  } else {
-    parts <- parallel::mclapply(
-      chunks,
-      function(paths) {
-        tryCatch(
-          .hash_file_batch(paths, engine, algorithm),
-          error = identity
-        )
-      },
-      mc.cores = workers,
-      mc.set.seed = FALSE
-    )
-    for (part in parts) {
-      if (inherits(part, "error")) {
-        stop(part)
-      }
-      if (!is.character(part) || inherits(part, "try-error")) {
-        stop(
-          "A file hashing worker exited without returning hashes.",
-          call. = FALSE
-        )
-      }
-    }
-  }
+  pool <- parallel::makePSOCKcluster(workers)
+  on.exit(parallel::stopCluster(pool), add = TRUE)
+  parallel::clusterCall(pool, setwd, getwd())
+  parallel::clusterCall(pool, .libPaths, .libPaths())
+  # Use the exact loaded DLL, including when pkgload is running from source.
+  worker <- .hash_file_batch
+  environment(worker) <- baseenv()
+  dll <- getLoadedDLLs()[["projr"]][["path"]]
+  parts <- parallel::parLapply(pool, chunks, worker, engine, algorithm, dll)
   unlist(parts, use.names = FALSE)
 }
 

@@ -15,3 +15,6 @@ Print easy-to-follow,
 step-by-step instructions for authorisation
 to GitHub.
 }
+\examples{
+projr_instr_auth_github()
+}

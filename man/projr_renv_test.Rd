@@ -32,3 +32,9 @@ from the parent project and executes \code{Rscript} with the \code{--vanilla} op
 The \code{--vanilla} flag seems essential to prevent the project
 \code{renv} settings from being affected by testing.
 }
+\examples{
+\dontrun{
+# Installs packages from the network into a temporary library
+projr_renv_test()
+}
+}

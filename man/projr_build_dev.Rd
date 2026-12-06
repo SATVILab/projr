@@ -101,14 +101,37 @@ Invisibly returns \code{TRUE} after a successful build.
 Runs the selected scripts and renders documents for development.
 Development builds preserve the project's version and can run before its
 first versioned build. The exception: if the version is that of the last
-completed production build (for example in a fresh clone), the build first
-sets its development successor, such as \verb{0.0.2-1}. Staged outputs are available in the build folder,
+completed production build, the build first sets its development successor,
+such as \verb{0.0.2-1}. Staged outputs are available in the build folder,
 \verb{.projr/v<version>/} (see \code{\link[=projr_path_get_cache_build]{projr_path_get_cache_build()}}).
 }
 \examples{
-\dontrun{
-projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
-projr_build_dev(scripts = list(list(parallel = c("fit.R", "check.py"))))
-}
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-build-dev")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
 
+\donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
+# Run analysis.R; the output stays in the build cache
+projr_build_dev(project = dir)
+projr_path_get("output", "result.txt")
+\dontshow{options(old_opt)}
+}
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

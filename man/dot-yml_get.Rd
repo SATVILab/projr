@@ -20,3 +20,4 @@ Supply a profile name to read its own configuration.
 \seealso{
 \code{\link[=projr_yml_get]{projr_yml_get()}}, \code{\link[=projr_yml_check]{projr_yml_check()}}
 }
+\keyword{internal}

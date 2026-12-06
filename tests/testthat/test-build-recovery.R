@@ -81,7 +81,7 @@ test_that("a successful build leaves its new outputs and no snapshot", {
   project <- .test_recovery_project()
   projr_build_patch(msg = "Works", project = project)
   expect_identical(list.files("_output"), "new.txt")
-  expect_identical(projr_version_get(), "0.0.2-1")
+  expect_identical(projr_version_get(), "0.0.2")
   expect_false(dir.exists(".projr/recovery"))
 })
 

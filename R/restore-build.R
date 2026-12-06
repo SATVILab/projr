@@ -34,13 +34,45 @@
 #'   and stops if local changes would be lost.
 #' @return Invisibly returns `TRUE` after restoring and verifying the selected
 #'   directories, or `FALSE` if the checkout declares no raw directories.
-#' @examples
-#' \dontrun{
-#' projr_restore()
-#' projr_restore(label = "raw-measurements", version = "1.2.3")
-#' }
 #' @rdname projr_restore
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-restore")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  raw-data:",
+#'     "    path: _raw_data",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' # Archive the raw data and output in a local folder
+#' projr_yml_dest_add_local("archive", content = c("raw-data", "output"), path = "_archive")
+#' dir.create("_raw_data")
+#' writeLines("a,b", "_raw_data/data.csv")
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
+#' # Delete the raw data, then restore it from the archive
+#' unlink("_raw_data", recursive = TRUE)
+#' projr_restore(label = "raw-data", destination = "archive")
+#' list.files("_raw_data")
+#' \dontshow{options(old_opt)}
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_restore <- function(
   label = NULL,
   version = NULL,

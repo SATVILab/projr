@@ -354,6 +354,46 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
   renv::paths$lockfile(project = as.character(.path_get()))
 }
 
+.renv_lockfile_path_for <- function(project, profile = NULL) {
+  if (is.null(profile)) {
+    return(renv::paths$lockfile(project = project))
+  }
+  old <- .set_envvar(c(RENV_PROFILE = profile))
+  on.exit(.set_envvar(old), add = TRUE)
+  renv::paths$lockfile(project = project)
+}
+
+.renv_lockfile_rel <- function(root = as.character(.path_get())) {
+  path <- as.character(fs::path_abs(.renv_lockfile_path_get(), start = root))
+  root <- as.character(fs::path_abs(root))
+  if (fs::path_has_parent(path, root)) {
+    as.character(fs::path_rel(path, root))
+  } else {
+    "renv.lock"
+  }
+}
+
+.renv_project_has_renv <- function(project) {
+  file.exists(file.path(project, "renv.lock")) ||
+    file.exists(file.path(project, "renv", "activate.R")) ||
+    dir.exists(file.path(project, "renv", "profiles"))
+}
+
+.renv_profile_exists <- function(project, profile) {
+  lockfile <- .renv_lockfile_path_for(project, profile)
+  if (file.exists(lockfile)) {
+    return(TRUE)
+  }
+  activate <- file.path(project, "renv", "activate.R")
+  if (!file.exists(activate)) {
+    return(FALSE)
+  }
+  if (is.null(profile) || identical(profile, "default")) {
+    return(TRUE)
+  }
+  dir.exists(dirname(lockfile))
+}
+
 # taken from withr-with_dir
 with_dir <- function(new, code) {
   old <- setwd(dir = new)
@@ -565,13 +605,23 @@ with_dir <- function(new, code) {
 #' @return Invisibly returns `TRUE` after saving the requested data object(s).
 #' @export
 #' @examples
-#' \dontrun{
-#' x <- 1:10
-#' y <- 1:100
+#' # A minimal package project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-use-data")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c("Package: example", "Title: Example", "Version: 0.0.1"),
+#'   "DESCRIPTION"
+#' )
+#' writeLines(c("build:", "  git: false"), "_projr.yml")
 #'
-#' projr_use_data(x, y) # For external use
-#' projr_use_data(x, y, internal = TRUE) # For internal use
-#' }
+#' x <- 1:10
+#' # Outside a build, write straight to data/
+#' projr_use_data(x, safe = FALSE)
+#' list.files("data")
+#'
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_use_data <- function(
   ...,
   internal = FALSE,

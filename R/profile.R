@@ -19,6 +19,25 @@
 #'
 #' @seealso [projr_profile_create_local()], [projr_profile_get()]
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-create")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_profile_create("test")
+#' file.exists("_projr-test.yml")
+#' projr_profile_delete("test")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_create <- function(profile) {
   # Validate that profile is provided
   if (missing(profile)) {
@@ -58,6 +77,26 @@ projr_profile_create <- function(profile) {
 #' Empty settings are by default indicated by `~`.
 #' @return Invisibly returns `TRUE` if `_projr-local.yml` was created.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-local")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Settings for this machine only (ignored by Git)
+#' projr_profile_create_local()
+#' file.exists("_projr-local.yml")
+#' projr_profile_delete_local()
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_create_local <- function() {
   .profile_create_local()
 }
@@ -292,14 +331,59 @@ projr_profile_get <- function() {
     }
   }
 
+  renv <- list(profile = character(), source = "default")
+  for (file in c("local", "default")) {
+    val <- settings[[file]]$renv
+    if (!is.null(val)) {
+      renv <- list(
+        profile = val,
+        source = paste0("profile in ", fs::path_rel(paths[[file]], root))
+      )
+      break
+    }
+  }
+
   list(
     projr = list(
       profile = default$value,
       always = always$value,
       source = default$source %||% always$source %||% "default"
     ),
-    quarto = quarto
+    quarto = quarto,
+    renv = renv
   )
+}
+
+.profile_renv_resolve <- function() {
+  config <- .profile_config("renv")
+  configured <- length(config$profile) > 0L
+  env <- Sys.getenv("RENV_PROFILE", unset = "")
+  if (nzchar(env)) {
+    return(list(
+      profile = .profile_config_renv(env),
+      source = "RENV_PROFILE",
+      configured = configured
+    ))
+  }
+  if (configured) {
+    return(list(
+      profile = config$profile[[1L]],
+      source = config$source,
+      configured = TRUE
+    ))
+  }
+  list(profile = NULL, source = "default", configured = FALSE)
+}
+
+.profile_renv_record <- function() {
+  info <- .profile_renv_resolve()
+  if (is.null(info$profile)) {
+    return(NULL)
+  }
+  project <- as.character(.path_get())
+  if (info$configured || .renv_project_has_renv(project)) {
+    info$profile
+  }
 }
 
 .profile_resolve_projr <- function(env_profile, projr_config) {
@@ -343,15 +427,28 @@ projr_profile_get <- function() {
   list(default = .profile_config_chr(x, "profile.projr"), always = NULL)
 }
 
+.profile_config_renv <- function(x) {
+  if (is.null(x)) {
+    return(NULL)
+  }
+  .assert_string(x, required = TRUE, nm = "profile.renv")
+  x <- trimws(x)
+  if (!nzchar(x) || !grepl("^[A-Za-z0-9][A-Za-z0-9_.-]*$", x)) {
+    stop(
+      "profile.renv must be a valid renv profile name (letters, digits, '.', '_' or '-').",
+      call. = FALSE,
+      class = "projr_invalid_input"
+    )
+  }
+  x
+}
+
 .profile_config_value <- function(value) {
   if (is.null(value)) {
     return(list())
   }
   if (!is.list(value) || is.null(names(value))) {
     value <- list(projr = value)
-  }
-  if ("renv" %in% names(value)) {
-    stop("profile.renv is not supported yet.", call. = FALSE)
   }
   # Shorthand: `profile: {always: [...], default: [...]}` means profile.projr.
   shorthand <- intersect(names(value), c("default", "always"))
@@ -368,11 +465,12 @@ projr_profile_get <- function() {
     value[shorthand] <- NULL
   }
   if (length(value)) {
-    .assert_in(names(value), c("projr", "quarto"), nm = "profile")
+    .assert_in(names(value), c("projr", "quarto", "renv"), nm = "profile")
   }
   list(
     projr = .profile_config_projr(value[["projr"]]),
-    quarto = .profile_config_chr(value[["quarto"]], "profile.quarto")
+    quarto = .profile_config_chr(value[["quarto"]], "profile.quarto"),
+    renv = .profile_config_renv(value[["renv"]])
   )
 }
 
@@ -388,6 +486,25 @@ projr_profile_get <- function() {
 #' @return \code{invisible(TRUE)}.
 #'
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-delete")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_profile_create("test")
+#' projr_profile_delete("test")
+#' file.exists("_projr-test.yml")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_delete <- function(profile) {
   .profile_delete_check(profile)
   .profile_delete_impl(profile)
@@ -421,6 +538,25 @@ projr_profile_delete <- function(profile) {
 #' @return Invisibly returns `TRUE` if `_projr-local.yml` was deleted, or
 #'   `FALSE` if it did not exist.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-profile-delete-local")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_profile_create_local()
+#' projr_profile_delete_local()
+#' file.exists("_projr-local.yml")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_profile_delete_local <- function() {
   .profile_delete("local")
 }

@@ -33,3 +33,31 @@ Invisibly returns the displayed log lines as a character vector, or
 \description{
 Display the last N lines of a detailed build log file.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-log-view")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+\donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
+projr_build_dev(project = dir)
+projr_log_view()
+\dontshow{options(old_opt)}
+}
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

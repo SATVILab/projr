@@ -60,8 +60,27 @@ publish to, under \code{build.dest}. \code{projr_yml_source_add()} selects one a
 source of raw inputs, under \code{build.source}.
 }
 \examples{
-\dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-add")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  raw-data:",
+    "    path: _raw_data",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_remote_add_local("archive", path = "_archive")
+# Publish the output to it at each production build
 projr_yml_dest_add("archive", content = "output")
+# Fetch raw data from it at each build
 projr_yml_source_add("archive", content = "raw-data")
-}
+projr_yml_get()$build
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

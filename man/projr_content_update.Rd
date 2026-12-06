@@ -45,17 +45,7 @@ directories with \code{\link[=projr_source]{projr_source()}}.
 }
 \examples{
 \dontrun{
-# Fetch raw directories in an existing project
-projr_source()
-
-# Clone repository into subdirectory and restore artefacts
-projr_restore_repo("owner/repo")
-
-# Clone to specific path
-projr_restore_repo("owner/repo", path = "my-project")
-
-# Clone repository into current directory and restore artefacts
-projr_restore_repo_wd("owner/repo")
+# Deprecated; needs a registered remote. Use projr_source()
+projr_content_update()
 }
-
 }

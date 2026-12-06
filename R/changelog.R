@@ -8,10 +8,33 @@
 #'   `regenerate = TRUE`.
 #' @export
 #' @examples
-#' \dontrun{
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-changelog")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
 #' cat(projr_changelog(), sep = "\n")
-#' projr_changelog(regenerate = TRUE)
+#' \dontshow{options(old_opt)}
 #' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_changelog <- function(regenerate = FALSE) {
   .assert_flag(regenerate, required = TRUE)
   versions <- .buildlog_versions()

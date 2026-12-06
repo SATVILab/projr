@@ -57,6 +57,7 @@
     yml = .buildlog_get_projr_yml(),
     profile = projr_profile_get(),
     quarto_profiles = quarto_profiles,
+    renv_profile = .profile_renv_record(),
     pipeline = pipeline_log,
     destinations = destinations,
     raw_sources = .buildlog_get_sources(),
@@ -160,11 +161,34 @@
 #' @return A named list, or NULL if the requested build has no record.
 #' @export
 #' @examples
-#' \dontrun{
-#' latest <- projr_buildlog()
-#' latest$version
-#' latest$destinations$github
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-buildlog")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
+#' record <- projr_buildlog()
+#' record$version
+#' \dontshow{options(old_opt)}
 #' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_buildlog <- function(version = NULL) {
   if (!is.null(version)) {
     version <- .version_v_add(version)
@@ -393,9 +417,33 @@ projr_buildlog <- function(version = NULL) {
 #' @return A character vector of Markdown lines.
 #' @export
 #' @examples
-#' \dontrun{
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-buildlog-render")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
 #' cat(projr_buildlog_render(), sep = "\n")
+#' \dontshow{options(old_opt)}
 #' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_buildlog_render <- function(version = NULL) {
   if (!is.null(version)) {
     record <- projr_buildlog(version)

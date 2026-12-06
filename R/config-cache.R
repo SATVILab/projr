@@ -132,6 +132,7 @@
 .config_start_run <- function() {
   previous <- Sys.getenv("PROJR_RUN_CONFIG", unset = NA_character_)
   run <- .config_live()
+  .build_renv_profile_validate(run$root)
   version <- Sys.getenv("PROJR_BUILD_VERSION")
   run$version <- if (nzchar(version)) version
   run$uuid <- Sys.getenv("PROJR_BUILD_UUID")

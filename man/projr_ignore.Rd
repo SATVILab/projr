@@ -74,17 +74,25 @@ missing, ensuring proper Git ignore syntax.
 }
 }
 \examples{
-\dontrun{
-# Manually ignore files and directories
-projr_ignore(c("output", "tempfile.log"))
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-ignore")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-# Specifically ignore directories
-projr_ignore_dir("data")
-
-# Specifically ignore files
-projr_ignore_file("README.md")
-}
-
+projr_ignore(c("scratch.log", "scratch/"))
+projr_ignore_file("notes.txt")
+projr_ignore_dir("tmp")
+readLines(".gitignore")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }
 \seealso{
 \code{projr_ignore_auto} for dynamically managed ignore entries, and \code{projr_unignore_manual}

@@ -50,6 +50,24 @@
 #' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @export
 #' @rdname projr_yml_dest_add
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-dest-local")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_dest_add_local("archive", content = "output", path = "_archive")
+#' projr_yml_get()$build$dest
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dest_add_local <- function(
   title,
   content,
@@ -124,6 +142,25 @@ projr_yml_dest_add_local <- function(
 #' Profile to write the settings to. Default is "default".
 #' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-dest-github")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Publishes to a GitHub release of the project's repository at builds
+#' projr_yml_dest_add_github("archive", content = "output")
+#' projr_yml_get()$remotes$github
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dest_add_github <- function(
   title,
   content,
@@ -186,6 +223,24 @@ projr_yml_dest_add_github <- function(
 #'   destination; see `projr_yml_dest_add()`.
 #' @return Invisibly returns `TRUE`.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-dest-s3")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_dest_add_s3("bucket", content = "output", bucket = "my-bucket")
+#' projr_yml_get()$remotes$s3
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dest_add_s3 <- function(
   title,
   content,
@@ -250,6 +305,29 @@ projr_yml_dest_add_s3 <- function(
 #'   destination; see `projr_yml_dest_add()`.
 #' @return Invisibly returns `TRUE`.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-dest-hf")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_dest_add_hf(
+#'   "hub",
+#'   content = "output",
+#'   repo = "owner/data",
+#'   repo_type = "dataset"
+#' )
+#' projr_yml_get()$remotes$hf
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_dest_add_hf <- function(
   title,
   content,

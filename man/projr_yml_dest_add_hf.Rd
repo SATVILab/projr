@@ -84,3 +84,27 @@ select it for production builds. The address is written under
 \code{projr_yml_remote_add_hf()}. Publishing needs Python with
 \code{huggingface_hub} and \code{hf_xet} (\verb{pip install "huggingface_hub[hf_xet]"}).
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-hf")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dest_add_hf(
+  "hub",
+  content = "output",
+  repo = "owner/data",
+  repo_type = "dataset"
+)
+projr_yml_get()$remotes$hf
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

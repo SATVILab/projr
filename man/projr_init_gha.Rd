@@ -51,8 +51,22 @@ optionally publish to GHCR on a manual run of the default branch. The
 registry credential is used only by the job that publishes the built image.
 }
 \examples{
-\dontrun{
-projr_init_gha(badge = TRUE)
-projr_init_gha("devcontainer")
-}
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-gha")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# A GitHub Actions workflow that builds the project
+projr_init_gha()
+list.files(".github/workflows")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

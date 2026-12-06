@@ -69,12 +69,18 @@ The same syntax works in `dev.scripts` and in a named pipeline's `scripts`.
 For one development build you can also pass
 `scripts = list(list(parallel = c("fit-primary.R", "fit-sensitivity.py")))`.
 
-Use separate branches for scripts that can run independently. Concurrent
-scripts run in fresh processes from the checkout root, with the build's
-environment and the selected R libraries or Python interpreter. Pass results
-between scripts through files, load the packages each R script needs and set
-a seed when a branch needs reproducible random numbers. Keep renderers and
-hooks in their usual serial positions. A Quarto or Bookdown project must be
+Use separate branches for scripts or standalone `.Rmd`/`.qmd` documents that
+can run independently. Concurrent workers run in fresh processes from the
+checkout root, with the build's environment, `args_engine` options, and the
+selected R libraries or Python interpreter. Standalone documents rendered in
+parallel collect their outputs and companion assets into `docs` (or their routed
+documentation directory) just like sequential renders. Documents in different
+branches of the same parallel group cannot share a source file or intermediate
+stem (for example `report.Rmd` and `report.qmd` in the same directory), whereas
+the same basename in different subdirectories is allowed. Pass results between
+scripts through files, load the packages each R script needs and set a seed when
+a branch needs reproducible random numbers. Keep Quarto/Bookdown project renders
+and hooks in their usual serial positions; a Quarto or Bookdown project must be
 able to render on one side of a parallel group.
 
 Two branches can write different files in the same output directory. If a
@@ -304,8 +310,7 @@ Production build:
   6. Post-output hooks
   7. Hash outputs, Git commit (if configured)
   8. Distribute to remotes
-  9. Set the development version
- 10. Post-build hooks
+  9. Post-build hooks
 
 Development build:
   1. Dev pre-build hooks
@@ -317,12 +322,12 @@ Development build:
 
 What hooks see in a production build:
 
-- `pre` and `post-output` hooks: `projr_version_get()` gives the
-  development version until the version bump, then the build version.
+- `pre` and `post-output` hooks: `projr_version_get()` gives the pre-build
+  version until the version bump, then the build version.
   `PROJR_BUILD_VERSION` always holds the version being built.
 - `post` hooks: the build is complete, so `projr_version_get()` gives the
-  new development version (for example `0.0.2-1`). Use
-  `PROJR_BUILD_VERSION` for the released version.
+  completed build version (for example `0.0.2`), matching
+  `PROJR_BUILD_VERSION`.
 
 Like scripts, all hook files are validated before the build starts.
 A missing hook file causes an immediate error. A failing `pre` or

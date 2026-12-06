@@ -23,6 +23,11 @@
 #'
 #' @return `TRUE` if `renv::restore()` succeeds, `FALSE` otherwise.
 #' @export
+#' @examples
+#' \dontrun{
+#' # Installs packages from the network into a temporary library
+#' projr_renv_test()
+#' }
 projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
   # Creates a temporary environment to test renv::restore()
   # without using the cache.
@@ -431,6 +436,7 @@ projr_renv_test <- function(files_to_copy = NULL, delete_lib = TRUE) {
 #'
 #' @examples
 #' \dontrun{
+#' # Installs packages from the network into the project library
 #' # Restore all packages
 #' projr_renv_restore()
 #'

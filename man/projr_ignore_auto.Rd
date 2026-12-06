@@ -20,10 +20,23 @@ They are kept up-to-date with the project's configuration,
 and are written within a demarcated section of the file.
 }
 \examples{
-\dontrun{
-projr_ignore_auto()
-}
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-ignore-auto")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
+projr_ignore_auto()
+readLines(".gitignore")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }
 \seealso{
 \code{\link[=projr_ignore_file]{projr_ignore_file()}}, \code{\link[=projr_ignore_dir]{projr_ignore_dir()}}

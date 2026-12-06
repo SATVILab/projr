@@ -597,7 +597,7 @@ test_that("production builds accept a one-shot scripts argument", {
   )
   expect_identical(
     withr::with_dir(project, projr_version_get()),
-    "0.0.2-1"
+    "0.0.2"
   )
   hist <- withr::with_dir(
     project,

@@ -83,10 +83,39 @@ To query build history in a checkout, use \code{\link[=projr_manifest_changes]{p
 \code{\link[=projr_manifest_file_history]{projr_manifest_file_history()}}.
 }
 \examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+\donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+# Copy the output of the latest build of a local project
+out <- file.path(tempdir(), "projr-example-get-out")
+projr_get_local(path = dir, label = "output", out = out)
+unlink(out, recursive = TRUE)
+\dontshow{options(old_opt)}
+}
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+
 \dontrun{
-projr_get_local(path = "../analysis", label = "output", out = "downloads")
-# An exact snapshot from a local tree-v1 store
-projr_get_local(path = "../cas-store", snapshot = snapshot_id, out = "downloads")
+# Need network access to GitHub
 projr_get_github(repo = "owner/analysis@main", label = "raw-data")
 projr_get("github", remote = "reports", version = "1.2.0", out = "downloads")
 }

@@ -125,8 +125,9 @@
 # The command that runs the helper, chosen once per session: a Python that
 # already has huggingface_hub (>= 1.0) and hf_xet (`PROJR_PYTHON`, else
 # `python3`, else `python`), else uv, which provides a Python and the packages
-# named in the script's PEP 723 header from its own cache. Finding no uv, projr
-# offers to install one (see `.uv_ensure()`).
+# named in the script's PEP 723 header from its cache under projr's cache
+# directory (see `.uv_env()`). Finding no uv, projr offers to install one (see
+# `.uv_ensure()`).
 .hf_helper_command <- function() {
   if (!is.null(.hf_state$runner)) {
     return(.hf_state$runner)
@@ -146,8 +147,10 @@
   }
   if (is.null(runner)) {
     uv <- .uv_ensure("use Hugging Face repositories")
+    .uv_env_consent("use Hugging Face repositories", uv)
     runner <- list(
       command = uv,
+      env = .uv_env(),
       # --no-config: ignore uv.toml and pyproject.toml settings (for example
       # another package index) in the working directory and its parents.
       args = c("run", "--quiet", "--no-config", "--script", script)
@@ -197,7 +200,7 @@
     stdin = input,
     error_on_status = FALSE,
     wd = tempdir(),
-    env = .hf_helper_env()
+    env = c(.hf_helper_env(), runner$env)
   )
   out <- tryCatch(
     jsonlite::fromJSON(result$stdout, simplifyVector = FALSE),

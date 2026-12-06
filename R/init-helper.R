@@ -66,29 +66,6 @@
   invisible(TRUE)
 }
 
-# gather metadata and tool selection
-# ----------------------------
-.init_prompt_init <- function() {
-  # package name
-  # document engine and related
-  nm_list_engine <- .init_prompt_engine()
-
-  # get metadata
-  nm_list_metadata <- .init_prompt_metadata()
-
-  # get README requirements
-  nm_list_readme <- .init_prompt_readme(nm_list_metadata)
-
-  # get git and gh settings
-  nm_list_git_gh <- .init_prompt_git_gh()
-
-  nm_list_engine |>
-    append(nm_list_metadata) |>
-    append(nm_list_readme) |>
-    append(nm_list_git_gh)
-}
-
-
 .init_description <- function(nm_list) {
   if (!.init_description_check()) {
     return(invisible(FALSE))
@@ -146,22 +123,6 @@
 
 .init_description_check <- function() {
   !.is_file_exists_description()
-}
-
-.init_dep <- function() {
-  if (file.exists(.path_get("_dependencies.R"))) {
-    dep <- readLines(.path_get("_dependencies.R"), warn = FALSE)
-  } else {
-    dep <- NULL
-  }
-  dep <- c(
-    dep,
-    "library(projr)",
-    ""
-  ) |>
-    unique()
-  writeLines(dep, .path_get("_dependencies.R"))
-  invisible(TRUE)
 }
 
 # The managed markers also identify an initialized ignore file. Seed editable
@@ -259,281 +220,6 @@
   .renv_lockfile_path_get() |> file.exists()
 }
 
-# engine
-# ----------------------
-.init_prompt_engine <- function() {
-  nm_engine <- .init_prompt_ind_engine()
-  nm_format <- .init_prompt_ind_format(nm_engine)
-  nm_filename <- .init_prompt_ind_filename(nm_engine)
-  list(
-    engine = nm_engine,
-    format = nm_format,
-    filename = nm_filename
-  )
-}
-
-.init_prompt_ind_engine <- function() {
-  if (.init_engine_check_exists()) {
-    return(NULL)
-  }
-  answer_auto <- Sys.getenv(
-    "PROJR_TEST_ENGINE",
-    unset = "Bookdown project"
-  )
-  nm_engine <- .init_prompt_ind(
-    .var = NULL,
-    nm_item_long = "document engine",
-    option_default = c(
-      "Quarto project",
-      "Quarto document",
-      "Bookdown project",
-      "RMarkdown document"
-    ),
-    allow_specify_other = FALSE,
-    allow_complete_later = FALSE,
-    answer_translate = NULL,
-    answer_auto = answer_auto
-  )
-  long_to_short_vec_engine <- c(
-    `Quarto project` = "quarto_project",
-    `Quarto document` = "quarto_document",
-    `Bookdown project` = "bookdown",
-    `RMarkdown document` = "rmd"
-  )
-  nm_engine <- long_to_short_vec_engine[[nm_engine]]
-}
-
-.init_prompt_ind_format <- function(nm_engine) {
-  if (.init_engine_check_exists()) {
-    return(NULL)
-  }
-  switch(
-    nm_engine,
-    "quarto_project" = .init_prompt_ind(
-      .var = NULL,
-      nm_item_long = "Quarto project type",
-      option_default = c(
-        "Website",
-        "Book"
-      ),
-      allow_specify_other = FALSE,
-      allow_complete_later = FALSE,
-      answer_auto = "Book"
-    ) |>
-      tolower(),
-    "quarto_document" = .init_prompt_ind(
-      .var = NULL,
-      nm_item_long = "Quarto output format",
-      option_default = c(
-        "HTML",
-        "PDF",
-        "Word",
-        "Beamer",
-        "PowerPoint",
-        "RevealJS"
-      ),
-      allow_specify_other = FALSE,
-      allow_complete_later = FALSE,
-      answer_auto = "HTML"
-    ) |>
-      tolower(),
-    "rmd" = .init_prompt_ind(
-      .var = NULL,
-      nm_item_long = "RMarkdown output format",
-      option_default = c(
-        "HTML",
-        "PDF",
-        "Word",
-        "Notebook",
-        "Beamer",
-        "PowerPoint",
-        "IOSlides",
-        "RevealJS",
-        "Slidy"
-      ),
-      allow_specify_other = FALSE,
-      allow_complete_later = FALSE,
-      answer_auto = "HTML"
-    ) |>
-      tolower()
-  )
-}
-
-.init_prompt_ind_filename <- function(nm_engine) {
-  if (.init_engine_check_exists()) {
-    return(NULL)
-  }
-  switch(
-    nm_engine,
-    "quarto_document" = .init_prompt_ind(
-      .var = NULL,
-      nm_item_long = "initial qmd file name",
-      option_default = .init_prompt_ind(
-        .var = NULL,
-        nm_item_long = "initial qmd file name",
-        option_default = NULL,
-        allow_specify_other = TRUE,
-        allow_complete_later = FALSE,
-        answer_auto = "HTML"
-      ),
-      allow_specify_other = FALSE,
-      allow_complete_later = FALSE,
-      answer_auto = "HTML"
-    ),
-    "rmd" = .init_prompt_ind(
-      .var = NULL,
-      nm_item_long = "initial Rmd file name",
-      option_default = NULL,
-      allow_specify_other = TRUE,
-      allow_complete_later = FALSE,
-      answer_auto = "HTML"
-    )
-  )
-}
-
-# metadata
-.init_prompt_metadata <- function() {
-  nm_pkg <- basename(.path_get())
-  if (!.is_test()) {
-    .cli_info("Project name is `{nm_pkg}`")
-  }
-  if (!.is_file_exists_description()) {
-    nm_first <- .init_prompt_ind_first()
-    nm_last <- .init_prompt_ind_last()
-    nm_email <- .init_prompt_ind_email()
-    nm_title <- .init_prompt_ind_title()
-    nm_license <- .init_prompt_ind_license()
-  } else {
-    nm_license <- .init_prompt_ind_license()
-    nm_license_detail <- !is.null(nm_license) && nm_license == "Proprietary"
-    if (nm_license_detail) {
-      # if extra details neede
-      nm_first <- .init_prompt_ind_first() # nolint
-      nm_last <- .init_prompt_ind_last() # nolint
-    } else {
-      nm_first <- NULL
-      nm_last <- NULL
-    }
-    nm_email <- NULL
-    nm_title <- "TITLE"
-  }
-  list(
-    pkg = nm_pkg,
-    first = nm_first,
-    last = nm_last,
-    email = nm_email,
-    title = nm_title,
-    license = nm_license
-  )
-}
-
-
-.init_prompt_ind_first <- function() {
-  .init_prompt_ind(
-    .var = "FIRST_NAME",
-    nm_item_long = "your first name",
-    allow_specify_other = TRUE,
-    allow_complete_later = TRUE,
-    answer_auto = "FIRST_NAME"
-  )
-}
-
-.init_prompt_ind_last <- function() {
-  .init_prompt_ind(
-    .var = "LAST_NAME",
-    nm_item_long = "your last name",
-    allow_specify_other = TRUE,
-    allow_complete_later = TRUE,
-    answer_auto = "LAST_NAME"
-  )
-}
-
-.init_prompt_ind_email <- function() {
-  .init_prompt_ind(
-    .var = "EMAIL",
-    nm_item_long = "your email address",
-    allow_specify_other = TRUE,
-    allow_complete_later = TRUE,
-    answer_auto = "USER@DOMAIN.COM"
-  )
-}
-
-.init_prompt_ind_title <- function() {
-  .init_prompt_ind(
-    .var = "TITLE",
-    nm_item_long = "the project title",
-    allow_specify_other = TRUE,
-    allow_complete_later = TRUE,
-    answer_auto = "TITLE"
-  )
-}
-
-.init_prompt_ind_license <- function() {
-  if (file.exists(.path_get("LICENSE.md"))) {
-    return(NULL)
-  }
-
-  option_license_vec <- c(
-    "CC-BY (good for data and analysis projects - permissive, but requires attribution)", # nolint
-    "Apache 2.0 (good for function packages - permissive with patent protection)", # nolint
-    "CC0 (dedicates to public domain)",
-    "Proprietary (private code, i.e. no-one may use, share or change it)"
-  )
-  long_to_short_license_vec <- stats::setNames(
-    c(
-      "CC-BY",
-      "Apache 2.0",
-      "CC0",
-      "Proprietary"
-    ),
-    option_license_vec
-  )
-
-  .init_prompt_ind(
-    .var = "LICENSE",
-    nm_item_long = "license",
-    option_default = option_license_vec,
-    allow_specify_other = FALSE,
-    allow_complete_later = TRUE,
-    answer_translate = long_to_short_license_vec,
-    answer_auto = "ccby"
-  )
-}
-
-# readme
-.init_prompt_readme <- function(nm_list_metadata) {
-  answer_readme <- .init_prompt_readme_create()
-  .init_readme_create(answer_readme, nm_list_metadata)
-  readme <- if (answer_readme != 3) .readme_read()
-  .readme_render()
-  list(
-    answer_readme = answer_readme,
-    readme = readme
-  )
-}
-
-.init_prompt_readme_create <- function() {
-  if (.is_test()) {
-    return(2)
-  }
-  if (.init_prompt_readme_check_exists()) {
-    return(3)
-  }
-  utils::menu(
-    c("Yes (can run R code)", "No (cannot run R code)"),
-    title = "Do you want use RMarkdown to create the README?"
-  )
-}
-
-.init_prompt_readme_check_exists <- function() {
-  any(grepl("README\\.md|README\\.Rmd", list.files()))
-}
-
-.readme_read <- function() {
-  .readme_get_path() |>
-    readLines(warn = FALSE)
-}
-
 .readme_get_path <- function() {
   switch(
     .readme_get_type(),
@@ -554,66 +240,6 @@
   readme |> writeLines(.project_write_path(.readme_get_path()))
 }
 
-.readme_render <- function() {
-  if (!file.exists(.path_get("README.Rmd"))) {
-    return(invisible(FALSE))
-  }
-  try(rmarkdown::render(
-    .readme_render_path(),
-    output_format = "md_document",
-    quiet = TRUE
-  ))
-  invisible(TRUE)
-}
-
-
-# git and github
-.init_prompt_git_gh <- function() {
-  # whether to include Git
-  answer_git <- .init_prompt_git_gh_answer_git()
-  # whether a Git remote is defined already
-  gh_exists <- .git_remote_check_exists()
-  # get username
-  nm_gh <- .init_prompt_git_gh_username(answer_git, gh_exists)
-  list(
-    answer_git = answer_git,
-    gh = nm_gh
-  )
-}
-
-.init_prompt_git_gh_answer_git <- function() {
-  if (.init_git_check_exists()) {
-    return(3)
-  }
-  .init_prompt_yn(
-    question = "Do you want to initialise a Git repo now?",
-    answer_auto = 1
-  )
-}
-
-.init_prompt_git_gh_username <- function(answer_git, gh_exists) {
-  ask <- !gh_exists & answer_git %in% c(1, 3)
-  if (!ask) {
-    return(NULL)
-  }
-  answer_gh <- .init_prompt_yn(
-    question = paste0(
-      "Do you want to create a GitHub remote and synchronise?\n",
-      "projr will create the repository and push the current branch." # nolint
-    )
-  )
-  if (answer_gh == 2) {
-    return(NULL)
-  }
-  .init_prompt_ind(
-    .var = "GITHUB_USER_NAME",
-    nm_item_long = "GitHub user/organisation name",
-    allow_specify_other = TRUE,
-    allow_complete_later = TRUE,
-    answer_auto = "GITHUB_USER_NAME"
-  )
-}
-
 # ============================
 # convenience environment variables
 # ============================
@@ -623,15 +249,16 @@
 #' Lists optional project metadata variables missing from the user's
 #' `.Renviron` (or the file named by `R_ENVIRON_USER`). In an interactive
 #' session, asks before appending empty entries to that file. Fill in the
-#' desired values and restart R to use them in [projr_init_prompt()].
+#' desired values and restart R to use them in [projr_init()].
 #'
 #' @return Invisibly returns `TRUE` when entries were appended and `FALSE`
 #'   otherwise.
+#' @export
 #' @examples
 #' \dontrun{
+#' # Edits your user .Renviron file
 #' projr_init_renviron()
 #' }
-#' @export
 projr_init_renviron <- function() {
   path <- Sys.getenv("R_ENVIRON_USER")
   if (!nzchar(path)) {
@@ -691,77 +318,6 @@ projr_init_renviron <- function() {
 # initialisation
 # ============================
 
-.init_license <- function(nm_list) {
-  .init_license_create(
-    x = nm_list[["license"]],
-    nm_first = nm_list[["first"]],
-    nm_last = nm_list[["last"]]
-  )
-
-  invisible(TRUE)
-}
-
-.init_readme <- function(nm_list) {
-  # automatic for testing
-  if (.is_test()) {
-    .init_readme_auto()
-    return(.init_readme_auto())
-  }
-  # pre-existing README
-  readme_list <- .init_readme_pre_existing()
-  if (!is.null(readme_list[["readme"]])) {
-    return(readme_list)
-  }
-  # create afresh
-  answer_readme <- .init_prompt_readme_create()
-  .init_readme_create(answer_readme, nm_list)
-  fn_readme <- paste0("README.", if (answer_readme == 1) "Rmd" else "md")
-  path_readme <- .path_get(fn_readme)
-  list(readme = readLines(path_readme, warn = FALSE), path_readme = path_readme)
-}
-
-.init_readme_auto <- function() {
-  .init_readme_write(rmd = FALSE)
-  answer_readme <- 2
-  fn_readme <- paste0("README.", ifelse(answer_readme == 1, "Rmd", "md"))
-  path_readme <- .path_get(fn_readme)
-  readme <- readLines(path_readme, warn = FALSE)
-  list(readme = readme, path_readme = path_readme)
-}
-
-.init_readme_pre_existing <- function() {
-  fn_vec <- list.files(.path_get())
-  if (any(grepl("^README\\.md$", fn_vec))) {
-    fn_readme <- "README.md"
-    path_readme <- .path_get(fn_readme)
-    readme <- readLines(path_readme, warn = FALSE)
-    return(list(readme = readme, path_readme = path_readme))
-  } else if (any(grepl("^README\\.Rmd$", fn_vec))) {
-    fn_readme <- "README.Rmd"
-    path_readme <- .path_get(fn_readme)
-    readme <- readLines(path_readme, warn = FALSE)
-    return(list(readme = readme, path_readme = path_readme))
-  }
-  list(readme = NULL, path_readme = NULL)
-}
-
-.init_readme_create <- function(answer_readme, nm_list = list()) {
-  if (answer_readme %in% c(1, 2)) {
-    .init_readme_write(
-      rmd = answer_readme == 1,
-      answers = .init_readme_answers(nm_list)
-    )
-  }
-}
-
-.init_license_create <- function(x, nm_first, nm_last) {
-  if (is.null(x)) {
-    return(invisible(FALSE))
-  }
-  .init_license_create_impl(x, nm_first, nm_last)
-  invisible(x)
-}
-
 .init_license_create_impl <- function(x, nm_first, nm_last) {
   opt_vec <- c(
     "ccby",
@@ -790,10 +346,6 @@ projr_init_renviron <- function() {
   }
   .init_git(TRUE, commit)
   invisible(TRUE)
-}
-
-.init_git_check_exists <- function() {
-  dir.exists(.path_get(".git"))
 }
 
 .init_git_commit <- function(prompt = .is_interactive_and_not_test()) {
@@ -957,43 +509,6 @@ projr_init_renviron <- function() {
   )
 }
 
-
-# citations
-# --------------------------
-.init_cite <- function(answer_readme) {
-  .init_cite_citation(answer_readme)
-  .init_cite_cff()
-  .init_cite_codemeta()
-  invisible(TRUE)
-}
-
-.init_cite_citation <- function(answer_readme) {
-  .init_cite_inst_citation()
-  .init_cite_citation_readme(answer_readme)
-}
-
-.init_cite_inst_citation <- function() {
-  if (file.exists(.path_get("inst", "CITATION"))) {
-    return(invisible(FALSE))
-  }
-  projr_yml_cite_set(inst_citation = TRUE)
-  .dep_install("cffr")
-  .cite_citation_set()
-}
-
-
-.init_cite_citation_readme <- function(answer_readme) {
-  switch(
-    as.character(answer_readme),
-    "1" = .init_cite_citation_readme_add_file(
-      .path_get("README.Rmd")
-    ),
-    "2" = .init_cite_citation_readme_add_file(
-      .path_get("README.md")
-    ),
-    "3" = invisible(FALSE)
-  )
-}
 
 .init_cite_citation_readme_add_rmd <- function() {
   .dep_add("cffr")

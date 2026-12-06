@@ -20,3 +20,24 @@ then a lower-precendence file's setting
 (i.e. from \verb{_projr-<profile>.yml} or \verb{_projr.yml}) is used.
 Empty settings are by default indicated by \code{~}.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-profile-local")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Settings for this machine only (ignored by Git)
+projr_profile_create_local()
+file.exists("_projr-local.yml")
+projr_profile_delete_local()
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

@@ -23,12 +23,40 @@
 #'     `expected`, `actual`), where `issue` is one of `"missing_file"`,
 #'     `"missing_hash"`, `"hash_mismatch"`, `"extra_file"` or `"error"`.
 #' @seealso [projr_get()], [projr_restore_check()], [projr_restore()]
+#' @export
 #' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-get-check")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
+#' projr_get_check("local", path = dir, label = "output", verify = TRUE)
+#' \dontshow{options(old_opt)}
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
+#'
 #' \dontrun{
-#' projr_get_check("local", path = "../analysis", label = "output")
+#' # Needs network access to GitHub
 #' projr_get_check("github", repo = "owner/analysis@main", verify = TRUE)
 #' }
-#' @export
 projr_get_check <- function(type, ..., verify = FALSE) {
   .assert_in_single(type, .opt_remote_get_type(), TRUE)
   .assert_flag(verify, TRUE)
@@ -54,12 +82,41 @@ projr_get_check <- function(type, ..., verify = FALSE) {
 #'   against the recorded hashes.
 #' @inherit projr_get_check return
 #' @seealso [projr_restore()], [projr_get_check()]
-#' @examples
-#' \dontrun{
-#' projr_restore_check()
-#' projr_restore_check(version = "1.2.3", verify = TRUE)
-#' }
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-restore-check")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  raw-data:",
+#'     "    path: _raw_data",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#' # Archive the raw data and output in a local folder
+#' projr_yml_dest_add_local("archive", content = c("raw-data", "output"), path = "_archive")
+#' dir.create("_raw_data")
+#' writeLines("a,b", "_raw_data/data.csv")
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(msg = "First build", project = dir)
+#' projr_restore_check(destination = "archive", verify = TRUE)
+#' \dontshow{options(old_opt)}
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_restore_check <- function(
   label = NULL,
   version = NULL,

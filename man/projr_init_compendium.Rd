@@ -32,9 +32,24 @@ Repository lines are passed verbatim to \verb{repos clone}. Projects build in
 the order supplied. Use an empty vector or list to clear an inherited entry.
 }
 \examples{
-\dontrun{
-projr_init_compendium(c("owner/analysis analysis"), "analysis")
-}
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-compendium")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:"
+  ),
+  "_projr.yml"
+)
+
+projr_init_compendium(
+  repos = "owner/analysis analysis",
+  projects = "analysis"
+)
+projr_yml_get()$comp
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }
 \seealso{
 \code{\link[=projr_comp_clone]{projr_comp_clone()}}, \code{\link[=projr_init_workspace]{projr_init_workspace()}}

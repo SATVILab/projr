@@ -20,8 +20,21 @@ License configuration (character or list) or NULL if no license is configured.
 Get license configuration for a specific directory label from \verb{_projr.yml}.
 }
 \examples{
-\dontrun{
-# Get license for output directory
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-license-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dir_license_set("CC-BY", "output")
 projr_yml_dir_license_get("output")
-}
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

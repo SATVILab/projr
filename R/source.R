@@ -46,21 +46,42 @@
 #'   excludes. See the `content` settings in `vignette("configuration")`.
 #' @return Invisibly returns `TRUE`.
 #' @seealso [projr_restore()], [projr_get_local()], [projr_get_github()]
-#' @examples
-#' \dontrun{
-#' projr_source()
-#' projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
-#' projr_source(conflict = "remote")
-#' projr_source(log = TRUE)
-#' projr_source(
-#'   "raw-preprocessed",
-#'   remote = "preprocessed",
-#'   from = "output-processed-data",
-#'   root = "raw-data-processed",
-#'   files = c("**/*.fcs", "!**/qc/**")
-#' )
-#' }
 #' @export
+#' @examples
+#' # A producer project with one completed build
+#' producer <- file.path(tempdir(), "projr-example-producer")
+#' dir.create(producer)
+#' old_wd <- setwd(producer)
+#' writeLines(
+#'   c("directories:", "  output:", "    path: _output", "build:", "  git: false"),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("a,b", projr::projr_path_get("output", "data.csv"))',
+#'   "make.R"
+#' )
+#' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' # Builds take a few seconds
+#' projr_build_patch(project = producer)
+#'
+#' # A consumer project that reads the producer's output as raw data
+#' consumer <- file.path(tempdir(), "projr-example-consumer")
+#' dir.create(consumer)
+#' setwd(consumer)
+#' writeLines(
+#'   c("directories:", "  raw-data:", "    path: _raw_data"),
+#'   "_projr.yml"
+#' )
+#' projr_yml_remote_add_project("producer", path = producer)
+#' projr_yml_source_add("producer", content = c("raw-data" = "output"))
+#' projr_source()
+#' list.files("_raw_data")
+#' unlink(consumer, recursive = TRUE)
+#' \dontshow{options(old_opt)}
+#' }
+#' setwd(old_wd)
+#' unlink(producer, recursive = TRUE)
 projr_source <- function(
   label = NULL,
   remote = NULL,

@@ -48,7 +48,6 @@ reference:
   contents:
   - projr_init
   - projr_init_full
-  - projr_init_prompt
   - projr_init_all
   - projr_build
   - projr_build_dev
@@ -60,6 +59,7 @@ reference:
   - projr_build_check_packages
   - projr_comp_clone
   - projr_uv_install
+  - projr_cache_clear
   - projr_init_hf
   - projr_get
   - projr_get_local

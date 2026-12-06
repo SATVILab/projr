@@ -93,10 +93,6 @@
   .format_string_for_comparison(Sys.info()["sysname"]) == "windows"
 }
 
-.set_no_git_prompt <- function() {
-  Sys.setenv("GIT_TERMINAL_PROMPT" = "0")
-}
-
 
 # Check if running in CRAN test mode
 # CRAN mode skips:

@@ -71,3 +71,22 @@ builds. The address and transfer settings are written under
 \verb{remotes.local.<title>}, and the selection, with its \code{content}, under
 \code{build.dest}.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dest-local")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_dest_add_local("archive", content = "output", path = "_archive")
+projr_yml_get()$build$dest
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}
