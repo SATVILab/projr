@@ -177,7 +177,7 @@
   }
 
   required <- c(
-    if (length(quarto)) "quarto",
+    if (length(quarto) && !nzchar(.build_quarto_path())) "quarto",
     if ("bookdown" %in% names(engines)) "bookdown",
     if (readme && .build_readme_rmd_render_detect_pkg_use()) "pkgbuild"
   )
@@ -192,7 +192,7 @@
   if (length(runtime) && !rmd && length(quarto) && !"quarto" %in% absent) {
     # Let Quarto identify the engine, including project metadata and markdown-
     # only or Jupyter documents that can render without an R runtime.
-    if (!requireNamespace("quarto", quietly = TRUE)) {
+    if (!.build_quarto_available()) {
       # Some versions of the R wrapper import rmarkdown themselves.
       absent <- c(absent, runtime)
     } else {
@@ -209,7 +209,7 @@
         if (full_project) {
           excluded <- attr(engines, "excluded_documents", exact = TRUE)
           members <- if (length(excluded)) {
-            metadata <- quarto::quarto_inspect(project, quiet = TRUE)
+            metadata <- .build_quarto_inspect(project)
             setdiff(as.character(metadata$files$input), excluded)
           } else {
             project
@@ -219,7 +219,7 @@
         rmd <- any(vapply(
           inputs,
           function(input) {
-            "knitr" %in% quarto::quarto_inspect(input, quiet = TRUE)$engines
+            "knitr" %in% .build_quarto_inspect(input)$engines
           },
           logical(1)
         ))

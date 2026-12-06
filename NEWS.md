@@ -1,5 +1,11 @@
 # projr (development version)
 
+* Quarto documents, Jupyter notebooks, and Quarto projects now render and
+  inspect directly through the Quarto CLI (`QUARTO_PATH` or `quarto` on `PATH`)
+  via `processx` when the `quarto` R package is not installed, honouring
+  profiles, `args_engine` options (`output_file`, `metadata`, `execute_params`,
+  etc.), the build's R executable and renv libraries; dependency checks accept
+  either the R package or the CLI (#1237).
 * CRAN preparation (#146), continued: most exported help pages now have
   examples that run in the temporary directory (builds, restores and other
   slower examples under `\donttest{}`); the remaining `\dontrun{}` examples

@@ -440,7 +440,12 @@ together in alphabetical order. Automatic R discovery skips configured hooks,
 underscore-prefixed scripts and `renv_repos.R`.
 
 Renderers retain their own working-directory conventions, including Quarto's
-`execute-dir` and R Markdown's `knit_root_dir`. To pass options from R,
+`execute-dir` and R Markdown's `knit_root_dir`. When the `quarto` R package is
+not installed, projr renders and inspects Quarto documents, notebooks and
+projects directly through the Quarto CLI (`QUARTO_PATH` or `quarto` on `PATH`),
+mapping `args_engine` options (`profile`, `output_file`, `metadata`,
+`execute_params`, `quarto_args`, etc.) to CLI flags while keeping the build's
+working directory, R executable and renv libraries. To pass options from R,
 use `args_engine` in the build call. Group options by engine when the
 selection mixes engines. See [options for a build engine](build-process.html#options-for-a-build-engine).
 

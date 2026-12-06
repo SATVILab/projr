@@ -671,6 +671,7 @@ See `vignette("environment")` for the full list of environment variables.
 | `profile` build argument | `PROJR_PROFILE`, `profile` key | |
 | `PROJR_PROFILE` | `profile` key | Comma- or semicolon-separated. |
 | `QUARTO_PROFILE` | `profile.quarto` | `args_engine` `profile` option takes precedence. |
+| `QUARTO_PATH` | Quarto CLI discovery | Path to the `quarto` executable when rendering or inspecting via the CLI fallback. |
 | `RENV_PROFILE` | `profile.renv` | Single renv profile name (or `"default"`). |
 | `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |
 | `scripts` argument of `projr_build_dev()` | `dev.scripts`, `build.scripts` | With a pipeline, replaces the inline scripts. |
