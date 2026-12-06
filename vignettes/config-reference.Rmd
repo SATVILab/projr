@@ -34,7 +34,7 @@ The merged configuration takes each value from the highest layer that sets it:
 3. `_projr.yml`
 
 Mappings merge key by key, so a profile can change one setting and keep the
-rest. Scalars and lists of plain values replace the lower value. The
+rest. Scalars and lists, including lists of mappings, replace the lower value. The
 following keys always replace lower layers whole, including with an empty
 list (`[]`): `build.scripts`, `dev.scripts`, `build.pipeline`, `dev.pipeline`,
 `pipelines.<name>.scripts`, `pipelines.<name>.stages.<stage>.scripts`,
@@ -129,7 +129,9 @@ build:
       split: {max-size: 1.9GB}     # GitHub and Zenodo; false or mapping
   source:                          # replaced whole; name, list or mapping
     codebook:                      # a remote title or <type>:<title>
-      content: [raw-data]          # raw labels or globs, or {ours: theirs}
+      content:                     # raw labels or globs, {ours: theirs}, or a selection
+        - raw-*
+        - raw-data: {from: output, root: fcs, files: ["**/*.fcs", "!**/qc/**"]}
       version: latest              # latest | x | x.y | x.y.z
       cue: if-empty                # if-empty | if-change | always | never
       inspect: manifest            # manifest | file | none
@@ -385,7 +387,10 @@ name any remote type.
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `build.source.content`, `build.source.<name>.content` | List of raw labels or globs, or a mapping `ours: theirs` | All declared raw labels | A mapping replaces a lower `content` whole. |
+| `build.source.content`, `build.source.<name>.content` | List of raw labels or globs, or a mapping `ours: theirs` or `ours: {from, root, files}` | All declared raw labels | A mapping replaces a lower `content` whole. |
+| `build.source.content.<label>.from` | Remote label | `<label>` | The remote's label for ours. |
+| `build.source.content.<label>.root` | Relative folder path, `/`-separated, no patterns | None | Only files under it are fetched, installed without the `root` prefix. |
+| `build.source.content.<label>.files` | List of patterns | All files | Relative to `root`. `*` and `?` match within a folder, `**` across folders; `!` excludes; later patterns win. Each including pattern must match a file. See [selecting files](configuration.html#selecting-files-within-a-remote-label). |
 | `build.source.version`, `build.source.<name>.version` | `latest`, `x`, `x.y`, `x.y.z` | `latest` | Must be `latest` for `url`, `zenodo` and `stage: dev` project remotes. |
 | `build.source.cue`, `build.source.<name>.cue` | `if-empty`, `if-change`, `always`, `never` | `if-empty` | `projr_source()` defaults to `if-change`. |
 | `build.source.inspect`, `build.source.<name>.inspect` | `manifest`, `file`, `none` | `manifest` | |
