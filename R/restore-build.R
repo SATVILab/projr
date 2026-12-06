@@ -62,12 +62,14 @@
 #' dir.create("_raw_data")
 #' writeLines("a,b", "_raw_data/data.csv")
 #' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' # Builds take a few seconds
 #' projr_build_patch(msg = "First build", project = dir)
 #' # Delete the raw data, then restore it from the archive
 #' unlink("_raw_data", recursive = TRUE)
 #' projr_restore(label = "raw-data", destination = "archive")
 #' list.files("_raw_data")
+#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)

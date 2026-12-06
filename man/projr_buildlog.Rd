@@ -38,10 +38,12 @@ writeLines(
   "analysis.R"
 )
 \donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
 # Builds take a few seconds
 projr_build_patch(msg = "First build", project = dir)
 record <- projr_buildlog()
 record$version
+\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

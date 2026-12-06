@@ -126,9 +126,11 @@ writeLines(
 )
 
 \donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
 # Run analysis.R; the output stays in the build cache
 projr_build_dev(project = dir)
 projr_path_get("output", "result.txt")
+\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

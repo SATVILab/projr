@@ -124,6 +124,7 @@ writeLines(
   "analysis.R"
 )
 \donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
 # Builds take a few seconds
 projr_build_patch(msg = "First build", project = dir)
 version <- projr_version_get()
@@ -131,6 +132,7 @@ projr_manifest_file_last_change("result.txt", label = "output")
 projr_manifest_file_history("result.txt", label = "output")
 projr_manifest_file_first("result.txt", label = "output")
 projr_manifest_file_changed("result.txt", "output", version_from = version)
+\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

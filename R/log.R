@@ -367,8 +367,10 @@
 #'   "analysis.R"
 #' )
 #' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' projr_build_dev(project = dir)
 #' projr_log_clear()
+#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
@@ -759,8 +761,10 @@ projr_log_clear <- function(
 #'   "analysis.R"
 #' )
 #' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' projr_build_dev(project = dir)
 #' projr_log_view()
+#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)

@@ -168,9 +168,12 @@
         R_LIBS_USER = libs,
         R_LIBS_SITE = "NULL"
       ),
-      # The build kills the session's process tree when it ends. No processx
-      # supervisor: it would keep connections open in the calling session.
-      extra = list(cleanup_tree = TRUE)
+      # The supervisor also kills the session if the calling R process dies.
+      # Help-page examples turn it off: it keeps two connections open.
+      extra = list(
+        cleanup_tree = TRUE,
+        supervise = !isFALSE(getOption("projr.supervise"))
+      )
     ))
     # Use the same source checkout when the caller loaded projr with pkgload.
     path <- getNamespaceInfo(asNamespace("projr"), "path")

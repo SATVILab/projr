@@ -100,6 +100,7 @@ writeLines(
   "analysis.R"
 )
 \donttest{
+\dontshow{old_opt <- options(projr.supervise = FALSE)}
 # Builds take a few seconds
 projr_build_patch(msg = "First build", project = dir)
 writeLines(
@@ -113,6 +114,7 @@ projr_manifest_changes()
 projr_manifest_changes(label = "output")
 projr_manifest_range(projr_buildlog()$version)
 projr_manifest_last_change()
+\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

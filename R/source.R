@@ -61,6 +61,7 @@
 #'   "make.R"
 #' )
 #' \donttest{
+#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' # Builds take a few seconds
 #' projr_build_patch(project = producer)
 #'
@@ -77,6 +78,7 @@
 #' projr_source()
 #' list.files("_raw_data")
 #' unlink(consumer, recursive = TRUE)
+#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(producer, recursive = TRUE)

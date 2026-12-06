@@ -13,10 +13,10 @@
 * Parallel hashing with `settings.hashing.approach: legacy` now uses socket
   workers on every platform instead of forked ones, which R could not reap
   after callr had started a process, delaying R's exit by ten seconds with
-  "unable to terminate some child processes". The build's R session no
-  longer starts a processx supervisor, so no connections stay open in the
-  calling session; the build still kills the session's process tree when it
-  ends.
+  "unable to terminate some child processes". Setting `options(projr.supervise = FALSE)` stops the build's R session
+  starting a processx supervisor, which keeps two connections open in the
+  calling session; the help-page examples use it. The supervisor stays on by
+  default so the build's R session stops if the calling R process dies.
 * CRAN preparation (#146): `DESCRIPTION` lists the bundled BLAKE3 and
   licence-template authors and the optional system requirements, and
   `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
