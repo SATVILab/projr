@@ -562,6 +562,7 @@ with_dir <- function(new, code) {
 #'
 #' @seealso The [data chapter](https://r-pkgs.org/data.html) of [R
 #'   Packages](https://r-pkgs.org).
+#' @return Invisibly returns `TRUE` after saving the requested data object(s).
 #' @export
 #' @examples
 #' \dontrun{

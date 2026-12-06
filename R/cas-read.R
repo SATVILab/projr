@@ -26,8 +26,10 @@
   # A direct producer read is pinned to one Git commit. Fetch its tracked
   # project locator from the same commit used for YAML and ordinary manifests.
   if (type == "github" && !is.null(producer$read) && is.null(project)) {
-    project <- file.path(stage, "producer")
-    fs::dir_create(project)
+    # The locator is built from the resolved project path (/private/var on
+    # macOS), so resolve it here too.
+    project <- fs::dir_create(file.path(stage, "producer"))
+    project <- as.character(fs::path_real(project))
     locator <- .cas_gh_locator(project, key, snapshot)
     contents <- producer$read(as.character(fs::path_rel(locator, project)))
     if (!is.null(contents)) {

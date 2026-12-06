@@ -26,6 +26,10 @@ Default is 10. Set to NULL or NA to show the entire file.}
 \item{show_header}{Logical. Whether to print a short header including the
 logfile path and last modification time. Default is TRUE.}
 }
+\value{
+Invisibly returns the displayed log lines as a character vector, or
+\code{NULL} when no log file is found.
+}
 \description{
 Display the last N lines of a detailed build log file.
 }

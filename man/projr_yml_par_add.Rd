@@ -11,6 +11,10 @@ projr_yml_par_add(profile = "default")
 If \code{NULL}, then the default profile is used.
 Default is \code{"default"}.}
 }
+\value{
+Invisibly returns \code{TRUE} if the \code{parameters} key was added, or
+\code{FALSE} if it already existed.
+}
 \description{
 Add the \code{parameters} key to the \code{projr} configuration.
 }

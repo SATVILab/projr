@@ -50,6 +50,9 @@ Whether to save data to a temporary directory
 or directly to the package directory.
 Default is the temporary directory (TRUE).}
 }
+\value{
+Invisibly returns \code{TRUE} after saving the requested data object(s).
+}
 \description{
 Stage datasets for the current build. Production builds collect public datasets
 in the project's \verb{data/} directory and internal datasets in \code{R/sysdata.rda}.

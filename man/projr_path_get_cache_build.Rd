@@ -46,5 +46,5 @@ This distinctiion is only relevant when \code{create = TRUE}, as it
 determines what directory is attempted to be created.
 }
 \seealso{
-.path_get.path_get_dir
+\code{\link[=projr_path_get]{projr_path_get()}}, \code{\link[=projr_path_get_dir]{projr_path_get_dir()}}
 }

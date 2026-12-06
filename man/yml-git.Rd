@@ -62,6 +62,9 @@ Default is \code{TRUE}.}
 \verb{_projr.yml}. A named profile updates \verb{_projr-<profile>.yml}.
 With \code{NULL}, read the merged active settings and write to \verb{_projr.yml}.}
 }
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
+}
 \description{
 \code{projr_yml_git_set()} sets Git options for the project.
 

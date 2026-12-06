@@ -176,7 +176,7 @@
 #' Default is \code{NULL}, which uses the current `projr` profile.
 #' @return character.
 #' Path to the cache (sub-)directory for `projr` builds.
-#' @seealso.path_get.path_get_dir
+#' @seealso [projr_path_get()], [projr_path_get_dir()]
 #' @export
 projr_path_get_cache_build_dir <- function(
   ...,

@@ -1,0 +1,41 @@
+# Contributing to projr
+
+Thank you for your interest in contributing to `projr`.
+
+## Reporting bugs and requesting features
+
+- Please check [existing issues](https://github.com/SATVILab/projr/issues)
+  before opening a new one.
+- For bugs, include a minimal reproducible example, your R version
+  (`sessionInfo()`), operating system, and the relevant `_projr.yml` snippet.
+- For feature requests, describe the workflow you are trying to support.
+
+## Pull requests
+
+1. Fork the repository and create a branch from `main`.
+2. Keep changes focused and minimal.
+3. Follow the project style:
+   - Exported functions use the `projr_` prefix (`snake_case`); internal
+     helpers use a leading `.`.
+   - Use the native pipe (`|>`) and 2-space indentation.
+   - Format R code with [Air](https://posit-dev.github.io/air/):
+     ```sh
+     air format R tests
+     air format --check R tests
+     ```
+4. Update documentation with `devtools::document()` and `_pkgdown.yml` if you
+   add or remove exported functions (`pkgdown::check_pkgdown()`).
+5. Add tests under `tests/testthat/test-<feature>.R` and run the LITE test
+   suite locally before opening a pull request:
+   ```r
+   devtools::load_all()
+   .test_set_lite()
+   devtools::test()
+   ```
+6. Add a bullet to `NEWS.md` for user-visible changes.
+
+## Code of Conduct
+
+Please note that this project is released with a
+[Contributor Code of Conduct](CODE_OF_CONDUCT.md). By participating in this
+project you agree to abide by its terms.

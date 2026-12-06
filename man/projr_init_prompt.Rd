@@ -34,9 +34,9 @@ Whether the GitHub repo created (if any)
 is public or not.
 Default is \code{FALSE}.}
 }
+\value{
+Invisibly returns \code{TRUE} after initialising the project.
+}
 \description{
 Initialise project
-}
-\seealso{
-.init_renviron
 }

@@ -25,5 +25,5 @@ projr_ignore_auto()
 
 }
 \seealso{
-.ignore_add.ignore_add_git.ignore_add_rbuild
+\code{\link[=projr_ignore_file]{projr_ignore_file()}}, \code{\link[=projr_ignore_dir]{projr_ignore_dir()}}
 }

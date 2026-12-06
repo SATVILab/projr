@@ -6,6 +6,10 @@
 \usage{
 projr_profile_delete_local()
 }
+\value{
+Invisibly returns \code{TRUE} if \verb{_projr-local.yml} was deleted, or
+\code{FALSE} if it did not exist.
+}
 \description{
 Deletes \verb{_projr-local.yml} file.
 }

@@ -53,6 +53,7 @@
 #' The profile to write to.
 #' Default is "default", in which case it writes to `_projr.yml`.
 #'
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @examples
 #' \dontrun{
 #' # set all to TRUE

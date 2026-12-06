@@ -67,7 +67,12 @@ Default is \code{TRUE}.}
 
 \item{profile}{character.
 Profile to add the script to.
-If \verb{"default"`` (the default), the script is added to the default profile, which is }_projr.yml`.}
+If \code{"default"} (the default),
+the script is added to the default profile,
+which is \verb{_projr.yml}.}
+}
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
 }
 \description{
 Convenience functions to add or remove scripts

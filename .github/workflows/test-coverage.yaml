@@ -1,6 +1,11 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly coverage run (Mondays 04:00 UTC)
+    - cron: '0 4 * * 1'
   workflow_dispatch:
 
 name: test-coverage
@@ -8,9 +13,14 @@ name: test-coverage
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       PROJR_TEST_LIVE_GITHUB: 'false'
       NOT_CRAN: true
