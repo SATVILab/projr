@@ -1,7 +1,15 @@
 #include <cpp11.hpp>
+#include <R_ext/Utils.h>
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -17,21 +25,43 @@ void projr_blake3_update(blake3_hasher *hasher, const void *input, size_t length
 void projr_blake3_final(const blake3_hasher *hasher, unsigned char result[32]);
 }
 
-static std::FILE* open_binary(cpp11::r_string path) {
+namespace {
+
+enum class Algo { Blake3, Sha256, Md5 };
+
+#ifdef _WIN32
+using NativePath = std::wstring;
+#else
+using NativePath = std::string;
+#endif
+
+NativePath to_native_path(cpp11::r_string path) {
 #ifdef _WIN32
   const std::string utf8 = path;
-  int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.c_str(), -1, nullptr, 0);
-  if (!size) return nullptr;
-  std::wstring wide(size, L'\0');
-  if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.c_str(), -1, &wide[0], size))
-    return nullptr;
-  return _wfopen(wide.c_str(), L"rb");
+  int size = MultiByteToWideChar(
+      CP_UTF8, MB_ERR_INVALID_CHARS, utf8.c_str(), -1, nullptr, 0);
+  if (!size) return std::wstring();
+  std::wstring wide(static_cast<size_t>(size), L'\0');
+  if (!MultiByteToWideChar(
+          CP_UTF8, MB_ERR_INVALID_CHARS, utf8.c_str(), -1, &wide[0], size)) {
+    return std::wstring();
+  }
+  return wide;
 #else
-  return std::fopen(cpp11::safe[Rf_translateChar](path), "rb");
+  return std::string(cpp11::safe[Rf_translateChar](path));
 #endif
 }
 
-static std::string to_hex(const unsigned char* digest, size_t len) {
+std::FILE* open_binary_native(const NativePath& path) {
+#ifdef _WIN32
+  if (path.empty()) return nullptr;
+  return _wfopen(path.c_str(), L"rb");
+#else
+  return std::fopen(path.c_str(), "rb");
+#endif
+}
+
+std::string to_hex(const unsigned char* digest, size_t len) {
   const char hex[] = "0123456789abcdef";
   std::string out(len * 2, '0');
   for (size_t j = 0; j < len; ++j) {
@@ -41,9 +71,107 @@ static std::string to_hex(const unsigned char* digest, size_t len) {
   return out;
 }
 
+template <typename CheckInterrupt>
+bool hash_one_file(
+    const NativePath& path,
+    Algo algo,
+    unsigned char* buffer,
+    size_t buffer_size,
+    std::string& out_hex,
+    CheckInterrupt check_interrupt) {
+  std::unique_ptr<std::FILE, int (*)(std::FILE*)> file(
+      open_binary_native(path), std::fclose);
+  if (!file) return false;
+
+  if (algo == Algo::Blake3) {
+    blake3_hasher hasher;
+    projr_blake3_init(&hasher);
+    size_t count;
+    do {
+      if (check_interrupt()) return false;
+      count = std::fread(buffer, 1, buffer_size, file.get());
+      if (count > 0) projr_blake3_update(&hasher, buffer, count);
+    } while (count == buffer_size);
+    if (std::ferror(file.get())) return false;
+    unsigned char digest[32];
+    projr_blake3_final(&hasher, digest);
+    out_hex = to_hex(digest, sizeof(digest));
+    return true;
+  } else if (algo == Algo::Sha256) {
+    PROJR_SHA256_CTX context;
+    projr_sha256_init(&context);
+    size_t count;
+    do {
+      if (check_interrupt()) return false;
+      count = std::fread(buffer, 1, buffer_size, file.get());
+      if (count > 0) projr_sha256_update(&context, buffer, count);
+    } while (count == buffer_size);
+    if (std::ferror(file.get())) return false;
+    unsigned char digest[32];
+    projr_sha256_final(digest, &context);
+    out_hex = to_hex(digest, sizeof(digest));
+    return true;
+  } else {
+    MD5_CTX context;
+    projr_md5_init(&context);
+    size_t count;
+    do {
+      if (check_interrupt()) return false;
+      count = std::fread(buffer, 1, buffer_size, file.get());
+      if (count > 0) projr_md5_update(&context, buffer, count);
+    } while (count == buffer_size);
+    if (std::ferror(file.get())) return false;
+    unsigned char digest[16];
+    projr_md5_final(digest, &context);
+    out_hex = to_hex(digest, sizeof(digest));
+    return true;
+  }
+}
+
+void check_interrupt_fn(void* /*dummy*/) {
+  R_CheckUserInterrupt();
+}
+
+bool pending_user_interrupt() {
+  return !R_ToplevelExec(check_interrupt_fn, nullptr);
+}
+
+void atomic_fetch_min(std::atomic<size_t>& target, size_t value) {
+  size_t current = target.load(std::memory_order_relaxed);
+  while (value < current &&
+         !target.compare_exchange_weak(
+             current, value, std::memory_order_relaxed)) {
+  }
+}
+
+struct ThreadJoiner {
+  std::vector<std::thread>& threads;
+  std::atomic<bool>& cancel;
+  ~ThreadJoiner() {
+    cancel.store(true, std::memory_order_relaxed);
+    for (auto& t : threads) {
+      if (t.joinable()) t.join();
+    }
+  }
+};
+
+struct WorkerDoneGuard {
+  std::mutex& mtx;
+  std::condition_variable& cv;
+  size_t& finished;
+  ~WorkerDoneGuard() {
+    {
+      std::lock_guard<std::mutex> lock(mtx);
+      ++finished;
+    }
+    cv.notify_one();
+  }
+};
+
+}  // namespace
+
 [[cpp11::register]]
-cpp11::strings hash_files_cpp(cpp11::strings paths, std::string algorithm) {
-  enum class Algo { Blake3, Sha256, Md5 };
+cpp11::strings hash_files_cpp(cpp11::strings paths, std::string algorithm, int threads) {
   Algo algo;
   if (algorithm == "blake3") {
     algo = Algo::Blake3;
@@ -55,55 +183,132 @@ cpp11::strings hash_files_cpp(cpp11::strings paths, std::string algorithm) {
     cpp11::stop("Unknown hash algorithm: %s", algorithm.c_str());
   }
 
-  cpp11::writable::strings hashes(paths.size());
-  unsigned char buffer[65536];
+  const size_t n = static_cast<size_t>(paths.size());
+  if (n == 0) {
+    return cpp11::writable::strings(static_cast<R_xlen_t>(0));
+  }
 
+  std::vector<NativePath> native_paths;
+  native_paths.reserve(n);
   for (R_xlen_t i = 0; i < paths.size(); ++i) {
     auto path = paths[i];
     if (path == NA_STRING) cpp11::stop("Could not hash file: NA");
-    std::unique_ptr<std::FILE, int (*)(std::FILE*)> file(open_binary(path), std::fclose);
-    if (!file) cpp11::stop("Could not hash file: %s", CHAR(path));
+    native_paths.push_back(to_native_path(path));
+  }
 
-    if (algo == Algo::Blake3) {
-      blake3_hasher hasher;
-      projr_blake3_init(&hasher);
-      size_t count;
-      do {
-        cpp11::check_user_interrupt();
-        count = std::fread(buffer, 1, sizeof(buffer), file.get());
-        if (count > 0) projr_blake3_update(&hasher, buffer, count);
-      } while (count == sizeof(buffer));
-      if (std::ferror(file.get())) cpp11::stop("Could not hash file: %s", CHAR(path));
-      unsigned char digest[32];
-      projr_blake3_final(&hasher, digest);
-      hashes[i] = to_hex(digest, sizeof(digest));
-    } else if (algo == Algo::Sha256) {
-      PROJR_SHA256_CTX context;
-      projr_sha256_init(&context);
-      size_t count;
-      do {
-        cpp11::check_user_interrupt();
-        count = std::fread(buffer, 1, sizeof(buffer), file.get());
-        if (count > 0) projr_sha256_update(&context, buffer, count);
-      } while (count == sizeof(buffer));
-      if (std::ferror(file.get())) cpp11::stop("Could not hash file: %s", CHAR(path));
-      unsigned char digest[32];
-      projr_sha256_final(digest, &context);
-      hashes[i] = to_hex(digest, sizeof(digest));
-    } else {
-      MD5_CTX context;
-      projr_md5_init(&context);
-      size_t count;
-      do {
-        cpp11::check_user_interrupt();
-        count = std::fread(buffer, 1, sizeof(buffer), file.get());
-        projr_md5_update(&context, buffer, count);
-      } while (count == sizeof(buffer));
-      if (std::ferror(file.get())) cpp11::stop("Could not hash file: %s", CHAR(path));
-      unsigned char digest[16];
-      projr_md5_final(digest, &context);
-      hashes[i] = to_hex(digest, sizeof(digest));
+  constexpr size_t kBufferSize = 65536;
+
+  if (threads <= 1 || n <= 1) {
+    cpp11::writable::strings hashes(paths.size());
+    std::vector<unsigned char> buffer(kBufferSize);
+    for (size_t i = 0; i < n; ++i) {
+      std::string hex;
+      bool success = hash_one_file(
+          native_paths[i],
+          algo,
+          buffer.data(),
+          buffer.size(),
+          hex,
+          []() -> bool {
+            cpp11::check_user_interrupt();
+            return false;
+          });
+      if (!success) {
+        auto path = paths[static_cast<R_xlen_t>(i)];
+        cpp11::stop("Could not hash file: %s", CHAR(path));
+      }
+      hashes[static_cast<R_xlen_t>(i)] = hex;
     }
+    return hashes;
+  }
+
+  const size_t n_threads = std::min(static_cast<size_t>(threads), n);
+  std::vector<std::string> results(n);
+  std::vector<char> ok(n, 0);
+  std::atomic<size_t> next_index(0);
+  std::atomic<size_t> first_error(n);
+  std::atomic<bool> cancel(false);
+
+  std::mutex done_mutex;
+  std::condition_variable done_cv;
+  size_t finished_workers = 0;
+
+  std::vector<std::thread> workers;
+  workers.reserve(n_threads);
+  {
+    ThreadJoiner joiner{workers, cancel};
+    for (size_t w = 0; w < n_threads; ++w) {
+      workers.emplace_back([&]() {
+        WorkerDoneGuard done_guard{done_mutex, done_cv, finished_workers};
+        try {
+          std::vector<unsigned char> buffer(kBufferSize);
+          while (!cancel.load(std::memory_order_relaxed)) {
+            const size_t idx = next_index.fetch_add(1, std::memory_order_relaxed);
+            if (idx >= n || idx >= first_error.load(std::memory_order_relaxed)) {
+              break;
+            }
+            std::string hex;
+            bool success = hash_one_file(
+                native_paths[idx],
+                algo,
+                buffer.data(),
+                buffer.size(),
+                hex,
+                [&]() -> bool {
+                  return cancel.load(std::memory_order_relaxed) ||
+                         idx > first_error.load(std::memory_order_relaxed);
+                });
+            if (success) {
+              results[idx] = std::move(hex);
+              ok[idx] = 1;
+            } else if (!cancel.load(std::memory_order_relaxed)) {
+              atomic_fetch_min(first_error, idx);
+            }
+          }
+        } catch (...) {
+          cancel.store(true, std::memory_order_relaxed);
+        }
+      });
+    }
+
+    bool interrupted = false;
+    while (true) {
+      {
+        std::unique_lock<std::mutex> lock(done_mutex);
+        if (done_cv.wait_for(
+                lock,
+                std::chrono::milliseconds(50),
+                [&]() { return finished_workers == n_threads; })) {
+          break;
+        }
+      }
+      if (pending_user_interrupt()) {
+        interrupted = true;
+        cancel.store(true, std::memory_order_relaxed);
+        break;
+      }
+    }
+
+    for (auto& t : workers) {
+      if (t.joinable()) t.join();
+    }
+
+    if (interrupted) {
+      cpp11::check_user_interrupt();
+      cpp11::stop("User interrupt");
+    }
+  }
+
+  for (size_t i = 0; i < n; ++i) {
+    if (!ok[i]) {
+      auto path = paths[static_cast<R_xlen_t>(i)];
+      cpp11::stop("Could not hash file: %s", CHAR(path));
+    }
+  }
+
+  cpp11::writable::strings hashes(paths.size());
+  for (size_t i = 0; i < n; ++i) {
+    hashes[static_cast<R_xlen_t>(i)] = results[i];
   }
   return hashes;
 }

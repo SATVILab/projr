@@ -224,6 +224,92 @@
   invisible(dest)
 }
 
+# libcurl enforces the size limit while streaming from 8.4.0. Older versions
+# (or a zero limit) need the byte-counting path in .http_fetch().
+.download_many_supported <- function() {
+  limit <- .size_limit()
+  !is.finite(limit) ||
+    (limit > 0 && numeric_version(curl::curl_version()$version) >= "8.4.0")
+}
+
+# Download `urls` to the new files `paths` with at most `concurrency`
+# transfers at once. The caller owns and removes the files. The first failure
+# is reported by its label once every transfer has ended.
+.download_many <- function(urls, paths, labels, concurrency) {
+  pool <- curl::new_pool(total_con = concurrency, host_con = concurrency)
+  errors <- character(length(urls))
+  writers <- vector("list", length(urls))
+  on.exit({
+    for (handle in curl::multi_list(pool)) {
+      curl::multi_cancel(handle)
+    }
+    for (writer in writers) {
+      if (!is.null(writer)) try(writer(close = TRUE), silent = TRUE)
+    }
+  })
+  started <- Sys.time()
+  for (i in seq_along(urls)) {
+    local({
+      index <- i
+      handle <- .http_handle()
+      curl::handle_setopt(handle, url = urls[[index]], failonerror = TRUE)
+      writer <- curl::file_writer(paths[[index]])
+      writers[[index]] <<- writer
+      finish <- function() {
+        writer(close = TRUE)
+        writers[index] <<- list(NULL)
+      }
+      curl::multi_add(
+        handle,
+        data = writer,
+        done = function(response) {
+          finish()
+          if (response$status_code >= 300L) {
+            errors[[index]] <<- paste("HTTP", response$status_code)
+          }
+        },
+        fail = function(message) {
+          finish()
+          errors[[index]] <<- message
+        },
+        pool = pool
+      )
+    })
+  }
+  curl::multi_run(pool = pool)
+  failed <- which(nzchar(errors))
+  if (length(failed)) {
+    index <- failed[[1L]]
+    if (grepl("file size", errors[[index]], ignore.case = TRUE)) {
+      stop(
+        .size_limit_message(paste0("The download of ", labels[[index]])),
+        call. = FALSE
+      )
+    }
+    stop(
+      "Could not download ",
+      labels[[index]],
+      ": ",
+      .http_error_text(errors[[index]]),
+      call. = FALSE
+    )
+  }
+  # An empty response leaves the lazily opened writer's file uncreated.
+  missing <- !file.exists(paths)
+  if (any(missing)) {
+    file.create(paths[missing])
+  }
+  if (.transfer_log_active() && length(urls)) {
+    seconds <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+    size <- .transfer_size_format(sum(file.size(paths)))
+    duration <- .transfer_duration_format(seconds)
+    host <- .transfer_host(urls[[1L]])
+    count <- length(urls)
+    .cli_debug("Downloaded {count} file(s) from {host}: {size} in {duration}")
+  }
+  invisible(paths)
+}
+
 .zenodo_record_get <- function(api, path, token, required_origin = NULL) {
   url <- paste0(api, "/", path)
   handle <- .http_handle()

@@ -351,3 +351,120 @@ test_that("S3 listings and deletes enforce their requested scope and completion"
   }
   expect_error(.s3_delete("project/file"), "failed to delete")
 })
+
+test_that("concurrent downloads report failures and keep the size limit", {
+  skip_if(.is_test_select())
+  dir <- withr::local_tempdir()
+  sources <- file.path(dir, c("a", "b", "empty"))
+  writeLines("A", sources[[1L]])
+  writeBin(raw(5000), sources[[2L]])
+  file.create(sources[[3L]])
+  urls <- paste0("file://", sources)
+  paths <- file.path(dir, c("out-a", "out-b", "out-empty"))
+  .download_many(urls, paths, c("a", "b", "empty"), 2L)
+  expect_identical(unname(tools::md5sum(paths)), unname(tools::md5sum(sources)))
+  expect_error(
+    .download_many(
+      c(urls[[1L]], paste0("file://", file.path(dir, "missing"))),
+      file.path(dir, c("x", "y")),
+      c("first", "second-object"),
+      2L
+    ),
+    "Could not download second-object"
+  )
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "1KB")
+  expect_error(
+    .download_many(urls[1:2], file.path(dir, c("p", "q")), c("a", "big"), 2L),
+    "download of big is larger"
+  )
+})
+
+test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
+  skip_if(.is_test_select())
+  dir <- withr::local_tempdir()
+  input <- file.path(dir, "input")
+  fs::dir_create(input)
+  files <- sprintf("%02d.txt", 1:40)
+  for (file in files) {
+    writeLines(file, file.path(input, file))
+  }
+  ids <- vapply(file.path(input, files), .cas_hash_file, "", USE.NAMES = FALSE)
+  stored <- new.env()
+  heads <- character()
+  puts <- character()
+  local_mocked_bindings(
+    .s3_list_rel = function(prefix) {
+      if (grepl("/objects/", prefix)) {
+        # The first object already exists remotely.
+        key <- .cas_key("file", ids[[1L]])
+        if (dirname(key) == sub("^store/", "", prefix)) {
+          return(basename(key))
+        }
+      }
+      character()
+    },
+    .s3_cas_head = function(key) {
+      heads <<- c(heads, key)
+      if (!is.null(stored[[key]])) list(ETag = "x")
+    },
+    .s3_put = function(path, key, ...) {
+      puts <<- c(puts, key)
+      stored[[key]] <- readBin(path, "raw", file.size(path))
+      TRUE
+    },
+    .s3_get = function(key, path) {
+      writeBin(stored[[key]], path)
+      invisible(path)
+    }
+  )
+  stored[[.s3_key("store", .cas_key("file", ids[[1L]]))]] <-
+    readBin(file.path(input, files[[1L]]), "raw", 100)
+  target <- list(id = "store", bucket = "bucket")
+  writer <- .cas_object_remote("s3", target, dir, write = TRUE)
+  id <- .cas_store_publish(writer, c(raw = input), "v1")
+  # New objects stop sending HEADs once a publication has found 32 of them.
+  existing <- .s3_key("store", .cas_key("file", ids[[1L]]))
+  object_heads <- grep("/objects/", heads, value = TRUE)
+  expect_true(existing %in% object_heads)
+  expect_lte(length(object_heads), 33L)
+  expect_setequal(
+    grep("/objects/", puts, value = TRUE),
+    paste0("store/", vapply(ids[-1L], .cas_key, "", kind = "file"))
+  )
+
+  calls <- 0L
+  local_mocked_bindings(
+    .s3_get_many_enabled = function() TRUE,
+    .s3_get_many = function(keys, paths) {
+      calls <<- calls + 1L
+      for (i in seq_along(keys)) {
+        writeBin(stored[[keys[[i]]]], paths[[i]])
+      }
+      invisible(paths)
+    }
+  )
+  reader <- .cas_object_remote("s3", target, dir, write = FALSE)
+  stage <- file.path(dir, "stage")
+  .cas_store_read(reader, id, "raw", stage)
+  expect_gte(calls, 1L)
+  expect_identical(
+    unname(tools::md5sum(file.path(stage, files))),
+    unname(tools::md5sum(file.path(input, files)))
+  )
+
+  # A corrupt object names its key and leaves no partial file behind.
+  local_mocked_bindings(
+    .s3_get_many = function(keys, paths) {
+      for (path in paths) {
+        writeLines("corrupt", path)
+      }
+      invisible(paths)
+    }
+  )
+  reader <- .cas_object_remote("s3", target, dir, write = FALSE)
+  keys <- vapply(ids, .cas_key, "", kind = "file", USE.NAMES = FALSE)
+  expect_error(reader$prefetch(keys), "Corrupt CAS file object")
+  scratch <- list.files(dir, "^cas-", full.names = TRUE)
+  left <- list.files(scratch, recursive = TRUE, all.files = TRUE)
+  expect_false(any(grepl("^objects/", left) & !grepl("[0-9a-f]{62}$", left)))
+})

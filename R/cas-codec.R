@@ -13,7 +13,14 @@
   ) {
     stop("CAS object is not a regular file: ", path, call. = FALSE)
   }
-  digest::digest(file = path, algo = "blake3")
+  .hash_file_batch(path, "cpp", "blake3")
+}
+
+# Copy `from` to the new file `to` (never overwriting) and return the BLAKE3
+# and, if requested, SHA-256 hex digests of the bytes written. A failed copy
+# leaves no partial destination.
+.cas_copy_hash <- function(from, to, sha256 = FALSE) {
+  copy_hash_cpp(enc2utf8(from), enc2utf8(to), sha256)
 }
 
 .cas_portable_key <- function(names) {
@@ -420,8 +427,7 @@
         if (file_size > limit) {
           stop(.size_limit_message("The restored CAS directory"), call. = FALSE)
         }
-        fs::file_copy(source, target, overwrite = FALSE)
-        hash <- .cas_hash_file(target)
+        hash <- .cas_copy_hash(source, target)[["blake3"]]
         if (!identical(hash, entry$hash)) {
           stop("Corrupt CAS file object: ", entry$hash, call. = FALSE)
         }

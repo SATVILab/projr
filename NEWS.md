@@ -3,6 +3,22 @@
 * With `clear-output: post`, clearing the final output directories after the
   build no longer deletes files that scripts wrote there directly. Only files
   present before the build and unchanged are removed (#1174).
+* Directory listings for hashing use one C++ pass, including when directories
+  are excluded, instead of listing and then checking each entry again. Trees
+  with links or special files still use the existing checks (#1197).
+* Production build recovery snapshots use copy-on-write clones on APFS, Btrfs
+  and XFS, and in-kernel copies elsewhere on Linux, so large outputs are no
+  longer duplicated byte for byte before every build. Other systems copy as
+  before (#1195).
+* With `settings.hashing.cores` above 1, the `cpp` hashing approach hashes
+  files on C++ threads in the R process instead of starting R worker
+  processes, and hands out files one at a time for better load balance. The
+  `legacy` approach keeps its worker processes (#1196).
+* Content-addressed (`structure: cas`) archives copy and hash each object in
+  one pass. S3 checkouts download objects concurrently
+  (`PROJR_S3_CONCURRENCY`, default 8), and S3 publications that add many new
+  objects list object shards instead of checking each object with a `HEAD`
+  request (#1193, #1194).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,
