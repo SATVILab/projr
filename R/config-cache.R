@@ -44,29 +44,8 @@
   settings <- lapply(layers, function(layer) {
     .profile_config_value(layer[["profile"]])
   })
-  profile_settings <- lapply(
-    c(projr = "projr", quarto = "quarto"),
-    function(kind) {
-      for (file in c("local", "default")) {
-        if (length(settings[[file]][[kind]])) {
-          return(list(
-            profile = settings[[file]][[kind]],
-            source = paste0(
-              "profile in ",
-              fs::path_rel(base$paths[[file]], root)
-            )
-          ))
-        }
-      }
-      list(profile = character(), source = "default")
-    }
-  )
-  selection <- if (nzchar(env_profile)) {
-    env_profile
-  } else {
-    paste(profile_settings$projr$profile, collapse = ",")
-  }
-  profiles <- .profile_split(selection)
+  profile_settings <- .profile_config_resolve(settings, base$paths, root)
+  profiles <- .profile_resolve_projr(env_profile, profile_settings$projr)
   named <- .config_inputs(profiles, root)
   layers <- c(layers, .config_parse(named))
   merged <- .config_merge_layers(layers, profiles)
