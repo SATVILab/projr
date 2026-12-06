@@ -1,0 +1,686 @@
+# Configuration key reference
+
+This page lists every key that projr reads from its configuration files
+and the values each key accepts. For explanations and worked examples,
+see the [project configuration
+guide](https://satvilab.github.io/projr/articles/configuration.md). Run
+[`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md)
+to validate the active configuration and
+[`projr_yml_get()`](https://satvilab.github.io/projr/reference/projr_yml_get.md)
+to see the merged result.
+
+## Files and precedence
+
+| File | Short name in `.projr/config/` | Role |
+|----|----|----|
+| `_projr.yml` | `default.yml` | Base configuration. Required: the first build writes a starter `_projr.yml` at the root if neither location has one. |
+| `_projr-<profile>.yml` | `<profile>.yml` | Overrides for a named profile. |
+| `_projr-local.yml` | `local.yml` | Machine-local overrides. Usually Git-ignored. |
+
+Each file can live at the project root or in `.projr/config/`. A root
+file takes precedence over a nested file of the same name. Inside
+`.projr/config/`, use either the long or the short name for a file, not
+both. Relative paths in every file start at the project root. Profile
+names may contain letters, digits, `_` and `-`; `default` and `local`
+are reserved.
+
+The merged configuration takes each value from the highest layer that
+sets it:
+
+1.  `_projr-local.yml`
+2.  Named profiles, in the order they are selected (the first wins)
+3.  `_projr.yml`
+
+Mappings merge key by key, so a profile can change one setting and keep
+the rest. Scalars and lists, including lists of mappings, replace the
+lower value. The following keys always replace lower layers whole,
+including with an empty list (`[]`): `build.scripts`, `dev.scripts`,
+`build.pipeline`, `dev.pipeline`, `pipelines.<name>.scripts`,
+`pipelines.<name>.stages.<stage>.scripts`, `build.dest`, `build.source`,
+`build.restrictions.not_behind_remote`, `comp.repos` and
+`comp.projects`. In the tables below, these keys are marked **replaced
+whole**.
+
+Profiles are selected by the build’s `profile` argument, then the
+`PROJR_PROFILE` environment variable (comma- or semicolon-separated),
+then the `profile` key in `_projr-local.yml`, then the `profile` key in
+`_projr.yml`. See [the `profile` key](#profile) and [the project root
+and
+profiles](https://satvilab.github.io/projr/articles/configuration.html#the-project-root-and-profiles).
+
+## Annotated skeleton
+
+The skeleton below shows every top-level key and its main sub-keys.
+Values are examples; the comments give the allowed values and defaults.
+No project needs all of these keys. Names such as `raw-data`, `shared`
+and `primary` are your own labels, remote titles and pipeline names.
+
+``` yaml
+profile: [site-a]                  # projr profiles; or {projr: [...], quarto: [...]}
+
+directories:
+  raw-data:                        # label: raw*, cache*, output*, docs*, or code
+    path: _raw_data                # required (except data)
+    ignore: true                   # true | false | ignore | no-ignore | manual
+    ignore-git: true               # as ignore, Git only
+    ignore-rbuild: true            # as ignore, .Rbuildignore only
+    ignore-even-if-inactive: true  # default true
+    hash: true                     # default true; false for cache labels
+    license: CC-BY                 # CC-BY | CC0 | Apache-2.0 | MIT | Proprietary
+  cache:
+    path: _tmp
+    projr: false                   # one cache label only; default false
+  output:
+    path: _output
+    include: [raw-data, docs]      # output labels only; raw, docs or output labels
+    package: false                 # output labels only; default false
+    license:
+      type: MIT
+      authors: [Jo Doe]            # default: DESCRIPTION authors
+      year: 2026                   # default: current year
+  docs:
+    path: docs
+    documents: ["reports/*.qmd"]   # docs labels only; paths or globs
+
+parameters:                        # free-form values for projr_par_get()
+  seed: 42
+
+build:
+  scripts:                         # replaced whole; [] runs nothing
+    - prepare.R
+    - exclude: scratch.R           # or "!scratch.R"
+    - parallel:
+        - fit-a.R
+        - [fit-b.R, summarise-b.R]
+        - scripts: [fit-c.py]
+          writes: [output]
+    - report.qmd
+  hooks:
+    pre: hooks/check.R             # string or list; .R or .py
+    post: [hooks/record.R]
+    both: hooks/log.R
+  pipeline: primary                # replaced whole; name, glob, list, false or []
+  git:                             # or true | false
+    commit: true                   # default true
+    add-untracked: true            # default true
+    push: true                     # default true
+    tag: false                     # true | false | template string; default false
+  renv: pre-and-post               # pre | post | pre-and-post | never (also true, false, auto)
+  readme: true                     # default true
+  execute-notebooks: true          # default true
+  clear-output: never              # pre | post | never; default never
+  cite:                            # or true | false; default false
+    cff: true
+    inst-citation: false
+    codemeta: false
+  restrictions:
+    branch: true                   # true | false | branch name(s); default true
+    not_behind_git: true           # default true
+    not_behind_remote: true        # replaced whole; true | false | remote names
+    rule: base                     # base | target (long forms accepted); default base
+  dest:                            # replaced whole; name, list or mapping
+    cue: if-change                 # options for every listed remote
+    shared:                        # a remote title or <type>:<title>
+    reports:
+      content: [output, docs]      # labels or globs; also code, package
+      cue: always                  # if-change | always
+      inspect: manifest            # manifest | file | none
+      strategy: sync-diff          # sync-diff | sync-purge | upload-all | upload-missing
+      split: {max-size: 1.9GB}     # GitHub and Zenodo; false or mapping
+  source:                          # replaced whole; name, list or mapping
+    codebook:                      # a remote title or <type>:<title>
+      content:                     # raw labels or globs, {ours: theirs}, or a selection
+        - raw-*
+        - raw-data: {from: output, root: fcs, files: ["**/*.fcs", "!**/qc/**"]}
+      version: latest              # latest | x | x.y | x.y.z
+      cue: if-empty                # if-empty | if-change | always | never
+      inspect: manifest            # manifest | file | none
+      strategy: sync-diff          # sync-diff | sync-purge | download-all | download-missing
+      conflict: error              # error | local | remote
+
+dev:
+  scripts: [prepare.R]             # replaced whole; default build.scripts
+  hooks:
+    pre: hooks/dev-setup.R
+  pipeline: false                  # replaced whole; default build.pipeline's scripts
+  clear-old-builds: false          # default false
+
+pipelines:
+  primary:
+    scripts: [prepare.R, report.qmd]  # replaced whole
+    hooks: {pre: hooks/check.R}       # pre | post | both
+  staged:
+    stages:                        # instead of scripts
+      fit:
+        scripts: [fit.R]           # required; replaced whole
+        inputs: [raw-data]         # directory labels
+        outputs: [output]          # required unless always-run
+        files: [R/helpers.R]       # extra dependency paths or globs
+        hooks: {post: hooks/check-fit.R}
+        always-run: false          # default false
+
+remotes:
+  content: [raw-data, output]      # default content for selected remotes
+  local:
+    shared:
+      path: ../archives/study      # required
+      structure: archive           # archive | latest | cas; default archive
+      path-append-label: true      # default true
+      ignore: git                  # git | rbuild; default both
+      content: [raw-data, output]  # labels the remote holds
+      send: {cue: if-change, inspect: manifest, strategy: sync-diff}
+      get: {cue: if-change}        # fetch settings, as under build.source
+  github:
+    reports:
+      repo: owner/repo             # default: the producer's repository
+      tag: "reports-@branch"       # default: the title
+      branch: main                 # target branch for a new tag
+      prefix: study                # asset name prefix; not with cas
+      token: lab                   # token name, not the token
+      structure: archive
+  s3:
+    bucket-archive:
+      bucket: my-bucket            # required
+      prefix: study                # default: bucket root
+      endpoint: https://s3.example.org  # default: AWS
+      region: us-east-1            # default us-east-1
+      aws-profile: work
+      path-style: true             # default true when endpoint is set
+  hf:
+    hub:
+      repo: namespace/name         # required
+      repo-type: dataset           # dataset | model; default dataset
+      revision: main               # default main
+      prefix: study                # default: repository root
+      token: lab                   # token name, not the token
+  zenodo:
+    deposit:
+      concept: 1234567             # exactly one of record, concept, draft
+      files: ["*.csv"]             # reading only; default all files
+      extract: false               # default false
+      token: lab                   # uses ZENODO_TOKEN_LAB
+      prefix: owner-repo           # publishing only
+  url:
+    codebook:
+      url: https://example.org/codebook.csv  # https only; required
+      path: codebook.csv           # default: last URL component
+      sha256: 3f2a5c0e9b7d1a4f6e8c2b0d9a7f5e3c1b9d7f5a3e1c9b7d5f3a1e9c7b5d3f1a
+      extract: false
+  project:
+    analysis:
+      path: ../analysis            # exactly one of path, repo
+      profile: [site-a]            # path only
+      stage: output                # output | dev; default output
+
+settings:
+  version-format: major.minor.patch-dev  # default major.minor.patch-dev
+  self-contained-html: true        # default true
+  hashing:
+    approach: cpp                  # cpp | legacy; default cpp
+    cores: 1                       # positive whole number; default 1
+  parallel:
+    enabled: false                 # default false
+    workers: 2                     # positive whole number; default 2
+
+metadata:
+  title: Field survey
+  description: Summarises field measurements.
+  license: CC-BY-4.0
+  url: https://example.org/survey
+  authors:
+    - given-name: Nandi
+      family-name: Mokoena
+      email: nandi@example.org
+      role: [aut, cre]
+      orcid: 0000-0000-0000-0000
+      affiliation: Example University
+
+comp:
+  repos:                           # replaced whole; repos.list lines
+    - owner/AnalysisPrimary
+  projects:                        # replaced whole; run in order
+    - project: AnalysisPrimary
+      profile: site-a
+      build: dev                   # dev | patch | minor | major; default dev
+    - ReportPrimary
+```
+
+## Top-level keys
+
+[`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md)
+rejects any other top-level key.
+
+| Key | Contents |
+|----|----|
+| [`directories`](#directories) | Directory labels and their paths. |
+| [`build`](#build) | Production build settings. Some also apply to development builds. |
+| [`dev`](#dev) | Development build overrides. |
+| [`remotes`](#remotes) | Named archives and input sources. |
+| [`pipelines`](#pipelines) | Named script sequences and dependency-aware stages. |
+| [`settings`](#settings) | Version format, hashing, parallel scripts and HTML output. |
+| [`parameters`](#parameters) | Project-specific values for scripts. |
+| [`metadata`](#metadata) | Project title, description and authors. |
+| [`comp`](#comp) | Projects built together as a compendium. |
+| [`profile`](#profile) | Profiles to activate. Only in the default and local files. |
+
+## `directories`
+
+Each key under `directories` is a label. A label’s class comes from its
+start, ignoring case, hyphens and underscores: `raw` (inputs), `cache`,
+`output` or `docs`. `code` is also accepted. `data` is built in and
+always refers to the package’s `data/` folder. `project` and `projr`
+cannot be declared, labels must not end in `-empty`, and each label must
+be a distinct directory name. See [directory
+declarations](https://satvilab.github.io/projr/articles/configuration.html#directory-declarations).
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data`. Accepts [templates](#templates). Raw, cache and output paths cannot be inside `R/`, `man/` or `tests/`. |
+| `directories.<label>.ignore` | `true`, `false`, `ignore`, `no-ignore`, `manual` | `true`; `false` for `data` | Sets Git and R build ignore rules together. |
+| `directories.<label>.ignore-git` | As `ignore` | As `ignore` | Git rule only. Must agree with `ignore` when both are set. |
+| `directories.<label>.ignore-rbuild` | As `ignore` | As `ignore` | `.Rbuildignore` rule only. Must agree with `ignore` when both are set. |
+| `directories.<label>.ignore-even-if-inactive` | `true`, `false` | `true` | Keeps this profile’s ignore rules while another profile is active. |
+| `directories.<label>.hash` | `true`, `false` | `true`; `false` for cache labels | Records the directory in the version history. |
+| `directories.<label>.license` | License name, or a mapping of `type`, `authors`, `year` | None | `CC-BY`, `CC0`, `Apache-2.0`, `MIT` or `Proprietary`, plus lower-case variants such as `mit`. See [`vignette("directory-licenses")`](https://satvilab.github.io/projr/articles/directory-licenses.md). |
+| `directories.<label>.include` | List of raw, docs or output labels | None | Output labels only. Copies each label under a subdirectory of the same name. |
+| `directories.<label>.output` | `true`, `false`, or output label(s) | None | Older source-side form of `include`. |
+| `directories.<label>.package` | `true`, `false` | `false` | Output labels only. Also builds the R source package into `pkg/`. |
+| `directories.<label>.documents` | List of paths or globs | None | Docs labels only. Standalone documents to collect in this label. |
+| `directories.<label>.projr` | `true`, `false` | `false` | Cache labels only, and at most one. Stages build folders in `<cache>/projr/`. |
+
+## `build`
+
+These keys apply to production builds unless the notes say otherwise.
+
+### Scripts, hooks and rendering
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `build.scripts` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` runs no scripts. Also used by development builds without `dev.scripts`. |
+| `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
+| `build.hooks.post` | As `pre` | None | Runs after the build. |
+| `build.hooks.both` | As `pre` | None | Runs in both phases. |
+| `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
+| `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
+| `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
+| `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. |
+| `build.renv` | `pre`, `post`, `pre-and-post`, `never`; `true`, `auto`, `false` | `pre-and-post` | `true` and `auto` mean `pre-and-post`; `false` means `never`. Only applies to projects that use renv. |
+
+A script entry is one of:
+
+- a path or glob to an `.R`, `.py`, `.qmd`, `.Rmd` or `.ipynb` file
+  (also `.typ`, `.tex` and `.md` by explicit path or extension-specific
+  glob);
+- `exclude: <path or glob>`, or a quoted string starting with `!`;
+- `parallel:` followed by a list of branches. Each branch is a script, a
+  list of scripts run in order, or a mapping with `scripts` and optional
+  `writes` (output or cache labels the branch writes exclusively).
+
+See [build
+scripts](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#build-scripts)
+and [build
+hooks](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#build-hooks).
+
+### `build.git`
+
+`build.git` accepts `true`, `false` or a mapping. Unset means `true`.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `build.git.commit` | `true`, `false` | `true` | `false` also disables `add-untracked` and `push`. |
+| `build.git.add-untracked` | `true`, `false` | `true` | Commits untracked files. |
+| `build.git.push` | `true`, `false` | `true` | Pushes to the upstream branch. |
+| `build.git.tag` | `true`, `false`, or a template string | `false` | `true` tags `@version` on `main` and `@version-@branch` elsewhere. Requires push. A template cannot use `@git-tag`. |
+
+### `build.restrictions`
+
+Development builds skip these checks. See [archive version
+checks](https://satvilab.github.io/projr/articles/configuration.html#archive-version-checks).
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `build.restrictions.branch` | `true`, `false`, a branch name or list, `[]` | `true` | `true` allows any branch; `false` and `[]` allow none. |
+| `build.restrictions.not_behind_git` | `true`, `false` | `true` | Stops when the branch is behind its upstream. `not_behind` is the older spelling. |
+| `build.restrictions.not_behind_remote` | `true`, `false`, or a list of remote names | `true` | **Replaced whole.** `true` checks the remotes the build publishes to. A list checks those remotes, including read-only ones. |
+| `build.restrictions.rule` | `base_version_not_behind` (`base`), `target_version_not_behind` (`target`) | `base` | `base` also requires the last completed local build to be at least the archive’s version. |
+
+### `build.cite`
+
+`build.cite` accepts `true`, `false` or a mapping. Unset means no
+citation files.
+
+| Key                        | Values          | Default | Notes                    |
+|----------------------------|-----------------|---------|--------------------------|
+| `build.cite.cff`           | `true`, `false` | `false` | Updates `CITATION.cff`.  |
+| `build.cite.inst-citation` | `true`, `false` | `false` | Updates `inst/CITATION`. |
+| `build.cite.codemeta`      | `true`, `false` | `false` | Updates `codemeta.json`. |
+
+### `build.dest`
+
+`build.dest` selects the [remotes](#remotes) a production build
+publishes to. It is **replaced whole**: a profile with `dest: []`
+publishes nothing. It takes one of three forms:
+
+- a remote name: `dest: shared`;
+- a list of names, where each item may be a one-entry mapping with
+  settings: `dest: [shared, {reports: {content: [docs]}}]`;
+- a mapping whose keys are remote names or the options below. An option
+  at the top level applies to every listed remote; an option under a
+  remote’s name applies to that remote only.
+
+Name a remote by its title, or as `<type>:<title>` when several types
+use the title. Read-only `project` and `url` remotes, and `zenodo`
+remotes without `concept` or `draft`, cannot be selected.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `build.dest.content`, `build.dest.<name>.content` | List of labels or globs; may include `code`, `package` and cache labels | Declared raw, output and docs labels | Falls back to `remotes.<type>.<title>.content`, then `remotes.content`. `code` and `package` must be named explicitly. |
+| `build.dest.cue`, `build.dest.<name>.cue` | `if-change`, `always` | `if-change` | Whether to send unchanged directories. |
+| `build.dest.inspect`, `build.dest.<name>.inspect` | `manifest`, `file`, `none` | `manifest` | How to compare with the remote. |
+| `build.dest.strategy`, `build.dest.<name>.strategy` | `sync-diff`, `sync-purge`, `upload-all`, `upload-missing` | `sync-diff`; `upload-all` with `inspect: none` | How to transfer. |
+| `build.dest.split`, `build.dest.<name>.split` | `false` or a mapping | Off | GitHub and Zenodo. See [`send.split`](#send-settings). |
+
+A setting under the remote’s name takes precedence over the same setting
+for the whole of `build.dest`, then `remotes.<type>.<title>.send`, then
+the default. See [saving
+artifacts](https://satvilab.github.io/projr/articles/configuration.html#saving-artifacts).
+
+### `build.source`
+
+`build.source` selects remotes that supply raw inputs before a build
+runs. It takes the same three forms as `build.dest`, is **replaced
+whole**, and can name any remote type.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `build.source.content`, `build.source.<name>.content` | List of raw labels or globs, or a mapping `ours: theirs` or `ours: {from, root, files}` | All declared raw labels | A mapping replaces a lower `content` whole. |
+| `build.source.content.<label>.from` | Remote label | `<label>` | The remote’s label for ours. |
+| `build.source.content.<label>.root` | Relative folder path, `/`-separated, no patterns | None | Only files under it are fetched, installed without the `root` prefix. |
+| `build.source.content.<label>.files` | List of patterns | All files | Relative to `root`. `*` and `?` match within a folder, `**` across folders; `!` excludes; later patterns win. Each including pattern must match a file. See [selecting files](https://satvilab.github.io/projr/articles/configuration.html#selecting-files-within-a-remote-label). |
+| `build.source.version`, `build.source.<name>.version` | `latest`, `x`, `x.y`, `x.y.z` | `latest` | Must be `latest` for `url`, `zenodo` and `stage: dev` project remotes. |
+| `build.source.cue`, `build.source.<name>.cue` | `if-empty`, `if-change`, `always`, `never` | `if-empty` | [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md) defaults to `if-change`. |
+| `build.source.inspect`, `build.source.<name>.inspect` | `manifest`, `file`, `none` | `manifest` |  |
+| `build.source.strategy`, `build.source.<name>.strategy` | `sync-diff`, `sync-purge`, `download-all`, `download-missing` | `sync-diff` |  |
+| `build.source.conflict`, `build.source.<name>.conflict` | `error`, `local`, `remote` | `error` | What to do with locally edited files. |
+
+A setting under the remote’s name takes precedence over the same setting
+for the whole of `build.source`, then `remotes.<type>.<title>.get`, then
+the default. See [fetching raw
+inputs](https://satvilab.github.io/projr/articles/configuration.html#fetching-raw-inputs).
+
+## `dev`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `dev.scripts` | As `build.scripts` | `build.scripts` | **Replaced whole.** The `scripts` argument of [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
+| `dev.hooks.pre`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
+| `dev.pipeline` | As `build.pipeline` | Scripts of `build.pipeline` | **Replaced whole.** When inherited, the pipeline’s hooks do not run. |
+| `dev.clear-old-builds` | `true`, `false` | `false` | Deletes earlier build folders after a successful development build. |
+
+## `remotes`
+
+`remotes.<type>.<title>` defines a remote. Types are `local`, `github`,
+`s3`, `hf` and `zenodo` (which can receive builds) and `project` and
+`url` (read-only). A title cannot be `content`, `cue`, `inspect`,
+`strategy`, `split`, `conflict` or `version`. Defining a remote does not
+send anything: select it with [`build.dest`](#build.dest) or
+[`build.source`](#build.source). See
+[`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md).
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.content` | List of labels | None | Content default for remotes selected in `build.dest`. |
+
+### Shared fields
+
+These fields apply to `local`, `github`, `s3` and `hf` remotes. Zenodo
+remotes accept `structure`, `content`, `send` and `get`.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.<type>.<title>.structure` | `archive`, `latest`, `cas` | `archive` | `archive` keeps each version; `latest` keeps the current files; `cas` stores content-addressed objects. |
+| `remotes.<type>.<title>.manifest` | `auto`, `remote`; also `project`, `both` for local | `auto` | `cas` only. Where recovery metadata is kept. |
+| `remotes.<type>.<title>.manifest-style` | `tree` | `tree` | `cas` only. |
+| `remotes.<type>.<title>.content` | List of labels or globs, `[]` | None | Labels the remote holds. Used as content when `build.dest` lists the remote without `content`, and by [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md) and [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md) to find a remote. |
+| `remotes.<type>.<title>.path-append-label` | `true`, `false` | `true` | Local, S3 and Hugging Face. `false` omits the label subdirectory. |
+
+#### Send settings
+
+`remotes.<type>.<title>.send` holds defaults for publishing.
+`build.dest` settings take precedence.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.<type>.<title>.send.cue` | `if-change`, `always` | `if-change` |  |
+| `remotes.<type>.<title>.send.inspect` | `manifest`, `file`, `none` | `manifest` |  |
+| `remotes.<type>.<title>.send.strategy` | `sync-diff`, `sync-purge`, `upload-all`, `upload-missing` | `sync-diff`; `upload-all` with `inspect: none` |  |
+| `remotes.<type>.<title>.send.split` | `false` or a mapping | Off | GitHub and Zenodo. Keys `max-size` (such as `1.9GB`), `max-files` (positive whole number) and `mode` (`fixed` or `even`, default `fixed`). A label key holds `false` or its own `max-size`, `max-files` and `mode`. See [split](https://satvilab.github.io/projr/articles/send-to-remotes.html#split). |
+
+#### Fetch settings
+
+`remotes.<type>.<title>.get` holds defaults for fetching, for every type
+including `project`, `url` and `zenodo`. It accepts `content`,
+`version`, `cue`, `inspect`, `strategy` and `conflict`, with the values
+listed under [`build.source`](#build.source). `build.source` settings
+take precedence.
+
+### `remotes.local`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.local.<title>.path` | Path | None | Required. Relative to the project root or absolute. Accepts [templates](#templates). |
+| `remotes.local.<title>.ignore` | `git`, `rbuild` | Both | Limits the generated ignore rule for a path inside the checkout to `.gitignore` or `.Rbuildignore`. |
+
+A one-off `archive_local` build registers `remotes.local.archive` with
+`path: _archive`.
+
+### `remotes.github`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.github.<title>.repo` | `owner/repo` | The producer’s repository |  |
+| `remotes.github.<title>.tag` | String | The title | Release tag and title. Accepts [templates](#templates). |
+| `remotes.github.<title>.branch` | Branch name or `@branch` | None | Target branch for a new tag. Must exist in the destination repository. |
+| `remotes.github.<title>.prefix` | Letters, digits, `.`, `_`, `-` | None | Starts every asset name. Not with `structure: cas`. |
+| `remotes.github.<title>.token` | Token name | None | Uses `GITHUB_PAT_<NAME>`, then Git’s credential store, then the usual token. Never the token itself. |
+
+A one-off `archive_github` build registers `remotes.github.archive`.
+
+### `remotes.s3`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.s3.<title>.bucket` | Bucket name | None | Required. |
+| `remotes.s3.<title>.prefix` | Key prefix | Bucket root | Accepts [templates](#templates). |
+| `remotes.s3.<title>.endpoint` | `https://` URL | AWS | `http://` only for `localhost`, `127.0.0.1` or `[::1]`. No query or fragment. |
+| `remotes.s3.<title>.region` | Region | `us-east-1` |  |
+| `remotes.s3.<title>.aws-profile` | AWS credentials profile | None | Takes precedence over `AWS_*` variables. |
+| `remotes.s3.<title>.path-style` | `true`, `false` | `true` when `endpoint` is set |  |
+
+### `remotes.hf`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.hf.<title>.repo` | `namespace/name` | None | Required. |
+| `remotes.hf.<title>.repo-type` | `dataset`, `model` | `dataset` |  |
+| `remotes.hf.<title>.revision` | Branch | `main` |  |
+| `remotes.hf.<title>.prefix` | Path prefix | Repository root | Accepts [templates](#templates). |
+| `remotes.hf.<title>.token` | Token name | None | Uses `HF_TOKEN_<NAME>`, then the stored token of that name, then `HF_TOKEN` or the active login. |
+
+### `remotes.zenodo`
+
+Give exactly one of `record`, `concept` or `draft`. A remote with
+`concept` or `draft` can also receive builds through `build.dest`; projr
+never publishes the record.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.zenodo.<title>.record` | Digits | None | One published version, for reading. |
+| `remotes.zenodo.<title>.concept` | Digits | None | The latest version for reading; its new-version draft for publishing. |
+| `remotes.zenodo.<title>.draft` | Digits | None | An unpublished deposition. Reading it needs a token. |
+| `remotes.zenodo.<title>.files` | List of names or globs | All files | Reading only. Each entry must match a file. |
+| `remotes.zenodo.<title>.extract` | `true`, `false` | `false` | Unzips downloaded ZIP files. |
+| `remotes.zenodo.<title>.token` | Token name | None | Uses `ZENODO_TOKEN_<NAME>`. Without `token`, projr uses `ZENODO_TOKEN`. |
+| `remotes.zenodo.<title>.prefix` | String | The project’s GitHub `owner-repo` | Publishing only. Starts every file name. |
+
+### `remotes.url`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.url.<title>.url` | `https://` URL | None | Required. |
+| `remotes.url.<title>.path` | File name | Last URL component | Name inside the raw directory. |
+| `remotes.url.<title>.sha256` | 64 hexadecimal characters | None | Verifies the download and pins its version. |
+| `remotes.url.<title>.extract` | `true`, `false` | `false` | Unzips a downloaded ZIP file. |
+
+### `remotes.project`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `remotes.project.<title>.path` | Path to a local checkout | None | Exactly one of `path` and `repo`. |
+| `remotes.project.<title>.repo` | `owner/repo` or `owner/repo@branch` | None | Exactly one of `path` and `repo`. |
+| `remotes.project.<title>.profile` | Profile name or list | Producer’s default | Requires `path`. |
+| `remotes.project.<title>.stage` | `output`, `dev` | `output` | `dev` requires `path` and copies the producer’s latest development build. |
+
+See [inputs from another projr
+project](https://satvilab.github.io/projr/articles/configuration.html#inputs-from-another-projr-project)
+and [inputs from a URL or
+Zenodo](https://satvilab.github.io/projr/articles/configuration.html#inputs-from-a-url-or-zenodo).
+
+## `pipelines`
+
+`pipelines.<name>` defines a named pipeline. Names cannot contain `:` or
+`,`. Each pipeline has either `scripts` or `stages`, not both. Select
+pipelines with `build.pipeline`, `dev.pipeline` or the `pipeline`
+argument. See [named
+pipelines](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#named-pipelines)
+and [dependency-aware
+stages](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#dependency-aware-stages).
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `pipelines.<name>.scripts` | As `build.scripts` | None | **Replaced whole.** |
+| `pipelines.<name>.hooks.pre`, `.post`, `.both` | Path or list | None | Build-wide hooks. |
+| `pipelines.<name>.stages.<stage>.scripts` | As `build.scripts` | None | Required. **Replaced whole.** Stage names cannot contain `:` or `,`. |
+| `pipelines.<name>.stages.<stage>.inputs` | List of directory labels | None |  |
+| `pipelines.<name>.stages.<stage>.outputs` | List of directory labels | None | Required unless `always-run: true`. Each label has one producing stage. |
+| `pipelines.<name>.stages.<stage>.files` | List of paths or globs | None | Extra dependencies. Each entry must match a file. |
+| `pipelines.<name>.stages.<stage>.hooks.pre`, `.post`, `.both` | Path or list | None | Run around the stage. |
+| `pipelines.<name>.stages.<stage>.always-run` | `true`, `false` | `false` | Runs the stage even when its signature matches. |
+
+Inline `build`/`dev` scripts and hooks combine with the selected
+pipelines: entries keyed before `pipeline` run first, entries keyed
+after it run last.
+
+## `settings`
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | `metadata.version-format` is the older location. |
+| `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto HTML. |
+| `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
+| `settings.hashing.cores` | Positive whole number | `1` | Workers for file hashing. |
+| `settings.parallel.enabled` | `true`, `false` | `false` | Runs `parallel` script branches concurrently. |
+| `settings.parallel.workers` | Positive whole number | `2` | Maximum concurrent branches. |
+
+## `parameters`
+
+`parameters` holds any values your scripts read with
+[`projr_par_get()`](https://satvilab.github.io/projr/reference/projr_par_get.md).
+The aliases `parameter`, `param`, `params`, `par` and `pars` are also
+read; use only one.
+
+## `metadata`
+
+Project metadata for a new README and citation files. Existing R
+packages use `DESCRIPTION`.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `metadata.title` | String | None |  |
+| `metadata.description` | String | None |  |
+| `metadata.license` | String | None | Recorded only; does not apply a licence. |
+| `metadata.url` | String | None |  |
+| `metadata.authors` | List of author mappings | None | Each author accepts `given-name`, `family-name`, `email`, `orcid`, `affiliation` (strings) and `role` (string or list). |
+
+## `comp`
+
+A compendium builds several projects in order. See [building several
+projects in
+order](https://satvilab.github.io/projr/articles/configuration.html#building-several-projects-in-order).
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `comp.repos` | List of `repos.list` lines | None | **Replaced whole.** Passed to `repos clone` by [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md). |
+| `comp.projects` | List of directory names or mappings | None | **Replaced whole.** Built in order by [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md). |
+| `comp.projects[].project` | Directory name | None | Required in the mapping form. |
+| `comp.projects[].profile` | Profile name or list | None | That project’s projr profiles. |
+| `comp.projects[].build` | `dev`, `patch`, `minor`, `major` | `dev` |  |
+
+## `profile`
+
+`profile` selects profiles when neither the build’s `profile` argument
+nor an environment variable does. It is read only from the default and
+local files; a named profile file that sets it is an error.
+
+| Form | Meaning |
+|----|----|
+| `profile: site-a` or `profile: [site-a, cluster]` | projr profiles, earlier ones taking precedence. |
+| `profile: {projr: [site-a], quarto: [print]}` | projr and Quarto profiles separately. |
+
+The local file’s value takes precedence over the default file’s. For
+Quarto, the `profile` option in `args_engine` and `QUARTO_PROFILE` take
+precedence over `profile.quarto`. `profile.renv` is an error until renv
+profiles are supported.
+
+## Templates
+
+Directory paths, local remote paths, GitHub release tags, S3 and Hugging
+Face prefixes and `build.git.tag` can contain these placeholders. Quote
+a YAML string that starts with `@`. A placeholder ends at the end of the
+string or before `-`, `_`, `.`, a space or a path separator; anything
+else stays literal. See [naming a destination for a branch or
+build](https://satvilab.github.io/projr/articles/configuration.html#naming-a-destination-for-a-branch-or-build).
+
+| Placeholder | Value |
+|----|----|
+| `@version` | The build version with one `v`, such as `v1.2.3`. Requires a project version. |
+| `@branch` | The branch, encoded as one path component (`feature/foo` becomes `feature_2ffoo`). A detached checkout uses the commit SHA. |
+| `@uuid` | One UUIDv4 per build. |
+| `@git-tag` | The build’s Git tag, or `@version` without `build.git.tag`. Not allowed in `build.git.tag`. |
+
+## Overrides outside the configuration
+
+Build arguments and environment variables can override some keys for one
+run. See
+[`vignette("environment")`](https://satvilab.github.io/projr/articles/environment.md)
+for the full list of environment variables.
+
+| Setting | Overrides | Notes |
+|----|----|----|
+| `profile` build argument | `PROJR_PROFILE`, `profile` key |  |
+| `PROJR_PROFILE` | `profile` key | Comma- or semicolon-separated. |
+| `QUARTO_PROFILE` | `profile.quarto` | `args_engine` `profile` option takes precedence. |
+| `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |
+| `scripts` argument of [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) | `dev.scripts`, `build.scripts` | With a pipeline, replaces the inline scripts. |
+| `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` |  |
+| `PROJR_CLEAR_OUTPUT` | `build.clear-output` | `pre`, `post` or `never`. |
+| `archive_github`, `archive_local` build arguments | `build.dest` | Add a one-off archive for one build. |
+| `force_stages` build argument | Stage reuse | `TRUE` or qualified stage names. |
+| `GITHUB_PAT_<NAME>`, `HF_TOKEN_<NAME>`, `ZENODO_TOKEN_<NAME>` | Remote `token` names | Hold the tokens that `token: <name>` refers to. |
+
+## Removed or rejected keys
+
+| Key | Status |
+|----|----|
+| `build.local`, `build.github`, `build.s3`, `build.hf` | Error. Define the remote under `remotes.<type>.<title>` and select it with `build.dest`. |
+| `directories.<label>.source` | Error. Select sources with `build.source`. |
+| `remotes.<type>.<title>.source` | Error. Select sources with `build.source`. |
+| `build.dest: false`, `build.source: false` | Error. Use `[]` to select no remotes. |
+| `directories.project`, `directories.projr` | Error. `project` always means the project root; `projr` is reserved. |
+| Profile file containing `profile` | Error. Only the default and local files can set it. |
+| `profile.renv` | Error until renv profiles are supported. |
+| Unknown top-level keys | Error from [`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md). |
+| `build.package` | Ignored. Delete it. |
+| `build.restrictions.not_behind` | Still read as `not_behind_git`. |
+| `settings.hash-engine` | Still read as `settings.hashing.approach`. |
+| `metadata.version-format` | Still read. Use `settings.version-format`. |

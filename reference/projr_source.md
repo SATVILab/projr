@@ -23,7 +23,10 @@ projr_source(
   strategy = NULL,
   inspect = NULL,
   conflict = NULL,
-  log = FALSE
+  log = FALSE,
+  from = NULL,
+  root = NULL,
+  files = NULL
 )
 ```
 
@@ -74,6 +77,17 @@ projr_source(
   Logical. Write a detailed log of this call, including the progress of
   each download, to `.projr/logs/source/`. Default is `FALSE`.
 
+- from, root, files:
+
+  Select files within the remote label for this call, replacing the
+  configured `content` entry for `label`, which must name one label.
+  `from` is the remote's label (default: the configured one, else
+  `label`). `root` is a folder inside it whose contents are installed
+  without the `root` prefix. `files` lists globs relative to `root`: `*`
+  and `?` match within a folder, `**` across folders, and a leading `!`
+  excludes. See the `content` settings in
+  [`vignette("configuration")`](https://satvilab.github.io/projr/articles/configuration.md).
+
 ## Value
 
 Invisibly returns `TRUE`.
@@ -92,5 +106,12 @@ projr_source()
 projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
 projr_source(conflict = "remote")
 projr_source(log = TRUE)
+projr_source(
+  "raw-preprocessed",
+  remote = "preprocessed",
+  from = "output-processed-data",
+  root = "raw-data-processed",
+  files = c("**/*.fcs", "!**/qc/**")
+)
 } # }
 ```

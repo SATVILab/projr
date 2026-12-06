@@ -6,6 +6,8 @@
   Process](https://satvilab.github.io/projr/articles/build-process.md):
 - [Collaboration](https://satvilab.github.io/projr/articles/collaboration.md):
 - [Concepts](https://satvilab.github.io/projr/articles/concepts.md):
+- [Configuration key
+  reference](https://satvilab.github.io/projr/articles/config-reference.md):
 - [Project configuration
   reference](https://satvilab.github.io/projr/articles/configuration.md):
 - [Design](https://satvilab.github.io/projr/articles/design.md):

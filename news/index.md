@@ -1,5 +1,23 @@
 # Changelog
 
+## projr (development version)
+
+- A `content` entry under `build.source` or `remotes.<type>.<title>.get`
+  can select files within the remote label
+  ([\#1170](https://github.com/SATVILab/projr/issues/1170)):
+  `raw-data: {from: output, root: sub, files: ["**/*.fcs", "!qc/**"]}`.
+  `root` is a folder inside the remote label that becomes the local
+  folder’s root; `files` lists globs relative to it (`*` within a
+  folder, `**` across folders, `!` to exclude). Change detection,
+  verification, fetch records and restores use only the selected files,
+  and local, S3, Hugging Face, GitHub and `project` sources transfer
+  only them.
+  [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
+  accepts one-off `from`, `root` and `files` arguments.
+- A YAML sequence of mappings (such as `metadata.authors`) is no longer
+  emptied when configuration files are merged. The highest-precedence
+  file’s sequence replaces lower ones whole.
+
 ## projr 0.18.1
 
 - A Zenodo draft can receive `code` and `package`: a tarball of the

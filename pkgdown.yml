@@ -5,6 +5,7 @@ articles:
   build-process: build-process.html
   collaboration: collaboration.html
   concepts: concepts.html
+  config-reference: config-reference.html
   configuration: configuration.html
   design: design.html
   dest-send-workflow: dest-send-workflow.html
@@ -16,7 +17,7 @@ articles:
   restore-artifacts: restore-artifacts.html
   scripts-and-hooks: scripts-and-hooks.html
   send-to-remotes: send-to-remotes.html
-last_built: 2026-12-04T21:30Z
+last_built: 2026-12-06T10:26Z
 urls:
   reference: https://satvilab.github.io/projr/reference
   article: https://satvilab.github.io/projr/articles

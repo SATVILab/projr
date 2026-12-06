@@ -19,6 +19,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-guides" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Guides</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides"><li><a class="dropdown-item" href="../articles/configuration.html">Project configuration</a></li>
+    <li><a class="dropdown-item" href="../articles/config-reference.html">Configuration keys</a></li>
     <li><a class="dropdown-item" href="../articles/collaboration.html">Collaboration</a></li>
     <li><a class="dropdown-item" href="../articles/scripts-and-hooks.html">Scripts and documents</a></li>
     <li><a class="dropdown-item" href="../articles/send-to-remotes.html">Archive files</a></li>
@@ -42,6 +43,11 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
+<ul><li>A <code>content</code> entry under <code>build.source</code> or <code>remotes.&lt;type&gt;.&lt;title&gt;.get</code> can select files within the remote label (<a href="https://github.com/SATVILab/projr/issues/1170" class="external-link">#1170</a>): <code>raw-data: {from: output, root: sub, files: ["**/*.fcs", "!qc/**"]}</code>. <code>root</code> is a folder inside the remote label that becomes the local folder’s root; <code>files</code> lists globs relative to it (<code>*</code> within a folder, <code>**</code> across folders, <code>!</code> to exclude). Change detection, verification, fetch records and restores use only the selected files, and local, S3, Hugging Face, GitHub and <code>project</code> sources transfer only them. <code><a href="../reference/projr_source.html">projr_source()</a></code> accepts one-off <code>from</code>, <code>root</code> and <code>files</code> arguments.</li>
+<li>A YAML sequence of mappings (such as <code>metadata.authors</code>) is no longer emptied when configuration files are merged. The highest-precedence file’s sequence replaces lower ones whole.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.18.1" id="projr-0181">projr 0.18.1<a class="anchor" aria-label="anchor" href="#projr-0181"></a></h2>
 <ul><li>A Zenodo draft can receive <code>code</code> and <code>package</code>: a tarball of the build commit and the R source package, uploaded as <code>&lt;prefix&gt;-code-v1.2.3.zip</code> and <code>&lt;prefix&gt;-package-v1.2.3.zip</code> like any label. Unlike a GitHub release, the draft needs no matching Git tag.</li>
