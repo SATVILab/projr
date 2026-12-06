@@ -228,7 +228,8 @@ sorted by numeric version with valid <code>directory_version</code>
 values (do not use Git <code>merge=union</code>, which can leave rows
 unsorted or <code>directory_version</code> invalid), and rebuild
 <code>CHANGELOG.md</code> with
-<code>projr_changelog(regenerate = TRUE)</code>.</li>
+<code>projr_changelog(regenerate = TRUE)</code>. While the merge is in
+progress, <code><a href="../reference/projr_reconcile.html">projr_reconcile()</a></code> does all of this for you.</li>
 <li>
 <strong>Two branches with the <em>same</em> production version (for
 example both built <code>1.2.1</code>), or a stale branch with
@@ -238,8 +239,19 @@ cannot share one version number. Keep <code>main</code>’s bookkeeping
 <code>CHANGELOG.md</code>, <code>.projr/builds/</code> and
 <code>.projr/manifests/</code>), merge only the source and analysis
 changes from the other branch, and run a fresh production build (such as
-<code>1.2.2</code>) on the combined repository.</li>
+<code>1.2.2</code>) on the combined repository.
+<code>projr_reconcile(strategy = "ours")</code> keeps the current
+branch’s bookkeeping (<code>"theirs"</code> keeps the incoming
+branch’s). <code><a href="../reference/projr_reconcile.html">projr_reconcile()</a></code> stops without changing files
+when it finds two builds of the same version.</li>
 </ol>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># After `git merge` reports conflicts in projr's bookkeeping files:</span></span>
+<span><span class="fu"><a href="../reference/projr_reconcile.html">projr_reconcile</a></span><span class="op">(</span><span class="op">)</span>                  <span class="co"># different versions: combine histories</span></span>
+<span><span class="fu"><a href="../reference/projr_reconcile.html">projr_reconcile</a></span><span class="op">(</span>strategy <span class="op">=</span> <span class="st">"ours"</span><span class="op">)</span> <span class="co"># same version: keep this branch's records</span></span></code></pre></div>
+<p><code><a href="../reference/projr_reconcile.html">projr_reconcile()</a></code> refuses to run while other files still
+have conflicts, and leaves the merge commit to you unless
+<code>commit = TRUE</code>.</p>
 <p>For <code>build.restrictions.branch</code> (<code>true</code> allows
 any branch by default; <code>false</code> or <code>[]</code> allows
 none; a branch name or list restricts production builds to those
@@ -268,9 +280,9 @@ results. If Git rejects the push, your local build commit still holds
 your work. Fetch the upstream branch and inspect both histories. To keep
 the attempted build for comparison, give its commit a local branch
 name.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">git</span> branch saved-build-attempt HEAD</span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="fu">git</span> fetch</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">--left-right</span> <span class="st">'HEAD...@{upstream}'</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">git</span> branch saved-build-attempt HEAD</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">git</span> fetch</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="fu">git</span> log <span class="at">--oneline</span> <span class="at">--left-right</span> <span class="st">'HEAD...@{upstream}'</span></span></code></pre></div>
 <p>Start a fresh checkout at the updated branch tip, bring across any
 source changes that still need to land, then build the next version.
 Choosing either side of a conflict in

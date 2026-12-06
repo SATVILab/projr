@@ -123,6 +123,8 @@ Main functions for project workflow
   : Build dev project
 - [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
   : Retry publication of a pushed build
+- [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
+  : Reconcile projr bookkeeping after a Git merge
 - [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
   : Check if required packages for build are available
 - [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)

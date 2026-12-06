@@ -123,7 +123,10 @@ How to reconcile depends on which branches ran production builds:
     numeric version with valid `directory_version` values (do not use
     Git `merge=union`, which can leave rows unsorted or
     `directory_version` invalid), and rebuild `CHANGELOG.md` with
-    `projr_changelog(regenerate = TRUE)`.
+    `projr_changelog(regenerate = TRUE)`. While the merge is in
+    progress,
+    [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
+    does all of this for you.
 3.  **Two branches with the *same* production version (for example both
     built `1.2.1`), or a stale branch with unpublished local builds.**
     Two different production builds cannot share one version number.
@@ -131,7 +134,22 @@ How to reconcile depends on which branches ran production builds:
     `CHANGELOG.md`, `.projr/builds/` and `.projr/manifests/`), merge
     only the source and analysis changes from the other branch, and run
     a fresh production build (such as `1.2.2`) on the combined
-    repository.
+    repository. `projr_reconcile(strategy = "ours")` keeps the current
+    branch’s bookkeeping (`"theirs"` keeps the incoming branch’s).
+    [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
+    stops without changing files when it finds two builds of the same
+    version.
+
+``` r
+
+# After `git merge` reports conflicts in projr's bookkeeping files:
+projr_reconcile()                  # different versions: combine histories
+projr_reconcile(strategy = "ours") # same version: keep this branch's records
+```
+
+[`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
+refuses to run while other files still have conflicts, and leaves the
+merge commit to you unless `commit = TRUE`.
 
 For `build.restrictions.branch` (`true` allows any branch by default;
 `false` or `[]` allows none; a branch name or list restricts production

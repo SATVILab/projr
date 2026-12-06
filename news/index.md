@@ -2,6 +2,14 @@
 
 ## projr (development version)
 
+- New
+  [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
+  helper to resolve Git merge conflicts in `projr`’s own bookkeeping
+  files (`VERSION`, `DESCRIPTION`’s `Version` field, `CHANGELOG.md`,
+  `.projr/builds/`, and `.projr/manifests/`), supporting both
+  disjoint-history `"merge"` and single-side `"ours"`/`"theirs"` modes
+  ([\#1215](https://github.com/SATVILab/projr/issues/1215)).
+
 - `vignettes/collaboration.Rmd` now explains how `VERSION`,
   `DESCRIPTION`, `.projr/builds/`, `.projr/manifests/` and
   `CHANGELOG.md` behave when branches merge, and how to recover from

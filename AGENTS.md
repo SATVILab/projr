@@ -85,6 +85,15 @@ in the checkout and in an archive. Compare the snapshot identifiers and
 verify the files when retrieving a build. Keep manifest queries local
 and use the retrieval and restore APIs for archive reads.
 
+[`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
+(`R/reconcile.R`) resolves Git merge conflicts in projr’s own
+bookkeeping (`VERSION`, `DESCRIPTION` `Version:`, `CHANGELOG.md`,
+`.projr/builds/`, `.projr/manifests/`, projr ignore sections) during a
+merge. `merge` combines different production versions; `ours`/`theirs`
+keep one side. It validates everything before writing, stops on two
+builds of the same version or on conflicts in other files, and commits
+only with `commit = TRUE`.
+
 A project with a legacy root `manifest.csv` can be queried and restored
 before migration. The next production build imports its history. Local
 destinations store directory histories in `manifests/`. GitHub Releases
