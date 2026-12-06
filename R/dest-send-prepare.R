@@ -67,9 +67,10 @@
     }
   }
 
-  # For a pushed build, creation is an archive write and belongs after Git
-  # accepts the build commit. The early pass still checks credentials.
-  if (strict && .yml_git_get_push(NULL)) {
+  # Creation is an archive write: it belongs at send time, after Git accepts
+  # the build commit, so a failed build leaves no release behind. The early
+  # pass only checks credentials.
+  if (strict) {
     return(invisible(TRUE))
   }
 
