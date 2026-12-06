@@ -17,7 +17,7 @@
 #' Invisibly returns `TRUE` if the file was created,
 #' and `FALSE` if the file already exists.
 #'
-#' @seealso.profile_create_local.profile_get
+#' @seealso [projr_profile_create_local()], [projr_profile_get()]
 #' @export
 projr_profile_create <- function(profile) {
   # Validate that profile is provided
