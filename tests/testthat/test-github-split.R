@@ -15,6 +15,18 @@ test_that("split settings group files within their limits", {
     .gh_split_groups(names(sizes), dir, even),
     list(c("a", "b"), c("c", "d"))
   )
+  expect_identical(
+    .gh_split_groups(
+      c(first = "d", second = "a", third = "b", fourth = "c"),
+      dir,
+      list(size = 40, files = Inf, mode = "even")
+    ),
+    list("d", c("a", "b"), "c")
+  )
+  expect_identical(
+    .gh_split_groups(character(), dir, even),
+    list(character())
+  )
   expect_error(
     .gh_split_groups(
       names(sizes),

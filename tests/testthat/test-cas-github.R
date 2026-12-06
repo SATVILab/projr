@@ -83,7 +83,17 @@ test_that("GitHub CAS refuses damaged ZIPs, missing members and unsafe members",
     "member"
   )
   data <- fs::dir_ls(file.path(store, "objects"), recurse = TRUE, type = "file")
+  writeLines("fake", data)
+  expect_error(.cas_gh_export(store, "share", tmp), "Corrupt CAS file object")
   fs::file_delete(data)
+  if (.Platform$OS.type == "unix") {
+    expect_true(file.symlink(file.path(source, "file"), data))
+    expect_error(
+      .cas_gh_manifest(store, as.character(fs::path_rel(data, store))),
+      "not a regular file"
+    )
+    fs::file_delete(data)
+  }
   expect_error(.cas_gh_export(store, "share", tmp), "Missing CAS file")
   expect_false(file.exists(file.path(store, "cas-export.json")))
 })
