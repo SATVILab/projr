@@ -468,7 +468,10 @@
       if (
         !length(expected) ||
           !identical(
-            .restore_build_hashes(file.path(payload, label), expected = expected),
+            .restore_build_hashes(
+              file.path(payload, label),
+              expected = expected
+            ),
             expected
           )
       ) {
