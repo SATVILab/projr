@@ -155,10 +155,19 @@
   current <- Sys.getenv()
   if (is.null(run$session)) {
     run$parent_env <- current
+    # Export the libraries so R processes the session starts, such as
+    # Quarto's knitr engine, use them too.
+    libs <- paste(run$libraries, collapse = .Platform$path.sep)
     run$session <- callr::r_session$new(callr::r_session_options(
       libpath = run$libraries,
       user_profile = FALSE,
-      env = c(callr::rcmd_safe_env(), TERM = "dumb", R_LIBS_SITE = "NULL"),
+      env = c(
+        callr::rcmd_safe_env(),
+        TERM = "dumb",
+        R_LIBS = libs,
+        R_LIBS_USER = libs,
+        R_LIBS_SITE = "NULL"
+      ),
       extra = list(cleanup_tree = TRUE, supervise = TRUE)
     ))
     # Use the same source checkout when the caller loaded projr with pkgload.
