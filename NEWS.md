@@ -1,5 +1,8 @@
 # projr (development version)
 
+* `projr_restore_repo()` and `projr_restore_repo_wd()` now accept a `version`
+  argument (validated before cloning and passed to `projr_source()`) so a
+  cloned repository can restore an exact completed build version (#1230).
 * `profile.renv` in `_projr.yml` and `_projr-local.yml` (overridden by
   `RENV_PROFILE`) now selects a single renv profile across dependency checks,
   pre/post snapshots (`renv/profiles/<name>/renv.lock`), child R and render
