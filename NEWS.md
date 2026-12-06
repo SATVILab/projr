@@ -1,5 +1,19 @@
 # projr (development version)
 
+* Production builds record each version in `.projr/builds/v<version>.json`
+  and regenerate `CHANGELOG.md` from those records (#1117). `projr_buildlog()`
+  reads a record, `projr_buildlog_render()` renders the history as Markdown and
+  `projr_changelog()` rebuilds the changelog, for example after merging
+  branches. The first such build moves the old `BUILDLOG.md` and
+  `CHANGELOG.md` into `.projr/legacy/`; older builds stay readable for
+  retrieval, restore and reproduction.
+* A production build that fails before its build commit now also restores
+  the directory histories (`.projr/manifests/`), `man/`, `NAMESPACE`,
+  `CITATION.cff`, `codemeta.json`, `inst/CITATION` and `renv.lock`, so no
+  record claims an unfinished build (#1174).
+* The pre-build Git commit now runs before the version bump and output
+  clearing, so a failed build leaves no commit holding its version (#1174).
+
 * A `content` entry under `build.source` or `remotes.<type>.<title>.get` can
   select files within the remote label (#1170):
   `raw-data: {from: output, root: sub, files: ["**/*.fcs", "!qc/**"]}`.
