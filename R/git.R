@@ -137,7 +137,11 @@
     restore <- before[index_paths(before) %in% changed_paths]
     input <- tempfile()
     on.exit(unlink(input))
-    writeLines(c(reset, restore), input)
+    # Git reads --index-info lines up to LF only. A text-mode file on
+    # Windows ends them with CRLF, which would add "\r" to every path.
+    con <- file(input, open = "wb")
+    writeLines(c(reset, restore), con, sep = "\n")
+    close(con)
     .git_run_write(c("update-index", "--index-info"), stdin = input)
   }
 }

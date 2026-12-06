@@ -1,3 +1,9 @@
+# projr (development version)
+
+* On Windows, a rejected build commit now restores the build's own Git index
+  entries. The restore wrote its input with CRLF line endings, so Git saw a
+  trailing carriage return on every path and left the index unchanged.
+
 # projr 0.19.0
 
 * Production builds record each version in `.projr/builds/v<version>.json`
