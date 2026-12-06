@@ -1,3 +1,10 @@
+# projr (development version)
+
+* Publishing with gert no longer requires gert 2.5.0 or later (it called
+  `gert::git_config_get()`).
+* The build-record ignore preflight error now reads "Git ignore rules block
+  required production build record path(s)".
+
 # projr 0.21.1
 
 * projr compiles on Windows with R 4.1 (Rtools40), whose headers lack

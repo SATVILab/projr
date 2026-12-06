@@ -574,7 +574,7 @@ test_that("production build preflight stops before scripts when Git ignores buil
 
       err <- expect_error(
         projr_build_patch(msg = "Should fail in preflight"),
-        "Git ignores required production build record path\\(s\\):"
+        "Git ignore rules block required production build record path\\(s\\):"
       )
       expect_match(
         conditionMessage(err),
