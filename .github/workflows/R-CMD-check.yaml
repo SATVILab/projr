@@ -3,6 +3,11 @@ name: R-CMD-check
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Weekly full check across all OSes (Mondays 03:00 UTC)
+    - cron: '0 3 * * 1'
   workflow_dispatch:
     inputs:
       runner_set:
@@ -13,29 +18,37 @@ on:
         options:
           - ubuntu
           - all
-  # push:
-  #    branches: main
+      test_mode:
+        description: "Which test tier to run"
+        type: choice
+        required: true
+        default: full
+        options:
+          - full
+          - lite
+          - cran
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  R-CMD-check-auto:
-    runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
-
-    if: github.event_name == 'push'
-
-    strategy:
-      fail-fast: false
-      matrix:
-        config:
-          - {os: ubuntu-latest, r: 'release'}
+  R-CMD-check-pr:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/'))
+    runs-on: ubuntu-latest
+    name: "ubuntu-latest (release, lite)"
+    timeout-minutes: 30
 
     env:
       PROJR_TEST_LIVE_GITHUB: 'false'
       R_KEEP_PKG_SOURCE: yes
-      R_PKG_TEST_LITE: true
+      NOT_CRAN: 'true'
+      R_PKG_TEST_LITE: 'true'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,7 +59,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
-          r-version: ${{ matrix.config.r }}
+          r-version: release
           use-public-rspm: true
 
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
@@ -60,24 +73,29 @@ jobs:
 
       - uses: r-lib/actions/check-r-package@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
+          args: 'c("--no-manual", "--as-cran")'
           upload-snapshots: true
 
-  R-CMD-check-dispatch:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
+  R-CMD-check-matrix:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/'))
     runs-on: ${{ matrix.config.os }}
     name: "All OS's - ${{ matrix.config.os }} (${{ matrix.config.r }})"
-    # The Windows test run alone takes about 30 minutes.
-    timeout-minutes: 75
+    # The Windows full test run alone takes about 30 minutes.
+    timeout-minutes: 90
 
     strategy:
       fail-fast: false
       matrix:
-        config: ${{ fromJSON((github.event_name == 'pull_request' || inputs.runner_set == 'all') && '[{"os":"ubuntu-latest","r":"release"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"},{"os":"ubuntu-latest","r":"devel","http-user-agent":"release"},{"os":"ubuntu-latest","r":"oldrel-1"}]' || '[{"os":"ubuntu-latest","r":"release"}]') }}
+        config: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.runner_set == 'all') && '[{"os":"ubuntu-latest","r":"release"},{"os":"windows-latest","r":"release"},{"os":"macos-latest","r":"release"},{"os":"ubuntu-latest","r":"devel","http-user-agent":"release"},{"os":"ubuntu-latest","r":"oldrel-1"}]' || '[{"os":"ubuntu-latest","r":"release"}]') }}
 
     env:
       PROJR_TEST_LIVE_GITHUB: 'false'
       R_KEEP_PKG_SOURCE: yes
-      NOT_CRAN: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+      NOT_CRAN: ${{ (github.event_name == 'workflow_dispatch' && inputs.test_mode == 'cran') && 'false' || 'true' }}
+      R_PKG_TEST_LITE: ${{ (github.event_name == 'workflow_dispatch' && inputs.test_mode == 'lite') && 'true' || 'false' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
