@@ -1,5 +1,9 @@
 # projr (development version)
 
+* `vignettes/collaboration.Rmd` now explains how `VERSION`, `DESCRIPTION`,
+  `.projr/builds/`, `.projr/manifests/` and `CHANGELOG.md` behave when branches
+  merge, and how to recover from dev-only, disjoint-version and colliding-version
+  merges (#1215).
 * `profile.projr` now accepts `always` alongside `default` (for example
   `profile: {projr: {always: [remotes], default: [standard]}}`) so modular
   configuration files are always merged in below any active profiles, while
