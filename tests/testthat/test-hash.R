@@ -718,8 +718,19 @@ test_that("directory scans keep native filenames with invalid UTF-8 bytes", {
   skip_if_not(l10n_info()$`UTF-8`)
   root <- withr::local_tempdir()
   filename <- rawToChar(as.raw(c(255L, 255L, 252L)))
-  skip_if_not(file.create(file.path(root, filename)))
+  path <- paste(root, filename, sep = "/")
+  skip_if_not(file.create(path))
   expect_warning(expect_identical(.hash_dir_files(root), filename), NA)
+  expect_identical(
+    .hash_dir(
+      root,
+      "1.0.0",
+      engine = "cpp",
+      cores = 1L,
+      algorithm = "blake3"
+    )$fn,
+    filename
+  )
 })
 
 test_that("directory scans preserve the order of collation ties", {

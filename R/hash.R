@@ -17,7 +17,7 @@
     fn = files,
     version = .version_v_add(version %||% .version_get()),
     hash = .hash_file(
-      file.path(path_dir, files),
+      .hash_path_join(path_dir, files),
       engine = engine,
       cores = cores,
       algorithm = algorithm,
@@ -26,6 +26,14 @@
   )
   rownames(out_tbl) <- NULL
   out_tbl
+}
+
+# Older R versions try to translate even native filenames in UTF-8 locales.
+.hash_path_join <- function(directory, names) {
+  if (.Platform$OS.type != "windows" && getRversion() < "4.3.0") {
+    return(paste(directory, names, sep = "/", recycle0 = TRUE))
+  }
+  file.path(directory, names)
 }
 
 .hash_dir_files <- function(path_dir, dir_exc = NULL, allow_links = TRUE) {
@@ -83,12 +91,18 @@
   # original per-directory checks.
   walk <- function(directory, prefix, ancestors) {
     names <- list.files(directory, all.files = TRUE, no.. = TRUE)
-    paths <- if (nzchar(prefix)) file.path(prefix, names) else names
+    paths <- if (nzchar(prefix)) .hash_path_join(prefix, names) else names
     paths <- .path_filter_spec(paths, dir_exc)
     if (!length(paths)) {
       return(character())
     }
-    children <- file.path(directory, basename(paths))
+    children <- .hash_path_join(directory, basename(paths))
+    if (.Platform$OS.type != "windows" && l10n_info()$`UTF-8`) {
+      # fs converts to UTF-8. Keep native bytes for paths that are already
+      # in a UTF-8 locale but contain malformed sequences.
+      native <- Encoding(children) == "unknown" & !validUTF8(children)
+      Encoding(children[native]) <- "UTF-8"
+    }
     types <- as.character(fs::file_info(children, follow = FALSE)$type)
     links <- types == "symlink"
     if (any(links)) {
