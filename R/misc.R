@@ -794,7 +794,7 @@ projr_use_data <- function(
 
 .opt_dir_get_label_send <- function(profile, type = NULL) {
   .opt_dir_get_label(profile) |>
-    setdiff("project") |>
+    setdiff(c("project", .yml_dir_get_label_scripts(profile))) |>
     c("package", "code") |>
     unique()
 }
@@ -826,7 +826,8 @@ projr_use_data <- function(
 }
 
 .opt_dir_get_label_get <- function(profile) {
-  .opt_dir_get_label(profile) |> setdiff(c("code", "project"))
+  .opt_dir_get_label(profile) |>
+    setdiff(c("code", "project", .yml_dir_get_label_scripts(profile)))
 }
 
 .opt_cue_get <- function() {

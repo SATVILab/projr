@@ -125,9 +125,10 @@
     ),
     unlist(lapply(.yml_script_get(NULL), `[[`, "path"), use.names = FALSE)
   )
+  hooks <- .scripts_expand_dir_ref(as.character(hooks))
   setdiff(
     scripts,
-    as.character(fs::path_abs(as.character(hooks), start = root))
+    as.character(fs::path_abs(hooks, start = root))
   ) |>
     sort(method = "radix")
 }
@@ -136,12 +137,72 @@
   .scripts_expand_patterns(scripts[!startsWith(scripts, "!")], required = TRUE)
 }
 
+.scripts_expand_dir_ref <- function(paths, profile = NULL) {
+  if (!length(paths)) {
+    return(paths)
+  }
+  nms <- names(paths)
+  paths <- as.character(paths)
+  if (!any(startsWith(paths, "@"))) {
+    names(paths) <- nms
+    return(paths)
+  }
+  template_tokens <- c("version", "branch", "uuid", "git-tag")
+  directories <- .yml_dir_get(profile)
+  declared <- names(directories)
+  scripts_labels <- declared[.yml_dir_label_class_detect_scripts(declared)]
+
+  out <- vapply(
+    paths,
+    function(entry) {
+      if (!startsWith(entry, "@")) {
+        return(entry)
+      }
+      body <- substring(entry, 2L)
+      slash <- regexpr("[/\\\\]", body)
+      if (slash > 0L) {
+        label <- substring(body, 1L, slash - 1L)
+        rest <- substring(body, slash + 1L)
+      } else {
+        label <- body
+        rest <- ""
+      }
+      if (!nzchar(label) || label %in% template_tokens) {
+        return(entry)
+      }
+      if (label %in% scripts_labels) {
+        dir_path <- sub("[/\\\\]+$", "", .yml_dir_get_path(label, profile))
+        if (!nzchar(rest)) {
+          return(dir_path)
+        }
+        return(file.path(dir_path, rest))
+      }
+      if (.yml_dir_label_class_detect_scripts(label)) {
+        stop(
+          "Script directory label '",
+          label,
+          "' referenced in '",
+          entry,
+          "' is not declared under directories.",
+          call. = FALSE
+        )
+      }
+      entry
+    },
+    character(1L),
+    USE.NAMES = FALSE
+  )
+  names(out) <- nms
+  out
+}
+
 .scripts_expand_patterns <- function(
   patterns,
   required = FALSE,
   select = required
 ) {
   root <- .path_get()
+  patterns <- .scripts_expand_dir_ref(patterns)
   paths <- as.character(fs::path_abs(path.expand(patterns), start = root))
   literal <- file.exists(paths)
   matches <- lapply(seq_along(paths), function(i) {

@@ -81,10 +81,11 @@
   } else {
     unlist(plan[.hook_phases])
   }
+  hooks <- .scripts_expand_dir_ref(as.character(hooks))
   sources <- unique(c(
     unlist(engines, use.names = FALSE),
     .build_document_sources(engines),
-    unlist(hooks, use.names = FALSE),
+    hooks,
     unlist(
       lapply(stages, function(x) c(x$pre, x$post, x$files)),
       use.names = FALSE
