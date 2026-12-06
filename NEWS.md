@@ -1,5 +1,9 @@
 # projr (development version)
 
+* Production build recovery snapshots use copy-on-write clones on APFS, Btrfs
+  and XFS, and in-kernel copies elsewhere on Linux, so large outputs are no
+  longer duplicated byte for byte before every build. Other systems copy as
+  before (#1195).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,
