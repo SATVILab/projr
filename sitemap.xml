@@ -30,7 +30,6 @@
 <url><loc>https://satvilab.github.io/projr/reference/dot-auth_check_github.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/dot-build_change_summary_display.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/dot-build_change_summary_format_label.html</loc></url>
-<url><loc>https://satvilab.github.io/projr/reference/dot-build_change_summary_format_section.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/dot-build_change_summary_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/dot-build_change_summary_get_debug.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/dot-build_change_summary_get_previous_version.html</loc></url>
@@ -88,6 +87,9 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_build.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_build_check_packages.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_build_dev.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_buildlog.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_buildlog_render.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_changelog.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_comp_clone.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_content_update.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_devcontainer_add_codespace.html</loc></url>

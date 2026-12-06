@@ -2,6 +2,30 @@
 
 ## projr (development version)
 
+- Production builds record each version in
+  `.projr/builds/v<version>.json` and regenerate `CHANGELOG.md` from
+  those records
+  ([\#1117](https://github.com/SATVILab/projr/issues/1117)).
+  [`projr_buildlog()`](https://satvilab.github.io/projr/reference/projr_buildlog.md)
+  reads a record,
+  [`projr_buildlog_render()`](https://satvilab.github.io/projr/reference/projr_buildlog_render.md)
+  renders the history as Markdown and
+  [`projr_changelog()`](https://satvilab.github.io/projr/reference/projr_changelog.md)
+  rebuilds the changelog, for example after merging branches. The first
+  such build moves the old `BUILDLOG.md` and `CHANGELOG.md` into
+  `.projr/legacy/`; older builds stay readable for retrieval, restore
+  and reproduction.
+
+- A production build that fails before its build commit now also
+  restores the directory histories (`.projr/manifests/`), `man/`,
+  `NAMESPACE`, `CITATION.cff`, `codemeta.json`, `inst/CITATION` and
+  `renv.lock`, so no record claims an unfinished build
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
+- The pre-build Git commit now runs before the version bump and output
+  clearing, so a failed build leaves no commit holding its version
+  ([\#1174](https://github.com/SATVILab/projr/issues/1174)).
+
 - A `content` entry under `build.source` or `remotes.<type>.<title>.get`
   can select files within the remote label
   ([\#1170](https://github.com/SATVILab/projr/issues/1170)):
@@ -14,6 +38,7 @@
   only them.
   [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
   accepts one-off `from`, `root` and `files` arguments.
+
 - A YAML sequence of mappings (such as `metadata.authors`) is no longer
   emptied when configuration files are merged. The highest-precedence
   file’s sequence replaces lower ones whole.

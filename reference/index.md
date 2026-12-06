@@ -314,11 +314,17 @@ Functions for managing changelog
 
 - [`projr_cat_changelog()`](https://satvilab.github.io/projr/reference/cat.md)
   : Cat useful information
+- [`projr_changelog()`](https://satvilab.github.io/projr/reference/projr_changelog.md)
+  : Generate the project changelog
 
 ## Build logging
 
 Functions for managing build logs
 
+- [`projr_buildlog()`](https://satvilab.github.io/projr/reference/projr_buildlog.md)
+  : Read a recorded production build
+- [`projr_buildlog_render()`](https://satvilab.github.io/projr/reference/projr_buildlog_render.md)
+  : Render recorded production build history
 - [`projr_log_clear()`](https://satvilab.github.io/projr/reference/projr_log_clear.md)
   : Clear build logs
 - [`projr_log_view()`](https://satvilab.github.io/projr/reference/projr_log_view.md)

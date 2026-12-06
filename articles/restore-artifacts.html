@@ -149,7 +149,7 @@ earlier uploads with the same directory contents. It recovers missing
 manifest data from the release and verifies the complete file list and
 MD5 hashes before installing any downloads. If the checkout lacks both
 <code>DESCRIPTION</code> and <code>VERSION</code>, projr can recover the
-version from its <code>.projr/BUILDLOG.md</code>. You can also supply
+version from its build records. You can also supply
 <code>version = "1.2.3"</code>.</p>
 <p>A partially populated input directory is filled when its existing
 files match. To replace local edits or remove extra files, supply
@@ -442,9 +442,8 @@ outside the build:</p>
 <div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-data"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span> <span class="co"># take the remote copy</span></span>
 <span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-data"</span>, conflict <span class="op">=</span> <span class="st">"local"</span><span class="op">)</span>  <span class="co"># keep your edits</span></span></code></pre></div>
-<p>Production builds list each fetched label’s remote, version and
-snapshot under <strong>Raw-input sources</strong> in
-<code>.projr/BUILDLOG.md</code>.</p>
+<p>Production builds record each fetched label’s remote, version and
+snapshot. Read them with <code>projr_buildlog()$raw_sources</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="falling-back-between-remotes">Falling back between remotes<a class="anchor" aria-label="anchor" href="#falling-back-between-remotes"></a>

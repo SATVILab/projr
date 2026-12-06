@@ -319,9 +319,9 @@ between hooks, save to disk (e.g., <code><a href="https://rdrr.io/r/base/readRDS
 <p>Where hooks run in the build flow:</p>
 <pre><code>Production build:
   1. Pre-build hooks
-  2. Version bump
-  3. Clear output directories
-  4. Git commit (if configured)
+  2. Git commit (if configured)
+  3. Version bump
+  4. Clear output directories
   5. Render scripts
   6. Git commit outputs (if configured)
   7. Distribute to remotes
@@ -463,9 +463,9 @@ accepts several names or globs.</p>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>pipeline <span class="op">=</span> <span class="st">"sensitivity"</span><span class="op">)</span>  <span class="co"># runs the sensitivity analysis</span></span>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>pipeline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"primary"</span>, <span class="st">"sensitivity"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>The console reports the selected pipelines and their scripts, and the
-detailed log records their hooks. A production build adds a
-<strong>Pipeline</strong> section to <code>.projr/BUILDLOG.md</code>
-with the names, scripts and hooks.</p>
+detailed log records their hooks. Read the names, scripts and hooks from
+the latest production build with
+<code>projr_buildlog()$pipeline</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="adding-inline-scripts-and-hooks">Adding inline scripts and hooks<a class="anchor" aria-label="anchor" href="#adding-inline-scripts-and-hooks"></a>

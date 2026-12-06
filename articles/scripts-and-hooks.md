@@ -259,9 +259,9 @@ Where hooks run in the build flow:
 
     Production build:
       1. Pre-build hooks
-      2. Version bump
-      3. Clear output directories
-      4. Git commit (if configured)
+      2. Git commit (if configured)
+      3. Version bump
+      4. Clear output directories
       5. Render scripts
       6. Git commit outputs (if configured)
       7. Distribute to remotes
@@ -425,8 +425,8 @@ projr_build_dev(pipeline = c("primary", "sensitivity"))
 ```
 
 The console reports the selected pipelines and their scripts, and the
-detailed log records their hooks. A production build adds a **Pipeline**
-section to `.projr/BUILDLOG.md` with the names, scripts and hooks.
+detailed log records their hooks. Read the names, scripts and hooks from
+the latest production build with `projr_buildlog()$pipeline`.
 
 ### Adding inline scripts and hooks
 

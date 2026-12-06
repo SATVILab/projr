@@ -72,14 +72,18 @@ for how interactive approval is remembered.
 If a production build fails before its post-build Git commit, projr puts
 back what it manages as it was before the build: `VERSION` and
 `DESCRIPTION`, the final output and docs directories inside the project,
-and package `data/` and `R/sysdata.rda`. It removes any of those
-directories the build created. It keeps a temporary copy in
-`.projr/recovery/` while the build runs, so a build needs free disk
-space for its final outputs; raw data is not copied. The pre-build
-commit is kept. A failure from the post-build commit onwards, for
-example while publishing or in a post-build hook, keeps the new state,
-which that commit records. Scripts and hooks can write anywhere, and
-those other writes are not undone.
+package `data/` and `R/sysdata.rda`, and the records the build writes
+(the build record, `CHANGELOG.md`, the directory histories in
+`.projr/manifests/`, citation files, `renv.lock`, `NAMESPACE` and
+`man/`). It removes any of those files and directories the build
+created, and restores their entries in the Git index if the post-build
+commit is rejected. It keeps a temporary copy in `.projr/recovery/`
+while the build runs, so a build needs free disk space for its final
+outputs; raw data is not copied. The pre-build commit is kept; it is
+made before the build sets its version. A failure from the post-build
+commit onwards, for example while publishing or in a post-build hook,
+keeps the new state, which that commit records. Scripts and hooks can
+write anywhere, and those other writes are not undone.
 
 A build holds the Git-ignored `.projr/build.lock` in its checkout. A
 second independent build in that checkout stops with
@@ -207,6 +211,15 @@ See
 [`vignette("scripts-and-hooks")`](https://satvilab.github.io/projr/articles/scripts-and-hooks.md)
 for full configuration details.
 
+#### Pre-build git commit
+
+When `build.git.commit` is `TRUE`, projr records changes in the checkout
+with the message `"Snapshot pre-build"`. This includes tracked edits
+and, by default, untracked files outside the ignore rules. The commit
+comes after the pre-build hooks and before projr sets the run version or
+clears outputs, so a failed build leaves no commit that records its
+version.
+
 #### Output directory preparation
 
 Sets the project to the run version, then clears output directories
@@ -236,12 +249,6 @@ precedence over `build.clear-output`.
 Safe directories (in the build folder, e.g. `.projr/v0.0.2/output`) are
 always cleared. Unsafe directories (final locations, e.g. `_output`)
 follow the setting above.
-
-#### Pre-build git commit
-
-When `build.git.commit` is `TRUE`, projr records changes in the checkout
-with the message `"Snapshot pre-build"`. This includes tracked edits
-and, by default, untracked files outside the ignore rules.
 
 #### Pre-build manifest
 
@@ -413,8 +420,9 @@ For production builds, projr updates:
 - `README.md`, rendered from the root `README.Rmd` when present and
   `build.readme` is enabled. You can commit the Markdown and its figures
   in `README_files/` together.
-- `.projr/BUILDLOG.md` (with a change summary)
-- `CHANGELOG.md` (if configured)
+- One build record in `.projr/builds/`, such as `v0.0.2.json`
+- `CHANGELOG.md`, generated from those records in descending version
+  order
 
 To show readers how to run
 [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md)
@@ -423,26 +431,40 @@ or
 in `README.Rmd`, put the commands in a plain R code block or use an R
 chunk with `eval = FALSE` so rendering the README only displays them.
 
-Example BUILDLOG entry:
+Each record includes a change summary, the configuration used for the
+build, and its resolved archive destinations. For fewer than 10 changes
+in a directory, the summary lists the affected files. Use
+[`projr_buildlog()`](https://satvilab.github.io/projr/reference/projr_buildlog.md)
+to read the latest record as an R list. To read a specific build, supply
+its version. Render one build as Markdown or omit the version to render
+the full history.
 
-``` markdown
-## v0.0.2 (2024-01-15)
+``` r
 
-Build completed in 45.2 seconds
-
-### Changes from v0.0.1 → v0.0.2
-
-#### Input Changes
-- Modified: 2 files
-- Added: 1 file
-
-#### Output Changes
-- Modified: 5 files
-- Added: 3 files
+projr_buildlog("0.0.2")
+cat(projr_buildlog_render("0.0.2"), sep = "\n")
 ```
 
-When total changes are fewer than 10, individual filenames are listed.
-Otherwise only counts are shown.
+projr writes the record and changelog before rendering the README. To
+display the latest version in `README.Rmd`, use
+`` `r projr::projr_buildlog()$version` ``. In an R chunk with
+`results = "asis"`, include the changelog or link to a configured GitHub
+archive. This example uses a destination named `archive` with its
+repository recorded.
+
+``` r
+
+cat(projr::projr_changelog(), sep = "\n")
+
+release <- projr::projr_buildlog()$destinations$github$archive
+if (is.null(release$transport) && !is.null(release$repo)) {
+  cat(sprintf(
+    "\n[Build archive](https://github.com/%s/releases/tag/%s)\n",
+    release$repo,
+    utils::URLencode(release$destination, reserved = TRUE)
+  ))
+}
+```
 
 #### Post-build git commit
 

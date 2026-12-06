@@ -205,8 +205,8 @@ files in place.
 Local destination names and paths and GitHub release names accept
 `@branch`, `@version`, and `@uuid`. For example,
 `archives/@branch/@version-@uuid` keeps a separate local archive for
-each build. Find the concrete title and destination in the **Resolved
-archive destinations** section of `.projr/BUILDLOG.md`. Use
+each build. Find the concrete title and destination in
+`projr_buildlog(version = "1.2.3")$destinations`. Use
 `projr_restore(version = "1.2.3")` in a checkout to restore the inputs
 from a build published with `archive_github = TRUE`. To copy published
 directories elsewhere, use

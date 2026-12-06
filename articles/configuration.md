@@ -95,17 +95,21 @@ destinations still use their own credentials.
 
 The `.projr/` folder belongs to the project. Git can track its
 configuration and manifests so a fresh checkout knows which files
-belonged to a build. The production build history goes in
-`.projr/BUILDLOG.md` and can be committed with the analysis. Detailed
-logs for individual runs stay local in `.projr/logs/`. Reusable stage
-records stay local in `.projr/stages/` across build-folder cleanup.
+belonged to a build. The production build records go in `.projr/builds/`
+and can be committed with the analysis. Detailed logs for individual
+runs stay local in `.projr/logs/`. Reusable stage records stay local in
+`.projr/stages/` across build-folder cleanup.
 
 A build or restore moves recognized configuration files and manifests
 from the earlier `_projr/` layout. Read-only queries still work on older
 checkouts. If both locations contain the same configuration filename or
 a manifest store, projr stops before moving anything so you can choose
-which history to keep. Existing logs in a former cache directory remain
-readable with `projr_log_view(log_file = "...")`.
+which history to keep. The first production build using JSON records
+moves the previous `BUILDLOG.md` and `CHANGELOG.md` to `.projr/legacy/`.
+The generated root `CHANGELOG.md` links to the archived changelog. Older
+build records remain readable with `projr_buildlog(version = "1.2.3")`.
+Existing logs in a former cache directory remain readable with
+`projr_log_view(log_file = "...")`.
 
 ## Directory declarations
 
@@ -407,10 +411,10 @@ existing archive the proposed version must be newer than its last
 successful upload. By default the checkout must also be at least as
 recent as that upload.
 
-The local base comes from the latest build recorded in
-`.projr/BUILDLOG.md`. For an older checkout without a recorded build,
-projr can use its stable project version. A development version alone
-does not establish a completed build.
+The local base comes from the latest completed build record. For an
+older checkout without a recorded build, projr can use its stable
+project version. A development version alone does not establish a
+completed build.
 
 The archive records its completed project version after all selected
 directories have uploaded. If a populated archive has missing or
@@ -715,12 +719,12 @@ To reproduce a checked-out build published to GitHub, run
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
 in the checkout. It uses the release named `archive` by default and
 restores the declared raw directory labels. It reads the checkout’s
-production version, or the most recent completed build in its
-`.projr/BUILDLOG.md` when on the follow-up development commit. Supply
-`version = "1.2.3"` for a specific build or `destination` for another
-release tag. It verifies every selected directory’s paths and MD5s
-before installing any downloads. Local changes and extra files stop the
-restore unless you explicitly allow replacement with `clear = TRUE`.
+production version, or the most recent completed build record when on
+the follow-up development commit. Supply `version = "1.2.3"` for a
+specific build or `destination` for another release tag. It verifies
+every selected directory’s paths and MD5s before installing any
+downloads. Local changes and extra files stop the restore unless you
+explicitly allow replacement with `clear = TRUE`.
 
 Run
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
@@ -737,10 +741,7 @@ is deprecated and now calls
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md).
 
 If a destination contained `@uuid`, find its concrete path or release
-tag in the **Resolved archive destinations** section of that build’s
-`.projr/BUILDLOG.md`. In an older checkout, projr can read a root
-`BUILDLOG.md`. The next build or restore moves that history into
-`.projr/`. The changelog stays at the root.
+tag in `projr_buildlog(version = "1.2.3")$destinations`.
 
 ``` r
 
@@ -812,8 +813,8 @@ would overwrite or delete. Fetch records are kept in the Git-ignored
 no record, so local files that differ from the remote count as conflicts
 until resolved. A `LICENSE` that projr writes into a licensed raw folder
 is not a local change. Production builds record each label’s remote,
-version and snapshot under **Raw-input sources** in
-`.projr/BUILDLOG.md`, and the console reports each update.
+version and snapshot in `projr_buildlog()$raw_sources`, and the console
+reports each update.
 
 To store a label under a different name, map ours to theirs in
 `content`, under `build.source` or `remotes.<type>.<title>.get`. A

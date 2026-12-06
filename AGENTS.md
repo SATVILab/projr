@@ -44,15 +44,19 @@ Key architectural patterns:
   only those build folders when clearing; the rest of `.projr/` is
   project state. A production build snapshots `VERSION`, `DESCRIPTION`,
   the final output and docs directories inside the project, package
-  `data/` and `R/sysdata.rda` (into the Git-ignored `.projr/recovery/`)
-  before changing them, and restores them exactly on any failure before
-  the post-build commit; from that commit on it keeps the new state.
-  Only the build that took the snapshot restores it. Production builds
-  clear their build folders when they finish; development builds only
-  with `dev.clear-old-builds: true` (default `false`). Require a docs
-  directory when rendering documents. Resolve configured paths, safe
-  build paths and ignore rules from the project root, including when
-  called from a nested renderer working directory.
+  `data/`, `R/sysdata.rda` and the records it regenerates (build record,
+  `CHANGELOG.md`, `.projr/manifests/`, citation files, `renv.lock`,
+  `NAMESPACE`, `man/`) (into the Git-ignored `.projr/recovery/`) before
+  changing them, and restores them exactly, with their Git index
+  entries, on any failure before the post-build commit; from that commit
+  on it keeps the new state. The pre-build commit precedes the version
+  bump and output clearing. Only the build that took the snapshot
+  restores it. Production builds clear their build folders when they
+  finish; development builds only with `dev.clear-old-builds: true`
+  (default `false`). Require a docs directory when rendering documents.
+  Resolve configured paths, safe build paths and ignore rules from the
+  project root, including when called from a nested renderer working
+  directory.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
@@ -123,7 +127,7 @@ builds), `inspect`, `strategy` and `conflict`.
   the Git-ignored, machine-local `.projr/source/<label>.json`; without
   one, differing files conflict. A projr-written raw `LICENSE` is not a
   local change. Production builds record each label’s remote, version
-  and snapshot under “Raw-input sources” in `.projr/BUILDLOG.md`.
+  and snapshot in the build record’s `raw_sources` field.
 - [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
   fetches outside a build (default `cue: if-change`), using
   `build.source` or the single registered remote publishing each label.
@@ -263,8 +267,8 @@ session on exit.
   the default list. Keep remotes, versioning, renv, Git and publication
   under `build`.
 - Report the selected pipelines and their scripts in the console, their
-  hooks in the detailed log, and their names, scripts and hooks in a
-  **Pipeline** section of production `.projr/BUILDLOG.md`.
+  hooks in the detailed log, and their names, scripts and hooks in the
+  production build record.
 - Build scripts are `.R` and `.py` scripts and `.qmd` and `.Rmd`
   documents; hooks are `.R` or `.py`. Run `.py` files (the `python`
   engine) with `PROJR_PYTHON`, else the first working `python3`, else
@@ -305,10 +309,10 @@ session on exit.
 - Development builds must leave `VERSION` and `DESCRIPTION` version
   fields untouched on success and failure, with one exception: a
   development build that starts on the version of the last completed
-  production build (per `.projr/BUILDLOG.md`) first sets its development
-  successor, as the post-build step would have. They may use an existing
-  version in `@version` templates and must be able to run before the
-  first version exists.
+  production build first sets its development successor, as the
+  post-build step would have. They may use an existing version in
+  `@version` templates and must be able to run before the first version
+  exists.
 - Production package checks include `rmarkdown` for a root `README.Rmd`,
   and `pkgbuild` when it uses its own project package.
   `build.readme: false` skips the README render and those dependencies.
@@ -397,10 +401,23 @@ Store package bookkeeping under `.projr/` (optional configuration in
 `config/`, versioned directory histories in `manifests/`, untracked
 build diagnostics and history in `logs/`, and Git-ignored build folders
 `v<version>/`). Keep the first-build starter at the project root as
-`_projr.yml`. Keep the tracked production history in
-`.projr/BUILDLOG.md` and the changelog in `CHANGELOG.md` at the root. A
-build or restore may move recognized legacy state from `_projr/` and an
-older root `BUILDLOG.md`. Ordinary reads must work without moving files.
+`_projr.yml`. A build or restore may move recognized legacy state from
+`_projr/`. Ordinary reads must work without moving files.
+
+After recording the manifest and before rendering `README.Rmd`, write
+one immutable production build record under
+`.projr/builds/v<version>.json` and regenerate root `CHANGELOG.md` from
+those records in descending version order. Use
+[`projr_buildlog()`](https://satvilab.github.io/projr/reference/projr_buildlog.md)
+to read a record and
+[`projr_buildlog_render()`](https://satvilab.github.io/projr/reference/projr_buildlog_render.md)
+to render the history as Markdown. On the first production build using
+JSON records, move the prior `BUILDLOG.md` and `CHANGELOG.md` into
+`.projr/legacy/`. Preserve the original bytes and restore all affected
+history files on failure before the post-build commit. Older records
+remain readable from the archived log and previous log locations. Both
+`.projr/builds/` and `.projr/legacy/` are tracked project state
+protected from cleanup and replay.
 
 ### Directory ignores across profiles
 
@@ -593,7 +610,8 @@ default ordinary archive layout and its existing histories readable.
   uses the commit SHA.
 - Generate directory ignore patterns from the current YAML templates,
   including local archives. Keep the template in YAML and record the
-  concrete archive destination in `.projr/BUILDLOG.md` for restore.
+  concrete archive destination in the production build record for
+  restore.
 - After every selected label reaches a destination, record the
   publication there: upsert `VERSION-history.csv` rows (by run ID and
   directory) before the `BUILD-history.csv` row, then regenerate

@@ -28,8 +28,7 @@ projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 
   Character. An exact production build version. By default projr reads
   the checkout's version. On the follow-up development commit it uses
-  the most recent completed build in the checkout's
-  `.projr/BUILDLOG.md`.
+  the most recent completed build record in the checkout.
 
 - destination:
 

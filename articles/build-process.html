@@ -128,15 +128,20 @@ reference</a> for how interactive approval is remembered.</p>
 <p>If a production build fails before its post-build Git commit, projr
 puts back what it manages as it was before the build:
 <code>VERSION</code> and <code>DESCRIPTION</code>, the final output and
-docs directories inside the project, and package <code>data/</code> and
-<code>R/sysdata.rda</code>. It removes any of those directories the
-build created. It keeps a temporary copy in
-<code>.projr/recovery/</code> while the build runs, so a build needs
-free disk space for its final outputs; raw data is not copied. The
-pre-build commit is kept. A failure from the post-build commit onwards,
-for example while publishing or in a post-build hook, keeps the new
-state, which that commit records. Scripts and hooks can write anywhere,
-and those other writes are not undone.</p>
+docs directories inside the project, package <code>data/</code> and
+<code>R/sysdata.rda</code>, and the records the build writes (the build
+record, <code>CHANGELOG.md</code>, the directory histories in
+<code>.projr/manifests/</code>, citation files, <code>renv.lock</code>,
+<code>NAMESPACE</code> and <code>man/</code>). It removes any of those
+files and directories the build created, and restores their entries in
+the Git index if the post-build commit is rejected. It keeps a temporary
+copy in <code>.projr/recovery/</code> while the build runs, so a build
+needs free disk space for its final outputs; raw data is not copied. The
+pre-build commit is kept; it is made before the build sets its version.
+A failure from the post-build commit onwards, for example while
+publishing or in a post-build hook, keeps the new state, which that
+commit records. Scripts and hooks can write anywhere, and those other
+writes are not undone.</p>
 <p>A build holds the Git-ignored <code>.projr/build.lock</code> in its
 checkout. A second independent build in that checkout stops with
 <code>projr_build_locked</code>. A nested build started by a script or
@@ -261,6 +266,17 @@ Dev build from dev (no change):
 details.</p>
 </div>
 <div class="section level4">
+<h4 id="pre-build-git-commit">Pre-build git commit<a class="anchor" aria-label="anchor" href="#pre-build-git-commit"></a>
+</h4>
+<p>When <code>build.git.commit</code> is <code>TRUE</code>, projr
+records changes in the checkout with the message
+<code>"Snapshot pre-build"</code>. This includes tracked edits and, by
+default, untracked files outside the ignore rules. The commit comes
+after the pre-build hooks and before projr sets the run version or
+clears outputs, so a failed build leaves no commit that records its
+version.</p>
+</div>
+<div class="section level4">
 <h4 id="output-directory-preparation">Output directory preparation<a class="anchor" aria-label="anchor" href="#output-directory-preparation"></a>
 </h4>
 <p>Sets the project to the run version, then clears output directories
@@ -286,14 +302,6 @@ which takes precedence over <code>build.clear-output</code>.</p>
 e.g. <code>.projr/v0.0.2/output</code>) are always cleared. Unsafe
 directories (final locations, e.g. <code>_output</code>) follow the
 setting above.</p>
-</div>
-<div class="section level4">
-<h4 id="pre-build-git-commit">Pre-build git commit<a class="anchor" aria-label="anchor" href="#pre-build-git-commit"></a>
-</h4>
-<p>When <code>build.git.commit</code> is <code>TRUE</code>, projr
-records changes in the checkout with the message
-<code>"Snapshot pre-build"</code>. This includes tracked edits and, by
-default, untracked files outside the ignore rules.</p>
 </div>
 <div class="section level4">
 <h4 id="pre-build-manifest">Pre-build manifest<a class="anchor" aria-label="anchor" href="#pre-build-manifest"></a>
@@ -520,32 +528,44 @@ index</li>
 <code>README.Rmd</code> when present and <code>build.readme</code> is
 enabled. You can commit the Markdown and its figures in
 <code>README_files/</code> together.</li>
+<li>One build record in <code>.projr/builds/</code>, such as
+<code>v0.0.2.json</code>
+</li>
 <li>
-<code>.projr/BUILDLOG.md</code> (with a change summary)</li>
-<li>
-<code>CHANGELOG.md</code> (if configured)</li>
+<code>CHANGELOG.md</code>, generated from those records in
+descending version order</li>
 </ul>
 <p>To show readers how to run <code><a href="../reference/projr_build.html">projr_build()</a></code> or
 <code><a href="../reference/projr_restore.html">projr_restore()</a></code> in <code>README.Rmd</code>, put the
 commands in a plain R code block or use an R chunk with
 <code>eval = FALSE</code> so rendering the README only displays
 them.</p>
-<p>Example BUILDLOG entry:</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">## v0.0.2 (2024-01-15)</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a></span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a>Build completed in 45.2 seconds</span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="fu">### Changes from v0.0.1 → v0.0.2</span></span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a></span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="fu">#### Input Changes</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="ss">- </span>Modified: 2 files</span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="ss">- </span>Added: 1 file</span>
-<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a></span>
-<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="fu">#### Output Changes</span></span>
-<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a><span class="ss">- </span>Modified: 5 files</span>
-<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a><span class="ss">- </span>Added: 3 files</span></code></pre></div>
-<p>When total changes are fewer than 10, individual filenames are
-listed. Otherwise only counts are shown.</p>
+<p>Each record includes a change summary, the configuration used for the
+build, and its resolved archive destinations. For fewer than 10 changes
+in a directory, the summary lists the affected files. Use
+<code><a href="../reference/projr_buildlog.html">projr_buildlog()</a></code> to read the latest record as an R list. To
+read a specific build, supply its version. Render one build as Markdown
+or omit the version to render the full history.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_buildlog.html">projr_buildlog</a></span><span class="op">(</span><span class="st">"0.0.2"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/projr_buildlog_render.html">projr_buildlog_render</a></span><span class="op">(</span><span class="st">"0.0.2"</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></code></pre></div>
+<p>projr writes the record and changelog before rendering the README. To
+display the latest version in <code>README.Rmd</code>, use <code>`r
+projr::projr_buildlog()$version`</code>. In an R chunk with
+<code>results = "asis"</code>, include the changelog or link to a
+configured GitHub archive. This example uses a destination named
+<code>archive</code> with its repository recorded.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_changelog.html">projr_changelog</a></span><span class="op">(</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">release</span> <span class="op">&lt;-</span> <span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_buildlog.html">projr_buildlog</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">destinations</span><span class="op">$</span><span class="va">github</span><span class="op">$</span><span class="va">archive</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">release</span><span class="op">$</span><span class="va">transport</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">release</span><span class="op">$</span><span class="va">repo</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span></span>
+<span>    <span class="st">"\n[Build archive](https://github.com/%s/releases/tag/%s)\n"</span>,</span>
+<span>    <span class="va">release</span><span class="op">$</span><span class="va">repo</span>,</span>
+<span>    <span class="fu">utils</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/utils/URLencode.html" class="external-link">URLencode</a></span><span class="op">(</span><span class="va">release</span><span class="op">$</span><span class="va">destination</span>, reserved <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  <span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
 </div>
 <div class="section level4">
 <h4 id="post-build-git-commit">Post-build git commit<a class="anchor" aria-label="anchor" href="#post-build-git-commit"></a>
@@ -561,13 +581,13 @@ commit before projr sends files to an archive. If another collaborator
 advances the branch during the build, the rejected push leaves the local
 commits available for recovery. See <a href="collaboration.html">Collaboration</a>.</p>
 <p>Configure git behavior in <code>_projr.yml</code>:</p>
-<div class="sourceCode" id="cb15"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="at">    </span><span class="fu">commit</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="at">    </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="at">    </span><span class="fu">add-untracked</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="at">    </span><span class="fu">commit</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="at">    </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="at">    </span><span class="fu">add-untracked</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
 <p>Or from R:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/yml-git.html">projr_yml_git_set</a></span><span class="op">(</span>commit <span class="op">=</span> <span class="cn">TRUE</span>, push <span class="op">=</span> <span class="cn">TRUE</span>, add_untracked <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
@@ -628,7 +648,7 @@ snapshots</td>
 <p>For quick archiving without editing <code>_projr.yml</code>, use the
 <code>archive_github</code> or <code>archive_local</code>
 parameters:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Archive declared raw, output and docs directories to a GitHub release</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"Release v0.0.2"</span>, archive_github <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
@@ -686,7 +706,7 @@ history and writes subsequent updates under
 <code>.projr/manifests/</code>.</p>
 <p>Use these functions in the analysis checkout to query its recorded
 history.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Changes between two versions</span></span>
 <span><span class="va">changes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span><span class="st">"0.0.1"</span>, <span class="st">"0.0.2"</span><span class="op">)</span></span>
 <span><span class="va">changes</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"label"</span>, <span class="st">"fn"</span>, <span class="st">"change_type"</span><span class="op">)</span><span class="op">]</span></span>
@@ -729,7 +749,7 @@ history.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_OUTPUT_LEVEL <span class="op">=</span> <span class="st">"debug"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"Debug run"</span><span class="op">)</span></span></code></pre></div>
 <p>Standard output follows the work selected for this build. For
@@ -763,10 +783,10 @@ same detail to its own log under <code>.projr/logs/source/</code> and
 prints the log’s path.</p>
 <p>History tracking (<code>builds.md</code>) is always maintained.
 Detailed per-build logs can be disabled:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_LOG_DETAILED <span class="op">=</span> <span class="st">"FALSE"</span><span class="op">)</span></span></code></pre></div>
 <p>View or clear logs:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_log_view.html">projr_log_view</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_log_clear.html">projr_log_clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -776,7 +796,7 @@ Detailed per-build logs can be disabled:</p>
 <ol style="list-style-type: decimal">
 <li>Enable debug output and re-run:</li>
 </ol>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_OUTPUT_LEVEL <span class="op">=</span> <span class="st">"debug"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"Debug run"</span><span class="op">)</span></span></code></pre></div>
 <ol start="2" style="list-style-type: decimal">
@@ -784,18 +804,18 @@ Detailed per-build logs can be disabled:</p>
 <code><a href="../reference/projr_log_view.html">projr_log_view()</a></code>.</p></li>
 <li><p>Check git status:</p></li>
 </ol>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/system.html" class="external-link">system</a></span><span class="op">(</span><span class="st">"git status"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/system.html" class="external-link">system</a></span><span class="op">(</span><span class="st">"git diff"</span><span class="op">)</span></span></code></pre></div>
 <ol start="4" style="list-style-type: decimal">
 <li>Verify package requirements:</li>
 </ol>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_check_packages.html">projr_build_check_packages</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <ol start="5" style="list-style-type: decimal">
 <li>If authentication is the issue:</li>
 </ol>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/instr_auth.html">projr_instr_auth_github</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>
@@ -806,7 +826,7 @@ Detailed per-build logs can be disabled:</p>
 <div class="section level4">
 <h4 id="projr_build_patch-projr_build_minor-projr_build_major">projr_build_patch / projr_build_minor / projr_build_major<a class="anchor" aria-label="anchor" href="#projr_build_patch-projr_build_minor-projr_build_major"></a>
 </h4>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span></span>
 <span>  msg <span class="op">=</span> <span class="st">"Build message"</span>,</span>
 <span>  args_engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
@@ -820,7 +840,7 @@ Detailed per-build logs can be disabled:</p>
 <div class="section level4">
 <h4 id="projr_build_dev">projr_build_dev<a class="anchor" aria-label="anchor" href="#projr_build_dev"></a>
 </h4>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span></span>
 <span>  scripts <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  bump <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -832,7 +852,7 @@ Detailed per-build logs can be disabled:</p>
 <div class="section level4">
 <h4 id="configuration-helpers">Configuration helpers<a class="anchor" aria-label="anchor" href="#configuration-helpers"></a>
 </h4>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Validate configuration</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
@@ -849,7 +869,7 @@ Detailed per-build logs can be disabled:</p>
 <h3 id="complete-lifecycle-example">Complete Lifecycle Example<a class="anchor" aria-label="anchor" href="#complete-lifecycle-example"></a>
 </h3>
 <p>A typical workflow from setup through production build:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># 1. Check configuration is valid</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>

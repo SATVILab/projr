@@ -95,7 +95,7 @@ earlier uploads with the same directory contents. It recovers missing
 manifest data from the release and verifies the complete file list and
 MD5 hashes before installing any downloads. If the checkout lacks both
 `DESCRIPTION` and `VERSION`, projr can recover the version from its
-`.projr/BUILDLOG.md`. You can also supply `version = "1.2.3"`.
+build records. You can also supply `version = "1.2.3"`.
 
 A partially populated input directory is filled when its existing files
 match. To replace local edits or remove extra files, supply
@@ -414,8 +414,8 @@ projr_source(label = "raw-data", conflict = "remote") # take the remote copy
 projr_source(label = "raw-data", conflict = "local")  # keep your edits
 ```
 
-Production builds list each fetched label’s remote, version and snapshot
-under **Raw-input sources** in `.projr/BUILDLOG.md`.
+Production builds record each fetched label’s remote, version and
+snapshot. Read them with `projr_buildlog()$raw_sources`.
 
 ### Falling back between remotes
 
