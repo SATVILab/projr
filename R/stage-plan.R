@@ -99,6 +99,15 @@
       call. = FALSE
     )
   }
+  scripts_labels <- .yml_dir_get_label_scripts(NULL)
+  bad_stage <- intersect(c(inputs, outputs), scripts_labels)
+  if (length(bad_stage)) {
+    stop(
+      "Scripts directories cannot be stage inputs or outputs (use 'files' instead): ",
+      paste(bad_stage, collapse = ", "),
+      call. = FALSE
+    )
+  }
   if (length(intersect(outputs, raw))) {
     stop(
       "Raw inputs cannot be stage outputs: ",
@@ -228,12 +237,13 @@
 }
 
 .stage_files <- function(entries, id, glob) {
-  matches <- lapply(entries, function(entry) {
-    path <- as.character(.path_get(path.expand(entry)))
+  expanded <- .scripts_expand_dir_ref(entries)
+  matches <- lapply(seq_along(entries), function(i) {
+    path <- as.character(.path_get(path.expand(expanded[[i]])))
     files <- if (glob && !file.exists(path)) Sys.glob(path) else path
     files <- files[file.exists(files) & fs::is_file(files)]
     if (!length(files)) {
-      stop(id, ": missing declared file '", entry, "'.", call. = FALSE)
+      stop(id, ": missing declared file '", entries[[i]], "'.", call. = FALSE)
     }
     sort(files, method = "radix")
   })

@@ -68,17 +68,21 @@
   if (nzchar(tag)) tag else .git_tag_resolve()
 }
 
+.template_state <- new.env(parent = emptyenv())
+
 .template_uuid <- function() {
   uuid <- .template_run_value("PROJR_BUILD_UUID")
   if (nzchar(uuid)) {
     return(uuid)
   }
   uuid <- getOption("projr.session_uuid")
-  if (is.null(uuid)) {
-    uuid <- uuid::UUIDgenerate(use.time = FALSE)
-    options(projr.session_uuid = uuid)
+  if (!is.null(uuid)) {
+    return(uuid)
   }
-  uuid
+  if (is.null(.template_state$uuid)) {
+    .template_state$uuid <- uuid::UUIDgenerate(use.time = FALSE)
+  }
+  .template_state$uuid
 }
 
 # Read the checkout's HEAD, including the gitdir pointer in linked worktrees.

@@ -1,3 +1,18 @@
+test_that("restore and update keep a lockfile-only project unactivated", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(
+    project,
+    {
+      writeLines('{"Packages": {}}', "renv.lock")
+      expect_true(projr_renv_restore_and_update())
+      expect_identical(list.files(all.files = TRUE, no.. = TRUE), "renv.lock")
+    },
+    quiet = TRUE,
+    force = TRUE
+  )
+})
+
 test_that("projr_renv_test successfully restores renv environment", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
@@ -484,9 +499,8 @@ test_that(".renv_lockfile_pkg_get parses regular CRAN packages", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
 
-  # Exercise real lockfile parsing without activating or installing renv.
   testthat::local_mocked_bindings(
-    activate = function(...) invisible(NULL),
+    activate = function(...) stop("Lockfile reads must not activate renv"),
     .package = "renv"
   )
 
@@ -533,9 +547,8 @@ test_that(".renv_lockfile_pkg_get categorizes packages correctly", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
 
-  # Exercise real lockfile parsing without activating or installing renv.
   testthat::local_mocked_bindings(
-    activate = function(...) invisible(NULL),
+    activate = function(...) stop("Lockfile reads must not activate renv"),
     .package = "renv"
   )
 

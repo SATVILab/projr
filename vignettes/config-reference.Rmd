@@ -265,16 +265,20 @@ comp:
 ## `directories`
 
 Each key under `directories` is a label. A label's class comes from its start,
-ignoring case, hyphens and underscores: `raw` (inputs), `cache`, `output` or
-`docs`. `code` is also accepted. `data` is built in and always refers to the
+ignoring case, hyphens and underscores: `raw` (inputs), `cache`, `output`,
+`docs` or `scripts`. `code` is also accepted. `data` is built in and always refers to the
 package's `data/` folder. `project` and `projr` cannot be declared, labels
 must not end in `-empty`, and each label must be a distinct directory name.
+`scripts` labels are opt-in source directories (tracked in Git and ignored in
+`.Rbuildignore` by default, scanned by `projr_ignore_auto()` for document
+outputs/intermediates even when unrun, and referenceable as `@<label>/...` in
+script, hook, pipeline and stage file paths).
 See [directory declarations](configuration.html#directory-declarations).
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data`. Accepts [templates](#templates). Raw, cache and output paths cannot be inside `R/`, `man/` or `tests/`. |
-| `directories.<label>.ignore` | `true`, `false`, `ignore`, `no-ignore`, `manual` | `true`; `false` for `data` | Sets Git and R build ignore rules together. |
+| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data`. Accepts [templates](#templates). Raw, cache, output and scripts paths cannot be inside `R/`, `man/` or `tests/`. |
+| `directories.<label>.ignore` | `true`, `false`, `ignore`, `no-ignore`, `manual` | `true`; `false` for `data` | Sets Git and R build ignore rules together. For `scripts`, `ignore-git` defaults to `false` and `ignore-rbuild` defaults to `true`. |
 | `directories.<label>.ignore-git` | As `ignore` | As `ignore` | Git rule only. Must agree with `ignore` when both are set. |
 | `directories.<label>.ignore-rbuild` | As `ignore` | As `ignore` | `.Rbuildignore` rule only. Must agree with `ignore` when both are set. |
 | `directories.<label>.ignore-even-if-inactive` | `true`, `false` | `true` | Keeps this profile's ignore rules while another profile is active. |
@@ -302,7 +306,7 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
-| `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. |
+| `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. `post` removes only files from before the build, keeping files scripts wrote there directly. |
 | `build.renv` | `pre`, `post`, `pre-and-post`, `never`; `true`, `auto`, `false` | `pre-and-post` | `true` and `auto` mean `pre-and-post`; `false` means `never`. Only applies to projects that use renv. |
 
 A script entry is one of:

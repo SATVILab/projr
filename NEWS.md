@@ -10,6 +10,9 @@
 * `projr_publish_retry()` ignores carriage returns in the build commit's
   `CHANGELOG.md` when checking the saved changelog, and a mismatch now names
   the first differing line (#1199).
+* With `clear-output: post`, clearing the final output directories after the
+  build no longer deletes files that scripts wrote there directly. Only files
+  present before the build and unchanged are removed (#1174).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,
@@ -34,6 +37,12 @@
 * On Windows, a rejected build commit now restores the build's own Git index
   entries. The restore wrote its input with CRLF line endings, so Git saw a
   trailing carriage return on every path and left the index unchanged.
+
+* Build R scripts, hooks and standalone R Markdown now share a separate R
+  session for each build. The caller's workspace and session settings stay
+  isolated from project code. `projr_init_renviron()` previews changes and
+  asks for confirmation before editing. The renv restore and update helpers
+  read the lockfile directly (#146).
 
 # projr 0.19.0
 

@@ -237,6 +237,22 @@ projr_yml_check <- function(profile = NULL) {
     )
   )
   .yml_dir_check_label_projr(yml_label, label)
+  if (.yml_dir_label_class_detect_scripts(label)) {
+    bad <- intersect(
+      names(yml_label),
+      c("output", "include", "license", "hash", "package")
+    )
+    if (length(bad)) {
+      stop(
+        "directories.",
+        label,
+        " is a scripts directory and cannot set ",
+        paste(bad, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+  }
   if ("documents" %in% names(yml_label)) {
     if (!.yml_dir_label_class_detect_docs(label)) {
       stop(
@@ -273,7 +289,11 @@ projr_yml_check <- function(profile = NULL) {
   restricted <- c("man", "R", "tests")
   if (
     label %in%
-      c(.yml_dir_get_label_in(profile), .yml_dir_get_label_output(profile))
+      c(
+        .yml_dir_get_label_in(profile),
+        .yml_dir_get_label_output(profile),
+        .yml_dir_get_label_scripts(profile)
+      )
   ) {
     .assert_path_not_sub(
       .path_resolve_root(yml_label[["path"]]),
@@ -1021,9 +1041,16 @@ projr_yml_check <- function(profile = NULL) {
   for (stage in .hook_phases) {
     hooks <- .yml_hooks_get_stage(stage, profile)
     if (!is.null(hooks)) {
-      for (hook in hooks) {
-        if (!file.exists(hook)) {
-          stop(paste0("Hook '", hook, "' (stage: ", stage, ") does not exist."))
+      resolved <- .scripts_expand_dir_ref(hooks, profile)
+      for (i in seq_along(hooks)) {
+        if (!file.exists(resolved[[i]])) {
+          stop(paste0(
+            "Hook '",
+            hooks[[i]],
+            "' (stage: ",
+            stage,
+            ") does not exist."
+          ))
         }
       }
     }
@@ -1036,11 +1063,12 @@ projr_yml_check <- function(profile = NULL) {
       if (stage %in% names(dev_hooks_yml)) {
         dev_hooks <- dev_hooks_yml[[stage]]
         if (!is.null(dev_hooks)) {
-          for (hook in dev_hooks) {
-            if (!file.exists(hook)) {
+          resolved <- .scripts_expand_dir_ref(dev_hooks, profile)
+          for (i in seq_along(dev_hooks)) {
+            if (!file.exists(resolved[[i]])) {
               stop(paste0(
                 "Dev hook '",
-                hook,
+                dev_hooks[[i]],
                 "' (stage: ",
                 stage,
                 ") does not exist."

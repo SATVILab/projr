@@ -81,10 +81,11 @@
   } else {
     unlist(plan[.hook_phases])
   }
+  hooks <- .scripts_expand_dir_ref(as.character(hooks))
   sources <- unique(c(
     unlist(engines, use.names = FALSE),
     .build_document_sources(engines),
-    unlist(hooks, use.names = FALSE),
+    hooks,
     unlist(
       lapply(stages, function(x) c(x$pre, x$post, x$files)),
       use.names = FALSE
@@ -162,17 +163,15 @@
   on.exit(restore_environment(), add = TRUE, after = FALSE)
   context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
   on.exit(.set_envvar(context), add = TRUE, after = FALSE)
+  libraries <- .libPaths()
   if (.is_env_var_true("PROJR_REPRODUCE_ISOLATED")) {
     libs <- strsplit(Sys.getenv("R_LIBS"), .Platform$path.sep, fixed = TRUE)[[
       1L
     ]]
-    session <- callr::r_session$new(callr::r_session_options(
-      libpath = unique(c(libs, .Library))
-    ))
-    on.exit(session$close(), add = TRUE, after = FALSE)
-    old <- options(projr.reproduce.session = session)
-    on.exit(options(old), add = TRUE, after = FALSE)
+    libraries <- unique(c(libs, .Library))
   }
+  restore_session <- .build_user_start(libraries)
+  on.exit(restore_session(), add = TRUE, after = FALSE)
   projr_yml_check()
   .yml_hooks_check_exist(NULL)
   stages <- .stage_plan(.pipeline_plan("build"))

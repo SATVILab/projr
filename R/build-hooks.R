@@ -23,19 +23,21 @@
 .build_hooks_paths <- function(stage, is_dev_build = FALSE) {
   plan <- .pipeline_plan(if (is_dev_build) "dev" else "build")
   if (!is.null(plan)) {
-    return(as.character(plan[[stage]]))
+    return(unique(.scripts_expand_dir_ref(as.character(plan[[stage]]))))
   }
   # For dev builds, use dev.hooks and ignore build.hooks
   # For production builds, use build.hooks and ignore dev.hooks
   if (is_dev_build) {
-    return(.hook_phase_hooks(.yml_dev_get_hooks(NULL), stage))
+    return(unique(.scripts_expand_dir_ref(
+      .hook_phase_hooks(.yml_dev_get_hooks(NULL), stage)
+    )))
   }
 
   # Production builds: use build.hooks
   # Try new hooks configuration first (build.hooks.pre, build.hooks.post, build.hooks.both)
   hooks_list <- .yml_hooks_get_stage(stage, NULL)
   if (length(hooks_list) > 0) {
-    return(as.character(hooks_list))
+    return(unique(.scripts_expand_dir_ref(as.character(hooks_list))))
   }
 
   # Fall back to old structure with stage attribute for backward compatibility
@@ -45,13 +47,17 @@
       function(x) is.list(x) && !is.null(x[["stage"]]),
       yml_hooks
     )
-    return(.build_hooks_paths_title(yml_hooks, stage))
+    return(unique(.scripts_expand_dir_ref(
+      .build_hooks_paths_title(yml_hooks, stage)
+    )))
   }
 
   # Fall back to old script configuration for backward compatibility
   yml_script <- .yml_script_get(NULL)
   if (!.is_len_0(yml_script)) {
-    return(.build_hooks_paths_title(yml_script, stage))
+    return(unique(.scripts_expand_dir_ref(
+      .build_hooks_paths_title(yml_script, stage)
+    )))
   }
   character()
 }
@@ -104,8 +110,6 @@
   if (!file.exists(path)) {
     stop(paste0("Hook '", path, "' does not exist."))
   }
-  # Run hook in an isolated child environment of the global environment
-  # This prevents hooks from cluttering the global environment or affecting each other
   label <- if (is.null(stage)) {
     "hook"
   } else if (stage == "post-output") {

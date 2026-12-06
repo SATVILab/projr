@@ -78,7 +78,14 @@
       call. = FALSE
     )
   }
-  flag(specific %||% general %||% !identical(label, "data"))
+  default <- if (identical(label, "data")) {
+    FALSE
+  } else if (.yml_dir_label_class_detect_scripts(label)) {
+    identical(type, "rbuild")
+  } else {
+    TRUE
+  }
+  flag(specific %||% general %||% default)
 }
 
 .ignore_diryml_path_get <- function(

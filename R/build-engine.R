@@ -63,11 +63,13 @@
   # Bookdown can cache a different project's YAML after a standalone R Markdown render.
   x_return <- try(.build_user_call(
     function(args) {
-      render <- function(args) {
-        try(do.call(bookdown::render_book, args), silent = TRUE)
-      }
-      environment(render) <- baseenv()
-      .rscript_call(render, list(args))
+      callr::r(
+        function(args) try(do.call(bookdown::render_book, args), silent = TRUE),
+        list(args),
+        show = TRUE,
+        system_profile = TRUE,
+        user_profile = TRUE
+      )
     },
     list(args_engine)
   ))
@@ -151,8 +153,22 @@
     .cli_step("Rendering R Markdown document {fs::path_rel(x)}")
     args <- c(list(input = x), args_engine)
     x_return <- try(.build_user_call(
-      function(args) do.call(rmarkdown::render, args),
-      list(args)
+      function(args, suffix) {
+        output <- do.call(rmarkdown::render, args)
+        if (is.null(suffix)) {
+          return(output)
+        }
+        assets <- paste0(
+          tools::file_path_sans_ext(sub("[.]nb[.]html$", ".html", output)),
+          getOption("rmarkdown.files.suffix", suffix),
+          recycle0 = TRUE
+        )
+        c(output, assets)
+      },
+      list(
+        args,
+        if (collect_paths) getOption("rmarkdown.files.suffix", "_files")
+      )
     ))
     if (.is_try_error(x_return)) {
       break
@@ -162,12 +178,7 @@
   err_msg <- .try_err_msg_get(x_return, require_try_error = FALSE)
   if (is.null(err_msg)) {
     if (collect_paths) {
-      assets <- paste0(
-        tools::file_path_sans_ext(sub("\\.nb\\.html$", ".html", outputs)),
-        getOption("rmarkdown.files.suffix", "_files"),
-        recycle0 = TRUE
-      )
-      return(list(paths = unique(c(outputs, assets))))
+      return(list(paths = unique(outputs)))
     }
     return(NULL)
   }

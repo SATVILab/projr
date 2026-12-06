@@ -17,7 +17,11 @@
   .assert_string(role, TRUE)
   .assert_in_single(type, .opt_remote_get_type(), TRUE)
   .assert_chr(content, TRUE)
-  .yml_dest_content(content, .opt_dir_get_label(NULL), "content")
+  .yml_dest_content(
+    content,
+    setdiff(.opt_dir_get_label(NULL), .yml_dir_get_label_scripts(NULL)),
+    "content"
+  )
   .assert_in_single(structure, .opt_remote_get_structure())
   .assert_string(path, type == "local")
   .assert_flag(path_append_label)
