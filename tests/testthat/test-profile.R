@@ -542,6 +542,148 @@ test_that("invalid profile keys are rejected", {
       expect_error(projr_yml_check(), "profile")
       writeLines("profile: {renv: a}", "_projr-local.yml")
       expect_error(projr_yml_check(), "not supported")
+      writeLines("profile: {projr: {other: a}}", "_projr-local.yml")
+      expect_error(projr_yml_check(), "profile.projr")
+      writeLines("profile: {projr: {always: 1}}", "_projr-local.yml")
+      expect_error(projr_yml_check(), "profile.projr.always")
+      writeLines("profile: {projr: {default: 1}}", "_projr-local.yml")
+      expect_error(projr_yml_check(), "profile.projr.default")
+    }
+  )
+})
+
+test_that("profile.projr.always merges alongside default and selected profiles", {
+  skip_if(.is_test_select())
+  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      withr::local_envvar(c(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA))
+      dir.create(".projr/config", recursive = TRUE, showWarnings = FALSE)
+      yml <- .yml_get_default_raw()
+      yml$profile <- list(
+        projr = list(
+          always = c("remotes", "shared"),
+          default = "standard"
+        )
+      )
+      yaml::write_yaml(yml, "_projr.yml")
+      writeLines(
+        c(
+          "remotes:",
+          "  local:",
+          "    archive: {path: _archive_remotes}",
+          "directories:",
+          "  output: {path: _out_remotes}"
+        ),
+        ".projr/config/remotes.yml"
+      )
+      writeLines(
+        c(
+          "directories:",
+          "  output: {path: _out_shared}",
+          "  cache: {path: _cache_shared}"
+        ),
+        ".projr/config/shared.yml"
+      )
+      writeLines(
+        "directories: {output: {path: _out_standard}}",
+        ".projr/config/standard.yml"
+      )
+      writeLines(
+        "directories: {output: {path: _out_cluster}}",
+        ".projr/config/cluster.yml"
+      )
+
+      # Without PROJR_PROFILE: default overrides always (and earlier always wins).
+      expect_identical(projr_profile_get(), c("standard", "remotes", "shared"))
+      merged <- projr_yml_get(check = TRUE)
+      expect_identical(merged$directories$output$path, "_out_standard")
+      expect_identical(merged$directories$cache$path, "_cache_shared")
+      expect_identical(merged$remotes$local$archive$path, "_archive_remotes")
+      expect_match(.profile_get_source(), "_projr.yml")
+
+      # PROJR_PROFILE swaps out default, keeps always, and overrides always.
+      withr::with_envvar(c(PROJR_PROFILE = "cluster"), {
+        expect_identical(projr_profile_get(), c("cluster", "remotes", "shared"))
+        merged_cluster <- projr_yml_get(check = TRUE)
+        expect_identical(merged_cluster$directories$output$path, "_out_cluster")
+        expect_identical(merged_cluster$directories$cache$path, "_cache_shared")
+        expect_identical(
+          merged_cluster$remotes$local$archive$path,
+          "_archive_remotes"
+        )
+      })
+
+      # PROJR_PROFILE = "default" swaps out default but still merges always.
+      withr::with_envvar(c(PROJR_PROFILE = "default"), {
+        expect_identical(projr_profile_get(), c("remotes", "shared"))
+        merged_def <- projr_yml_get(check = TRUE)
+        expect_identical(merged_def$directories$output$path, "_out_remotes")
+        expect_identical(merged_def$directories$cache$path, "_cache_shared")
+      })
+
+      # Explicit selection repeating an always profile keeps its earlier position.
+      withr::with_envvar(c(PROJR_PROFILE = "shared,cluster"), {
+        expect_identical(projr_profile_get(), c("shared", "cluster", "remotes"))
+        expect_identical(
+          projr_yml_get()$directories$output$path,
+          "_out_shared"
+        )
+      })
+
+      # Build profile argument swaps out default and keeps always.
+      local_mocked_bindings(.env_set = function(...) {
+        stop("profiles: ", paste(.profile_get_var(), collapse = ","))
+      })
+      expect_error(
+        .build(
+          bump_component = "dev",
+          args_engine = list(),
+          profile = "cluster"
+        ),
+        "profiles: cluster,remotes,shared"
+      )
+
+      # Local shorthand overrides default while preserving _projr.yml's always.
+      writeLines("profile: cluster", "_projr-local.yml")
+      expect_identical(projr_profile_get(), c("cluster", "remotes", "shared"))
+      expect_identical(projr_yml_get()$directories$output$path, "_out_cluster")
+      expect_identical(
+        projr_yml_get()$remotes$local$archive$path,
+        "_archive_remotes"
+      )
+
+      # Null entries in _projr-local.yml (as written by projr_profile_create_local)
+      # inherit _projr.yml's always and default.
+      unlink("_projr-local.yml")
+      projr_profile_create_local()
+      expect_identical(projr_profile_get(), c("standard", "remotes", "shared"))
+
+      # Explicit empty sequences in _projr-local.yml override _projr.yml.
+      writeLines("profile: {projr: {always: []}}", "_projr-local.yml")
+      expect_identical(projr_profile_get(), "standard")
+      writeLines("profile: {projr: {default: []}}", "_projr-local.yml")
+      expect_identical(projr_profile_get(), c("remotes", "shared"))
+      unlink("_projr-local.yml")
+
+      # Shorthand profile.projr maps to default (swapped out by PROJR_PROFILE).
+      yml$profile <- list(projr = "standard")
+      yaml::write_yaml(yml, "_projr.yml")
+      expect_identical(projr_profile_get(), "standard")
+      withr::with_envvar(c(PROJR_PROFILE = "cluster"), {
+        expect_identical(projr_profile_get(), "cluster")
+      })
+
+      # always alone (without default) reports _projr.yml as source.
+      yml$profile <- list(projr = list(always = "remotes"))
+      yaml::write_yaml(yml, "_projr.yml")
+      expect_identical(projr_profile_get(), "remotes")
+      expect_match(.profile_get_source(), "_projr.yml")
+
+      # A profile file listed in always still cannot contain a profile key.
+      writeLines("profile: shared", ".projr/config/remotes.yml")
+      expect_error(projr_yml_check(), "default and local files")
     }
   )
 })

@@ -47,7 +47,8 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     return(.config_current()$merged)
   }
   yml_projr_root <- .yml_get_default()
-  yml_projr_profile <- .yml_get_profile_spec(profile)
+  profiles <- .profile_resolve_projr(profile, .profile_config("projr"))
+  yml_projr_profile <- .yml_profiles_merge(profiles, .yml_get_profile_ind)
   yml_projr_local <- .yml_get_local()
 
   .yml_merge(

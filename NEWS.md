@@ -1,3 +1,10 @@
+# projr (development version)
+
+* `profile.projr` now accepts `always` alongside `default` (for example
+  `profile: {projr: {always: [remotes], default: [standard]}}`) so modular
+  configuration files are always merged in below any active profiles, while
+  shorthand `profile.projr: <profile>` continues to map to `default`.
+
 # projr 0.20.0
 
 * New opt-in `scripts` directory class (`directories.scripts`,

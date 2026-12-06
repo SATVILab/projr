@@ -223,11 +223,9 @@ projr_profile_get <- function() {
   if (!is.null(run)) {
     return(paste(run$profiles, collapse = ","))
   }
-  profile <- Sys.getenv("PROJR_PROFILE")
-  if (nzchar(profile)) {
-    return(profile)
-  }
-  paste(.profile_config()$profile, collapse = ",")
+  env_profile <- Sys.getenv("PROJR_PROFILE")
+  projr_config <- .profile_config("projr")
+  paste(.profile_resolve_projr(env_profile, projr_config), collapse = ",")
 }
 
 .profile_get_source <- function() {
@@ -244,21 +242,97 @@ projr_profile_get <- function() {
   if (!is.null(run)) {
     return(run$profile_settings[[kind]])
   }
-  files <- if (length(.path_project_root(required = FALSE))) {
-    c("local", "default")
+  root <- .path_project_root(required = FALSE)
+  if (!length(root)) {
+    return(list(
+      profile = character(),
+      always = character(),
+      source = "default"
+    ))
   }
-  for (file in files) {
-    profile <- .profile_config_read(file)[[kind]]
-    if (length(profile)) {
-      path <- fs::path_rel(.yml_get_path(file), .path_get())
-      return(list(profile = profile, source = paste0("profile in ", path)))
+  files <- c(default = "default", local = "local")
+  paths <- vapply(files, .yml_get_path, character(1), root = root)
+  settings <- lapply(files, .profile_config_read)
+  .profile_config_resolve(settings, paths, root)[[kind]]
+}
+
+.profile_config_resolve <- function(settings, paths, root) {
+  pick_projr <- function(field) {
+    for (file in c("local", "default")) {
+      val <- settings[[file]]$projr[[field]]
+      if (!is.null(val)) {
+        return(list(
+          value = val,
+          source = paste0("profile in ", fs::path_rel(paths[[file]], root))
+        ))
+      }
+    }
+    list(value = character(), source = NULL)
+  }
+  default <- pick_projr("default")
+  always <- pick_projr("always")
+
+  quarto <- list(profile = character(), source = "default")
+  for (file in c("local", "default")) {
+    val <- settings[[file]]$quarto
+    if (!is.null(val)) {
+      quarto <- list(
+        profile = val,
+        source = paste0("profile in ", fs::path_rel(paths[[file]], root))
+      )
+      break
     }
   }
-  list(profile = character(), source = "default")
+
+  list(
+    projr = list(
+      profile = default$value,
+      always = always$value,
+      source = default$source %||% always$source %||% "default"
+    ),
+    quarto = quarto
+  )
+}
+
+.profile_resolve_projr <- function(env_profile, projr_config) {
+  selected <- if (nzchar(env_profile)) {
+    .profile_split(env_profile)
+  } else {
+    .profile_split(paste(projr_config$profile, collapse = ","))
+  }
+  always <- .profile_split(paste(projr_config$always, collapse = ","))
+  unique(c(selected, always))
 }
 
 .profile_config_read <- function(file) {
   .profile_config_value(.yml_get_profile_ind_raw(file)[["profile"]])
+}
+
+.profile_config_chr <- function(x, nm) {
+  if (is.null(x)) {
+    return(NULL)
+  }
+  if (is.list(x) && !length(x) && is.null(names(x))) {
+    return(character())
+  }
+  .assert_chr(x, nm = nm)
+  x
+}
+
+.profile_config_projr <- function(x) {
+  if (is.null(x)) {
+    return(list())
+  }
+  if (is.list(x) && !is.null(names(x))) {
+    if (length(x)) {
+      .assert_in(names(x), c("default", "always"), nm = "profile.projr")
+    }
+    return(list(
+      default = .profile_config_chr(x[["default"]], "profile.projr.default"),
+      always = .profile_config_chr(x[["always"]], "profile.projr.always")
+    ))
+  }
+  list(default = .profile_config_chr(x, "profile.projr"), always = NULL)
 }
 
 .profile_config_value <- function(value) {
@@ -266,16 +340,18 @@ projr_profile_get <- function() {
     return(list())
   }
   if (!is.list(value) || is.null(names(value))) {
-    value <- list(projr = unlist(value))
+    value <- list(projr = value)
   }
   if ("renv" %in% names(value)) {
     stop("profile.renv is not supported yet.", call. = FALSE)
   }
-  .assert_in(names(value), c("projr", "quarto"), nm = "profile")
-  for (kind in names(value)) {
-    .assert_chr(value[[kind]], nm = paste0("profile.", kind))
+  if (length(value)) {
+    .assert_in(names(value), c("projr", "quarto"), nm = "profile")
   }
-  value
+  list(
+    projr = .profile_config_projr(value[["projr"]]),
+    quarto = .profile_config_chr(value[["quarto"]], "profile.quarto")
+  )
 }
 
 #' @title Delete a projr profile from _projr.yml
