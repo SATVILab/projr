@@ -295,6 +295,8 @@ projr_restore <- function(
       label = label,
       definition = definition,
       version = origin$version,
+      root = origin$root,
+      files = if (length(origin$files)) unlist(origin$files),
       store = project$store,
       csv = project$csv
     )
@@ -478,7 +480,8 @@ projr_restore <- function(
   zip,
   directory,
   expected,
-  hashing = .yml_settings_hashing()
+  hashing = .yml_settings_hashing(),
+  fetch = NULL
 ) {
   if (length(zip) != 1L || !file.exists(zip)) {
     stop("Missing archive download.", call. = FALSE)
@@ -491,7 +494,12 @@ projr_restore <- function(
       call. = FALSE
     )
   }
-  # Extract only the exact, validated paths recorded in the manifest.
+  # Extract only the exact, validated paths recorded in the manifest, or the
+  # selected ones among them.
+  if (!is.null(fetch)) {
+    files <- intersect(files, fetch)
+    expected <- expected[names(expected) %in% fetch]
+  }
   .size_check_zip(zip, files)
   withCallingHandlers(
     utils::unzip(zip, files = files, exdir = directory),

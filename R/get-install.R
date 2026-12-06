@@ -11,7 +11,8 @@
   workspace,
   paths = file.path(out, labels),
   option = "overwrite",
-  existing_hashes = NULL
+  existing_hashes = NULL,
+  select = NULL
 ) {
   hashing <- producer$hashing %||% list(approach = "cpp", cores = 1L)
   if (any(fs::link_exists(paths))) {
@@ -283,6 +284,8 @@
         )
       }
       expected <- snap$files
+      # Only these remote paths are fetched; the full list is still checked.
+      snap$fetch <- select[[label]]
       # A recorded empty directory needs no payload from any source.
       if (source$type == "metadata" && length(expected)) {
         next
@@ -331,7 +334,14 @@
             call. = FALSE
           )
         }
-        .download_fetch(target, dest, source$definition$extract)
+        if (is.null(source$root) && is.null(source$files)) {
+          .download_fetch(target, dest, source$definition$extract)
+        } else {
+          # Re-apply the recorded selection, as the build installed it.
+          full <- file.path(stages[[label]], "download")
+          .download_fetch(target, full, source$definition$extract)
+          .get_select_move(full, dest, source$root, source$files, label)
+        }
         if (!identical(.restore_build_hashes(dest, hashing), snap$files)) {
           stop(
             "Zenodo ",
@@ -499,9 +509,9 @@
       next
     }
     if (length(files)) {
-      .dir_copy_file(files, path, dest)
+      .dir_copy_file(snap$fetch %||% files, path, dest)
     }
-    if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
+    if (identical(.restore_build_hashes(dest, hashing), .get_expected(snap))) {
       return(TRUE)
     }
     unlink(
@@ -560,8 +570,29 @@
     token = source$credential,
     asset = source$release$assets[[asset[1L]]]
   )
-  .restore_build_unpack(zip, dest, snap$files, hashing)
+  .restore_build_unpack(zip, dest, snap$files, hashing, snap$fetch)
   TRUE
+}
+
+# Move the files `root` and `files` select from `from` into `to`, removing
+# `root` from their paths.
+.get_select_move <- function(from, to, root, files, label) {
+  paths <- list.files(from, recursive = TRUE, all.files = TRUE)
+  picked <- .source_select(paths, root, files, paste0("Restoring ", label))
+  for (i in seq_along(picked)) {
+    target <- file.path(to, names(picked)[[i]])
+    fs::dir_create(dirname(target))
+    fs::file_move(file.path(from, picked[[i]]), target)
+  }
+  invisible(to)
+}
+
+# The hashes a fetch must produce: the snapshot, or its selected files.
+.get_expected <- function(snap) {
+  if (is.null(snap$fetch)) {
+    return(snap$files)
+  }
+  snap$files[names(snap$files) %in% snap$fetch]
 }
 
 # Read a label's files for `version` (or an earlier matching snapshot) from an
@@ -588,10 +619,10 @@
     if (!setequal(files, names(snap$files))) {
       next
     }
-    for (file in files) {
+    for (file in snap$fetch %||% files) {
       .s3_get(.s3_key(key, file), .path_join_remote(dest, file))
     }
-    if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
+    if (identical(.restore_build_hashes(dest, hashing), .get_expected(snap))) {
       return(TRUE)
     }
     unlink(
@@ -626,11 +657,12 @@
     if (!setequal(files, names(snap$files))) {
       next
     }
+    files <- snap$fetch %||% files
     .hf_get_many(
       .hf_key_vec(file.path(key, files)),
       .path_join_remote(dest, files)
     )
-    if (identical(.restore_build_hashes(dest, hashing), snap$files)) {
+    if (identical(.restore_build_hashes(dest, hashing), .get_expected(snap))) {
       return(TRUE)
     }
     unlink(

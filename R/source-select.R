@@ -1,0 +1,186 @@
+# Selecting files within a remote label
+# =====================================
+#
+# A `build.source` (or `get`) content entry can select files within the remote
+# label: `{from: <remote label>, root: <folder>, files: [<glob>, ...]}`. Only
+# files under `root` are candidates and `root` is removed when installing;
+# `files` then filters them, in order, with `!` excluding. Paths below `root`
+# are kept, so no two files can land on the same name. Change detection,
+# verification and the fetch record use the selected files only.
+
+.source_select_keys <- c("from", "root", "files")
+
+# One content entry's value: a remote label, NULL (same name) or a selection.
+.source_select_parse <- function(value, ours, key) {
+  key <- paste0(key, ".", ours)
+  if (is.null(value)) {
+    return(list(from = ours))
+  }
+  if (is.character(value) && length(value) == 1L && !is.na(value)) {
+    return(list(from = value))
+  }
+  if (!is.list(value) || is.null(names(value)) || any(!nzchar(names(value)))) {
+    stop(
+      key,
+      " must be a remote label or a mapping with from, root or files.",
+      call. = FALSE
+    )
+  }
+  .assert_in(names(value), .source_select_keys, nm = key)
+  from <- value[["from"]] %||% ours
+  .assert_string(from, TRUE, nm = paste0(key, ".from"))
+  root <- value[["root"]]
+  if (!is.null(root)) {
+    .assert_string(root, TRUE, nm = paste0(key, ".root"))
+    root <- sub("/+$", "", root)
+    .source_select_check_path(root, paste0(key, ".root"), glob = FALSE)
+  }
+  files <- value[["files"]]
+  if (!is.null(files)) {
+    files <- unlist(files, use.names = FALSE)
+    if (!length(files)) {
+      stop(key, ".files must list at least one pattern.", call. = FALSE)
+    }
+    .assert_chr(files, TRUE, nm = paste0(key, ".files"))
+    for (pattern in files) {
+      .source_select_check_path(
+        sub("^!", "", pattern),
+        paste0(key, ".files"),
+        glob = TRUE
+      )
+    }
+    if (all(startsWith(files, "!"))) {
+      files <- c("**", files)
+    }
+  }
+  Filter(Negate(is.null), list(from = from, root = root, files = files))
+}
+
+.source_select_check_path <- function(path, key, glob) {
+  segments <- strsplit(path, "/", fixed = TRUE)[[1L]]
+  if (
+    !nzchar(path) ||
+      startsWith(path, "/") ||
+      grepl("\\\\", path) ||
+      grepl("^[A-Za-z]:", path) ||
+      any(!nzchar(segments)) ||
+      any(segments %in% c(".", "..")) ||
+      (!glob && grepl("[*?]", path))
+  ) {
+    stop(
+      key,
+      ": ",
+      sQuote(path),
+      " must be a relative path with / separators",
+      if (!glob) " and no * or ?",
+      ", without . or .. segments.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
+# `*` and `?` match within one path segment; `**` matches any number of
+# segments. Names starting with "." match too.
+.source_glob_regex <- function(pattern) {
+  out <- character()
+  i <- 1L
+  chars <- strsplit(pattern, "", fixed = TRUE)[[1L]]
+  while (i <= length(chars)) {
+    char <- chars[[i]]
+    if (char == "*" && i < length(chars) && chars[[i + 1L]] == "*") {
+      # `**/` also matches no folder at all.
+      if (i + 1L < length(chars) && chars[[i + 2L]] == "/") {
+        out <- c(out, "(.*/)?")
+        i <- i + 3L
+      } else {
+        out <- c(out, ".*")
+        i <- i + 2L
+      }
+      next
+    }
+    out <- c(
+      out,
+      switch(
+        char,
+        "*" = "[^/]*",
+        "?" = "[^/]",
+        .regex_escape(char)
+      )
+    )
+    i <- i + 1L
+  }
+  paste0("^", paste(out, collapse = ""), "$")
+}
+
+# Select `paths` (relative to the remote label) under `root` and matching
+# `files`. Returns the remote paths, named by their installed paths.
+.source_select <- function(paths, root = NULL, files = NULL, context = "") {
+  if (!is.null(root)) {
+    under <- startsWith(paths, paste0(root, "/"))
+    if (!any(under)) {
+      stop(context, ": root ", sQuote(root), " matches nothing.", call. = FALSE)
+    }
+    paths <- paths[under]
+    relative <- substring(paths, nchar(root) + 2L)
+  } else {
+    relative <- paths
+  }
+  if (!is.null(files)) {
+    keep <- logical(length(relative))
+    for (pattern in files) {
+      exclude <- startsWith(pattern, "!")
+      matched <- grepl(
+        .source_glob_regex(sub("^!", "", pattern)),
+        relative,
+        perl = TRUE
+      )
+      if (!exclude && !any(matched)) {
+        stop(
+          context,
+          ": ",
+          sQuote(pattern),
+          " matches nothing",
+          if (!is.null(root)) paste0(" under ", sQuote(root)),
+          ".",
+          call. = FALSE
+        )
+      }
+      keep[matched] <- !exclude
+    }
+    paths <- paths[keep]
+    relative <- relative[keep]
+  }
+  stats::setNames(paths, relative)
+}
+
+# The configured selection for our `label`, or NULL for the whole label.
+.source_select_for <- function(source, label) {
+  select <- source[["select"]][[label]]
+  if (!is.null(select[["root"]]) || !is.null(select[["files"]])) {
+    select
+  }
+}
+
+# Identifies a selection in fetch records, so changing it counts as a change.
+.source_selection_digest <- function(source, label) {
+  select <- .source_select_for(source, label)
+  if (!is.null(select)) {
+    digest::digest(list(
+      .source_from(source, label),
+      select[["root"]],
+      select[["files"]]
+    ))
+  }
+}
+
+# The snapshot ID a manifest would record for a named vector of file hashes.
+.source_files_snapshot <- function(files) {
+  canonical <- tempfile()
+  on.exit(unlink(canonical, expand = FALSE))
+  .manifest_store_write_files(
+    data.frame(fn = names(files), hash = unname(files)),
+    canonical
+  )
+  digest::digest(file = canonical, algo = "sha256")
+}

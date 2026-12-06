@@ -673,3 +673,32 @@ test_that("configuration can be split between the root and .projr/config", {
     expect_true(file.exists("_projr-new.yml"))
   })
 })
+
+test_that(".yml_merge keeps sequences of mappings, replacing lower ones whole", {
+  skip_if(.is_test_select())
+  default <- yaml::yaml.load(paste(
+    "metadata:",
+    "  authors:",
+    "    - {name: A}",
+    "    - {name: B}",
+    "remotes:",
+    "  local:",
+    "    up:",
+    "      get:",
+    "        content:",
+    "          - raw-a",
+    "          - raw-b: {root: sub}",
+    sep = "\n"
+  ))
+  merged <- .yml_merge(default, list(), list())
+  expect_identical(merged$metadata$authors, default$metadata$authors)
+  expect_identical(
+    merged$remotes$local$up$get$content,
+    default$remotes$local$up$get$content
+  )
+  profile <- list(metadata = list(authors = list(list(name = "C"))))
+  expect_identical(
+    .yml_merge(default, profile, list())$metadata$authors,
+    list(list(name = "C"))
+  )
+})

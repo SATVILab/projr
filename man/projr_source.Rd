@@ -12,7 +12,10 @@ projr_source(
   strategy = NULL,
   inspect = NULL,
   conflict = NULL,
-  log = FALSE
+  log = FALSE,
+  from = NULL,
+  root = NULL,
+  files = NULL
 )
 }
 \arguments{
@@ -43,6 +46,14 @@ or \code{"remote"} (replace them).}
 
 \item{log}{Logical. Write a detailed log of this call, including the
 progress of each download, to \verb{.projr/logs/source/}. Default is \code{FALSE}.}
+
+\item{from, root, files}{Select files within the remote label for this call,
+replacing the configured \code{content} entry for \code{label}, which must name one
+label. \code{from} is the remote's label (default: the configured one, else
+\code{label}). \code{root} is a folder inside it whose contents are installed
+without the \code{root} prefix. \code{files} lists globs relative to \code{root}: \code{*}
+and \verb{?} match within a folder, \verb{**} across folders, and a leading \code{!}
+excludes. See the \code{content} settings in \code{vignette("configuration")}.}
 }
 \value{
 Invisibly returns \code{TRUE}.
@@ -65,6 +76,13 @@ projr_source()
 projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
 projr_source(conflict = "remote")
 projr_source(log = TRUE)
+projr_source(
+  "raw-preprocessed",
+  remote = "preprocessed",
+  from = "output-processed-data",
+  root = "raw-data-processed",
+  files = c("**/*.fcs", "!**/qc/**")
+)
 }
 }
 \seealso{
