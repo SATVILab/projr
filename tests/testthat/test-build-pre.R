@@ -377,48 +377,6 @@ test_that(".build_version_set_pre sets version correctly", {
 })
 
 # =============================================================================
-# .build_ensure_dev_version tests
-# =============================================================================
-
-test_that(".build_ensure_dev_version bumps release version to dev", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      projr_version_set("1.2.3")
-      .build_ensure_dev_version()
-      version <- projr_version_get()
-      # Should be a dev version now
-      expect_match(version, "-")
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_ensure_dev_version keeps dev version as dev", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      projr_version_set("1.2.3-5")
-      .build_ensure_dev_version()
-      version <- projr_version_get()
-      # Should still be a dev version
-      expect_match(version, "-")
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
 # .build_ignore tests
 # =============================================================================
 
@@ -459,7 +417,7 @@ test_that(".build_pre_document runs without error", {
   )
 })
 
-test_that(".build_pre_document ensures dev version is set", {
+test_that(".build_pre_document preserves a release version", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
@@ -469,9 +427,7 @@ test_that(".build_pre_document ensures dev version is set", {
       .init()
       projr_version_set("1.2.3")
       .build_pre_document(output_run = TRUE, archive_local = FALSE)
-      version <- projr_version_get()
-      # Should be dev version now
-      expect_match(version, "-")
+      expect_identical(projr_version_get(), "1.2.3")
     },
     quiet = TRUE,
     force = TRUE

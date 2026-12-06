@@ -311,7 +311,7 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.scripts` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` runs no scripts. Also used by development builds without `dev.scripts`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
 | `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
-| `build.hooks.post` | As `pre` | None | Runs after the build is published and the development version is set. A failure here is reported but does not fail the build. |
+| `build.hooks.post` | As `pre` | None | Runs after the build is published, with the project at the completed build version. A failure here is reported but does not fail the build. |
 | `build.hooks.both` | As `pre` | None | Runs in `pre` and `post`. |
 | `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
@@ -324,9 +324,11 @@ A script entry is one of:
 - a path or glob to an `.R`, `.py`, `.qmd`, `.Rmd` or `.ipynb` file (also
   `.typ`, `.tex` and `.md` by explicit path or extension-specific glob);
 - `exclude: <path or glob>`, or a quoted string starting with `!`;
-- `parallel:` followed by a list of branches. Each branch is a script, a list
-  of scripts run in order, or a mapping with `scripts` and optional `writes`
-  (output or cache labels the branch writes exclusively).
+- `parallel:` followed by a list of branches. Each branch is an `.R`/`.py`
+  script or standalone `.Rmd`/`.qmd` document, a list of these run in order, or
+  a mapping with `scripts` and optional `writes` (output or cache labels the
+  branch writes exclusively). Quarto and Bookdown project documents stay
+  outside parallel groups.
 
 See [build scripts](scripts-and-hooks.html#build-scripts) and
 [build hooks](scripts-and-hooks.html#build-hooks).
