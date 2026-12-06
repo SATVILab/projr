@@ -748,7 +748,12 @@ projr_build_dev <- function(
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
   .build_readme_hook_check(output_run)
+  had_git <- .git_repo_check_exists()
   if (output_run) {
+    .build_git_check_build_record_ignored(
+      output_run,
+      version_run_on_list$desc[["run"]]
+    )
     .build_check_restrictions(output_run)
     # Before any slow work, such as raw-input downloads.
     .build_exit_if_behind_upstream(output_run)
@@ -796,6 +801,12 @@ projr_build_dev <- function(
 
   # update reng, ignore files, doc directory and version
   .build_pre_document(output_run, archive_local, documents)
+  if (output_run && !had_git) {
+    .build_git_check_build_record_ignored(
+      output_run,
+      version_run_on_list$desc[["run"]]
+    )
+  }
 
   .source_install(source_plan)
 
