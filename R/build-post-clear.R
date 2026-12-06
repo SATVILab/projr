@@ -47,9 +47,11 @@
     type = c("file", "symlink")
   )
   info <- file.info(files, extra_cols = FALSE)
+  # Key by the path inside the directory: on Windows the same folder can be
+  # spelled with a short (8.3) or long name before and after the build.
   stats::setNames(
     paste(info$size, format(as.numeric(info$mtime), digits = 22)),
-    files
+    as.character(fs::path_rel(files, path_dir))
   )
 }
 
@@ -85,6 +87,7 @@
   if (!length(stale)) {
     return(invisible(FALSE))
   }
+  stale <- file.path(path_dir, stale)
   unlink(stale, force = TRUE, expand = FALSE)
   # Remove folders the stale files leave empty, deepest first.
   dirs <- unique(dirname(stale))

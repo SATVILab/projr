@@ -131,17 +131,33 @@
   unique(paths)
 }
 
-# R and Python both run from the checkout in the parent's build environment.
-# Replay can use a different R library from the orchestration process.
-.parallel_run <- function(engines, workers) {
+# R, Python, and standalone document renders run from the checkout in the
+# parent's build environment. Replay can use a different R library from the
+# orchestration process.
+.parallel_run <- function(engines, workers, args_by_engine = list()) {
   scripts <- as.character(unlist(engines, use.names = FALSE))
+  engine_names <- names(engines)
   root <- as.character(.path_get())
   labels <- as.character(fs::path_rel(scripts, start = root))
-  python <- if ("python" %in% names(engines)) .python_get()
+  python <- if ("python" %in% engine_names) .python_get()
+  if ("rmd" %in% engine_names) {
+    .dep_install("rmarkdown")
+  }
+  if ("quarto_document" %in% engine_names) {
+    .dep_install("quarto")
+  }
   context <- .build_user_context()
   libraries <- context$libraries
+  libs <- paste(libraries, collapse = .Platform$path.sep)
   # Share the frozen configuration but keep the claim in the parent.
-  overrides <- c(PROJR_BUILD_LOCK = "", PROJR_PARALLEL_WORKER = "true")
+  # Export libraries so child processes such as Quarto's knitr engine see them.
+  overrides <- c(
+    PROJR_BUILD_LOCK = "",
+    PROJR_PARALLEL_WORKER = "true",
+    R_LIBS = libs,
+    R_LIBS_USER = libs,
+    R_LIBS_SITE = "NULL"
+  )
   env <- context$env %||% "current"
   env[names(overrides)] <- overrides
   rscript <- file.path(
@@ -157,6 +173,35 @@
   folder <- tempfile("projr-workers-")
   dir.create(folder)
   logs <- file.path(folder, seq_along(scripts))
+  has_docs <- any(engine_names %in% c("rmd", "quarto_document"))
+  doc_runner <- NULL
+  if (has_docs) {
+    doc_runner <- file.path(folder, "render.R")
+    writeLines(
+      c(
+        "options(rlang_backtrace_on_error = 'none')",
+        "payload <- readRDS(commandArgs(TRUE)[[1L]])",
+        ".libPaths(payload$libraries, include.site = FALSE)",
+        "if (identical(payload$engine, 'rmd')) {",
+        "  output <- (function(args) do.call(rmarkdown::render, args))(payload$args)",
+        "  assets <- paste0(",
+        "    tools::file_path_sans_ext(sub('[.]nb[.]html$', '.html', output)),",
+        "    getOption('rmarkdown.files.suffix', payload$suffix),",
+        "    recycle0 = TRUE",
+        "  )",
+        "  saveRDS(unique(c(output, assets)), payload$result_path)",
+        "} else if (identical(payload$engine, 'quarto_document')) {",
+        "  args <- payload$args",
+        "  if ('as_job' %in% names(formals(quarto::quarto_render))) {",
+        "    args$as_job <- FALSE",
+        "  }",
+        "  do.call(quarto::quarto_render, args)",
+        "}"
+      ),
+      doc_runner
+    )
+  }
+  results <- vector("list", length(scripts))
   active <- list()
   on.exit(suspendInterrupts({
     errors <- lapply(active, function(child) {
@@ -192,13 +237,29 @@
         )
         status <- active[[key]]$get_exit_status()
         if (!identical(status, 0L)) {
+          kind <- if (engine_names[[i]] %in% c("rmd", "quarto_document")) {
+            "document"
+          } else {
+            "script"
+          }
           stop(
-            "Parallel script '",
+            "Parallel ",
+            kind,
+            " '",
             labels[[i]],
             "' failed with exit status ",
             status,
             if (length(detail)) paste0(":\n", paste(detail, collapse = "\n")),
             call. = FALSE
+          )
+        }
+        if (identical(engine_names[[i]], "rmd")) {
+          results[[i]] <- readRDS(paste0(logs[[i]], ".result.rds"))
+        } else if (identical(engine_names[[i]], "quarto_document")) {
+          results[[i]] <- .build_copy_docs_quarto_paths_get(
+            .build_frontmatter_get(scripts[[i]]),
+            scripts[[i]],
+            args_by_engine[["quarto_document"]] %||% list()
           )
         }
         # A script can exit after spawning a child. Reap the whole process
@@ -215,15 +276,58 @@
     ]
     if (length(ready) && length(active) < workers) {
       i <- ready[[1L]]
-      is_r <- names(engines)[[i]] == "r"
-      args <- if (is_r) {
-        c("--vanilla", "-e", source_script, scripts[[i]], libraries)
-      } else {
-        scripts[[i]]
+      engine <- engine_names[[i]]
+      if (identical(engine, "r")) {
+        cmd <- rscript
+        args <- c("--vanilla", "-e", source_script, scripts[[i]], libraries)
+        .cli_step("Starting {labels[[i]]}")
+      } else if (identical(engine, "python")) {
+        cmd <- python
+        args <- scripts[[i]]
+        .cli_step("Starting {labels[[i]]}")
+      } else if (identical(engine, "rmd")) {
+        payload_path <- paste0(logs[[i]], ".payload.rds")
+        result_path <- paste0(logs[[i]], ".result.rds")
+        doc_args <- c(
+          list(input = scripts[[i]]),
+          args_by_engine[["rmd"]] %||% list()
+        )
+        saveRDS(
+          list(
+            engine = "rmd",
+            args = doc_args,
+            libraries = libraries,
+            suffix = getOption("rmarkdown.files.suffix", "_files"),
+            result_path = result_path
+          ),
+          payload_path
+        )
+        cmd <- rscript
+        args <- c("--vanilla", doc_runner, payload_path)
+        .cli_step("Rendering R Markdown document {labels[[i]]}")
+      } else if (identical(engine, "quarto_document")) {
+        payload_path <- paste0(logs[[i]], ".payload.rds")
+        doc_args <- .build_quarto_embed_args(
+          scripts[[i]],
+          c(
+            list(input = scripts[[i]]),
+            args_by_engine[["quarto_document"]] %||% list()
+          )
+        )
+        saveRDS(
+          list(
+            engine = "quarto_document",
+            args = doc_args,
+            libraries = libraries
+          ),
+          payload_path
+        )
+        cmd <- rscript
+        args <- c("--vanilla", doc_runner, payload_path)
+        .cli_step("Rendering Quarto document {labels[[i]]}")
       }
-      .cli_step("Starting {labels[[i]]}")
       active[[as.character(i)]] <- processx::process$new(
-        if (is_r) rscript else python,
+        cmd,
         args,
         wd = root,
         env = env,
@@ -237,7 +341,7 @@
       active[[1L]]$wait(timeout = 50L)
     }
   }
-  invisible(NULL)
+  results
 }
 
 # Some ordinary subprocesses replace their inherited environment. Freeze the

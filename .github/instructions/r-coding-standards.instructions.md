@@ -16,7 +16,7 @@ Guidelines for writing R code in the projr package, including naming conventions
 
 - Use `.` prefix for internal (non-exported) functions (e.g., `.build_manifest_pre()`)
 - Use `snake_case` for function and variable names
-- Exported functions use the pattern `projr_*` (e.g., `projr_init_prompt()`, `projr_path_get_dir()`)
+- Exported functions use the pattern `projr_*` (e.g., `projr_init()`, `projr_path_get_dir()`)
 - Function names should use specific action verbs (e.g., `.hash_file()`, `.manifest_read()`)
 
 ### Variable Names
@@ -142,7 +142,7 @@ Internal functions (starting with `.`) should NOT have `@export` tags.
 #' Default is \code{FALSE}.
 #'
 #' @export
-projr_init_prompt <- function(yml_path_from = NULL,
+projr_init_example <- function(yml_path_from = NULL,
                                renv_force = FALSE) {
   # implementation
 }

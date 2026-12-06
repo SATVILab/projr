@@ -79,9 +79,8 @@ test_that("a development build on a released version moves to its successor", {
   expect_identical(projr_version_get(), "0.0.1")
 
   projr_build_patch(msg = "Release", project = project)
-  expect_identical(projr_version_get(), "0.0.2-1")
-  # As in a fresh clone of the build commit, or after a reset.
-  projr_version_set("0.0.2")
+  expect_identical(projr_version_get(), "0.0.2")
+  # A dev build after a completed production build moves to the dev successor.
   projr_build_dev(project = project)
   expect_identical(projr_version_get(), "0.0.2-1")
   # Once on the development version, it is not changed again.

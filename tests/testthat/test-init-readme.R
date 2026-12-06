@@ -1,5 +1,4 @@
-# The README projr_init() and projr_init_prompt() write: the same layout as
-# setupmjr's `repo readme`.
+# The README projr_init() writes: the same layout as setupmjr's `repo readme`.
 
 .test_readme_answers <- function(
   purpose = "holds the analysis of the TB cohort.",

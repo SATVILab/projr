@@ -104,7 +104,7 @@ test_that("post-output hooks change outputs before they are hashed", {
   )
 })
 
-test_that("post hooks run on the completed build with the dev version", {
+test_that("post hooks run on the completed build with the released version", {
   skip_if(.is_test_select())
   project <- .test_order_project()
   writeLines(
@@ -117,7 +117,7 @@ test_that("post hooks run on the completed build with the dev version", {
   config$build$hooks <- list(post = "hook-post.R")
   yaml::write_yaml(config, "_projr.yml")
   expect_true(projr_build_patch(msg = "Hooked", project = project))
-  expect_identical(readLines("seen.txt"), c("0.0.2-1", "v0.0.2"))
+  expect_identical(readLines("seen.txt"), c("0.0.2", "v0.0.2"))
 })
 
 test_that("a failing post hook keeps the completed build", {
@@ -131,7 +131,7 @@ test_that("a failing post hook keeps the completed build", {
     projr_build_patch(msg = "Hooked", project = project),
     "The build completed, but a post-build hook failed: .*notification failed"
   )
-  expect_identical(projr_version_get(), "0.0.2-1")
+  expect_identical(projr_version_get(), "0.0.2")
   expect_identical(readLines("_output/new.txt"), "new")
   expect_identical(.buildlog_last_version(), "v0.0.2")
 })

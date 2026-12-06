@@ -44,7 +44,7 @@ test_that(".dsl_get_manifest_source filters by label and version", {
         expect_true(all(manifest$label == "output"))
 
         # Should only have current version
-        current_version <- projr_version_get()
+        current_version <- .version_get_v()
         expect_true(all(manifest$version == current_version))
       }
     }
