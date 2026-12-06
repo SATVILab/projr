@@ -165,15 +165,19 @@
 .git_commit_file_gert <- function(file, msg, ...) {
   # Resolve both sides: on Windows the working directory and gert's repository
   # path can spell the same folder differently (short names, #1199).
-  file <- vapply(
-    fs::path_abs(file),
+  file <- fs::path_abs(file)
+  parents <- vapply(
+    dirname(file),
     .path_resolve_links,
     character(1L),
     allow_broken = TRUE,
     USE.NAMES = FALSE
   )
   root <- as.character(fs::path_real(gert::git_info()$path))
-  selected <- as.character(fs::path_rel(file, root))
+  selected <- as.character(fs::path_rel(
+    file.path(parents, basename(file)),
+    root
+  ))
   if (length(setdiff(gert::git_status(staged = TRUE)$file, selected))) {
     stop(
       "Unrelated files are staged. Commit or unstage them before committing selected files.",
