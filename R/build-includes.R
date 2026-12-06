@@ -203,6 +203,8 @@
       # Finish reading the source before removing the previous included copy.
       fs::dir_create(roots[[target]])
       tmp <- tempfile(".include-", tmpdir = roots[[target]])
+      files <- list.files(from, recursive = TRUE, all.files = TRUE)
+      .path_assert_length(c(file.path(dest, files), file.path(tmp, files)))
       tryCatch(
         {
           if (dir.exists(from)) {

@@ -72,3 +72,42 @@ test_that("restore and source stop before downloading over-long paths", {
     force = TRUE
   )
 })
+
+test_that("an over-long directory copy stops before writing", {
+  skip_if(.is_test_select())
+  from <- withr::local_tempdir()
+  writeLines("x", file.path(from, "a.txt"))
+  to <- file.path(withr::local_tempdir(), strrep("g", 250))
+  local_mocked_bindings(.path_long_ok = function() FALSE)
+  expect_error(.dir_copy_exact(from, to), "path limit")
+  expect_false(dir.exists(to))
+})
+
+test_that("a build stops before including over-long paths", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_lite())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  usethis::with_project(
+    project,
+    {
+      yml <- .yml_get("default")
+      yml$directories[["output-bundle"]] <- list(
+        path = "bundle",
+        include = "raw-data"
+      )
+      yml$build$scripts <- list()
+      .yml_set(yml, "default")
+      deep <- file.path(strrep("h", 120), strrep("i", 120))
+      writeLines(
+        "input",
+        projr_path_get("raw-data", strrep("h", 120), strrep("i", 120))
+      )
+      local_mocked_bindings(.path_long_ok = function() FALSE)
+      expect_error(projr_build_dev(), "path limit")
+      dev <- projr_path_get_dir("output-bundle", safe = TRUE, create = FALSE)
+      expect_false(file.exists(file.path(dev, "raw-data", deep)))
+    },
+    quiet = TRUE,
+    force = TRUE
+  )
+})

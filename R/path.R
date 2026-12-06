@@ -631,6 +631,7 @@
   }
   .path_join_remote(to, c(files, dirs))
   targets <- file.path(to, files)
+  .path_assert_length(targets)
   parents <- c(to, file.path(to, dirs), dirname(targets))
   while (length(parents)) {
     if (!clear && any(file.exists(parents) & !dir.exists(parents))) {
