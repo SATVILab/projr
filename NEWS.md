@@ -3,6 +3,10 @@
 * Directory listings for hashing use one C++ pass, including when directories
   are excluded, instead of listing and then checking each entry again. Trees
   with links or special files still use the existing checks (#1197).
+* Production build recovery snapshots use copy-on-write clones on APFS, Btrfs
+  and XFS, and in-kernel copies elsewhere on Linux, so large outputs are no
+  longer duplicated byte for byte before every build. Other systems copy as
+  before (#1195).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,

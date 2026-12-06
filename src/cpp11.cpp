@@ -19,13 +19,6 @@ extern "C" SEXP _projr_claim_file_create(SEXP paths, SEXP contents) {
     return cpp11::as_sexp(claim_file_create(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(paths), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(contents)));
   END_CPP11
 }
-// dir-walk.cpp
-cpp11::list dir_walk_cpp(cpp11::strings root, cpp11::strings prune, bool utf8_locale);
-extern "C" SEXP _projr_dir_walk_cpp(SEXP root, SEXP prune, SEXP utf8_locale) {
-  BEGIN_CPP11
-    return cpp11::as_sexp(dir_walk_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(root), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(prune), cpp11::as_cpp<cpp11::decay_t<bool>>(utf8_locale)));
-  END_CPP11
-}
 // hash-files.cpp
 cpp11::strings hash_files_cpp(cpp11::strings paths, std::string algorithm);
 extern "C" SEXP _projr_hash_files_cpp(SEXP paths, SEXP algorithm) {
@@ -47,12 +40,19 @@ extern "C" SEXP _projr_manifest_file_bytes(SEXP files, SEXP hashes, SEXP indices
     return cpp11::as_sexp(manifest_file_bytes(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(files), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(hashes), cpp11::as_cpp<cpp11::decay_t<cpp11::doubles>>(indices)));
   END_CPP11
 }
+// reflink.cpp
+bool file_clone_cpp(cpp11::strings from, cpp11::strings to);
+extern "C" SEXP _projr_file_clone_cpp(SEXP from, SEXP to) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(file_clone_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(from), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(to)));
+  END_CPP11
+}
 
 extern "C" {
 static const R_CallMethodDef CallEntries[] = {
     {"_projr_cas_blake3_derive",   (DL_FUNC) &_projr_cas_blake3_derive,   2},
     {"_projr_claim_file_create",   (DL_FUNC) &_projr_claim_file_create,   2},
-    {"_projr_dir_walk_cpp",        (DL_FUNC) &_projr_dir_walk_cpp,        3},
+    {"_projr_file_clone_cpp",      (DL_FUNC) &_projr_file_clone_cpp,      2},
     {"_projr_hash_files_cpp",      (DL_FUNC) &_projr_hash_files_cpp,      2},
     {"_projr_manifest_file_bytes", (DL_FUNC) &_projr_manifest_file_bytes, 3},
     {"_projr_manifest_file_order", (DL_FUNC) &_projr_manifest_file_order, 2},

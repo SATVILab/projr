@@ -23,3 +23,7 @@ manifest_file_order <- function(files, hashes) {
 manifest_file_bytes <- function(files, hashes, indices) {
   .Call(`_projr_manifest_file_bytes`, files, hashes, indices)
 }
+
+file_clone_cpp <- function(from, to) {
+  .Call(`_projr_file_clone_cpp`, from, to)
+}
