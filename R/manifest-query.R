@@ -123,7 +123,12 @@ projr_manifest_range <- function(
   version_end = NULL,
   label = NULL
 ) {
-  manifest <- .manifest_query_range_rows(version_start, version_end, label)
+  manifest <- .manifest_query_range_rows(
+    version_start,
+    version_end,
+    label,
+    snapshot_bounds = TRUE
+  )
   .manifest_query_summarize_range(manifest)
 }
 
@@ -156,6 +161,10 @@ projr_manifest_range <- function(
 #'
 #' @export
 projr_manifest_last_change <- function(version = NULL) {
+  path_dir <- .manifest_project_dir()
+  if (.manifest_store_ready(path_dir)) {
+    return(.manifest_query_last_change_by_snapshot(path_dir, version))
+  }
   manifest <- .manifest_query_range_rows(NULL, version)
   .manifest_query_last_change_by_label(manifest)
 }
@@ -180,7 +189,8 @@ projr_manifest_last_change <- function(version = NULL) {
   version_start,
   version_end,
   label = NULL,
-  fn = NULL
+  fn = NULL,
+  snapshot_bounds = FALSE
 ) {
   .assert_string(label)
   path_dir <- .manifest_project_dir()
@@ -201,9 +211,35 @@ projr_manifest_last_change <- function(version = NULL) {
   )
   rows <- .manifest_filter_up_to_version(rows, version_end, version_start)
   if (stored) {
+    if (snapshot_bounds) {
+      rows <- .manifest_query_snapshot_bounds(rows)
+    }
     rows <- .manifest_store_expand(rows, path_dir, fn)
   }
   rows[!is.na(rows$fn) & nzchar(rows$fn), , drop = FALSE]
+}
+
+.manifest_query_snapshot_bounds <- function(index) {
+  snapshots <- index[c("label", "snapshot")]
+  first_seen <- !duplicated(snapshots)
+  if (all(first_seen)) {
+    return(index)
+  }
+  versions <- unique(index$version)
+  numbers <- numeric_version(sub("^v", "", versions))
+  sorted <- order(numbers)
+  if (any(numbers[sorted[-1L]] == numbers[sorted[-length(sorted)]])) {
+    # Numeric ties use the order in which version strings first appear in file rows.
+    return(index)
+  }
+  by_version <- order(match(index$version, versions[sorted]), method = "radix")
+  ordered <- snapshots[by_version, , drop = FALSE]
+  # Retain first-seen file order as well as both ends of each snapshot's range.
+  keep <- first_seen
+  keep[by_version] <- keep[by_version] |
+    !duplicated(ordered) |
+    !duplicated(ordered, fromLast = TRUE)
+  index[keep, , drop = FALSE]
 }
 
 .manifest_filter_up_to_version <- function(
@@ -353,6 +389,37 @@ projr_manifest_last_change <- function(version = NULL) {
   )
 }
 
+
+.manifest_query_last_change_by_snapshot <- function(path_dir, version) {
+  index <- .manifest_store_index(path_dir)
+  if (!nrow(index)) {
+    return(.zero_tbl_get_manifest_last_change())
+  }
+  version <- .manifest_query_normalize_version(version, index, FALSE)
+  index <- .manifest_filter_up_to_version(index, version)
+  labels <- factor(index$label, levels = unique(index$label))
+  summaries <- lapply(split(index, labels), function(rows) {
+    version_order <- order(
+      numeric_version(sub("^v", "", rows$version)),
+      decreasing = TRUE
+    )
+    candidates <- version_order[!duplicated(rows$snapshot[version_order])]
+    for (candidate in candidates) {
+      current <- rows[candidate, , drop = FALSE]
+      files <- .manifest_store_expand(current, path_dir)$fn
+      n_files <- sum(!is.na(files) & nzchar(files))
+      if (n_files > 0L) {
+        return(data.frame(
+          label = current$label,
+          version_last_change = current$version,
+          n_files = n_files
+        ))
+      }
+    }
+    NULL
+  })
+  do.call(rbind, unname(summaries)) %||% .zero_tbl_get_manifest_last_change()
+}
 
 .manifest_query_last_change_by_label <- function(manifest_up_to) {
   if (nrow(manifest_up_to) == 0) {
