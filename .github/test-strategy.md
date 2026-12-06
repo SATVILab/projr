@@ -26,7 +26,7 @@ dispatch.
 | **Push / merge to `main`** | `R-CMD-check.yaml` (`R-CMD-check-pr`), `test-coverage.yaml` | LITE (check) + Full (coverage) | `ubuntu-latest` (R `release`) |
 | **Release PR (`release/*`)** | `R-CMD-check.yaml` (`R-CMD-check-matrix`) | **Full** (`NOT_CRAN=true`) | `ubuntu-latest` (`release`, `devel`, `oldrel-1`), `windows-latest` (`release`), `macos-latest` (`release`) |
 | **Weekly schedule (Mondays UTC)** | `R-CMD-check.yaml` (`R-CMD-check-matrix`), `test-coverage.yaml`, `offline-tests.yaml` | **Full** (`NOT_CRAN=true`) | All-OS matrix above + disconnected network-namespace offline check |
-| **Manual dispatch** | `R-CMD-check.yaml`, `R-CMD-check-full.yaml`, `windows-tests-specific.yml`, `offline-tests.yaml`, `test-coverage.yaml` | Full (selectable `full`/`lite`/`cran` in `R-CMD-check.yaml`) | `R-CMD-check-full.yaml` sweeps every supported R version (`4.1`–`devel` on Ubuntu, `4.1` + `release` on Windows, `release` on macOS) |
+| **Manual dispatch** | `R-CMD-check.yaml`, `R-CMD-check-full.yaml`, `offline-tests.yaml`, `test-coverage.yaml` | Full (selectable `full`/`lite`/`cran` in `R-CMD-check.yaml`) | `R-CMD-check-full.yaml` sweeps every supported R version (`4.1`–`devel` on Ubuntu, `4.1` + `release` on Windows, `release` on macOS) |
 
 ## Remote services and secrets
 
