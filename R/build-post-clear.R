@@ -21,9 +21,84 @@
   for (x in label_vec) {
     path_to_clear <- projr_path_get_dir(x, safe = FALSE, create = FALSE)
     .cli_debug("Clearing {path_to_clear}")
-    .dir_clear_build(path_to_clear)
+    .build_clear_post_dir(x, path_to_clear)
   }
+  .build_clear_post_state[[.build_clear_post_key()]] <- NULL
 
+  invisible(TRUE)
+}
+
+# Files in the final output directories before the scripts ran, per build.
+.build_clear_post_state <- new.env(parent = emptyenv())
+
+.build_clear_post_key <- function() {
+  paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
+}
+
+# Each file's path, size and modification time.
+.build_clear_post_files <- function(path_dir) {
+  if (!dir.exists(path_dir)) {
+    return(character())
+  }
+  files <- fs::dir_ls(
+    path_dir,
+    all = TRUE,
+    recurse = TRUE,
+    type = c("file", "symlink")
+  )
+  info <- file.info(files, extra_cols = FALSE)
+  stats::setNames(
+    paste(info$size, format(as.numeric(info$mtime), digits = 22)),
+    files
+  )
+}
+
+.build_clear_post_record <- function(label) {
+  key <- .build_clear_post_key()
+  path_dir <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+  state <- .build_clear_post_state[[key]] %||% list()
+  state[[label]] <- .build_clear_post_files(path_dir)
+  .build_clear_post_state[[key]] <- state
+  invisible(TRUE)
+}
+
+# Remove the files that were in the final directory before the build and are
+# unchanged. Files the build wrote or rewrote there stay. Without a record,
+# clear everything.
+.build_clear_post_dir <- function(label, path_dir) {
+  before <- .build_clear_post_state[[.build_clear_post_key()]][[label]]
+  if (is.null(before)) {
+    return(.dir_clear_build(path_dir))
+  }
+  if (!dir.exists(path_dir) || !length(before)) {
+    return(invisible(FALSE))
+  }
+  if (!.path_write_allowed(path_dir, "clear")) {
+    cli::cli_warn(
+      "Not clearing {.path {path_dir}}: it is outside the project and not approved (see {.fn projr_path_allow})."
+    )
+    return(invisible(FALSE))
+  }
+  now <- .build_clear_post_files(path_dir)
+  kept <- names(now) %in% names(before)
+  stale <- names(now)[kept][now[kept] == before[names(now)[kept]]]
+  if (!length(stale)) {
+    return(invisible(FALSE))
+  }
+  unlink(stale, force = TRUE, expand = FALSE)
+  # Remove folders the stale files leave empty, deepest first.
+  dirs <- unique(dirname(stale))
+  dirs <- dirs[dirs != path_dir & fs::path_has_parent(dirs, path_dir)]
+  for (dir in dirs[order(nchar(dirs), decreasing = TRUE)]) {
+    while (
+      dir != path_dir &&
+        dir.exists(dir) &&
+        !length(list.files(dir, all.files = TRUE, no.. = TRUE))
+    ) {
+      unlink(dir, recursive = TRUE, expand = FALSE)
+      dir <- dirname(dir)
+    }
+  }
   invisible(TRUE)
 }
 

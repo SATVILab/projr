@@ -1,5 +1,8 @@
 # projr (development version)
 
+* With `clear-output: post`, clearing the final output directories after the
+  build no longer deletes files that scripts wrote there directly. Only files
+  present before the build and unchanged are removed (#1174).
 * New `post-output` hook phase (`build.hooks.post-output`, also under
   `dev.hooks` and `pipelines.<name>.hooks`). It runs after scripts and renders,
   while outputs are still in the build folder, so its changes are hashed,
