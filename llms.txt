@@ -112,8 +112,6 @@ Main functions for project workflow
   [`projr_init_license()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_ignore()`](https://satvilab.github.io/projr/reference/projr_init.md)
   : Initialize a projr project
-- [`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md)
-  : Initialise project
 - [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md)
   [`projr_build_major()`](https://satvilab.github.io/projr/reference/projr_build.md)
   [`projr_build_minor()`](https://satvilab.github.io/projr/reference/projr_build.md)

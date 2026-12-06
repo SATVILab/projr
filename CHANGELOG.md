@@ -195,11 +195,9 @@
     `.init_readme_lines()`, `.init_readme_write()` never overwrites) for
     both
     [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
-    and
-    [`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md);
-    the usethis README templates, the README.Rmd pre-commit hook, the
-    “The purpose of … is to” prompt and `.init_readme_std_contents_*()`
-    are gone.
+    and `projr_init_prompt()`; the usethis README templates, the
+    README.Rmd pre-commit hook, the “The purpose of … is to” prompt and
+    `.init_readme_std_contents_*()` are gone.
   - `use_roxygen_md()` -\> `.init_desc_roxygen_md()` (desc);
     `proj_set()`/`proj_get()` dropped (`.init_usethis_std()` removed);
     `.usethis_use_scoped_path_r()` -\> `.path_scoped_r()`.

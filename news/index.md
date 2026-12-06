@@ -2,6 +2,11 @@
 
 ## projr (development version)
 
+- `projr_init_prompt()`, deprecated since 0.16.0, is removed. Use
+  [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md),
+  which offers the same prompts in an interactive session (or
+  [`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)).
+
 - CRAN preparation
   ([\#146](https://github.com/SATVILab/projr/issues/146)): `DESCRIPTION`
   lists the bundled BLAKE3 and licence-template authors and the optional
@@ -374,8 +379,7 @@
   also offers renv, licensing, package metadata and literate
   documentation. It replaces the deprecated
   [`projr_init_all()`](https://satvilab.github.io/projr/reference/projr_init.md)
-  and
-  [`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md).
+  and `projr_init_prompt()`.
 
 - [`projr_init_compendium()`](https://satvilab.github.io/projr/reference/projr_init_compendium.md)
   configures a compendium and
@@ -508,17 +512,15 @@
   before.
 
 - [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
-  and
-  [`projr_init_prompt()`](https://satvilab.github.io/projr/reference/projr_init_prompt.md)
-  write a new README, laid out like setupmjr’s `repo readme`: a title,
-  an opening “This repository …” sentence, up to two contacts (the
-  second optional and left out when not given), and Links and Details
-  sections. In an interactive session projr asks for the title, the
-  opening sentence, the details and the contacts, offering the project
-  title and author as defaults. An R Markdown README has the same
-  content under a `github_document` header and is rendered to README.md.
-  projr no longer installs a Git pre-commit hook for README.Rmd, and
-  never overwrites an existing README.
+  and `projr_init_prompt()` write a new README, laid out like setupmjr’s
+  `repo readme`: a title, an opening “This repository …” sentence, up to
+  two contacts (the second optional and left out when not given), and
+  Links and Details sections. In an interactive session projr asks for
+  the title, the opening sentence, the details and the contacts,
+  offering the project title and author as defaults. An R Markdown
+  README has the same content under a `github_document` header and is
+  rendered to README.md. projr no longer installs a Git pre-commit hook
+  for README.Rmd, and never overwrites an existing README.
 
 - New `hf` remote type for Hugging Face Hub dataset and model
   repositories.
