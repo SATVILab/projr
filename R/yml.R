@@ -12,6 +12,20 @@
 #'   are invalid. Defaults to `FALSE`.
 #' @seealso [projr_yml_check()]
 #' @return A named list of project settings.
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-yml-get")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c("directories:", "  output:", "    path: _output"),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_get()
+#'
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 #' @export
 projr_yml_get <- function(profile = NULL, check = FALSE) {
   .assert_flag(check, TRUE)

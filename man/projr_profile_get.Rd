@@ -17,3 +17,12 @@ Note that \code{local} and \code{default} are not returned, but are always activ
 they exist).
 \code{local} corresponds to \verb{_projr-local.yml} and \code{default} to \verb{_projr.yml}.
 }
+\examples{
+projr_profile_get()
+
+# Profiles are selected with an environment variable
+old <- Sys.getenv("PROJR_PROFILE", unset = NA)
+Sys.setenv(PROJR_PROFILE = "test")
+projr_profile_get()
+if (is.na(old)) Sys.unsetenv("PROJR_PROFILE") else Sys.setenv(PROJR_PROFILE = old)
+}

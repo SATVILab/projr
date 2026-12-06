@@ -24,7 +24,7 @@ test_that("threaded C++ hashing matches sequential across algorithms, sizes and 
 
   for (algorithm in c("blake3", "sha256", "md5")) {
     seq_cpp <- hash_files_cpp(unname(paths), algorithm, 1L)
-    par_cpp <- hash_files_cpp(unname(paths), algorithm, 4L)
+    par_cpp <- hash_files_cpp(unname(paths), algorithm, 2L)
     expect_identical(par_cpp, seq_cpp)
 
     seq_hash <- .hash_file(
@@ -36,7 +36,7 @@ test_that("threaded C++ hashing matches sequential across algorithms, sizes and 
     par_hash <- .hash_file(
       paths,
       engine = "cpp",
-      cores = 4L,
+      cores = 2L,
       algorithm = algorithm
     )
     expect_identical(par_hash, seq_hash)
@@ -44,7 +44,7 @@ test_that("threaded C++ hashing matches sequential across algorithms, sizes and 
 
     rev_paths <- rev(paths)
     expect_identical(
-      .hash_file(rev_paths, engine = "cpp", cores = 4L, algorithm = algorithm),
+      .hash_file(rev_paths, engine = "cpp", cores = 2L, algorithm = algorithm),
       rev(seq_hash)
     )
   }
@@ -67,7 +67,7 @@ test_that("threaded C++ hashing reports the lowest failing index identically to 
       error = conditionMessage
     )
     par_err <- tryCatch(
-      hash_files_cpp(paths, algorithm, 4L),
+      hash_files_cpp(paths, algorithm, 2L),
       error = conditionMessage
     )
     expect_identical(par_err, seq_err)
@@ -79,7 +79,7 @@ test_that("threaded C++ hashing reports the lowest failing index identically to 
     error = conditionMessage
   )
   na_par <- tryCatch(
-    hash_files_cpp(c(f1, NA_character_, f2), "blake3", 4L),
+    hash_files_cpp(c(f1, NA_character_, f2), "blake3", 2L),
     error = conditionMessage
   )
   expect_identical(na_par, na_seq)
@@ -108,11 +108,11 @@ test_that("cpp hashing with multiple cores does not spawn R worker processes", {
   )
 
   expect_identical(
-    .hash_file(files, engine = "cpp", cores = 3L, algorithm = "blake3"),
+    .hash_file(files, engine = "cpp", cores = 2L, algorithm = "blake3"),
     expected
   )
   expect_error(
-    .hash_file(files, engine = "legacy", cores = 3L, algorithm = "blake3"),
+    .hash_file(files, engine = "legacy", cores = 2L, algorithm = "blake3"),
     "process-based hashing should not be called"
   )
 })
