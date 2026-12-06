@@ -324,9 +324,11 @@ A script entry is one of:
 - a path or glob to an `.R`, `.py`, `.qmd`, `.Rmd` or `.ipynb` file (also
   `.typ`, `.tex` and `.md` by explicit path or extension-specific glob);
 - `exclude: <path or glob>`, or a quoted string starting with `!`;
-- `parallel:` followed by a list of branches. Each branch is a script, a list
-  of scripts run in order, or a mapping with `scripts` and optional `writes`
-  (output or cache labels the branch writes exclusively).
+- `parallel:` followed by a list of branches. Each branch is an `.R`/`.py`
+  script or standalone `.Rmd`/`.qmd` document, a list of these run in order, or
+  a mapping with `scripts` and optional `writes` (output or cache labels the
+  branch writes exclusively). Quarto and Bookdown project documents stay
+  outside parallel groups.
 
 See [build scripts](scripts-and-hooks.html#build-scripts) and
 [build hooks](scripts-and-hooks.html#build-hooks).
