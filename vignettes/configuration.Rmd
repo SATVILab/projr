@@ -9,6 +9,8 @@ vignette: >
 
 Use this reference to look up a YAML setting, understand which files a build
 will touch, or restore a saved result. For a first build, follow the [getting started guide](get-started.html).
+For a compact list of every key and its allowed values, see the
+[configuration key reference](config-reference.html).
 
 ## The project root and profiles
 
@@ -751,6 +753,63 @@ under `build.source` or `remotes.<type>.<title>.get`. A mapping replaces a
 lower one whole. In a `content` list, a pattern such as `"raw-survey-*"`
 selects matching local raw labels with the same names on the remote.
 Use exact names on both sides of a mapping.
+
+#### Selecting files within a remote label
+
+A `content` entry can also take only some of the remote label's files. Give
+it a mapping with `from` (the remote's label; default: ours), `root` (a
+folder inside it) and `files` (patterns relative to `root`):
+
+```yaml
+build:
+  source:
+    preprocessed:
+      content:
+        raw-preprocessed:
+          from: output-processed-data
+          root: raw-data-processed
+          files: ["**/*.fcs", "!**/qc/**"]
+```
+
+- Only files under `root` are fetched, and `root` is removed from their
+  paths: `raw-data-processed/batch1/a.fcs` becomes
+  `_raw_data/preprocessed/batch1/a.fcs`. Paths below `root` are kept, so
+  files are never moved next to each other. `root` can be several folders
+  deep.
+- In `files`, `*` and `?` match within one folder, `**` matches any number
+  of folders (`**/` also matches none), and names starting with `.` match.
+  Matching is case-sensitive. A pattern starting with `!` excludes, and later
+  patterns override earlier ones. Each including pattern must match a file,
+  and `root` must exist, or the fetch stops before changing anything.
+- Changes are judged on the selected files only: a new remote version that
+  leaves them unchanged needs no download. Changing `from`, `root` or `files`
+  counts as a change under `cue: if-change`. `if-empty` ignores it while the
+  folder holds files.
+- `sync-diff` and `sync-purge` leave the folder holding exactly the
+  selection, removing files that are no longer selected (after the usual
+  conflict check). They never touch other folders.
+- In a licensed folder, projr's own `LICENSE` is kept and a `LICENSE` at the
+  top of the selection is not installed.
+- Local, S3, Hugging Face and `project` sources transfer only the selected
+  files; GitHub and Zenodo archives are downloaded whole and only the
+  selected entries are extracted. For `url` and `zenodo` remotes, `root` and
+  `files` apply to the downloaded (and extracted) files.
+- The fetch record and **Raw-input sources** store the selection, so
+  `projr_restore()` re-applies it.
+
+A list can mix plain labels, patterns and mappings:
+
+```yaml
+content:
+  - raw-survey-*
+  - raw-cd4: {from: output, root: cd4}
+  - raw-cd8: {from: output, root: cd8}
+```
+
+As for other `content` values, a mapping in `build.source` replaces one in
+`get` whole, including its selections. For one call, pass `from`, `root` and
+`files` to `projr_source()` with a single label; they replace the configured
+entry for that call.
 
 ### Inputs from another projr project
 

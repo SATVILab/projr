@@ -424,3 +424,51 @@ test_that("unverified Zenodo drafts stop before transferring files", {
     "Unsafe path"
   )
 })
+
+test_that("a Zenodo source's file selection is recorded and re-applied on restore", {
+  skip_if(.is_test_select())
+  files <- withr::local_tempdir()
+  writeLines("keep", file.path(files, "keep.txt"))
+  writeLines("skip", file.path(files, "skip.txt"))
+  consumer <- .test_download_consumer(list(
+    zenodo = list(src = list(concept = 100))
+  ))
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    entry <- function(key) {
+      list(
+        key = key,
+        checksum = paste0(
+          "md5:",
+          unname(tools::md5sum(file.path(files, key)))
+        ),
+        links = list(self = paste0("https://example.org/", key))
+      )
+    }
+    local_mocked_bindings(
+      .zenodo_record_get = function(api, path, token, ...) {
+        list(id = 123L, files = list(entry("keep.txt"), entry("skip.txt")))
+      },
+      .gh_repo_get = function(...) stop("No GitHub archive")
+    )
+    .test_download_mock(list(
+      keep.txt = file.path(files, "keep.txt"),
+      skip.txt = file.path(files, "skip.txt")
+    ))
+    config <- .yml_get("default")
+    config$build$git <- FALSE
+    config$build$scripts <- list()
+    config$build$source$src$content <- list(
+      `raw-data` = list(files = list("keep*"))
+    )
+    .yml_set(config)
+    projr_build_minor(project = consumer)
+    expect_identical(list.files("inputs"), "keep.txt")
+    version <- .buildlog_last_version()
+    record <- .get_build_record(.buildlog_read(), version)
+    expect_identical(unlist(record$raw_sources$`raw-data`$files), "keep*")
+
+    unlink(file.path("inputs", "keep.txt"))
+    expect_true(projr_restore(version = version))
+    expect_identical(list.files("inputs"), "keep.txt")
+  })
+})

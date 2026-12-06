@@ -31,6 +31,13 @@
 #'   or `"remote"` (replace them).
 #' @param log Logical. Write a detailed log of this call, including the
 #'   progress of each download, to `.projr/logs/source/`. Default is `FALSE`.
+#' @param from,root,files Select files within the remote label for this call,
+#'   replacing the configured `content` entry for `label`, which must name one
+#'   label. `from` is the remote's label (default: the configured one, else
+#'   `label`). `root` is a folder inside it whose contents are installed
+#'   without the `root` prefix. `files` lists globs relative to `root`: `*`
+#'   and `?` match within a folder, `**` across folders, and a leading `!`
+#'   excludes. See the `content` settings in `vignette("configuration")`.
 #' @return Invisibly returns `TRUE`.
 #' @seealso [projr_restore()], [projr_get_local()], [projr_get_github()]
 #' @examples
@@ -39,6 +46,13 @@
 #' projr_source("raw-survey", remote = "github:survey-team", version = "0.6")
 #' projr_source(conflict = "remote")
 #' projr_source(log = TRUE)
+#' projr_source(
+#'   "raw-preprocessed",
+#'   remote = "preprocessed",
+#'   from = "output-processed-data",
+#'   root = "raw-data-processed",
+#'   files = c("**/*.fcs", "!**/qc/**")
+#' )
 #' }
 #' @export
 projr_source <- function(
@@ -49,13 +63,25 @@ projr_source <- function(
   strategy = NULL,
   inspect = NULL,
   conflict = NULL,
-  log = FALSE
+  log = FALSE,
+  from = NULL,
+  root = NULL,
+  files = NULL
 ) {
   .assert_flag(log, TRUE)
   .log_session(
     "source",
     log,
-    .source_run(label, remote, version, cue, strategy, inspect, conflict)
+    .source_run(
+      label,
+      remote,
+      version,
+      cue,
+      strategy,
+      inspect,
+      conflict,
+      list(from = from, root = root, files = files)
+    )
   )
 }
 
@@ -66,8 +92,13 @@ projr_source <- function(
   cue,
   strategy,
   inspect,
-  conflict
+  conflict,
+  select = list()
 ) {
+  select <- Filter(Negate(is.null), select)
+  if (length(select) && length(label) != 1L) {
+    stop("from, root and files require exactly one label.", call. = FALSE)
+  }
   fetch <- .opt_remote_fetch_get()
   .assert_chr(label)
   .assert_string(remote)
@@ -106,7 +137,18 @@ projr_source <- function(
   sources <- lapply(
     .source_targets(label, remote, workspace, version, reads),
     function(source) {
-      utils::modifyList(source, overrides)
+      source <- utils::modifyList(source, overrides)
+      if (length(select) && label %in% source[["content"]]) {
+        select[["from"]] <- select[["from"]] %||% .source_from(source, label)
+        parsed <- .source_select_parse(select, label, "projr_source()")
+        source[["from"]][[label]] <- parsed[["from"]]
+        source[["select"]][label] <- list(
+          if (!is.null(parsed[["root"]]) || !is.null(parsed[["files"]])) {
+            parsed
+          }
+        )
+      }
+      source
     }
   )
   # The two offline cues can succeed in a read-only checkout. If any write is
@@ -484,6 +526,7 @@ projr_source <- function(
       shape_ok &&
         identical(record[["remote"]], ref) &&
         identical(record[["version"]], .version_v_add(requested)) &&
+        identical(record$selection, .source_selection_digest(source, label)) &&
         identical(
           local[[label]][sort(names(local[[label]]))],
           files[sort(names(files))]
@@ -639,6 +682,10 @@ projr_source <- function(
   record <- .source_record_read(label)
   base <- record[["files"]]
   from <- .source_from(source, label)
+  select <- .source_select_for(source, label)
+  selection <- .source_selection_digest(source, label)
+  # Remote paths to fetch when only some of the label is selected.
+  fetch <- NULL
   plan <- list(
     label = label,
     from = if (from != label) from,
@@ -646,6 +693,9 @@ projr_source <- function(
     path = path,
     version = version,
     previous = record[["version"]],
+    selection = selection,
+    root = select[["root"]],
+    files_selected = select[["files"]],
     write = character(),
     delete = character()
   )
@@ -658,13 +708,22 @@ projr_source <- function(
     if (is.null(staging)) {
       out <- stage(path)
       if (!is.null(store[["dir"]])) {
-        fs::dir_copy(store[["dir"]], file.path(out, from))
+        if (is.null(fetch)) {
+          fs::dir_copy(store[["dir"]], file.path(out, from))
+        } else {
+          fs::dir_create(file.path(out, from))
+          .dir_copy_file(fetch, store[["dir"]], file.path(out, from))
+        }
         # The source can change between hashing and copying: install only a
         # copy that matches what was planned.
+        expected <- snapshot$files
+        if (!is.null(fetch)) {
+          expected <- expected[names(expected) %in% fetch]
+        }
         if (
           !identical(
             .restore_build_hashes(file.path(out, from)),
-            snapshot$files
+            expected
           )
         ) {
           stop(
@@ -683,10 +742,15 @@ projr_source <- function(
           resolved$producer,
           out,
           TRUE,
-          workspace
+          workspace,
+          select = if (!is.null(fetch)) stats::setNames(list(fetch), from)
         )
       }
-      staging <<- file.path(out, from)
+      staging <<- if (is.null(select[["root"]])) {
+        file.path(out, from)
+      } else {
+        file.path(out, from, select[["root"]])
+      }
     }
     staging
   }
@@ -713,6 +777,7 @@ projr_source <- function(
         isTRUE(record$cas) &&
         identical(record$remote, ref) &&
         identical(record$snapshot, plan$snapshot) &&
+        identical(record$selection, selection) &&
         identical(local, base) &&
         dir.exists(path) &&
         all(unlist(record$directories) %in% .cas_read_dirs(path))
@@ -723,7 +788,12 @@ projr_source <- function(
       return(plan)
     }
     download()
-    plan$directories <- .cas_read_dirs(staging)
+    # A file filter selects files, not the folders around them.
+    plan$directories <- if (is.null(select[["files"]])) {
+      .cas_read_dirs(staging)
+    } else {
+      character()
+    }
     plan$make_dirs <- if (!dir.exists(path)) {
       c(".", plan$directories)
     } else {
@@ -744,11 +814,28 @@ projr_source <- function(
   if (!isTRUE(plan$cas)) {
     plan$snapshot <- snapshot$id
   }
+  remote <- snapshot$files
+  if (!is.null(select)) {
+    picked <- .source_select(
+      names(remote),
+      select[["root"]],
+      select[["files"]],
+      paste0("build.source: ", ref, " ", from, " at ", version)
+    )
+    fetch <- unname(picked)
+    remote <- stats::setNames(remote[fetch], names(picked))
+    plan$label_snapshot <- plan$snapshot
+    if (!isTRUE(plan$cas)) {
+      plan$snapshot <- .source_files_snapshot(remote)
+    }
+    .cli_debug(
+      "{label}: selected {length(remote)} of {length(snapshot$files)} files in {from}"
+    )
+  }
   # Ordinary file inspection verifies the archive even for an empty label.
   if (source$inspect != "manifest") {
     download()
   }
-  remote <- snapshot$files
   remote <- remote[setdiff(names(remote), .source_managed_files(label))]
   plan[["files"]] <- remote
   if (
@@ -952,6 +1039,10 @@ projr_source <- function(
         identical(record$remote, ref) &&
           identical(record$version, version) &&
           identical(record$download_selection, selection) &&
+          identical(
+            record$selection,
+            .source_selection_digest(source, label)
+          ) &&
           identical(
             local[[label]][sort(names(local[[label]]))],
             record$files[sort(names(record$files))]
@@ -1231,6 +1322,12 @@ projr_source <- function(
       remote = plan[["remote"]],
       version = plan[["version"]],
       snapshot = plan[["snapshot"]],
+      label_snapshot = plan[["label_snapshot"]],
+      root = plan[["root"]],
+      select = if (!is.null(plan[["files_selected"]])) {
+        as.list(plan[["files_selected"]])
+      },
+      selection = plan[["selection"]],
       fetched = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
       kept = plan[["kept"]],
       files = as.list(plan[["files"]])
@@ -1265,8 +1362,13 @@ projr_source <- function(
       list(
         remote = record[["remote"]],
         from = record[["from"]],
+        root = record[["root"]],
+        files = if (length(record[["select"]])) {
+          as.list(unlist(record[["select"]]))
+        },
         version = record[["version"]],
-        snapshot = record[["snapshot"]]
+        snapshot = record[["snapshot"]],
+        label_snapshot = record[["label_snapshot"]]
       )
     )
   })

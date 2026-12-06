@@ -94,6 +94,12 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
       # A profile selects the complete set of archive titles to check.
       return(elem_local %||% elem_profile %||% elem_default)
     }
+    # A YAML sequence of mappings has no names to merge by: the
+    # highest-precedence one replaces the others whole, as for plain lists.
+    top <- elem_local %||% elem_profile %||% elem_default
+    if (is.list(top) && length(top) && is.null(names(top))) {
+      return(top)
+    }
     # return early if highest-precedence element
     # is not a list.
     # Otherwise, make any lower-precedence elements

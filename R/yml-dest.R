@@ -848,11 +848,13 @@
       paste0("build.source.", ref, ".content")
     ) %||%
       stats::setNames(raw, raw)
+    select <- attr(from, "select")
     out[[id]] <- c(
       remote,
       list(
         content = names(from),
-        from = from,
+        from = stats::setNames(as.character(from), names(from)),
+        select = if (length(select)) select,
         explicit = !is.null(content)
       ),
       settings[names(fetch)]
@@ -861,28 +863,67 @@
   out
 }
 
-# `content` lists labels, or maps our label to the remote's (`ours: theirs`).
-# Returns the remote's labels named by ours.
+# `content` lists labels, or maps our label to the remote's (`ours: theirs`)
+# or to a selection within it (`ours: {from, root, files}`). Returns the
+# remote's labels named by ours, with any selections as attribute "select".
 .yml_source_content_map <- function(content, labels, key) {
-  content <- unlist(content)
-  if (is.null(content)) {
+  if (!length(content)) {
     return(NULL)
   }
-  .assert_chr(content, nm = key)
-  ours <- names(content) %||% rep("", length(content))
-  mapped <- stats::setNames(unname(content[nzchar(ours)]), ours[nzchar(ours)])
-  entries <- lapply(seq_along(content), function(i) {
-    if (nzchar(ours[[i]])) {
-      return(mapped[ours[[i]]])
+  if (!is.list(content)) {
+    .assert_chr(content, nm = key)
+    content <- as.list(content)
+  }
+  # Flatten to (ours, value) pairs; an unnamed string is a label or pattern.
+  ours <- character()
+  values <- list()
+  add <- function(name, value) {
+    ours[[length(ours) + 1L]] <<- name
+    values[length(values) + 1L] <<- list(value)
+  }
+  names_top <- names(content) %||% rep("", length(content))
+  for (i in seq_along(content)) {
+    entry <- content[[i]]
+    if (nzchar(names_top[[i]])) {
+      add(names_top[[i]], entry)
+    } else if (is.character(entry) && length(entry) == 1L && !is.na(entry)) {
+      add("", entry)
+    } else if (is.list(entry) && length(entry) && !is.null(names(entry))) {
+      for (name in names(entry)) {
+        add(name, entry[[name]])
+      }
+    } else {
+      stop(
+        key,
+        " entries must be labels, patterns or ours: theirs mappings.",
+        call. = FALSE
+      )
     }
-    matched <- .glob_select(content[[i]], labels, key)
-    from <- stats::setNames(matched, matched)
-    rename <- intersect(matched, names(mapped))
-    from[rename] <- mapped[rename]
-    from
-  })
-  from <- unlist(entries)
-  from[!duplicated(names(from))]
+  }
+  mapped <- list()
+  for (i in which(nzchar(ours))) {
+    if (is.null(mapped[[ours[[i]]]])) {
+      mapped[[ours[[i]]]] <- .source_select_parse(values[[i]], ours[[i]], key)
+    }
+  }
+  selected <- list()
+  for (i in seq_along(ours)) {
+    names_i <- if (nzchar(ours[[i]])) {
+      ours[[i]]
+    } else {
+      .glob_select(values[[i]], labels, key)
+    }
+    for (name in setdiff(names_i, names(selected))) {
+      selected[[name]] <- mapped[[name]] %||% list(from = name)
+    }
+  }
+  from <- vapply(selected, `[[`, character(1L), "from")
+  select <- Filter(
+    function(x) !is.null(x[["root"]]) || !is.null(x[["files"]]),
+    selected
+  )
+  attr(from, "select") <- if (length(select)) select
+  from
 }
 
 # Archives used to be defined inline under `build.local`/`build.github`.

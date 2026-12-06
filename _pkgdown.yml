@@ -22,6 +22,8 @@ navbar:
       menu:
       - text: Project configuration
         href: articles/configuration.html
+      - text: Configuration keys
+        href: articles/config-reference.html
       - text: Collaboration
         href: articles/collaboration.html
       - text: Scripts and documents
