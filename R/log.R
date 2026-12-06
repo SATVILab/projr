@@ -345,6 +345,7 @@
 #' @param before_version Character. Clear logs before this version.
 #'   Default is NULL (no version filter).
 #'
+#' @return Invisibly returns `TRUE` after clearing matching log files.
 #' @export
 projr_log_clear <- function(
   build_type = "all",
@@ -710,6 +711,8 @@ projr_log_clear <- function(
 #'   Default is 10. Set to NULL or NA to show the entire file.
 #' @param show_header Logical. Whether to print a short header including the
 #'   logfile path and last modification time. Default is TRUE.
+#' @return Invisibly returns the displayed log lines as a character vector, or
+#'   `NULL` when no log file is found.
 #' @export
 projr_log_view <- function(
   log_file = NULL,

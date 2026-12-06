@@ -35,6 +35,9 @@ If \code{"default"} (the default),
 the hook is added to the default profile,
 which is \code{_projr.yml}.}
 }
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
+}
 \description{
 Convenience functions to add or remove hooks
 to run before or after the build.

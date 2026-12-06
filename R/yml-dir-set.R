@@ -20,6 +20,7 @@
 #' If `"default"` (the default), modifies the default profile (`_projr.yml`).
 #' If another character vector, modifies `_projr-<profile>.yml`.
 #'
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @examples
 #' \dontrun{
 #' # Set path for output directory

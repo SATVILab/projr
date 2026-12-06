@@ -25,5 +25,5 @@ The file is ignored from the R build process and, if
 it is the \code{local} profile, from Git as well.
 }
 \seealso{
-.profile_create_local.profile_get
+\code{\link[=projr_profile_create_local]{projr_profile_create_local()}}, \code{\link[=projr_profile_get]{projr_profile_get()}}
 }

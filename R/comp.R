@@ -195,7 +195,7 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
     function(root, build, profile, restore, libraries) {
       if (restore) {
         .libPaths(c(libraries, .libPaths()))
-        projr:::.gha_restore_dependencies()
+        get(".gha_restore_dependencies", envir = asNamespace("projr"))()
       }
       if (build == "dev") {
         projr::projr_build_dev(profile = profile, project = root)

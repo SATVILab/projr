@@ -50,6 +50,7 @@
 #'     post: ["post-hook.R"]
 #'     both: ["both-hook.R"]
 #' }
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 projr_yml_hooks_add <- function(
   path,
   stage,

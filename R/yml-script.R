@@ -38,7 +38,7 @@
 #' Default is `TRUE`.
 #' @param profile character.
 #' Profile to add the script to.
-#' If `"default"`` (the default),
+#' If `"default"` (the default),
 #' the script is added to the default profile,
 #' which is `_projr.yml`.
 #'
@@ -54,6 +54,7 @@
 #' The post-build scripts are run immediately after
 #' committing the present state of the code to Git,
 #' and before distributing project artefacts to the remotes.
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 projr_yml_script_add <- function(
   path,
   title,

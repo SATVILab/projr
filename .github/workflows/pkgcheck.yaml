@@ -1,0 +1,48 @@
+# Manual rOpenSci pkgcheck and goodpractice audit (issue #1213).
+name: pkgcheck
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pkgcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      PROJR_TEST_LIVE_GITHUB: 'false'
+      R_KEEP_PKG_SOURCE: yes
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          extra-packages: |
+            any::goodpractice
+            url::https://ropensci.r-universe.dev/src/contrib/pkgcheck_latest.tar.gz
+          needs: check
+
+      - name: Run pkgcheck and goodpractice
+        shell: Rscript {0}
+        run: |
+          if (requireNamespace("pkgcheck", quietly = TRUE)) {
+            checks <- pkgcheck::pkgcheck(".")
+            print(checks)
+          }
+          if (requireNamespace("goodpractice", quietly = TRUE)) {
+            gp <- goodpractice::gp(".", checks = setdiff(goodpractice::all_checks(), "covr"))
+            print(gp)
+          }

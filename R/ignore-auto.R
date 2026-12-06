@@ -17,7 +17,7 @@
 #' }
 #'
 #' @export
-#' @seealso.ignore_add.ignore_add_git.ignore_add_rbuild
+#' @seealso [projr_ignore_file()], [projr_ignore_dir()]
 projr_ignore_auto <- function() {
   .ignore_auto(FALSE)
 }
