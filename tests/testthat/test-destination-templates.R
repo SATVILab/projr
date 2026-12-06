@@ -46,9 +46,14 @@ test_that("a new release targets the remote branch commit and never moves a tag"
     .yml_dest_rm_type_all("default")
     projr_version_set("1.2.3")
     projr_yml_dest_add_github("archive-@version", "output", branch = "@branch")
-    prepare <- function() {
-      .dest_prepare_github_releases("patch", FALSE, FALSE, FALSE, TRUE)
+    prepare <- function(strict = FALSE) {
+      .dest_prepare_github_releases("patch", FALSE, FALSE, FALSE, strict)
     }
+    # The pre-build pass only checks credentials: a build that fails later
+    # leaves no release behind.
+    prepare(strict = TRUE)
+    expect_null(created)
+    expect_identical(requests, character())
     prepare()
     expect_identical(created$tag_name, "archive-v1.2.3")
     expect_identical(created$name, created$tag_name)

@@ -65,7 +65,11 @@ test_that("a build shares each file hash batch across its eligible directory lab
       paste0(
         "blake3:",
         digest::digest(
-          file = projr_path_get("output-second", "result-two.txt", safe = FALSE),
+          file = projr_path_get(
+            "output-second",
+            "result-two.txt",
+            safe = FALSE
+          ),
           algo = "blake3",
           serialize = FALSE
         )

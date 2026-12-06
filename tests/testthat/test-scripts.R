@@ -568,7 +568,10 @@ test_that("production builds accept a one-shot scripts argument", {
   dir.create(file.path(project, "_output"), recursive = TRUE)
   writeLines("x,1", file.path(project, "_raw_data", "data.csv"))
   writeLines('stop("should not run")', file.path(project, "broken.R"))
-  writeLines('writeLines("ran", "_output/only.txt")', file.path(project, "only.R"))
+  writeLines(
+    'writeLines("ran", "_output/only.txt")',
+    file.path(project, "only.R")
+  )
   yaml::write_yaml(
     list(
       directories = list(

@@ -50,6 +50,10 @@
       .build_copy_dir(output_run)
     }
     .build_copy_to_unsafe(output_run)
+    # Generate help, NAMESPACE and citation files first, so the output
+    # package matches the build commit.
+    .build_roxygenise(output_run)
+    .build_cite(output_run)
     .build_copy_pkg(output_run)
   }
   # Include the source directories' licenses in every published copy.

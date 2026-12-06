@@ -1,18 +1,26 @@
 .git_get_tracked <- function(path) {
-  # Retrieve a list of tracked files within the specified path
-  fn_vec <- suppressWarnings(system2(
-    "git",
-    args = shQuote(c("ls-files", "--", path)),
-    stdout = TRUE,
-    stderr = FALSE
-  ))
-
-  if (length(fn_vec) == 0L) {
-    return(character(0L))
+  if (.git_system_get() == "git") {
+    return(suppressWarnings(system2(
+      "git",
+      args = shQuote(c("ls-files", "--", path)),
+      stdout = TRUE,
+      stderr = FALSE
+    )))
   }
 
-  # Return the list of tracked file paths
-  fn_vec
+  tracked <- gert::git_ls(repo = .path_get())$path
+  if ("." %in% path) {
+    return(tracked)
+  }
+  paths <- fs::path_rel(fs::path_abs(path, start = .path_get()), .path_get())
+  prefixes <- paste0(paths, "/")
+  tracked[vapply(
+    tracked,
+    function(file) {
+      any(file == paths | startsWith(file, prefixes))
+    },
+    logical(1L)
+  )]
 }
 
 .ignore_diryml <- function(create_git = FALSE) {

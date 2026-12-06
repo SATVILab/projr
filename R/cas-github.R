@@ -72,15 +72,19 @@
     "",
     gsub("/", "", sub("^(objects/|(trees|tree-snapshots)/v1/)", "", paths))
   )
-  files <- stats::setNames(
-    lapply(paths, function(path) {
-      file <- file.path(store, path)
-      list(hash = .cas_hash_file(file), length = as.numeric(file.size(file)))
-    }),
-    paths
-  )
+  members <- file.path(store, paths)
+  info <- fs::file_info(members, follow = FALSE, fail = FALSE)
+  invalid <- which(is.na(info$type) | info$type != "file")
+  if (length(invalid)) {
+    stop(
+      "CAS object is not a regular file: ",
+      members[invalid[[1L]]],
+      call. = FALSE
+    )
+  }
+  hashes <- .hash_file_batch(members, "cpp", "blake3")
   blobs <- startsWith(paths, "objects/")
-  if (!identical(unname(vapply(files[blobs], `[[`, "", "hash")), ids[blobs])) {
+  if (!identical(hashes[blobs], ids[blobs])) {
     stop("Corrupt CAS file object in GitHub export.", call. = FALSE)
   }
   tree_ids <- ids[startsWith(paths, "trees/")]
@@ -112,7 +116,14 @@
   }
   list(
     schema = "projcli.cas-export.v1",
-    files = files,
+    files = stats::setNames(
+      Map(
+        function(hash, size) list(hash = hash, length = size),
+        hashes,
+        as.numeric(info$size)
+      ),
+      paths
+    ),
     snapshots = stats::setNames(
       as.list(rep("tree", length(snapshot_ids))),
       snapshot_ids

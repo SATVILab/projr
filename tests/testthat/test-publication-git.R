@@ -1,3 +1,68 @@
+test_that("a production build commits and archives with gert only", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  skip_if_not_installed("gert")
+  parent <- withr::local_tempdir()
+  project <- file.path(parent, "project")
+  archive <- file.path(parent, "archive")
+  fs::dir_create(project)
+
+  withr::with_envvar(
+    c(PATH = "", PROJR_GIT_USE_GERT = "TRUE"),
+    {
+      usethis::with_project(
+        project,
+        {
+          yaml::write_yaml(
+            list(
+              directories = list(output = list(path = "_output")),
+              remotes = list(local = list(store = list(path = archive))),
+              build = list(
+                scripts = "analysis.R",
+                dest = "store",
+                git = list(commit = TRUE, push = FALSE)
+              )
+            ),
+            "_projr.yml"
+          )
+          expect_identical(unname(Sys.which("git")), "")
+          expect_identical(.git_system_get(), "gert")
+          expect_false(file.exists(".git"))
+          .git_init()
+          expect_true(file.exists(".git"))
+          .test_setup_project_git_config()
+          writeLines("1.0.0", "VERSION")
+          writeLines(
+            'writeLines("built", file.path("_output", "result.txt"))',
+            "analysis.R"
+          )
+          .git_commit_all("fixture")
+          projr_build_patch(project = project, msg = "Release")
+
+          expect_identical(projr_version_get(), "1.0.1-1")
+          expect_identical(readLines("_output/result.txt"), "built")
+          expect_identical(
+            readLines(file.path(archive, "output", "v1.0.1", "result.txt")),
+            "built"
+          )
+          expect_identical(projr_buildlog("1.0.1")$version, "v1.0.1")
+          log <- gert::git_log(max = 3L, repo = project)
+          expect_match(
+            paste(log$message, collapse = "\n"),
+            "Build v1.0.1: Release",
+            fixed = TRUE
+          )
+          expect_true(
+            ".projr/builds/v1.0.1.json" %in% gert::git_ls(repo = project)$path
+          )
+        },
+        force = TRUE,
+        quiet = TRUE
+      )
+    }
+  )
+})
+
 test_that("a collaborator's mid-build push keeps both their commit and the archive intact", {
   skip_if(.is_test_select())
   skip_if_not_installed("gert")
