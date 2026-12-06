@@ -113,7 +113,7 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
       # Build with hooks
       projr::projr_build_patch()
       v3 <- projr_version_get()
-      expect_identical(v3, "0.0.3-1")
+      expect_identical(v3, "0.0.3")
       expect_true(file.exists("hook-log.txt"))
       expect_identical(
         readLines("hook-log.txt"),
@@ -143,7 +143,7 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
       # Build with quarto
       projr::projr_build_patch()
       v4 <- projr_version_get()
-      expect_identical(v4, "0.0.4-1")
+      expect_identical(v4, "0.0.4")
 
       # ========== Phase 5: Modify remote configurations ==========
       # Remove one remote and add another
@@ -161,17 +161,17 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
       # Build
       projr::projr_build_patch()
       v5 <- projr_version_get()
-      expect_identical(v5, "0.0.5-1")
+      expect_identical(v5, "0.0.5")
       expect_true(dir.exists("_latest/raw-data"))
 
       # ========== Phase 6: Do minor and patch builds ==========
       projr::projr_build_minor()
       v6 <- projr_version_get()
-      expect_true(grepl("^0\\.1\\.0-1$", v6))
+      expect_true(grepl("^0\\.1\\.0$", v6))
 
       projr::projr_build_patch()
       v7 <- projr_version_get()
-      expect_true(grepl("^0\\.1\\.1-1$", v7))
+      expect_true(grepl("^0\\.1\\.1$", v7))
 
       # Verify we have multiple versions archived
       archive_versions <- list.dirs("_archive/raw/raw-data", recursive = FALSE)
@@ -344,7 +344,7 @@ test_that("comprehensive workflow: rmarkdown with dev builds, iterative changes,
 
       projr::projr_build_patch()
       v6 <- projr_version_get()
-      expect_identical(v6, "0.0.3-1")
+      expect_identical(v6, "0.0.3")
       expect_true(dir.exists("_archive/cache/cache-empty"))
 
       # ========== Phase 5: Change git settings and test ==========
@@ -467,7 +467,7 @@ test_that("comprehensive workflow: quarto with multiple content types, configura
 
       projr::projr_build_patch()
       v3 <- projr_version_get()
-      expect_identical(v3, "0.0.3-1")
+      expect_identical(v3, "0.0.3")
 
       # ========== Phase 4: Modify quarto document options ==========
       writeLines(
@@ -487,7 +487,7 @@ test_that("comprehensive workflow: quarto with multiple content types, configura
 
       projr::projr_build_patch()
       v4 <- projr_version_get()
-      expect_identical(v4, "0.0.4-1")
+      expect_identical(v4, "0.0.4")
 
       # ========== Phase 5: Change remote structures ==========
       # Remove archive remotes, add latest
@@ -509,11 +509,11 @@ test_that("comprehensive workflow: quarto with multiple content types, configura
       # ========== Phase 6: Do minor and patch builds ==========
       projr::projr_build_minor()
       v7 <- projr_version_get()
-      expect_true(grepl("^0\\.1\\.0-1$", v7))
+      expect_true(grepl("^0\\.1\\.0$", v7))
 
       projr::projr_build_patch()
       v8 <- projr_version_get()
-      expect_true(grepl("^0\\.1\\.1-1$", v8))
+      expect_true(grepl("^0\\.1\\.1$", v8))
 
       # Verify we went through many version changes
       expect_true(v8 != v1)
