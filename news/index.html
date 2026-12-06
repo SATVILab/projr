@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.18.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,7 +44,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.19.0" id="projr-0190">projr 0.19.0<a class="anchor" aria-label="anchor" href="#projr-0190"></a></h2>
 <ul><li><p>Production builds record each version in <code>.projr/builds/v&lt;version&gt;.json</code> and regenerate <code>CHANGELOG.md</code> from those records (<a href="https://github.com/SATVILab/projr/issues/1117" class="external-link">#1117</a>). <code><a href="../reference/projr_buildlog.html">projr_buildlog()</a></code> reads a record, <code><a href="../reference/projr_buildlog_render.html">projr_buildlog_render()</a></code> renders the history as Markdown and <code><a href="../reference/projr_changelog.html">projr_changelog()</a></code> rebuilds the changelog, for example after merging branches. The first such build moves the old <code>BUILDLOG.md</code> and <code>CHANGELOG.md</code> into <code>.projr/legacy/</code>; older builds stay readable for retrieval, restore and reproduction.</p></li>
 <li><p>A production build that fails before its build commit now also restores the directory histories (<code>.projr/manifests/</code>), <code>man/</code>, <code>NAMESPACE</code>, <code>CITATION.cff</code>, <code>codemeta.json</code>, <code>inst/CITATION</code> and <code>renv.lock</code>, so no record claims an unfinished build (<a href="https://github.com/SATVILab/projr/issues/1174" class="external-link">#1174</a>).</p></li>
 <li><p>The pre-build Git commit now runs before the version bump and output clearing, so a failed build leaves no commit holding its version (<a href="https://github.com/SATVILab/projr/issues/1174" class="external-link">#1174</a>).</p></li>

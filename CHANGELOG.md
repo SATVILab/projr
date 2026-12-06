@@ -1,5 +1,26 @@
 # Technical changelog
 
+## 0.19.0
+
+- `build.source` and `get` content entries can select files within a
+  remote label with `{from, root, files}` globs, across all remote
+  types; change detection, fetch records and restores use only the
+  selection, and
+  [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
+  accepts one-off `from`, `root` and `files` (#1170). `.yml_merge()` no
+  longer empties YAML sequences of mappings.
+- Add a configuration key reference article (#1172).
+- Record each production build in `.projr/builds/v<version>.json`,
+  generate `CHANGELOG.md` from the records and add
+  [`projr_buildlog()`](https://satvilab.github.io/projr/reference/projr_buildlog.md),
+  [`projr_buildlog_render()`](https://satvilab.github.io/projr/reference/projr_buildlog_render.md)
+  and
+  [`projr_changelog()`](https://satvilab.github.io/projr/reference/projr_changelog.md);
+  legacy Markdown moves to `.projr/legacy/` (#1117).
+- Build recovery also restores `.projr/manifests/`, `man/`, `NAMESPACE`,
+  citation files and `renv.lock`, and the pre-build commit runs before
+  the version bump and output clearing (#1174).
+
 ## 0.18.1
 
 - With `transport: zenodo`, treat `code` and `package` as ordinary
