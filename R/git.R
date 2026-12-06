@@ -188,6 +188,194 @@
   gert::git_commit(msg, ...)
 }
 
+.git_tracked_paths <- function(paths, cli = .git_system_get() == "git") {
+  if (!length(paths)) {
+    return(character())
+  }
+  if (cli) {
+    roots <- unique(sub("/manifests/.*", "/manifests", paths))
+    result <- processx::run(
+      "git",
+      c("ls-files", "--", roots),
+      wd = .path_get()
+    )
+    out <- strsplit(result$stdout, "\n", fixed = TRUE)[[1L]]
+    out <- sub("\r$", "", out)
+    out[nzchar(out)]
+  } else {
+    gert::git_ls()$path
+  }
+}
+
+.git_write_stdin_lines <- function(lines, path) {
+  con <- file(path, open = "wb")
+  on.exit(close(con), add = TRUE)
+  writeLines(lines, con, sep = "\n")
+}
+
+.git_check_ignored <- function(paths, cli = .git_system_get() == "git") {
+  empty <- data.frame(
+    path = character(),
+    rule = character(),
+    stringsAsFactors = FALSE
+  )
+  if (!length(paths)) {
+    return(empty)
+  }
+  if (!cli) {
+    ignored <- paths[gert::git_ignore_path_is_ignored(paths)]
+    return(data.frame(
+      path = ignored,
+      rule = rep(NA_character_, length(ignored)),
+      stringsAsFactors = FALSE
+    ))
+  }
+  input <- tempfile()
+  on.exit(unlink(input), add = TRUE)
+  .git_write_stdin_lines(paths, input)
+  # Query plain check-ignore first: -v also outputs matching negation (!...) rules.
+  check <- processx::run(
+    "git",
+    c("check-ignore", "--stdin"),
+    wd = .path_get(),
+    stdin = input,
+    error_on_status = FALSE
+  )
+  if (check$status > 1L) {
+    stop(check$stderr, call. = FALSE)
+  }
+  ignored <- strsplit(check$stdout, "\n", fixed = TRUE)[[1L]]
+  ignored <- sub("\r$", "", ignored)
+  ignored <- ignored[nzchar(ignored)]
+  if (!length(ignored)) {
+    return(empty)
+  }
+  .git_write_stdin_lines(ignored, input)
+  verbose <- processx::run(
+    "git",
+    c("check-ignore", "-v", "--stdin"),
+    wd = .path_get(),
+    stdin = input,
+    error_on_status = FALSE
+  )
+  rules <- rep(NA_character_, length(ignored))
+  if (verbose$status == 0L) {
+    lines <- strsplit(verbose$stdout, "\n", fixed = TRUE)[[1L]]
+    lines <- sub("\r$", "", lines)
+    lines <- lines[nzchar(lines)]
+    parts <- strsplit(lines, "\t", fixed = TRUE)
+    valid <- lengths(parts) >= 2L
+    if (any(valid)) {
+      verbose_rules <- vapply(parts[valid], `[[`, character(1L), 1L)
+      verbose_paths <- vapply(
+        parts[valid],
+        function(p) paste(p[-1L], collapse = "\t"),
+        character(1L)
+      )
+      idx <- match(ignored, verbose_paths)
+      matched <- !is.na(idx)
+      rules[matched] <- verbose_rules[idx[matched]]
+    }
+  }
+  data.frame(path = ignored, rule = rules, stringsAsFactors = FALSE)
+}
+
+.git_format_ignored <- function(ignored) {
+  entries <- ifelse(
+    !is.na(ignored$rule) & nzchar(ignored$rule),
+    paste0(ignored$path, " (matched by ", ignored$rule, ")"),
+    ignored$path
+  )
+  paste(entries, collapse = "; ")
+}
+
+.build_git_snapshot_placeholder <- paste0("files-", strrep("0", 64L), ".csv")
+
+.build_git_build_record_paths_expected <- function(version) {
+  version <- .version_v_add(version)
+  store <- ".projr/manifests"
+  index <- .manifest_store_index(.path_get(store))
+  legacy_labels <- if (
+    !.manifest_store_ready(.path_get(store)) &&
+      file.exists(.path_get("manifest.csv"))
+  ) {
+    tryCatch(
+      unique(.manifest_read(.path_get("manifest.csv"))$label),
+      error = function(e) character()
+    )
+  }
+  labels <- unique(c(
+    index$label,
+    legacy_labels,
+    .build_manifest_pre_get_label(),
+    .build_manifest_post_get_label()
+  ))
+  labels <- labels[nzchar(labels)]
+  dirs <- if (length(labels)) {
+    file.path(store, vapply(labels, .path_encode_component, character(1L)))
+  }
+  existing_dirs <- if (nrow(index)) {
+    file.path(
+      store,
+      vapply(index$label, .path_encode_component, character(1L))
+    )
+  }
+  has_desc <- !is.null(.version_current_vec_get_init_desc())
+  first_json_build <- !length(.buildlog_versions())
+  legacy_expected <- c(
+    .project_legacy_history[file.exists(.path_get(.project_legacy_history))],
+    if (
+      first_json_build && any(file.exists(.path_get(.project_old_buildlogs)))
+    ) {
+      ".projr/legacy/BUILDLOG.md"
+    },
+    if (first_json_build && file.exists(.path_get("CHANGELOG.md"))) {
+      ".projr/legacy/CHANGELOG.md"
+    }
+  )
+  unique(c(
+    if (file.exists(.path_get("VERSION")) || !has_desc) "VERSION",
+    if (has_desc) "DESCRIPTION",
+    as.character(fs::path_rel(.buildlog_record_path(version), .path_get())),
+    "CHANGELOG.md",
+    legacy_expected,
+    file.path(store, c("FORMAT", ".gitattributes")),
+    if (length(dirs)) file.path(dirs, "versions.csv"),
+    if (length(dirs)) file.path(dirs, .build_git_snapshot_placeholder),
+    if (length(existing_dirs)) {
+      file.path(existing_dirs, paste0("files-", index$snapshot, ".csv"))
+    }
+  ))
+}
+
+.build_git_check_build_record_ignored <- function(output_run, version) {
+  if (
+    !output_run ||
+      !.yml_git_get_commit(NULL) ||
+      !.git_repo_check_exists()
+  ) {
+    return(invisible(FALSE))
+  }
+  cli <- .git_system_get() == "git"
+  required <- .build_git_build_record_paths_expected(version)
+  missing <- setdiff(required, .git_tracked_paths(required, cli = cli))
+  ignored <- .git_check_ignored(missing, cli = cli)
+  if (nrow(ignored)) {
+    ignored$path <- sub(
+      paste0("/", .build_git_snapshot_placeholder, "$"),
+      "/files-<snapshot>.csv",
+      ignored$path
+    )
+    stop(
+      "Git ignores required production build record path(s): ",
+      .git_format_ignored(ignored),
+      ". Update your ignore rules before building.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
 # A build commit must carry its own version, record and directory history,
 # even when the project keeps unrelated new files out of automatic commits.
 .git_stage_build_record <- function(version) {
@@ -224,13 +412,7 @@
   # All keys have fixed or encoded ASCII names. Limit the Git pathspec to the
   # managed files missing from the index; the normal commit stages tracked edits.
   cli <- .git_system_get() == "git"
-  tracked <- if (cli) {
-    roots <- unique(sub("/manifests/.*", "/manifests", required))
-    result <- processx::run("git", c("ls-files", "--", roots))
-    strsplit(result$stdout, "\n", fixed = TRUE)[[1L]]
-  } else {
-    gert::git_ls()$path
-  }
+  tracked <- .git_tracked_paths(required, cli = cli)
   missing <- setdiff(required, tracked)
   # The command-line commit stages tracked deletions with git add --update.
   removed <- if (!cli && file.exists(.buildlog_legacy_paths[[1L]])) {
@@ -242,25 +424,9 @@
   }
   tryCatch(
     {
-      if (cli) {
-        paths <- tempfile()
-        on.exit(unlink(paths), add = TRUE)
-        writeLines(missing, paths)
-        check <- processx::run(
-          "git",
-          c("check-ignore", "--stdin"),
-          stdin = paths,
-          error_on_status = FALSE
-        )
-        if (check$status > 1L) {
-          stop(check$stderr, call. = FALSE)
-        }
-        ignored <- strsplit(check$stdout, "\n", fixed = TRUE)[[1L]]
-      } else {
-        ignored <- missing[gert::git_ignore_path_is_ignored(missing)]
-      }
-      if (length(ignored)) {
-        stop("Ignored: ", paste(ignored, collapse = ", "), call. = FALSE)
+      ignored <- .git_check_ignored(missing, cli = cli)
+      if (nrow(ignored)) {
+        stop("Ignored: ", .git_format_ignored(ignored), call. = FALSE)
       }
       if (cli) {
         for (batch in split(missing, ceiling(seq_along(missing) / 64))) {
