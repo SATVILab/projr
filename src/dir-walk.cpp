@@ -7,6 +7,10 @@
 
 #ifdef _WIN32
 #include <windows.h>
+// Rtools40 (R 4.1) headers target pre-Vista Windows and omit this flag.
+#ifndef WC_ERR_INVALID_CHARS
+#define WC_ERR_INVALID_CHARS 0x00000080
+#endif
 #else
 #include <dirent.h>
 #include <sys/stat.h>

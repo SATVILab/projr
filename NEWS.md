@@ -1,5 +1,8 @@
 # projr (development version)
 
+* projr compiles on Windows with R 4.1 (Rtools40), whose headers lack
+  `WC_ERR_INVALID_CHARS`.
+
 * Production builds no longer fail with "subscript out of bounds" after copying
   the built package when another output directory has no `package: true`.
 * The `CITATION.cff` version update no longer fails without a
