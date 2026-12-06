@@ -129,6 +129,37 @@ starts with automatic discovery and skips the matches. The quoted YAML
 entry `"!analysis/scratch.R"` also works. For a one-off selection in R,
 use a string such as `"!analysis/scratch.R"`.
 
+### Script directories
+
+To name the folders that hold your code, declare a label starting with
+`scripts` under `directories`. Then refer to its files as `@<label>/<path>`
+in `build.scripts`, `dev.scripts`, hooks, pipeline scripts and stage
+`scripts`, `hooks` and `files`. Quote these entries, because YAML reserves a
+leading `@`.
+
+```yaml
+directories:
+  scripts:
+    path: analysis/scripts
+  scripts-eda:
+    path: eda
+
+build:
+  scripts:
+    - "@scripts/*.R"
+    - exclude: "@scripts/scratch.R"
+    - "@scripts-eda/02-eda.R"
+  hooks:
+    pre: "@scripts/setup.R"
+```
+
+Moving the folder then needs one change to its `path`. A reference to an
+undeclared `scripts` label is an error. Script directories stay tracked by Git
+and are excluded from R package builds by default. `projr_ignore_auto()`
+ignores rendered outputs and intermediates beside their documents, including
+documents the build does not run. Builds never hash, stage, clear or archive
+these directories, and automatic script discovery does not search them.
+
 ### Execution order
 
 An inclusion that matches no files causes an error before the build starts.
@@ -387,7 +418,7 @@ dev:
 
 A pipeline's `scripts` accept the same entries as `build.scripts`: paths,
 glob patterns, `- exclude:` items and quoted `"!path"` exclusions. Its
-`hooks` accept `pre`, `post` and `both`. Rendering, project handling and
+`hooks` accept `pre`, `post-output`, `post` and `both`. Rendering, project handling and
 hook execution work as described above. Pipeline names cannot contain `:`
 or `,`.
 

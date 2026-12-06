@@ -1,5 +1,9 @@
 # projr (development version)
 
+* File hashes use BLAKE3 by default and are stored as `<algorithm>:<hex>`.
+  Choose `sha256` with `settings.hashing.algorithm`. Bare MD5 hashes in
+  existing manifests, archives and fetch records stay readable and verifiable
+  (#427, #1185).
 * With `clear-output: post`, clearing the final output directories after the
   build no longer deletes files that scripts wrote there directly. Only files
   present before the build and unchanged are removed (#1174).

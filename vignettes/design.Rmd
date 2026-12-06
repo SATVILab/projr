@@ -317,12 +317,13 @@ Final value: `_temp_output`
 Each tracked directory has its own history. Its `versions.csv` has one row per
 recorded build. Builds with identical files point to the same
 `files-<snapshot>.csv`. Each file list contains paths relative to the directory
-and their MD5 hashes. For example, a list for an input folder might contain a
-single empty file named `notes.txt`.
+and their hashes, written as `<algorithm>:<hex>` (BLAKE3 by default; bare MD5
+hashes from earlier versions of projr stay readable). For example, a list for
+an input folder might contain a single empty file named `notes.txt`.
 
 ```csv
 "fn","hash"
-"notes.txt","d41d8cd98f00b204e9800998ecf8427e"
+"notes.txt","blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
 ```
 
 Local archives keep these histories in `manifests/`. A GitHub release stores

@@ -135,13 +135,16 @@ automatically.
 | `PROJR_PYTHON` | Path or command | Unset | Python for `.py` scripts and hooks |
 | `PROJR_UV` | Path | Unset | uv for projr's Python helpers |
 | `PROJR_MAX_DOWNLOAD_SIZE` | Size such as `50GB`, or `none` | `20GB` | Largest download, unpacked ZIP, or restored CAS directory. Repeated CAS file objects count once per output path |
+| `PROJR_CHECK_PATH_LENGTH` | `TRUE`/`FALSE` | `TRUE` | `FALSE` skips the Windows path-length check before restores, fetches, ZIP extraction and directory copies |
+| `PROJR_S3_CONCURRENCY` | Whole number | `8` | Concurrent object downloads from S3 content-addressed (`structure: cas`) archives; `1` downloads one at a time |
 | `PROJR_UV_VERSION` | uv release, such as `0.13.12` | `0.13.10` | Release `projr_uv_install()` downloads; projr checks its own pinned release against checksums it records |
 
 `PROJR_OUTPUT_LEVEL` controls console verbosity. `debug` shows detailed
 messages including remote operations. Warnings and errors remain visible at every level.
 
 `PROJR_CLEAR_OUTPUT` controls when output directories are cleared:
-`pre` clears before build, `post` after, `never` (the default) skips
+`pre` clears before build, `post` after (keeping files that scripts wrote there
+during the build), `never` (the default) skips
 clearing. It takes precedence over `build.clear-output` in `_projr.yml`.
 
 `PROJR_LOG_DETAILED` controls detailed `.qmd` log files under `.projr/logs/` at the project root. Build history (`builds.md`) is always maintained.
@@ -183,8 +186,11 @@ An explicit `clear_output` overrides `PROJR_CLEAR_OUTPUT`, which overrides `buil
 | `GITHUB_TOKEN` | GitHub API fallback (checked after `GITHUB_PAT`) |
 | `GITHUB_PAT_<NAME>` | The token for GitHub remotes with `token: <name>` |
 | `HF_TOKEN_<NAME>` | The token for Hugging Face remotes with `token: <name>` |
+| `HF_TOKEN` | Hugging Face fallback, checked before the active `hf auth login` |
+| `ZENODO_TOKEN` | Zenodo uploads and draft reads for remotes without `token` |
+| `ZENODO_TOKEN_<NAME>` | The token for Zenodo remotes with `token: <name>` |
 
-Falls back to `gitcreds` if neither GitHub variable is set. Store tokens
+GitHub falls back to `gitcreds` if neither GitHub variable is set. Store tokens
 in `_environment.local` only — never commit them. A remote's `token` key
 names its token so different remotes can use different accounts; see
 `vignette("send-to-remotes")`.

@@ -171,6 +171,13 @@ example `projr_path_get_dir("project", "data")`, and declaring it under
 `directories` is an error.
 The suffix `-empty` is reserved for archive metadata.
 
+A label starting with `scripts`, such as `scripts` or `scripts-eda`, declares a
+folder of code. Refer to its files as `"@scripts/fit.R"` in script, hook,
+pipeline and stage paths. projr keeps it tracked by Git, excludes it from R
+package builds by default and never hashes, clears or archives it. It cannot
+set `hash`, `license`, `include`, `output` or `package`. See
+[script directories](scripts-and-hooks.html#script-directories).
+
 `projr_path_get("output-figures", "plot.png")` returns a filename and creates
 its parent if needed. `projr_path_get_dir("output-figures")` returns a directory.
 Use `create = FALSE` for lookup only. Both accept `format = "absolute"`,
@@ -226,7 +233,7 @@ paths, and each label can be selected separately in archive `content`.
 | `build.scripts` | Ordered inputs for a production build. Also used by dev builds when `dev.scripts` is absent. |
 | `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to `projr_build_dev()` takes precedence. |
 | `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`, `.projr/dev/`) after it succeeds. Production builds always clear theirs. |
-| `build.hooks`, `dev.hooks` | Each accepts `pre`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
+| `build.hooks`, `dev.hooks` | Each accepts `pre`, `post-output`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
 | `pipelines.<name>` | Define an ordered `scripts` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
 | `pipelines.<name>.stages.<stage>` | Specify `scripts`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
 | `pipelines.<name>.stages.<stage>.files` | File paths or globs from the project root for additional dependencies, such as a sourced R file or a parameter file. Each entry must match an existing file. |
@@ -417,13 +424,17 @@ settings:
   hashing:
     approach: cpp
     cores: 1
+    algorithm: blake3
 ```
 
 `cpp` streams files through the native implementation. `legacy` uses the
-historical R hashing method. Both produce the same file MD5s and use the same
-directory histories. `cores` is a positive integer. Increase it to distribute
-files across workers during a hashing phase. The default uses a single worker. The earlier `settings.hash-engine` spelling
-is accepted for compatibility.
+historical R hashing method. Both produce the same file hashes and use the same
+directory histories. `cores` is a positive integer. Increase it to hash several
+files at once: on C++ threads with `cpp`, or in R worker processes with
+`legacy`. The default uses a single worker. `algorithm` is `blake3` (the
+default) or `sha256`. New hashes are stored as `<algorithm>:<hex>`; bare MD5
+hashes recorded by earlier versions of projr stay readable and verifiable. The
+earlier `settings.hash-engine` spelling is accepted for compatibility.
 
 Each production build records its selected inputs before rendering and its
 outputs afterward. Each directory has its own history. For example, a change
@@ -439,7 +450,7 @@ using its existing list. Development builds leave these histories alone.
 Open `versions.csv` in any of those directories to find a build's version,
 the earliest version that recorded identical contents there, and the snapshot
 identifier. The matching `files-<snapshot>.csv` lists relative filenames
-and their MD5 hashes. A directory that returns to an earlier state reuses
+and their hashes. A directory that returns to an earlier state reuses
 the same list. projr can also read a legacy root `manifest.csv` and imports
 its history on the next production build.
 
@@ -667,7 +678,7 @@ the declared raw directory labels. It reads the checkout's production version,
 or the most recent completed build record when on the follow-up development
 commit. Supply `version = "1.2.3"` for a specific build or
 `destination` for another release tag. It verifies every selected directory's
-paths and MD5s before installing any downloads. Local changes and extra files
+paths and hashes before installing any downloads. Local changes and extra files
 stop the restore unless you explicitly allow replacement with `clear = TRUE`.
 
 Run `projr_source()` to fetch the raw labels from their latest builds on the
