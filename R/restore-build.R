@@ -11,6 +11,12 @@
 #' names or hashes, restoration from the draft stops before installing them,
 #' including with `clear = TRUE`.
 #'
+#' On Windows without long-path support, projr stops before downloading if a
+#' planned file path would reach 260 characters (248 for its folder). Move the
+#' project to a shorter location or enable long paths (`LongPathsEnabled` in
+#' the registry, with R 4.2 or later, and `git config core.longpaths true`).
+#' Set `PROJR_CHECK_PATH_LENGTH=FALSE` to skip the check.
+#'
 #' @inheritParams projr_content_update
 #' @param version Character. An exact production build version. By default projr
 #'   reads the checkout's version. On the follow-up development commit it uses
@@ -132,6 +138,9 @@ projr_restore <- function(
       "Verified {paste(labels, collapse = ', ')} for build {version}"
     )
     return(TRUE)
+  }
+  for (i in seq_along(labels)) {
+    .path_assert_length(file.path(paths[[i]], names(snapshots[[i]]$files)))
   }
   workspace <- tempfile("projr-restore-")
   fs::dir_create(workspace)
@@ -566,6 +575,7 @@ projr_restore <- function(
     expected <- expected[names(expected) %in% fetch]
   }
   .size_check_zip(zip, files)
+  .path_assert_length(file.path(directory, files))
   withCallingHandlers(
     utils::unzip(zip, files = files, exdir = directory),
     warning = function(w) stop(conditionMessage(w), call. = FALSE)

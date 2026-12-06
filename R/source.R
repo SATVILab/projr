@@ -11,6 +11,12 @@
 #' and otherwise `conflict` decides. Nothing changes until every selected label
 #' has been checked.
 #'
+#' On Windows without long-path support, projr stops before downloading if a
+#' planned file path would reach 260 characters (248 for its folder). Move the
+#' project to a shorter location or enable long paths (`LongPathsEnabled` in
+#' the registry, with R 4.2 or later, and `git config core.longpaths true`).
+#' Set `PROJR_CHECK_PATH_LENGTH=FALSE` to skip the check.
+#'
 #' @param label Character. Directory labels to fetch. Defaults to each
 #'   source's selection, which is every declared raw directory unless
 #'   `build.source` lists content.
@@ -709,6 +715,9 @@ projr_source <- function(
     if (is.null(staging)) {
       out <- stage(path)
       if (!is.null(store[["dir"]])) {
+        .path_assert_length(
+          file.path(out, from, fetch %||% names(snapshot$files))
+        )
         if (is.null(fetch)) {
           fs::dir_copy(store[["dir"]], file.path(out, from))
         } else {
@@ -833,6 +842,7 @@ projr_source <- function(
       "{label}: selected {length(remote)} of {length(snapshot$files)} files in {from}"
     )
   }
+  .path_assert_length(file.path(path, names(remote)))
   # Ordinary file inspection verifies the archive even for an empty label.
   if (source$inspect != "manifest") {
     download()
@@ -1187,6 +1197,11 @@ projr_source <- function(
       .source_move(path, original)
     }
     remember(path, original)
+  }
+  for (plan in plans) {
+    if (!plan[["status"]] %in% c("present", "pinned")) {
+      .path_assert_length(file.path(plan[["path"]], plan[["write"]]))
+    }
   }
   for (plan in plans) {
     if (plan[["status"]] %in% c("present", "pinned")) {

@@ -354,6 +354,11 @@
         )
       }
       if (is.na(stages[label])) {
+        files <- snap$fetch %||% names(expected)
+        .path_assert_length(c(
+          file.path(path, files),
+          file.path(dirname(path), ".projr-get-00000000", "new", files)
+        ))
         fs::dir_create(dirname(path))
         stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
       }

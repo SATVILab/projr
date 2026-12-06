@@ -337,11 +337,18 @@
 
 # Reserve a private directory before placing staged payloads or backups in it.
 .dir_create_private <- function(prefix, tmpdir) {
-  path <- tempfile(prefix, tmpdir = tmpdir)
-  if (!dir.create(path, mode = "0700", showWarnings = FALSE)) {
-    stop("Cannot create private staging directory: ", path, call. = FALSE)
+  # Short names leave room under Windows' path limit (.path_assert_length()).
+  for (i in 1:5) {
+    path <- file.path(tmpdir, paste0(prefix, .dir_private_id()))
+    if (dir.create(path, mode = "0700", showWarnings = FALSE)) {
+      return(path)
+    }
   }
-  path
+  stop("Cannot create private staging directory: ", path, call. = FALSE)
+}
+
+.dir_private_id <- function() {
+  substr(gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)), 1, 8)
 }
 
 # random directory in temp
