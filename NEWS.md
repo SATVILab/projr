@@ -1,5 +1,8 @@
 # projr (development version)
 
+* `projr_restore_repo()` and `projr_restore_repo_wd()` now accept a `version`
+  argument (validated before cloning and passed to `projr_source()`) so a
+  cloned repository can restore an exact completed build version (#1230).
 * CRAN preparation (#146): `DESCRIPTION` lists the bundled BLAKE3 and
   licence-template authors and the optional system requirements, and
   `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
