@@ -55,7 +55,7 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
       # First build with bookdown
       projr::projr_build_patch()
       v1 <- projr_version_get()
-      expect_identical(v1, "0.0.1-1")
+      expect_identical(v1, "0.0.1")
       expect_true(file.exists("_bookdown.yml"))
 
       # ========== Phase 2: Add multiple remotes with different configurations ==========
@@ -80,7 +80,7 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
       # Build with remotes
       projr::projr_build_patch()
       v2 <- projr_version_get()
-      expect_identical(v2, "0.0.2-1")
+      expect_identical(v2, "0.0.2")
       expect_true(dir.exists("_archive/raw/raw-data/v0.0.2"))
       expect_true(dir.exists("_archive/cache/cache-empty"))
 
@@ -292,8 +292,8 @@ test_that("comprehensive workflow: rmarkdown with dev builds, iterative changes,
       # ========== Phase 3: Production build and switch to bookdown ==========
       projr::projr_build_patch()
       v4 <- projr_version_get()
-      expect_false(grepl("-", gsub("-1$", "", v4))) # Production version has no dash
-      expect_identical(v4, "0.0.1-1")
+      expect_false(grepl("-", v4)) # Production version has no dash
+      expect_identical(v4, "0.0.1")
 
       # Switch to bookdown
       file.remove("analysis.Rmd")
@@ -329,7 +329,7 @@ test_that("comprehensive workflow: rmarkdown with dev builds, iterative changes,
       # Build with bookdown
       projr::projr_build_patch()
       v5 <- projr_version_get()
-      expect_identical(v5, "0.0.2-1")
+      expect_identical(v5, "0.0.2")
 
       # ========== Phase 4: Add cache content and multiple remotes ==========
       .create_test_content("cache", n_files = 3)
@@ -426,7 +426,7 @@ test_that("comprehensive workflow: quarto with multiple content types, configura
 
       projr::projr_build_patch()
       v1 <- projr_version_get()
-      expect_identical(v1, "0.0.1-1")
+      expect_identical(v1, "0.0.1")
 
       # ========== Phase 2: Add multiple content remotes ==========
       projr_yml_dest_add_local(

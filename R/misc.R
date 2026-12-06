@@ -354,6 +354,46 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
   renv::paths$lockfile(project = as.character(.path_get()))
 }
 
+.renv_lockfile_path_for <- function(project, profile = NULL) {
+  if (is.null(profile)) {
+    return(renv::paths$lockfile(project = project))
+  }
+  old <- .set_envvar(c(RENV_PROFILE = profile))
+  on.exit(.set_envvar(old), add = TRUE)
+  renv::paths$lockfile(project = project)
+}
+
+.renv_lockfile_rel <- function(root = as.character(.path_get())) {
+  path <- as.character(fs::path_abs(.renv_lockfile_path_get(), start = root))
+  root <- as.character(fs::path_abs(root))
+  if (fs::path_has_parent(path, root)) {
+    as.character(fs::path_rel(path, root))
+  } else {
+    "renv.lock"
+  }
+}
+
+.renv_project_has_renv <- function(project) {
+  file.exists(file.path(project, "renv.lock")) ||
+    file.exists(file.path(project, "renv", "activate.R")) ||
+    dir.exists(file.path(project, "renv", "profiles"))
+}
+
+.renv_profile_exists <- function(project, profile) {
+  lockfile <- .renv_lockfile_path_for(project, profile)
+  if (file.exists(lockfile)) {
+    return(TRUE)
+  }
+  activate <- file.path(project, "renv", "activate.R")
+  if (!file.exists(activate)) {
+    return(FALSE)
+  }
+  if (is.null(profile) || identical(profile, "default")) {
+    return(TRUE)
+  }
+  dir.exists(dirname(lockfile))
+}
+
 # taken from withr-with_dir
 with_dir <- function(new, code) {
   old <- setwd(dir = new)

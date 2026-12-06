@@ -139,7 +139,7 @@ test_that("projr_reconcile merges disjoint production versions without committin
       # Higher version kept.
       expect_identical(
         trimws(readLines(file.path(root, "VERSION"), warn = FALSE)),
-        "v0.1.0-1"
+        "v0.1.0"
       )
 
       # Both build records and both source files preserved.
@@ -231,7 +231,7 @@ test_that("projr_reconcile refuses colliding versions in merge mode and resolves
       expect_false(file.exists(file.path(root, ".projr/builds/v0.0.3.json")))
       expect_identical(
         trimws(readLines(file.path(root, "VERSION"), warn = FALSE)),
-        "v0.0.2-1"
+        "v0.0.2"
       )
       idx <- .manifest_store_read_index(
         file.path(root, ".projr/manifests/output/versions.csv")

@@ -55,12 +55,13 @@ They are not run in the same environment as the
 build process.
 The pre-build hooks run after raw inputs are fetched and
 immediately before the pre-build Git commit, so the project version is
-still the development version (\code{PROJR_BUILD_VERSION} holds the version
+still the pre-build version (\code{PROJR_BUILD_VERSION} holds the version
 being built). The post-output hooks run after scripts and renders, while
 outputs are still in the build folder; their changes are hashed, committed
 and archived with the build. The post-build hooks run last, after the build
-is committed, pushed and sent to the remotes and the development version is
-set; a failing post-build hook is reported without undoing the build.
+is committed, pushed and sent to the remotes, with the project at the
+completed build version; a failing post-build hook is reported without
+undoing the build.
 
 Hooks are stored as simple character vectors in the YAML:
 \preformatted{

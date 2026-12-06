@@ -14,7 +14,7 @@ otherwise.
 Lists optional project metadata variables missing from the user's
 \code{.Renviron} (or the file named by \code{R_ENVIRON_USER}). In an interactive
 session, asks before appending empty entries to that file. Fill in the
-desired values and restart R to use them in \code{\link[=projr_init_prompt]{projr_init_prompt()}}.
+desired values and restart R to use them in \code{\link[=projr_init]{projr_init()}}.
 }
 \examples{
 \dontrun{

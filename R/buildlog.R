@@ -57,6 +57,7 @@
     yml = .buildlog_get_projr_yml(),
     profile = projr_profile_get(),
     quarto_profiles = quarto_profiles,
+    renv_profile = .profile_renv_record(),
     pipeline = pipeline_log,
     destinations = destinations,
     raw_sources = .buildlog_get_sources(),
