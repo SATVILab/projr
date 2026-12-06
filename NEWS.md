@@ -1,5 +1,10 @@
 # projr (development version)
 
+* CRAN preparation (#146): `DESCRIPTION` lists the bundled BLAKE3 and
+  licence-template authors and the optional system requirements, and
+  `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
+  `projr_version_set()`, `projr_yml_get()` and `projr_profile_get()` have
+  runnable examples that work in the temporary directory.
 * `profile.always` and `profile.default` are accepted as shorthand for
   `profile.projr.always` and `profile.projr.default`. The configuration guide
   now states the profile precedence rule: the first-listed profile wins, as in

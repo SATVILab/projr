@@ -23,3 +23,20 @@ stores the project version in a root \code{VERSION} file.
 This is useful in cases where you need to increment the version manually, for example,
 if a collaborator has pushed changes and you want to manually set your version before merging.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-version-set")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("directories:", "  output:", "    path: _output"),
+  "_projr.yml"
+)
+writeLines("0.1.0", "VERSION")
+
+projr_version_set("0.2.0")
+readLines("VERSION")
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

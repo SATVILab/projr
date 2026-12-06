@@ -14,6 +14,22 @@
 #'   Defaults to `TRUE`.
 #'
 #' @return Invisibly returns `TRUE` if successful.
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-version-set")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c("directories:", "  output:", "    path: _output"),
+#'   "_projr.yml"
+#' )
+#' writeLines("0.1.0", "VERSION")
+#'
+#' projr_version_set("0.2.0")
+#' readLines("VERSION")
+#'
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 #' @export
 projr_version_set <- function(version, only_if_exists = TRUE) {
   .assert_flag(only_if_exists, TRUE)
@@ -360,6 +376,21 @@ projr_name_get <- function() basename(.path_get())
 #'
 #' @return Character.
 #'
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-version-get")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c("directories:", "  output:", "    path: _output"),
+#'   "_projr.yml"
+#' )
+#' writeLines("0.1.0", "VERSION")
+#'
+#' projr_version_get()
+#'
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 #' @export
 projr_version_get <- function() {
   .version_get(FALSE)
