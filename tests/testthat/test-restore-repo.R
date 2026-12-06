@@ -101,6 +101,38 @@ test_that("projr_restore_repo validates remote parameter correctly", {
   )
 })
 
+test_that("projr_restore_repo validates version parameter before cloning", {
+  skip_if(.is_test_select())
+  cloned <- FALSE
+  testthat::local_mocked_bindings(
+    .git_clone = function(...) {
+      cloned <<- TRUE
+      stop("should not clone")
+    }
+  )
+  expect_error(
+    projr_restore_repo(repo = "test/repo", version = 123),
+    "version must be a non-empty string"
+  )
+  expect_error(
+    projr_restore_repo(repo = "test/repo", version = ""),
+    "version must be a non-empty string"
+  )
+  expect_error(
+    projr_restore_repo(repo = "test/repo", version = c("0.1.0", "0.2.0")),
+    "version must be a non-empty string"
+  )
+  expect_error(
+    projr_restore_repo(repo = "test/repo", version = "not-a-version"),
+    "version must be latest, current or an x, x.y or x.y.z version"
+  )
+  expect_error(
+    projr_restore_repo_wd(repo = "test/repo", version = "not-a-version"),
+    "version must be latest, current or an x, x.y or x.y.z version"
+  )
+  expect_false(cloned)
+})
+
 test_that("repo restoration clones into the requested path and forwards selections", {
   skip_if(.is_test_select())
   skip_if_not_installed("gert")
@@ -114,9 +146,16 @@ test_that("repo restoration clones into the requested path and forwards selectio
       stopifnot(repo == "fixture/project")
       gert::git_clone(remote, path)
     },
-    projr_source = function(label, remote, cue, conflict) {
+    projr_source = function(label, remote, version, cue, conflict) {
       expect_true(file.exists("_projr.yml"))
-      received <<- list(label, remote, cue, conflict, normalizePath("."))
+      received <<- list(
+        label,
+        remote,
+        version,
+        cue,
+        conflict,
+        normalizePath(".")
+      )
       invisible(TRUE)
     }
   )
@@ -125,18 +164,30 @@ test_that("repo restoration clones into the requested path and forwards selectio
       "fixture/project",
       "one",
       labels,
-      remote = "local:archive"
+      remote = "local:archive",
+      version = "0.1.0"
     ))
     expect_identical(
       received,
-      list(labels, "local:archive", "always", "error", normalizePath("one"))
+      list(
+        labels,
+        "local:archive",
+        "0.1.0",
+        "always",
+        "error",
+        normalizePath("one")
+      )
     )
     dir.create("two")
     withr::with_dir("two", {
-      expect_true(projr_restore_repo_wd("fixture/project", remote = "archive"))
+      expect_true(projr_restore_repo_wd(
+        "fixture/project",
+        remote = "archive",
+        version = "0.2.0"
+      ))
       expect_identical(
         received,
-        list(NULL, "archive", "always", "error", normalizePath("."))
+        list(NULL, "archive", "0.2.0", "always", "error", normalizePath("."))
       )
     })
   })
@@ -178,4 +229,88 @@ test_that("short GitHub clone names use the authenticated owner", {
   )
   user <- NULL
   expect_error(.git_clone("project"), "GitHub user not found", fixed = TRUE)
+})
+
+test_that("projr_restore_repo restores exact version, earlier unchanged snapshot, and fails cleanly on missing version", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("gert")
+  .test_local_github_releases("archive", repo = "fixture/project")
+
+  producer <- .test_setup_project(git = TRUE, rm_engine = TRUE)
+  withr::with_dir(producer, {
+    config <- .yml_get("default")
+    config$directories[["raw-static"]] <- list(path = "_raw_static")
+    config$remotes <- list(
+      github = list(
+        archive = list(repo = "fixture/project", tag = "archive")
+      )
+    )
+    config$build$dest <- "archive"
+    config$build$scripts <- character()
+    config$build$git <- list(commit = TRUE, push = FALSE)
+    .yml_set(config)
+
+    fs::dir_create(c("_raw_data", "_raw_static"))
+    writeLines("raw-v1", "_raw_data/data.txt")
+    writeLines("static-v1", "_raw_static/fixed.txt")
+    projr_build_patch("First release", project = producer)
+
+    # Change only raw-data in v0.0.2; raw-static stays unchanged (supplied by v0.0.1 snapshot)
+    writeLines("raw-v2", "_raw_data/data.txt")
+    projr_build_patch("Second release", project = producer)
+  })
+
+  parent <- withr::local_tempdir()
+  testthat::local_mocked_bindings(
+    .git_clone = function(repo, path) {
+      stopifnot(repo == "fixture/project")
+      gert::git_clone(producer, path)
+    }
+  )
+
+  withr::with_dir(parent, {
+    # Exact earlier version 0.0.1
+    expect_true(projr_restore_repo(
+      "fixture/project",
+      path = "clone-v1",
+      remote = "github:archive",
+      version = "0.0.1"
+    ))
+    expect_identical(readLines("clone-v1/_raw_data/data.txt"), "raw-v1")
+    expect_identical(readLines("clone-v1/_raw_static/fixed.txt"), "static-v1")
+
+    # Exact later version 0.0.2 where raw-static is unchanged (supplied by 0.0.1 snapshot)
+    dir.create("clone-v2")
+    withr::with_dir("clone-v2", {
+      expect_true(projr_restore_repo_wd(
+        "fixture/project",
+        remote = "github:archive",
+        version = "0.0.2"
+      ))
+      expect_identical(readLines("_raw_data/data.txt"), "raw-v2")
+      expect_identical(readLines("_raw_static/fixed.txt"), "static-v1")
+    })
+
+    # Missing version: clear error message, returns FALSE, no partial install
+    msgs <- character()
+    res <- withCallingHandlers(
+      projr_restore_repo(
+        "fixture/project",
+        path = "clone-missing",
+        remote = "github:archive",
+        version = "9.9.9"
+      ),
+      message = function(m) {
+        msgs <<- c(msgs, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      }
+    )
+    expect_false(res)
+    expect_true(any(grepl(
+      "9\\.9\\.9|not found|No matching|Error in projr_restore_repo",
+      msgs
+    )))
+    expect_false(file.exists("clone-missing/_raw_data/data.txt"))
+    expect_false(file.exists("clone-missing/_raw_static/fixed.txt"))
+  })
 })

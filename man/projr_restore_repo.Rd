@@ -5,9 +5,15 @@
 \alias{projr_restore_repo_wd}
 \title{Clone a project and fetch its directories}
 \usage{
-projr_restore_repo(repo, path = NULL, label = NULL, remote = NULL)
+projr_restore_repo(
+  repo,
+  path = NULL,
+  label = NULL,
+  remote = NULL,
+  version = NULL
+)
 
-projr_restore_repo_wd(repo, label = NULL, remote = NULL)
+projr_restore_repo_wd(repo, label = NULL, remote = NULL, version = NULL)
 }
 \arguments{
 \item{repo}{character. GitHub repository, as \code{"owner/repo"}, or \code{"repo"}
@@ -22,6 +28,13 @@ source's selection, which is every declared raw directory unless
 
 \item{remote}{Character. A remote registered under \code{remotes}, named by its
 title or as \verb{<type>:<title>} when the title is used by both types.}
+
+\item{version}{Character. \code{"latest"}, a major version (\code{"1"}), a minor
+version (\code{"1.2"}), an exact build (\code{"1.2.3"}), or \code{"current"} to restore
+the inputs recorded for this checkout's completed build (see
+\code{\link[=projr_restore]{projr_restore()}}). Defaults to the configured version, or \code{"latest"}.
+For URL and Zenodo sources, use \code{"latest"} and select the checksum,
+record, concept or draft in the remote definition.}
 }
 \value{
 Invisibly returns \code{TRUE} after fetching, or \code{FALSE} with a message
@@ -40,6 +53,8 @@ projr_restore_repo("owner/repo")
 projr_restore_repo("owner/repo", path = "my-project")
 # Clone into the current directory
 projr_restore_repo_wd("owner/repo")
+projr_restore_repo("owner/repo", label = "raw-data", remote = "github:archive")
+projr_restore_repo("owner/repo", version = "1.0.0")
 }
 }
 \seealso{

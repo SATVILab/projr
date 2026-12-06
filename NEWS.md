@@ -17,6 +17,13 @@
   starting a processx supervisor, which keeps two connections open in the
   calling session; the help-page examples use it. The supervisor stays on by
   default so the build's R session stops if the calling R process dies.
+* `settings.self-contained-html: false` now also passes `self_contained: false`
+  to standalone R Markdown HTML formats (with document YAML and `args_engine`
+  taking precedence, leaving Quarto and Bookdown projects unchanged, and
+  collecting companion `<name>_files/` folders into `docs`) (#1241).
+* `projr_restore_repo()` and `projr_restore_repo_wd()` now accept a `version`
+  argument (validated before cloning and passed to `projr_source()`) so a
+  cloned repository can restore an exact completed build version (#1230).
 * `profile.renv` in `_projr.yml` and `_projr-local.yml` (overridden by
   `RENV_PROFILE`) now selects a single renv profile across dependency checks,
   pre/post snapshots (`renv/profiles/<name>/renv.lock`), child R and render
