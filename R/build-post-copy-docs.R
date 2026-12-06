@@ -17,6 +17,7 @@
     dirs[collected$label],
     collected$target
   ))
+  .path_assert_length(destination)
   if (any(destination != source & destination %in% source)) {
     stop(
       "A docs destination would overwrite another rendered output.",
@@ -528,6 +529,7 @@
   }
 
   file_to <- projr_path_get(label, target, safe = !output_run)
+  .path_assert_length(file_to)
   fs::dir_create(dirname(file_to))
   if (fs::path_abs(path) == fs::path_abs(file_to)) {
     return(invisible(TRUE))
