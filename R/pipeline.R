@@ -218,7 +218,7 @@
   plan = tryCatch(.pipeline_plan("build"), error = function(e) NULL)
 ) {
   if (is.null(plan)) {
-    return(c("**Pipeline**", "", "```yaml", "name: []", "```", ""))
+    return(list(name = character()))
   }
   entry <- list(
     name = plan[["name"]],
@@ -228,5 +228,5 @@
   if (length(decisions)) {
     entry$stages <- decisions
   }
-  c("**Pipeline**", "", "```yaml", yaml::as.yaml(entry), "```", "")
+  entry
 }

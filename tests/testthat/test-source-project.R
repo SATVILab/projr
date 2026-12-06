@@ -72,10 +72,7 @@ test_that("a project remote maps a producer's output build into our raw data", {
     expect_identical(record$remote, "project:analysis")
     expect_identical(record$from, "output")
     expect_identical(record$version, "v0.1.0")
-    expect_match(
-      paste(.buildlog_get_sources(), collapse = "\n"),
-      "from: output"
-    )
+    expect_identical(.buildlog_get_sources()[["raw-data"]]$from, "output")
   })
 })
 

@@ -544,7 +544,7 @@ test_that("damaged history at a destination stops the build before it runs", {
   .build_project_approve(project)
   projr_build_patch(msg = "First", project = project)
   unlink("analysis-ran")
-  buildlog <- readLines(".projr/BUILDLOG.md")
+  buildlog <- .pub_file_bytes(".projr/builds/v0.0.2.json")
 
   writeLines("not,a\nhistory", file.path(archive, "VERSION-history.csv"))
   expect_error(
@@ -553,7 +553,7 @@ test_that("damaged history at a destination stops the build before it runs", {
   )
   expect_identical(projr_version_get(), "0.0.2-1")
   expect_false(file.exists("analysis-ran"))
-  expect_identical(readLines(".projr/BUILDLOG.md"), buildlog)
+  expect_identical(.pub_file_bytes(".projr/builds/v0.0.2.json"), buildlog)
   expect_false(file.exists(".projr/build.lock"))
 })
 

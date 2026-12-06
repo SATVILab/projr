@@ -113,6 +113,35 @@
   .git_run_write(c("add", "--", file), stdout = TRUE, ..., literal_paths = TRUE)
 }
 
+# Keep the original staged blobs of selected paths across a rejected commit.
+.git_index_snapshot <- function(paths) {
+  read_index <- function() {
+    .git_run_write(
+      c("ls-files", "--stage", "--", paths),
+      stdout = TRUE,
+      literal_paths = TRUE
+    )
+  }
+  before <- read_index()
+  function() {
+    after <- read_index()
+    changed <- union(setdiff(before, after), setdiff(after, before))
+    if (!length(changed)) {
+      return(invisible(FALSE))
+    }
+    # Add the zero object ID using the repository's hash length.
+    hash <- strsplit(changed[[1L]], " ", fixed = TRUE)[[1L]][[2L]]
+    index_paths <- function(records) sub("^[^\t]*\t", "", records)
+    changed_paths <- unique(index_paths(changed))
+    reset <- paste0("0 ", strrep("0", nchar(hash)), "\t", changed_paths)
+    restore <- before[index_paths(before) %in% changed_paths]
+    input <- tempfile()
+    on.exit(unlink(input))
+    writeLines(c(reset, restore), input)
+    .git_run_write(c("update-index", "--index-info"), stdin = input)
+  }
+}
+
 .git_add_file_gert <- function(files) {
   patterns <- stringi::stri_replace_all_fixed(
     files,
@@ -141,18 +170,15 @@
   gert::git_commit(msg, ...)
 }
 
-# A pushed build must carry its own version, build log and directory history,
+# A build commit must carry its own version, record and directory history,
 # even when the project keeps unrelated new files out of automatic commits.
 .git_stage_build_record <- function(version) {
   version <- .version_v_add(version)
-  if (
-    !identical(.version_get_v(required = FALSE), version) ||
-      !identical(.buildlog_last_version(), version)
-  ) {
+  if (!identical(.version_get_v(required = FALSE), version)) {
     stop(
-      "The checkout version and .projr/BUILDLOG.md must both record ",
+      "The checkout version must be ",
       version,
-      " before its build can be pushed.",
+      " before its build can be committed.",
       call. = FALSE
     )
   }
@@ -162,8 +188,9 @@
   required <- unique(c(
     if (file.exists("VERSION")) "VERSION",
     if (!is.null(.version_current_vec_get_init_desc())) "DESCRIPTION",
-    ".projr/BUILDLOG.md",
+    fs::path_rel(.buildlog_record_path(version), .path_get()),
     "CHANGELOG.md",
+    .project_legacy_history[file.exists(.project_legacy_history)],
     file.path(store, c("FORMAT", ".gitattributes")),
     file.path(dirs, "versions.csv"),
     file.path(dirs, paste0("files-", index$snapshot, ".csv"))
@@ -171,7 +198,7 @@
   absent <- required[!file.exists(required)]
   if (length(absent)) {
     stop(
-      "Cannot push a build with missing release metadata: ",
+      "Cannot commit a build with missing release metadata: ",
       paste(absent, collapse = ", "),
       call. = FALSE
     )
@@ -187,7 +214,12 @@
     gert::git_ls()$path
   }
   missing <- setdiff(required, tracked)
-  if (!length(missing)) {
+  # The command-line commit stages tracked deletions with git add --update.
+  removed <- if (!cli && file.exists(.buildlog_legacy_paths[[1L]])) {
+    paths <- intersect(.project_old_buildlogs, tracked)
+    paths[!file.exists(paths)]
+  }
+  if (!length(missing) && !length(removed)) {
     return(invisible(TRUE))
   }
   tryCatch(
@@ -217,13 +249,18 @@
           .git_add_file_git(batch, stderr = TRUE)
         }
       } else {
-        .git_add_file_gert(missing)
+        if (length(missing)) {
+          .git_add_file_gert(missing)
+        }
+        if (length(removed)) {
+          gert::git_rm(removed)
+        }
       }
     },
     error = function(e) {
       stop(
         "Git could not stage the production build record. Check the listed paths ",
-        "and their ignore rules before pushing. ",
+        "and their ignore rules before committing. ",
         conditionMessage(e),
         call. = FALSE
       )

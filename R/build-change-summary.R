@@ -15,6 +15,10 @@
 #' @return Character vector of formatted change summary lines, or NULL if no previous version.
 #' @keywords internal
 .build_change_summary_get <- function(output_run) {
+  .build_change_summary_render(.build_change_summary_data(output_run))
+}
+
+.build_change_summary_data <- function(output_run) {
   if (!output_run) {
     # Dev builds don't track changes in the same way
     return(NULL)
@@ -50,43 +54,94 @@
     return(NULL)
   }
 
-  labels_input <- .build_manifest_pre_get_label()
-  labels_output <- .build_manifest_post_get_label()
-
-  # Build summary
-  summary_lines <- c()
-
-  if (length(labels_input) > 0) {
-    summary_lines <- c(
-      summary_lines,
-      .build_change_summary_format_section(
-        "Inputs",
-        labels_input,
-        manifest_all,
-        version_previous,
-        version_current
-      )
+  sections <- Filter(
+    length,
+    list(
+      Inputs = .build_manifest_pre_get_label(),
+      Outputs = .build_manifest_post_get_label()
     )
-  }
-
-  if (length(labels_output) > 0) {
-    summary_lines <- c(
-      summary_lines,
-      .build_change_summary_format_section(
-        "Outputs",
-        labels_output,
-        manifest_all,
-        version_previous,
-        version_current
-      )
-    )
-  }
-
-  if (length(summary_lines) == 0) {
+  )
+  if (!length(sections)) {
     return(NULL)
   }
+  changes <- lapply(sections, function(labels) {
+    stats::setNames(
+      lapply(labels, function(label) {
+        manifest <- .manifest_filter_label(manifest_all, label)
+        files <- .change_get_hash(
+          .manifest_filter_version(manifest, version_previous),
+          .manifest_filter_version(manifest, version_current)
+        )
+        counts <- lengths(files)
+        list(
+          added = counts[["fn_source_extra"]],
+          removed = counts[["fn_dest_extra"]],
+          modified = counts[["fn_diff"]],
+          unchanged = counts[["fn_same"]],
+          files = if (sum(counts) - counts[["fn_same"]] < 10L) {
+            files[names(files) != "fn_same"]
+          }
+        )
+      }),
+      labels
+    )
+  })
+  list(
+    previous = paste0("v", version_previous),
+    current = paste0("v", version_current),
+    changes = changes
+  )
+}
 
-  summary_lines
+.build_change_summary_render <- function(summary) {
+  unlist(lapply(names(summary$changes), function(section) {
+    changes <- summary$changes[[section]]
+    lines <- lapply(names(changes), function(label) {
+      entry <- changes[[label]]
+      if (entry$added + entry$removed + entry$modified == 0L) {
+        if (entry$unchanged > 0L) {
+          return(paste0(
+            "- `",
+            label,
+            "`: No changes (",
+            entry$unchanged,
+            " file(s) unchanged)"
+          ))
+        }
+        return(character())
+      }
+      .build_change_summary_format_label(
+        label,
+        entry$files,
+        entry$added,
+        entry$removed,
+        entry$modified,
+        entry$unchanged
+      )
+    })
+    changed <- any(vapply(
+      changes,
+      function(entry) {
+        entry$added + entry$removed + entry$modified > 0L
+      },
+      logical(1)
+    ))
+    c(
+      paste0(
+        "**",
+        section,
+        " Changes (",
+        summary$previous,
+        " -> ",
+        summary$current,
+        ")**"
+      ),
+      "",
+      unlist(lines),
+      if (!changed) paste0("- No changes detected in ", tolower(section)),
+      ""
+    )
+  }))
 }
 
 #' Get the previous version from manifest
@@ -111,98 +166,6 @@
     return(NULL)
   }
   previous[order(numeric_version(previous), decreasing = TRUE)[1L]]
-}
-
-#' Format a section of the change summary (inputs or outputs)
-#'
-#' @param section_name Character. Name of the section ("Inputs" or "Outputs").
-#' @param labels Character vector. Directory labels to check.
-#' @param manifest_all Data frame. The full manifest.
-#' @param version_prev Character. Previous version (no 'v' prefix).
-#' @param version_curr Character. Current version (no 'v' prefix).
-#'
-#' @return Character vector of formatted lines for this section.
-#' @keywords internal
-.build_change_summary_format_section <- function(
-  section_name,
-  labels,
-  manifest_all,
-  version_prev,
-  version_curr
-) {
-  lines <- c(
-    paste0(
-      "**",
-      section_name,
-      " Changes (v",
-      version_prev,
-      " -> v",
-      version_curr,
-      ")**"
-    ),
-    ""
-  )
-
-  has_changes <- FALSE
-
-  for (label in labels) {
-    manifest_prev <- manifest_all |>
-      .manifest_filter_label(label) |>
-      .manifest_filter_version(version_prev)
-
-    manifest_curr <- manifest_all |>
-      .manifest_filter_label(label) |>
-      .manifest_filter_version(version_curr)
-
-    # Compare using existing change detection
-    change_list <- .change_get_hash(manifest_prev, manifest_curr)
-
-    # Count changes
-    n_added <- length(change_list[["fn_source_extra"]])
-    n_removed <- length(change_list[["fn_dest_extra"]])
-    n_modified <- length(change_list[["fn_diff"]])
-    n_unchanged <- length(change_list[["fn_same"]])
-
-    # Skip if no changes
-    if (n_added == 0 && n_removed == 0 && n_modified == 0) {
-      if (n_unchanged > 0) {
-        lines <- c(
-          lines,
-          paste0(
-            "- `",
-            label,
-            "`: No changes (",
-            n_unchanged,
-            " file(s) unchanged)"
-          )
-        )
-      }
-      next
-    }
-
-    has_changes <- TRUE
-
-    # Format changes for this label
-    label_lines <- .build_change_summary_format_label(
-      label,
-      change_list,
-      n_added,
-      n_removed,
-      n_modified,
-      n_unchanged
-    )
-
-    lines <- c(lines, label_lines)
-  }
-
-  if (!has_changes) {
-    lines <- c(
-      lines,
-      paste0("- No changes detected in ", tolower(section_name))
-    )
-  }
-
-  c(lines, "")
 }
 
 #' Format change summary for a single label

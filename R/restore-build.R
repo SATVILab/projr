@@ -14,7 +14,7 @@
 #' @inheritParams projr_content_update
 #' @param version Character. An exact production build version. By default projr
 #'   reads the checkout's version. On the follow-up development commit it uses
-#'   the most recent completed build in the checkout's `.projr/BUILDLOG.md`.
+#'   the most recent completed build record in the checkout.
 #' @param destination Character. A registered remote title (`<type>:<title>`
 #'   when the title is used by both types) or a concrete release tag in the
 #'   checkout's repository. Defaults to the one registered remote whose
@@ -74,7 +74,7 @@ projr_restore <- function(
   .assert_directory_labels(labels)
   .assert_in(labels, declared, TRUE)
   version <- .restore_build_version(version)
-  record <- .get_build_record(.buildlog_read(), version)
+  record <- .buildlog_record(version)
   recorded <- record$yml$remotes
   use_recorded_source <- is.null(destination)
   destination <- .restore_destination(
@@ -333,12 +333,22 @@ projr_restore <- function(
 }
 
 .buildlog_last_version <- function() {
-  headers <- grep(
-    "^#{2,4} v[0-9]+([.-][0-9]+)*:",
-    .buildlog_read(),
-    value = TRUE
-  )
-  if (length(headers)) sub("^#{2,4} (v[0-9.-]+):.*$", "\\1", headers[1L])
+  versions <- .buildlog_versions()
+  if (length(versions)) {
+    return(versions[[1L]])
+  }
+  for (path in .buildlog_legacy_paths) {
+    text <- .buildlog_read_legacy(path)
+    if (is.null(text)) {
+      next
+    }
+    lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+    header <- grep("^#{2,4} v[0-9]+([.-][0-9]+)*:", lines, value = TRUE)
+    if (length(header)) {
+      return(sub("^#{2,4} (v[0-9.-]+):.*$", "\\1", header[[1L]]))
+    }
+  }
+  NULL
 }
 
 .restore_build_snapshot <- function(store, csv, label, version) {

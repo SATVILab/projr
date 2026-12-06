@@ -464,7 +464,7 @@ test_that("a Zenodo source's file selection is recorded and re-applied on restor
     projr_build_minor(project = consumer)
     expect_identical(list.files("inputs"), "keep.txt")
     version <- .buildlog_last_version()
-    record <- .get_build_record(.buildlog_read(), version)
+    record <- projr_buildlog(version)
     expect_identical(unlist(record$raw_sources$`raw-data`$files), "keep*")
 
     unlink(file.path("inputs", "keep.txt"))

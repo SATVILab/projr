@@ -101,48 +101,12 @@
   # With both selectors, the version may be newer than the requested code.
   explicit_code <- !is.null(commit) && !is.null(version)
   limit <- if (is.null(version)) commit %||% tip else tip
-  pattern <- if (is.null(version)) {
-    "^#{2,4} v[0-9]+([.-][0-9]+)*:"
-  } else {
-    paste0(
-      "^#{2,4} ",
-      gsub(".", "[.]", .version_v_add(version), fixed = TRUE),
-      ":"
-    )
+  record <- .reproduce_json_build(run, limit, version)
+  legacy <- is.null(record)
+  if (legacy) {
+    record <- .reproduce_legacy_build(run, limit, version)
   }
-  paths <- c(".projr/BUILDLOG.md", "BUILDLOG.md")
-  header_at <- function(revision) {
-    available <- run("ls-tree", "--name-only", revision, "--", paths)
-    logfile <- intersect(paths, available)[1L]
-    if (is.na(logfile)) {
-      return(NA_character_)
-    }
-    lines <- run("show", paste0(revision, ":", logfile))
-    grep(pattern, lines, perl = TRUE, value = TRUE)[1L]
-  }
-  history <- function(...) {
-    run(
-      "log",
-      "--topo-order",
-      "-m",
-      "--format=%H",
-      "--no-renames",
-      "--diff-filter=AM",
-      ...,
-      limit,
-      "--",
-      paths
-    )
-  }
-  header <- header_at(limit)
-  if (is.na(header)) {
-    # The selected revision may have removed the log or a particular entry.
-    for (change in history(paste0("-G", pattern))) {
-      header <- header_at(change)
-      if (!is.na(header)) break
-    }
-  }
-  if (is.na(header)) {
+  if (is.null(record)) {
     stop(
       "No completed build",
       if (!is.null(version)) paste0(" ", version),
@@ -154,14 +118,12 @@
       call. = FALSE
     )
   }
-  # Match the full dated header across both log locations. File moves and
-  # later edits to the log do not turn those commits into the original build.
-  build_commit <- history("--reverse", paste0("-S", header))[1L]
-  version <- sub("^#{2,4} (v[0-9.-]+):.*", "\\1", header)
-
+  version <- record$version
+  build_commit <- record$commit
   code_commit <- if (explicit_code) commit else build_commit
   if (
-    !explicit_code &&
+    legacy &&
+      !explicit_code &&
       grepl(
         "^Snapshot pre-.*build$",
         run("show", "-s", "--format=%s", build_commit)
@@ -208,6 +170,122 @@
     build_commit = build_commit,
     metadata_commit = .reproduce_cas_commit(run, build_commit, limit, version),
     code_commit = code_commit
+  )
+}
+
+.reproduce_json_build <- function(run, limit, version) {
+  if (is.null(version)) {
+    files <- run(
+      "ls-tree",
+      "-r",
+      "--name-only",
+      limit,
+      "--",
+      paste0(.buildlog_record_dir, "/")
+    )
+    records <- files[dirname(files) == .buildlog_record_dir]
+    version <- .buildlog_sort_versions(basename(records))[1L]
+    if (is.na(version)) {
+      return(NULL)
+    }
+  } else {
+    version <- .version_v_add(version)
+  }
+  path <- paste0(.buildlog_record_dir, "/", version, ".json")
+  commits <- unique(run(
+    "log",
+    "--topo-order",
+    "--reverse",
+    "-m",
+    "--format=%H",
+    "--no-renames",
+    "--diff-filter=A",
+    limit,
+    "--",
+    path
+  ))
+  if (length(commits) > 1L) {
+    # A merge can retain one of several records independently added for this version.
+    blob <- function(revision) {
+      run("rev-parse", "--revs-only", paste0(revision, ":", path))
+    }
+    retained <- blob(limit)
+    if (length(retained)) {
+      matches <- vapply(
+        commits,
+        function(commit) {
+          identical(blob(commit), retained)
+        },
+        logical(1L)
+      )
+      if (!any(matches)) {
+        stop(
+          "The retained build record for ",
+          version,
+          " differs from every original record. Recover an original record to reproduce this build.",
+          call. = FALSE
+        )
+      }
+      commits <- commits[matches]
+    }
+  }
+  if (length(commits)) {
+    list(version = version, commit = commits[[1L]])
+  }
+}
+
+.reproduce_legacy_build <- function(run, limit, version) {
+  pattern <- if (is.null(version)) {
+    "^#{2,4} v[0-9]+([.-][0-9]+)*:"
+  } else {
+    paste0(
+      "^#{2,4} ",
+      gsub(".", "[.]", .version_v_add(version), fixed = TRUE),
+      ":"
+    )
+  }
+  paths <- .buildlog_legacy_paths
+  header_at <- function(revision) {
+    available <- run("ls-tree", "--name-only", revision, "--", paths)
+    for (logfile in intersect(paths, available)) {
+      lines <- run("show", paste0(revision, ":", logfile))
+      header <- grep(pattern, lines, perl = TRUE, value = TRUE)[1L]
+      if (!is.na(header)) {
+        return(header)
+      }
+    }
+    NA_character_
+  }
+  history <- function(...) {
+    run(
+      "log",
+      "--topo-order",
+      "-m",
+      "--format=%H",
+      "--no-renames",
+      "--diff-filter=AM",
+      ...,
+      limit,
+      "--",
+      paths
+    )
+  }
+  header <- header_at(limit)
+  if (is.na(header)) {
+    # The selected revision may have removed the log or a particular entry.
+    for (change in history(paste0("-G", pattern))) {
+      header <- header_at(change)
+      if (!is.na(header)) break
+    }
+  }
+  if (is.na(header)) {
+    return(NULL)
+  }
+  # Match the full dated header across both log locations. File moves and
+  # later edits to the log do not turn those commits into the original build.
+  list(
+    version = sub("^#{2,4} (v[0-9.-]+):.*", "\\1", header),
+    commit = history("--reverse", paste0("-S", header))[1L]
   )
 }
 

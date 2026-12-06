@@ -127,8 +127,11 @@ test_that("a pushed build tracks its generated record when new files stay local"
           ),
           "_projr.yml"
         )
-        writeLines("/.projr/BUILDLOG.md", ".gitignore")
-        git("add", "_projr.yml", ".gitignore")
+        ignore <- "/.projr/builds/"
+        writeLines(ignore, ".gitignore")
+        writeLines("## v1.0.0: Previous build", "BUILDLOG.md")
+        writeLines("Previous changes", "CHANGELOG.md")
+        git("add", "_projr.yml", ".gitignore", "BUILDLOG.md", "CHANGELOG.md")
         git("commit", "-m", "Start")
         git("push", "-u", "origin", "main")
         initial <- git("rev-parse", "HEAD")
@@ -138,12 +141,12 @@ test_that("a pushed build tracks its generated record when new files stay local"
         writeLines("input", "inputs/data")
         expect_error(
           projr_build_patch(project = project, msg = "Blocked"),
-          "ignore rules.*BUILDLOG[.]md"
+          "ignore rules.*v1[.]0[.]1[.]json"
         )
         expect_identical(git("--git-dir", origin, "rev-parse", "main"), initial)
 
         writeLines(
-          setdiff(readLines(".gitignore"), "/.projr/BUILDLOG.md"),
+          setdiff(readLines(".gitignore"), ignore),
           ".gitignore"
         )
         projr_build_patch(project = project, msg = "Released")
@@ -154,7 +157,9 @@ test_that("a pushed build tracks its generated record when new files stay local"
         expect_true(all(
           c(
             "VERSION",
-            ".projr/BUILDLOG.md",
+            ".projr/builds/v1.0.1.json",
+            ".projr/legacy/BUILDLOG.md",
+            ".projr/legacy/CHANGELOG.md",
             "CHANGELOG.md",
             ".projr/manifests/raw-data/versions.csv"
           ) %in%
@@ -165,11 +170,18 @@ test_that("a pushed build tracks its generated record when new files stay local"
           files
         )))
         expect_false("notes.txt" %in% files)
+        expect_false("BUILDLOG.md" %in% files)
         version <- git("--git-dir", origin, "show", "main:VERSION")
-        expect_match(
-          git("--git-dir", origin, "show", "main:.projr/BUILDLOG.md"),
-          version,
-          fixed = TRUE
+        record <- jsonlite::fromJSON(git(
+          "--git-dir",
+          origin,
+          "show",
+          "main:.projr/builds/v1.0.1.json"
+        ))
+        expect_identical(record$version, .version_v_add(version))
+        expect_identical(
+          git("--git-dir", origin, "show", "main:.projr/legacy/BUILDLOG.md"),
+          "## v1.0.0: Previous build"
         )
       },
       force = TRUE,

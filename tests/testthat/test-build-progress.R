@@ -39,7 +39,8 @@ test_that("development and production report the actions they run", {
         "example hook warning"
       ))
       expect_identical(readLines("runs"), c("analysis", "post"))
-      expect_true(all(file.exists(c(".projr/BUILDLOG.md", "CHANGELOG.md"))))
+      expect_true(file.exists("CHANGELOG.md"))
+      expect_length(.buildlog_versions(), 1L)
       log <- list.files(
         ".projr/logs/output",
         "\\.qmd$",

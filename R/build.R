@@ -581,7 +581,11 @@ projr_build_dev <- function(
           total_time,
           rendered,
           restore_project,
-          .buildlog_get_pipeline(stage_state$decisions, pipeline_plan)
+          .buildlog_get_pipeline(stage_state$decisions, pipeline_plan),
+          quarto_profiles = .build_quarto_profiles(
+            names(engines),
+            args_by_engine
+          )
         )
 
         if (!nested) {
@@ -668,7 +672,7 @@ projr_build_dev <- function(
       archive_local,
       always_archive
     )
-    .build_recovery_start()
+    .build_recovery_start(version = version_run_on_list$desc[["run"]])
   }
 
   # Plan raw-input fetches (downloads into staging only) before any changes.
@@ -745,7 +749,8 @@ projr_build_dev <- function(
   total_time,
   engines,
   restore_project,
-  pipeline_log = .buildlog_get_pipeline()
+  pipeline_log = .buildlog_get_pipeline(),
+  quarto_profiles = NULL
 ) {
   output_run <- .build_get_output_run(bump_component)
 
@@ -764,7 +769,8 @@ projr_build_dev <- function(
     msg,
     total_time,
     .buildlog_get_destinations(archive_github, archive_local),
-    pipeline_log
+    pipeline_log,
+    quarto_profiles
   )
 
   # record (version, rmd, git)
@@ -853,7 +859,8 @@ projr_build_dev <- function(
   msg,
   total_time,
   destinations = .buildlog_get_destinations(),
-  pipeline_log = .buildlog_get_pipeline()
+  pipeline_log = .buildlog_get_pipeline(),
+  quarto_profiles = NULL
 ) {
   output_run <- .build_get_output_run(bump_component)
   if (!output_run) {
@@ -865,25 +872,23 @@ projr_build_dev <- function(
   .build_renv_snapshot(output_run, phase = "post")
   .build_roxygenise(output_run)
   .build_cite(output_run)
-  .cli_debug("Updating CHANGELOG.md")
-  .build_changelog_add(
-    msg = msg,
-    bump_component = bump_component,
-    version_run_on_list = version_run_on_list
-  )
-
   # hash raw-data and outputs, then save manifest table
   .build_manifest_post(output_run)
 
-  .cli_debug("Updating .projr/BUILDLOG.md")
+  .project_archive_build_history()
+  .cli_debug("Writing build record")
   .build_buildlog_add(
     msg = msg,
     bump_component = bump_component,
     version_run_on_list = version_run_on_list,
     total_time = total_time,
     destinations = destinations,
-    pipeline_log = pipeline_log
+    pipeline_log = pipeline_log,
+    quarto_profiles = quarto_profiles
   )
+
+  .cli_debug("Updating CHANGELOG.md")
+  .changelog_regenerate()
 
   # update README
   .build_readme_rmd_render(output_run)

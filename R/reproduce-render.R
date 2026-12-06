@@ -35,7 +35,16 @@
   # `.projr/` is project state.
   state <- file.path(
     ".projr",
-    c("config", "manifests", "logs", "source", "stages", "BUILDLOG.md")
+    c(
+      "config",
+      "manifests",
+      "logs",
+      "source",
+      "stages",
+      "builds",
+      "legacy",
+      "BUILDLOG.md"
+    )
   )
   protected <- c(
     .path_get(c(".git", state, "_projr", "renv", "DESCRIPTION", "VERSION")),

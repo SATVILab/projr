@@ -42,7 +42,7 @@ test_that("build change summary integrates correctly into full build workflow", 
       )
 
       # Read buildlog
-      buildlog_content <- .buildlog_read()
+      buildlog_content <- projr_buildlog_render()
 
       # Verify change summary is present
       expect_true(any(grepl("Inputs Changes", buildlog_content)))

@@ -410,8 +410,8 @@ projr_build_dev(pipeline = c("primary", "sensitivity"))
 ```
 
 The console reports the selected pipelines and their scripts, and the
-detailed log records their hooks. A production build adds a **Pipeline**
-section to `.projr/BUILDLOG.md` with the names, scripts and hooks.
+detailed log records their hooks. Read the names, scripts and hooks from the
+latest production build with `projr_buildlog()$pipeline`.
 
 ### Adding inline scripts and hooks
 

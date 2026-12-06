@@ -56,11 +56,15 @@ test_that("clearing old builds in .projr keeps project state", {
   writeLines("1.2.0-1", "VERSION")
   state <- file.path(
     ".projr",
-    c("config", "manifests", "logs", "source", "v1-notes")
+    c("config", "manifests", "logs", "source", "builds", "legacy", "v1-notes")
   )
   builds <- file.path(".projr", c("v1.0.0", "v1.1.0-1", "dev", "v1.2.0-1"))
   fs::dir_create(c(state, builds))
   writeLines("log", file.path(".projr", "BUILDLOG.md"))
+
+  for (directory in file.path(".projr", c("builds", "legacy"))) {
+    expect_error(.dir_clear_build(directory), "overlapping project state")
+  }
 
   .build_clear_old_dev()
   expect_true(all(dir.exists(state)))

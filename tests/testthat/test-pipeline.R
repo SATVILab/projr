@@ -262,7 +262,7 @@ test_that("builds run the pipeline's hooks and scripts in order", {
         "finish"
       )
     )
-    expect_true(any(grepl("**Pipeline**", .buildlog_read(), fixed = TRUE)))
+    expect_identical(projr_buildlog()$pipeline$name, "analysis")
   })
 })
 

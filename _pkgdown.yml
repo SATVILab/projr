@@ -220,10 +220,13 @@ reference:
   desc: Functions for managing changelog
   contents:
   - projr_cat_changelog
+  - projr_changelog
 
 - title: Build logging
   desc: Functions for managing build logs
   contents:
+  - projr_buildlog
+  - projr_buildlog_render
   - projr_log_clear
   - projr_log_view
 

@@ -6,7 +6,7 @@ test_that("a local analysis can be read without Git, and older data can come fro
   writeLines(
     c(
       "directories:",
-      "  raw-data: {path: inputs}",
+      "  raw-data: {path: reconfigured-inputs}",
       "remotes:",
       "  local:",
       "    shared: {path: history}"
@@ -36,9 +36,18 @@ test_that("a local analysis can be read without Git, and older data can come fro
     file.path(project, "history", "manifests"),
     legacy_path = NULL
   )
+  builds <- fs::dir_create(file.path(project, ".projr", "builds"))
+  legacy <- fs::dir_create(file.path(project, ".projr", "legacy"))
+  jsonlite::write_json(
+    list(
+      version = "v0.2.0",
+      yml = list(directories = list(`raw-data` = list(path = "inputs")))
+    ),
+    file.path(builds, "v0.2.0.json"),
+    auto_unbox = TRUE
+  )
   writeLines(
     c(
-      "#### v0.2.0: build",
       "### v0.1.1: earlier build",
       "**`projr` config**",
       "",
@@ -47,7 +56,7 @@ test_that("a local analysis can be read without Git, and older data can come fro
       "  raw-data: {path: inputs}",
       "```"
     ),
-    file.path(project, ".projr", "BUILDLOG.md")
+    file.path(legacy, "BUILDLOG.md")
   )
 
   withr::local_dir(base)
@@ -118,6 +127,126 @@ test_that("a local analysis can be read without Git, and older data can come fro
   )
   expect_identical(readLines(dest), "my copy")
   expect_false(dir.exists(file.path(project, ".git")))
+})
+
+test_that("GitHub producer resolution reads JSON from the pinned commit", {
+  skip_if(.is_test_select())
+  workspace <- withr::local_tempdir()
+  sha <- strrep("a", 40L)
+  tree_sha <- strrep("b", 40L)
+  listing_path <- "/contents/.projr/builds"
+  tree_path <- paste0("/git/trees/", tree_sha)
+  files <- list(
+    list(name = "v2.10.0.json", type = "file"),
+    list(name = "v2.9.0.json", type = "file"),
+    list(name = "notes.json", type = "file"),
+    list(name = "v9.0.0.json", type = "dir")
+  )
+  records <- list(
+    `v2.10.0.json` = list(
+      version = "v2.10.0",
+      yml = list(directories = list(output = list(path = "results"))),
+      pipeline = list(name = c("prepare", "analyze")),
+      destinations = list(github = list(reports = list(destination = "report")))
+    ),
+    `v2.9.0.json` = list(
+      version = "v2.9.0",
+      yml = list(directories = list(output = list(path = "output")))
+    )
+  )
+  requests <- character()
+  .test_github_request(function(req) {
+    path <- sub(".*/repos/fixture/producer", "", sub("[?].*$", "", req$url))
+    if (identical(path, "/commits/main")) {
+      return(.test_github_response(200L, list(sha = sha)))
+    }
+    requests <<- c(requests, path)
+    if (identical(path, tree_path)) {
+      return(.test_github_response(
+        200L,
+        list(tree = list(list(path = "v3.0.0.json", mode = "100644")))
+      ))
+    }
+    expect_identical(.test_url_query(req$url, "ref"), sha)
+    if (identical(path, listing_path)) {
+      return(.test_github_response(200L, files))
+    }
+    if (identical(path, "/contents/.projr")) {
+      return(.test_github_response(
+        200L,
+        list(list(name = "builds", type = "dir", sha = tree_sha))
+      ))
+    }
+    record <- records[[basename(path)]]
+    if (!is.null(record)) {
+      return(.test_github_response(200L, record))
+    }
+    if (identical(path, "/contents/.projr/legacy/BUILDLOG.md")) {
+      response <- .test_github_response(200L)
+      response$body_raw <- charToRaw(paste(
+        "#### v1.0.0: legacy build",
+        "**`projr` config**",
+        "```yaml",
+        "directories: {output: {path: previous}}",
+        "```",
+        sep = "\n"
+      ))
+      return(response)
+    }
+    .test_github_response(404L)
+  })
+  get_project <- function(version = NULL) {
+    .get_github_project(
+      "fixture/producer",
+      "main",
+      version,
+      "output",
+      workspace,
+      token = NULL
+    )
+  }
+
+  latest <- get_project()
+  expect_identical(latest$version, "v2.10.0")
+  expect_identical(latest$record$pipeline, c("prepare", "analyze"))
+  expect_identical(
+    latest$record$destinations$github$reports$destination,
+    "report"
+  )
+  expect_identical(latest$yml$directories$output$path, "results")
+  expect_identical(
+    head(requests, 2L),
+    c(listing_path, paste0(listing_path, "/v2.10.0.json"))
+  )
+  expect_false(any(endsWith(requests, "BUILDLOG.md")))
+
+  requests <- character()
+  expect_identical(get_project("v2.9.0")$yml$directories$output$path, "output")
+  expect_identical(requests[[1L]], paste0(listing_path, "/v2.9.0.json"))
+  expect_false(listing_path %in% requests)
+
+  requests <- character()
+  expect_identical(
+    get_project("v1.0.0")$yml$directories$output$path,
+    "previous"
+  )
+  expect_identical(requests[[1L]], paste0(listing_path, "/v1.0.0.json"))
+  expect_true("/contents/.projr/legacy/BUILDLOG.md" %in% requests)
+
+  requests <- character()
+  files <- rep(files, length.out = 1000L)
+  records[["v3.0.0.json"]] <- records[["v2.10.0.json"]]
+  records[["v3.0.0.json"]]$version <- "v3.0.0"
+  expect_identical(get_project()$version, "v3.0.0")
+  expect_identical(
+    head(requests, 4L),
+    c(
+      listing_path,
+      "/contents/.projr",
+      tree_path,
+      paste0(listing_path, "/v3.0.0.json")
+    )
+  )
 })
 
 test_that("an unselected local remote serves its recorded build including a flat latest directory", {

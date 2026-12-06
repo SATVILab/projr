@@ -80,7 +80,7 @@ projr_reproduce <- function(
   restore_context <- .template_context_start(build$version)
   on.exit(restore_context(), add = TRUE)
   Sys.setenv(PROJR_BUILD_HEAD = paste0("ref: refs/heads/", build$branch))
-  record <- .get_build_record(.buildlog_read(), build$version)
+  record <- .buildlog_record(build$version)
   selection <- c(PROJR_PROFILE = paste(record$profile, collapse = ","))
   if (!is.null(record$pipeline)) {
     selection["PROJR_PIPELINE"] <- if (length(record$pipeline)) {

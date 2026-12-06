@@ -90,6 +90,8 @@ test_that("replay refuses directories that escape the clone or contain its input
         "../external",
         "working",
         "working/inputs/out",
+        ".projr/builds/old",
+        ".projr/legacy/old",
         ".projr/history",
         "."
       )) {

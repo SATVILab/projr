@@ -12,7 +12,7 @@ Default is \code{NULL}, restoring every declared raw directory.}
 
 \item{version}{Character. An exact production build version. By default projr
 reads the checkout's version. On the follow-up development commit it uses
-the most recent completed build in the checkout's \code{.projr/BUILDLOG.md}.}
+the most recent completed build record in the checkout.}
 
 \item{destination}{Character. A registered remote title (\verb{<type>:<title>}
 when the title is used by both types) or a concrete release tag in the

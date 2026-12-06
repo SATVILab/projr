@@ -215,11 +215,10 @@ test_that("a production build archives the script output under the same invocati
         readLines(file.path(archive, "output", "v1.2.3", "result.txt")),
         "analysis result"
       )
-      expect_true(any(grepl(
-        archive,
-        readLines(".projr/BUILDLOG.md"),
-        fixed = TRUE
-      )))
+      expect_identical(
+        projr_buildlog()$destinations$local$backup$destination,
+        archive
+      )
       expect_identical(.yml_dir_get_path_raw("output", NULL), "results-@uuid")
     },
     quiet = TRUE,
@@ -844,6 +843,8 @@ test_that("a first development build and its log work without a project version"
       expect_false(any(file.exists(c(
         "VERSION",
         ".projr/manifests",
+        ".projr/builds",
+        ".projr/legacy",
         "BUILDLOG.md",
         "CHANGELOG.md"
       ))))

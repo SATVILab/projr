@@ -110,11 +110,10 @@ test_that("a local build records its templated archive and restores from the rec
         grepl("/v1[.]2[.]3-[^/]+$", version_dir)
     ]
     expect_length(archived, 1L)
-    expect_true(any(grepl(
-      archived,
-      readLines(".projr/BUILDLOG.md"),
-      fixed = TRUE
-    )))
+    expect_identical(
+      projr_buildlog()$destinations$local[[title]]$destination,
+      archived
+    )
     expect_identical(.yml_dest_get_title(title, "local", NULL)[["path"]], path)
     original <- list.files("_raw_data", recursive = TRUE)
     expected <- tools::md5sum(file.path("_raw_data", original))

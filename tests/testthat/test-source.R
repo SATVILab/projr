@@ -239,7 +239,10 @@ test_that("a build fetches inputs before hashing them and logs the source", {
       unname(files[["x.txt"]]),
       unname(tools::md5sum(file.path(archive, "raw-data", "v0.2.0", "x.txt")))
     )
-    expect_true(any(grepl("Raw-input sources", .buildlog_read())))
+    expect_identical(
+      projr_buildlog()$raw_sources[["raw-data"]]$version,
+      "v0.2.0"
+    )
   })
 })
 

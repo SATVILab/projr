@@ -1,22 +1,41 @@
-.build_changelog_add <- function(msg, bump_component, version_run_on_list) {
-  if (!.build_changelog_check(bump_component)) {
-    return(invisible(FALSE))
+#' @title Generate the project changelog
+#' @description Render the production build records in descending version
+#'   order. Use this to include changelog entries in a README or to rebuild
+#'   `CHANGELOG.md` after merging build records from multiple branches.
+#' @param regenerate Logical. Write the generated Markdown to `CHANGELOG.md`.
+#'   In a checkout with no JSON build records, return its existing changelog.
+#' @return A character vector of Markdown lines, returned invisibly when
+#'   `regenerate = TRUE`.
+#' @export
+#' @examples
+#' \dontrun{
+#' cat(projr_changelog(), sep = "\n")
+#' projr_changelog(regenerate = TRUE)
+#' }
+projr_changelog <- function(regenerate = FALSE) {
+  .assert_flag(regenerate, required = TRUE)
+  versions <- .buildlog_versions()
+  if (!length(versions)) {
+    lines <- .changelog_read()
+  } else {
+    records <- lapply(versions, .buildlog_read_record)
+    lines <- c("# CHANGELOG", "", unlist(lapply(records, .changelog_entry)))
+    if (file.exists(.path_get(".projr", "legacy", "CHANGELOG.md"))) {
+      lines <- c(
+        lines,
+        "",
+        "Earlier entries are archived in [the legacy changelog](.projr/legacy/CHANGELOG.md)."
+      )
+    }
+    if (regenerate) {
+      .changelog_write(lines)
+    }
   }
-  .changelog_add(msg, bump_component, version_run_on_list)
+  if (regenerate) invisible(lines) else lines
 }
 
-.build_changelog_check <- function(bump_component) {
-  .build_get_output_run(bump_component)
-}
-
-.changelog_add <- function(msg, bump_component, version_run_on_list) {
-  init_txt <- c("# CHANGELOG", "")
-  add_txt <- .changelog_get_add(msg, bump_component, version_run_on_list)
-  append_txt <- .changelog_read()[-c(1, 2)]
-  c(init_txt, add_txt, append_txt) |>
-    .changelog_write()
-  .path_get("CHANGELOG.md") |>
-    .newline_append()
+.changelog_regenerate <- function() {
+  projr_changelog(regenerate = TRUE)
 }
 
 .changelog_read <- function() {
@@ -27,20 +46,20 @@
   readLines(path_changelog, warn = FALSE)
 }
 
-.changelog_get_add <- function(msg, bump_component, version_run_on_list) {
-  .changelog_get_line(msg, bump_component, version_run_on_list) |>
-    .changelog_get_entry(bump_component)
-}
-
-
-.changelog_get_line <- function(msg, bump_component, version_run_on_list) {
-  version_txt <- .changelog_get_version(version_run_on_list)
-  bump_txt <- .changelog_get_bump_component(bump_component)
-  .change_get_line_final(bump_txt, version_txt, msg)
-}
-
-.changelog_get_version <- function(version_run_on_list) {
-  paste0("v", version_run_on_list[["desc"]][["success"]])
+.changelog_entry <- function(record) {
+  bump <- .changelog_get_bump_component(record$bump_component)
+  lines <- c(
+    paste0(
+      "- ",
+      bump,
+      " (",
+      record$version,
+      "): ",
+      .buildlog_author_time(record)
+    ),
+    paste0("  - ", record$message)
+  )
+  .changelog_get_entry(lines, record$bump_component)
 }
 
 .changelog_get_bump_component <- function(bump_component) {
@@ -50,30 +69,6 @@
     "minor" = paste0("*", tools::toTitleCase(bump_component), "*"),
     "major" = paste0("**", tools::toTitleCase(bump_component), "**")
   )
-}
-
-.change_get_line_final <- function(bump, version, msg) {
-  c(
-    paste0(
-      "- ",
-      bump,
-      " (",
-      version,
-      "): ",
-      .change_get_author_time()
-    ),
-    paste0("  - ", msg)
-  )
-}
-
-.change_get_author_time <- function() {
-  author <- .metadata_get_author_host()
-  date <- .metadata_get_date()
-  time <- .metadata_get_time()
-  if (!nzchar(author)) {
-    return(paste0("(", time, ")"))
-  }
-  paste0("", author, " (", date, " ", time, ")")
 }
 
 .changelog_get_entry <- function(line, bump_component) {
@@ -86,6 +81,9 @@
 }
 
 .changelog_write <- function(txt) {
-  path_changelog <- .path_get("CHANGELOG.md")
-  writeLines(txt, .project_write_path(path_changelog))
+  path <- .project_write_path(.path_get("CHANGELOG.md"))
+  temporary <- tempfile(tmpdir = dirname(path))
+  on.exit(unlink(temporary), add = TRUE)
+  writeLines(txt, temporary)
+  fs::file_move(temporary, path)
 }
