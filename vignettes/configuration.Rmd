@@ -60,7 +60,31 @@ as `.projr/config/remotes.yml`) that are always merged in below any active
 profiles, even when another profile is selected via `profile = ...`,
 `PROJR_PROFILE` or `_projr-local.yml`. `default` names the profile(s) used when
 no other projr profile is specified; shorthand `profile: <profile>` and
-`profile.projr: <profile>` map to `default`.
+`profile.projr: <profile>` map to `default`, and `profile.always` and
+`profile.default` mean `profile.projr.always` and `profile.projr.default`.
+
+**Profiles are listed in priority order, highest first,** as in Quarto. Where
+two profiles set the same key, the one listed first wins. From highest to
+lowest, a setting comes from:
+
+1. `_projr-local.yml`
+2. selected profiles (`profile` argument, `PROJR_PROFILE` or `profile.projr.default`), first listed wins
+3. `always` profiles, first listed wins
+4. `_projr.yml`
+
+For example, with `profile: {always: [remotes, directories]}` and no other
+profile selected, `remotes.yml` overrides `directories.yml`, which overrides
+`_projr.yml`:
+
+```yaml
+# _projr.yml:       directories: {output: {path: _output}}
+# directories.yml:  directories: {output: {path: _out_dir}, cache: {path: _cache}}
+# remotes.yml:      directories: {output: {path: _out_remotes}}
+# Result:           output at _out_remotes, cache at _cache
+```
+
+Mappings merge key by key, so a lower layer still supplies any key a higher one
+leaves unset.
 
 projr uses the first of these that names projr default profiles: the build's
 `profile` argument, `PROJR_PROFILE`, `profile` in `_projr-local.yml`, then

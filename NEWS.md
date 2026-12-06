@@ -5,6 +5,10 @@
   `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
   `projr_version_set()`, `projr_yml_get()` and `projr_profile_get()` have
   runnable examples that work in the temporary directory.
+* `profile.always` and `profile.default` are accepted as shorthand for
+  `profile.projr.always` and `profile.projr.default`. The configuration guide
+  now states the profile precedence rule: the first-listed profile wins, as in
+  Quarto.
 * New `projr_reconcile()` helper to resolve Git merge conflicts in `projr`'s
   own bookkeeping files (`VERSION`, `DESCRIPTION`'s `Version` field,
   `CHANGELOG.md`, `.projr/builds/`, and `.projr/manifests/`), supporting both
