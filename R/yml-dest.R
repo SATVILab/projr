@@ -142,7 +142,6 @@
   title,
   description
 ) {
-  # OSF support has been removed
   list_add
 }
 
