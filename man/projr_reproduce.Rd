@@ -37,8 +37,9 @@ frame with one row per output or documentation directory and counts of
 identical, changed, missing and extra files, and a \code{files} data frame
 with each label, relative path and status. The result also identifies the
 checkout path, version, code commit, build record commit, archive metadata
-commit and dependency method. \code{dependencies$packages} lists package names and versions and
-\code{dependencies$pinned} indicates whether the run used a lockfile.
+commit and dependency method. \code{dependencies$packages} lists package names and versions,
+\code{dependencies$pinned} indicates whether the run used a lockfile, and
+\code{dependencies$renv_profile} records any renv profile used.
 A missing baseline cannot produce an exact match.
 }
 \description{
@@ -50,7 +51,9 @@ your usual R permissions. The replay itself creates no version or release.
 \details{
 With neither selector, reproduce the latest completed build on the
 branch. A version on its own selects that build and its code.
-With a lockfile, projr restores its package versions with renv. With only
+With a lockfile, projr restores its package versions with renv (using
+\verb{renv/profiles/<name>/renv.lock} when the build record or configuration
+selects a renv profile via \code{profile.renv}). With only
 a DESCRIPTION, pak installs its dependencies and their versions are
 unpinned. With neither file, the analysis uses the available R libraries.
 The input, output and cache paths used during replay must be inside the

@@ -1,6 +1,27 @@
-.reproduce_run <- function(version, scratch) {
+.reproduce_run <- function(version, scratch, renv_profile = NULL) {
   root <- getwd()
-  method <- if (file.exists("renv.lock")) {
+  lockfile <- if (
+    !is.null(renv_profile) && !identical(renv_profile, "default")
+  ) {
+    file.path("renv", "profiles", renv_profile, "renv.lock")
+  } else {
+    "renv.lock"
+  }
+  if (
+    !is.null(renv_profile) &&
+      !identical(renv_profile, "default") &&
+      !file.exists(lockfile)
+  ) {
+    stop(
+      "renv profile '",
+      renv_profile,
+      "' has no lockfile at ",
+      lockfile,
+      ".",
+      call. = FALSE
+    )
+  }
+  method <- if (file.exists(lockfile)) {
     "renv"
   } else if (file.exists("DESCRIPTION")) {
     "pak"
@@ -34,6 +55,9 @@
     PROJR_REPRODUCE_ISOLATED = if (method == "session") "FALSE" else "TRUE",
     PROJR_AUTO_INSTALL = "FALSE"
   )
+  if (!is.null(renv_profile) && method == "renv") {
+    vars[["RENV_PROFILE"]] <- renv_profile
+  }
   # An activated caller may have supplied absolute paths to its own lockfile,
   # library, or renv profile. Keep the caller's package cache available for reads.
   inherited <- grep(
@@ -61,23 +85,29 @@
     if (!all(file.copy(parts, source_copy, recursive = TRUE))) {
       stop("Could not stage the development replay driver.", call. = FALSE)
     }
-    output <- suppressWarnings(system2(
-      file.path(R.home("bin"), "R"),
-      shQuote(c(
-        "CMD",
-        "INSTALL",
-        "--no-test-load",
-        "--no-multiarch",
-        "--preclean",
-        "--no-byte-compile",
-        "--no-docs",
-        "-l",
-        driver_lib,
-        source_copy
-      )),
-      stdout = TRUE,
-      stderr = TRUE
+    old_profile_user <- .set_envvar(c(
+      R_PROFILE_USER = file.path(scratch, "no-site-profile")
     ))
+    output <- tryCatch(
+      suppressWarnings(system2(
+        file.path(R.home("bin"), "R"),
+        shQuote(c(
+          "CMD",
+          "INSTALL",
+          "--no-test-load",
+          "--no-multiarch",
+          "--preclean",
+          "--no-byte-compile",
+          "--no-docs",
+          "-l",
+          driver_lib,
+          source_copy
+        )),
+        stdout = TRUE,
+        stderr = TRUE
+      )),
+      finally = .set_envvar(old_profile_user)
+    )
     if (!is.null(attr(output, "status"))) {
       stop(
         "Could not install the replay driver:\n",
@@ -97,24 +127,33 @@
   if (method != "session") {
     analysis_libs <- call(
       .reproduce_install,
-      list(method, library, libs, getOption("repos"))
+      list(method, library, libs, getOption("repos"), lockfile)
     )
   }
-  call(.reproduce_worker, list(version, method, analysis_libs, driver, libs))
+  call(
+    .reproduce_worker,
+    list(version, method, analysis_libs, driver, libs, renv_profile)
+  )
 }
 
 # Resolve dependencies in a separate process: pak and the renv used to restore
 # the library may differ from the versions required when running the analysis.
-.reproduce_install <- function(method, library, bootstrap_libs, repos) {
+.reproduce_install <- function(
+  method,
+  library,
+  bootstrap_libs,
+  repos,
+  lockfile = "renv.lock"
+) {
   .libPaths(bootstrap_libs, include.site = FALSE)
   if (method == "renv") {
-    message("Restoring packages from renv.lock")
+    message("Restoring packages from ", lockfile)
     library <- renv::paths$library(project = getwd())
     dir.create(library, recursive = TRUE, showWarnings = FALSE)
     renv::restore(
       project = getwd(),
       library = library,
-      lockfile = "renv.lock",
+      lockfile = lockfile,
       prompt = FALSE
     )
   } else {
@@ -147,7 +186,8 @@
   method,
   analysis_libs,
   driver,
-  bootstrap_libs
+  bootstrap_libs,
+  renv_profile = NULL
 ) {
   if (method == "session") {
     message(
@@ -178,6 +218,7 @@
   list(
     method = method,
     pinned = method == "renv",
+    renv_profile = if (method == "renv") renv_profile,
     packages = packages[order(packages$package), , drop = FALSE]
   )
 }

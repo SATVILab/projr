@@ -540,8 +540,17 @@ test_that("invalid profile keys are rejected", {
       expect_error(projr_yml_check(), "profile.projr")
       writeLines("profile: {other: a}", "_projr-local.yml")
       expect_error(projr_yml_check(), "profile")
-      writeLines("profile: {renv: a}", "_projr-local.yml")
-      expect_error(projr_yml_check(), "not supported")
+      writeLines("profile: {renv: [a, b]}", "_projr-local.yml")
+      expect_error(projr_yml_check(), "profile.renv")
+      writeLines("profile: {renv: 1}", "_projr-local.yml")
+      expect_error(projr_yml_check(), "profile.renv")
+      writeLines("profile: {renv: ''}", "_projr-local.yml")
+      expect_error(projr_yml_check(), "profile.renv")
+      writeLines("profile: {renv: '../bad'}", "_projr-local.yml")
+      expect_error(projr_yml_check(), "profile.renv")
+      writeLines("profile: {renv: a}", "_projr-b.yml")
+      expect_error(.yml_get("b"), "default and local files")
+      unlink("_projr-b.yml")
       writeLines("profile: {projr: {other: a}}", "_projr-local.yml")
       expect_error(projr_yml_check(), "profile.projr")
       writeLines("profile: {projr: {always: 1}}", "_projr-local.yml")
@@ -573,7 +582,8 @@ test_that("profile.always and profile.default are shorthand for profile.projr", 
     )),
     list(
       projr = list(default = "standard", always = "remotes"),
-      quarto = "print"
+      quarto = "print",
+      renv = NULL
     )
   )
 })

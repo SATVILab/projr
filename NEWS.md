@@ -1,5 +1,11 @@
 # projr (development version)
 
+* `profile.renv` in `_projr.yml` and `_projr-local.yml` (overridden by
+  `RENV_PROFILE`) now selects a single renv profile across dependency checks,
+  pre/post snapshots (`renv/profiles/<name>/renv.lock`), child R and render
+  sessions, build recovery, production build records (`renv_profile`), and
+  `projr_reproduce()`, restoring the calling session's `RENV_PROFILE` and
+  library paths on exit (#1232).
 * Production builds no longer bump `VERSION`/`DESCRIPTION` to a development
   version (e.g. `0.0.2` to `0.0.2-1`) after completing, so the working tree
   stays clean and matches the build commit and pushed version. `post` hooks now
