@@ -540,3 +540,164 @@ test_that("build ignores cover local credentials created after preflight", {
   rules <- readLines(".Rbuildignore")
   expect_true(any(vapply(rules, grepl, logical(1), x = "_environment.local")))
 })
+
+test_that("production build preflight stops before scripts when Git ignores build records", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  dir_test <- .test_setup_project(
+    git = TRUE,
+    github = FALSE,
+    set_env_var = TRUE
+  )
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      writeLines(
+        c(
+          "directories:",
+          "  docs:",
+          "    path: docs",
+          "  output:",
+          "    path: _output",
+          "build:",
+          "  scripts:",
+          "    - run.R",
+          "  git:",
+          "    commit: true",
+          "    push: false"
+        ),
+        "_projr.yml"
+      )
+      writeLines('writeLines("ran", "ran.txt")', "run.R")
+      writeLines("docs", ".gitignore")
+      version_before <- projr_version_get()
+
+      err <- expect_error(
+        projr_build_patch(msg = "Should fail in preflight"),
+        "Git ignores required production build record path\\(s\\):"
+      )
+      expect_match(
+        conditionMessage(err),
+        "\\.projr/manifests/docs/versions\\.csv \\(matched by \\.gitignore:1:docs\\)"
+      )
+      expect_false(file.exists("ran.txt"))
+      expect_identical(projr_version_get(), version_before)
+
+      # Development builds do not commit build records, so they still run.
+      expect_true(projr_build_dev())
+      expect_true(file.exists("ran.txt"))
+      unlink("ran.txt")
+
+      # Negating the manifest path unblocks the production build.
+      writeLines(c("docs", "!/.projr/manifests/docs/"), ".gitignore")
+      expect_true(projr_build_patch(msg = "Passes after negation"))
+      expect_true(file.exists("ran.txt"))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
+test_that("preflight handles negation rules, snapshot globs, and disabled Git commits", {
+  skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
+  dir_test <- .test_setup_project(
+    git = TRUE,
+    github = FALSE,
+    set_env_var = TRUE
+  )
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      writeLines(
+        c(
+          "directories:",
+          "  docs:",
+          "    path: docs",
+          "  output:",
+          "    path: _output",
+          "build:",
+          "  scripts: []",
+          "  git:",
+          "    commit: true",
+          "    push: false"
+        ),
+        "_projr.yml"
+      )
+      # *.csv with !versions.csv leaves versions.csv unignored, but blocks
+      # new files-<snapshot>.csv files.
+      writeLines(c("*.csv", "!versions.csv"), ".gitignore")
+      err <- expect_error(
+        .build_git_check_build_record_ignored(TRUE, "0.0.1"),
+        "files-<snapshot>\\.csv \\(matched by \\.gitignore:1:\\*\\.csv\\)"
+      )
+      expect_false(grepl("versions\\.csv", conditionMessage(err)))
+
+      # Unignoring files-*.csv clears the preflight check.
+      writeLines(c("*.csv", "!versions.csv", "!files-*.csv"), ".gitignore")
+      expect_true(.build_git_check_build_record_ignored(TRUE, "0.0.1"))
+
+      # Ignoring build record JSON files is caught.
+      writeLines("*.json", ".gitignore")
+      expect_error(
+        .build_git_check_build_record_ignored(TRUE, "0.0.1"),
+        "\\.projr/builds/v0\\.0\\.1\\.json \\(matched by \\.gitignore:1:\\*\\.json\\)"
+      )
+
+      # Disabling Git commits skips the check.
+      writeLines(
+        c(
+          "directories:",
+          "  docs:",
+          "    path: docs",
+          "build:",
+          "  scripts: []",
+          "  git:",
+          "    commit: false"
+        ),
+        "_projr.yml"
+      )
+      expect_false(.build_git_check_build_record_ignored(TRUE, "0.0.1"))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
+test_that("production build preflight checks ignored build records with gert", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("gert")
+  dir_test <- .test_setup_project(
+    git = TRUE,
+    github = FALSE,
+    set_env_var = TRUE
+  )
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      writeLines(
+        c(
+          "directories:",
+          "  docs:",
+          "    path: docs",
+          "build:",
+          "  scripts: []",
+          "  git:",
+          "    commit: true",
+          "    push: false"
+        ),
+        "_projr.yml"
+      )
+      writeLines("docs", ".gitignore")
+      local_mocked_bindings(.git_system_get = function() "gert")
+      expect_error(
+        .build_git_check_build_record_ignored(TRUE, "0.0.1"),
+        "\\.projr/manifests/docs/versions\\.csv"
+      )
+      writeLines(c("docs", "!/.projr/manifests/docs/"), ".gitignore")
+      expect_true(.build_git_check_build_record_ignored(TRUE, "0.0.1"))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
