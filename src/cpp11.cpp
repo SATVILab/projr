@@ -5,6 +5,13 @@
 #include "cpp11/declarations.hpp"
 #include <R_ext/Visibility.h>
 
+// cas-copy.cpp
+cpp11::strings copy_hash_cpp(cpp11::strings from_path, cpp11::strings to_path, bool sha256);
+extern "C" SEXP _projr_copy_hash_cpp(SEXP from_path, SEXP to_path, SEXP sha256) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(copy_hash_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(from_path), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(to_path), cpp11::as_cpp<cpp11::decay_t<bool>>(sha256)));
+  END_CPP11
+}
 // cas.cpp
 std::string cas_blake3_derive(std::string context, cpp11::raws bytes);
 extern "C" SEXP _projr_cas_blake3_derive(SEXP context, SEXP bytes) {
@@ -59,6 +66,7 @@ extern "C" {
 static const R_CallMethodDef CallEntries[] = {
     {"_projr_cas_blake3_derive",   (DL_FUNC) &_projr_cas_blake3_derive,   2},
     {"_projr_claim_file_create",   (DL_FUNC) &_projr_claim_file_create,   2},
+    {"_projr_copy_hash_cpp",       (DL_FUNC) &_projr_copy_hash_cpp,       3},
     {"_projr_dir_walk_cpp",        (DL_FUNC) &_projr_dir_walk_cpp,        3},
     {"_projr_file_clone_cpp",      (DL_FUNC) &_projr_file_clone_cpp,      2},
     {"_projr_hash_files_cpp",      (DL_FUNC) &_projr_hash_files_cpp,      3},
