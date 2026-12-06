@@ -8,9 +8,15 @@ directories with
 ## Usage
 
 ``` r
-projr_restore_repo(repo, path = NULL, label = NULL, remote = NULL)
+projr_restore_repo(
+  repo,
+  path = NULL,
+  label = NULL,
+  remote = NULL,
+  version = NULL
+)
 
-projr_restore_repo_wd(repo, label = NULL, remote = NULL)
+projr_restore_repo_wd(repo, label = NULL, remote = NULL, version = NULL)
 ```
 
 ## Arguments
@@ -35,6 +41,16 @@ projr_restore_repo_wd(repo, label = NULL, remote = NULL)
   Character. A remote registered under `remotes`, named by its title or
   as `<type>:<title>` when the title is used by both types.
 
+- version:
+
+  Character. `"latest"`, a major version (`"1"`), a minor version
+  (`"1.2"`), an exact build (`"1.2.3"`), or `"current"` to restore the
+  inputs recorded for this checkout's completed build (see
+  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)).
+  Defaults to the configured version, or `"latest"`. For URL and Zenodo
+  sources, use `"latest"` and select the checksum, record, concept or
+  draft in the remote definition.
+
 ## Value
 
 Invisibly returns `TRUE` after fetching, or `FALSE` with a message if
@@ -51,5 +67,6 @@ the clone or fetch fails.
 if (FALSE) { # \dontrun{
 projr_restore_repo("owner/repo")
 projr_restore_repo("owner/repo", label = "raw-data", remote = "github:archive")
+projr_restore_repo("owner/repo", version = "1.0.0")
 } # }
 ```

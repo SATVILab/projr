@@ -211,7 +211,8 @@ projr_restore_repo(
   repo,          # "owner/repo" or "repo"
   path = NULL,   # clone destination (default: subdirectory named after repo)
   label = NULL,  # which artifacts (default: all raw-* labels)
-  remote = NULL  # a remote under `remotes`: "archive" or "github:archive"
+  remote = NULL, # a remote under `remotes`: "archive" or "github:archive"
+  version = NULL # build version to restore (default: configured or "latest")
 )
 ```
 
@@ -222,6 +223,9 @@ projr_restore_repo("owner/repo")
 
 # Clone to a specific path
 projr_restore_repo("owner/repo", path = "~/projects/my-analysis")
+
+# Clone and restore a specific completed build version
+projr_restore_repo("owner/repo", version = "1.0.0")
 ```
 
 The function reads `_projr.yml` in the cloned repo and fetches its
@@ -240,7 +244,8 @@ directory.
 projr_restore_repo_wd(
   repo,
   label = NULL,
-  remote = NULL
+  remote = NULL,
+  version = NULL
 )
 ```
 
@@ -310,13 +315,20 @@ projr_source(remote = "local:network-backup")
   replaces them. An interactive session asks instead, offering to keep,
   replace or cancel.
 
-- `version`, `cue`, `strategy` and `inspect`
+- `version`
+  ([`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md),
+  [`projr_restore_repo()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md),
+  [`projr_restore_repo_wd()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md))
+  – `"latest"`, a major/minor/exact build version (`"1"`, `"1.2"`,
+  `"1.2.3"`), or `"current"` to restore the checkout’s recorded build
+  (as
+  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+  does).
+
+- `cue`, `strategy` and `inspect`
   ([`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md))
   – override the `get` settings described in
   [`vignette("configuration")`](https://satvilab.github.io/projr/articles/configuration.md).
-  `version = "current"` restores this checkout’s recorded build, as
-  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
-  does.
 
 - `repo` (restore_repo functions only) – GitHub repository in
   `"owner/repo"` or `"repo"` format.

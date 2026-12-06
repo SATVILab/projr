@@ -2,6 +2,15 @@
 
 ## projr (development version)
 
+- [`projr_restore_repo()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)
+  and
+  [`projr_restore_repo_wd()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)
+  now accept a `version` argument (validated before cloning and passed
+  to
+  [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md))
+  so a cloned repository can restore an exact completed build version
+  ([\#1230](https://github.com/SATVILab/projr/issues/1230)).
+
 - `profile.renv` in `_projr.yml` and `_projr-local.yml` (overridden by
   `RENV_PROFILE`) now selects a single renv profile across dependency
   checks, pre/post snapshots (`renv/profiles/<name>/renv.lock`), child R
