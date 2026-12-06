@@ -63,8 +63,10 @@ reference:
   - projr_get
   - projr_get_local
   - projr_get_github
+  - projr_get_check
   - projr_source
   - projr_restore
+  - projr_restore_check
   - projr_reproduce
   - projr_restore_repo
   - projr_restore_repo_wd

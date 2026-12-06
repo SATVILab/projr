@@ -190,7 +190,9 @@ projr_version_set("0.1.0")
 
 ### Hooks
 
-Pre-build hooks run after validation, before rendering.
+Pre-build hooks run after validation and any `build.source` fetches, before
+the pre-build commit and rendering. `post-output` hooks run after rendering,
+before outputs are hashed, and `post` hooks run last.
 
 ```{r, eval=FALSE}
 # Add hooks from R
@@ -212,7 +214,8 @@ When `build.git.commit` is `TRUE`, projr records changes in the checkout with th
 Sets the project to the run version, then clears output directories based on the `clear_output` setting:
 
 - `"pre"`: clear now
-- `"post"`: clear after build completes
+- `"post"`: clear after the build completes, removing only files that were
+  there before the build and are unchanged
 - `"never"` (the default): don't clear
 
 ```{r, eval=FALSE}
@@ -322,7 +325,8 @@ starting the build.
 
 ### Script execution
 
-R build scripts and hooks run via `source()`. Use `projr_path_get_dir()`
+R build scripts and hooks are sourced in the build's separate R session, not
+in your own. Use `projr_path_get_dir()`
 inside a script to write to the correct output directories. Python scripts and
 hooks run in a separate Python process from the project root, using
 `PROJR_PYTHON`, `python3` or `python`, and inherit the build's environment
@@ -489,8 +493,6 @@ projr_build_patch(msg = "Local backup", archive_local = TRUE)
 
 See `vignette("send-to-remotes")` for full configuration details.
 
-### Post-build hooks
-
 ### Dev version bump
 
 After publication, a production build sets the development version (for example, `0.0.2-1`) so later development builds do not use the released version. projr leaves this change uncommitted, so this development version stays in the checkout. The next build's pre-build snapshot commits it.
@@ -519,7 +521,7 @@ raw-data,v1.2.0,v1.2.0,ef01…
 raw-data,v1.3.0,v1.0.0,abcd…
 ```
 
-Here the data changed in v1.2.0 and returned to its original contents in v1.3.0. The four builds share two file lists. Open `raw-data/files-<snapshot>.csv` to see each relative filename (`fn`) and its MD5 (`hash`). The full SHA-256 in the index identifies those exact CSV bytes. A change in `output/` updates that label’s history independently.
+Here the data changed in v1.2.0 and returned to its original contents in v1.3.0. The four builds share two file lists. Open `raw-data/files-<snapshot>.csv` to see each relative filename (`fn`) and its hash (`hash`, such as `blake3:<hex>`). The full SHA-256 in the index identifies those exact CSV bytes. A change in `output/` updates that label’s history independently.
 
 An existing project can continue reading its root `manifest.csv`. Its next production build imports the old history and writes subsequent updates under `.projr/manifests/`.
 

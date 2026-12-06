@@ -58,7 +58,7 @@ To install the current development code, use `SATVILab/projr@main`.
 [Downloadable source packages](https://github.com/SATVILab/projr/releases)
 
 Follow the [worked example](https://satvilab.github.io/projr/articles/get-started.html)
-to publish and reproduce a small analysis. The [configuration reference](https://satvilab.github.io/projr/articles/configuration.html)
+to publish and reproduce a small analysis. The [configuration key reference](https://satvilab.github.io/projr/articles/config-reference.html)
 lists the available settings and the [function reference](https://satvilab.github.io/projr/reference/index.html)
 documents the R functions.
 

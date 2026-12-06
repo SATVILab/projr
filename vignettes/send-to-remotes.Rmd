@@ -625,11 +625,11 @@ projr_build_major() # uploads (0.1.0 -> 1.0.0)
 
 Build steps with remotes configured:
 
-1. Run pre-build hooks, bump version, clear output directories, hash input files
+1. Check each destination's version, fetch `build.source` inputs, run pre-build hooks, make the pre-build commit, bump version, clear output directories, hash input files
 2. Render documents and scripts, then run post-output hooks
 3. Hash output files, update manifest
-4. Git commit (if configured)
-5. Upload to remotes, then record the publication at each one
+4. Git commit and push (if configured)
+5. Upload to remotes, creating a GitHub release only now, then record the publication at each one
 6. Set the development version and run post-build hooks
 
 Each destination keeps `VERSION-history.csv`, `BUILD-history.csv` and a

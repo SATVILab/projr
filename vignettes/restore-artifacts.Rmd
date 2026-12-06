@@ -76,6 +76,13 @@ in a variable, pass it to `projr_get(type, ...)`. For a registered S3 or
 Hugging Face archive, use `projr_get("s3", remote = "store", ...)` or
 `projr_get("hf", remote = "hub", ...)` with the title from your configuration.
 
+To check a source before downloading, call `projr_get_check()` with the same
+arguments as `projr_get()`, for example
+`projr_get_check("github", repo = "owner/repo", label = "output")`. It writes
+nothing locally and reports whether each directory's manifest and files are
+available. With `verify = TRUE`, it downloads to a temporary folder and checks
+every file against its recorded hash.
+
 ## Rebuild a checked-out version
 
 After checking out a production build or its follow-up development commit, run
@@ -89,9 +96,14 @@ projr_restore()
 projr_build_dev()
 ```
 
+`projr_restore_check()` takes the same `label`, `version` and `destination`
+arguments and reports whether those inputs can be restored without changing
+the checkout. Add `verify = TRUE` to download them to a temporary folder and
+check their hashes.
+
 projr first tries files archived for the checked-out version, then earlier
 uploads with the same directory contents. It recovers missing manifest data
-from the release and verifies the complete file list and MD5 hashes before
+from the release and verifies the complete file list and hashes before
 installing any downloads.
 If the checkout lacks both `DESCRIPTION` and `VERSION`, projr can recover the
 version from its build records. You can also supply `version = "1.2.3"`.

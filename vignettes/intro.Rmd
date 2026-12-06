@@ -134,7 +134,7 @@ build:
 
 This uploads the `raw-data` directory to a GitHub release after each build. Uploads are incremental by default (only when content changes). Git commit, push and other settings are also configured here.
 
-Destinations include GitHub releases and local directories.
+Destinations include GitHub releases, local directories, S3-compatible buckets, Hugging Face repositories and Zenodo drafts.
 
 ## Setting up GitHub
 

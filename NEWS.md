@@ -1,5 +1,14 @@
 # projr (development version)
 
+* New opt-in `scripts` directory class (`directories.scripts`,
+  `directories.scripts-*`) for script folders. Reference them as
+  `"@<label>/..."` in `build.scripts`, `dev.scripts`, pipelines, stages and
+  hooks, and `projr_ignore_auto()` ignores rendered output beside documents in
+  them. Script directories are never hashed, cleared or archived.
+* File hashes use BLAKE3 by default and are stored as `<algorithm>:<hex>`.
+  Choose `sha256` with `settings.hashing.algorithm`. Bare MD5 hashes in
+  existing manifests, archives and fetch records stay readable and verifiable
+  (#427, #1185).
 * Directory listings for hashing use one C++ pass, including when directories
   are excluded, instead of listing and then checking each entry again. Trees
   with links or special files still use the existing checks (#1197).
