@@ -39,9 +39,17 @@
 #' none. Entries can be globs; a glob's matches run in their order under
 #' `pipelines`, and each pipeline runs once.
 #' Overrides `build.pipeline` (or `dev.pipeline` for development builds) for
-#' this build. Inline `scripts` and `hooks`, and the `scripts` argument of
-#' `projr_build_dev()`, still combine with it. Default is `NULL`, using the
+#' this build. Inline `scripts` and `hooks`, and the `scripts` argument,
+#' still combine with it. Default is `NULL`, using the
 #' configured selection.
+#' @param scripts Character vector of paths or a list of script selections.
+#' Overrides `build.scripts` for this build (for `projr_build_dev()`, see its
+#' own `scripts` details). Use an empty character vector (`character()`) or
+#' `""` to skip running scripts and rendering documents—useful for recording
+#' and archiving raw-data snapshots without running the analysis. With a
+#' pipeline selected, these scripts take the place of `build.scripts` and
+#' combine with the pipeline's; add `pipeline = FALSE` to run only them.
+#' Default is `NULL`, using `build.scripts` (or automatic discovery).
 #' @param force_stages Run all selected stages afresh with `TRUE`, or supply
 #'   exact pipeline-qualified names such as `"primary:fit"`. The default
 #'   `FALSE` reuses stages whose declared inputs and outputs still match.
@@ -108,13 +116,15 @@ projr_build <- function(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 ) {
   old_wd <- setwd(.build_prepare_project(project))
   on.exit(setwd(old_wd), add = TRUE)
   msg <- .build_output_get_msg(msg)
 
   .build(
+    scripts = scripts,
     bump_component = bump_component,
     msg = msg,
     args_engine = args_engine,
@@ -140,7 +150,8 @@ projr_build_major <- function(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 ) {
   projr_build(
     bump_component = "major",
@@ -153,7 +164,8 @@ projr_build_major <- function(
     always_archive = always_archive,
     clear_output = clear_output,
     project = project,
-    force_stages = force_stages
+    force_stages = force_stages,
+    scripts = scripts
   )
 }
 
@@ -169,7 +181,8 @@ projr_build_minor <- function(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 ) {
   projr_build(
     bump_component = "minor",
@@ -182,7 +195,8 @@ projr_build_minor <- function(
     always_archive = always_archive,
     clear_output = clear_output,
     project = project,
-    force_stages = force_stages
+    force_stages = force_stages,
+    scripts = scripts
   )
 }
 
@@ -198,7 +212,8 @@ projr_build_patch <- function(
   always_archive = TRUE,
   clear_output = NULL,
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  scripts = NULL
 ) {
   projr_build(
     bump_component = "patch",
@@ -211,7 +226,8 @@ projr_build_patch <- function(
     always_archive = always_archive,
     clear_output = clear_output,
     project = project,
-    force_stages = force_stages
+    force_stages = force_stages,
+    scripts = scripts
   )
 }
 
