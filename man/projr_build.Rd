@@ -174,6 +174,9 @@ pipeline selected, these scripts take the place of \code{build.scripts} and
 combine with the pipeline's; add \code{pipeline = FALSE} to run only them.
 Default is \code{NULL}, using \code{build.scripts} (or automatic discovery).}
 }
+\value{
+Invisibly returns \code{TRUE} when the build completes.
+}
 \description{
 Run a production build, record its input and output hashes,
 and publish to the selected archives. \code{projr_build_major()},

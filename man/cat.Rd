@@ -10,7 +10,10 @@ projr_cat_changelog(n_row = 10)
 \item{n_row}{integer.
 Number of rows to cat.}
 }
+\value{
+Invisibly returns \code{NULL}, called for its side effect of printing
+changelog lines.
+}
 \description{
-Cat useful information.
-.cat_changelog`:
+Print the most recent rows of \code{CHANGELOG.md} to the console.
 }

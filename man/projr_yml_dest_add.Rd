@@ -62,6 +62,9 @@ If "default", then written to \verb{_projr.yml},
 otherwise written to \verb{_projr-<profile>.yml}.
 The default is "default".}
 }
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
+}
 \description{
 Register a local directory as an archive and select it for production
 builds. The address and transfer settings are written under

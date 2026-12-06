@@ -34,6 +34,7 @@
 #' If another character vector, then the corresponding profile is used
 #' and written to `_projr-<profile>.yml`.
 #'
+#' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @examples
 #' \dontrun{
 #' # snapshot after rendering

@@ -56,7 +56,7 @@ projr_profile_create <- function(profile) {
 #' then a lower-precendence file's setting
 #' (i.e. from `_projr-<profile>.yml` or `_projr.yml`) is used.
 #' Empty settings are by default indicated by `~`.
-#' @seealso.profile_create_local.yml_get
+#' @return Invisibly returns `TRUE` if `_projr-local.yml` was created.
 #' @export
 projr_profile_create_local <- function() {
   .profile_create_local()
@@ -320,6 +320,8 @@ projr_profile_delete <- function(profile) {
 #' @title Delete local `projr` settings file.
 #'
 #' @description Deletes `_projr-local.yml` file.
+#' @return Invisibly returns `TRUE` if `_projr-local.yml` was deleted, or
+#'   `FALSE` if it did not exist.
 #' @export
 projr_profile_delete_local <- function() {
   .profile_delete("local")

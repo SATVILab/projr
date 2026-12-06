@@ -104,6 +104,7 @@
 #' environment variable, then `build.clear-output` in `_projr.yml`, then
 #' "never".
 #'
+#' @return Invisibly returns `TRUE` when the build completes.
 #' @export
 projr_build <- function(
   bump_component,

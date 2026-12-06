@@ -6,11 +6,13 @@
 #'
 #' @param ... character.
 #' Sequential names to specify path in list.
-#' For example, .param_get("a", "b")`
+#' For example, `projr_param_get("a", "b")`
 #' returns the value of `projr$param$a$b`.
 #' @param profile character.
 #' If `NULL`, then the active profile is used.
 #' Default is `NULL`.
+#' @return The requested parameter value, a list of all parameters when `...`
+#'   is empty, or `NULL` if not found.
 #' @export
 projr_par_get <- function(..., profile = NULL) {
   yml_projr_param <- .par_get_list(profile)
@@ -56,6 +58,8 @@ projr_param_get <- projr_par_get
 #' @param profile character.
 #' If `NULL`, then the default profile is used.
 #' Default is `"default"`.
+#' @return Invisibly returns `TRUE` if the `parameters` key was added, or
+#'   `FALSE` if it already existed.
 #' @export
 projr_yml_par_add <- function(profile = "default") {
   profile <- if (is.null(profile)) "default" else profile

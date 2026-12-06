@@ -6,6 +6,9 @@
 \usage{
 projr_profile_create_local()
 }
+\value{
+Invisibly returns \code{TRUE} if \verb{_projr-local.yml} was created.
+}
 \description{
 Create a \code{projr} profile with highest precedence
 (i.e. its settings overwrite any others) that is
@@ -16,7 +19,4 @@ Note that if any setting in \verb{_projr-local.yml} is empty,
 then a lower-precendence file's setting
 (i.e. from \verb{_projr-<profile>.yml} or \verb{_projr.yml}) is used.
 Empty settings are by default indicated by \code{~}.
-}
-\seealso{
-.profile_create_local.yml_get
 }

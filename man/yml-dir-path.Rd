@@ -22,6 +22,9 @@ Profile to modify.
 If \code{"default"} (the default), modifies the default profile (\verb{_projr.yml}).
 If another character vector, modifies \verb{_projr-<profile>.yml}.}
 }
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
+}
 \description{
 \code{projr_yml_dir_path_set} sets the path for a directory label in the project.
 

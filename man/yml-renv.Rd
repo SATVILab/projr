@@ -32,6 +32,9 @@ and \verb{_projr.yml}) and written to \verb{_projr.yml}.
 If another character vector, then the corresponding profile is used
 and written to \verb{_projr-<profile>.yml}.}
 }
+\value{
+Invisibly returns \code{TRUE} after updating the configuration file.
+}
 \description{
 \code{projr_yml_renv_set} sets renv snapshot options for the project.
 
