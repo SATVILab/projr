@@ -103,7 +103,7 @@ test_that("production stages roll back, publish verified results, and run afresh
   history <- projr_manifest_file_last_change("report.txt", label = "output")
   expect_identical(
     unname(history$hash),
-    unname(tools::md5sum("out/report.txt"))
+    unname(.hash_file("out/report.txt"))
   )
   fetched <- projr_get_local(
     remote = "store",

@@ -523,12 +523,13 @@ projr_source <- function(
           dir.exists(path) &&
             all(unlist(record$directories) %in% .cas_read_dirs(path))
         }
+      local_for_record <- .source_local_for(label, local[[label]], files)
       shape_ok &&
         identical(record[["remote"]], ref) &&
         identical(record[["version"]], .version_v_add(requested)) &&
         identical(record$selection, .source_selection_digest(source, label)) &&
         identical(
-          local[[label]][sort(names(local[[label]]))],
+          local_for_record[sort(names(local_for_record))],
           files[sort(names(files))]
         )
     },
@@ -722,7 +723,7 @@ projr_source <- function(
         }
         if (
           !identical(
-            .restore_build_hashes(file.path(out, from)),
+            .restore_build_hashes(file.path(out, from), expected = expected),
             expected
           )
         ) {
@@ -778,7 +779,7 @@ projr_source <- function(
         identical(record$remote, ref) &&
         identical(record$snapshot, plan$snapshot) &&
         identical(record$selection, selection) &&
-        identical(local, base) &&
+        identical(.source_local_for(label, local, base), base) &&
         dir.exists(path) &&
         all(unlist(record$directories) %in% .cas_read_dirs(path))
     ) {
@@ -838,36 +839,38 @@ projr_source <- function(
   }
   remote <- remote[setdiff(names(remote), .source_managed_files(label))]
   plan[["files"]] <- remote
+  local_remote <- .source_local_for(label, local, remote)
   if (
     source[["cue"]] == "if-change" &&
       source[["inspect"]] != "none" &&
       !length(plan$make_dirs) &&
       !length(plan$prune_dirs) &&
-      identical(local, remote)
+      identical(local_remote, remote)
   ) {
     plan[["status"]] <- "current"
     return(plan)
   }
 
   changed <- names(remote)[
-    is.na(local[names(remote)]) | local[names(remote)] != remote
+    is.na(local_remote[names(remote)]) | local_remote[names(remote)] != remote
   ]
   write <- if (source[["strategy"]] == "download-missing") {
-    setdiff(names(remote), names(local))
+    setdiff(names(remote), names(local_remote))
   } else {
     changed
   }
   # ponytail: sync-purge behaves as sync-diff; the resulting files are the same.
   delete <- if (startsWith(source[["strategy"]], "sync-")) {
-    setdiff(names(local), names(remote))
+    setdiff(names(local_remote), names(remote))
   } else {
     character()
   }
-  touched <- c(intersect(write, names(local)), delete)
+  touched <- c(intersect(write, names(local_remote)), delete)
+  local_base <- .source_local_for(label, local, base)
   edited <- if (is.null(base)) {
     touched
   } else {
-    touched[is.na(base[touched]) | base[touched] != local[touched]]
+    touched[is.na(base[touched]) | base[touched] != local_base[touched]]
   }
   if (length(edited)) {
     if (source[["conflict"]] == "error") {
@@ -1036,6 +1039,11 @@ projr_source <- function(
       source[["content"]],
       function(label) {
         record <- .source_record_read(label)
+        local_for_record <- .source_local_for(
+          label,
+          local[[label]],
+          record$files
+        )
         identical(record$remote, ref) &&
           identical(record$version, version) &&
           identical(record$download_selection, selection) &&
@@ -1044,7 +1052,7 @@ projr_source <- function(
             .source_selection_digest(source, label)
           ) &&
           identical(
-            local[[label]][sort(names(local[[label]]))],
+            local_for_record[sort(names(local_for_record))],
             record$files[sort(names(record$files))]
           )
       },
@@ -1282,11 +1290,22 @@ projr_source <- function(
 }
 
 # Local file hashes, without the LICENSE projr writes into a licensed folder.
-.source_local_hashes <- function(label) {
+.source_local_hashes <- function(label, expected = NULL) {
   hashes <- .restore_build_hashes(
-    projr_path_get_dir(label, create = FALSE, safe = FALSE)
+    projr_path_get_dir(label, create = FALSE, safe = FALSE),
+    expected = expected
   )
   hashes[setdiff(names(hashes), .source_managed_files(label))]
+}
+
+.source_local_for <- function(label, local, target) {
+  if (!length(local) || !length(target)) {
+    return(local)
+  }
+  if (identical(.hash_spec_detect(local), .hash_spec_detect(target))) {
+    return(local)
+  }
+  .source_local_hashes(label, expected = target)
 }
 
 .source_managed_files <- function(label) {

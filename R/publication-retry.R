@@ -205,16 +205,29 @@
         stop("Could not freeze the files for ", label, call. = FALSE)
       }
     }
-    if (
-      nrow(rows) &&
-        !identical(unname(.hash_file(file.path(dest, rows$fn))), rows$hash)
-    ) {
-      stop(
-        "Files changed after the build recorded the manifest for ",
-        label,
-        ".",
-        call. = FALSE
-      )
+    if (nrow(rows)) {
+      spec <- .hash_spec_detect(rows$hash)
+      actual <- unname(.hash_file(
+        file.path(dest, rows$fn),
+        algorithm = if (!is.null(spec) && !isTRUE(spec$mixed)) {
+          spec$algorithm
+        } else {
+          .yml_settings_hash_algorithm()
+        },
+        prefix = if (!is.null(spec) && !isTRUE(spec$mixed)) {
+          spec$prefix
+        } else {
+          TRUE
+        }
+      ))
+      if (!identical(actual, rows$hash)) {
+        stop(
+          "Files changed after the build recorded the manifest for ",
+          label,
+          ".",
+          call. = FALSE
+        )
+      }
     }
   }
   manifests <- .manifest_project_dir()
@@ -454,7 +467,10 @@
       ))
       if (
         !length(expected) ||
-          !identical(.restore_build_hashes(file.path(payload, label)), expected)
+          !identical(
+            .restore_build_hashes(file.path(payload, label), expected = expected),
+            expected
+          )
       ) {
         stop(
           "The saved ",
@@ -495,7 +511,10 @@
     if (
       !(list_file %in% tracked) ||
         !identical(
-          .restore_build_hashes(file.path(payload, .stage_digest(label))),
+          .restore_build_hashes(
+            file.path(payload, .stage_digest(label)),
+            expected = expected
+          ),
           expected
         )
     ) {

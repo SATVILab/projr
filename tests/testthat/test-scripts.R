@@ -560,3 +560,58 @@ test_that("script discovery and globs use the same order in every locale", {
     c("Z.R", "a.R", "b.R")
   )
 })
+
+test_that("production builds accept a one-shot scripts argument", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  dir.create(file.path(project, "_raw_data"), recursive = TRUE)
+  dir.create(file.path(project, "_output"), recursive = TRUE)
+  writeLines("x,1", file.path(project, "_raw_data", "data.csv"))
+  writeLines('stop("should not run")', file.path(project, "broken.R"))
+  writeLines(
+    'writeLines("ran", "_output/only.txt")',
+    file.path(project, "only.R")
+  )
+  yaml::write_yaml(
+    list(
+      directories = list(
+        `raw-data` = list(path = "_raw_data"),
+        output = list(path = "_output")
+      ),
+      build = list(
+        git = FALSE,
+        readme = FALSE,
+        renv = "never",
+        scripts = list("broken.R")
+      )
+    ),
+    file.path(project, "_projr.yml")
+  )
+
+  expect_true(
+    projr_build_patch(
+      msg = "raw snapshot",
+      project = project,
+      scripts = character()
+    )
+  )
+  expect_identical(
+    withr::with_dir(project, projr_version_get()),
+    "0.0.2-1"
+  )
+  hist <- withr::with_dir(
+    project,
+    projr_manifest_file_history("data.csv", label = "raw-data")
+  )
+  expect_identical(hist$version, "v0.0.2")
+  expect_false(file.exists(file.path(project, "_output", "only.txt")))
+
+  expect_true(
+    projr_build_patch(
+      msg = "one-shot script",
+      project = project,
+      scripts = "only.R"
+    )
+  )
+  expect_true(file.exists(file.path(project, "_output", "only.txt")))
+})

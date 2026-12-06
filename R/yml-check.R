@@ -74,7 +74,11 @@ projr_yml_check <- function(profile = NULL) {
     stop("settings.hashing must be a YAML mapping.", call. = FALSE)
   }
   if (length(hashing)) {
-    .assert_in(names(hashing), c("approach", "cores"), nm = "settings.hashing")
+    .assert_in(
+      names(hashing),
+      c("approach", "cores", "algorithm"),
+      nm = "settings.hashing"
+    )
   }
 
   approach <- hashing[["approach"]] %||% "cpp"
@@ -88,7 +92,16 @@ projr_yml_check <- function(profile = NULL) {
     required = TRUE,
     nm = "settings.hashing.cores"
   )
-  list(approach = approach, cores = as.integer(cores))
+
+  algorithm <- hashing[["algorithm"]] %||% "blake3"
+  .assert_string(algorithm, TRUE, nm = "settings.hashing.algorithm")
+  .assert_in(
+    algorithm,
+    c("blake3", "sha256"),
+    nm = "settings.hashing.algorithm"
+  )
+
+  list(approach = approach, cores = as.integer(cores), algorithm = algorithm)
 }
 
 .yml_settings_hash_engine <- function(profile = NULL) {
@@ -97,6 +110,10 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_settings_hash_cores <- function(profile = NULL) {
   .yml_settings_hashing(profile)$cores
+}
+
+.yml_settings_hash_algorithm <- function(profile = NULL) {
+  .yml_settings_hashing(profile)$algorithm
 }
 
 # directory

@@ -3,7 +3,9 @@
   version = NULL,
   dir_exc = NULL,
   engine = .yml_settings_hash_engine(),
-  cores = .yml_settings_hash_cores()
+  cores = .yml_settings_hash_cores(),
+  algorithm = .yml_settings_hash_algorithm(),
+  prefix = TRUE
 ) {
   .assert_string(path_dir, TRUE)
   .assert_dir_exists(path_dir, TRUE)
@@ -14,7 +16,13 @@
   out_tbl <- data.frame(
     fn = files,
     version = .version_v_add(version %||% .version_get()),
-    hash = .hash_file(file.path(path_dir, files), engine, cores)
+    hash = .hash_file(
+      file.path(path_dir, files),
+      engine = engine,
+      cores = cores,
+      algorithm = algorithm,
+      prefix = prefix
+    )
   )
   rownames(out_tbl) <- NULL
   out_tbl
@@ -76,14 +84,23 @@
 .hash_file <- function(
   fn,
   engine = .yml_settings_hash_engine(),
-  cores = .yml_settings_hash_cores()
+  cores = .yml_settings_hash_cores(),
+  algorithm = .yml_settings_hash_algorithm(),
+  prefix = TRUE
 ) {
   if (is.null(fn)) {
     return(character())
   }
+  .assert_string(algorithm, TRUE, nm = "algorithm")
+  .assert_in(algorithm, c("blake3", "sha256", "md5"), nm = "algorithm")
+  if (!length(fn)) {
+    out <- character()
+    names(out) <- names(fn) %||% fn
+    return(out)
+  }
   workers <- min(cores, length(fn))
   hashes <- if (workers <= 1L) {
-    .hash_file_batch(fn, engine)
+    .hash_file_batch(fn, engine, algorithm)
   } else {
     chunks <- lapply(parallel::splitIndices(length(fn), workers), function(i) {
       fn[i]
@@ -97,12 +114,15 @@
       worker <- .hash_file_batch
       environment(worker) <- baseenv()
       dll <- getLoadedDLLs()[["projr"]][["path"]]
-      parts <- parallel::parLapply(pool, chunks, worker, engine, dll)
+      parts <- parallel::parLapply(pool, chunks, worker, engine, algorithm, dll)
     } else {
       parts <- parallel::mclapply(
         chunks,
         function(paths) {
-          tryCatch(.hash_file_batch(paths, engine), error = identity)
+          tryCatch(
+            .hash_file_batch(paths, engine, algorithm),
+            error = identity
+          )
         },
         mc.cores = workers,
         mc.set.seed = FALSE
@@ -121,33 +141,83 @@
     }
     unlist(parts, use.names = FALSE)
   }
+  if (isTRUE(prefix) && length(hashes)) {
+    hashes <- paste0(algorithm, ":", hashes)
+  }
   names(hashes) <- names(fn) %||% fn
   hashes
 }
 
-.hash_file_batch <- function(fn, engine, dll = NULL) {
+.hash_file_batch <- function(fn, engine, algorithm = "blake3", dll = NULL) {
   switch(
     engine,
     cpp = {
       paths <- path.expand(fn)
       if (is.null(dll)) {
-        return(hash_files_cpp(paths))
+        return(hash_files_cpp(paths, algorithm))
       }
       routine <- getDLLRegisteredRoutines(dyn.load(dll))$.Call[[
         "_projr_hash_files_cpp"
       ]]
-      do.call(.Call, list(routine, paths))
+      do.call(.Call, list(routine, paths, algorithm))
     },
     legacy = vapply(
       fn,
       digest::digest,
       character(1),
-      algo = "md5",
+      algo = algorithm,
       file = TRUE,
       serialize = FALSE
     ),
     stop("Unknown hash engine: ", engine, call. = FALSE)
   )
+}
+
+.hash_spec_detect <- function(hashes) {
+  values <- unname(as.character(hashes))
+  values <- values[!is.na(values) & nzchar(values)]
+  if (!length(values)) {
+    return(NULL)
+  }
+  specs <- Filter(Negate(is.null), lapply(values, .hash_spec_one))
+  if (!length(specs)) {
+    return(NULL)
+  }
+  first <- specs[[1L]]
+  if (length(specs) > 1L) {
+    for (other in specs[-1L]) {
+      if (!identical(other, first)) {
+        return(list(mixed = TRUE, default = first))
+      }
+    }
+  }
+  first
+}
+
+.hash_is_valid <- function(hashes) {
+  grepl(
+    "^(blake3:[0-9a-f]{64}|sha256:[0-9a-f]{64}|md5:[0-9a-f]{32}|[0-9a-f]{32})$",
+    hashes
+  )
+}
+
+.hash_spec_one <- function(value) {
+  if (!is.character(value) || length(value) != 1L || is.na(value)) {
+    return(NULL)
+  }
+  if (grepl("^blake3:[a-f0-9]{64}$", value)) {
+    return(list(algorithm = "blake3", prefix = TRUE))
+  }
+  if (grepl("^sha256:[a-f0-9]{64}$", value)) {
+    return(list(algorithm = "sha256", prefix = TRUE))
+  }
+  if (grepl("^md5:[a-f0-9]{32}$", value)) {
+    return(list(algorithm = "md5", prefix = TRUE))
+  }
+  if (grepl("^[a-f0-9]{32}$", value)) {
+    return(list(algorithm = "md5", prefix = FALSE))
+  }
+  NULL
 }
 
 .zero_tbl_get_hash <- function() {

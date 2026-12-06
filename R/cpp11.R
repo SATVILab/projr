@@ -8,8 +8,8 @@ claim_file_create <- function(paths, contents) {
   .Call(`_projr_claim_file_create`, paths, contents)
 }
 
-hash_files_cpp <- function(paths) {
-  .Call(`_projr_hash_files_cpp`, paths)
+hash_files_cpp <- function(paths, algorithm) {
+  .Call(`_projr_hash_files_cpp`, paths, algorithm)
 }
 
 manifest_file_order <- function(files, hashes) {

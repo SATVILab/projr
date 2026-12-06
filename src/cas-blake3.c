@@ -32,3 +32,16 @@ void projr_blake3_derive(const char *context, const unsigned char *input,
   blake3_hasher_update(&hasher, input, length);
   blake3_hasher_finalize(&hasher, result, 32);
 }
+
+void projr_blake3_init(blake3_hasher *hasher) {
+  blake3_hasher_init(hasher);
+}
+
+void projr_blake3_update(blake3_hasher *hasher, const void *input,
+                         size_t length) {
+  blake3_hasher_update(hasher, input, length);
+}
+
+void projr_blake3_final(const blake3_hasher *hasher, unsigned char result[32]) {
+  blake3_hasher_finalize(hasher, result, 32);
+}
