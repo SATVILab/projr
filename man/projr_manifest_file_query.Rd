@@ -105,36 +105,33 @@ To retrieve the files recorded for a build, use \code{\link[=projr_get_local]{pr
 \code{\link[=projr_get_github]{projr_get_github()}}.
 }
 \examples{
-\dontrun{
-# Query when a specific file last changed
-projr_manifest_file_last_change("data.csv", label = "output")
-
-# Search all directories for a file
-projr_manifest_file_last_change("report.pdf")
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-manifest-file")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+\donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+version <- projr_version_get()
+projr_manifest_file_last_change("result.txt", label = "output")
+projr_manifest_file_history("result.txt", label = "output")
+projr_manifest_file_first("result.txt", label = "output")
+projr_manifest_file_changed("result.txt", "output", version_from = version)
 }
-
-\dontrun{
-# Check if a file changed between versions
-projr_manifest_file_changed("data.csv", "output", "0.0.1", "0.0.2")
-
-# Check against current version
-projr_manifest_file_changed("data.csv", "output", "0.0.1")
-}
-
-\dontrun{
-# Get full history for a file
-projr_manifest_file_history("data.csv", label = "output")
-
-# Search all directories
-projr_manifest_file_history("config.yml")
-}
-
-\dontrun{
-# Get when a file first appeared
-projr_manifest_file_first("data.csv", label = "output")
-
-# Search all directories
-projr_manifest_file_first("README.md")
-}
-
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

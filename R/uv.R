@@ -22,6 +22,11 @@
 # changes no PATH; deleting the directory undoes it. projr asks first in an
 # interactive session, installs without asking when `PROJR_AUTO_INSTALL` is
 # `TRUE`, and otherwise stops with instructions.
+#
+# uv's own cache (the helpers' packages) and the Pythons it downloads also go
+# under that directory (`UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`), unless the
+# user has set those variables, so projr writes nothing to uv's default
+# locations in the home directory. `projr_cache_clear()` removes them all.
 
 .uv_exe_name <- function() {
   if (.is_windows()) "uv.exe" else "uv"
@@ -33,6 +38,62 @@
 
 .uv_managed_path <- function() {
   file.path(.uv_managed_dir(), .uv_exe_name())
+}
+
+# Environment for projr's uv runs: uv's package cache and downloaded Pythons
+# under projr's cache directory, except for variables the user has set.
+.uv_env <- function() {
+  dirs <- c(
+    UV_CACHE_DIR = file.path(.uv_managed_dir(), "cache"),
+    UV_PYTHON_INSTALL_DIR = file.path(.uv_managed_dir(), "python")
+  )
+  dirs[!nzchar(Sys.getenv(names(dirs)))]
+}
+
+# Before the first uv run that would fill projr's uv directories, ask in an
+# interactive session (or proceed when `PROJR_AUTO_INSTALL` is `TRUE`); in a
+# non-interactive session, or with the uv projr installed after asking (whose
+# prompt names that directory), announce where the files go.
+.uv_env_consent <- function(reason = "run projr's Python helpers", uv = NULL) {
+  dirs <- .uv_env()
+  if (!length(dirs) || all(dir.exists(dirs))) {
+    return(invisible(dirs))
+  }
+  message <- paste0(
+    "uv will download a Python and the packages needed to ",
+    reason,
+    " into ",
+    .uv_managed_dir(),
+    " (delete it, or run projr_cache_clear(), to remove them)."
+  )
+  managed <- !is.null(uv) &&
+    file.exists(.uv_managed_path()) &&
+    identical(
+      normalizePath(uv, winslash = "/", mustWork = FALSE),
+      normalizePath(.uv_managed_path(), winslash = "/", mustWork = FALSE)
+    )
+  if (
+    .is_interactive_and_not_test() &&
+      !.is_env_var_true("PROJR_AUTO_INSTALL") &&
+      !managed
+  ) {
+    choice <- utils::menu(
+      c("Yes", "No"),
+      title = paste0(message, "\nContinue?")
+    )
+    if (!identical(choice, 1L)) {
+      stop(
+        "uv was not allowed to download into ",
+        .uv_managed_dir(),
+        ".",
+        call. = FALSE,
+        class = "projr_uv_unavailable"
+      )
+    }
+  } else {
+    .cli_info("{message}")
+  }
+  invisible(dirs)
 }
 
 .uv_candidates <- function() {
@@ -107,6 +168,7 @@
         "Download it from GitHub (astral-sh/uv releases) into ",
         .uv_managed_dir(),
         "?\n",
+        "uv keeps the Python and packages it downloads there too. ",
         "This needs no administrator rights and does not change your PATH."
       )
     )
@@ -234,8 +296,9 @@
 #' needed and the `PATH` is not changed; delete that directory to remove it.
 #'
 #' projr uses uv to run its Python helpers, such as the one for Hugging Face
-#' repositories: uv provides a suitable Python and the helper's packages in its
-#' own cache, so no Python setup is needed. projr uses an existing uv first
+#' repositories: uv provides a suitable Python and the helper's packages,
+#' kept under the same directory unless `UV_CACHE_DIR` or
+#' `UV_PYTHON_INSTALL_DIR` is set, so no Python setup is needed. projr uses an existing uv first
 #' (`PROJR_UV`, the `PATH`, or the standalone installer's location) and only
 #' calls this when none is found, after asking (or automatically when
 #' `PROJR_AUTO_INSTALL=TRUE`).
@@ -249,6 +312,11 @@
 #'
 #' @return The path to the uv executable, invisibly.
 #' @export
+#' @examples
+#' \dontrun{
+#' # Downloads uv from GitHub
+#' projr_uv_install()
+#' }
 projr_uv_install <- function(overwrite = FALSE) {
   .assert_flag(overwrite)
   path <- .uv_managed_path()

@@ -18,7 +18,29 @@ Generate Markdown from the stored build records. With no
 version, include available legacy history after the JSON records.
 }
 \examples{
-\dontrun{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-buildlog-render")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+\donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
 cat(projr_buildlog_render(), sep = "\n")
 }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

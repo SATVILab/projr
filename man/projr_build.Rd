@@ -183,3 +183,32 @@ and publish to the selected archives. \code{projr_build_major()},
 \code{projr_build_minor()} and \code{projr_build_patch()} select the version
 component to increment.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-build")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+
+\donttest{
+# Run analysis.R, bump the patch version and move its output to _output
+projr_build_patch(msg = "First build", project = dir)
+projr_version_get()
+list.files("_output")
+}
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

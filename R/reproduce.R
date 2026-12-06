@@ -31,13 +31,14 @@
 #'   commit and dependency method. `dependencies$packages` lists package names and versions and
 #'   `dependencies$pinned` indicates whether the run used a lockfile.
 #'   A missing baseline cannot produce an exact match.
+#' @export
 #' @examples
 #' \dontrun{
+#' # Needs Git and network access to GitHub
 #' result <- projr_reproduce("owner/study", branch = "analysis", version = "1.2.3")
 #' result$exact
 #' subset(result$files, status != "identical")
 #' }
-#' @export
 projr_reproduce <- function(
   repo,
   branch = NULL,

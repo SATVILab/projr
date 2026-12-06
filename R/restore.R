@@ -22,24 +22,14 @@
 #' @return Invisibly returns `TRUE`. `projr_restore_repo()` returns `FALSE` if
 #'   cloning or restoration fails.
 #'
-#' @examples
-#' \dontrun{
-#' # Fetch raw directories in an existing project
-#' projr_source()
-#'
-#' # Clone repository into subdirectory and restore artefacts
-#' projr_restore_repo("owner/repo")
-#'
-#' # Clone to specific path
-#' projr_restore_repo("owner/repo", path = "my-project")
-#'
-#' # Clone repository into current directory and restore artefacts
-#' projr_restore_repo_wd("owner/repo")
-#' }
-#'
 #' @name projr_content_update
 #' @rdname projr_content_update
 #' @export
+#' @examples
+#' \dontrun{
+#' # Deprecated; needs a registered remote. Use projr_source()
+#' projr_content_update()
+#' }
 projr_content_update <- function(
   label = NULL,
   pos = NULL,

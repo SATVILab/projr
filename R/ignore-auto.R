@@ -11,13 +11,26 @@
 #' @return Called primarily for its side effects (modifying
 #'   `.gitignore` and/or `.Rbuildignore`). Returns `TRUE` invisibly.
 #'
-#' @examples
-#' \dontrun{
-#' projr_ignore_auto()
-#' }
-#'
 #' @export
 #' @seealso [projr_ignore_file()], [projr_ignore_dir()]
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-ignore-auto")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_ignore_auto()
+#' readLines(".gitignore")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_ignore_auto <- function() {
   .ignore_auto(FALSE)
 }

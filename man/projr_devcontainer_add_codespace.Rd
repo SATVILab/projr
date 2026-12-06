@@ -46,6 +46,7 @@ repositories use separately authorized credentials, for example via opt-in
 }
 \examples{
 \dontrun{
-projr_devcontainer_add_codespace("my-org/data", repository = "my-org/analysis")
+# Needs a GitHub repository for the Codespace
+projr_devcontainer_add_codespace(repositories = "owner/data")
 }
 }

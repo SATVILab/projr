@@ -174,3 +174,20 @@ Package citation generation uses literal author and citation records
 and omits fields or citation files that require other R code. Setup reuses
 existing DESCRIPTION, README, licence and citation files.
 }
+\examples{
+dir <- file.path(tempdir(), "projr-example-init")
+dir.create(dir)
+old_wd <- setwd(dir)
+
+# The standard project files, without Git or prompts
+projr_init(git = FALSE, interactive = FALSE)
+list.files(all.files = TRUE, no.. = TRUE)
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+
+\dontrun{
+# Needs Git, and GitHub credentials for the repository
+projr_init(git = TRUE, github = TRUE)
+}
+}

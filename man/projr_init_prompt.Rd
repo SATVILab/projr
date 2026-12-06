@@ -40,3 +40,9 @@ Invisibly returns \code{TRUE} after initialising the project.
 \description{
 Initialise project
 }
+\examples{
+\dontrun{
+# Asks questions in an interactive session
+projr_init_prompt()
+}
+}

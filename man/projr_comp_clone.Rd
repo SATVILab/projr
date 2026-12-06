@@ -53,6 +53,7 @@ entry point (e.g. "build the report only") can be a profile.
 }
 \examples{
 \dontrun{
+# Needs the `repos` tool, Git and network access
 projr_comp_clone()
 projr_comp_run(profile = "report-primary")
 }

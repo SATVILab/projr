@@ -43,8 +43,34 @@ verifies every file's bytes against the recorded hashes, reporting any
 missing file, missing recorded hash, hash mismatch or extra file.
 }
 \examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-get-check")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+\donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+projr_get_check("local", path = dir, label = "output", verify = TRUE)
+}
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+
 \dontrun{
-projr_get_check("local", path = "../analysis", label = "output")
+# Needs network access to GitHub
 projr_get_check("github", repo = "owner/analysis@main", verify = TRUE)
 }
 }

@@ -36,12 +36,13 @@
 #'   from `DESCRIPTION` when there is no lockfile, before building.
 #' @return `projr_comp_clone()` and `projr_comp_run()` invisibly return the
 #'   cloned or built project directories.
+#' @export
 #' @examples
 #' \dontrun{
+#' # Needs the `repos` tool, Git and network access
 #' projr_comp_clone()
 #' projr_comp_run(profile = "report-primary")
 #' }
-#' @export
 projr_comp_clone <- function(profile = NULL) {
   .assert_chr(profile)
   comp <- .comp_get(profile)

@@ -14,6 +14,29 @@
 #' @return The requested parameter value, a list of all parameters when `...`
 #'   is empty, or `NULL` if not found.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-par-get")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "parameters:",
+#'     "  alpha: 0.05",
+#'     "  groups:",
+#'     "    treated: 10"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_par_get()
+#' projr_par_get("alpha")
+#' projr_par_get("groups", "treated")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_par_get <- function(..., profile = NULL) {
   yml_projr_param <- .par_get_list(profile)
   if (is.null(yml_projr_param)) {
@@ -61,6 +84,24 @@ projr_param_get <- projr_par_get
 #' @return Invisibly returns `TRUE` if the `parameters` key was added, or
 #'   `FALSE` if it already existed.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-par-add")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_yml_par_add()
+#' projr_yml_get()$parameters
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_par_add <- function(profile = "default") {
   profile <- if (is.null(profile)) "default" else profile
   .assert_string(profile, TRUE)

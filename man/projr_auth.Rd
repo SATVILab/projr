@@ -76,6 +76,7 @@ Setting \code{suffix} creates a project-scoped token (for example,
 }
 \examples{
 \dontrun{
+# Stores credentials; asks for tokens interactively
 projr_auth_gh()
 projr_auth_hf(suffix = "projr")
 projr_auth_zenodo()

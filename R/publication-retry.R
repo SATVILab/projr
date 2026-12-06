@@ -832,6 +832,7 @@
 #' @export
 #' @examples
 #' \dontrun{
+#' # Needs a production build whose publication was interrupted
 #' projr_publish_retry(project = ".", version = "1.2.3")
 #' }
 projr_publish_retry <- function(project = NULL, version = NULL) {

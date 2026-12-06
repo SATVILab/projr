@@ -234,6 +234,8 @@
 #'   authentication instructions.
 #' @export
 #' @rdname instr_auth
+#' @examples
+#' projr_instr_auth_github()
 projr_instr_auth_github <- function() {
   .cli_info(
     "{instr}",

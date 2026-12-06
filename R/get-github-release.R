@@ -194,6 +194,8 @@
       length(known) == 1L &&
       identical(known, digest::digest(file = cached, algo = "sha256"))
   ) {
+    # Mark the entry as recently used, so pruning keeps it.
+    suppressWarnings(Sys.setFileTime(cached, Sys.time()))
     return(cached)
   }
   stage <- tempfile("download-", tmpdir = cache)
@@ -230,5 +232,48 @@
     writeLines(hash, staged_checksum)
     suppressWarnings(file.rename(staged_checksum, checksum))
   }
+  .get_github_cache_prune(file.path(cache_root, "github"), keep = cached)
   cached
+}
+
+# Keep the GitHub metadata cache small: after each new entry, remove entries
+# unused for `max_days` days and then the least recently used beyond
+# `max_entries`, with their checksums and any emptied release directories.
+# `projr_cache_clear()` removes the whole cache.
+.get_github_cache_prune <- function(
+  root,
+  keep = character(),
+  max_days = 30,
+  max_entries = 50L
+) {
+  tryCatch(
+    {
+      files <- list.files(root, recursive = TRUE, full.names = TRUE)
+      # Skip checksums (removed with their entry) and other downloads in
+      # progress.
+      files <- files[
+        !grepl("[.]sha256$", files) &
+          !grepl("(^|/)download-[^/]*/", files)
+      ]
+      if (!length(files)) {
+        return(invisible(NULL))
+      }
+      used <- file.mtime(files)
+      old <- !is.na(used) &
+        difftime(Sys.time(), used, units = "days") > max_days
+      order_used <- order(used, decreasing = TRUE, na.last = TRUE)
+      surplus <- seq_along(files) %in% order_used[-seq_len(max_entries)]
+      drop <- setdiff(files[old | surplus], keep)
+      if (length(drop)) {
+        unlink(c(drop, paste0(drop, ".sha256")), expand = FALSE)
+      }
+      for (dir in list.dirs(root, recursive = FALSE)) {
+        if (!length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
+          unlink(dir, recursive = TRUE, expand = FALSE)
+        }
+      }
+      invisible(NULL)
+    },
+    error = function(e) invisible(NULL)
+  )
 }

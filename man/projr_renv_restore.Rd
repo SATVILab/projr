@@ -50,6 +50,7 @@ Control whether to process GitHub packages, non-GitHub packages (CRAN and Biocon
 }
 \examples{
 \dontrun{
+# Installs packages from the network into the project library
 # Restore all packages
 projr_renv_restore()
 

@@ -60,6 +60,7 @@ reference:
   - projr_build_check_packages
   - projr_comp_clone
   - projr_uv_install
+  - projr_cache_clear
   - projr_init_hf
   - projr_get
   - projr_get_local

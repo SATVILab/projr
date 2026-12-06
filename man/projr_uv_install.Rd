@@ -23,8 +23,9 @@ needed and the \code{PATH} is not changed; delete that directory to remove it.
 }
 \details{
 projr uses uv to run its Python helpers, such as the one for Hugging Face
-repositories: uv provides a suitable Python and the helper's packages in its
-own cache, so no Python setup is needed. projr uses an existing uv first
+repositories: uv provides a suitable Python and the helper's packages,
+kept under the same directory unless \code{UV_CACHE_DIR} or
+\code{UV_PYTHON_INSTALL_DIR} is set, so no Python setup is needed. projr uses an existing uv first
 (\code{PROJR_UV}, the \code{PATH}, or the standalone installer's location) and only
 calls this when none is found, after asking (or automatically when
 \code{PROJR_AUTO_INSTALL=TRUE}).
@@ -32,4 +33,10 @@ calls this when none is found, after asking (or automatically when
 projr installs uv 0.13.10 by default. Set \code{PROJR_UV_VERSION} (for example
 \code{"0.13.12"}) to install another release; its archive is then checked only
 against the checksum published beside it.
+}
+\examples{
+\dontrun{
+# Downloads uv from GitHub
+projr_uv_install()
+}
 }

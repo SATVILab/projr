@@ -45,6 +45,26 @@ is to a directory.
 This distinctiion is only relevant when \code{create = TRUE}, as it
 determines what directory is attempted to be created.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-cache-build")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+# Where a build stages output before moving it to _output
+projr_path_get_cache_build("output", "table.csv")
+projr_path_get_cache_build_dir("output")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}
 \seealso{
 \code{\link[=projr_path_get]{projr_path_get()}}, \code{\link[=projr_path_get_dir]{projr_path_get_dir()}}
 }

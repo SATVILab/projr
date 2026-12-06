@@ -168,7 +168,9 @@
         R_LIBS_USER = libs,
         R_LIBS_SITE = "NULL"
       ),
-      extra = list(cleanup_tree = TRUE, supervise = TRUE)
+      # The build kills the session's process tree when it ends. No processx
+      # supervisor: it would keep connections open in the calling session.
+      extra = list(cleanup_tree = TRUE)
     ))
     # Use the same source checkout when the caller loaded projr with pkgload.
     path <- getNamespaceInfo(asNamespace("projr"), "path")

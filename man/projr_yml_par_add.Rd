@@ -18,3 +18,22 @@ Invisibly returns \code{TRUE} if the \code{parameters} key was added, or
 \description{
 Add the \code{parameters} key to the \code{projr} configuration.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-par-add")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_yml_par_add()
+projr_yml_get()$parameters
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

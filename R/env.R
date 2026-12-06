@@ -28,17 +28,30 @@
 #' @return Invisibly returns `TRUE` if any files were successfully activated,
 #'   or `FALSE` if none existed.
 #'
-#' @examples
-#' # Activate only the local overrides
-#' \dontrun{
-#' projr_env_set("_environment.local")
-#' }
-#' # Activate all available defaults in the standard order
-#' \dontrun{
-#' projr_env_set()
-#' }
-#'
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-env")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' writeLines("EXAMPLE_SETTING=on", "_environment.local")
+#'
+#' # Activate only the local overrides
+#' projr_env_set("_environment.local")
+#' Sys.getenv("EXAMPLE_SETTING")
+#'
+#' Sys.unsetenv("EXAMPLE_SETTING")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_env_set <- function(file = NULL) {
   .env_set(file)
 }

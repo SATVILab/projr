@@ -106,6 +106,34 @@
 #'
 #' @return Invisibly returns `TRUE` when the build completes.
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-build")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#'
+#' \donttest{
+#' # Run analysis.R, bump the patch version and move its output to _output
+#' projr_build_patch(msg = "First build", project = dir)
+#' projr_version_get()
+#' list.files("_output")
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_build <- function(
   bump_component,
   msg = NULL,
@@ -283,13 +311,34 @@ projr_build_patch <- function(
 #' "never". Development builds pass "never" by default.
 #'
 #' @return Invisibly returns `TRUE` after a successful build.
-#' @examples
-#' \dontrun{
-#' projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
-#' projr_build_dev(scripts = list(list(parallel = c("fit.R", "check.py"))))
-#' }
-#'
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-build-dev")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false"
+#'   ),
+#'   "_projr.yml"
+#' )
+#' writeLines(
+#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+#'   "analysis.R"
+#' )
+#'
+#' \donttest{
+#' # Run analysis.R; the output stays in the build cache
+#' projr_build_dev(project = dir)
+#' projr_path_get("output", "result.txt")
+#' }
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_build_dev <- function(
   scripts = NULL,
   bump = FALSE,

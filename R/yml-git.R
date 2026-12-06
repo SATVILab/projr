@@ -59,21 +59,28 @@
 #'   With `NULL`, read the merged active settings and write to `_projr.yml`.
 #'
 #' @return Invisibly returns `TRUE` after updating the configuration file.
-#' @examples
-#' \dontrun{
-#' # set all to TRUE
-#' projr_yml_git_set(all = TRUE)
-#'
-#' # set all to FALSE
-#' projr_yml_git_set(all = FALSE)
-#'
-#' # set only add_untracked to FALSE
-#' projr_yml_git_set(add_untracked = FALSE)
-#'
-#' # revert to defaults
-#' projr_yml_git_set_default()
-#' }
 #' @export
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-git")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output"
+#'   ),
+#'   "_projr.yml"
+#' )
+#'
+#' # Commit at each build, but do not push
+#' projr_yml_git_set(push = FALSE)
+#' projr_yml_get()$build$git
+#' # Revert to the defaults
+#' projr_yml_git_set_default()
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_yml_git_set <- function(
   all = NULL,
   commit = NULL,

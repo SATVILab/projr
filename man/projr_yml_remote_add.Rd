@@ -170,13 +170,26 @@ In an interactive session, these ask whether to also publish to the new
 remote in production builds. Set \code{dest} to choose without being asked.
 }
 \examples{
-\dontrun{
-projr_yml_remote_add_s3(
-  "archive",
-  bucket = "my-analysis",
-  endpoint = "https://my-namespace.s3.hf.co"
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-remote-add")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
 )
-projr_yml_dest_add("archive", content = c("raw-data", "output"))
-projr_yml_remote_add_hf("hub", repo = "my-namespace/my-analysis-data")
-}
+
+# Register remotes; none is published to until selected with
+# projr_yml_dest_add()
+projr_yml_remote_add_local("archive", path = "_archive")
+projr_yml_remote_add_github("reports", repo = "owner/analysis", tag = "archive")
+projr_yml_remote_add_s3("bucket", bucket = "my-bucket", prefix = "study")
+projr_yml_remote_add_hf("hub", repo = "owner/data")
+names(projr_yml_get()$remotes)
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

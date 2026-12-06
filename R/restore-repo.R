@@ -12,12 +12,16 @@
 #' @return Invisibly returns `TRUE` after fetching, or `FALSE` with a message
 #'   if the clone or fetch fails.
 #' @seealso [projr_source()], [projr_restore()]
+#' @export
 #' @examples
 #' \dontrun{
+#' # Needs Git and network access to GitHub
+#' # Clone a repository into a subdirectory and restore its raw inputs
 #' projr_restore_repo("owner/repo")
-#' projr_restore_repo("owner/repo", label = "raw-data", remote = "github:archive")
+#' projr_restore_repo("owner/repo", path = "my-project")
+#' # Clone into the current directory
+#' projr_restore_repo_wd("owner/repo")
 #' }
-#' @export
 projr_restore_repo <- function(
   repo,
   path = NULL,

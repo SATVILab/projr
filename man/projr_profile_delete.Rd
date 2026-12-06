@@ -17,3 +17,23 @@ projr_profile_delete(profile)
 Deletes a \code{projr} profile from \code{_projr.yml}
 and/or its corresponding \verb{_projr-<profile>.yml} file.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-profile-delete")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+projr_profile_create("test")
+projr_profile_delete("test")
+file.exists("_projr-test.yml")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

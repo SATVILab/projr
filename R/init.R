@@ -23,6 +23,11 @@
 #' Default is `FALSE`.
 #' @return Invisibly returns `TRUE` after initialising the project.
 #' @export
+#' @examples
+#' \dontrun{
+#' # Asks questions in an interactive session
+#' projr_init_prompt()
+#' }
 projr_init_prompt <- function(
   yml_path_from = NULL,
   renv_force = FALSE,

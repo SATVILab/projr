@@ -81,31 +81,39 @@ To retrieve the files recorded for a build, use \code{\link[=projr_get_local]{pr
 \code{\link[=projr_get_github]{projr_get_github()}}.
 }
 \examples{
-\dontrun{
-# Query changes between v0.0.1 and v0.0.2
-projr_manifest_changes("0.0.1", "0.0.2")
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-manifest")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+\donttest{
+# Builds take a few seconds
+projr_build_patch(msg = "First build", project = dir)
+writeLines(
+  'writeLines("changed", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+projr_build_patch(msg = "Second build", project = dir)
 
-# Query changes in output directory only
-projr_manifest_changes("0.0.1", "0.0.2", label = "output")
-
-# Query changes from earliest version to current
+# Files added, modified or removed between the two builds
 projr_manifest_changes()
-}
-
-\dontrun{
-# Query all changes from v0.0.1 to current
-projr_manifest_range("0.0.1")
-
-# Query changes in a specific range
-projr_manifest_range("0.0.1", "0.0.5")
-}
-
-\dontrun{
-# Query last changes for current version
+projr_manifest_changes(label = "output")
+projr_manifest_range(projr_buildlog()$version)
 projr_manifest_last_change()
-
-# Query last changes as of v0.0.5
-projr_manifest_last_change("0.0.5")
 }
-
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

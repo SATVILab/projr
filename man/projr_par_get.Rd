@@ -27,3 +27,27 @@ is empty, or \code{NULL} if not found.
 Get project parameters from \code{param} key
 in \code{projr} configuration.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-par-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "parameters:",
+    "  alpha: 0.05",
+    "  groups:",
+    "    treated: 10"
+  ),
+  "_projr.yml"
+)
+
+projr_par_get()
+projr_par_get("alpha")
+projr_par_get("groups", "treated")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

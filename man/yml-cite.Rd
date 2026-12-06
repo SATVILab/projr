@@ -79,18 +79,24 @@ then the default is to not generate any citation files.
 .yml_cite_set_default\verb{ sets all citation options to default (}FALSE`).
 }
 \examples{
-\dontrun{
-# set all to TRUE
-projr_yml_cite_set(all = TRUE)
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-cite")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
 
-# set all to FALSE
+# Turn off all citation files, then only CITATION.cff
 projr_yml_cite_set(all = FALSE)
-
-# set only cff to FALSE
-projr_yml_cite_set(cff = FALSE)
-
-# revert to defaults
+projr_yml_cite_set(all = TRUE, cff = FALSE)
+# Revert to the defaults
 projr_yml_cite_set()
-}
-
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }
