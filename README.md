@@ -53,7 +53,7 @@ install.packages(c("remotes", "gh"))
 remotes::install_github("SATVILab/projr@*release")
 ```
 
-To install version 0.21.0 specifically, run `remotes::install_github("SATVILab/projr@v0.21.0")`.
+To install version 0.21.1 specifically, run `remotes::install_github("SATVILab/projr@v0.21.1")`.
 To install the current development code, use `SATVILab/projr@main`.
 [Downloadable source packages](https://github.com/SATVILab/projr/releases)
 
