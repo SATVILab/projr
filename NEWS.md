@@ -1,3 +1,9 @@
+# projr (development version)
+
+* Builds on macOS no longer fail with "missing value where TRUE/FALSE needed"
+  when hashing directories: the C++ directory walker returned a malformed flag
+  there (#1197).
+
 # projr 0.20.0
 
 * New opt-in `scripts` directory class (`directories.scripts`,
