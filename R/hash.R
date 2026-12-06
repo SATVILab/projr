@@ -51,7 +51,7 @@
       ),
       error = function(error) NULL
     )
-    if (!is.null(listing) && !listing$fallback) {
+    if (isFALSE(listing$fallback)) {
       files <- listing$files
       if (!is.null(dir_exc)) {
         # Apply the walker's rule: keep a file when neither it nor any of its
