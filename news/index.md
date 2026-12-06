@@ -2,6 +2,9 @@
 
 ## projr (development version)
 
+- projr compiles on Windows with R 4.1 (Rtools40), whose headers lack
+  `WC_ERR_INVALID_CHARS`.
+
 - Production builds now check during preflight whether Git ignores any
   required build record paths (such as `.projr/manifests/<label>/` or
   `.projr/builds/`) before running scripts or building the package,
