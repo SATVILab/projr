@@ -351,7 +351,8 @@
     original <- yaml::read_yaml(
       path,
       handlers = list(seq = identity),
-      eval.expr = FALSE
+      eval.expr = FALSE,
+      readLines.warn = FALSE
     )
     config <- original
     if (path == main) {

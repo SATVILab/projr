@@ -380,7 +380,7 @@ projr_build_dev <- function(
     package = "projr",
     mustWork = TRUE
   )
-  config <- yaml::read_yaml(starter, eval.expr = FALSE)
+  config <- yaml::read_yaml(starter, eval.expr = FALSE, readLines.warn = FALSE)
   if (!file.exists(file.path(root, ".git"))) {
     config$build$git <- FALSE
   } else if (!.build_has_upstream(root)) {

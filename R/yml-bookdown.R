@@ -54,7 +54,7 @@
   if (!file.exists(path_yml)) {
     return(list())
   }
-  yaml::read_yaml(path_yml, eval.expr = FALSE)
+  yaml::read_yaml(path_yml, eval.expr = FALSE, readLines.warn = FALSE)
 }
 
 .yml_bd_set <- function(list_save) {
