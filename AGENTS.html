@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.20.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,7 +48,7 @@
 <p>Configuration for autonomous coding agents (e.g., Google Jules, GitHub Copilot) working on the <code>projr</code> R package.</p>
 <hr><div class="section level2">
 <h2 id="core-philosophy--project-context">Core Philosophy / Project Context<a class="anchor" aria-label="anchor" href="#core-philosophy--project-context"></a></h2>
-<p><code>projr</code> is an R package that facilitates reproducible and archived research projects. Its primary goal is to automate the full lifecycle of a research build: rendering documents, bumping versions, committing to Git, and archiving outputs to remote destinations (GitHub Releases, OSF, or local directories).</p>
+<p><code>projr</code> is an R package that facilitates reproducible and archived research projects. Its primary goal is to automate the full lifecycle of a research build: rendering documents, bumping versions, committing to Git, and archiving outputs to remote destinations (local directories, GitHub Releases, S3, Hugging Face or Zenodo).</p>
 <p>Key architectural patterns:</p>
 <ul><li>
 <strong>Single build entry point</strong>: <code>projr_build_patch/minor/major()</code> for production; <code><a href="reference/projr_build_dev.html">projr_build_dev()</a></code> for development.</li>
@@ -61,7 +61,7 @@
 <li>
 <strong>Manifest tracking</strong>: Production builds record each hashed directory independently under <code>.projr/manifests/&lt;label&gt;/</code>. Its <code>versions.csv</code> maps project versions to the earliest matching directory version and the SHA-256 of a file list. Each distinct list of relative paths and <code>&lt;algorithm&gt;:&lt;hex&gt;</code> file hashes is stored once (legacy bare 32-character MD5 hashes remain readable and verifiable). In file history queries, an unchanged file keeps the version where it first appeared or most recently changed.</li>
 <li>
-<strong>Remote destinations</strong>: A unified dispatcher pattern (<code>R/remote.R</code>) routes file operations to local, GitHub, or OSF backends.</li>
+<strong>Remote destinations</strong>: A unified dispatcher pattern (<code>R/remote.R</code>) routes file operations to local, GitHub, S3 and Hugging Face backends (Zenodo through the GitHub layer).</li>
 <li>
 <strong>Internal vs. exported functions</strong>: Internal helpers use a <code>.</code> prefix (e.g., <code>.hash_file()</code>); exported functions use the <code>projr_</code> prefix (e.g., <code><a href="reference/projr_build.html">projr_build_patch()</a></code>).</li>
 </ul><p>The public <code>projr_manifest_*()</code> functions read the current checkout’s history. A destination’s history reflects the builds it received. The same list of files can therefore have a different first recorded version in the checkout and in an archive. Compare the snapshot identifiers and verify the files when retrieving a build. Keep manifest queries local and use the retrieval and restore APIs for archive reads.</p>
@@ -224,7 +224,7 @@
 </tr></tbody></table></div>
 <div class="section level3">
 <h3 id="suggested--optional-dependencies">Suggested / optional dependencies<a class="anchor" aria-label="anchor" href="#suggested--optional-dependencies"></a></h3>
-<p><code>gert</code>, <code>gh</code> (Git/GitHub), <code>osfr</code> (OSF), <code>rmarkdown</code>, <code>quarto</code>, <code>bookdown</code>, <code>knitr</code> (document rendering), <code>testthat</code> ≥ 3.0 (testing), <code>devtools</code>, <code>usethis</code>, <code>roxygen2</code> (development). <code>usethis</code> is for tests only (<code><a href="https://usethis.r-lib.org/reference/proj_utils.html" class="external-link">usethis::with_project()</a></code>): projr’s own code must not call it. Project setup creates GitHub repositories through <code><a href="reference/dot-gh_request.html">.gh_request()</a></code> (<code><a href="reference/dot-gh_repo_create_httr.html">.gh_repo_create_httr()</a></code>) and writes licence and README files from <code>inst/templates/</code> (<code>R/init-template.R</code>).</p>
+<p><code>gert</code>, <code>gh</code> (Git/GitHub), <code>rmarkdown</code>, <code>quarto</code>, <code>bookdown</code>, <code>knitr</code> (document rendering), <code>testthat</code> ≥ 3.0 (testing), <code>devtools</code>, <code>usethis</code>, <code>roxygen2</code> (development). <code>usethis</code> is for tests only (<code><a href="https://usethis.r-lib.org/reference/proj_utils.html" class="external-link">usethis::with_project()</a></code>): projr’s own code must not call it. Project setup creates GitHub repositories through <code><a href="reference/dot-gh_request.html">.gh_request()</a></code> (<code><a href="reference/dot-gh_repo_create_httr.html">.gh_repo_create_httr()</a></code>) and writes licence and README files from <code>inst/templates/</code> (<code>R/init-template.R</code>).</p>
 </div>
 <div class="section level3">
 <h3 id="what-not-to-use">What NOT to use<a class="anchor" aria-label="anchor" href="#what-not-to-use"></a></h3>
@@ -459,9 +459,6 @@
 </tr><tr><td><code>HF_TOKEN_&lt;NAME&gt;</code></td>
 <td>token</td>
 <td>Token for hf remotes with <code>token: &lt;name&gt;</code> (then huggingface_hub’s stored token <code>&lt;name&gt;</code>, then <code>HF_TOKEN</code>/active login)</td>
-</tr><tr><td><code>OSF_PAT</code></td>
-<td>token</td>
-<td>OSF authentication</td>
 </tr></tbody></table></div>
 </div>
 <div class="section level2">

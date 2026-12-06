@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.20.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,18 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0200">0.20.0<a class="anchor" aria-label="anchor" href="#id_0200"></a></h2>
+<ul><li>Build R scripts, hooks and R Markdown run in one separate R session per build, leaving the caller’s session unchanged; <code>PROJR_PROFILE</code> is restored exactly and <code><a href="reference/projr_init_renviron.html">projr_init_renviron()</a></code> asks before writing (#146).</li>
+<li>New <code>post-output</code> hook phase; <code>post</code> hooks run after publication and the development version, and a failing <code>post</code> hook is reported after the build is recorded (#1174). Prerequisites and credentials are checked before <code>build.source</code> fetches, and help and citation files are generated before the output package is built (#1174).</li>
+<li>
+<code>clear-output: post</code> keeps files scripts write directly to final output folders (#1174).</li>
+<li>New opt-in <code>directories.scripts*</code> class with <code>@&lt;label&gt;/...</code> references.</li>
+<li>C++ speed-ups: one-pass directory walking (#1197), reflink recovery snapshots (#1195), threaded hashing with <code>settings.hashing.cores</code> (#1196), CAS copy-and-hash and concurrent S3 downloads (#1193, #1194).</li>
+<li>Windows path-length checks before restores, fetches, extraction and copies (#1171); tracked files are listed with gert when Git is missing (#966).</li>
+<li>Fixes for Windows and macOS: Git index restore line endings, suffixed curl versions, resolved paths in <code><a href="reference/projr_init.html">projr_init()</a></code> and <code><a href="reference/projr_init_workspace.html">projr_init_workspace()</a></code>, and carriage returns in <code><a href="reference/projr_publish_retry.html">projr_publish_retry()</a></code> changelog checks (#1199).</li>
+<li>Website docs updated, including the configuration key reference; leftover OSF references removed.</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0190">0.19.0<a class="anchor" aria-label="anchor" href="#id_0190"></a></h2>
 <ul><li>

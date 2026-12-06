@@ -10,8 +10,8 @@ Copilot) working on the `projr` R package.
 `projr` is an R package that facilitates reproducible and archived
 research projects. Its primary goal is to automate the full lifecycle of
 a research build: rendering documents, bumping versions, committing to
-Git, and archiving outputs to remote destinations (GitHub Releases, OSF,
-or local directories).
+Git, and archiving outputs to remote destinations (local directories,
+GitHub Releases, S3, Hugging Face or Zenodo).
 
 Key architectural patterns:
 
@@ -66,7 +66,8 @@ Key architectural patterns:
   history queries, an unchanged file keeps the version where it first
   appeared or most recently changed.
 - **Remote destinations**: A unified dispatcher pattern (`R/remote.R`)
-  routes file operations to local, GitHub, or OSF backends.
+  routes file operations to local, GitHub, S3 and Hugging Face backends
+  (Zenodo through the GitHub layer).
 - **Internal vs. exported functions**: Internal helpers use a `.` prefix
   (e.g., `.hash_file()`); exported functions use the `projr_` prefix
   (e.g.,
@@ -687,10 +688,9 @@ default ordinary archive layout and its existing histories readable.
 
 ### Suggested / optional dependencies
 
-`gert`, `gh` (Git/GitHub), `osfr` (OSF), `rmarkdown`, `quarto`,
-`bookdown`, `knitr` (document rendering), `testthat` ≥ 3.0 (testing),
-`devtools`, `usethis`, `roxygen2` (development). `usethis` is for tests
-only
+`gert`, `gh` (Git/GitHub), `rmarkdown`, `quarto`, `bookdown`, `knitr`
+(document rendering), `testthat` ≥ 3.0 (testing), `devtools`, `usethis`,
+`roxygen2` (development). `usethis` is for tests only
 ([`usethis::with_project()`](https://usethis.r-lib.org/reference/proj_utils.html)):
 projr’s own code must not call it. Project setup creates GitHub
 repositories through
@@ -982,7 +982,6 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `GITHUB_PAT` | token | GitHub authentication (highest priority) |
 | `GITHUB_PAT_<NAME>` | token | Token for GitHub remotes with `token: <name>` (then git credential `https://<name>@github.com`, then the usual chain) |
 | `HF_TOKEN_<NAME>` | token | Token for hf remotes with `token: <name>` (then huggingface_hub’s stored token `<name>`, then `HF_TOKEN`/active login) |
-| `OSF_PAT` | token | OSF authentication |
 
 ## Ponytail
 

@@ -1,5 +1,39 @@
 # Technical changelog
 
+## 0.20.0
+
+- Build R scripts, hooks and R Markdown run in one separate R session
+  per build, leaving the caller’s session unchanged; `PROJR_PROFILE` is
+  restored exactly and
+  [`projr_init_renviron()`](https://satvilab.github.io/projr/reference/projr_init_renviron.md)
+  asks before writing (#146).
+- New `post-output` hook phase; `post` hooks run after publication and
+  the development version, and a failing `post` hook is reported after
+  the build is recorded (#1174). Prerequisites and credentials are
+  checked before `build.source` fetches, and help and citation files are
+  generated before the output package is built (#1174).
+- `clear-output: post` keeps files scripts write directly to final
+  output folders (#1174).
+- New opt-in `directories.scripts*` class with `@<label>/...`
+  references.
+- C++ speed-ups: one-pass directory walking (#1197), reflink recovery
+  snapshots (#1195), threaded hashing with `settings.hashing.cores`
+  (#1196), CAS copy-and-hash and concurrent S3 downloads (#1193,
+  \#1194).
+- Windows path-length checks before restores, fetches, extraction and
+  copies (#1171); tracked files are listed with gert when Git is missing
+  (#966).
+- Fixes for Windows and macOS: Git index restore line endings, suffixed
+  curl versions, resolved paths in
+  [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
+  and
+  [`projr_init_workspace()`](https://satvilab.github.io/projr/reference/projr_init_workspace.md),
+  and carriage returns in
+  [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
+  changelog checks (#1199).
+- Website docs updated, including the configuration key reference;
+  leftover OSF references removed.
+
 ## 0.19.0
 
 - `build.source` and `get` content entries can select files within a

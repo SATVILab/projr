@@ -4,7 +4,8 @@
 
 Core development standards for the projr R package. This package manages
 reproducible research projects with version control, automated builds,
-and multi-destination deployment (local, GitHub, OSF).
+and multi-destination deployment (local, GitHub, S3, Hugging Face,
+Zenodo).
 
 For language-specific and topic-specific guidelines, see
 `.github/instructions/` directory.
@@ -23,9 +24,9 @@ to `**/*.{yml,yaml}`) - `build-system.instructions.md` - Build process,
 logging, manifest system (applies to build/manifest/hash files) -
 `git-version-control.instructions.md` - Git integration and version
 management (applies to git files) - `authentication.instructions.md` -
-Authentication for GitHub/OSF (applies to auth files) -
-`remote-system.instructions.md` - Remote destinations (GitHub, OSF,
-local) and file operations (applies to `R/remote*.R`)
+Authentication for GitHub (applies to auth files) -
+`remote-system.instructions.md` - Remote destinations (local, GitHub,
+S3, Hugging Face, Zenodo) and file operations (applies to `R/remote*.R`)
 
 ------------------------------------------------------------------------
 
@@ -107,7 +108,8 @@ env vars: `PROJR_OUTPUT_LEVEL`, `PROJR_CLEAR_OUTPUT`,
 **Git:** Auto-commits/pushes via `build.git` settings; uses Git CLI or
 `gert`
 
-**Remotes:** Local, GitHub, OSF destinations; restore:
+**Remotes:** Local, GitHub, S3, Hugging Face and Zenodo destinations;
+restore:
 [`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md),
 [`projr_restore_repo()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)
 
@@ -124,9 +126,6 @@ templates: CC-BY, CC0, Apache-2.0, MIT, Proprietary
 [`.auth_check_github()`](https://satvilab.github.io/projr/reference/dot-auth_check_github.md)
 before `gh::`/`gitcreds::` calls; see
 [`projr_instr_auth_github()`](https://satvilab.github.io/projr/reference/instr_auth.md)
-
-**OSF:** Set `OSF_PAT`; use `.auth_check_osf()` before `osfr::` calls;
-see `projr_instr_auth_osf()`
 
 ------------------------------------------------------------------------
 
