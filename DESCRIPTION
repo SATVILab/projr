@@ -5,14 +5,18 @@ Authors@R: c(
     person("Miguel", "Rodo", email = "miguel.rodo@uct.ac.za",
            role = c("aut", "cre"), comment = c(ORCID = "0000-0002-2036-4878")),
     person("Alexander", "Peslyak", role = "ctb",
-           comment = "Bundled MD5 implementation")
+           comment = "Bundled MD5 implementation"),
+    person("BLAKE3 team", role = "ctb",
+           comment = "Bundled BLAKE3 portable C implementation (CC0 1.0)"),
+    person("usethis authors", role = "cph",
+           comment = "Licence templates in inst/templates")
     )
 Maintainer: Miguel Rodo <miguel.rodo@uct.ac.za>
 Description: Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown'
     documents in a configured order. Record file hashes for each version of
     an analysis. Archive inputs and outputs locally, in 'GitHub' releases,
-    in 'S3' buckets or on 'Hugging Face', and restore the inputs for a
-    checked-out version.
+    in 'Amazon S3' (Simple Storage Service) compatible buckets or on
+    'Hugging Face', and restore the inputs for a checked-out version.
 License: MIT + file LICENSE
 Copyright: 2022 projr authors. See COPYRIGHTS for the bundled MD5 and BLAKE3 code.
 Encoding: UTF-8
@@ -23,6 +27,10 @@ Imports:
     renv (>= 1.1.6), jsonlite, yaml, rprojroot, desc, fs, digest (>= 0.6.26), cli,
     uuid, filelock, callr, processx, ps (>= 1.8.0), gitcreds, curl (>= 6.0.0), askpass, stringi
 LinkingTo: cpp11
+SystemRequirements: Git (optional, for version control),
+    Quarto CLI (optional, for Quarto documents), Pandoc (optional, for
+    R Markdown), Python or uv (optional, for Python scripts and
+    'Hugging Face' remotes)
 Suggests:
     remotes, roxygen2, usethis, gert, gh, codemeta,
     cffr, pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.0.0),

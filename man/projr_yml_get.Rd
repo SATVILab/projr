@@ -22,6 +22,21 @@ With \code{profile = NULL}, local settings in \verb{_projr-local.yml} override t
 active profile settings, which override the defaults in \verb{_projr.yml}.
 Supply a profile name to read its own configuration.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-yml-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("directories:", "  output:", "    path: _output"),
+  "_projr.yml"
+)
+
+projr_yml_get()
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}
 \seealso{
 \code{\link[=projr_yml_check]{projr_yml_check()}}
 }

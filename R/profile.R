@@ -185,6 +185,14 @@ projr_profile_create_local <- function() {
 #' they exist).
 #' `local` corresponds to `_projr-local.yml` and `default` to `_projr.yml`.
 #'
+#' @examples
+#' projr_profile_get()
+#'
+#' # Profiles are selected with an environment variable
+#' old <- Sys.getenv("PROJR_PROFILE", unset = NA)
+#' Sys.setenv(PROJR_PROFILE = "test")
+#' projr_profile_get()
+#' if (is.na(old)) Sys.unsetenv("PROJR_PROFILE") else Sys.setenv(PROJR_PROFILE = old)
 #' @export
 projr_profile_get <- function() {
   profile <- .profile_get_var()

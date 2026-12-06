@@ -1,5 +1,10 @@
 # projr (development version)
 
+* CRAN preparation (#146): `DESCRIPTION` lists the bundled BLAKE3 and
+  licence-template authors and the optional system requirements, and
+  `projr_path_get()`, `projr_path_get_dir()`, `projr_version_get()`,
+  `projr_version_set()`, `projr_yml_get()` and `projr_profile_get()` have
+  runnable examples that work in the temporary directory.
 * New `projr_reconcile()` helper to resolve Git merge conflicts in `projr`'s
   own bookkeeping files (`VERSION`, `DESCRIPTION`'s `Version` field,
   `CHANGELOG.md`, `.projr/builds/`, and `.projr/manifests/`), supporting both

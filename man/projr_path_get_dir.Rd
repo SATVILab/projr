@@ -50,3 +50,19 @@ Also creates the directory if it does not exist, and
 ignores it if requested by \verb{_projr.yml}.
 If the path is relative, then it is calculated with respect to the project directory, but returned relative to the current working directory.
 }
+\examples{
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-dir")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c("directories:", "  raw-data:", "    path: _raw_data"),
+  "_projr.yml"
+)
+
+projr_path_get_dir("raw-data")
+dir.exists("_raw_data")
+
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+}

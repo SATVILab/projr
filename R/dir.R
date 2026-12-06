@@ -27,6 +27,21 @@
 #' their configured final paths. Inputs and cache directories use their configured paths.
 #' @return Character.
 #' Path to directory requested.
+#' @examples
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-dir")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c("directories:", "  raw-data:", "    path: _raw_data"),
+#'   "_projr.yml"
+#' )
+#'
+#' projr_path_get_dir("raw-data")
+#' dir.exists("_raw_data")
+#'
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 #' @rdname projr_path_get_dir
 #' @export
 projr_path_get_dir <- function(
@@ -85,13 +100,23 @@ projr_path_get_dir <- function(
 #' @return Character.
 #' Path to directory requested.
 #'
-#' @details DETAILS
 #' @examples
-#' \dontrun{
-#' if (interactive()) {
-#'   # EXAMPLE1
-#' }
-#' }
+#' # A minimal project in the temporary directory
+#' dir <- file.path(tempdir(), "projr-example-path")
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines(
+#'   c("directories:", "  output:", "    path: _output"),
+#'   "_projr.yml"
+#' )
+#'
+#' # Staging path during a build
+#' projr_path_get("output", "table.csv")
+#' # Final path
+#' projr_path_get("output", "table.csv", safe = FALSE)
+#'
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 #' @rdname projr_path_get
 #' @export
 projr_path_get <- function(

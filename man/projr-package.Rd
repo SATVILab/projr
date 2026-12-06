@@ -6,7 +6,7 @@
 \alias{projr-package}
 \title{projr: Facilitate Reproducible and Archived Projects}
 \description{
-Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown' documents in a configured order. Record file hashes for each version of an analysis. Archive inputs and outputs locally, in 'GitHub' releases, in 'S3' buckets or on 'Hugging Face', and restore the inputs for a checked-out version.
+Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown' documents in a configured order. Record file hashes for each version of an analysis. Archive inputs and outputs locally, in 'GitHub' releases, in 'Amazon S3' (Simple Storage Service) compatible buckets or on 'Hugging Face', and restore the inputs for a checked-out version.
 }
 \seealso{
 Useful links:
@@ -28,6 +28,8 @@ Authors:
 Other contributors:
 \itemize{
   \item Alexander Peslyak (Bundled MD5 implementation) [contributor]
+  \item BLAKE3 team (Bundled BLAKE3 portable C implementation (CC0 1.0)) [contributor]
+  \item usethis authors (Licence templates in inst/templates) [copyright holder]
 }
 
 }
