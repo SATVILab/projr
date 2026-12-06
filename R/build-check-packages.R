@@ -86,7 +86,13 @@ projr_build_check_packages <- function(profile = NULL) {
   pkg_missing <- pkg_required[
     vapply(
       pkg_required,
-      function(x) !requireNamespace(x, quietly = TRUE),
+      function(x) {
+        if (x == "quarto") {
+          !.build_quarto_available()
+        } else {
+          !requireNamespace(x, quietly = TRUE)
+        }
+      },
       logical(1)
     )
   ]

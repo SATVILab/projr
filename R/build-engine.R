@@ -81,6 +81,9 @@
 }
 
 .build_quarto_render <- function(args) {
+  if (!.build_quarto_pkg_available()) {
+    return(.build_quarto_render_cli(args))
+  }
   # A background RStudio job would return before outputs and hooks are ready.
   # Older quarto releases always render synchronously and have no as_job argument.
   .build_user_call(
@@ -95,7 +98,7 @@
 }
 
 .build_engine_quarto_project <- function(args_engine, scripts = NULL) {
-  .dep_install("quarto")
+  .build_quarto_require()
   .cli_step("Rendering Quarto project")
   if (is.null(args_engine[["execute"]]) && .build_notebooks_execute()) {
     restore <- .build_project_notebook_execution(
@@ -124,7 +127,7 @@
 }
 
 .build_engine_qmd <- function(scripts, args_engine, notebook = FALSE) {
-  .dep_install("quarto")
+  .build_quarto_require()
   fn_vec <- if (notebook) scripts else .build_engine_doc_fn_get(scripts, "qmd")
   for (x in fn_vec) {
     .cli_step("Rendering Quarto document {fs::path_rel(x)}")

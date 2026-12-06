@@ -1,14 +1,39 @@
+.build_quarto_pkg_available <- function() {
+  requireNamespace("quarto", quietly = TRUE)
+}
+
 .build_quarto_path <- function() {
-  path <- unname(Sys.which(Sys.getenv("QUARTO_PATH", unset = "quarto")))
-  if (!nzchar(path) && requireNamespace("quarto", quietly = TRUE)) {
+  env <- Sys.getenv("QUARTO_PATH", unset = "")
+  path <- if (nzchar(env)) {
+    if (file.exists(env) && !dir.exists(env)) env else unname(Sys.which(env))
+  } else {
+    unname(Sys.which("quarto"))
+  }
+  if (!nzchar(path) && .build_quarto_pkg_available()) {
     path <- tryCatch(quarto::quarto_path(), error = function(error) "")
   }
   if (length(path) && !is.na(path) && nzchar(path)) path else ""
 }
 
-.build_quarto_project_inspect <- function(profile = NULL) {
-  if (!length(profile) && !nzchar(Sys.getenv("QUARTO_PROFILE"))) {
-    profile <- .profile_config("quarto")$profile
+.build_quarto_available <- function() {
+  .build_quarto_pkg_available() || nzchar(.build_quarto_path())
+}
+
+.build_quarto_require <- function() {
+  if (.build_quarto_available()) {
+    return(invisible(TRUE))
+  }
+  stop(
+    "Quarto is required to render Quarto documents and projects. ",
+    "Install the Quarto CLI (https://quarto.org) and ensure it is on PATH ",
+    "(or set QUARTO_PATH), or install the 'quarto' R package.",
+    call. = FALSE
+  )
+}
+
+.build_quarto_inspect <- function(input = .path_get(), profile = NULL) {
+  if (.build_quarto_pkg_available() && !length(profile)) {
+    return(quarto::quarto_inspect(input, quiet = TRUE))
   }
   quarto <- .build_quarto_path()
   if (!nzchar(quarto)) {
@@ -18,19 +43,216 @@
     quarto,
     c(
       "inspect",
-      .path_get(),
+      as.character(input),
       if (length(profile)) c("--profile", paste(profile, collapse = ","))
     ),
-    error_on_status = FALSE
+    error_on_status = FALSE,
+    cleanup_tree = TRUE
   )
   if (result$status != 0L) {
     stop(
-      "Could not inspect Quarto project: ",
+      "Could not inspect Quarto input: ",
       trimws(result$stderr),
       call. = FALSE
     )
   }
   jsonlite::fromJSON(result$stdout)
+}
+
+.build_quarto_project_inspect <- function(profile = NULL) {
+  if (!length(profile) && !nzchar(Sys.getenv("QUARTO_PROFILE"))) {
+    profile <- .profile_config("quarto")$profile
+  }
+  .build_quarto_inspect(.path_get(), profile = profile)
+}
+
+.build_quarto_cli_args <- function(args) {
+  known <- c(
+    "input",
+    "output_format",
+    "output_file",
+    "execute",
+    "execute_params",
+    "execute_dir",
+    "execute_daemon",
+    "execute_daemon_restart",
+    "execute_debug",
+    "use_freezer",
+    "cache",
+    "cache_refresh",
+    "metadata",
+    "metadata_file",
+    "debug",
+    "quiet",
+    "profile",
+    "quarto_args",
+    "pandoc_args",
+    "as_job"
+  )
+  extra <- setdiff(names(args), known)
+  if (length(extra)) {
+    stop(
+      "Unsupported Quarto CLI option(s): ",
+      paste(extra, collapse = ", "),
+      ". Pass additional flags via quarto_args.",
+      call. = FALSE
+    )
+  }
+
+  cli <- "render"
+  temp_files <- character()
+  if (!is.null(args$input)) {
+    cli <- c(cli, as.character(args$input))
+  }
+  if (!is.null(args$output_format)) {
+    cli <- c(
+      cli,
+      "--to",
+      paste(as.character(args$output_format), collapse = ",")
+    )
+  }
+  if (!is.null(args$output_file)) {
+    cli <- c(cli, "--output", as.character(args$output_file))
+  }
+  if (isTRUE(args$execute)) {
+    cli <- c(cli, "--execute")
+  } else if (isFALSE(args$execute)) {
+    cli <- c(cli, "--no-execute")
+  }
+  if (!is.null(args$execute_params)) {
+    if (
+      is.character(args$execute_params) &&
+        length(args$execute_params) == 1L &&
+        file.exists(args$execute_params)
+    ) {
+      cli <- c(cli, "--execute-params", args$execute_params)
+    } else {
+      params_file <- tempfile("projr-quarto-params-", fileext = ".yml")
+      yaml::write_yaml(
+        args$execute_params,
+        params_file,
+        handlers = list(logical = yaml::verbatim_logical)
+      )
+      temp_files <- c(temp_files, params_file)
+      cli <- c(cli, "--execute-params", params_file)
+    }
+  }
+  if (!is.null(args$execute_dir)) {
+    cli <- c(cli, "--execute-dir", as.character(args$execute_dir))
+  }
+  if (!is.null(args$execute_daemon)) {
+    daemon <- if (isFALSE(args$execute_daemon)) {
+      "0"
+    } else if (isTRUE(args$execute_daemon)) {
+      "300"
+    } else {
+      as.character(args$execute_daemon)
+    }
+    cli <- c(cli, "--execute-daemon", daemon)
+  }
+  if (isTRUE(args$execute_daemon_restart)) {
+    cli <- c(cli, "--execute-daemon-restart")
+  }
+  if (isTRUE(args$execute_debug)) {
+    cli <- c(cli, "--execute-debug")
+  }
+  if (isTRUE(args$use_freezer)) {
+    cli <- c(cli, "--use-freezer")
+  }
+  if (isTRUE(args$cache)) {
+    cli <- c(cli, "--cache")
+  } else if (isFALSE(args$cache)) {
+    cli <- c(cli, "--no-cache")
+  }
+  if (isTRUE(args$cache_refresh)) {
+    cli <- c(cli, "--cache-refresh")
+  }
+  if (!is.null(args$metadata)) {
+    meta_file <- tempfile("projr-quarto-meta-", fileext = ".yml")
+    yaml::write_yaml(
+      args$metadata,
+      meta_file,
+      handlers = list(logical = yaml::verbatim_logical)
+    )
+    temp_files <- c(temp_files, meta_file)
+    cli <- c(cli, "--metadata-file", meta_file)
+  }
+  if (!is.null(args$metadata_file)) {
+    for (mf in as.character(args$metadata_file)) {
+      cli <- c(cli, "--metadata-file", mf)
+    }
+  }
+  if (isTRUE(args$debug)) {
+    cli <- c(cli, "--debug")
+  }
+  if (isTRUE(args$quiet)) {
+    cli <- c(cli, "--quiet")
+  }
+  if (length(args$profile)) {
+    cli <- c(
+      cli,
+      "--profile",
+      paste(as.character(args$profile), collapse = ",")
+    )
+  }
+  if (length(args$quarto_args)) {
+    cli <- c(cli, as.character(args$quarto_args))
+  }
+  if (length(args$pandoc_args)) {
+    cli <- c(cli, as.character(args$pandoc_args))
+  }
+  list(args = cli, temp_files = temp_files)
+}
+
+.build_quarto_render_cli <- function(args) {
+  quarto <- .build_quarto_path()
+  if (!nzchar(quarto)) {
+    .build_quarto_require()
+  }
+  cli <- .build_quarto_cli_args(args)
+  on.exit(unlink(cli$temp_files), add = TRUE)
+  .build_user_call(
+    function(quarto, cli_args) {
+      if (!nzchar(Sys.getenv("QUARTO_R", unset = ""))) {
+        old_r <- Sys.getenv("QUARTO_R", unset = NA_character_)
+        Sys.setenv(QUARTO_R = R.home("bin"))
+        on.exit(
+          if (is.na(old_r)) {
+            Sys.unsetenv("QUARTO_R")
+          } else {
+            Sys.setenv(QUARTO_R = old_r)
+          },
+          add = TRUE
+        )
+      }
+      result <- processx::run(
+        quarto,
+        cli_args,
+        wd = getwd(),
+        error_on_status = FALSE,
+        cleanup_tree = TRUE
+      )
+      if (result$status != 0L) {
+        detail <- trimws(paste(
+          c(
+            if (nzchar(result$stderr)) result$stderr,
+            if (!nzchar(result$stderr) && nzchar(result$stdout)) result$stdout
+          ),
+          collapse = "\n"
+        ))
+        stop(
+          if (nzchar(detail)) {
+            detail
+          } else {
+            paste0("Quarto exited with status ", result$status)
+          },
+          call. = FALSE
+        )
+      }
+      invisible(NULL)
+    },
+    list(quarto, cli$args)
+  )
 }
 
 .build_native_document_command <- function(engine) {
