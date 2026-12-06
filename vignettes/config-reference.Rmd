@@ -302,7 +302,7 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
-| `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. |
+| `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. `post` removes only files from before the build, keeping files scripts wrote there directly. |
 | `build.renv` | `pre`, `post`, `pre-and-post`, `never`; `true`, `auto`, `false` | `pre-and-post` | `true` and `auto` mean `pre-and-post`; `false` means `never`. Only applies to projects that use renv. |
 
 A script entry is one of:

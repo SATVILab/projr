@@ -344,7 +344,10 @@ Copies files from safe (cache) directories to final (unsafe) directories:
 - `.projr/v0.0.2/output` → `_output`
 - Safe `docs` directory → `docs`
 
-If `clear_output = "post"`, the final directories are cleared before copying.
+If `clear_output = "post"`, the final directories are cleared before copying:
+projr removes the files that were there before the build and are unchanged.
+Files a script wrote or rewrote directly in a final directory during the
+build are kept.
 
 An output directory can include other declared directories by label. For
 example, to publish a bundle of raw measurements, rendered reports and tables,
