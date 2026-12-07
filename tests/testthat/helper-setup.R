@@ -451,3 +451,16 @@
 .test_path_real <- function(path) {
   normalizePath(as.character(path), winslash = "/", mustWork = FALSE)
 }
+
+.test_add_legacy_script <- function(
+  path,
+  title,
+  stage,
+  cue = NULL,
+  profile = "default"
+) {
+  scripts <- .yml_script_get(profile)
+  scripts[[title]] <- list(stage = stage, path = path)
+  scripts[[title]][["cue"]] <- cue
+  .yml_script_set(scripts, profile)
+}

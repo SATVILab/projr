@@ -1,5 +1,9 @@
 # projr (development version)
 
+* Deprecated `projr_yml_script_add()` and its pre/post wrappers in favour of
+  `projr_yml_hooks_add()` and its wrappers. The deprecated helpers now append
+  paths to `build.hooks` and, for all-build cues, to `dev.hooks` (#1248).
+
 * Windows R 4.1 and older-dependency compatibility fixes (#1199):
   - Windows path-length checks no longer fail in `base::dirname()` on paths of
     260 characters or more, and now stop early before CAS and manifest store
