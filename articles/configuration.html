@@ -1760,6 +1760,119 @@ restores each checkout’s dependencies and runs development builds.
 <code>projr_comp_run(build = "dev", restore = TRUE)</code> applies the
 same override locally. The badge is added to README.Rmd when
 available.</p>
+</div>
+<div class="section level3">
+<h3 id="production-builds-in-github-actions">Production builds in GitHub Actions<a class="anchor" aria-label="anchor" href="#production-builds-in-github-actions"></a>
+</h3>
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_init_gha.html">projr_init_gha</a></span><span class="op">(</span><span class="st">"production"</span><span class="op">)</span></span></code></pre></div>
+<p>Commit the workflow and dispatch <strong>Projr production</strong>
+from the repository’s default branch. Choose a patch, minor or major
+bump and optionally enter comma-separated projr profiles. The job checks
+out the default branch with full history, restores dependencies from the
+selected renv lockfile or DESCRIPTION, and passes the checkout root
+explicitly to the unattended build. Set <code>r_version</code> to choose
+the runner’s R version and <code>projr_ref</code> to choose the projr
+version to install. Use a release tag or commit SHA for repeatable
+setup.</p>
+<p>The workflow serializes production builds and uses the Actions bot
+identity. Configure <code>build.git</code> and <code>build.dest</code>
+as for a local production build. Provide raw inputs in the fresh
+checkout through <code>build.source</code> or a provisioning step before
+the build. The generated workflow sets
+<code>PROJR_AUTO_INSTALL=false</code>. Add any packages, system
+libraries, or external tools required by your archive backends to the
+runner setup. The job’s <code>GITHUB_TOKEN</code> allows it to push and
+publish in the workflow repository when repository and branch rules
+permit. For an archive in a different GitHub repository, set the
+remote’s <code>token</code> to a credential name such as
+<code>archive</code> and map an Actions secret such as
+<code>PROJR_GITHUB_PAT_ARCHIVE</code> to <code>GITHUB_PAT_ARCHIVE</code>
+in the production step. GitHub reserves the <code>GITHUB_</code> prefix
+for its own secrets. See <a href="https://docs.github.com/en/actions/reference/security/secrets#naming-your-secrets" class="external-link">GitHub’s
+Actions secret naming rules</a>.</p>
+<p>The generated step includes example mappings for
+<code>HF_TOKEN_ARCHIVE</code>, <code>ZENODO_TOKEN_ARCHIVE</code>,
+<code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code> and
+<code>AWS_SESSION_TOKEN</code>. Enable the mappings your destinations
+need and adjust named-token suffixes to match their configured names.
+Keep credential values in Actions secrets and use only credential names
+in <code>_projr.yml</code>.</p>
+<p>If Git accepts the build commit but publication fails, retry from the
+original publishing checkout with its verified files and
+<code>.projr/pending-publications/</code>.</p>
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_publish_retry.html">projr_publish_retry</a></span><span class="op">(</span>project <span class="op">=</span> <span class="st">"/path/to/publishing/checkout"</span>, version <span class="op">=</span> <span class="st">"1.2.3"</span><span class="op">)</span></span></code></pre></div>
+<p>The retry keeps the original version and sends the remaining
+destinations. For local, GitHub and S3 destinations, it can recover an
+interrupted write by using the original checkout’s verified rollback
+journal and archive claim. Titles that publish to the same archive
+finalize it together. Native Hugging Face buckets use the saved receipt
+and any pending close plan to resume publication. A bucket’s publication
+marker can block readers until the retry completes.</p>
+<p>The generated GitHub-hosted job discards its checkout at teardown.
+Losing that checkout can leave an archive claim or bucket marker without
+the local state required to recover it. For retryable publication, use a
+persistent self-hosted runner with a dedicated checkout on persistent
+storage. Point the workflow job at that runner and keep the checkout,
+verified outputs, and <code>.projr/pending-publications/</code> after
+failure. Run the retry there on the publishing branch before a fresh
+checkout or another build replaces its state. Keep that state
+private.</p>
+<p>If a hosted runner has already disappeared, use the job log and
+accepted Git commit to identify the build and inspect the destination
+before dispatching another production build. An interruption before the
+journal was created or the loss of required local state calls for
+operator recovery.</p>
+</div>
+<div class="section level3">
+<h3 id="isolated-reproduction-in-github-actions">Isolated reproduction in GitHub Actions<a class="anchor" aria-label="anchor" href="#isolated-reproduction-in-github-actions"></a>
+</h3>
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_init_gha.html">projr_init_gha</a></span><span class="op">(</span><span class="st">"reproduce"</span><span class="op">)</span></span></code></pre></div>
+<p>Commit the workflow to a repository you control and dispatch
+<strong>Projr reproduction</strong> there. Enter a public GitHub
+<code>owner/repo</code> or leave the repository blank for the workflow
+repository. Set a branch, version, commit or archive as needed. With
+neither version nor commit, the job replays the latest completed build
+on the selected branch.</p>
+<p>The hosted runner supplies a fresh VM. The workflow in your
+repository sets the job’s read-only permissions. The target’s workflow
+files and devcontainer configuration are treated as checkout files.
+Projr prepares the comparison and fetches verified inputs before
+executing analysis code. A read-only GitHub token can fetch the workflow
+repository and its archive. Public third-party inputs and package
+sources are fetched without credentials.</p>
+<p>Within the VM, Bubblewrap supplies a separate filesystem view,
+process namespace and network namespace for installation, project
+startup, scripts, hooks and renderers. The replay receives the checkout,
+staged input and package files, and runner tools. It has an empty home
+directory, a restricted environment and runs in a network namespace
+isolated from the host. The Linux fixture in
+<code>tests/integration/gha-reproduce.R</code> exercises this boundary
+with Bubblewrap for both renv and DESCRIPTION. Hosted results depend on
+the runner supporting the same sandbox options. A renv lockfile pins
+dependencies to package sources available through a public repository or
+a checked-in renv cellar. Some renv versions also request metadata from
+Git-hosted package sources during restore. Such locks can fail offline
+even after the source archives have been downloaded. A DESCRIPTION alone
+uses unpinned repository packages and staging resolves its version
+constraints before replay. Record nonstandard dependencies from
+<code>Remotes</code> or <code>Additional_repositories</code> in a
+lockfile. Supply system libraries and tools in the runner setup, and
+match <code>r_version</code> to the target analysis when needed.</p>
+<p>The job prints the comparison by directory and uploads
+<code>projr-comparison.json</code> with the directory and file statuses.
+A mismatch fails the job and still uploads the comparison. The workflow
+uploads only the comparison report. The report identifies the code,
+build and metadata commits and records <code>replay_mode: cold</code>
+with an empty <code>restored_cache</code> list. Use
+<code>projr_reproduce(cache = ...)</code> for a cache-assisted
+replay.</p>
+</div>
+<div class="section level3">
+<h3 id="devcontainer-validation">Devcontainer validation<a class="anchor" aria-label="anchor" href="#devcontainer-validation"></a>
+</h3>
 <p>Use <code>projr_init_devcontainer(r_version = "lockfile")</code> to
 create a devcontainer for the R version in <code>renv.lock</code>. Use
 <code>projr_init_gha("devcontainer")</code> to validate it in GitHub
@@ -1787,7 +1900,7 @@ whether to keep the local files, replace them or cancel. Otherwise
 same label and <code>build.source</code> does not choose one, name it
 with <code>remote</code>. <code>version = "current"</code> restores this
 checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does.</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-survey"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>

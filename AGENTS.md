@@ -570,10 +570,14 @@ protected from cleanup and replay.
   (`R/remote-s3.R`, transport in `R/remote-s3-client.R` via the optional
   `paws.storage`). Object stores have no directories: a “directory”
   exists when a key exists under it, and an empty version is a zero-byte
-  `.projr-empty` object. The bucket root is `.` in handles. Stage
-  metadata (manifests) in a temporary directory and upload `FORMAT`
-  last. Claim a destination with a conditional `If-None-Match: *` PUT of
-  `<prefix>/.projr/build.lock`. Never put credentials in `_projr.yml`.
+  `.projr-empty` object. The bucket root is `.` in handles. Inventory
+  the prefix under the claim and download first-touch rollback backups
+  in bounded batches. Install retrieval payloads by rename from private
+  stages on the destination filesystem after generation verification.
+  Stage metadata (manifests) in a temporary directory and upload
+  `FORMAT` last. Claim a destination with a conditional
+  `If-None-Match: *` PUT of `<prefix>/.projr/build.lock`. Never put
+  credentials in `_projr.yml`.
 - `remotes.hf.<title>` (`repo` required; `repo-type`, `revision`,
   `prefix`, `token`) uses the same layout in a Hugging Face Hub
   repository (`R/remote-hf.R`, transport in `R/remote-hf-client.R`).
@@ -685,6 +689,17 @@ default ordinary archive layout and its existing histories readable.
   directories. Return overall and per-directory matches plus per-file
   statuses. A recorded empty directory can match. Missing hashes prevent
   a successful comparison.
+- The `projr_init_gha("reproduce")` workflow uses its host repository’s
+  read-only permissions. Stage checkout metadata, verified inputs and
+  dependency downloads before starting the offline Bubblewrap sandbox.
+  Keep credentials, Actions command files and the report directory
+  outside the replay sandbox. Compare against the staged baseline in a
+  separate read-only sandbox and upload only the comparison.
+- Share pinned R, Pandoc, Quarto and projr setup across the analysis,
+  production and reproduction workflows. Production dispatches run on
+  the default branch with full Git history, serialize within the
+  repository and pass the checkout root explicitly. Scope archiving
+  credentials to the build step.
 
 ### Destination and directory templates
 

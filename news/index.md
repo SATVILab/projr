@@ -2,6 +2,16 @@
 
 ## projr (development version)
 
+- S3 publications inventory the claimed prefix once and back up
+  overwritten objects concurrently. Retrieval stages payloads on the
+  destination filesystem so verified files can be installed by rename.
+
+- [`projr_init_gha()`](https://satvilab.github.io/projr/reference/projr_init_gha.md)
+  generates default-branch production workflows and isolated
+  reproduction workflows with per-file comparison artifacts
+  ([\#1242](https://github.com/SATVILab/projr/issues/1242),
+  [\#1235](https://github.com/SATVILab/projr/issues/1235)).
+
 - S3 archives and latest destinations transfer small payload files
   concurrently and retry individual requests on HTTP 429 and 5xx
   responses. Set `PROJR_S3_CONCURRENCY` to change the default of eight

@@ -155,15 +155,19 @@ before using the returned token.</p>
 <span><span class="co"># After checking the writer and any checkout recovery snapshots:</span></span>
 <span><span class="fu"><a href="../reference/projr_build_unlock.html">projr_build_unlock</a></span><span class="op">(</span>project <span class="op">=</span> <span class="st">"."</span>, confirm <span class="op">=</span> <span class="va">token</span><span class="op">)</span></span></code></pre></div>
 <p>The preview shows available owner information and any recovery
-directories. A live local owner or a changed lock prevents removal. For
-a killed production build, preserve <code>.projr/recovery/</code> and
-inspect <code>git status</code>, the current version and any changed
+directories. A live local owner or a change detected during confirmation
+prevents removal. Coordinate with anyone else using the checkout before
+confirming. A client that bypasses the unlock guard can replace the lock
+between the final check and deletion.</p>
+<p>For a killed production build, preserve <code>.projr/recovery/</code>
+and inspect <code>git status</code>, the current version and any changed
 outputs before rebuilding. Each new complete snapshot includes a
 <code>state.rds</code> with its attempt, the directory copy locations,
 the original file bytes and the staged entries reported by command-line
 Git when available. Unlocking leaves these files and the working tree as
-they are. Check whether the build commit landed before deciding which
-files need recovery.</p>
+they are. Check the Git history before restoring files. If the
+post-build commit landed, keep the committed build state. A crash
+immediately after the commit can leave a snapshot of the old state.</p>
 <p>Publishing takes a separate claim at the archive. See <a href="collaboration.html#recover-when-a-collaborator-gets-there-first">Collaboration</a>
 for archive recovery.</p>
 <p>Review configured directories and destinations before building an
