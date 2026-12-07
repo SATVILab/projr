@@ -501,11 +501,21 @@ take precedence.
 
 | Key | Values | Default | Notes |
 |----|----|----|----|
-| `remotes.local.<title>.path` | Path | None | Required. Relative to the project root or absolute. Accepts [templates](#templates). |
+| `remotes.local.<title>.path` | Path | None | Required. Relative to the project root or absolute. Accepts [templates](#templates). A publishing destination must be outside configured non-cache directories, the cache-store directory and any cache directory hashed or sent by the build. Its payload and metadata paths must also be disjoint from analysis directories. |
 | `remotes.local.<title>.ignore` | `git`, `rbuild` | Both | Limits the generated ignore rule for a path inside the checkout to `.gitignore` or `.Rbuildignore`. |
 
 A one-off `archive_local` build registers `remotes.local.archive` with
 `path: _archive`.
+
+An archive with `path-append-label: false` reserves its root for
+publication. With label prefixes, each payload directory and the
+reserved metadata paths must have their own locations.
+
+When `directories.docs.path` is `"."`, the final docs directory is the
+entire checkout. To use an ordinary local archive inside that checkout,
+set `directories.docs.hash: false` and omit `docs` from all selected
+publication destinations. Use a dedicated docs directory to publish docs
+while keeping the archive inside the checkout.
 
 ### `remotes.github`
 

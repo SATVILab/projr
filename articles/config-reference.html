@@ -1406,7 +1406,10 @@ with the values listed under <a href="#build.source"><code>build.source</code></
 <td><code>remotes.local.&lt;title&gt;.path</code></td>
 <td>Path</td>
 <td>None</td>
-<td>Required. Relative to the project root or absolute. Accepts <a href="#templates">templates</a>.</td>
+<td>Required. Relative to the project root or absolute. Accepts <a href="#templates">templates</a>. A publishing destination must be
+outside configured non-cache directories, the cache-store directory and
+any cache directory hashed or sent by the build. Its payload and
+metadata paths must also be disjoint from analysis directories.</td>
 </tr>
 <tr class="even">
 <td><code>remotes.local.&lt;title&gt;.ignore</code></td>
@@ -1421,6 +1424,16 @@ with the values listed under <a href="#build.source"><code>build.source</code></
 </table>
 <p>A one-off <code>archive_local</code> build registers
 <code>remotes.local.archive</code> with <code>path: _archive</code>.</p>
+<p>An archive with <code>path-append-label: false</code> reserves its
+root for publication. With label prefixes, each payload directory and
+the reserved metadata paths must have their own locations.</p>
+<p>When <code>directories.docs.path</code> is <code>"."</code>, the
+final docs directory is the entire checkout. To use an ordinary local
+archive inside that checkout, set
+<code>directories.docs.hash: false</code> and omit <code>docs</code>
+from all selected publication destinations. Use a dedicated docs
+directory to publish docs while keeping the archive inside the
+checkout.</p>
 </div>
 <div class="section level3">
 <h3 id="remotes-github">

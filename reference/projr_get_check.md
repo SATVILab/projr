@@ -100,7 +100,7 @@ projr_build_patch(msg = "First build", project = dir)
 #> • Recording build metadata
 #> ✔ Build completed successfully
 projr_get_check("local", path = dir, label = "output", verify = TRUE)
-#> ✔ output [project:/tmp/Rtmpt5kKOu/projr-example-get-check]: verified
+#> ✔ output [project:/tmp/RtmpkJrWFd/projr-example-get-check]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -112,7 +112,7 @@ projr_get_check("local", path = dir, label = "output", verify = TRUE)
 #> 
 #> $directories
 #>    label                                         archive version manifest
-#> 1 output project:/tmp/Rtmpt5kKOu/projr-example-get-check  v0.0.2     TRUE
+#> 1 output project:/tmp/RtmpkJrWFd/projr-example-get-check  v0.0.2     TRUE
 #>   available verified   status detail
 #> 1      TRUE     TRUE verified       
 #> 
