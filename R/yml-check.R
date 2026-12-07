@@ -412,6 +412,7 @@ projr_yml_check <- function(profile = NULL) {
   .yml_build_check_label(profile)
   .yml_build_check_git(profile)
   .yml_build_check_renv(profile)
+  .python_environment_settings(profile)
   .yml_build_check_dest(profile)
   .yml_build_check_source(profile)
   .yml_pipelines_check(profile)
@@ -439,6 +440,7 @@ projr_yml_check <- function(profile = NULL) {
       "cite",
       "restrictions",
       "renv",
+      "python",
       "dest",
       "source",
       "pipeline",

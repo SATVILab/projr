@@ -32,6 +32,7 @@
     commit = input("COMMIT"),
     path = "project",
     destination = input("DESTINATION") %||% "archive",
+    cache = "none",
     inspect_sources = FALSE,
     finish = function(
       build,
@@ -39,8 +40,10 @@
       scratch,
       renv_profile,
       cached,
-      interpreter_versions
+      interpreter_versions,
+      python_environment
     ) {
+      .gha_check_python_environment(python_environment)
       .gha_reproduce_plan(build, baseline, renv_profile, interpreter_versions)
     }
   )

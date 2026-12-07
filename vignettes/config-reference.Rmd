@@ -114,6 +114,7 @@ build:
     push: true                     # default true
     tag: false                     # true | false | template string; default false
   renv: pre-and-post               # pre | post | pre-and-post | never (also true, false, auto)
+  python: false                   # opt in with {manager: uv, snapshot: pre-and-post}
   readme: true                     # default true
   execute-notebooks: true          # default true
   clear-output: never              # pre | post | never; default never
@@ -327,6 +328,9 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
 | `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final output directories. `post` removes only files that were there before the build and are unchanged, keeping files scripts wrote there directly. |
 | `build.renv` | `pre`, `post`, `pre-and-post`, `never`; `true`, `auto`, `false` | `pre-and-post` | `true` and `auto` mean `pre-and-post`; `false` means `never`. Only applies to projects that use renv. |
+| `build.python` | Mapping or `false` | Unset | Opts in to an existing project-local `.venv` for scripts and hooks. |
+| `build.python.manager` | `uv`, `requirements` | Required when enabled | Uses `pyproject.toml` and `uv.lock`, or `requirements.txt` and `requirements.lock`, respectively. |
+| `build.python.snapshot` | `pre`, `post`, `pre-and-post`, `never` | `pre-and-post` | Production snapshot phases. `never` requires an existing lock matching the installed dependencies. |
 
 A script entry is one of:
 
@@ -590,7 +594,7 @@ entries keyed before `pipeline` run first, entries keyed after it run last.
 | `settings.r.version` | Quoted, comma-separated numeric version comparisons | Unset | Both the calling and child R must satisfy every comparison. |
 | `settings.r.path` | Path to Rscript | Calling R installation | Put in your Git-ignored `_projr-local.yml`. Selects the installation for child R sessions, including Bookdown and reproduction. |
 | `settings.python.version` | Quoted, comma-separated numeric version comparisons | Unset | Checked for every build when set. |
-| `settings.python.path` | Path to Python | First working `python3` or `python` | Put in your Git-ignored `_projr-local.yml`. `PROJR_PYTHON` takes precedence. |
+| `settings.python.path` | Path to Python | First working `python3` or `python` | Put in your Git-ignored `_projr-local.yml`. `PROJR_PYTHON` takes precedence. For a managed project, builds use `.venv` and replay uses this setting to select its base Python. |
 | `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | `metadata.version-format` is the older location. |
 | `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto and R Markdown HTML. Set `false` to disable embedding (passes `self_contained: false` to standalone R Markdown HTML formats and leaves Quarto's default); document YAML and `args_engine` take precedence, and Quarto/Bookdown projects are unaffected. |
 | `settings.content-cache` | `true`, `false` | `false` | Default retention for verified downloads. With no store label selected, the store is `.projr/content/cache/` in the checkout. |

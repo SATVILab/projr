@@ -35,6 +35,9 @@
 * Declare supported R and Python versions and machine-local interpreter paths.
   Builds validate versions before writing, record them, and report differences
   during reproduction (#1239).
+* Opt in to a project Python environment with `build.python`. Builds run
+  scripts and hooks in an existing `.venv` and record the dependency lock.
+  Reproduction verifies that lock and restores the environment (#1238).
 * Deprecated `projr_yml_script_add()` and its pre/post wrappers in favour of
   `projr_yml_hooks_add()` and its wrappers (#1248). The deprecated helpers
   append unique paths regardless of `title` or `overwrite`. Pass

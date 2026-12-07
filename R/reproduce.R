@@ -30,6 +30,9 @@
 #'   selects a renv profile via `profile.renv`). With only
 #'   a DESCRIPTION, pak installs its dependencies and their versions are
 #'   unpinned. With neither file, the analysis uses the available R libraries.
+#'   When the build recorded a Python environment, replay verifies the lockfile
+#'   and restores its dependencies into the clone's `.venv` before running hooks
+#'   or scripts.
 #'   The input, output and cache paths used during replay must be inside the
 #'   clone. Archives can be stored elsewhere.
 #' @return A list with `exact` for the whole comparison, a `directories` data
@@ -38,8 +41,9 @@
 #'   with each label, relative path and status. The result also identifies the
 #'   checkout path, version, code commit, build record commit, archive metadata
 #'   commit and dependency method. `dependencies$packages` lists package names and versions,
-#'   `dependencies$pinned` indicates whether the run used a lockfile, and
+#'   `dependencies$pinned` indicates whether the R dependencies used a lockfile, and
 #'   `dependencies$renv_profile` records any renv profile used.
+#'   `dependencies$python_environment` identifies any verified Python lockfile.
 #'   A missing baseline cannot produce an exact match. `replay_mode` is
 #'   `"cold"` or `"cache-assisted"`. `restored_cache` has one row per restored
 #'   cache, with columns `label` and `snapshot` (the verified manifest snapshot
@@ -76,14 +80,16 @@ projr_reproduce <- function(
       scratch,
       renv_profile,
       cached,
-      interpreter_versions
+      interpreter_versions,
+      python_environment
     ) {
       dependencies <- .reproduce_run(
         build$version,
         scratch,
         renv_profile = renv_profile,
         cached = cached,
-        interpreter_versions = interpreter_versions
+        interpreter_versions = interpreter_versions,
+        python_environment = python_environment
       )
       c(
         .reproduce_compare(baseline),
@@ -220,9 +226,10 @@ projr_reproduce <- function(
     build,
     baseline,
     scratch,
-    renv_profile,
-    cached,
-    record$interpreter_versions
+    renv_profile = renv_profile,
+    cached = cached,
+    interpreter_versions = record$interpreter_versions,
+    python_environment = record$python_environment
   )
 }
 
