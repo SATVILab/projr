@@ -1,5 +1,48 @@
 # Technical changelog
 
+## 0.22.0
+
+* Group titles that publish to the same archive under one claim. Publish
+  completion metadata only after every selected title finishes. Use
+  `projr_publish_retry()` to resume an accepted build from the original
+  checkout. Use `projr_build_unlock()` to inspect an abandoned checkout lock.
+* Publish to native Hugging Face Storage Buckets with Xet and transfer ordinary
+  S3 payloads concurrently. With 250 files, 40 ms per Moto request and the same
+  concurrent transfer code, batching S3 journal backups reduced a fresh complete
+  publication from 22.1 to 6.4 seconds and a full latest replacement from 39.5
+  to 10.3 seconds. Both archives passed verification.
+* Reproduce with verified archived cache inputs and report the replay mode and
+  snapshot IDs. Set `directories.<cache-label>.content: true` to retain
+  verified input objects for offline restores.
+* Check and record R and Python versions. Opt in to a project Python environment
+  for local builds and reproduction, using uv or pinned requirements.
+* Generate GitHub Actions workflows for production builds and isolated cold
+  reproduction. Clarify the migration from legacy YAML script hooks.
+
+### Recovery and validation limits
+
+* Local, GitHub and S3 recovery requires the original checkout and a complete
+  journal. A crash before journal creation, lost recovery state, or an
+  unconfirmed writer requires operator verification. S3 rollback assumes
+  consistent endpoint listings under the publication claim. The performance
+  and recovery tests used Moto. A live Hugging Face S3 gateway was outside
+  these checks.
+* An ephemeral Actions runner can discard the receipt and saved payloads
+  needed to recover an interrupted publication, including an HF bucket
+  close. Keep the original checkout and its recovery state on a persistent
+  runner when automatic retry is required.
+* Authenticated native HF bucket writes, restores and retries were tested
+  with mocks. Live checks covered public Xet reads, including zero-byte
+  files and rejection of a stale generation.
+* The generated hosted workflows reject managed Python environments. Local
+  replay verifies the requirements lock contents. Distribution artifact
+  hashes, multi-platform requirements locks, and managed Python in notebooks
+  and rendered documents are follow-up work.
+* Linux Bubblewrap fixtures exercised both R dependency methods. A hosted
+  end-to-end run and exact replay of a public cross-repository archive remain
+  unverified. Some renv versions request Git repository metadata during the
+  offline phase even after locked sources have been staged.
+
 ## 0.21.1
 
 * Production builds no longer fail with "subscript out of bounds" after copying
