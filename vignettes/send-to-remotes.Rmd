@@ -431,14 +431,21 @@ Buckets support the `archive` and `latest` layouts, including the same
 `VERSION`, manifest and history files. Files transfer in parallel through
 the native bucket API and restores verify them against the manifest.
 
-Schedule one publisher per bucket prefix. The native bucket API applies
-batches non-transactionally and offers no exclusive create for the
-publication marker. projr writes `<prefix>/.projr/publish.json` before sending
-and removes it after updating `VERSION`. Readers refuse an incomplete
-publication. If the interrupted build was pushed to its Git upstream, run
+Schedule one publisher for each set of overlapping bucket prefixes, including
+parent and child prefixes. This applies to every client that can write those
+keys, including clients using the S3 gateway. Keep reads of an overlapping
+parent or child archive outside the publication window. Each archive checks
+the marker at its own root. Use one transport for reads and writes that can
+overlap in time. The native and S3 transports use different publication markers. The native bucket API applies batches non-transactionally
+and offers no exclusive create for the publication marker. projr writes `<prefix>/.projr/publish.json` before sending
+and removes it after updating `VERSION`. Native readers check the marker and
+publication generation around listing and transfers, and ask you to retry if
+either changes. If the interrupted build was pushed to its Git upstream, run
 `projr_publish_retry()` from the publishing checkout with its saved receipt.
-If no receipt exists, inspect the partial data and metadata before removing
-the marker and publishing again.
+Keep the receipt and its staged files if you need to retry from a hosted
+runner. An ephemeral runner may be discarded along with that state. If no
+receipt exists, inspect the partial data and metadata before removing the
+marker and publishing again.
 
 ## Customization Options
 

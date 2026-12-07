@@ -408,7 +408,8 @@
       } else if (source$type == "hf") {
         found <- .with_hf_target(
           source$target,
-          .get_hf_label(source, label, version, snap, dest, hashing)
+          .get_hf_label(source, label, version, snap, dest, hashing),
+          snapshot = source$hf_snapshot
         )
       } else if (source$type == "github") {
         found <- .with_github_token(
@@ -695,10 +696,10 @@
 
 # As `.get_s3_label()`, for a Hugging Face repository.
 .get_hf_label <- function(source, label, version, snap, dest, hashing) {
+  .hf_check_not_publishing(source$root)
   if (!length(snap$files)) {
     return(TRUE)
   }
-  .hf_check_not_publishing(source$root)
   for (v in unique(c(version, snap$versions))) {
     key <- .hf_key(.remote_get_path_rel_hierarchy(
       source$root,

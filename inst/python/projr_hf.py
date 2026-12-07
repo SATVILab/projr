@@ -204,12 +204,34 @@ def cmd_create(args):
     return {"url": str(url)}
 
 
+def _bucket_state(api, args):
+    """Read the control objects directly, without a paginated tree listing."""
+    prefix = args.get("path") or ""
+    keys = [
+        "/".join(filter(None, (prefix, key)))
+        for key in (".projr/publish.json", ".projr/generation", "VERSION")
+    ]
+    hashes = {item.path: item.xet_hash for item in api.get_bucket_paths_info(args["repo"], keys)}
+    return {key: hashes.get(key) for key in keys}
+
+
+def _check_bucket_state(observed, expected):
+    if observed != expected:
+        raise RuntimeError("Hugging Face bucket publication changed during the read. Retry the read.")
+
+
+def cmd_bucket_check(args):
+    _check_bucket_state(_bucket_state(_api(args), args), args["bucket_state"])
+    return {}
+
+
 def cmd_snapshot(args):
     from huggingface_hub.errors import EntryNotFoundError
 
     api = _api(args)
     path = args.get("path") or ""
     if args.get("repo_type") == "bucket":
+        state = _bucket_state(api, args)
         try:
             entries = api.list_bucket_tree(args["repo"], prefix=path or None, recursive=True)
             files = [
@@ -221,7 +243,10 @@ def cmd_snapshot(args):
             # An absent prefix is empty. Check the bucket itself in case it is missing.
             api.bucket_info(args["repo"])
             files = []
-        return {"files": files}
+        _check_bucket_state(_bucket_state(api, args), state)
+        listed = {item["path"]: item["blob_id"] for item in files if item["path"] in state}
+        _check_bucket_state({key: listed.get(key) for key in state}, state)
+        return {"files": files, "bucket_state": state}
     oid = api.repo_info(revision=args.get("revision") or "main", **_repo(args)).sha
     files = []
     try:
@@ -292,6 +317,10 @@ def cmd_commit(args):
 def _download_bucket(args):
     from huggingface_hub import BucketFile
 
+    api = _api(args)
+    state = args.get("bucket_state")
+    if state is not None:
+        _check_bucket_state(_bucket_state(api, args), state)
     items = args["files"]
     limit = args.get("max_bytes")
     with tempfile.TemporaryDirectory(prefix="projr-hf-") as tmp:
@@ -303,7 +332,9 @@ def _download_bucket(args):
                     type="file", path=source, size=item["size"], xetHash=item["xet_hash"]
                 )
             files.append((source, os.path.join(tmp, str(index))))
-        _api(args).download_bucket_files(args["repo"], files, raise_on_missing_files=True)
+        api.download_bucket_files(args["repo"], files, raise_on_missing_files=True)
+        if state is not None:
+            _check_bucket_state(_bucket_state(api, args), state)
         for (_, partial), item in zip(files, items):
             if limit is not None and os.path.getsize(partial) > limit:
                 raise ValueError("Downloaded file exceeds PROJR_MAX_DOWNLOAD_SIZE.")
@@ -378,6 +409,7 @@ COMMANDS = {
     "save": cmd_save,
     "create": cmd_create,
     "snapshot": cmd_snapshot,
+    "bucket_check": cmd_bucket_check,
     "commit": cmd_commit,
     "download": cmd_download,
     "tags": cmd_tags,

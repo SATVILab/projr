@@ -64,6 +64,27 @@
   fake$read <- function(path_in_repo, revision = fake$head) {
     readLines(fake$trees[[resolve(revision)]][[path_in_repo]])
   }
+  bucket_state <- function(tree, path = "") {
+    keys <- vapply(
+      c(".projr/publish.json", ".projr/generation", "VERSION"),
+      function(key) .hf_key(path, key),
+      ""
+    )
+    stats::setNames(
+      lapply(keys, function(key) {
+        if (key %in% names(tree)) unname(tools::md5sum(tree[[key]]))
+      }),
+      keys
+    )
+  }
+  check_state <- function(args) {
+    observed <- bucket_state(fake$trees[[fake$head]], args$path %||% "")
+    if (
+      !is.null(args$bucket_state) && !identical(observed, args$bucket_state)
+    ) {
+      stop("Hugging Face bucket publication changed during the read.")
+    }
+  }
   fake$commits <- function() {
     Filter(function(x) identical(x$cmd, "commit"), fake$calls)
   }
@@ -89,6 +110,9 @@
         }
         list(
           oid = if (!identical(args$repo_type, "bucket")) oid,
+          bucket_state = if (identical(args$repo_type, "bucket")) {
+            bucket_state(tree, prefix)
+          },
           files = lapply(paths, function(p) {
             list(
               path = p,
@@ -107,7 +131,12 @@
           list(oid = fake$commit(args$operations, args$parent))
         }
       },
+      bucket_check = {
+        check_state(args)
+        list()
+      },
       download = {
+        check_state(args)
         oid <- if (identical(args$repo_type, "bucket")) {
           fake$head
         } else {

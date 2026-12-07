@@ -24,11 +24,14 @@
 
 .hf_bucket_close_plan <- function(session) {
   keys <- names(session$meta) %||% character()
-  history <- .hf_key_vec(file.path(session$root, c(.pub_files(), "VERSION")))
+  closing <- .hf_key_vec(file.path(
+    session$root,
+    c(.pub_files(), "VERSION", ".projr/generation")
+  ))
   format <- intersect(.hf_key(session$root, "manifests", "FORMAT"), keys)
   batches <- c(
-    list(setdiff(keys, c(format, history)), format),
-    as.list(intersect(history, keys))
+    list(setdiff(keys, c(format, closing)), format),
+    as.list(intersect(closing, keys))
   )
   list(
     batches = Filter(length, batches),
@@ -58,6 +61,11 @@
 }
 
 .hf_bucket_close <- function(session) {
+  # Advance the generation while the marker is still present. Even readers
+  # that miss the entire marker lifetime can detect a completed publication.
+  path <- file.path(session$stage, "generation")
+  writeLines(session$attempt, path)
+  session$meta[[.hf_key(session$root, ".projr", "generation")]] <- path
   plan <- .hf_bucket_close_plan(session)
   paths <- unlist(session$meta)
   pending <- .pub_state$pending

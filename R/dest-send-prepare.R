@@ -215,7 +215,10 @@
         .build_release_check(type, target, artifacts)
       }
       place <- .dest_overlap_place(type, target)
-      address <- if (type %in% c("s3", "hf")) {
+      bucket <- .dest_hf_bucket_address(type, target)
+      address <- if (!is.null(bucket)) {
+        paste0("hf-bucket:", bucket)
+      } else if (type %in% c("s3", "hf")) {
         .dest_overlap_place(type, utils::modifyList(target, list(id = ".")))
       } else if (type == "github") {
         place
@@ -229,10 +232,28 @@
         paste0("/", .s3_key(target$id))
       )
       for (other in places[[address]]) {
+        nested <- fs::path_has_parent(path, other$path) ||
+          fs::path_has_parent(other$path, path)
+        if (
+          !is.null(bucket) &&
+            ("hf" %in% c(type, other$type)) &&
+            (identical(path, other$path) || nested) &&
+            (!identical(type, other$type) || !identical(path, other$path))
+        ) {
+          stop(
+            "Selected remotes overlap in Hugging Face bucket ",
+            bucket,
+            ": ",
+            place,
+            " and ",
+            other$place,
+            ". Use one transport and disjoint prefixes.",
+            call. = FALSE
+          )
+        }
         if (
           (identical(target$structure, "cas") || other$cas) &&
-            (fs::path_has_parent(path, other$path) ||
-              fs::path_has_parent(other$path, path))
+            nested
         ) {
           stop(
             "The CAS destination overlaps another selected archive: ",
@@ -248,6 +269,7 @@
         places[[address]],
         list(list(
           path = path,
+          type = type,
           place = place,
           cas = identical(target$structure, "cas")
         ))
@@ -354,4 +376,23 @@
     ))
   }
   paste0("local:", .path_resolve_links(target[["id"]]))
+}
+
+# The standard HF S3 endpoint exposes the same keys as the native bucket API.
+.dest_hf_bucket_address <- function(type, target) {
+  if (type == "hf" && .hf_is_bucket(target)) {
+    return(tolower(target[["repo"]]))
+  }
+  if (type == "s3") {
+    endpoint <- tolower(target[["endpoint"]] %||% "")
+    pattern <- "^https?://([a-z0-9][a-z0-9-]*)[.]s3[.]hf[.]co/?$"
+    if (grepl(pattern, endpoint)) {
+      return(paste(
+        sub(pattern, "\\1", endpoint),
+        tolower(target[["bucket"]]),
+        sep = "/"
+      ))
+    }
+  }
+  NULL
 }

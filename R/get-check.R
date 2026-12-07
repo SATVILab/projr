@@ -898,7 +898,8 @@ projr_restore_check <- function(
             hashing,
             verify,
             kind = "hf"
-          )
+          ),
+          snapshot = source$hf_snapshot
         )
       } else if (source$type == "zenodo") {
         .check_zenodo_payload(source, label, snap, workspace, hashing, verify)

@@ -32,11 +32,11 @@
 
 # Evaluate `code` with `target` (a completed `remotes.hf.<title>` entry) as the
 # repository that the backend functions address.
-.with_hf_target <- function(target, code) {
+.with_hf_target <- function(target, code, snapshot = NULL) {
   previous <- .hf_state$target
   previous_snapshot <- .hf_state$snapshot
   .hf_state$target <- target
-  .hf_state$snapshot <- NULL
+  .hf_state$snapshot <- snapshot
   on.exit(
     {
       .hf_state$target <- previous
@@ -381,6 +381,7 @@
   list(
     key = .hf_target_key(target),
     oid = out$oid,
+    bucket_state = out$bucket_state,
     files = data.frame(
       path = get("path", NA_character_),
       blob_id = get("blob_id", NA_character_),
@@ -514,6 +515,8 @@
     }
     args <- .hf_args()
     args$revision <- snapshot$oid
+    args$path <- if (.hf_is_bucket()) .hf_prefix()
+    args$bucket_state <- snapshot$bucket_state
     if (is.finite(limit)) {
       args$max_bytes <- limit
     }
@@ -818,6 +821,15 @@
   lock <- .hf_publish_lock(remote_pre)
   if (.hf_exists(lock)) {
     .hf_publish_locked(lock)
+  }
+  if (.hf_is_bucket()) {
+    .hf_helper_run(
+      "bucket_check",
+      c(
+        .hf_args(),
+        list(path = .hf_prefix(), bucket_state = .hf_snapshot()$bucket_state)
+      )
+    )
   }
   invisible(TRUE)
 }
