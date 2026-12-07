@@ -287,10 +287,10 @@ projr_yml_dest_add_s3 <- function(
 # hf
 # =========================================
 
-#' @title Add a Hugging Face Hub repository as a destination
+#' @title Add a Hugging Face Hub repository or bucket as a destination
 #'
 #' @description
-#' Register a Hugging Face dataset or model repository as an archive and
+#' Register a Hugging Face dataset, model repository or storage bucket and
 #' select it for production builds. The address is written under
 #' `remotes.hf.<title>`, and the selection, with its `content`, under
 #' `build.dest`. To register without selecting, use

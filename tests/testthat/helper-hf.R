@@ -76,7 +76,11 @@
       subcommand,
       check = list(huggingface_hub = "2.5.0", hf_xet = "1.0.0"),
       snapshot = {
-        oid <- resolve(args$revision)
+        oid <- if (identical(args$repo_type, "bucket")) {
+          fake$head
+        } else {
+          resolve(args$revision)
+        }
         tree <- fake$trees[[oid]]
         paths <- names(tree) %||% character()
         prefix <- args$path %||% ""
@@ -84,7 +88,7 @@
           paths <- paths[startsWith(paths, paste0(prefix, "/"))]
         }
         list(
-          oid = oid,
+          oid = if (!identical(args$repo_type, "bucket")) oid,
           files = lapply(paths, function(p) {
             list(
               path = p,
@@ -95,9 +99,21 @@
           })
         )
       },
-      commit = list(oid = fake$commit(args$operations, args$parent)),
+      commit = {
+        if (identical(args$repo_type, "bucket")) {
+          fake$commit(args$operations)
+          list()
+        } else {
+          list(oid = fake$commit(args$operations, args$parent))
+        }
+      },
       download = {
-        tree <- fake$trees[[resolve(args$revision)]]
+        oid <- if (identical(args$repo_type, "bucket")) {
+          fake$head
+        } else {
+          resolve(args$revision)
+        }
+        tree <- fake$trees[[oid]]
         for (item in args$files) {
           dir.create(dirname(item$dest), recursive = TRUE, showWarnings = FALSE)
           file.copy(tree[[item$path_in_repo]], item$dest, overwrite = TRUE)

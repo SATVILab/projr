@@ -1,9 +1,9 @@
 # /// script
-# requires-python = ">=3.9"
-# dependencies = ["huggingface_hub[hf_xet]>=1.0,<2"]
+# requires-python = ">=3.10"
+# dependencies = ["huggingface_hub[hf_xet]>=2.6,<3"]
 #
 # [tool.uv]
-# exclude-newer = "2026-12-01T00:00:00Z"
+# exclude-newer = "2026-12-07T00:00:00Z"
 # ///
 """Hugging Face Hub transport for projr's `hf` remotes.
 
@@ -19,7 +19,7 @@ Commands:
   save      store a token (from stdin) under a name in huggingface_hub's store
   create    create a repository if it does not exist
   snapshot  head commit of a revision and the files under a path at it
-  commit    one commit of additions and deletions, on top of a parent commit
+  commit    a Git commit or a native bucket batch of additions and deletions
   download  files at a revision, copied as regular files to their destinations
   tags      the repo's tags
   tag       create a tag at a revision
@@ -144,14 +144,19 @@ def _can_write(access, repo, repo_type):
 
 
 def cmd_access(args):
-    from huggingface_hub.errors import RepositoryNotFoundError
+    from huggingface_hub.errors import HfHubHTTPError
 
     api = _api(args)
     repo = _repo(args)
     try:
-        api.repo_info(**repo)
+        if repo["repo_type"] == "bucket":
+            api.bucket_info(repo["repo_id"])
+        else:
+            api.repo_info(**repo)
         exists = True
-    except RepositoryNotFoundError:
+    except HfHubHTTPError as e:
+        if e.response.status_code != 404 and type(e).__name__ != "RepositoryNotFoundError":
+            raise
         exists = False
     _, access = _whoami(args)
     return {
@@ -190,7 +195,12 @@ def cmd_save(args):
 
 
 def cmd_create(args):
-    url = _api(args).create_repo(private=bool(args.get("private", True)), exist_ok=True, **_repo(args))
+    api = _api(args)
+    options = {"private": bool(args.get("private", True)), "exist_ok": True}
+    if args.get("repo_type") == "bucket":
+        url = api.create_bucket(args["repo"], **options)
+    else:
+        url = api.create_repo(**options, **_repo(args))
     return {"url": str(url)}
 
 
@@ -198,9 +208,22 @@ def cmd_snapshot(args):
     from huggingface_hub.errors import EntryNotFoundError
 
     api = _api(args)
+    path = args.get("path") or ""
+    if args.get("repo_type") == "bucket":
+        try:
+            entries = api.list_bucket_tree(args["repo"], prefix=path or None, recursive=True)
+            files = [
+                {"path": item.path, "size": item.size, "blob_id": item.xet_hash}
+                for item in entries
+                if item.type == "file" and (not path or item.path.startswith(path + "/"))
+            ]
+        except EntryNotFoundError:
+            # An absent prefix is empty. Check the bucket itself in case it is missing.
+            api.bucket_info(args["repo"])
+            files = []
+        return {"files": files}
     oid = api.repo_info(revision=args.get("revision") or "main", **_repo(args)).sha
     files = []
-    path = args.get("path") or ""
     try:
         entries = api.list_repo_tree(
             path_in_repo=path or None,
@@ -230,6 +253,19 @@ def cmd_snapshot(args):
 
 
 def cmd_commit(args):
+    if args.get("repo_type") == "bucket":
+        add = []
+        delete = []
+        for op in args["operations"]:
+            if op["op"] == "add":
+                add.append((op["path"], op["path_in_repo"]))
+            elif op["op"] == "delete":
+                delete.append(op["path_in_repo"])
+            else:
+                raise ValueError("Unknown operation: " + str(op["op"]))
+        _api(args).batch_bucket_files(args["repo"], add=add, delete=delete)
+        return {}
+
     from huggingface_hub import CommitOperationAdd, CommitOperationDelete
 
     operations = []
@@ -253,7 +289,36 @@ def cmd_commit(args):
     return {"oid": info.oid}
 
 
+def _download_bucket(args):
+    from huggingface_hub import BucketFile
+
+    items = args["files"]
+    limit = args.get("max_bytes")
+    with tempfile.TemporaryDirectory(prefix="projr-hf-") as tmp:
+        files = []
+        for index, item in enumerate(items):
+            source = item["path_in_repo"]
+            if item.get("xet_hash") is not None:
+                source = BucketFile(
+                    type="file", path=source, size=item["size"], xetHash=item["xet_hash"]
+                )
+            files.append((source, os.path.join(tmp, str(index))))
+        _api(args).download_bucket_files(args["repo"], files, raise_on_missing_files=True)
+        for (_, partial), item in zip(files, items):
+            if limit is not None and os.path.getsize(partial) > limit:
+                raise ValueError("Downloaded file exceeds PROJR_MAX_DOWNLOAD_SIZE.")
+            dest = item["dest"]
+            if os.path.isdir(dest):
+                raise IsADirectoryError(dest)
+            os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+            shutil.move(partial, dest)
+    return {}
+
+
 def cmd_download(args):
+    if args.get("repo_type") == "bucket":
+        return _download_bucket(args)
+
     from huggingface_hub import hf_hub_download
 
     # Download into a private temporary cache, then copy the bytes out: the

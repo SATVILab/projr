@@ -296,7 +296,7 @@ updating.
 
 ## Hugging Face Hub repositories
 
-An `hf` remote stores files in a Hugging Face dataset or model repository, with
+An `hf` repository remote stores files in a Hugging Face dataset or model repository, with
 the same layout as a local or S3 destination: `<prefix>/<label>/v1.2.3/...` for
 an archive and `<prefix>/<label>/...` for latest, with `VERSION`, the directory
 histories and the publication records at the prefix root. Files are stored
@@ -317,10 +317,10 @@ build:
 
 | Field under `remotes.hf.<title>` | Meaning |
 |---|---|
-| `repo` | Required. `namespace/name` of the repository. |
-| `repo-type` | `dataset` (default) or `model`. |
-| `revision` | Branch to publish to and read from. Defaults to `main`. |
-| `prefix` | Path prefix in the repository; accepts `@branch`, `@version` and `@uuid`. |
+| `repo` | Required. `namespace/name` of the repository or bucket. |
+| `repo-type` | `dataset` (default), `model` or `bucket`. |
+| `revision` | Branch to publish to and read from. Defaults to `main`. Omit for buckets. |
+| `prefix` | Path prefix in the repository or bucket; accepts `@branch`, `@version` and `@uuid`. |
 | `token` | Name of the token this remote uses (never the token itself); see below. |
 
 The quickest start is `projr_init_hf()`. It sets up the tools, registers the
@@ -375,7 +375,7 @@ its own token. `projr_init_hf()` gives a new remote a token named after the
 repository's namespace, asks for the token without showing it, checks it with
 Hugging Face and stores it; it does not change your active login.
 
-Each publication is a short sequence of commits, each made on top of the
+Each dataset or model publication is a short sequence of commits, each made on top of the
 previous one, so a commit by anyone else in between stops projr:
 
 1. An opening commit adds `<prefix>/.projr/publish.json`, recording the
@@ -401,11 +401,44 @@ refuse to use it. If a publication fails before any data commit, projr removes
 check the repository, delete `<prefix>/.projr/publish.json`, and publish
 again. Tags still point at complete publications.
 
-Choose an `hf` repository for versioned, browsable releases that people find
-and download on the Hub, with a dataset card and Git history. For a large or
-frequently replaced scratch store, a Hugging Face Storage Bucket through the
-`s3` remote type avoids a commit per publication and the per-repository
-limits on files and commits.
+## Hugging Face Storage Buckets
+
+Use `repo-type: bucket` for native Xet transfers to a Hugging Face Storage
+Bucket. Supply a Hugging Face token through `HF_TOKEN`, a named token, or
+`hf auth login`. An existing Python needs `huggingface_hub` 2.6.0 or later and
+`hf_xet`. The uv runner provisions these dependencies automatically.
+
+```yaml
+remotes:
+  hf:
+    storage:
+      repo: my-namespace/my-storage-bucket
+      repo-type: bucket
+      prefix: study
+build:
+  dest:
+    storage:
+      content: [raw-data, output]
+```
+
+The `remotes` mapping can also live in `.projr/config/remotes.yml` with
+`profile: remotes` in `_projr.yml`.
+
+On a consuming project, register the same remote and set
+`build.source: storage` to fetch its raw inputs, or run
+`projr_restore(destination = "hf:storage")` to restore a recorded build.
+Buckets support the `archive` and `latest` layouts, including the same
+`VERSION`, manifest and history files. Files transfer in parallel through
+the native bucket API and restores verify them against the manifest.
+
+Schedule one publisher per bucket prefix. The native bucket API applies
+batches non-transactionally and offers no exclusive create for the
+publication marker. projr writes `<prefix>/.projr/publish.json` before sending
+and removes it after updating `VERSION`. Readers refuse an incomplete
+publication. If the interrupted build was pushed to its Git upstream, run
+`projr_publish_retry()` from the publishing checkout with its saved receipt.
+If no receipt exists, inspect the partial data and metadata before removing
+the marker and publishing again.
 
 ## Customization Options
 

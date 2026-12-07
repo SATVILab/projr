@@ -1,5 +1,8 @@
 # projr (development version)
 
+* Use `repo-type: bucket` under `remotes.hf` to publish and restore files with
+  native Hugging Face Storage Bucket Xet transfers and `HF_TOKEN` (#1269).
+
 * `clear-output: post` compares file times to the millisecond, so unchanged
   files are reliably cleared (it could keep them on 32-bit Windows).
 

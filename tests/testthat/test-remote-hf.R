@@ -79,11 +79,11 @@ test_that("the bundled helper is found and reports a missing package", {
     readLines(script, n = 7L),
     c(
       "# /// script",
-      "# requires-python = \">=3.9\"",
-      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0,<2\"]",
+      "# requires-python = \">=3.10\"",
+      "# dependencies = [\"huggingface_hub[hf_xet]>=2.6,<3\"]",
       "#",
       "# [tool.uv]",
-      "# exclude-newer = \"2026-12-01T00:00:00Z\"",
+      "# exclude-newer = \"2026-12-07T00:00:00Z\"",
       "# ///"
     )
   )
@@ -165,7 +165,9 @@ test_that("the helper runs with a ready Python, else with uv", {
   ready <- TRUE
   local_mocked_bindings(
     .python_find = function(candidates) "/usr/bin/python3",
-    .hf_runner_problem = function(runner) if (ready) NULL else "missing",
+    .hf_runner_problem = function(runner, minimum) {
+      if (ready) NULL else "missing"
+    },
     .uv_ensure = function(reason) "/cache/uv"
   )
   .hf_state$runner <- NULL

@@ -320,11 +320,11 @@
 # fresh history would silently discard the record of earlier builds.
 # `seen` records what was read, so `.pub_upload()` can refuse to replace a file
 # another writer changed in the meantime.
-.pub_read <- function(type, remote_pre, workspace) {
+.pub_read <- function(type, remote_pre, workspace, resuming = FALSE) {
   if (type == "hf") {
     # Stop before the build if another publication is under way there.
     .hf_helper_check()
-    .hf_check_not_publishing(remote_pre)
+    if (!resuming) .hf_check_not_publishing(remote_pre)
   }
   files <- .pub_files()
   if (type == "github") {
@@ -792,10 +792,10 @@
 }
 
 # Read and check the destination's history before any label is sent.
-.pub_prepare <- function(type, remote_pre) {
+.pub_prepare <- function(type, remote_pre, resuming = FALSE) {
   workspace <- .dir_create_tmp_random()
   history <- tryCatch(
-    .pub_read(type, remote_pre, workspace),
+    .pub_read(type, remote_pre, workspace, resuming),
     error = function(e) {
       unlink(workspace, recursive = TRUE)
       stop(e)
@@ -886,7 +886,8 @@
     if (identical(target$structure, "cas")) {
       remote_pre <- .cas_accounting(type, remote_pre)
     }
-    prepared <- .pub_prepare(type, remote_pre)
+    resuming <- type == "hf" && .hf_is_bucket() && .hf_bucket_resume(remote_pre)
+    prepared <- .pub_prepare(type, remote_pre, resuming = resuming)
     .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
     if (identical(target$structure, "cas")) {
       opened <- .cas_open(
