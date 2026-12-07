@@ -85,11 +85,13 @@
     stop(
       "Hugging Face ",
       .hf_repo_type(target),
-      " repository '",
+      if (.hf_is_bucket(target)) " '" else " repository '",
       target[["repo"]],
-      "' (revision '",
-      .hf_revision(target),
-      "') does not exist or is not accessible. Create it first.",
+      "'",
+      if (!.hf_is_bucket(target)) {
+        paste0(" (revision '", .hf_revision(target), "')")
+      },
+      " does not exist or is not accessible. Create it first.",
       call. = FALSE
     )
   }

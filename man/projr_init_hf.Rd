@@ -2,7 +2,7 @@
 % Please edit documentation in R/init-hf.R
 \name{projr_init_hf}
 \alias{projr_init_hf}
-\title{Set up Hugging Face repositories for publishing}
+\title{Set up Hugging Face repositories and buckets for publishing}
 \usage{
 projr_init_hf(
   title = NULL,
@@ -20,10 +20,10 @@ projr_init_hf(
 With \code{repo}, defaults to \code{"hf"}. Without \code{repo}, \code{NULL} checks every \code{hf}
 remote.}
 
-\item{repo}{character or NULL. Hub repository (\code{namespace/name}) to
+\item{repo}{character or NULL. Hub repository or bucket (\code{namespace/name}) to
 register as \code{title}.}
 
-\item{repo_type}{"dataset" or "model". Used when registering or creating.
+\item{repo_type}{"dataset", "model" or "bucket". Used when registering or creating.
 Default is "dataset".}
 
 \item{token}{character or NULL. Name of the token for a newly registered
@@ -51,9 +51,9 @@ Prepares everything an \code{hf} remote needs, asking only about what is
 missing, so it is safe to run again:
 \enumerate{
 \item \strong{A runner for projr's helper.} A Python with \code{huggingface_hub}
-(>= 1.0) and \code{hf_xet}, or else uv, which provides Python and the
-packages itself. Without either, projr offers to install uv
-(\code{projr_uv_install()}).
+(>= 1.0 for repositories, >= 2.6.0 for buckets) and \code{hf_xet}, or else uv,
+which provides Python and the packages itself. Without either, projr
+offers to install uv (\code{projr_uv_install()}).
 \item \strong{The remote.} With \code{repo}, registers \verb{remotes.hf.<title>} unless it
 exists. Without it, checks every \code{hf} remote in the configuration (or
 only \code{title}).
@@ -67,8 +67,8 @@ the Hugging Face cache directory), which the \code{hf} command-line tool and
 other Python tools share. It does not change the active login. A remote
 without a \code{token} key gets one named after the repository's namespace.
 Tokens are never written to \verb{_projr.yml}.
-\item \strong{The repository.} Checks it exists, offering to create it (private by
-default), and that the token can write to it.
+\item \strong{The repository or bucket.} Checks it exists, offering to create it
+(private by default), and that the token can write to it.
 }
 
 Outside an interactive session it only checks, and stops at the first

@@ -1,5 +1,18 @@
 # projr (development version)
 
+* Use `repo-type: bucket` under `remotes.hf` to publish and restore files with
+  native Hugging Face Storage Bucket Xet transfers and `HF_TOKEN` (#1269).
+
+* Recover interrupted local, GitHub and S3 publications from the original
+  checkout and verify the saved build before retrying. Local and S3 readers
+  reject a changed archive generation before installing staged files. An
+  abandoned claim without a journal, including one left on an ephemeral runner
+  that lost its recovery state, requires manual verification and recovery
+  (#1236).
+* Publish all titles targeting the same archive under one claim and finalize
+  their shared metadata once (#1231).
+* `settings.r.path` now accepts a working Rscript on Windows; its output
+  was previously misread because of Windows line endings.
 * `projr_reproduce(cache = ...)` can restore verified cache directories from
   the selected build's archive before replaying the analysis (#1229).
 * Declare supported R and Python versions and machine-local interpreter paths.
@@ -37,6 +50,9 @@
   `gert::git_config_get()`).
 * The build-record ignore preflight error now reads "Git ignore rules block
   required production build record path(s)".
+* Preview and safely remove abandoned checkout locks with `projr_build_unlock()`.
+  Interrupted production builds preserve checkout recovery metadata, and
+  preflight errors give recovery steps for upstream and archive blockers (#1267).
 
 # projr 0.21.1
 

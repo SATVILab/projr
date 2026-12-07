@@ -342,3 +342,77 @@ test_that("a failed build leaves no pre-build commit claiming its version", {
   expect_identical(projr_version_get(), "0.0.1-1")
   expect_identical(git("status", "--porcelain", "--untracked-files=no"), "")
 })
+
+test_that("a killed build leaves its checkout recovery snapshot available", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  project <- .test_recovery_project()
+  processx::run("git", c("init", "--quiet"))
+  processx::run("git", c("add", "--", "VERSION"))
+  marker <- file.path(project, "ready")
+  child <- callr::r_bg(
+    function(package, project, marker) {
+      if (file.exists(file.path(package, "R", "build-lock.R"))) {
+        devtools::load_all(package, quiet = TRUE, compile = FALSE)
+      } else {
+        library("projr", lib.loc = dirname(package))
+      }
+      setwd(project)
+      release <- projr:::.build_lock_acquire()
+      on.exit(release(), add = TRUE)
+      Sys.setenv(PROJR_BUILD_UUID = "killed-build")
+      projr:::.build_recovery_start(version = "0.0.2")
+      writeLines("0.0.2", "VERSION")
+      unlink("_output/old.txt")
+      file.create(marker)
+      repeat {
+        Sys.sleep(0.1)
+      }
+    },
+    args = list(
+      getNamespaceInfo(asNamespace("projr"), "path"),
+      project,
+      marker
+    ),
+    supervise = TRUE
+  )
+  withr::defer(if (child$is_alive()) child$kill())
+  deadline <- Sys.time() + 30
+  while (!file.exists(marker) && child$is_alive() && Sys.time() < deadline) {
+    Sys.sleep(0.05)
+  }
+  if (!file.exists(marker)) {
+    stop("Child did not reach the pause: ", child$read_error())
+  }
+  expect_true(child$kill())
+  child$wait(5000)
+  expect_false(child$is_alive())
+
+  state_path <- fs::dir_ls(
+    ".projr/recovery",
+    recurse = TRUE,
+    glob = "*/state.rds"
+  )
+  expect_length(state_path, 1)
+  state <- readRDS(state_path)
+  claim <- .build_lock_parse(.build_lock_read(.build_lock_path(project)))
+  expect_identical(state$attempt_id, claim$attempt_id)
+  expect_identical(state$run_id, "killed-build")
+  expect_match(
+    rawToChar(state$files[[file.path(project, "VERSION")]]),
+    "^0\\.0\\.1[\r\n]+$"
+  )
+  expect_true(any(endsWith(state$index_entries, "\tVERSION")))
+  output <- Filter(function(x) basename(x$path) == "_output", state$dirs)[[1L]]
+  expect_identical(readLines(file.path(output$copy, "old.txt")), "old")
+  expect_identical(readLines("VERSION"), "0.0.2")
+
+  expect_message(
+    token <- projr_build_unlock(project),
+    "snapshot metadata saved"
+  )
+  expect_message(projr_build_unlock(project, confirm = token), "Removed")
+  expect_true(file.exists(state_path))
+  expect_false(file.exists(.build_lock_path(project)))
+})

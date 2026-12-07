@@ -229,6 +229,7 @@ projr_ignore_auto <- function() {
   .ignore_auto_file_git(c(
     "/.projr/manifests/.versions.lock",
     "/.projr/build.lock",
+    "/.projr/publication-recovery/",
     "/.projr/recovery/",
     "/.projr/pending-publications/",
     "/.projr/logs/**",
@@ -236,6 +237,7 @@ projr_ignore_auto <- function() {
     "/.projr/stages/",
     "/.projr/v*/",
     "/.projr/dev/",
+    "/.projr/build.unlock.lock",
     .ignore_secret_files
   ))
   if (file.exists(.path_get("DESCRIPTION"))) {

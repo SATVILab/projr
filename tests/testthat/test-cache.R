@@ -75,3 +75,40 @@ test_that("projr's uv runs keep uv's files under projr's cache", {
   withr::local_envvar(UV_CACHE_DIR = "/elsewhere")
   expect_identical(names(.uv_env()), "UV_PYTHON_INSTALL_DIR")
 })
+
+test_that("clearing uv selects and checks a new Hugging Face bucket runner", {
+  skip_if(.is_test_select())
+  withr::local_envvar(R_USER_CACHE_DIR = withr::local_tempdir())
+  fields <- c("runner", "runner_bucket", "checked")
+  old <- lapply(fields, function(field) .hf_state[[field]])
+  withr::defer(
+    for (i in seq_along(fields)) {
+      .hf_state[[fields[[i]]]] <- old[[i]]
+    }
+  )
+  dir.create(.uv_managed_dir(), recursive = TRUE)
+  .hf_state$runner <- list(command = "old-repo-runner")
+  .hf_state$runner_bucket <- list(command = "old-bucket-runner")
+  .hf_state$checked <- "old-check"
+  calls <- 0L
+  local_mocked_bindings(
+    .python_find = function(...) "",
+    .uv_ensure = function(...) "fresh-uv",
+    .uv_env_consent = function(...) NULL,
+    .hf_runner_problem = function(runner, minimum) {
+      calls <<- calls + 1L
+      expect_identical(runner$command, "fresh-uv")
+      expect_identical(minimum, "2.6.0")
+      NULL
+    }
+  )
+  for (what in c("uv", "all")) {
+    projr_cache_clear(what)
+    expect_null(.hf_state$runner)
+    expect_null(.hf_state$runner_bucket)
+    expect_null(.hf_state$checked)
+    .with_hf_target(list("repo-type" = "bucket"), .hf_helper_check())
+    expect_identical(.hf_state$runner_bucket$command, "fresh-uv")
+  }
+  expect_identical(calls, 2L)
+})
