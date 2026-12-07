@@ -41,9 +41,22 @@
   tolower(tools::file_ext(path)) == "py"
 }
 
-# Use `PROJR_PYTHON`, else the first working `python3` or `python` on the PATH.
+# Resolve the selected interpreter once per build, including parallel scripts.
 .python_get <- function() {
+  .build_user_state$current$python %||% .python_select()
+}
+
+.python_select <- function(
+  settings = if (!is.null(.path_project_root(FALSE))) {
+    .interpreter_settings("python")
+  }
+) {
   configured <- Sys.getenv("PROJR_PYTHON")
+  key <- "PROJR_PYTHON"
+  if (!nzchar(configured) && !is.null(settings$path)) {
+    configured <- as.character(.path_get(path.expand(settings$path)))
+    key <- "settings.python.path"
+  }
   candidates <- if (nzchar(configured)) configured else c("python3", "python")
   python <- .python_find(candidates)
   if (nzchar(python)) {
@@ -51,7 +64,8 @@
   }
   if (nzchar(configured)) {
     stop(
-      "PROJR_PYTHON ('",
+      key,
+      " ('",
       configured,
       "') is not a working Python executable, so Python scripts and hooks cannot run.",
       call. = FALSE
@@ -59,26 +73,31 @@
   }
   stop(
     "Python scripts and hooks need Python, but neither python3 nor python ",
-    "was found on the PATH. Install Python or set PROJR_PYTHON to its executable.",
+    "was found on the PATH. Install Python or set settings.python.path or PROJR_PYTHON.",
     call. = FALSE
   )
 }
 
-# Return the first candidate that runs, or "". A Windows Store alias exists
-# on the PATH but fails to run.
+.python_version <- function(path) {
+  out <- tryCatch(
+    processx::run(path, "--version", error_on_status = FALSE, timeout = 10000),
+    error = function(e) NULL
+  )
+  if (!is.null(out) && out$status == 0L) {
+    # Older Python releases printed this on stderr.
+    line <- trimws(paste(out$stdout, out$stderr))
+    if (grepl("^Python [0-9]+([.][0-9]+)+", line)) {
+      return(sub("^Python ([0-9]+([.][0-9]+)+).*", "\\1", line))
+    }
+  }
+  NULL
+}
+
+# A Windows Store alias may exist on the PATH but fail to run.
 .python_find <- function(candidates) {
   for (candidate in candidates) {
     path <- unname(Sys.which(candidate))
-    if (!nzchar(path)) {
-      next
-    }
-    status <- suppressWarnings(system2(
-      path,
-      "--version",
-      stdout = FALSE,
-      stderr = FALSE
-    ))
-    if (identical(as.integer(status), 0L)) {
+    if (nzchar(path) && !is.null(.python_version(path))) {
       return(path)
     }
   }
@@ -129,10 +148,18 @@
 
 # Start the analysis session only when there is R code to run. A nested
 # build gets its own scope and returns to the previous one on exit.
-.build_user_start <- function(libraries = .libPaths()) {
+.build_user_start <- function(
+  libraries = .libPaths(),
+  r = NULL,
+  python = NULL,
+  versions = NULL
+) {
   previous <- .build_user_state$current
   run <- new.env(parent = emptyenv())
   run$libraries <- libraries
+  run$r <- r
+  run$python <- python
+  run$versions <- versions
   .build_user_state$current <- run
   function() {
     .build_user_state$current <- previous
@@ -160,6 +187,7 @@
     libs <- paste(run$libraries, collapse = .Platform$path.sep)
     run$session <- callr::r_session$new(callr::r_session_options(
       libpath = run$libraries,
+      arch = .r_child()$arch,
       user_profile = FALSE,
       env = c(
         callr::rcmd_safe_env(),

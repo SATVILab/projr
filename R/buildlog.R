@@ -58,6 +58,7 @@
     profile = projr_profile_get(),
     quarto_profiles = quarto_profiles,
     renv_profile = .profile_renv_record(),
+    interpreter_versions = .build_user_state$current$versions,
     pipeline = pipeline_log,
     destinations = destinations,
     raw_sources = .buildlog_get_sources(),
@@ -284,6 +285,9 @@ projr_buildlog <- function(version = NULL) {
 
 .buildlog_get_projr_yml <- function() {
   config <- projr::projr_yml_get()
+  for (engine in intersect(names(config$settings), c("r", "python"))) {
+    config$settings[[engine]]$path <- NULL
+  }
   # Restore resolves archived inputs by their recorded version and snapshot.
   # The build record can describe a source without publishing its signed URL.
   for (remote in names(config$remotes$url)) {

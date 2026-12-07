@@ -130,10 +130,15 @@ projr_reproduce <- function(
     cfg <- .profile_config("renv")$profile
     if (length(cfg)) cfg[[1L]]
   }
+  .interpreter_report_differences(
+    record$interpreter_versions,
+    list(r = as.character(getRversion()))
+  )
   dependencies <- .reproduce_run(
     build$version,
     scratch,
-    renv_profile = renv_profile
+    renv_profile = renv_profile,
+    interpreter_versions = record$interpreter_versions
   )
   result <- .reproduce_compare(baseline)
   c(result, build, list(dependencies = dependencies))
