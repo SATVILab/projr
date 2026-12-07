@@ -324,11 +324,20 @@ library and restore the calling session on exit.
   reproduction skips it). `both` covers `pre` and `post`.
 - Build scripts are `.R` and `.py` scripts and `.qmd` and `.Rmd`
   documents; hooks are `.R` or `.py`. Run `.py` files (the `python`
-  engine) with `PROJR_PYTHON`, else the first working `python3`, else
-  `python`, from the project root with the build’s environment. Stop
-  before any hook or script when a selected Python script or hook has no
-  Python. A non-zero exit fails the build with the script name and its
-  stderr. Python environment management is out of scope.
+  engine) with `PROJR_PYTHON`, then `settings.python.path`, then the
+  first working `python3` or `python`, from the project root with the
+  build’s environment. Stop before any hook or script when a selected
+  Python script or hook has no Python. A non-zero exit fails the build
+  with the script name and its stderr. Python environment management is
+  out of scope.
+- Declare interpreter version ranges under `settings.r.version` and
+  `settings.python.version`. Use `settings.r.path` (Rscript for child
+  sessions) and `settings.python.path` in Git-ignored
+  `_projr-local.yml`. Warn about paths in shared or tracked
+  configuration. Check the calling and child R and the selected Python
+  before any build write or hook. If a Python range is configured, check
+  it even without selected Python scripts or hooks. Record versions
+  without machine-local paths and report differences on reproduction.
 - Run explicitly selected scripts in the listed order. Sort matches
   alphabetically (byte order, the same in every locale) within each glob
   and keep repeated literal R and Python scripts and standalone

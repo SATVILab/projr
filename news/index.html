@@ -45,7 +45,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li><p>Deprecated <code><a href="../reference/yml-script.html">projr_yml_script_add()</a></code> and its pre/post wrappers in favour of <code><a href="../reference/yml-hooks.html">projr_yml_hooks_add()</a></code> and its wrappers. The deprecated helpers now append paths to <code>build.hooks</code> and, for all-build cues, to <code>dev.hooks</code> (<a href="https://github.com/SATVILab/projr/issues/1248" class="external-link">#1248</a>).</p></li>
+<ul><li><p>Declare supported R and Python versions and machine-local interpreter paths. Builds validate versions before writing, record them, and report differences during reproduction (<a href="https://github.com/SATVILab/projr/issues/1239" class="external-link">#1239</a>).</p></li>
+<li><p>Deprecated <code><a href="../reference/yml-script.html">projr_yml_script_add()</a></code> and its pre/post wrappers in favour of <code><a href="../reference/yml-hooks.html">projr_yml_hooks_add()</a></code> and its wrappers. The deprecated helpers now append paths to <code>build.hooks</code> and, for all-build cues, to <code>dev.hooks</code> (<a href="https://github.com/SATVILab/projr/issues/1248" class="external-link">#1248</a>).</p></li>
 <li><p><code>clear-output: post</code> compares file times to the millisecond, so unchanged files are reliably cleared (it could keep them on 32-bit Windows).</p></li>
 <li>
 <p>Windows R 4.1 and older-dependency compatibility fixes (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>):</p>

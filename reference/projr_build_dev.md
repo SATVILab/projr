@@ -33,18 +33,18 @@ projr_build_dev(
   `.qmd`, `.ipynb`, `.typ`, `.tex` and `.md` documents. Select `.typ`,
   `.tex` and `.md` by exact path or with an extension-specific glob.
   Notebooks execute by default. Set `build.execute-notebooks: false` to
-  use Quarto's execution settings. Python scripts run with
-  `PROJR_PYTHON`, `python3` or `python`. Prefix a pattern with `!` to
-  exclude matches. Use an empty character vector or `""` to skip running
-  scripts. With a pipeline selected, these scripts take the place of
-  `dev.scripts` and combine with the pipeline's; add `pipeline = FALSE`
-  to run only them. The default, `NULL`, checks `dev.scripts` and then
-  `build.scripts`. If neither is set, a Quarto or Bookdown project
-  renders before automatically detected R and Python scripts. Without a
-  project, scripts are detected in the project root and run
-  alphabetically. When every entry is an exclusion, use these automatic
-  rules and skip the matching files. In a YAML scripts list, use an
-  entry such as `- exclude: scratch.R` or a quoted string such as
+  use Quarto's execution settings. Python scripts use `PROJR_PYTHON`,
+  `settings.python.path`, `python3` or `python`, in that order. Prefix a
+  pattern with `!` to exclude matches. Use an empty character vector or
+  `""` to skip running scripts. With a pipeline selected, these scripts
+  take the place of `dev.scripts` and combine with the pipeline's; add
+  `pipeline = FALSE` to run only them. The default, `NULL`, checks
+  `dev.scripts` and then `build.scripts`. If neither is set, a Quarto or
+  Bookdown project renders before automatically detected R and Python
+  scripts. Without a project, scripts are detected in the project root
+  and run alphabetically. When every entry is an exclusion, use these
+  automatic rules and skip the matching files. In a YAML scripts list,
+  use an entry such as `- exclude: scratch.R` or a quoted string such as
   `"!scratch.R"`. A `parallel` list entry groups independent branches of
   R or Python scripts. Each branch runs its scripts in order. Enable
   concurrent branches with `settings.parallel.enabled` and set their

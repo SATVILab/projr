@@ -328,8 +328,14 @@ history (<code>builds.md</code>) is always maintained.</p>
 uv when projr needs it, without prompting. When unset, interactive
 sessions prompt the user; non-interactive sessions error.</p>
 <p><code>PROJR_PYTHON</code> names the Python that runs <code>.py</code>
-build scripts and hooks. When unset, projr uses <code>python3</code>,
-then <code>python</code>, from the <code>PATH</code>.</p>
+build scripts and hooks. It overrides <code>settings.python.path</code>
+in your Git-ignored <code>_projr-local.yml</code>. With neither set,
+projr uses the first working <code>python3</code> or <code>python</code>
+on the <code>PATH</code>. Set machine-local <code>settings.r.path</code>
+to the Rscript for child R processes. Share supported versions under
+<code>settings.r.version</code> and <code>settings.python.version</code>
+in <code>_projr.yml</code>. Builds check the versions during preflight,
+and reproduction reports differences from the build record.</p>
 <p><code>PROJR_UV</code> names the uv executable projr uses to run its
 own Python helpers, such as the one for Hugging Face repositories. uv
 provides a suitable Python and the helper’s packages, kept in projr’s

@@ -220,6 +220,10 @@ remotes:
       stage: output                # output | dev; default output
 
 settings:
+  r:
+    version: ">= 4.3"             # optional
+  python:
+    version: ">= 3.10, < 3.13"   # optional
   version-format: major.minor.patch-dev  # default major.minor.patch-dev
   self-contained-html: true        # default true
   hashing:
@@ -595,6 +599,10 @@ after it run last.
 
 | Key | Values | Default | Notes |
 |----|----|----|----|
+| `settings.r.version` | Quoted, comma-separated numeric version comparisons | Unset | Both the calling and child R must satisfy every comparison. |
+| `settings.r.path` | Path to Rscript | Calling R installation | Put in your Git-ignored `_projr-local.yml`. Selects the installation for child R sessions, including Bookdown and reproduction. |
+| `settings.python.version` | Quoted, comma-separated numeric version comparisons | Unset | Checked for every build when set. |
+| `settings.python.path` | Path to Python | First working `python3` or `python` | Put in your Git-ignored `_projr-local.yml`. `PROJR_PYTHON` takes precedence. |
 | `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | `metadata.version-format` is the older location. |
 | `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto and R Markdown HTML. Set `false` to disable embedding (passes `self_contained: false` to standalone R Markdown HTML formats and leaves Quarto’s default); document YAML and `args_engine` take precedence, and Quarto/Bookdown projects are unaffected. |
 | `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
@@ -695,6 +703,7 @@ for the full list of environment variables.
 | `profile` build argument | `PROJR_PROFILE`, `profile` key |  |
 | `PROJR_PROFILE` | `profile` key | Comma- or semicolon-separated. |
 | `QUARTO_PROFILE` | `profile.quarto` | `args_engine` `profile` option takes precedence. |
+| `PROJR_PYTHON` | `settings.python.path` | Path or command for one run. |
 | `QUARTO_PATH` | Quarto CLI discovery | Path to the `quarto` executable when rendering or inspecting via the CLI fallback. |
 | `RENV_PROFILE` | `profile.renv` | Single renv profile name (or `"default"`). |
 | `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |

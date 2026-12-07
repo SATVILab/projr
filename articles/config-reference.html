@@ -319,37 +319,41 @@ titles and pipeline names.</p>
 <span id="cb1-160"><a href="#cb1-160" tabindex="-1"></a><span class="at">      </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> output</span><span class="co">                # output | dev; default output</span></span>
 <span id="cb1-161"><a href="#cb1-161" tabindex="-1"></a></span>
 <span id="cb1-162"><a href="#cb1-162" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
-<span id="cb1-163"><a href="#cb1-163" tabindex="-1"></a><span class="at">  </span><span class="fu">version-format</span><span class="kw">:</span><span class="at"> major.minor.patch-dev</span><span class="co">  # default major.minor.patch-dev</span></span>
-<span id="cb1-164"><a href="#cb1-164" tabindex="-1"></a><span class="at">  </span><span class="fu">self-contained-html</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">        # default true</span></span>
-<span id="cb1-165"><a href="#cb1-165" tabindex="-1"></a><span class="at">  </span><span class="fu">hashing</span><span class="kw">:</span></span>
-<span id="cb1-166"><a href="#cb1-166" tabindex="-1"></a><span class="at">    </span><span class="fu">approach</span><span class="kw">:</span><span class="at"> cpp</span><span class="co">                  # cpp | legacy; default cpp</span></span>
-<span id="cb1-167"><a href="#cb1-167" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="co">                       # positive whole number; default 1</span></span>
-<span id="cb1-168"><a href="#cb1-168" tabindex="-1"></a><span class="at">    </span><span class="fu">algorithm</span><span class="kw">:</span><span class="at"> blake3</span><span class="co">              # blake3 | sha256; default blake3</span></span>
-<span id="cb1-169"><a href="#cb1-169" tabindex="-1"></a><span class="at">  </span><span class="fu">parallel</span><span class="kw">:</span></span>
-<span id="cb1-170"><a href="#cb1-170" tabindex="-1"></a><span class="at">    </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">                 # default false</span></span>
-<span id="cb1-171"><a href="#cb1-171" tabindex="-1"></a><span class="at">    </span><span class="fu">workers</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="co">                     # positive whole number; default 2</span></span>
-<span id="cb1-172"><a href="#cb1-172" tabindex="-1"></a></span>
-<span id="cb1-173"><a href="#cb1-173" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
-<span id="cb1-174"><a href="#cb1-174" tabindex="-1"></a><span class="at">  </span><span class="fu">title</span><span class="kw">:</span><span class="at"> Field survey</span></span>
-<span id="cb1-175"><a href="#cb1-175" tabindex="-1"></a><span class="at">  </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Summarises field measurements.</span></span>
-<span id="cb1-176"><a href="#cb1-176" tabindex="-1"></a><span class="at">  </span><span class="fu">license</span><span class="kw">:</span><span class="at"> CC-BY-4.0</span></span>
-<span id="cb1-177"><a href="#cb1-177" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/survey</span></span>
-<span id="cb1-178"><a href="#cb1-178" tabindex="-1"></a><span class="at">  </span><span class="fu">authors</span><span class="kw">:</span></span>
-<span id="cb1-179"><a href="#cb1-179" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">given-name</span><span class="kw">:</span><span class="at"> Nandi</span></span>
-<span id="cb1-180"><a href="#cb1-180" tabindex="-1"></a><span class="at">      </span><span class="fu">family-name</span><span class="kw">:</span><span class="at"> Mokoena</span></span>
-<span id="cb1-181"><a href="#cb1-181" tabindex="-1"></a><span class="at">      </span><span class="fu">email</span><span class="kw">:</span><span class="at"> nandi@example.org</span></span>
-<span id="cb1-182"><a href="#cb1-182" tabindex="-1"></a><span class="at">      </span><span class="fu">role</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">aut</span><span class="kw">,</span><span class="at"> cre</span><span class="kw">]</span></span>
-<span id="cb1-183"><a href="#cb1-183" tabindex="-1"></a><span class="at">      </span><span class="fu">orcid</span><span class="kw">:</span><span class="at"> 0000-0000-0000-0000</span></span>
-<span id="cb1-184"><a href="#cb1-184" tabindex="-1"></a><span class="at">      </span><span class="fu">affiliation</span><span class="kw">:</span><span class="at"> Example University</span></span>
-<span id="cb1-185"><a href="#cb1-185" tabindex="-1"></a></span>
-<span id="cb1-186"><a href="#cb1-186" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
-<span id="cb1-187"><a href="#cb1-187" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span><span class="co">                           # replaced whole; repos.list lines</span></span>
-<span id="cb1-188"><a href="#cb1-188" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> owner/AnalysisPrimary</span></span>
-<span id="cb1-189"><a href="#cb1-189" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span><span class="co">                        # replaced whole; run in order</span></span>
-<span id="cb1-190"><a href="#cb1-190" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
-<span id="cb1-191"><a href="#cb1-191" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> site-a</span></span>
-<span id="cb1-192"><a href="#cb1-192" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span><span class="co">                   # dev | patch | minor | major; default dev</span></span>
-<span id="cb1-193"><a href="#cb1-193" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
+<span id="cb1-163"><a href="#cb1-163" tabindex="-1"></a><span class="at">  </span><span class="fu">r</span><span class="kw">:</span></span>
+<span id="cb1-164"><a href="#cb1-164" tabindex="-1"></a><span class="at">    </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"&gt;= 4.3"</span><span class="co">             # optional</span></span>
+<span id="cb1-165"><a href="#cb1-165" tabindex="-1"></a><span class="at">  </span><span class="fu">python</span><span class="kw">:</span></span>
+<span id="cb1-166"><a href="#cb1-166" tabindex="-1"></a><span class="at">    </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"&gt;= 3.10, &lt; 3.13"</span><span class="co">   # optional</span></span>
+<span id="cb1-167"><a href="#cb1-167" tabindex="-1"></a><span class="at">  </span><span class="fu">version-format</span><span class="kw">:</span><span class="at"> major.minor.patch-dev</span><span class="co">  # default major.minor.patch-dev</span></span>
+<span id="cb1-168"><a href="#cb1-168" tabindex="-1"></a><span class="at">  </span><span class="fu">self-contained-html</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">        # default true</span></span>
+<span id="cb1-169"><a href="#cb1-169" tabindex="-1"></a><span class="at">  </span><span class="fu">hashing</span><span class="kw">:</span></span>
+<span id="cb1-170"><a href="#cb1-170" tabindex="-1"></a><span class="at">    </span><span class="fu">approach</span><span class="kw">:</span><span class="at"> cpp</span><span class="co">                  # cpp | legacy; default cpp</span></span>
+<span id="cb1-171"><a href="#cb1-171" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="co">                       # positive whole number; default 1</span></span>
+<span id="cb1-172"><a href="#cb1-172" tabindex="-1"></a><span class="at">    </span><span class="fu">algorithm</span><span class="kw">:</span><span class="at"> blake3</span><span class="co">              # blake3 | sha256; default blake3</span></span>
+<span id="cb1-173"><a href="#cb1-173" tabindex="-1"></a><span class="at">  </span><span class="fu">parallel</span><span class="kw">:</span></span>
+<span id="cb1-174"><a href="#cb1-174" tabindex="-1"></a><span class="at">    </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">                 # default false</span></span>
+<span id="cb1-175"><a href="#cb1-175" tabindex="-1"></a><span class="at">    </span><span class="fu">workers</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="co">                     # positive whole number; default 2</span></span>
+<span id="cb1-176"><a href="#cb1-176" tabindex="-1"></a></span>
+<span id="cb1-177"><a href="#cb1-177" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
+<span id="cb1-178"><a href="#cb1-178" tabindex="-1"></a><span class="at">  </span><span class="fu">title</span><span class="kw">:</span><span class="at"> Field survey</span></span>
+<span id="cb1-179"><a href="#cb1-179" tabindex="-1"></a><span class="at">  </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Summarises field measurements.</span></span>
+<span id="cb1-180"><a href="#cb1-180" tabindex="-1"></a><span class="at">  </span><span class="fu">license</span><span class="kw">:</span><span class="at"> CC-BY-4.0</span></span>
+<span id="cb1-181"><a href="#cb1-181" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/survey</span></span>
+<span id="cb1-182"><a href="#cb1-182" tabindex="-1"></a><span class="at">  </span><span class="fu">authors</span><span class="kw">:</span></span>
+<span id="cb1-183"><a href="#cb1-183" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">given-name</span><span class="kw">:</span><span class="at"> Nandi</span></span>
+<span id="cb1-184"><a href="#cb1-184" tabindex="-1"></a><span class="at">      </span><span class="fu">family-name</span><span class="kw">:</span><span class="at"> Mokoena</span></span>
+<span id="cb1-185"><a href="#cb1-185" tabindex="-1"></a><span class="at">      </span><span class="fu">email</span><span class="kw">:</span><span class="at"> nandi@example.org</span></span>
+<span id="cb1-186"><a href="#cb1-186" tabindex="-1"></a><span class="at">      </span><span class="fu">role</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">aut</span><span class="kw">,</span><span class="at"> cre</span><span class="kw">]</span></span>
+<span id="cb1-187"><a href="#cb1-187" tabindex="-1"></a><span class="at">      </span><span class="fu">orcid</span><span class="kw">:</span><span class="at"> 0000-0000-0000-0000</span></span>
+<span id="cb1-188"><a href="#cb1-188" tabindex="-1"></a><span class="at">      </span><span class="fu">affiliation</span><span class="kw">:</span><span class="at"> Example University</span></span>
+<span id="cb1-189"><a href="#cb1-189" tabindex="-1"></a></span>
+<span id="cb1-190"><a href="#cb1-190" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
+<span id="cb1-191"><a href="#cb1-191" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span><span class="co">                           # replaced whole; repos.list lines</span></span>
+<span id="cb1-192"><a href="#cb1-192" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> owner/AnalysisPrimary</span></span>
+<span id="cb1-193"><a href="#cb1-193" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span><span class="co">                        # replaced whole; run in order</span></span>
+<span id="cb1-194"><a href="#cb1-194" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
+<span id="cb1-195"><a href="#cb1-195" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> site-a</span></span>
+<span id="cb1-196"><a href="#cb1-196" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span><span class="co">                   # dev | patch | minor | major; default dev</span></span>
+<span id="cb1-197"><a href="#cb1-197" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="top-level-keys">Top-level keys<a class="anchor" aria-label="anchor" href="#top-level-keys"></a>
@@ -1825,6 +1829,34 @@ run first, entries keyed after it run last.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td><code>settings.r.version</code></td>
+<td>Quoted, comma-separated numeric version comparisons</td>
+<td>Unset</td>
+<td>Both the calling and child R must satisfy every comparison.</td>
+</tr>
+<tr class="even">
+<td><code>settings.r.path</code></td>
+<td>Path to Rscript</td>
+<td>Calling R installation</td>
+<td>Put in your Git-ignored <code>_projr-local.yml</code>. Selects the
+installation for child R sessions, including Bookdown and
+reproduction.</td>
+</tr>
+<tr class="odd">
+<td><code>settings.python.version</code></td>
+<td>Quoted, comma-separated numeric version comparisons</td>
+<td>Unset</td>
+<td>Checked for every build when set.</td>
+</tr>
+<tr class="even">
+<td><code>settings.python.path</code></td>
+<td>Path to Python</td>
+<td>First working <code>python3</code> or <code>python</code>
+</td>
+<td>Put in your Git-ignored <code>_projr-local.yml</code>.
+<code>PROJR_PYTHON</code> takes precedence.</td>
+</tr>
+<tr class="odd">
 <td><code>settings.version-format</code></td>
 <td>
 <code>major.minor.patch-dev</code>, <code>major.minor-dev</code>,
@@ -2160,17 +2192,22 @@ environment variables.</p>
 precedence.</td>
 </tr>
 <tr class="even">
+<td><code>PROJR_PYTHON</code></td>
+<td><code>settings.python.path</code></td>
+<td>Path or command for one run.</td>
+</tr>
+<tr class="odd">
 <td><code>QUARTO_PATH</code></td>
 <td>Quarto CLI discovery</td>
 <td>Path to the <code>quarto</code> executable when rendering or
 inspecting via the CLI fallback.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>RENV_PROFILE</code></td>
 <td><code>profile.renv</code></td>
 <td>Single renv profile name (or <code>"default"</code>).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>pipeline</code> build argument</td>
 <td>
@@ -2179,7 +2216,7 @@ inspecting via the CLI fallback.</td>
 <td>
 <code>pipeline = FALSE</code> selects none.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>scripts</code> argument of <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>
 </td>
@@ -2188,7 +2225,7 @@ inspecting via the CLI fallback.</td>
 </td>
 <td>With a pipeline, replaces the inline scripts.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>clear_output</code> build argument</td>
 <td>
@@ -2197,27 +2234,27 @@ inspecting via the CLI fallback.</td>
 </td>
 <td></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>PROJR_CLEAR_OUTPUT</code></td>
 <td><code>build.clear-output</code></td>
 <td>
 <code>pre</code>, <code>post</code> or <code>never</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>archive_github</code>, <code>archive_local</code> build
 arguments</td>
 <td><code>build.dest</code></td>
 <td>Add a one-off archive for one build.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>force_stages</code> build argument</td>
 <td>Stage reuse</td>
 <td>
 <code>TRUE</code> or qualified stage names.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>GITHUB_PAT_&lt;NAME&gt;</code>,
 <code>HF_TOKEN_&lt;NAME&gt;</code>,

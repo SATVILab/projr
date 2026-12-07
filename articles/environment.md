@@ -147,7 +147,13 @@ needs it, without prompting. When unset, interactive sessions prompt the
 user; non-interactive sessions error.
 
 `PROJR_PYTHON` names the Python that runs `.py` build scripts and hooks.
-When unset, projr uses `python3`, then `python`, from the `PATH`.
+It overrides `settings.python.path` in your Git-ignored
+`_projr-local.yml`. With neither set, projr uses the first working
+`python3` or `python` on the `PATH`. Set machine-local `settings.r.path`
+to the Rscript for child R processes. Share supported versions under
+`settings.r.version` and `settings.python.version` in `_projr.yml`.
+Builds check the versions during preflight, and reproduction reports
+differences from the build record.
 
 `PROJR_UV` names the uv executable projr uses to run its own Python
 helpers, such as the one for Hugging Face repositories. uv provides a

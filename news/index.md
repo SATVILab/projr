@@ -2,6 +2,11 @@
 
 ## projr (development version)
 
+- Declare supported R and Python versions and machine-local interpreter
+  paths. Builds validate versions before writing, record them, and
+  report differences during reproduction
+  ([\#1239](https://github.com/SATVILab/projr/issues/1239)).
+
 - Deprecated
   [`projr_yml_script_add()`](https://satvilab.github.io/projr/reference/yml-script.md)
   and its pre/post wrappers in favour of
