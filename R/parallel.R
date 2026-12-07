@@ -160,10 +160,7 @@
   )
   env <- context$env %||% "current"
   env[names(overrides)] <- overrides
-  rscript <- file.path(
-    R.home("bin"),
-    if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript"
-  )
+  rscript <- .r_child()$rscript
   source_script <- paste(
     "args <- commandArgs(TRUE)",
     ".libPaths(args[-1L], include.site = FALSE)",

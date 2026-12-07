@@ -1,4 +1,11 @@
-.reproduce_run <- function(version, scratch, renv_profile = NULL) {
+.reproduce_run <- function(
+  version,
+  scratch,
+  renv_profile = NULL,
+  cached = character(),
+  interpreter_versions = NULL
+) {
+  child_r <- .r_interpreter()
   root <- getwd()
   lockfile <- if (
     !is.null(renv_profile) && !identical(renv_profile, "default")
@@ -90,7 +97,11 @@
     ))
     output <- tryCatch(
       suppressWarnings(system2(
-        file.path(R.home("bin"), "R"),
+        if (child_r$arch == "same") {
+          file.path(R.home("bin"), "R")
+        } else {
+          child_r$arch
+        },
         shQuote(c(
           "CMD",
           "INSTALL",
@@ -121,7 +132,7 @@
 
   call <- function(fun, args) {
     environment(fun) <- baseenv()
-    .rscript_call(fun, args, vanilla = TRUE)
+    .rscript_call(fun, args, vanilla = TRUE, arch = child_r$arch)
   }
   analysis_libs <- libs
   if (method != "session") {
@@ -132,7 +143,16 @@
   }
   call(
     .reproduce_worker,
-    list(version, method, analysis_libs, driver, libs, renv_profile)
+    list(
+      version,
+      method,
+      analysis_libs,
+      driver,
+      libs,
+      renv_profile,
+      cached,
+      interpreter_versions
+    )
   )
 }
 
@@ -187,7 +207,9 @@
   analysis_libs,
   driver,
   bootstrap_libs,
-  renv_profile = NULL
+  renv_profile = NULL,
+  cached = character(),
+  interpreter_versions = NULL
 ) {
   if (method == "session") {
     message(
@@ -204,7 +226,11 @@
     R_LIBS_USER = child_libs,
     R_LIBS_SITE = "NULL"
   )
-  get(".reproduce_render", envir = ns)(version)
+  get(".reproduce_render", envir = ns)(
+    version,
+    cached = cached,
+    interpreter_versions = interpreter_versions
+  )
   available <- utils::installed.packages(
     lib.loc = unique(c(analysis_libs, .Library)),
     noCache = TRUE

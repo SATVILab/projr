@@ -13,7 +13,8 @@
   paths = file.path(out, labels),
   option = "overwrite",
   existing_hashes = NULL,
-  select = NULL
+  select = NULL,
+  require_archive = FALSE
 ) {
   hashing <- producer$hashing %||%
     list(approach = "cpp", cores = 1L, algorithm = "blake3")
@@ -299,7 +300,10 @@
         )
       }
       if (is.null(snap$files)) {
-        if (is.null(project_snapshot$files)) {
+        if (
+          is.null(project_snapshot$files) ||
+            (require_archive && !length(project_snapshot$files))
+        ) {
           next
         }
         snap <- project_snapshot
@@ -319,8 +323,9 @@
       expected <- snap$files
       # Only these remote paths are fetched; the full list is still checked.
       snap$fetch <- select[[label]]
-      # A recorded empty directory needs no payload from any source.
-      if (source$type == "metadata" && length(expected)) {
+      # An empty checkout snapshot needs no payload, except when the caller
+      # requires evidence that it was archived.
+      if (source$type == "metadata" && (require_archive || length(expected))) {
         next
       }
       if (!source$type %in% c("metadata", "project")) {
@@ -427,7 +432,8 @@
           version,
           snap,
           dest,
-          hashing
+          hashing,
+          archived_empty = require_archive && !length(expected)
         )
       }
       if (found) {
@@ -498,7 +504,8 @@
   version,
   snap,
   dest,
-  hashing
+  hashing,
+  archived_empty = FALSE
 ) {
   if (source$type == "project") {
     path <- if (label == "data") "data" else source$dirs[[label]]$path
@@ -595,6 +602,15 @@
       recursive = TRUE,
       expand = FALSE
     )
+  }
+  # A versioned archive can record an empty snapshot without a payload
+  # directory. Accept this only with a matching archive manifest and no
+  # files or links at the corresponding payload paths.
+  if (
+    archived_empty && source$type == "local" && source$structure == "archive"
+  ) {
+    paths <- c(candidates, sub("-empty$", "", candidates))
+    return(!any(file.exists(paths) | fs::link_exists(paths)))
   }
   FALSE
 }
