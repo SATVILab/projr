@@ -78,6 +78,7 @@ test_that("a build stops before changing anything while another holds the claim"
 
   expect_error(
     projr_build_patch(msg = "Blocked", project = project),
+    "projr_build_unlock",
     class = "projr_build_locked"
   )
   expect_identical(projr_version_get(), "0.0.1")
@@ -104,4 +105,57 @@ test_that("Git ignores the build claim", {
   )
   .ignore_project_state()
   expect_true("/.projr/build.lock" %in% rules)
+})
+
+test_that("unlock previews and removes only the inspected legacy lock", {
+  skip_if(.is_test_select())
+  root <- as.character(fs::path_real(withr::local_tempdir()))
+  writeLines("{}", file.path(root, "_projr.yml"))
+  path <- .build_lock_path(root)
+  recovery <- file.path(root, ".projr", "recovery", "old-snapshot")
+  fs::dir_create(recovery)
+  writeLines("keep", file.path(recovery, "copy"))
+  pending <- file.path(root, ".projr", "pending-publications")
+  fs::dir_create(pending)
+  writeLines("keep pending", file.path(pending, "receipt"))
+  writeLines('{"attempt_id":"legacy"}', path)
+
+  expect_message(token <- projr_build_unlock(root), "old-snapshot")
+  expect_true(file.exists(path))
+  expect_false(file.exists(file.path(root, ".projr", "build.unlock.lock")))
+  writeLines('{"attempt_id":"new"}', path)
+  expect_error(
+    projr_build_unlock(root, confirm = token),
+    "changed since preview"
+  )
+  expect_true(file.exists(path))
+
+  expect_message(token <- projr_build_unlock(root), "attempt new")
+  expect_message(
+    unlocked <- projr_build_unlock(root, confirm = token),
+    "Removed the checkout build lock"
+  )
+  expect_true(unlocked)
+  expect_false(file.exists(path))
+  expect_identical(readLines(file.path(recovery, "copy")), "keep")
+  expect_identical(readLines(file.path(pending, "receipt")), "keep pending")
+})
+
+test_that("unlock reports a live owner even outside its build environment", {
+  skip_if(.is_test_select())
+  root <- as.character(fs::path_real(withr::local_tempdir()))
+  writeLines("{}", file.path(root, "_projr.yml"))
+  path <- .build_lock_path(root)
+  release <- .build_lock_acquire(root)
+  withr::defer(release())
+  withr::local_envvar(PROJR_BUILD_LOCK = NA)
+
+  expect_message(token <- projr_build_unlock(root), "active owner")
+  expect_null(token)
+  token <- local({
+    local_mocked_bindings(.build_lock_owner_active = function(claim) FALSE)
+    suppressMessages(projr_build_unlock(root))
+  })
+  expect_error(projr_build_unlock(root, confirm = token), "active owner")
+  expect_true(file.exists(path))
 })

@@ -48,6 +48,7 @@
   }
   dirs <- c(dirs, state_dirs)
   .project_write_path(c(files, dir, dirs), root)
+  .path_check_no_links(root, fs::path_rel(dir, root))
   fs::dir_create(dirname(dir), mode = "0700")
   if (!dir.create(dir, mode = "0700", showWarnings = FALSE)) {
     stop("Cannot reserve the build recovery directory: ", dir, call. = FALSE)
@@ -70,15 +71,36 @@
   # Only the build that took the snapshot restores it, not a build nested in
   # it (for example by README.Rmd); each build has its own run ID.
   key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
-  .recovery_state[[key]] <- list(
+  index <- c(metadata, if (length(state_dirs)) .build_recovery_generated_dirs)
+  index_paths <- unique(as.character(fs::path_rel(c(files, dirs), root)))
+  state <- list(
+    format = 1L,
+    attempt_id = Sys.getenv("PROJR_BUILD_LOCK"),
+    run_id = Sys.getenv("PROJR_BUILD_UUID"),
+    version = version,
+    created_at = .pub_time_utc(),
     root = root,
     dir = dir,
     dirs = snapshot,
     files = contents,
     metadata = metadata,
-    index = c(metadata, if (length(state_dirs)) .build_recovery_generated_dirs),
+    index = index,
+    index_paths = index_paths,
+    index_entries = if (
+      .git_system_get() == "git" && .git_repo_check_exists()
+    ) {
+      .git_index_entries(index_paths)
+    },
     new_dirs = new_dirs
   )
+  # A killed process can leave partial copies. Publish the snapshot metadata
+  # only when its directory copies and saved file and index bytes are ready.
+  tmp <- file.path(dir, "state.tmp")
+  saveRDS(state, tmp, compress = FALSE)
+  if (!file.rename(tmp, file.path(dir, "state.rds"))) {
+    stop("Cannot finish the build recovery snapshot at ", dir, call. = FALSE)
+  }
+  .recovery_state[[key]] <- state
   ready <- TRUE
   invisible(TRUE)
 }

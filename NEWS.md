@@ -42,6 +42,9 @@
   `gert::git_config_get()`).
 * The build-record ignore preflight error now reads "Git ignore rules block
   required production build record path(s)".
+* Preview and safely remove abandoned checkout locks with `projr_build_unlock()`.
+  Interrupted production builds preserve checkout recovery metadata, and
+  preflight errors give recovery steps for upstream and archive blockers (#1267).
 
 # projr 0.21.1
 
