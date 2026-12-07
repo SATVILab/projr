@@ -1230,16 +1230,17 @@ See <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")
 <code>repo</code>, <code>repo-type</code>, <code>revision</code>,
 <code>prefix</code>, <code>token</code>
 </td>
-<td>For <code>remotes.hf</code> (Hugging Face Hub repositories): the
-<code>namespace/name</code> repository (required), <code>dataset</code>
-(default) or <code>model</code>, the branch (default <code>main</code>),
-the path prefix, and the name of the token to use
+<td>For <code>remotes.hf</code> (Hugging Face Hub repositories and
+buckets): the <code>namespace/name</code> repository or bucket
+(required), <code>dataset</code> (default), <code>model</code> or
+<code>bucket</code>, the repository branch (default <code>main</code>,
+omit for buckets), the path prefix, and the name of the token to use
 (<code>HF_TOKEN_&lt;NAME&gt;</code>, else the stored token of that name,
 else <code>HF_TOKEN</code> or the active login; never the token itself).
 <code><a href="../reference/projr_init_hf.html">projr_init_hf()</a></code> sets these up. Runs
 <code>huggingface_hub</code> through an existing Python with it
-installed, else through uv. Publications are bookend commits around
-<code>&lt;prefix&gt;/.projr/publish.json</code>; a leftover
+installed, else through uv. Repository publications are bookend commits
+around <code>&lt;prefix&gt;/.projr/publish.json</code>; a leftover
 <code>publish.json</code> marks an unfinished publication. See
 <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
 </tr>

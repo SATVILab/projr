@@ -2,6 +2,10 @@
 
 ## projr (development version)
 
+- Use `repo-type: bucket` under `remotes.hf` to publish and restore
+  files with native Hugging Face Storage Bucket Xet transfers and
+  `HF_TOKEN` ([\#1269](https://github.com/SATVILab/projr/issues/1269)).
+
 - Recover interrupted local, GitHub and S3 publications from the
   original checkout and verify the saved build before retrying. Local
   and S3 readers reject a changed archive generation before installing

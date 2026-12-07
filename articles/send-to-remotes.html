@@ -430,11 +430,11 @@ updating.</p>
 <div class="section level2">
 <h2 id="hugging-face-hub-repositories">Hugging Face Hub repositories<a class="anchor" aria-label="anchor" href="#hugging-face-hub-repositories"></a>
 </h2>
-<p>An <code>hf</code> remote stores files in a Hugging Face dataset or
-model repository, with the same layout as a local or S3 destination:
-<code>&lt;prefix&gt;/&lt;label&gt;/v1.2.3/...</code> for an archive and
-<code>&lt;prefix&gt;/&lt;label&gt;/...</code> for latest, with
-<code>VERSION</code>, the directory histories and the publication
+<p>An <code>hf</code> repository remote stores files in a Hugging Face
+dataset or model repository, with the same layout as a local or S3
+destination: <code>&lt;prefix&gt;/&lt;label&gt;/v1.2.3/...</code> for an
+archive and <code>&lt;prefix&gt;/&lt;label&gt;/...</code> for latest,
+with <code>VERSION</code>, the directory histories and the publication
 records at the prefix root. Files are stored individually, not zipped,
 and every publication is a set of Git commits, so the repository keeps
 the full history.</p>
@@ -460,22 +460,24 @@ the full history.</p>
 <tbody>
 <tr class="odd">
 <td><code>repo</code></td>
-<td>Required. <code>namespace/name</code> of the repository.</td>
+<td>Required. <code>namespace/name</code> of the repository or
+bucket.</td>
 </tr>
 <tr class="even">
 <td><code>repo-type</code></td>
 <td>
-<code>dataset</code> (default) or <code>model</code>.</td>
+<code>dataset</code> (default), <code>model</code> or
+<code>bucket</code>.</td>
 </tr>
 <tr class="odd">
 <td><code>revision</code></td>
-<td>Branch to publish to and read from. Defaults to
-<code>main</code>.</td>
+<td>Branch to publish to and read from. Defaults to <code>main</code>.
+Omit for buckets.</td>
 </tr>
 <tr class="even">
 <td><code>prefix</code></td>
-<td>Path prefix in the repository; accepts <code>@branch</code>,
-<code>@version</code> and <code>@uuid</code>.</td>
+<td>Path prefix in the repository or bucket; accepts
+<code>@branch</code>, <code>@version</code> and <code>@uuid</code>.</td>
 </tr>
 <tr class="odd">
 <td><code>token</code></td>
@@ -543,8 +545,9 @@ or organisations, each with its own token. <code><a href="../reference/projr_ini
 gives a new remote a token named after the repository’s namespace, asks
 for the token without showing it, checks it with Hugging Face and stores
 it; it does not change your active login.</p>
-<p>Each publication is a short sequence of commits, each made on top of
-the previous one, so a commit by anyone else in between stops projr:</p>
+<p>Each dataset or model publication is a short sequence of commits,
+each made on top of the previous one, so a commit by anyone else in
+between stops projr:</p>
 <ol style="list-style-type: decimal">
 <li>An opening commit adds
 <code>&lt;prefix&gt;/.projr/publish.json</code>, recording the version
@@ -573,13 +576,56 @@ data commit, projr removes <code>publish.json</code> again; after that,
 it stays. Once no publication is running, check the repository, delete
 <code>&lt;prefix&gt;/.projr/publish.json</code>, and publish again. Tags
 still point at complete publications.</p>
-<p>Choose an <code>hf</code> repository for versioned, browsable
-releases that people find and download on the Hub, with a dataset card
-and Git history. For a large or frequently replaced scratch store, a
-Hugging Face Storage Bucket through the <code>s3</code> remote type
-avoids a commit per publication and the per-repository limits on files
-and commits.</p>
 </div>
+</div>
+<div class="section level2">
+<h2 id="hugging-face-storage-buckets">Hugging Face Storage Buckets<a class="anchor" aria-label="anchor" href="#hugging-face-storage-buckets"></a>
+</h2>
+<p>Use <code>repo-type: bucket</code> for native Xet transfers to a
+Hugging Face Storage Bucket. Supply a Hugging Face token through
+<code>HF_TOKEN</code>, a named token, or <code>hf auth login</code>. An
+existing Python needs <code>huggingface_hub</code> 2.6.0 or later and
+<code>hf_xet</code>. The uv runner provisions these dependencies
+automatically.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hf</span><span class="kw">:</span></span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="at">    </span><span class="fu">storage</span><span class="kw">:</span></span>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> my-namespace/my-storage-bucket</span></span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="at">      </span><span class="fu">repo-type</span><span class="kw">:</span><span class="at"> bucket</span></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span></span>
+<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="at">    </span><span class="fu">storage</span><span class="kw">:</span></span>
+<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span></code></pre></div>
+<p>The <code>remotes</code> mapping can also live in
+<code>.projr/config/remotes.yml</code> with
+<code>profile: remotes</code> in <code>_projr.yml</code>.</p>
+<p>On a consuming project, register the same remote and set
+<code>build.source: storage</code> to fetch its raw inputs, or run
+<code>projr_restore(destination = "hf:storage")</code> to restore a
+recorded build. Buckets support the <code>archive</code> and
+<code>latest</code> layouts, including the same <code>VERSION</code>,
+manifest and history files. Files transfer in parallel through the
+native bucket API and restores verify them against the manifest.</p>
+<p>Schedule one publisher for each set of overlapping bucket prefixes,
+including parent and child prefixes. This applies to every client that
+can write those keys, including clients using the S3 gateway. Keep reads
+of an overlapping parent or child archive outside the publication
+window. Each archive checks the marker at its own root. Use one
+transport for reads and writes that can overlap in time. The native and
+S3 transports use different publication markers. The native bucket API
+applies batches non-transactionally and offers no exclusive create for
+the publication marker. projr writes
+<code>&lt;prefix&gt;/.projr/publish.json</code> before sending and
+removes it after updating <code>VERSION</code>. Native readers check the
+marker and publication generation around listing and transfers, and ask
+you to retry if either changes. If the interrupted build was pushed to
+its Git upstream, run <code><a href="../reference/projr_publish_retry.html">projr_publish_retry()</a></code> from the
+publishing checkout with its saved receipt. Keep the receipt and its
+staged files if you need to retry from a hosted runner. An ephemeral
+runner may be discarded along with that state. If no receipt exists,
+inspect the partial data and metadata before removing the marker and
+publishing again.</p>
 </div>
 <div class="section level2">
 <h2 id="customization-options">Customization Options<a class="anchor" aria-label="anchor" href="#customization-options"></a>
@@ -628,18 +674,18 @@ Each completed snapshot associates a version and its selected labels
 with their trees. Two builds can share the same tree while keeping
 separate references. Editing one file adds its new bytes and the trees
 on its path. Earlier versions remain available.</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hf</span><span class="kw">:</span></span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="at">    </span><span class="fu">surveys</span><span class="kw">:</span></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> my-team/surveys</span></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span></span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> cas</span></span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="at">      </span><span class="fu">manifest-style</span><span class="kw">:</span><span class="at"> tree</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
-<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="at">    </span><span class="fu">surveys</span><span class="kw">:</span></span>
-<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span></code></pre></div>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="at">  </span><span class="fu">hf</span><span class="kw">:</span></span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="at">    </span><span class="fu">surveys</span><span class="kw">:</span></span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> my-team/surveys</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span></span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> cas</span></span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="at">      </span><span class="fu">manifest-style</span><span class="kw">:</span><span class="at"> tree</span></span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a><span class="at">    </span><span class="fu">surveys</span><span class="kw">:</span></span>
+<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_get.html">projr_get</a></span><span class="op">(</span><span class="st">"hf"</span>, remote <span class="op">=</span> <span class="st">"surveys"</span>, label <span class="op">=</span> <span class="st">"raw-data"</span>,</span>
 <span>          version <span class="op">=</span> <span class="st">"1.2.0"</span>, out <span class="op">=</span> <span class="st">"recovered"</span><span class="op">)</span></span></code></pre></div>
 <p>Use the same settings under <code>remotes.local</code> with a
@@ -791,14 +837,14 @@ by default) caps each archive by uncompressed size, file count, or both.
 A larger archive is uploaded as parts named
 <code>&lt;archive&gt;-partNNofMM.zip</code>, such as
 <code>output-v1.2.3-part01of03.zip</code>:</p>
-<div class="sourceCode" id="cb16"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
-<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
-<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">docs</span><span class="kw">,</span><span class="at"> raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span>
-<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="at">      </span><span class="fu">split</span><span class="kw">:</span></span>
-<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="at">        </span><span class="fu">max-size</span><span class="kw">:</span><span class="at"> 1.9GB</span><span class="co"> # every label</span></span>
-<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max-files</span><span class="kw">:</span><span class="at"> </span><span class="dv">500</span><span class="kw">,</span><span class="at"> </span><span class="fu">mode</span><span class="kw">:</span><span class="at"> even</span><span class="kw">}</span></span>
-<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="at">        </span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co"> # never split</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">docs</span><span class="kw">,</span><span class="at"> raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="at">      </span><span class="fu">split</span><span class="kw">:</span></span>
+<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a><span class="at">        </span><span class="fu">max-size</span><span class="kw">:</span><span class="at"> 1.9GB</span><span class="co"> # every label</span></span>
+<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max-files</span><span class="kw">:</span><span class="at"> </span><span class="dv">500</span><span class="kw">,</span><span class="at"> </span><span class="fu">mode</span><span class="kw">:</span><span class="at"> even</span><span class="kw">}</span></span>
+<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a><span class="at">        </span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co"> # never split</span></span></code></pre></div>
 <p>Settings apply to every label sent to the remote. A key named after a
 directory label overrides them for that label, and <code>false</code>
 turns splitting off for it. <code>mode: fixed</code> (the default) fills
@@ -835,7 +881,7 @@ the recovery steps.</p>
 <div class="section level3">
 <h3 id="comprehensive-github-setup">Comprehensive GitHub setup<a class="anchor" aria-label="anchor" href="#comprehensive-github-setup"></a>
 </h3>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data: reuse the earlier upload on the same release when unchanged</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data"</span>,</span>
@@ -869,7 +915,7 @@ the recovery steps.</p>
 <div class="section level3">
 <h3 id="local-archive-setup">Local archive setup<a class="anchor" aria-label="anchor" href="#local-archive-setup"></a>
 </h3>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Raw data to local archive</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add.html">projr_yml_dest_add_local</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"raw-data-archive"</span>,</span>
@@ -897,7 +943,7 @@ the recovery steps.</p>
 </h3>
 <p>projr uploads to every archive selected under <code>build.dest</code>
 during each production build.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># GitHub for public sharing</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>
@@ -928,7 +974,7 @@ during each production build.</p>
 <p>Production builds publish to the archives selected under
 <code>build.dest</code> and to any one-off archive requested in the
 call.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># does NOT upload to remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.1.1)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_minor</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.2.0)</span></span>
@@ -954,7 +1000,7 @@ and which commit and branch produced it. See
 stops before rendering if two remotes would publish the same directory
 to the same release or path.</p>
 <p>Check and validate your configuration:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_yml_get.html">projr_yml_get</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">remotes</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>If a destination has no new files, check its configured labels and
@@ -989,7 +1035,7 @@ uploads).</li>
 <div class="section level2">
 <h2 id="quick-reference">Quick Reference<a class="anchor" aria-label="anchor" href="#quick-reference"></a>
 </h2>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Minimal GitHub remote</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_dest_add_github.html">projr_yml_dest_add_github</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="st">"output-@version"</span>,</span>

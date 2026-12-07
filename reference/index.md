@@ -35,7 +35,7 @@ Main functions for project workflow
 - [`projr_cache_clear()`](https://satvilab.github.io/projr/reference/projr_cache_clear.md)
   : Clear projr's user cache
 - [`projr_init_hf()`](https://satvilab.github.io/projr/reference/projr_init_hf.md)
-  : Set up Hugging Face repositories for publishing
+  : Set up Hugging Face repositories and buckets for publishing
 - [`projr_get()`](https://satvilab.github.io/projr/reference/projr_get.md)
   [`projr_get_local()`](https://satvilab.github.io/projr/reference/projr_get.md)
   [`projr_get_github()`](https://satvilab.github.io/projr/reference/projr_get.md)
@@ -194,7 +194,7 @@ Functions for managing \_projr.yml configuration
   : Add an S3-compatible bucket as a destination
 
 - [`projr_yml_dest_add_hf()`](https://satvilab.github.io/projr/reference/projr_yml_dest_add_hf.md)
-  : Add a Hugging Face Hub repository as a destination
+  : Add a Hugging Face Hub repository or bucket as a destination
 
 - [`projr_yml_par_add()`](https://satvilab.github.io/projr/reference/projr_yml_par_add.md)
   :

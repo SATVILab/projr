@@ -192,7 +192,7 @@ with this title. Default is FALSE.</p></dd>
 <dt id="arg-repo">repo<a class="anchor" aria-label="anchor" href="#arg-repo"></a></dt>
 <dd><p>character or NULL. For GitHub, the repository (<code>owner/repo</code>);
 defaults to the project's own repository. For Hugging Face (required),
-the Hub repository (<code>namespace/name</code>), which must already exist.</p></dd>
+the Hub repository or bucket (<code>namespace/name</code>), which must already exist.</p></dd>
 
 
 <dt id="arg-tag">tag<a class="anchor" aria-label="anchor" href="#arg-tag"></a></dt>
@@ -221,7 +221,7 @@ Default (NULL) uses the usual lookup directly.</p></dd>
 
 <dt id="arg-prefix">prefix<a class="anchor" aria-label="anchor" href="#arg-prefix"></a></dt>
 <dd><p>character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default. For GitHub, the
+in the Hugging Face repository or bucket; the root by default. For GitHub, the
 start of every asset name (<code>&lt;prefix&gt;-output-v1.2.3.zip</code>), so several
 projects can share one release; none by default.</p></dd>
 
@@ -252,13 +252,13 @@ Credentials are never written to <code>_projr.yml</code>.</p></dd>
 
 
 <dt id="arg-repo-type">repo_type<a class="anchor" aria-label="anchor" href="#arg-repo-type"></a></dt>
-<dd><p>"dataset" or "model". Hugging Face repository type.
+<dd><p>"dataset", "model" or "bucket". Hugging Face storage type.
 Default (NULL) is "dataset".</p></dd>
 
 
 <dt id="arg-revision">revision<a class="anchor" aria-label="anchor" href="#arg-revision"></a></dt>
 <dd><p>character or NULL. Hugging Face branch to publish to and
-read from. Default (NULL) is "main".</p></dd>
+read from. Default (NULL) is "main" for repositories. Omit for buckets.</p></dd>
 
 </dl></div>
     <div class="section level2">

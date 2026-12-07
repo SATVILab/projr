@@ -1,11 +1,12 @@
-# Set up Hugging Face repositories for publishing
+# Set up Hugging Face repositories and buckets for publishing
 
 Prepares everything an `hf` remote needs, asking only about what is
 missing, so it is safe to run again:
 
 1.  **A runner for projr's helper.** A Python with `huggingface_hub`
-    (\>= 1.0) and `hf_xet`, or else uv, which provides Python and the
-    packages itself. Without either, projr offers to install uv
+    (\>= 1.0 for repositories, \>= 2.6.0 for buckets) and `hf_xet`, or
+    else uv, which provides Python and the packages itself. Without
+    either, projr offers to install uv
     ([`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md)).
 
 2.  **The remote.** With `repo`, registers `remotes.hf.<title>` unless
@@ -24,8 +25,8 @@ missing, so it is safe to run again:
     gets one named after the repository's namespace. Tokens are never
     written to `_projr.yml`.
 
-4.  **The repository.** Checks it exists, offering to create it (private
-    by default), and that the token can write to it.
+4.  **The repository or bucket.** Checks it exists, offering to create
+    it (private by default), and that the token can write to it.
 
 Outside an interactive session it only checks, and stops at the first
 problem with instructions.
@@ -54,13 +55,13 @@ projr_init_hf(
 
 - repo:
 
-  character or NULL. Hub repository (`namespace/name`) to register as
-  `title`.
+  character or NULL. Hub repository or bucket (`namespace/name`) to
+  register as `title`.
 
 - repo_type:
 
-  "dataset" or "model". Used when registering or creating. Default is
-  "dataset".
+  "dataset", "model" or "bucket". Used when registering or creating.
+  Default is "dataset".
 
 - token:
 

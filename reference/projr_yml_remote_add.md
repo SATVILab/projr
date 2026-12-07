@@ -138,7 +138,7 @@ projr_yml_remote_add_hf(
 
   character or NULL. For GitHub, the repository (`owner/repo`); defaults
   to the project's own repository. For Hugging Face (required), the Hub
-  repository (`namespace/name`), which must already exist.
+  repository or bucket (`namespace/name`), which must already exist.
 
 - tag:
 
@@ -173,9 +173,9 @@ projr_yml_remote_add_hf(
 - prefix:
 
   character or NULL. Key prefix in the bucket, or path prefix in the
-  Hugging Face repository; the root by default. For GitHub, the start of
-  every asset name (`<prefix>-output-v1.2.3.zip`), so several projects
-  can share one release; none by default.
+  Hugging Face repository or bucket; the root by default. For GitHub,
+  the start of every asset name (`<prefix>-output-v1.2.3.zip`), so
+  several projects can share one release; none by default.
 
 - bucket:
 
@@ -204,13 +204,13 @@ projr_yml_remote_add_hf(
 
 - repo_type:
 
-  "dataset" or "model". Hugging Face repository type. Default (NULL) is
-  "dataset".
+  "dataset", "model" or "bucket". Hugging Face storage type. Default
+  (NULL) is "dataset".
 
 - revision:
 
   character or NULL. Hugging Face branch to publish to and read from.
-  Default (NULL) is "main".
+  Default (NULL) is "main" for repositories. Omit for buckets.
 
 ## Value
 

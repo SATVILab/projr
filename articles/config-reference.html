@@ -1518,21 +1518,22 @@ store, then the usual token. Never the token itself.</td>
 <tr class="even">
 <td><code>remotes.hf.&lt;title&gt;.repo-type</code></td>
 <td>
-<code>dataset</code>, <code>model</code>
+<code>dataset</code>, <code>model</code>, <code>bucket</code>
 </td>
 <td><code>dataset</code></td>
-<td></td>
+<td>Bucket remotes support <code>archive</code> and
+<code>latest</code>.</td>
 </tr>
 <tr class="odd">
 <td><code>remotes.hf.&lt;title&gt;.revision</code></td>
 <td>Branch</td>
 <td><code>main</code></td>
-<td></td>
+<td>Omit for buckets.</td>
 </tr>
 <tr class="even">
 <td><code>remotes.hf.&lt;title&gt;.prefix</code></td>
 <td>Path prefix</td>
-<td>Repository root</td>
+<td>Repository or bucket root</td>
 <td>Accepts <a href="#templates">templates</a>.</td>
 </tr>
 <tr class="odd">
