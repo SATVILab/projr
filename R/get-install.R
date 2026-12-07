@@ -1,7 +1,6 @@
-# Verify every selected label in private before writing to the destination.
+# Stage on the destination filesystem without creating the destination.
 # Install by rename once the archive and local destination have been checked.
-# `option`
-# names the caller's argument that allows replacing local changes.
+# `option` names the caller's argument that allows replacing local changes.
 .get_install <- function(
   sources,
   labels,
@@ -94,11 +93,18 @@
   local_snapshot <- function(label) {
     .stage_directory(
       paths[[label]],
-      hashing$algorithm,
-      hashing$approach,
-      hashing$cores,
+      algorithm = hashing$algorithm,
+      engine = hashing$approach,
+      cores = hashing$cores,
       exclude = reserved[[label]]
     )
+  }
+  stage_for <- function(path) {
+    parent <- dirname(path)
+    while (!dir.exists(parent)) {
+      parent <- dirname(parent)
+    }
+    .dir_create_private(".projr-get-", parent)
   }
   before <- stats::setNames(lapply(labels, local_snapshot), labels)
   stages <- installed <- keep_existing <- character()
@@ -223,7 +229,7 @@
         )
       }
       source <- cas[[1L]]
-      stages[[label]] <- .dir_create_private(".projr-get-", workspace)
+      stages[[label]] <- stage_for(path)
       dest <- file.path(stages[[label]], "new")
       project_sources <- Filter(
         function(s) s$type %in% c("metadata", "project"),
@@ -406,7 +412,7 @@
           file.path(path, files),
           file.path(dirname(path), ".projr-get-00000000", "new", files)
         ))
-        stages[[label]] <- .dir_create_private(".projr-get-", workspace)
+        stages[[label]] <- stage_for(path)
       }
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
@@ -536,16 +542,6 @@
       )
     }
   }
-  for (label in replace) {
-    path <- paths[[label]]
-    fs::dir_create(dirname(path))
-    from <- file.path(stages[[label]], "new")
-    stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
-    to <- file.path(stages[[label]], "new")
-    if (!suppressWarnings(file.rename(from, to))) {
-      fs::dir_copy(from, to)
-    }
-  }
   backup <- function(path, to, label) {
     if (!file.rename(path, to)) {
       stop("Could not move existing ", path, call. = FALSE)
@@ -564,6 +560,7 @@
   }
   for (label in replace) {
     path <- paths[[label]]
+    fs::dir_create(dirname(path))
     new <- file.path(stages[[label]], "new")
     original <- file.path(stages[[label]], "original")
     if (dir.exists(path) && length(reserved[[label]])) {

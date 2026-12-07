@@ -275,29 +275,60 @@
   invisible(NULL)
 }
 
-# Save only objects this publication is about to change. One atomic record
-# per key also covers mutations inside an S3 batch that returns an error.
+# Capture the inventory once, under the claim, before any journalled writes.
+# Each key is journalled only on its first mutation, so the baseline stays
+# valid for subsequent PUTs or deletes in this publication.
+.pub_s3_journal <- function(path, remote) {
+  keys <- .s3_list(remote)
+  inventory <- list2env(
+    stats::setNames(rep(list(TRUE), length(keys)), keys),
+    parent = emptyenv()
+  )
+  list(path = path, inventory = inventory)
+}
+
+# Finish and hash each batch of backups before recording any mutation.
 .pub_s3_backup <- function(keys) {
   journal <- .pub_state$s3_journal
-  if (is.null(journal)) {
+  if (is.null(journal) || !length(keys)) {
     return(invisible(NULL))
   }
-  for (key in keys) {
-    id <- .stage_digest(key)
-    record <- file.path(journal, paste0("object-", id, ".rds"))
-    if (file.exists(record)) {
-      next
+  keys <- unique(keys)
+  ids <- vapply(keys, .stage_digest, "", USE.NAMES = FALSE)
+  paths <- file.path(journal$path, paste0("object-", ids))
+  pending <- !file.exists(paste0(paths, ".rds"))
+  if (!any(pending)) {
+    return(invisible(NULL))
+  }
+  keys <- keys[pending]
+  paths <- paths[pending]
+  present <- unlist(
+    mget(keys, journal$inventory, ifnotfound = list(FALSE)),
+    use.names = FALSE
+  )
+  existing <- which(present)
+  for (batch in split(existing, ceiling(seq_along(existing) / 256L))) {
+    if (.s3_get_many_enabled() && length(batch) > 1L) {
+      .s3_get_many(keys[batch], paths[batch])
+    } else {
+      for (i in batch) {
+        .s3_get(keys[[i]], paths[[i]])
+      }
     }
-    backup <- file.path(journal, paste0("object-", id))
-    checksum <- NULL
-    if (.s3_exists(key)) {
-      .s3_get(key, backup)
-      checksum <- digest::digest(file = backup, algo = "sha256")
-    }
-    tmp <- tempfile(tmpdir = journal)
-    saveRDS(list(key = key, checksum = checksum), tmp)
-    if (!file.rename(tmp, record)) {
-      stop("Could not journal S3 object ", key, ".", call. = FALSE)
+  }
+  checksums <- vector("list", length(keys))
+  checksums[existing] <- as.list(.hash_file(
+    paths[existing],
+    engine = "cpp",
+    cores = 1L,
+    algorithm = "sha256",
+    prefix = FALSE
+  ))
+  for (i in seq_along(keys)) {
+    tmp <- tempfile(tmpdir = journal$path)
+    saveRDS(list(key = keys[[i]], checksum = checksums[[i]]), tmp)
+    if (!file.rename(tmp, paste0(paths[[i]], ".rds"))) {
+      stop("Could not journal S3 object ", keys[[i]], ".", call. = FALSE)
     }
   }
   invisible(NULL)

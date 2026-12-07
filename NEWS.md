@@ -5,6 +5,9 @@
   Verified file contents are deduplicated across snapshots and reused by
   `projr_source()` and `projr_restore()` for offline restores (#1060).
 
+* S3 publications inventory the claimed prefix once and back up overwritten
+  objects concurrently. Retrieval stages payloads on the destination
+  filesystem so verified files can be installed by rename.
 * `projr_init_gha()` generates default-branch production workflows and
   isolated reproduction workflows with per-file comparison artifacts
   (#1242, #1235).

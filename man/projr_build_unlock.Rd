@@ -21,8 +21,15 @@ or \code{NULL} if there is no lock or the preview finds an active owner.
 \description{
 Preview the exact lock and any recovery snapshots. After confirming that the
 build and its child processes have stopped, pass the preview token to remove
-that lock. A live local owner or a change to the lock prevents removal.
-Recovery snapshots and pending publications stay in the checkout.
+that lock. A live local owner or a change detected during confirmation
+prevents removal. Coordinate with other users and tools so they leave the
+lock alone during confirmation. A client that bypasses the unlock guard
+could replace the lock between the final check and deletion.
+}
+\details{
+Recovery snapshots and pending publications stay in the checkout. Check
+whether the build commit landed before restoring files from a snapshot.
+A crash after the commit can leave a snapshot of the old state.
 Use the archive recovery instructions in \code{vignette("collaboration")} for
 a destination's publication claim.
 }

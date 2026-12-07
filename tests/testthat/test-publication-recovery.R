@@ -1,4 +1,9 @@
-for (point in c("local payload", "github payload", "github metadata")) {
+for (point in c(
+  "local payload",
+  "github payload",
+  "github metadata",
+  "s3 payload"
+)) {
   test_that(
     paste("retry recovers a publisher killed after writing", point),
     {
@@ -20,11 +25,18 @@ for (point in c("local payload", "github payload", "github metadata")) {
       if (type == "github") {
         .test_local_github_releases("share", persist = TRUE)
       }
-      target <- if (type == "local") {
-        list(path = archive)
-      } else {
-        list(tag = "share", repo = "fixture/project")
-      }
+      target <- switch(
+        type,
+        local = list(path = archive),
+        github = list(tag = "share", repo = "fixture/project"),
+        s3 = {
+          bucket <- .test_s3_bucket()
+          c(
+            bucket[setdiff(names(bucket), "scope")],
+            list(prefix = .test_s3_k(bucket, "share"))
+          )
+        }
+      )
       target$structure <- "latest"
       directories <- c(`raw-one` = "first", `raw-two` = "second")
       yaml::write_yaml(
@@ -52,6 +64,9 @@ for (point in c("local payload", "github payload", "github metadata")) {
         dir.create(dir)
         writeLines("old", file.path(dir, "sample"))
       }
+      if (type == "s3") {
+        writeLines("old too", file.path(directories[[1L]], "another"))
+      }
       git("add", ".")
       git("commit", "--quiet", "-m", "fixture")
       git("push", "-u", "origin", "main")
@@ -66,6 +81,9 @@ for (point in c("local payload", "github payload", "github metadata")) {
         writeLines("new", file.path(dir, "sample"))
       }
 
+      if (type == "s3") {
+        writeLines("new too", file.path(directories[[1L]], "another"))
+      }
       send <- .dest_send_label
       finish <- .pub_finish
       kill_now <- FALSE
@@ -141,6 +159,11 @@ for (point in c("local payload", "github payload", "github metadata")) {
             readLines(file.path(archive, "raw-one", "sample")),
             "new"
           )
+        }
+        if (type == "s3") {
+          object <- withr::local_tempfile()
+          .s3_get(.s3_key(remote, "raw-one", "sample"), object)
+          expect_identical(readLines(object), "new")
         }
         expect_identical(
           .pub_version_line(
@@ -246,8 +269,28 @@ test_that("a reader staging data before a local publication leaves existing outp
   release <- NULL
   withr::defer(if (!is.null(release)) release())
   mode <- "active"
-  local_mocked_bindings(.get_local_label = function(...) {
-    found <- read_label(...)
+  parents <- character()
+  local_mocked_bindings(.get_local_label = function(
+    source,
+    producer,
+    label,
+    version,
+    snap,
+    dest,
+    hashing,
+    ...
+  ) {
+    parents <<- c(parents, dirname(dirname(dest)))
+    found <- read_label(
+      source,
+      producer,
+      label,
+      version,
+      snap,
+      dest,
+      hashing,
+      ...
+    )
     if (mode == "active") {
       release <<- .pub_claim("local", archive)
     } else if (mode == "completed") {
@@ -269,6 +312,10 @@ test_that("a reader staging data before a local publication leaves existing outp
     "publication claim"
   )
   expect_false(file.exists(absent))
+  expect_identical(
+    as.character(fs::path_real(parents)),
+    as.character(fs::path_real(c(out, out, dirname(absent))))
+  )
   release()
   release <- NULL
   mode <- ""
