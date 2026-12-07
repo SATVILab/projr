@@ -1,6 +1,6 @@
 # Changelog
 
-## projr (development version)
+## projr 0.23.1
 
 - Quarto builds preserve CLI options on older R wrappers that expose
   `pandoc_args`, including the default for offline HTML and staging

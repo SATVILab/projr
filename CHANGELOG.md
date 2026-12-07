@@ -1,5 +1,19 @@
 # Technical changelog
 
+## 0.23.1
+
+- Keep Quarto CLI arguments on older R wrappers through `pandoc_args`.
+  When the wrapper cannot express a requested option, check CLI support
+  before choosing a direct, synchronous render (#1297).
+- Preserve older Git and S3 workflows with capability checks. Use
+  Signature V4 for S3 presigned URLs, and require conditional uploads
+  for S3 publication claims (#1297).
+- Document the tested minimums for citation generation and Git-free
+  fallbacks, and check uv script support before running the Hugging Face
+  helper (#1297).
+- Test historical dependencies on R 4.1 and current dependencies on
+  current R (#1297).
+
 ## 0.23.0
 
 - Preview and apply local archive retention with
