@@ -1,5 +1,10 @@
 # projr (development version)
 
+* Recover interrupted local and GitHub publications from the original checkout.
+  Readers refuse an archive with an outstanding publication claim (#1236).
+* Publish all titles targeting the same archive under one claim and finalize
+  their shared metadata once (#1231).
+
 * Windows R 4.1 and older-dependency compatibility fixes (#1199):
   - Windows path-length checks no longer fail in `base::dirname()` on paths of
     260 characters or more, and now stop early before CAS and manifest store

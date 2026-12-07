@@ -396,7 +396,10 @@
     ))
   }
   target <- .s3_target()
-  function() {
+  function(keep = FALSE) {
+    if (keep) {
+      return(invisible(NULL))
+    }
     .with_s3_target(target, {
       current <- tempfile()
       on.exit(unlink(current), add = TRUE)

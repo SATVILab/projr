@@ -289,7 +289,9 @@
     return(invisible(NULL))
   }
   prepared$history$seen <- .pub_seen(type, prepared$remote_pre)
-  state$receipt$destinations[[state$i]]$expected <- .pub_pending_token(prepared)
+  for (i in state$indices) {
+    state$receipt$destinations[[i]]$expected <- .pub_pending_token(prepared)
+  }
   .pub_pending_save(state$path, state$receipt)
   invisible(NULL)
 }
@@ -712,61 +714,30 @@
       )
     }
   }
-  for (i in seq_along(receipt$destinations)) {
-    state$i <- i
-    dest <- state$receipt$destinations[[i]]
-    if (isTRUE(dest$done)) {
-      next
-    }
-    key <- dest$key
-    entry <- plan[[key]]
+  pending <- !vapply(
+    state$receipt$destinations,
+    function(dest) {
+      isTRUE(dest$done)
+    },
+    TRUE
+  )
+  for (group in .dest_send_groups(plan[pending])) {
+    group_keys <- names(group)
+    state$indices <- match(group_keys, keys)
+    entry <- group[[1L]]
     if (entry$type == "github") {
       do.call(
         .dest_prepare_github_releases,
         c(args, list(strict = FALSE, only = entry$title))
       )
     }
-    observed <- .pub_state$prepared[[key]]
-    if (!identical(.stage_digest(observed$place), dest$place)) {
-      stop("The physical destination changed.", call. = FALSE)
-    }
-    same <- identical(.pub_pending_token(observed), dest$expected)
-    own <- if (!same && retry) {
-      .pub_pending_own_result(observed, dest, receipt, entry)
-    }
-    runs <- observed$history$builds$run_id
-    if (
-      (retry &&
-        !identical(.stage_digest(runs[runs != receipt$id]), dest$builds)) ||
-        (!same && !(own %||% "conflict") %in% c("partial", "completed"))
-    ) {
-      builds <- observed$history$builds
-      winner <- if (nrow(builds)) utils::tail(builds, 1L)
-      lines <- tryCatch(
-        .with_remote_target(
-          entry$type,
-          entry$target,
-          .remote_get_version_file(entry$type, observed$remote_pre)
-        ),
-        error = function(e) character()
-      )
-      version <- .pub_version_line(lines, "Project")$version %||%
-        winner$build_version
-      stop(
-        "The archive changed at ",
-        key,
-        " since this build last held its claim.",
-        if (.is_string(version)) {
-          paste0(" Current archive version: ", .version_v_add(version), ".")
-        },
-        if (.is_string(winner$source_commit)) {
-          paste0(" Last published commit: ", winner$source_commit, ".")
-        },
-        " Keep your source edits and integrate the winning build.",
-        call. = FALSE
-      )
-    }
-    if (identical(entry$target$structure, "cas")) {
+    results <- lapply(state$indices, function(i) {
+      dest <- state$receipt$destinations[[i]]
+      key <- dest$key
+      .pub_pending_check_destination(plan[[key]], dest, state$receipt, retry)
+    })
+    cas <- identical(entry$target$structure, "cas")
+    if (cas) {
       tip <- .git_publication_target()$commit
       if (!identical(tip, .pub_pending_locator(target, tip, receipt$version))) {
         stop(
@@ -775,37 +746,15 @@
         )
       }
     }
-    # A CAS close also installs its verified checkout locator. Repeat it after
-    # an unacknowledged close so the locator can be committed and pushed.
-    if (
-      !identical(own, "completed") || identical(entry$target$structure, "cas")
-    ) {
-      .dest_send_title(
-        entry$title,
-        entry$type,
-        args$bump_component,
-        entry$archive,
-        entry$always
-      )
+    # Repeat an unacknowledged CAS close to install its verified locator.
+    if (cas || !all(vapply(results, identical, TRUE, "completed"))) {
+      .dest_send_group(group, args$bump_component)
     }
-    if (identical(entry$target$structure, "cas")) {
+    if (cas) {
       state$receipt$locator <- .git_publication_target()$commit
     }
-    state$receipt$destinations[[i]]$done <- TRUE
-    # The same physical destination can have several configured titles.
-    # A successful send advances the other titles' original preflight.
-    for (j in seq_along(state$receipt$destinations)) {
-      next_key <- state$receipt$destinations[[j]]$key
-      next_read <- .pub_state$prepared[[next_key]]
-      if (
-        !is.null(next_read) &&
-          identical(next_read$place, observed$place) &&
-          identical(next_read$type, observed$type)
-      ) {
-        state$receipt$destinations[[j]]$expected <- .pub_pending_token(
-          next_read
-        )
-      }
+    for (i in state$indices) {
+      state$receipt$destinations[[i]]$done <- TRUE
     }
     .pub_pending_save(path, state$receipt)
   }
@@ -827,13 +776,61 @@
   invisible(TRUE)
 }
 
+.pub_pending_check_destination <- function(entry, dest, receipt, retry) {
+  key <- dest$key
+  observed <- .pub_state$prepared[[key]]
+  if (!identical(.stage_digest(observed$place), dest$place)) {
+    stop("The physical destination changed.", call. = FALSE)
+  }
+  same <- identical(.pub_pending_token(observed), dest$expected)
+  own <- if (!same && retry) {
+    .pub_pending_own_result(observed, dest, receipt, entry)
+  }
+  runs <- observed$history$builds$run_id
+  if (
+    (retry &&
+      !identical(.stage_digest(runs[runs != receipt$id]), dest$builds)) ||
+      (!same && !(own %||% "conflict") %in% c("partial", "completed"))
+  ) {
+    builds <- observed$history$builds
+    winner <- if (nrow(builds)) utils::tail(builds, 1L)
+    lines <- tryCatch(
+      .with_remote_target(
+        entry$type,
+        entry$target,
+        .remote_get_version_file(entry$type, observed$remote_pre)
+      ),
+      error = function(e) character()
+    )
+    version <- .pub_version_line(lines, "Project")$version %||%
+      winner$build_version
+    stop(
+      "The archive changed at ",
+      key,
+      " since this build last held its claim.",
+      if (.is_string(version)) {
+        paste0(" Current archive version: ", .version_v_add(version), ".")
+      },
+      if (.is_string(winner$source_commit)) {
+        paste0(" Last published commit: ", winner$source_commit, ".")
+      },
+      " Keep your source edits and integrate the winning build.",
+      call. = FALSE
+    )
+  }
+  own
+}
+
 #' @title Retry publication of a pushed build
 #' @description Send the remaining archives for a build accepted by Git.
 #' Uses the original build version, run ID and verified local copies of its
 #' files. Keep the original checkout and its `.projr/pending-publications/`
 #' directory. Retry on the publishing branch with its original upstream and
 #' destination settings. projr checks the cached files against the accepted
-#' Git build and skips destinations already marked complete.
+#' Git build and skips destinations already marked complete. If a local or
+#' GitHub publisher was killed on this machine, leave the archive claim and
+#' recovery files in place so the retry can restore the previous publication
+#' before sending the saved build.
 #' A retry runs no scripts or hooks and preserves the checkout version.
 #' @param project Character. Root of the original publishing checkout. Pass
 #' the root explicitly in an unattended session.

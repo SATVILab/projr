@@ -180,10 +180,31 @@ the hashes for the combined analysis.
 history again after claiming that destination and before sending files.
 Inspect the branch and version that reached the archive. If two branches
 share the same address by mistake, give them distinct destinations using
-`@branch` before their next builds. An interrupted process can also leave
-a claim or an incomplete upload. Check which writer owns it and inspect the
-destination's build history before clearing a stale claim. A retry stops if
-another writer has since changed the archive.
+`@branch` before their next builds. A retry stops if another writer has since
+changed the archive.
+
+**The publisher was killed while replacing a local or GitHub latest archive.**
+Keep the original checkout and its `.projr/publication-recovery/` directory.
+A local archive also keeps its backup under its own `.projr/`. On the same
+machine, confirm the writer and its children have exited. If it left the
+checkout's `.projr/build.lock`, clear that checkout lock first. Leave the
+archive's `.projr/build.lock` or GitHub release asset `projr-manifest.lock`
+in place. The archive claim protects the rollback. The next production build
+or publication retry from the original checkout verifies the backups and
+restores the previous payload and metadata under that claim. Then it
+releases the claim and can publish again. Readers refuse the archive while
+the claim is present.
+
+For an older claim or a lost recovery directory, first identify the archive's
+last completed version and compare the files to its manifest. If the files
+differ, restore that complete version from an independent verified copy.
+Keep the claim until the files and metadata match. After confirming there is
+no active writer, remove the local archive's `.projr/build.lock` or the
+release's `projr-manifest.lock` asset. Set aside any unusable recovery journal
+after verifying the archive, then retry. For S3 or Hugging Face, use
+the same verification procedure with a previously completed copy, such as
+the last completed Hugging Face tag, before removing the archive's
+`.projr/build.lock` object or `.projr/publish.json` file.
 
 **Git accepted the build, but an upload was interrupted.** Keep the original
 checkout, including its Git-ignored `.projr/pending-publications/` folder.

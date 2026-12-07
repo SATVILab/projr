@@ -219,6 +219,7 @@
   # before; removing them only then keeps them for a rolled-back first bundle.
   if (!is.null(previous)) {
     for (asset in attr(assets, "superseded")) {
+      .pub_github_backup(scope, asset$name, asset)
       .gh_release_asset_delete_id(repo, asset$id, token = token)
     }
   }

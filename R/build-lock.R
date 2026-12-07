@@ -30,7 +30,7 @@
   }
   path <- .build_lock_path(root)
   if (.build_lock_is_own(path)) {
-    return(function() invisible(NULL))
+    return(function(keep = FALSE) invisible(NULL))
   }
   id <- paste0("attempt-", gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)))
   contents <- as.character(jsonlite::toJSON(
@@ -65,14 +65,14 @@
   }
   previous <- Sys.getenv("PROJR_BUILD_LOCK", unset = NA_character_)
   Sys.setenv(PROJR_BUILD_LOCK = id)
-  function() {
+  function(keep = FALSE) {
     if (is.na(previous)) {
       Sys.unsetenv("PROJR_BUILD_LOCK")
     } else {
       Sys.setenv(PROJR_BUILD_LOCK = previous)
     }
     # A script may have replaced or rewritten the claim; leave it alone then.
-    if (identical(.build_lock_read(path), contents)) {
+    if (!keep && identical(.build_lock_read(path), contents)) {
       unlink(path, expand = FALSE)
     }
     .build_lock_remove_empty_dir(dir, created_dir)

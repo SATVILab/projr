@@ -750,12 +750,14 @@
       .pub_state$github <- scope
       .pub_state$claimed <- c(.pub_state$claimed, key)
     }
-    return(function() {
+    return(function(keep = FALSE) {
       if (shared) {
         on.exit(.pub_state$github <- previous, add = TRUE)
         .pub_state$claimed <- setdiff(.pub_state$claimed, key)
       }
-      .gh_release_asset_delete_id(location$repo, claim$id, api, token)
+      if (!keep) {
+        .gh_release_asset_delete_id(location$repo, claim$id, api, token)
+      }
       invisible(NULL)
     })
   }
@@ -775,11 +777,6 @@
 .pub_finish <- function(type, remote_pre) {
   if (type == "hf") {
     .hf_publish_close()
-    # Another title publishing here later in this build compares the records
-    # with the repository as this publication left it.
-    oid <- .hf_session()$oid
-    .hf_state$session <- NULL
-    .pub_refresh_prepared(type, remote_pre, revision = oid)
   }
   invisible(TRUE)
 }
@@ -808,35 +805,6 @@
     workspace = workspace,
     history = history
   )
-}
-
-# After this build writes a destination's history, refresh the pre-build read
-# of any other remote in the build that publishes to the same place: its
-# change is ours, not another writer's.
-.pub_refresh_prepared <- function(type, remote_pre, revision = NULL) {
-  for (key in names(.pub_state$prepared)) {
-    prepared <- .pub_state$prepared[[key]]
-    if (
-      !identical(prepared$type, type) ||
-        !identical(prepared$place, .pub_place(type, remote_pre))
-    ) {
-      next
-    }
-    if (!is.null(revision)) {
-      # The HF closing commit released its claim. An alias must inherit that
-      # exact commit, even if another publisher has already advanced the branch.
-      .hf_state$snapshot <- .hf_snapshot_fetch(revision = revision)
-      revision <- NULL
-    }
-    unlink(
-      list.files(prepared$workspace, full.names = TRUE),
-      recursive = TRUE,
-      expand = FALSE
-    )
-    prepared$history <- .pub_read(type, prepared$remote_pre, prepared$workspace)
-    .pub_state$prepared[[key]] <- prepared
-  }
-  invisible(NULL)
 }
 
 # Read and check every publishing destination's history before the build
@@ -886,7 +854,10 @@
     if (identical(target$structure, "cas")) {
       remote_pre <- .cas_accounting(type, remote_pre)
     }
+    recovered <- !identical(target$structure, "cas") &&
+      .pub_recover(type, remote_pre)
     prepared <- .pub_prepare(type, remote_pre)
+    prepared$recovered <- recovered
     .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
     if (identical(target$structure, "cas")) {
       opened <- .cas_open(
@@ -980,12 +951,9 @@
   remote_pre <- prepared$remote_pre
   workspace <- prepared$workspace
   history <- prepared$history
-  if (type == "github" && !is.null(.pub_state$github$workspace)) {
-    .remote_write_manifest(
-      type,
-      remote_pre,
-      do.call(rbind, .pub_state$github$manifests)
-    )
+  transfer <- .pub_state$transfer
+  if (identical(transfer$type, type) && length(transfer$manifests)) {
+    .remote_write_manifest(type, remote_pre, do.call(rbind, transfer$manifests))
     .remote_write_changelog(type, remote_pre)
   }
   run <- .pub_run_context()
@@ -1004,7 +972,11 @@
     builds,
     history$seen
   )
-  legacy <- .pub_legacy_lines(records[[length(records)]]$version_file)
+  lines <- records[[length(records)]]$version_file
+  if (identical(transfer$type, type)) {
+    lines <- .version_file_update_project_version(lines)
+  }
+  legacy <- .pub_legacy_lines(lines)
   version_file <- .pub_render(
     dirs,
     builds,
@@ -1035,9 +1007,6 @@
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
     .gh_bundle_flush(location$repo, location$tag)
-  }
-  if (type != "hf") {
-    .pub_refresh_prepared(type, remote_pre)
   }
   invisible(TRUE)
 }
@@ -1212,11 +1181,23 @@
 }
 
 # Save each asset before its first mutation in an ordinary latest publication.
-.pub_github_backup <- function(scope, name) {
-  if (is.null(scope$backups) || name %in% names(scope$backups)) {
+.pub_github_backup <- function(scope, name, asset = NULL) {
+  if (
+    is.null(scope$backups) ||
+      name %in% names(scope$backups) ||
+      (identical(scope$structure, "archive") &&
+        !name %in% c(.gh_bundle_name, .gh_bundle_member_names))
+  ) {
     return(invisible(NULL))
   }
-  asset <- scope$release$assets[[name]]
+  asset <- asset %||% scope$release$assets[[name]]
+  if (!is.null(asset$parts)) {
+    for (part in asset$parts) {
+      .pub_github_backup(scope, part$name, part)
+    }
+    return(invisible(NULL))
+  }
+  workspace <- scope$journal %||% scope$workspace
   checksum <- NULL
   previous <- if (!is.null(asset)) {
     size <- asset$size
@@ -1225,13 +1206,18 @@
     ) {
       stop("Invalid GitHub backup asset size.", call. = FALSE)
     }
+    key <- if (.zen_active()) {
+      .stage_digest(asset$id)
+    } else {
+      .gh_resource_id(asset$id)
+    }
     path <- .remote_file_get_all_github_httr(
       scope$repo,
       scope$tag,
       name,
       .path_join_remote(
-        scope$workspace,
-        paste0("assets/", .gh_resource_id(asset$id))
+        workspace,
+        paste0("assets/", key)
       ),
       api_url = scope$api,
       token = scope$token,
@@ -1254,14 +1240,17 @@
     path
   }
   scope$backups[[name]] <- list(
-    asset = asset,
+    id = asset$id,
     path = previous,
     checksum = checksum
   )
+  if (!is.null(scope$journal)) {
+    .pub_journal_update(scope$journal, list(assets = scope$backups))
+  }
   invisible(NULL)
 }
 
-.pub_github_rollback <- function() {
+.pub_github_rollback <- function(recovering = FALSE) {
   scope <- .pub_state$github
   backups <- scope$backups
   if (!length(backups)) {
@@ -1270,12 +1259,11 @@
 
   # Don't journal the rollback itself. Keep mutations scoped to observed IDs.
   scope$backups <- NULL
-  current <- .gh_release_for_upload(
-    scope$repo,
-    scope$tag,
-    scope$api,
-    scope$token
-  )
+  current <- if (recovering) {
+    scope$release
+  } else {
+    .gh_release_for_upload(scope$repo, scope$tag, scope$api, scope$token)
+  }
   if (
     !identical(current$id, scope$release$id) ||
       !identical(current$assets[["projr-manifest.lock"]]$id, scope$claim_id)
@@ -1285,35 +1273,36 @@
       call. = FALSE
     )
   }
+  workspace <- scope$journal %||% scope$workspace
+  for (previous in backups) {
+    if (is.null(previous$path)) {
+      next
+    }
+    .path_join_remote(workspace, fs::path_rel(previous$path, workspace))
+    if (
+      !fs::is_file(previous$path, follow = FALSE) ||
+        !identical(
+          digest::digest(file = previous$path, algo = "sha256"),
+          previous$checksum
+        )
+    ) {
+      stop("GitHub asset backup changed before rollback.", call. = FALSE)
+    }
+  }
+  current$assets <- .pub_github_physical(current$assets)
+  observed_assets <- .pub_github_physical(scope$release$assets)
   for (name in rev(names(backups))) {
     previous <- backups[[name]]
     asset <- current$assets[[name]]
-    if (identical(asset$id, previous$asset$id)) {
+    if (identical(asset$id, previous$id)) {
       next
     }
-    observed <- scope$release$assets[[name]]
-    if (!identical(asset$id, observed$id)) {
+    observed <- observed_assets[[name]]
+    if (!recovering && !identical(asset$id, observed$id)) {
       stop("GitHub asset changed during publication: ", name, call. = FALSE)
     }
     scope$release$assets[[name]] <- asset
     if (!is.null(previous$path)) {
-      .path_check_no_links(
-        scope$workspace,
-        fs::path_rel(previous$path, scope$workspace)
-      )
-      if (
-        !fs::is_file(previous$path, follow = FALSE) ||
-          !identical(
-            digest::digest(file = previous$path, algo = "sha256"),
-            previous$checksum
-          )
-      ) {
-        stop(
-          "GitHub asset backup changed before rollback: ",
-          name,
-          call. = FALSE
-        )
-      }
       .gh_release_asset_upload_httr(
         scope$repo,
         scope$tag,
@@ -1334,7 +1323,8 @@
 .pub_local_backup <- function(root, target, labels) {
   .path_check_no_links(root, ".projr")
   root <- as.character(fs::path_real(root))
-  flat <- !target[["path-append-label"]]
+  latest <- identical(target$structure %||% "latest", "latest")
+  flat <- latest && !target[["path-append-label"]]
   entries <- function() {
     setdiff(list.files(root, all.files = TRUE, no.. = TRUE), ".projr")
   }
@@ -1342,8 +1332,7 @@
     entries()
   } else {
     unique(c(
-      labels,
-      paste0(labels, "-empty"),
+      if (latest) c(labels, paste0(labels, "-empty")),
       "manifests",
       "manifest.csv",
       "VERSION",
@@ -1380,31 +1369,50 @@
       fs::file_copy(source, file.path(backup$path, name))
     }
   }
-  signature <- .stage_directory(backup$path)
+  signature <- .stage_directory(backup$path, algorithm = "sha256")
   if (!.is_string(signature)) {
     stop("Incomplete local publication backup.", call. = FALSE)
   }
+  backup$state <- list(
+    path = basename(backup$path),
+    selected = selected,
+    flat = flat,
+    signature = signature
+  )
   backup$restore <- function() {
-    check_backup_path()
-    if (!identical(.stage_directory(backup$path), signature)) {
-      stop(
-        "Missing or changed local publication backup; current files retained.",
-        call. = FALSE
-      )
-    }
-    changes <- if (flat) entries() else intersect(selected, entries())
-    failed <- unlink(file.path(root, changes), recursive = TRUE, expand = FALSE)
-    if (failed == 0L && length(saved)) {
-      failed <- !all(file.rename(
-        file.path(backup$path, saved),
-        file.path(root, saved)
-      ))
-    }
-    if (failed) {
-      stop("Original files retained in ", backup$path, ".", call. = FALSE)
-    }
+    .pub_local_restore(root, backup$state)
     backup$restored <- TRUE
   }
   ready <- TRUE
   backup
+}
+
+.pub_local_restore <- function(root, state) {
+  rel <- file.path(".projr", state$path)
+  .path_check_no_links(root, rel)
+  path <- .path_join_remote(root, rel)
+  if (
+    !.is_string(state$signature) ||
+      !identical(.stage_directory(path, algorithm = "sha256"), state$signature)
+  ) {
+    stop(
+      "Missing or changed local publication backup; current files retained.",
+      call. = FALSE
+    )
+  }
+  entries <- setdiff(list.files(root, all.files = TRUE, no.. = TRUE), ".projr")
+  changes <- if (state$flat) entries else intersect(state$selected, entries)
+  if (
+    unlink(file.path(root, changes), recursive = TRUE, expand = FALSE) != 0L
+  ) {
+    stop("Original files retained in ", path, ".", call. = FALSE)
+  }
+  # Keep the backup intact until the claim is released, so another interruption
+  # during recovery can repeat this operation.
+  for (name in list.files(path, all.files = TRUE, no.. = TRUE)) {
+    from <- .path_join_remote(path, name)
+    to <- .path_join_remote(root, name)
+    if (dir.exists(from)) fs::dir_copy(from, to) else fs::file_copy(from, to)
+  }
+  invisible(path)
 }

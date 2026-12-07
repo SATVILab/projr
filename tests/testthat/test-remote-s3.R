@@ -166,6 +166,47 @@ test_that("production builds publish to an S3 archive", {
   expect_identical(nrow(history), 3L)
 })
 
+test_that("S3 defers shared archive metadata while sending a second title", {
+  skip_if(.is_test_select())
+  target <- .test_s3_bucket()
+  prefix <- .test_s3_k(target, "shared")
+  project <- .test_s3_project(
+    target,
+    list(prefix = prefix, structure = "latest")
+  )
+  config <- yaml::read_yaml("_projr.yml")
+  config$remotes$s3$alias <- config$remotes$s3$store
+  config$build$dest <- list(
+    store = list(content = "raw-data"),
+    alias = list(content = "output")
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  projr_build_patch(project = project)
+  seen <- function() .with_s3_target(target, .pub_seen("s3", prefix))
+  before <- seen()
+  writeLines("b", file.path("_raw_data", "a.txt"))
+  send <- .dest_send_label
+  local_mocked_bindings(.dest_send_label = function(label, ...) {
+    if (label == "output") {
+      expect_identical(seen(), before)
+      stop("interrupted second S3 title")
+    }
+    send(label, ...)
+  })
+  expect_error(
+    projr_build_patch(project = project),
+    "interrupted second S3 title"
+  )
+  expect_identical(seen(), before)
+  expect_true(.with_s3_target(
+    target,
+    .s3_exists(.s3_key(prefix, ".projr/build.lock"))
+  ))
+  check <- projr_get_check("s3", remote = "store", label = "raw-data")
+  expect_false(check$ok)
+  expect_match(check$directories$detail, "publication claim")
+})
+
 test_that("a latest S3 destination replaces its files", {
   skip_if(.is_test_select())
   target <- .test_s3_bucket()
