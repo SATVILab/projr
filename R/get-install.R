@@ -96,6 +96,9 @@
   }
   before <- lapply(paths, local_snapshot)
   stages <- moved <- installed <- character()
+  snapshots <- if (require_archive) {
+    stats::setNames(rep(NA_character_, length(labels)), labels)
+  }
   done <- FALSE
   on.exit(
     {
@@ -243,6 +246,9 @@
           " = TRUE to replace them.",
           call. = FALSE
         )
+      }
+      if (require_archive) {
+        snapshots[[label]] <- roots[[1L]]
       }
       next
     }
@@ -463,6 +469,9 @@
         call. = FALSE
       )
     }
+    if (require_archive) {
+      snapshots[[label]] <- snap$id %||% NA_character_
+    }
   }
   .pub_check_source_generations(sources)
   install <- names(stages)[dir.exists(file.path(stages, "new"))]
@@ -495,6 +504,9 @@
   }
   done <- TRUE
   .cli_success("Verified {paste(labels, collapse = ', ')} for build {version}")
+  if (require_archive) {
+    attr(paths, "snapshots") <- snapshots
+  }
   paths
 }
 
@@ -712,9 +724,7 @@
     if (!setequal(files, names(snap$files))) {
       next
     }
-    for (file in snap$fetch %||% files) {
-      .s3_get(.s3_key(key, file), .path_join_remote(dest, file))
-    }
+    .s3_get_files(key, snap$fetch %||% files, dest)
     expected_snap <- .get_expected(snap)
     if (
       identical(

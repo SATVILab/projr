@@ -302,3 +302,30 @@ test_that("replay detects output paths below a linked parent before clearing any
     force = TRUE
   )
 })
+
+
+test_that("replay protects a managed store inside an analysis cache", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "directories:",
+        "  cache: {path: scratch}",
+        "  output: {path: results}",
+        "build: {scripts: [], hooks: {pre: pre.R}}"
+      ),
+      "_projr.yml"
+    )
+    writeLines("stop('pre-hook ran')", "pre.R")
+    managed <- "scratch/.projr/content/cache"
+    fs::dir_create(managed)
+    writeLines("retain", file.path(managed, "object"))
+    expect_error(.reproduce_render("v1.0.0"), "managed content cache")
+    expect_identical(readLines(file.path(managed, "object")), "retain")
+    expect_error(
+      .reproduce_check_paths(.path_get(managed)),
+      "managed content cache"
+    )
+  })
+})

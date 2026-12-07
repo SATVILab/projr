@@ -11,9 +11,19 @@
 }
 
 # The release as this project sees it (see `.gh_asset_view()`).
-.gh_read_release <- function(repo, tag, token, api_url = NULL, reads = NULL) {
+.gh_read_release <- function(
+  repo,
+  tag,
+  token,
+  api_url = NULL,
+  reads = NULL,
+  check_claim = FALSE
+) {
   release <- .gh_read_release_all(repo, tag, token, api_url, reads)
   if (!is.null(release)) {
+    if (check_claim && "projr-manifest.lock" %in% names(release$assets)) {
+      .pub_preflight_locked("github", c(tag = tag), "projr-manifest.lock")
+    }
     release$assets <- .gh_bundle_expand(
       .gh_parts_group(.gh_asset_view(release$assets)),
       repo,

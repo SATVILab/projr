@@ -54,6 +54,7 @@ reference:
   - projr_build_patch
   - projr_build_minor
   - projr_build_major
+  - projr_build_unlock
   - projr_publish_retry
   - projr_reconcile
   - projr_build_check_packages

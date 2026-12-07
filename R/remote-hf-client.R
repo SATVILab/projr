@@ -792,6 +792,7 @@
       ": ",
       lock,
       " exists. ",
+      "Wait for an active publisher to finish. ",
       if (.hf_is_bucket()) {
         paste0(
           "If publication was interrupted, use projr_publish_retry() in ",
@@ -800,9 +801,8 @@
         )
       } else {
         paste0(
-          "If no publication is running, for example after a crash, delete ",
-          lock,
-          " from the repository and retry."
+          "If publication was interrupted, see the Hugging Face recovery ",
+          'instructions in vignette("send-to-remotes").'
         )
       }
     ),
@@ -1029,9 +1029,8 @@
     " did not finish, so ",
     session$lock,
     " stays in the repository to mark it as partly updated. Earlier tags ",
-    "still point at complete publications. Check the repository, delete ",
-    session$lock,
-    ", then publish again."
+    "still point at complete publications. See the Hugging Face recovery ",
+    'instructions in vignette("send-to-remotes").'
   )
   .cli_info("{msg}")
   invisible(FALSE)

@@ -237,6 +237,7 @@ projr_ignore_auto <- function() {
     "/.projr/stages/",
     "/.projr/v*/",
     "/.projr/dev/",
+    "/.projr/build.unlock.lock",
     .ignore_secret_files
   ))
   if (file.exists(.path_get("DESCRIPTION"))) {

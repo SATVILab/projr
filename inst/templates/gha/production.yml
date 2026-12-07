@@ -1,0 +1,58 @@
+name: Projr production
+
+'on':
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version component to bump
+        type: choice
+        required: true
+        default: patch
+        options: [patch, minor, major]
+      profile:
+        description: Optional projr profiles (comma-separated)
+        type: string
+        default: "@profile@"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: projr-production
+  cancel-in-progress: false
+
+jobs:
+  production:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PROJR_AUTO_INSTALL: "false"
+      RENV_CONFIG_AUTOLOADER_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      @setup_steps@
+      - name: Run production build
+        env:
+          PROJR_CI_BUMP: ${{ inputs.bump }}
+          PROJR_CI_PROFILE: ${{ inputs.profile }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # Map only the secrets used by your configured remotes.
+          # GITHUB_PAT_ARCHIVE: ${{ secrets.PROJR_GITHUB_PAT_ARCHIVE }}
+          # HF_TOKEN_ARCHIVE: ${{ secrets.HF_TOKEN_ARCHIVE }}
+          # ZENODO_TOKEN_ARCHIVE: ${{ secrets.ZENODO_TOKEN_ARCHIVE }}
+          # AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          # AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          # AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: '!f() { if [ "$1" = get ]; then printf "username=x-access-token\npassword=%s\n" "$GITHUB_TOKEN"; fi; }; f'
+        run: |
+          git config --local user.name 'github-actions[bot]'
+          git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          Rscript --vanilla -e 'getFromNamespace(".gha_production_run", "projr")()'

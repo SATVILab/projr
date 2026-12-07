@@ -378,16 +378,21 @@ test_that("large S3 uploads go in parts and downloads stream to disk", {
   target <- .test_s3_bucket()
   # Parts of 5 MiB, the S3 minimum, so a 12 MiB file uses three.
   withr::local_envvar(PROJR_S3_PART_SIZE = as.character(5 * 1024^2))
-  path <- withr::local_tempfile()
+  source <- withr::local_tempdir()
+  out <- withr::local_tempdir()
+  files <- c("file.bin", "spaces + percent %.txt", "empty")
   bytes <- as.raw(sample.int(256L, 12 * 1024^2, replace = TRUE) - 1L)
-  writeBin(bytes, path)
+  writeBin(bytes, file.path(source, files[[1L]]))
+  writeLines("small", file.path(source, files[[2L]]))
+  file.create(file.path(source, files[[3L]]))
   .with_s3_target(target, {
-    .s3_put(path, .test_s3_k(target, "big/file.bin"))
-    out <- withr::local_tempfile()
-    .s3_get(.test_s3_k(target, "big/file.bin"), out)
+    prefix <- .test_s3_k(target, "big")
+    .remote_file_add_s3(files, source, prefix)
+    .remote_file_get_all_s3(prefix, out)
+    expect_setequal(.remote_file_ls_s3(prefix), files)
     expect_identical(
-      unname(tools::md5sum(out)),
-      unname(tools::md5sum(path))
+      unname(tools::md5sum(file.path(out, files))),
+      unname(tools::md5sum(file.path(source, files)))
     )
   })
 })
@@ -597,4 +602,164 @@ test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
   scratch <- list.files(dir, "^cas-", full.names = TRUE)
   left <- list.files(scratch, recursive = TRUE, all.files = TRUE)
   expect_false(any(grepl("^objects/", left) & !grepl("[0-9a-f]{62}$", left)))
+})
+
+test_that("S3 payload transfers are bounded and retry only transient errors", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  python <- .python_find(c("python3", "python"))
+  skip_if(!nzchar(python), "Python 3 is required for the local HTTP fixture")
+  server <- processx::process$new(
+    python,
+    test_path("fixtures", "s3-transfers.py"),
+    stdout = "|",
+    cleanup_tree = TRUE
+  )
+  withr::defer(server$kill())
+  server$poll_io(5000)
+  port <- server$read_output_lines(n = 1)
+  expect_length(port, 1L)
+  url <- paste0("http://127.0.0.1:", port)
+  local_mocked_bindings(
+    .s3_client = function() {
+      list(generate_presigned_url = function(client_method, params, ...) {
+        paste0(url, "/", params$Key, "?signature=fixture")
+      })
+    },
+    .s3_bucket = function() "bucket"
+  )
+  withr::local_envvar(
+    PROJR_S3_CONCURRENCY = "3",
+    PROJR_MAX_DOWNLOAD_SIZE = "none"
+  )
+  source <- withr::local_tempdir()
+  dest <- withr::local_tempdir()
+  files <- c("ok", "429", "503", "empty")
+  for (name in files[1:3]) {
+    writeLines(name, file.path(source, name))
+  }
+  file.create(file.path(source, "empty"))
+
+  keys <- paste0("payload/", files)
+  .s3_put_many(file.path(source, files), keys)
+  .s3_get_files("payload", files, dest)
+  expect_identical(
+    unname(tools::md5sum(file.path(dest, files))),
+    unname(tools::md5sum(file.path(source, files)))
+  )
+
+  expect_error(
+    .s3_put_many(
+      file.path(source, files[1:2]),
+      c("payload/forbidden", "payload/unavailable")
+    ),
+    "Could not upload payload/forbidden: HTTP 403",
+    fixed = TRUE
+  )
+  writeLines("leave me", file.path(dest, "ok"))
+  expect_error(
+    .s3_get_files("payload", c("ok", "unavailable"), dest),
+    "Could not download payload/unavailable: HTTP 503",
+    fixed = TRUE
+  )
+  expect_identical(readLines(file.path(dest, "ok")), "leave me")
+  expect_false(file.exists(file.path(dest, "unavailable")))
+  expect_setequal(list.files(dest, all.files = TRUE, no.. = TRUE), files)
+
+  response <- curl::curl_fetch_memory(paste0(url, "/stats"))
+  stats <- jsonlite::fromJSON(rawToChar(response$content))
+  for (method in c("PUT", "GET")) {
+    expect_gt(stats$peak[[method]], 1L)
+    expect_lte(stats$peak[[method]], 3L)
+    expect_identical(stats$counts[[method]][["429"]], 2L)
+    expect_identical(stats$counts[[method]][["503"]], 2L)
+    expect_identical(stats$counts[[method]]$unavailable, 4L)
+  }
+  expect_identical(stats$counts$PUT$forbidden, 1L)
+  expect_identical(stats$counts$PUT$ok, 1L)
+  expect_identical(stats$counts$GET$ok, 2L)
+
+  withr::local_envvar(PROJR_S3_PART_SIZE = "invalid")
+  expect_error(
+    .s3_put_many(file.path(source, files), keys),
+    "PROJR_S3_PART_SIZE must be positive",
+    fixed = TRUE
+  )
+})
+
+test_that("S3 publication retry sends frozen files after a partial payload upload", {
+  skip_if(.is_test_select())
+  .test_skip_if_long_windows_path()
+  skip_if(.is_test_cran())
+  skip_if_not(nzchar(Sys.which("git")))
+  target <- .test_s3_bucket()
+  prefix <- .test_s3_k(target, "retry")
+  project <- .test_s3_project(target, list(prefix = prefix))
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- TRUE
+  yaml::write_yaml(config, "_projr.yml")
+
+  origin <- withr::local_tempdir()
+  git <- function(...) processx::run("git", c(...))
+  git("init", "--quiet", "--bare", "-b", "main", origin)
+  git("init", "--quiet", "-b", "main")
+  .test_setup_project_git_config()
+  git("remote", "add", "origin", origin)
+  git("add", ".")
+  git("commit", "--quiet", "-m", "fixture")
+  git("push", "-u", "origin", "main")
+
+  projr_build_patch(project = project)
+  writeLines("from the accepted build", file.path("_raw_data", "a.txt"))
+  writeLines("additional file", file.path("_raw_data", "b.txt"))
+  upload <- .s3_put_many
+  interrupted <- TRUE
+  local_mocked_bindings(.s3_put_many = function(paths, keys) {
+    if (interrupted) {
+      upload(paths[1L], keys[1L])
+      expect_true(.s3_exists(keys[[1L]]))
+      stop("interrupted S3 payload")
+    }
+    upload(paths, keys)
+  })
+  expect_error(projr_build_patch(project = project), "interrupted S3 payload")
+  keys <- .test_s3_keys(target, prefix)
+  expect_false(any(grepl("^raw-data/v0[.]0[.]3/", keys)))
+  expect_true(
+    "Project: 0.0.2" %in%
+      .with_s3_target(
+        target,
+        .remote_get_version_file("s3", prefix)
+      )
+  )
+
+  writeLines("edited after the build", file.path("_raw_data", "a.txt"))
+  interrupted <- FALSE
+  expect_true(projr_publish_retry(project = project))
+  check <- function() {
+    projr_get_check("s3", remote = "store", label = "raw-data", verify = TRUE)
+  }
+  expect_true(check()$ok)
+  out <- withr::local_tempdir()
+  projr_get("s3", remote = "store", label = "raw-data", out = out)
+  expect_identical(
+    readLines(file.path(out, "raw-data", "a.txt")),
+    "from the accepted build"
+  )
+  expect_identical(
+    readLines(file.path(out, "raw-data", "b.txt")),
+    "additional file"
+  )
+  edited <- file.path("_raw_data", "a.txt")
+  expect_identical(readLines(edited), "edited after the build")
+  .with_s3_target(
+    target,
+    .s3_put(edited, .s3_key(prefix, "raw-data/v0.0.3/b.txt"))
+  )
+  result <- check()
+  expect_false(result$ok)
+  expect_identical(
+    result$issues$file[result$issues$issue == "hash_mismatch"],
+    "b.txt"
+  )
 })

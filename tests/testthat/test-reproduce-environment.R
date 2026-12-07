@@ -97,16 +97,11 @@ test_that("renv and pak install the selected analysis packages before rendering"
             "License: MIT",
             "Author: Test",
             "Maintainer: Test <test@example.org>",
-            "Imports: replayprobe"
+            "Imports: replayprobe (== 1.2.3)"
           ),
           "DESCRIPTION"
         )
         if (method == "renv") {
-          fs::dir_create("renv/cellar")
-          file.copy(
-            list.files(contrib, pattern = "[.]tar[.]gz$", full.names = TRUE),
-            "renv/cellar"
-          )
           jsonlite::write_json(
             list(
               R = list(
@@ -117,12 +112,14 @@ test_that("renv and pak install the selected analysis packages before rendering"
                 projr = list(
                   Package = "projr",
                   Version = "0.0.1",
-                  Source = "Local"
+                  Source = "Repository",
+                  Repository = "CRAN"
                 ),
                 replayprobe = list(
                   Package = "replayprobe",
                   Version = "1.2.3",
-                  Source = "Local"
+                  Source = "Repository",
+                  Repository = "CRAN"
                 )
               )
             ),
@@ -148,7 +145,54 @@ test_that("renv and pak install the selected analysis packages before rendering"
           ),
           "analyze.R"
         )
-        info <- .reproduce_run("v1.0.0", scratch)
+        info <- if (method == "renv") {
+          cellar <- file.path(scratch, "cellar")
+          .gha_reproduce_packages("renv.lock", cellar)
+          expect_setequal(
+            list.files(cellar, pattern = "[.]tar[.]gz$"),
+            c("projr_0.0.1.tar.gz", "replayprobe_1.2.3.tar.gz")
+          )
+          # The offline worker must be able to use staged source files even
+          # when the lockfile's original repository becomes unavailable.
+          hidden <- paste0(repo, "-hidden")
+          stopifnot(file.rename(repo, hidden))
+          tryCatch(
+            .reproduce_run("v1.0.0", scratch, cellar = cellar),
+            finally = stopifnot(file.rename(hidden, repo))
+          )
+        } else {
+          desc <- readLines("DESCRIPTION")
+          writeLines(
+            sub("== 1.2.3", "== 99.0.0", desc, fixed = TRUE),
+            "DESCRIPTION"
+          )
+          expect_error(
+            .gha_reproduce_description(file.path(scratch, "unavailable")),
+            "Could not resolve DESCRIPTION"
+          )
+          writeLines(desc, "DESCRIPTION")
+          mirror <- file.path(scratch, "mirror")
+          .gha_reproduce_description(mirror)
+          expect_true(file.exists(file.path(
+            mirror,
+            "src",
+            "contrib",
+            "PACKAGES"
+          )))
+          mirror <- normalizePath(mirror, winslash = "/")
+          offline <- paste0(
+            "file://",
+            if (!startsWith(mirror, "/")) "/",
+            utils::URLencode(mirror)
+          )
+          withr::with_envvar(
+            c(PKG_CRAN_MIRROR = offline),
+            withr::with_options(
+              list(repos = c(CRAN = offline)),
+              .reproduce_run("v1.0.0", scratch)
+            )
+          )
+        }
         expected <- if (method == "renv") "0.0.1" else "1.2.3"
         expect_identical(readLines("artifacts/value.txt"), expected)
         expect_identical(readLines("artifacts/child.txt"), expected)
