@@ -2,6 +2,7 @@
   version,
   scratch,
   renv_profile = NULL,
+  cached = character(),
   interpreter_versions = NULL
 ) {
   child_r <- .r_interpreter()
@@ -149,6 +150,7 @@
       driver,
       libs,
       renv_profile,
+      cached,
       interpreter_versions
     )
   )
@@ -206,6 +208,7 @@
   driver,
   bootstrap_libs,
   renv_profile = NULL,
+  cached = character(),
   interpreter_versions = NULL
 ) {
   if (method == "session") {
@@ -225,6 +228,7 @@
   )
   get(".reproduce_render", envir = ns)(
     version,
+    cached = cached,
     interpreter_versions = interpreter_versions
   )
   available <- utils::installed.packages(
