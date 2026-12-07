@@ -14,7 +14,7 @@ cat("libcurl", curl::curl_version()$version, "\n")
 stopifnot(all(nzchar(Sys.which(c("quarto", "pandoc", "git", "uv")))))
 testthat::test_local(
   filter = paste0(
-    "^(external-compat|build-html|cite|network-hardening|",
+    "^(external-compat|build-html|cache|cite|network-hardening|",
     "publication-git|publication-retry|remote-hf|remote-s3|uv)$"
   ),
   reporter = "summary",

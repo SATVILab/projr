@@ -94,6 +94,10 @@ test_that("clearing uv selects and checks a new Hugging Face bucket runner", {
   local_mocked_bindings(
     .python_find = function(...) "",
     .uv_ensure = function(...) "fresh-uv",
+    .uv_script_args = function(path) {
+      expect_identical(path, "fresh-uv")
+      c("run", "--quiet", "--no-config", "--script")
+    },
     .uv_env_consent = function(...) NULL,
     .hf_runner_problem = function(runner, minimum) {
       calls <<- calls + 1L
