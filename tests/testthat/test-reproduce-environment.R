@@ -87,6 +87,12 @@ test_that("renv and pak install the selected analysis packages before rendering"
           ),
           "_projr.yml"
         )
+        yaml::write_yaml(
+          list(
+            settings = list(r = list(path = .r_interpreter(list())$rscript))
+          ),
+          "_projr-local.yml"
+        )
         writeLines("v1.0.0", "VERSION")
         writeLines(
           c(

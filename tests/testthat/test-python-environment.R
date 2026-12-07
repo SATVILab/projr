@@ -166,6 +166,12 @@ test_that("replay verifies the requirements lock and falls back to Python withou
     scripts = list("replay.py")
   )
   file.create("replay.py")
+  config <- yaml::read_yaml("_projr.yml")
+  config$directories$cache <- list(path = "saved-cache")
+  yaml::write_yaml(config, "_projr.yml")
+  staged <- withr::local_tempdir()
+  writeLines("cached input", file.path(staged, "cached.txt"))
+  cached <- c(cache = staged)
   writeLines("sample==1.2.3", "requirements.lock")
   record <- list(
     manager = "requirements",
@@ -193,16 +199,24 @@ test_that("replay verifies the requirements lock and falls back to Python withou
     },
     .python_run = function(...) {
       expect_identical(.python_get(), .python_environment_interpreter())
+      expect_identical(readLines("saved-cache/cached.txt"), "cached input")
       commands <<- c(commands, "replay")
       invisible(NULL)
     }
   )
   bad <- record
   bad$sha256 <- "wrong"
-  expect_error(.reproduce_render("v1.0.0", python_environment = bad), "SHA-256")
+  expect_error(
+    .reproduce_render("v1.0.0", cached = cached, python_environment = bad),
+    "SHA-256"
+  )
   expect_length(commands, 0L)
   expect_false(dir.exists(".venv"))
-  expect_true(.reproduce_render("v1.0.0", python_environment = record))
+  expect_true(.reproduce_render(
+    "v1.0.0",
+    cached = cached,
+    python_environment = record
+  ))
   expect_identical(
     commands[1:2],
     c("Creating .venv", "Restoring requirements.lock")

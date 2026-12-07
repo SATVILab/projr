@@ -16,6 +16,11 @@
 #'   in the R session's temporary directory. Supply a path to keep the results.
 #' @param destination Registered archive name or GitHub release tag for recovering
 #'   missing snapshots and inputs. Defaults to `"archive"`.
+#' @param cache Character vector of cache directory labels to restore from
+#'   `destination` for the selected build. By default (`"none"`), replay clears
+#'   caches before running the production scripts. Every requested label must
+#'   be available in the archive and pass filename and hash verification
+#'   before the replay runs.
 #' @details With neither selector, reproduce the latest completed build on the
 #'   branch. A version on its own selects that build and its code.
 #'   With a lockfile, projr restores its package versions with renv (using
@@ -52,9 +57,24 @@ projr_reproduce <- function(
   version = NULL,
   commit = NULL,
   path = tempfile("projr-reproduce-"),
-  destination = "archive"
+  destination = "archive",
+  cache = "none"
 ) {
   .assert_string(destination, TRUE)
+  .assert_chr(cache, TRUE)
+  .assert_directory_labels(cache)
+  if (length(cache) == 1L && cache == "none") {
+    cache <- character()
+  } else if (
+    !all(.yml_dir_label_class_detect_cache(cache)) ||
+      any(endsWith(cache, "-empty"))
+  ) {
+    stop(
+      'cache must be "none" or a vector of cache directory labels.',
+      call. = FALSE
+    )
+  }
+  cache <- unique(cache)
   git_environment <- .reproduce_git_environment()
   on.exit(.set_envvar(git_environment), add = TRUE)
   build <- .reproduce_checkout(repo, branch, commit, version, path)
@@ -104,10 +124,13 @@ projr_reproduce <- function(
   baseline <- .reproduce_baseline(build$version, destination)
   dirs <- .reproduce_check_dirs()
   raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
+  .reproduce_cache_check(cache, dirs, "recorded build")
+  cached <- .reproduce_cache_stage(cache, build$version, destination, scratch)
   inputs <- .reproduce_inputs(dirs[raw], build$version, destination, scratch)
 
   setwd(path)
   dirs <- .reproduce_check_dirs()
+  .reproduce_cache_check(cache, dirs, "selected code")
   code_raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   if (!setequal(code_raw, raw)) {
     stop(
@@ -142,6 +165,7 @@ projr_reproduce <- function(
     build$version,
     scratch,
     renv_profile = renv_profile,
+    cached = cached,
     interpreter_versions = record$interpreter_versions,
     python_environment = record$python_environment
   )
@@ -175,6 +199,73 @@ projr_reproduce <- function(
       # Restore verified the files in this checkout. They can be used in place
       # or moved to the selected code worktree.
       paths
+    }
+  )
+}
+
+.reproduce_cache_check <- function(labels, dirs, context) {
+  missing <- setdiff(labels, names(dirs))
+  if (length(missing)) {
+    stop(
+      "The ",
+      context,
+      " does not declare cache label(s): ",
+      paste(missing, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+}
+
+.reproduce_cache_stage <- function(labels, version, destination, scratch) {
+  if (!length(labels)) {
+    return(character())
+  }
+  metadata <- list(
+    type = "metadata",
+    store = .manifest_project_dir(),
+    csv = .path_get("manifest.csv")
+  )
+  tryCatch(
+    {
+      ref <- .restore_destination(
+        labels,
+        destination,
+        .buildlog_record(version)$yml$remotes
+      )
+      resolved <- .get_resolve(
+        ref$type,
+        if (!ref$registered) .gh_repo_get(),
+        if (ref$registered) ref$title,
+        if (!ref$registered) ref$title,
+        labels,
+        version,
+        scratch,
+        metadata = metadata
+      )
+      .get_install(
+        resolved$sources,
+        labels,
+        version,
+        resolved$producer,
+        file.path(scratch, "cache"),
+        overwrite = FALSE,
+        workspace = scratch,
+        require_archive = TRUE
+      )
+    },
+    error = function(e) {
+      stop(
+        "Could not restore archived cache ",
+        paste(labels, collapse = ", "),
+        " for build ",
+        version,
+        " from ",
+        destination,
+        ": ",
+        conditionMessage(e),
+        call. = FALSE
+      )
     }
   )
 }

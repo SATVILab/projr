@@ -2,6 +2,7 @@
   version,
   scratch,
   renv_profile = NULL,
+  cached = character(),
   interpreter_versions = NULL,
   python_environment = NULL
 ) {
@@ -99,6 +100,9 @@
       suppressWarnings(system2(
         if (child_r$arch == "same") {
           file.path(R.home("bin"), "R")
+        } else if (.is_windows()) {
+          # callr launches Rterm.exe, but CMD INSTALL runs through R.exe.
+          file.path(dirname(child_r$arch), "R.exe")
         } else {
           child_r$arch
         },
@@ -150,6 +154,7 @@
       driver,
       libs,
       renv_profile,
+      cached,
       interpreter_versions,
       python_environment
     )
@@ -208,6 +213,7 @@
   driver,
   bootstrap_libs,
   renv_profile = NULL,
+  cached = character(),
   interpreter_versions = NULL,
   python_environment = NULL
 ) {
@@ -228,6 +234,7 @@
   )
   get(".reproduce_render", envir = ns)(
     version,
+    cached = cached,
     interpreter_versions = interpreter_versions,
     python_environment = python_environment
   )

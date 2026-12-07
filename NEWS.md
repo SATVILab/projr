@@ -1,12 +1,18 @@
 # projr (development version)
 
-* Opt in to a project Python environment with `build.python`. Builds run
-  scripts and hooks in an existing `.venv` and record the dependency lock.
-  Reproduction verifies that lock and restores the environment (#1238).
-
+* `projr_reproduce(cache = ...)` can restore verified cache directories from
+  the selected build's archive before replaying the analysis (#1229).
 * Declare supported R and Python versions and machine-local interpreter paths.
   Builds validate versions before writing, record them, and report differences
   during reproduction (#1239).
+* Opt in to a project Python environment with `build.python`. Builds run
+  scripts and hooks in an existing `.venv` and record the dependency lock.
+  Reproduction verifies that lock and restores the environment (#1238).
+* Deprecated `projr_yml_script_add()` and its pre/post wrappers in favour of
+  `projr_yml_hooks_add()` and its wrappers. The deprecated helpers now append
+  paths to `build.hooks` and, for all-build cues, to `dev.hooks` (#1248).
+* `clear-output: post` compares file times to the millisecond, so unchanged
+  files are reliably cleared (it could keep them on 32-bit Windows).
 
 * Windows R 4.1 and older-dependency compatibility fixes (#1199):
   - Windows path-length checks no longer fail in `base::dirname()` on paths of

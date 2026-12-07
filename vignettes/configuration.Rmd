@@ -575,7 +575,8 @@ dependencies = ["pandas==2.2.3"]
 ```
 
 Run `uv sync` once from the project root to create `.venv` and `uv.lock`.
-Use a recent uv, such as the version installed by `projr_uv_install()`.
+Use a recent uv. If you run `projr_uv_install()`, use the executable path
+it returns to run the shell commands.
 Run `uv sync` again when editing dependencies. Commit `pyproject.toml`
 and `uv.lock`. Keep `.venv/` Git-ignored. uv must find its workspace root
 in the projr checkout. projr uses its usual user cache settings for uv.
