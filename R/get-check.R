@@ -1247,9 +1247,7 @@ projr_restore_check <- function(
     fs::dir_create(stage)
     on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
     if (kind == "s3") {
-      for (file in files) {
-        .s3_get(.s3_key(key, file), .path_join_remote(stage, file))
-      }
+      .s3_get_files(key, files, stage)
     } else {
       .hf_get_many(
         .hf_key_vec(file.path(key, files)),

@@ -260,14 +260,7 @@
   if (!is.null(attr(remote, "empty_label"))) {
     return(character(0L))
   }
-  keys <- .remote_file_ls_s3(remote)
-  for (key in keys) {
-    .s3_get(
-      .s3_key(remote, key),
-      .path_join_remote(path_dir_save_local, key)
-    )
-  }
-  invisible(path_dir_save_local)
+  .s3_get_files(remote, .remote_file_ls_s3(remote), path_dir_save_local)
 }
 
 .remote_file_get_s3 <- function(remote, fn, path_dir_save_local) {
@@ -301,9 +294,10 @@
   }
   .assert_string(path_dir_local, TRUE)
   .assert_string(remote, TRUE)
-  for (x in fn) {
-    .s3_put(file.path(path_dir_local, x), .s3_key(remote, x))
-  }
+  .s3_put_many(
+    file.path(path_dir_local, fn),
+    .s3_key_vec(paste0(remote, "/", fn))
+  )
   # A version that now has files is no longer empty.
   marker <- .s3_key(remote, .s3_empty_marker)
   if (.s3_exists(marker)) {

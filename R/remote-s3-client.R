@@ -222,25 +222,34 @@
 # no credentials, so following the redirect is safe, and large objects are
 # never held in memory.
 .s3_get <- function(key, path) {
+  url <- .s3_presign("get_object", key)
   fs::dir_create(dirname(path))
-  url <- .s3_client()$generate_presigned_url(
-    client_method = "get_object",
-    params = list(Bucket = .s3_bucket(), Key = .s3_key(key)),
-    expires_in = 900L
-  )
-  # The SDK can also resolve an endpoint from its own configuration.
-  .yml_check_remote_s3(
-    list(bucket = .s3_bucket(), endpoint = sub("[?#].*$", "", url)),
-    "S3 download"
-  )
   .download_file(url, path)
   invisible(path)
 }
 
-# Concurrent S3 downloads (`PROJR_S3_CONCURRENCY`, default 8; 1 = sequential).
+.s3_presign <- function(method, key, client = .s3_client()) {
+  bucket <- .s3_bucket()
+  url <- client$generate_presigned_url(
+    client_method = method,
+    params = list(Bucket = bucket, Key = .s3_key(key)),
+    expires_in = 900L
+  )
+  # The SDK can also resolve an endpoint from its own configuration.
+  .yml_check_remote_s3(
+    list(bucket = bucket, endpoint = sub("[?#].*$", "", url)),
+    "S3 transfer"
+  )
+  url
+}
+
+# Concurrent S3 transfers (`PROJR_S3_CONCURRENCY`, default 8; 1 = sequential).
 .s3_concurrency <- function() {
-  value <- suppressWarnings(as.integer(Sys.getenv("PROJR_S3_CONCURRENCY", "8")))
-  if (is.na(value) || value < 1L) 8L else value
+  value <- suppressWarnings(as.numeric(Sys.getenv("PROJR_S3_CONCURRENCY", "8")))
+  if (!is.finite(value) || value < 1 || value != floor(value)) {
+    return(8L)
+  }
+  as.integer(min(value, 64L))
 }
 
 .s3_get_many_enabled <- function() {
@@ -250,31 +259,94 @@
 # Download objects concurrently to `paths`, owned and removed by the caller.
 .s3_get_many <- function(keys, paths) {
   client <- .s3_client()
-  urls <- vapply(
-    keys,
-    function(key) {
-      url <- client$generate_presigned_url(
-        client_method = "get_object",
-        params = list(Bucket = .s3_bucket(), Key = .s3_key(key)),
-        expires_in = 900L
-      )
-      .yml_check_remote_s3(
-        list(bucket = .s3_bucket(), endpoint = sub("[?#].*$", "", url)),
-        "S3 download"
-      )
-      url
-    },
-    "",
-    USE.NAMES = FALSE
-  )
+  urls <- vapply(keys, function(key) .s3_presign("get_object", key, client), "")
   .download_many(urls, paths, keys, .s3_concurrency())
   invisible(paths)
+}
+
+# Only install completed downloads. Sign one batch at a time so URLs do not
+# expire waiting in the queue on large or slow transfers.
+.s3_get_files <- function(prefix, files, dest) {
+  if (!length(files)) {
+    return(invisible(dest))
+  }
+  paths <- .path_join_remote(dest, files)
+  keys <- .s3_key_vec(paste0(prefix, "/", files))
+  if (!.download_many_supported()) {
+    for (i in seq_along(keys)) {
+      .s3_get(keys[[i]], paths[[i]])
+    }
+    return(invisible(dest))
+  }
+  fs::dir_create(unique(dirname(paths)))
+  partials <- character()
+  on.exit(unlink(partials, expand = FALSE), add = TRUE)
+  for (start in seq.int(1L, length(keys), by = 256L)) {
+    batch <- start:min(length(keys), start + 255L)
+    partials <- vapply(
+      dirname(paths[batch]),
+      function(dir) tempfile(tmpdir = dir),
+      "",
+      USE.NAMES = FALSE
+    )
+    .s3_get_many(keys[batch], partials)
+    fs::file_move(partials, paths[batch])
+  }
+  invisible(dest)
+}
+
+# Batch ordinary payload PUTs. Keep large files on the SDK's multipart path,
+# and keep conditional writes and publication metadata on their ordered paths.
+.s3_put_many <- function(paths, keys) {
+  if (!length(paths)) {
+    return(invisible(NULL))
+  }
+  sizes <- file.size(paths)
+  if (anyNA(sizes)) {
+    stop(
+      "Cannot read S3 upload file: ",
+      paths[which(is.na(sizes))[1L]],
+      call. = FALSE
+    )
+  }
+  multipart <- sizes > .s3_part_size()
+  for (i in which(multipart)) {
+    .s3_put(paths[[i]], keys[[i]])
+  }
+  small <- which(!multipart)
+  if (!length(small)) {
+    return(invisible(NULL))
+  }
+  client <- .s3_client()
+  for (start in seq.int(1L, length(small), by = 256L)) {
+    batch <- small[start:min(length(small), start + 255L)]
+    urls <- vapply(
+      keys[batch],
+      function(key) .s3_presign("put_object", key, client),
+      ""
+    )
+    .http_transfer_many(
+      urls,
+      paths[batch],
+      keys[batch],
+      .s3_concurrency(),
+      upload = TRUE
+    )
+  }
+  invisible(NULL)
 }
 
 # Files larger than this are uploaded in parts of this size, which Hugging
 # Face recommends and which bounds memory use.
 .s3_part_size <- function() {
-  as.numeric(Sys.getenv("PROJR_S3_PART_SIZE", 256 * 1024^2))
+  size <- suppressWarnings(as.numeric(Sys.getenv(
+    "PROJR_S3_PART_SIZE",
+    256 * 1024^2
+  )))
+  if (is.na(size) || size <= 0) {
+    stop("PROJR_S3_PART_SIZE must be positive.", call. = FALSE)
+  }
+  size
 }
 
 # Upload a local file. With `if_none_match`, the upload fails if the key
