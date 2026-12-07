@@ -2,7 +2,7 @@
 % Please edit documentation in R/yml-dest-wrapper.R
 \name{projr_yml_dest_add_hf}
 \alias{projr_yml_dest_add_hf}
-\title{Add a Hugging Face Hub repository as a destination}
+\title{Add a Hugging Face Hub repository or bucket as a destination}
 \usage{
 projr_yml_dest_add_hf(
   title,
@@ -28,16 +28,16 @@ projr_yml_dest_add_hf(
 
 \item{repo}{character or NULL. For GitHub, the repository (\code{owner/repo});
 defaults to the project's own repository. For Hugging Face (required),
-the Hub repository (\code{namespace/name}), which must already exist.}
+the Hub repository or bucket (\code{namespace/name}), which must already exist.}
 
-\item{repo_type}{"dataset" or "model". Hugging Face repository type.
+\item{repo_type}{"dataset", "model" or "bucket". Hugging Face storage type.
 Default (NULL) is "dataset".}
 
 \item{revision}{character or NULL. Hugging Face branch to publish to and
-read from. Default (NULL) is "main".}
+read from. Default (NULL) is "main" for repositories. Omit for buckets.}
 
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default. For GitHub, the
+in the Hugging Face repository or bucket; the root by default. For GitHub, the
 start of every asset name (\verb{<prefix>-output-v1.2.3.zip}), so several
 projects can share one release; none by default.}
 
@@ -77,7 +77,7 @@ destination; see \code{projr_yml_dest_add()}.}
 Invisibly returns \code{TRUE}.
 }
 \description{
-Register a Hugging Face dataset or model repository as an archive and
+Register a Hugging Face dataset, model repository or storage bucket and
 select it for production builds. The address is written under
 \verb{remotes.hf.<title>}, and the selection, with its \code{content}, under
 \code{build.dest}. To register without selecting, use

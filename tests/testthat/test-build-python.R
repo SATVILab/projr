@@ -323,7 +323,13 @@ test_that("local interpreter paths and Python environment overrides take precede
     "_projr-local.yml"
   )
   expect_no_warning(projr_yml_check())
-  expect_identical(.python_get(), as.character(fs::path_abs("python-local")))
+  # Compare resolved directories: Windows temp paths may use 8.3 short names.
+  python <- .python_get()
+  expect_identical(basename(python), "python-local")
+  expect_identical(
+    normalizePath(dirname(python), winslash = "/"),
+    normalizePath(".", winslash = "/")
+  )
   withr::local_envvar(PROJR_PYTHON = "python-one-off")
   expect_identical(.python_get(), "python-one-off")
 })

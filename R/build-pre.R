@@ -390,7 +390,10 @@
       " at ",
       .git_publication_tracking_id(target),
       ". ",
-      "Keep your source edits, integrate the upstream changes, then build from the current tip. ",
+      "For a clean checkout that can fast-forward, run git pull --ff-only, then build again. ",
+      "If the branches diverged, inspect git log --oneline --left-right HEAD...@{upstream} ",
+      "and integrate upstream while keeping your source edits. Use projr_reconcile() ",
+      "if only projr bookkeeping files remain in conflict. ",
       "No archive uploads were attempted.",
       call. = FALSE
     )

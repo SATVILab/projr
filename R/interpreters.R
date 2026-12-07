@@ -136,7 +136,7 @@
     error = function(e) NULL
   )
   lines <- if (!is.null(result) && result$status == 0L) {
-    strsplit(trimws(result$stdout), "\n", fixed = TRUE)[[1L]]
+    trimws(strsplit(trimws(result$stdout), "\r?\n")[[1L]])
   }
   if (length(lines) != 2L || !grepl("^[0-9]+([.][0-9]+)+$", lines[[1L]])) {
     stop(

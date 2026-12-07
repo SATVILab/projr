@@ -372,6 +372,10 @@
   if (type == "project") {
     return(character())
   }
+  transfer <- .pub_state$transfer
+  if (identical(transfer$type, type) && !is.null(transfer$version)) {
+    return(transfer$version)
+  }
   if (type == "github" && !is.null(remote_pre)) {
     scope <- .pub_github_scope(
       .gh_repo_get(),

@@ -113,18 +113,19 @@
   .git_run_write(c("add", "--", file), stdout = TRUE, ..., literal_paths = TRUE)
 }
 
+.git_index_entries <- function(paths) {
+  .git_run_write(
+    c("ls-files", "--stage", "--", paths),
+    stdout = TRUE,
+    literal_paths = TRUE
+  )
+}
+
 # Keep the original staged blobs of selected paths across a rejected commit.
 .git_index_snapshot <- function(paths) {
-  read_index <- function() {
-    .git_run_write(
-      c("ls-files", "--stage", "--", paths),
-      stdout = TRUE,
-      literal_paths = TRUE
-    )
-  }
-  before <- read_index()
+  before <- .git_index_entries(paths)
   function() {
-    after <- read_index()
+    after <- .git_index_entries(paths)
     changed <- union(setdiff(before, after), setdiff(after, before))
     if (!length(changed)) {
       return(invisible(FALSE))

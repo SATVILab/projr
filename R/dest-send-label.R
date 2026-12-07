@@ -43,6 +43,13 @@
     archive_type,
     always_archive
   )
+  if (
+    isTRUE(.pub_state$transfer$recovered) &&
+      identical(yml_title$structure, "latest") &&
+      identical(yml_title$send$inspect, "manifest")
+  ) {
+    yml_title$send$inspect <- "file"
+  }
   if (type %in% c("local", "s3", "hf")) {
     if (yml_title[["path-append-label"]] && tolower(label) == "manifests") {
       stop(
@@ -2090,13 +2097,10 @@
 }
 
 .dsl_ip_log <- function(version_file, manifest, type, remote_pre, changelog) {
-  if (type == "github" && !is.null(.pub_state$github$workspace)) {
-    scope <- .pub_state$github
-    scope$manifests <- c(scope$manifests, list(manifest))
-    if (changelog) {
-      version_file <- .version_file_update_project_version(version_file)
-    }
-    scope$version <- version_file
+  transfer <- .pub_state$transfer
+  if (!is.null(transfer) && identical(transfer$type, type)) {
+    transfer$manifests <- c(transfer$manifests, list(manifest))
+    transfer$version <- version_file
     return(invisible(version_file))
   }
   .cli_debug("Updating {type} destination manifest")
