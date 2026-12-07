@@ -2,6 +2,9 @@
 
 ## projr (development version)
 
+- `settings.r.path` now accepts a working Rscript on Windows; its output
+  was previously misread because of Windows line endings.
+
 - `projr_reproduce(cache = ...)` can restore verified cache directories
   from the selected build’s archive before replaying the analysis
   ([\#1229](https://github.com/SATVILab/projr/issues/1229)).
