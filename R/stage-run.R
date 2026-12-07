@@ -179,6 +179,7 @@
     files = .stage_file_hashes(files[file.exists(files)]),
     runtime = c(
       R.version.string,
+      .r_child()$version,
       R.version$platform,
       Sys.getlocale(),
       session$libraries

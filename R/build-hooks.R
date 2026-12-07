@@ -69,20 +69,36 @@
   as.character(unlist(paths, use.names = FALSE))
 }
 
-# Find Python before any hook or script runs, if the build needs it.
-.build_python_check <- function(engines, is_dev_build = FALSE, stages = NULL) {
+# Check Python for selected scripts and hooks or an explicitly configured range.
+.build_python_check <- function(
+  engines,
+  is_dev_build = FALSE,
+  stages = NULL,
+  phases = .hook_phases
+) {
   paths <- c(
     as.character(unlist(engines[names(engines) == "python"])),
     unlist(
       lapply(stages, \(stage) c(stage$pre, stage$post)),
       use.names = FALSE
     ),
-    unlist(lapply(.hook_phases, .build_hooks_paths, is_dev_build))
+    unlist(lapply(phases, .build_hooks_paths, is_dev_build))
   )
-  if (any(.script_is_python(paths))) {
-    .python_get()
+  settings <- .interpreter_settings("python")
+  if (any(.script_is_python(paths)) || !is.null(settings$version)) {
+    python <- .python_select(settings)
+    version <- .python_version(python)
+    if (is.null(version)) {
+      stop(
+        "Could not determine the Python version at '",
+        python,
+        "'.",
+        call. = FALSE
+      )
+    }
+    .interpreter_check(version, settings, "Python")
+    list(path = python, version = version)
   }
-  invisible(TRUE)
 }
 
 .build_post_hooks_run <- function(is_dev_build = FALSE) {
