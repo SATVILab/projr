@@ -3,6 +3,39 @@
 * `projr_init_gha()` generates default-branch production workflows and
   isolated reproduction workflows with per-file comparison artifacts
   (#1242, #1235).
+* Use `repo-type: bucket` under `remotes.hf` to publish and restore files with
+  native Hugging Face Storage Bucket Xet transfers and `HF_TOKEN` (#1269).
+
+* Recover interrupted local, GitHub and S3 publications from the original
+  checkout and verify the saved build before retrying. Local and S3 readers
+  reject a changed archive generation before installing staged files. An
+  abandoned claim without a journal, including one left on an ephemeral runner
+  that lost its recovery state, requires manual verification and recovery
+  (#1236).
+* Publish all titles targeting the same archive under one claim and finalize
+  their shared metadata once (#1231).
+* `settings.r.path` now accepts a working Rscript on Windows; its output
+  was previously misread because of Windows line endings.
+* Reproduction results identify cold and cache-assisted replays and list
+  restored cache labels and their verified snapshot IDs (#1229).
+* `projr_reproduce(cache = ...)` can restore verified cache directories from
+  the selected build's archive before replaying the analysis (#1229).
+* Declare supported R and Python versions and machine-local interpreter paths.
+  Builds validate versions before writing, record them, and report differences
+  during reproduction (#1239).
+* Deprecated `projr_yml_script_add()` and its pre/post wrappers in favour of
+  `projr_yml_hooks_add()` and its wrappers (#1248). The deprecated helpers
+  append unique paths regardless of `title` or `overwrite`. Pass
+  `overwrite = FALSE` to append with the modern helpers, which replace the
+  phase's paths by default. Remove new hooks by editing their paths in
+  `build.hooks` and `dev.hooks`. Removal by title only applies to legacy
+  `build.script` entries. All cues register hooks for every production build.
+  Only `NULL`, `"build"` and `"dev"` also register development hooks.
+  Production `pre` hooks run before the pre-build commit and version bump,
+  and `post` hooks run after publication. Use `post-output` for changes
+  that belong in the hashed, committed and published outputs.
+* `clear-output: post` compares file times to the millisecond, so unchanged
+  files are reliably cleared (it could keep them on 32-bit Windows).
 
 * Windows R 4.1 and older-dependency compatibility fixes (#1199):
   - Windows path-length checks no longer fail in `base::dirname()` on paths of
@@ -22,6 +55,9 @@
   `gert::git_config_get()`).
 * The build-record ignore preflight error now reads "Git ignore rules block
   required production build record path(s)".
+* Preview and safely remove abandoned checkout locks with `projr_build_unlock()`.
+  Interrupted production builds preserve checkout recovery metadata, and
+  preflight errors give recovery steps for upstream and archive blockers (#1267).
 
 # projr 0.21.1
 

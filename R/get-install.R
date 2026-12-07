@@ -1,5 +1,6 @@
-# Stage every selected label beside its destination. Committing by rename lets
-# a failed download leave all destination directories as they were. `option`
+# Verify every selected label in private before writing to the destination.
+# Install by rename once the archive and local destination have been checked.
+# `option`
 # names the caller's argument that allows replacing local changes.
 .get_install <- function(
   sources,
@@ -12,7 +13,8 @@
   paths = file.path(out, labels),
   option = "overwrite",
   existing_hashes = NULL,
-  select = NULL
+  select = NULL,
+  require_archive = FALSE
 ) {
   hashing <- producer$hashing %||%
     list(approach = "cpp", cores = 1L, algorithm = "blake3")
@@ -78,14 +80,14 @@
       )
     }
   }
-  fs::dir_create(out)
-  lockpath <- file.path(out, ".projr-get.lock")
-  if (fs::link_exists(lockpath)) {
-    stop("Output lock is a symbolic link.", call. = FALSE)
+  local_snapshot <- function(path) {
+    .stage_directory(path, hashing$algorithm, hashing$approach, hashing$cores)
   }
-  lock <- filelock::lock(lockpath)
-  on.exit(filelock::unlock(lock), add = TRUE)
+  before <- lapply(paths, local_snapshot)
   stages <- moved <- installed <- character()
+  snapshots <- if (require_archive) {
+    stats::setNames(rep(NA_character_, length(labels)), labels)
+  }
   done <- FALSE
   on.exit(
     {
@@ -157,8 +159,7 @@
         )
       }
       source <- cas[[1L]]
-      fs::dir_create(dirname(path))
-      stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+      stages[[label]] <- .dir_create_private(".projr-get-", workspace)
       dest <- file.path(stages[[label]], "new")
       project_sources <- Filter(
         function(s) s$type %in% c("metadata", "project"),
@@ -235,6 +236,9 @@
           call. = FALSE
         )
       }
+      if (require_archive) {
+        snapshots[[label]] <- roots[[1L]]
+      }
       next
     }
     if (
@@ -302,7 +306,10 @@
         )
       }
       if (is.null(snap$files)) {
-        if (is.null(project_snapshot$files)) {
+        if (
+          is.null(project_snapshot$files) ||
+            (require_archive && !length(project_snapshot$files))
+        ) {
           next
         }
         snap <- project_snapshot
@@ -322,8 +329,9 @@
       expected <- snap$files
       # Only these remote paths are fetched; the full list is still checked.
       snap$fetch <- select[[label]]
-      # A recorded empty directory needs no payload from any source.
-      if (source$type == "metadata" && length(expected)) {
+      # An empty checkout snapshot needs no payload, except when the caller
+      # requires evidence that it was archived.
+      if (source$type == "metadata" && (require_archive || length(expected))) {
         next
       }
       if (!source$type %in% c("metadata", "project")) {
@@ -359,8 +367,7 @@
           file.path(path, files),
           file.path(dirname(path), ".projr-get-00000000", "new", files)
         ))
-        fs::dir_create(dirname(path))
-        stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+        stages[[label]] <- .dir_create_private(".projr-get-", workspace)
       }
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
@@ -408,7 +415,8 @@
       } else if (source$type == "hf") {
         found <- .with_hf_target(
           source$target,
-          .get_hf_label(source, label, version, snap, dest, hashing)
+          .get_hf_label(source, label, version, snap, dest, hashing),
+          snapshot = source$hf_snapshot
         )
       } else if (source$type == "github") {
         found <- .with_github_token(
@@ -431,7 +439,8 @@
           version,
           snap,
           dest,
-          hashing
+          hashing,
+          archived_empty = require_archive && !length(expected)
         )
       }
       if (found) {
@@ -449,8 +458,38 @@
         call. = FALSE
       )
     }
+    if (require_archive) {
+      snapshots[[label]] <- snap$id %||% NA_character_
+    }
   }
-  for (label in names(stages)[dir.exists(file.path(stages, "new"))]) {
+  .pub_check_source_generations(sources)
+  install <- names(stages)[dir.exists(file.path(stages, "new"))]
+  if (length(install)) {
+    fs::dir_create(out)
+    lockpath <- file.path(out, ".projr-get.lock")
+    .path_check_no_links(out, ".projr-get.lock")
+    lock <- filelock::lock(lockpath)
+    on.exit(filelock::unlock(lock), add = TRUE)
+    if (!identical(before[install], lapply(paths[install], local_snapshot))) {
+      stop(
+        "The local destination changed while the archive was being read.",
+        call. = FALSE
+      )
+    }
+  }
+  for (label in install) {
+    path <- paths[[label]]
+    fs::dir_create(dirname(path))
+    stage <- file.path(stages[[label]], "new")
+    stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+    beside <- file.path(stages[[label]], "new")
+    # The private workspace and caller-selected directory may be on distinct
+    # filesystems. Copy beside the target before the final atomic rename.
+    if (!suppressWarnings(file.rename(stage, beside))) {
+      fs::dir_copy(stage, beside)
+    }
+  }
+  for (label in install) {
     path <- paths[[label]]
     if (dir.exists(path)) {
       if (!file.rename(path, file.path(stages[[label]], "original"))) {
@@ -465,6 +504,9 @@
   }
   done <- TRUE
   .cli_success("Verified {paste(labels, collapse = ', ')} for build {version}")
+  if (require_archive) {
+    attr(paths, "snapshots") <- snapshots
+  }
   paths
 }
 
@@ -475,7 +517,8 @@
   version,
   snap,
   dest,
-  hashing
+  hashing,
+  archived_empty = FALSE
 ) {
   if (source$type == "project") {
     path <- if (label == "data") "data" else source$dirs[[label]]$path
@@ -572,6 +615,15 @@
       recursive = TRUE,
       expand = FALSE
     )
+  }
+  # A versioned archive can record an empty snapshot without a payload
+  # directory. Accept this only with a matching archive manifest and no
+  # files or links at the corresponding payload paths.
+  if (
+    archived_empty && source$type == "local" && source$structure == "archive"
+  ) {
+    paths <- c(candidates, sub("-empty$", "", candidates))
+    return(!any(file.exists(paths) | fs::link_exists(paths)))
   }
   FALSE
 }
@@ -695,10 +747,10 @@
 
 # As `.get_s3_label()`, for a Hugging Face repository.
 .get_hf_label <- function(source, label, version, snap, dest, hashing) {
+  .hf_check_not_publishing(source$root)
   if (!length(snap$files)) {
     return(TRUE)
   }
-  .hf_check_not_publishing(source$root)
   for (v in unique(c(version, snap$versions))) {
     key <- .hf_key(.remote_get_path_rel_hierarchy(
       source$root,

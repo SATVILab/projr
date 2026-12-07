@@ -1,80 +1,56 @@
 #' @rdname yml-script
-#' @title Build script-related functions
-#'
+#' @title Deprecated build script helpers
 #' @description
-#' Convenience functions to add or remove scripts
-#' to run before or after the build.
+#' Use [projr_yml_hooks_add()], [projr_yml_hooks_add_pre()] or
+#' [projr_yml_hooks_add_post()] to configure production hooks. Set
+#' `dev.hooks` in the projr YAML to configure development hooks.
+#' The deprecated add helpers always append unique paths to `build.hooks`.
+#' The legacy `title` and `overwrite` arguments have no effect when adding
+#' hooks. To append with the modern helpers, pass `overwrite = FALSE`.
+#' Their default, `overwrite = TRUE`, replaces the full list for the phase.
 #'
-#' - .yml_script_add`: Add a script to run before or after the build.
-#' - .yml_script_rm`: Remove scripts to run.
-#'
-#' .yml_script_add_pre` and .yml_script_add_post`
-#' are wrappers around .yml_script_add` that set the `stage` argument
-#' to `"pre"` or `"post"`, respectively.
-#' .yml_script_rm_all` removes all scripts.
-#'
-#' @export
-#' @param path character vector.
-#' Path(s) to scripts, relative to project root (if not absolute).
-#' @param title character.
-#' Title for set of scripts.
-#' Initial and trailing spaces are removed, and
-#' the middle spaces are converted to dashes.
-#' For example, `" a b "` is converted to
-#' `"a-b"`. `
-#' @param stage "pre" or "post".
-#' Whether to run the script before or after the build.
-#' @param cue "build", "dev", "patch", "minor" or "major".
-#' Which minimum build level triggers the scripts.
-#' "build" and "dev" are equivalent, and
-#' always trigger the scripts.
-#' @param overwrite logical.
-#' Whether to overwrite any script settings
-#' of the same title in the `projr`
-#' configuration file.
-#' If `FALSE` and there already exists
-#' a key under `build/script` with the name
-#' `title`, an error is thrown.
-#' Default is `TRUE`.
-#' @param profile character.
-#' Profile to add the script to.
-#' If `"default"` (the default),
-#' the script is added to the default profile,
-#' which is `_projr.yml`.
-#'
+#' The legacy removal helpers only edit `build.script`. To undo an addition
+#' made by a deprecated add helper, remove the path from `build.hooks` and,
+#' if registered there, `dev.hooks` in the selected YAML file.
+#' [projr_yml_hooks_rm_all()] clears all production hooks.
 #'
 #' @details
-#' Within a stage (pre- or post-build), scripts
-#' are run in the order set in `_projr.yml`.
-#' They are not run in the same environment as the
-#' build process.
-#' The pre-build scripts are run immediately after
-#' bumping the project version (if that is done) and immediately
-#' before committing the present state of the code to Git.
-#' The post-build scripts are run immediately after
-#' committing the present state of the code to Git,
-#' and before distributing project artefacts to the remotes.
+#' The wrappers use the modern hook timing. In production, a `pre` hook
+#' runs before the pre-build Git commit and the version bump. A `post`
+#' hook runs after the build commit and publication. The former documented
+#' slot between the build commit and publication has no direct hook
+#' equivalent. Use `projr_yml_hooks_add(path, stage = "post-output", overwrite = FALSE)`
+#' for changes that should be included in the build. That phase runs after
+#' scripts and renders, before the outputs are hashed, committed and published.
+#'
+#' @export
+#' @param path character vector. Paths to scripts relative to the project
+#'   root, or absolute paths.
+#' @param title character. Required for compatibility when adding hooks.
+#'   Identifies an entry in `build.script` when removing legacy scripts.
+#' @param stage character. Either `"pre"` or `"post"`.
+#' @param cue character. `NULL`, `"build"` and `"dev"` also add the path
+#'   to `dev.hooks`. `"patch"`, `"minor"` and `"major"` add production-only
+#'   hooks that run for every production build, regardless of bump level.
+#'   Modern hook helpers register production hooks by phase.
+#' @param overwrite logical. Accepted for compatibility when adding hooks.
+#' @param profile character. Configuration profile to edit. Defaults to
+#'   `"default"`.
 #' @return Invisibly returns `TRUE` after updating the configuration file.
 #' @examples
-#' # A minimal project in the temporary directory
-#' dir <- file.path(tempdir(), "projr-example-script")
-#' dir.create(dir)
-#' old_wd <- setwd(dir)
-#' writeLines(
-#'   c(
-#'     "directories:",
-#'     "  output:",
-#'     "    path: _output"
-#'   ),
-#'   "_projr.yml"
-#' )
-#'
-#' projr_yml_script_add_pre("prepare.R", title = "prepare")
-#' projr_yml_script_add_post("summarise.R", title = "summarise")
-#' projr_yml_script_rm("prepare")
-#' projr_yml_script_rm_all()
-#' setwd(old_wd)
-#' unlink(dir, recursive = TRUE)
+#' local({
+#'   project <- tempfile("projr-example-script-")
+#'   dir.create(project)
+#'   old_wd <- setwd(project)
+#'   on.exit({
+#'     setwd(old_wd)
+#'     unlink(project, recursive = TRUE)
+#'   })
+#'   writeLines("build: {}", "_projr.yml")
+#'   writeLines('message("Preparing")', "prepare.R")
+#'   suppressWarnings(projr_yml_script_add_pre("prepare.R", title = "prepare"))
+#'   projr_yml_check()
+#' })
 projr_yml_script_add <- function(
   path,
   title,
@@ -83,62 +59,56 @@ projr_yml_script_add <- function(
   overwrite = TRUE,
   profile = "default"
 ) {
-  .yml_script_check(
-    path = path,
-    title = title,
-    stage = stage,
-    cue = cue,
-    overwrite = overwrite,
-    profile = profile
-  )
+  .yml_script_deprecate("projr_yml_script_add", "projr_yml_hooks_add")
+  .yml_script_add(path, title, stage, cue, overwrite, profile)
+}
 
-  .yml_script_add(
-    path = path,
-    title = title,
-    stage = stage,
-    cue = cue,
-    overwrite = overwrite,
-    profile = profile
+.yml_script_deprecate <- function(old, new) {
+  .Deprecated(
+    new,
+    old = old,
+    msg = paste0(
+      old,
+      "() is deprecated. Use ",
+      new,
+      "() for production hooks. ",
+      "The legacy helper always appends unique paths and ignores title and overwrite. ",
+      "Pass overwrite = FALSE to the replacement to append. ",
+      "Remove paths from build.hooks and dev.hooks in YAML. ",
+      "projr_yml_script_rm() only removes legacy build.script entries by title. ",
+      "Every cue registers a hook for all production builds. ",
+      "NULL, 'build' and 'dev' also register it in dev.hooks. ",
+      "Production pre hooks run before the pre-build commit and version bump. ",
+      "Post hooks run after publication. ",
+      "Use stage = 'post-output' with projr_yml_hooks_add() to change outputs before hashing."
+    )
   )
 }
 
-.yml_script_check <- function(path, title, stage, cue, overwrite, profile) {
+.yml_script_add <- function(path, title, stage, cue, overwrite, profile) {
   .assert_chr(path, TRUE)
   .assert_string(title, TRUE)
   .assert_in_single(stage, c("pre", "post"), TRUE)
-  if (.is_given_mid(profile)) {
-    .assert_string(profile)
-  }
   .assert_in_single(cue, c("build", "dev", "patch", "minor", "major"))
   .assert_flag(overwrite, TRUE)
-}
-
-.yml_script_add <- function(
-  path,
-  title,
-  stage,
-  cue = NULL,
-  profile = "default",
-  overwrite = TRUE
-) {
-  title <- gsub("^\\s*|\\s*$", "", title) |>
-    (\(x) gsub("\\s+", "-", x))()
-  .yml_script_check_overwrite(title, overwrite, profile = profile)
-  yml_script <- .yml_script_get(profile)
-  yml_script[[title]] <- .yml_script_add_get(
-    path = path,
-    stage = stage,
-    cue = cue
-  )
-  .yml_script_set(yml_script, profile)
-}
-
-.yml_script_add_get <- function(path, stage, cue = NULL) {
-  add_list <- list(stage = stage, path = path)
-  if (!is.null(cue)) {
-    add_list[["cue"]] <- cue
+  if (.is_given_mid(profile)) {
+    .assert_string(profile)
+  } else {
+    profile <- "default"
   }
-  add_list
+
+  yml <- .yml_get(profile)
+  yml[["build"]][["hooks"]] <- .yml_hooks_add(
+    path,
+    stage,
+    profile = profile,
+    overwrite = FALSE
+  )
+  if (is.null(cue) || cue %in% c("build", "dev")) {
+    hooks <- yml[["dev"]][["hooks"]][[stage]]
+    yml[["dev"]][["hooks"]][[stage]] <- union(hooks, path)
+  }
+  .yml_set(yml, profile)
 }
 
 #' @rdname yml-script
@@ -199,19 +169,6 @@ projr_yml_script_rm_all <- function(profile = "default") {
   .yml_script_set(NULL, profile)
 }
 
-.yml_script_check_overwrite <- function(title, overwrite, profile) {
-  yml_script <- .yml_script_get(profile)
-  if (!overwrite && title %in% names(yml_script)) {
-    stop(paste0(
-      "Script with title '",
-      title,
-      "' already exists. ",
-      "Set overwrite = TRUE to overwrite."
-    ))
-  }
-  invisible(TRUE)
-}
-
 .yml_script_get <- function(profile) {
   .yml_build_get_script(profile)
 }
@@ -229,7 +186,8 @@ projr_yml_script_add_pre <- function(
   overwrite = TRUE,
   profile = "default"
 ) {
-  projr_yml_script_add(
+  .yml_script_deprecate("projr_yml_script_add_pre", "projr_yml_hooks_add_pre")
+  .yml_script_add(
     path = path,
     title = title,
     stage = "pre",
@@ -248,7 +206,8 @@ projr_yml_script_add_post <- function(
   overwrite = TRUE,
   profile = "default"
 ) {
-  projr_yml_script_add(
+  .yml_script_deprecate("projr_yml_script_add_post", "projr_yml_hooks_add_post")
+  .yml_script_add(
     path = path,
     title = title,
     stage = "post",

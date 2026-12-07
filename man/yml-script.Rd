@@ -6,7 +6,7 @@
 \alias{projr_yml_script_rm_all}
 \alias{projr_yml_script_add_pre}
 \alias{projr_yml_script_add_post}
-\title{Build script-related functions}
+\title{Deprecated build script helpers}
 \usage{
 projr_yml_script_add(
   path,
@@ -38,83 +38,62 @@ projr_yml_script_add_post(
 )
 }
 \arguments{
-\item{path}{character vector.
-Path(s) to scripts, relative to project root (if not absolute).}
+\item{path}{character vector. Paths to scripts relative to the project
+root, or absolute paths.}
 
-\item{title}{character.
-Title for set of scripts.
-Initial and trailing spaces are removed, and
-the middle spaces are converted to dashes.
-For example, \code{" a b "} is converted to
-\code{"a-b"}. `}
+\item{title}{character. Required for compatibility when adding hooks.
+Identifies an entry in \code{build.script} when removing legacy scripts.}
 
-\item{stage}{"pre" or "post".
-Whether to run the script before or after the build.}
+\item{stage}{character. Either \code{"pre"} or \code{"post"}.}
 
-\item{cue}{"build", "dev", "patch", "minor" or "major".
-Which minimum build level triggers the scripts.
-"build" and "dev" are equivalent, and
-always trigger the scripts.}
+\item{cue}{character. \code{NULL}, \code{"build"} and \code{"dev"} also add the path
+to \code{dev.hooks}. \code{"patch"}, \code{"minor"} and \code{"major"} add production-only
+hooks that run for every production build, regardless of bump level.
+Modern hook helpers register production hooks by phase.}
 
-\item{overwrite}{logical.
-Whether to overwrite any script settings
-of the same title in the \code{projr}
-configuration file.
-If \code{FALSE} and there already exists
-a key under \code{build/script} with the name
-\code{title}, an error is thrown.
-Default is \code{TRUE}.}
+\item{overwrite}{logical. Accepted for compatibility when adding hooks.}
 
-\item{profile}{character.
-Profile to add the script to.
-If \code{"default"} (the default),
-the script is added to the default profile,
-which is \verb{_projr.yml}.}
+\item{profile}{character. Configuration profile to edit. Defaults to
+\code{"default"}.}
 }
 \value{
 Invisibly returns \code{TRUE} after updating the configuration file.
 }
 \description{
-Convenience functions to add or remove scripts
-to run before or after the build.
-\itemize{
-\item .yml_script_add`: Add a script to run before or after the build.
-\item .yml_script_rm`: Remove scripts to run.
-}
+Use \code{\link[=projr_yml_hooks_add]{projr_yml_hooks_add()}}, \code{\link[=projr_yml_hooks_add_pre]{projr_yml_hooks_add_pre()}} or
+\code{\link[=projr_yml_hooks_add_post]{projr_yml_hooks_add_post()}} to configure production hooks. Set
+\code{dev.hooks} in the projr YAML to configure development hooks.
+The deprecated add helpers always append unique paths to \code{build.hooks}.
+The legacy \code{title} and \code{overwrite} arguments have no effect when adding
+hooks. To append with the modern helpers, pass \code{overwrite = FALSE}.
+Their default, \code{overwrite = TRUE}, replaces the full list for the phase.
 
-.yml_script_add_pre\verb{ and .yml_script_add_post}
-are wrappers around .yml_script_add\verb{that set the}stage\verb{argument to}"pre"\code{or}"post"\verb{, respectively. .yml_script_rm_all} removes all scripts.
+The legacy removal helpers only edit \code{build.script}. To undo an addition
+made by a deprecated add helper, remove the path from \code{build.hooks} and,
+if registered there, \code{dev.hooks} in the selected YAML file.
+\code{\link[=projr_yml_hooks_rm_all]{projr_yml_hooks_rm_all()}} clears all production hooks.
 }
 \details{
-Within a stage (pre- or post-build), scripts
-are run in the order set in \verb{_projr.yml}.
-They are not run in the same environment as the
-build process.
-The pre-build scripts are run immediately after
-bumping the project version (if that is done) and immediately
-before committing the present state of the code to Git.
-The post-build scripts are run immediately after
-committing the present state of the code to Git,
-and before distributing project artefacts to the remotes.
+The wrappers use the modern hook timing. In production, a \code{pre} hook
+runs before the pre-build Git commit and the version bump. A \code{post}
+hook runs after the build commit and publication. The former documented
+slot between the build commit and publication has no direct hook
+equivalent. Use \code{projr_yml_hooks_add(path, stage = "post-output", overwrite = FALSE)}
+for changes that should be included in the build. That phase runs after
+scripts and renders, before the outputs are hashed, committed and published.
 }
 \examples{
-# A minimal project in the temporary directory
-dir <- file.path(tempdir(), "projr-example-script")
-dir.create(dir)
-old_wd <- setwd(dir)
-writeLines(
-  c(
-    "directories:",
-    "  output:",
-    "    path: _output"
-  ),
-  "_projr.yml"
-)
-
-projr_yml_script_add_pre("prepare.R", title = "prepare")
-projr_yml_script_add_post("summarise.R", title = "summarise")
-projr_yml_script_rm("prepare")
-projr_yml_script_rm_all()
-setwd(old_wd)
-unlink(dir, recursive = TRUE)
+local({
+  project <- tempfile("projr-example-script-")
+  dir.create(project)
+  old_wd <- setwd(project)
+  on.exit({
+    setwd(old_wd)
+    unlink(project, recursive = TRUE)
+  })
+  writeLines("build: {}", "_projr.yml")
+  writeLines('message("Preparing")', "prepare.R")
+  suppressWarnings(projr_yml_script_add_pre("prepare.R", title = "prepare"))
+  projr_yml_check()
+})
 }

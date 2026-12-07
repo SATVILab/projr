@@ -215,7 +215,10 @@
         .build_release_check(type, target, artifacts)
       }
       place <- .dest_overlap_place(type, target)
-      address <- if (type %in% c("s3", "hf")) {
+      bucket <- .dest_hf_bucket_address(type, target)
+      address <- if (!is.null(bucket)) {
+        paste0("hf-bucket:", bucket)
+      } else if (type %in% c("s3", "hf")) {
         .dest_overlap_place(type, utils::modifyList(target, list(id = ".")))
       } else if (type == "github") {
         place
@@ -229,10 +232,28 @@
         paste0("/", .s3_key(target$id))
       )
       for (other in places[[address]]) {
+        nested <- fs::path_has_parent(path, other$path) ||
+          fs::path_has_parent(other$path, path)
+        if (
+          !is.null(bucket) &&
+            ("hf" %in% c(type, other$type)) &&
+            (identical(path, other$path) || nested) &&
+            (!identical(type, other$type) || !identical(path, other$path))
+        ) {
+          stop(
+            "Selected remotes overlap in Hugging Face bucket ",
+            bucket,
+            ": ",
+            place,
+            " and ",
+            other$place,
+            ". Use one transport and disjoint prefixes.",
+            call. = FALSE
+          )
+        }
         if (
           (identical(target$structure, "cas") || other$cas) &&
-            (fs::path_has_parent(path, other$path) ||
-              fs::path_has_parent(other$path, path))
+            nested
         ) {
           stop(
             "The CAS destination overlaps another selected archive: ",
@@ -248,6 +269,7 @@
         places[[address]],
         list(list(
           path = path,
+          type = type,
           place = place,
           cas = identical(target$structure, "cas")
         ))
@@ -291,12 +313,31 @@
         }
       }
       for (label in content) {
-        # Prefixed GitHub remotes share a release under distinct asset names.
-        name <- if (type == "github" && !is.null(target[["prefix"]])) {
-          paste0(target[["prefix"]], "-", label)
-        } else {
-          label
+        name <- label
+        if (
+          type == "github" &&
+            !label %in%
+              .dest_github_release_items(
+                type,
+                content,
+                target$structure,
+                target$transport
+              )
+        ) {
+          name <- .remote_get_path_rel_flat(
+            target$path,
+            target[["path-append-label"]],
+            label,
+            "latest",
+            version = NULL,
+            empty = FALSE
+          )
+          if (!is.null(target$prefix)) {
+            name <- paste(target$prefix, name, sep = "-")
+          }
         }
+        # Also retain the logical label collision check below for aliases
+        # within one metadata namespace, even when asset paths differ.
         key <- paste(place, name, sep = "\r")
         other <- seen[[key]]
         if (!is.null(other)) {
@@ -317,6 +358,42 @@
         }
         seen[[key]] <- paste0(type, ":", title)
       }
+    }
+  }
+  groups <- .dest_send_groups(.dest_send_plan(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  ))
+  for (group in groups) {
+    if (length(group) < 2L) {
+      next
+    }
+    type <- group[[1L]]$type
+    targets <- lapply(group, `[[`, "target")
+    labels <- unlist(lapply(group, `[[`, "labels"), use.names = FALSE)
+    if (anyDuplicated(labels)) {
+      stop(
+        "Remotes ",
+        paste(names(group), collapse = ", "),
+        " would both publish ",
+        labels[anyDuplicated(labels)],
+        " to the same archive.",
+        call. = FALSE
+      )
+    }
+    if (
+      length(unique(vapply(targets, `[[`, "", "structure"))) != 1L ||
+        (type != "github" &&
+          any(!vapply(targets, `[[`, TRUE, "path-append-label")))
+    ) {
+      stop(
+        "Remotes ",
+        paste(names(group), collapse = ", "),
+        " sharing an archive must use the same structure and separate label paths.",
+        call. = FALSE
+      )
     }
   }
   invisible(TRUE)
@@ -354,4 +431,23 @@
     ))
   }
   paste0("local:", .path_resolve_links(target[["id"]]))
+}
+
+# The standard HF S3 endpoint exposes the same keys as the native bucket API.
+.dest_hf_bucket_address <- function(type, target) {
+  if (type == "hf" && .hf_is_bucket(target)) {
+    return(tolower(target[["repo"]]))
+  }
+  if (type == "s3") {
+    endpoint <- tolower(target[["endpoint"]] %||% "")
+    pattern <- "^https?://([a-z0-9][a-z0-9-]*)[.]s3[.]hf[.]co/?$"
+    if (grepl(pattern, endpoint)) {
+      return(paste(
+        sub(pattern, "\\1", endpoint),
+        tolower(target[["bucket"]]),
+        sep = "/"
+      ))
+    }
+  }
+  NULL
 }

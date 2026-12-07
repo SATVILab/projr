@@ -24,6 +24,12 @@
   outputs <- setdiff(labels, .yml_dir_get_label_raw(NULL))
   paths <- c(dirs, setdiff(native_cache, dirs[outputs]))
   .restore_build_check_paths(paths)
+  # Refuse whole-directory replacement when a managed content store is nested
+  # directly inside an analysis directory.
+  content <- file.path(paths, ".projr", "content")
+  .reproduce_check_content_cache(content[
+    file.exists(content) | fs::link_exists(content)
+  ])
   .reproduce_check_paths(paths, c(.path_get(c("R", "man", "tests")), sources))
   dirs
 }
@@ -52,7 +58,9 @@
   )
   protected <- vapply(protected, .path_resolve_links, character(1))
   for (path in paths) {
+    .reproduce_check_content_cache(path)
     path <- .path_resolve_links(path)
+    .reproduce_check_content_cache(path)
     if (
       identical(as.character(root), path) ||
         !fs::path_has_parent(path, root) ||
@@ -69,6 +77,17 @@
     }
   }
   invisible(TRUE)
+}
+
+.reproduce_check_content_cache <- function(paths) {
+  reserved <- grepl("(^|/)\\.projr/content(/|$)", paths, ignore.case = TRUE)
+  if (any(reserved)) {
+    stop(
+      "Replay path overlaps the managed content cache: ",
+      paths[which(reserved)[[1L]]],
+      call. = FALSE
+    )
+  }
 }
 
 .reproduce_sources <- function(
@@ -154,7 +173,12 @@
   force(code)
 }
 
-.reproduce_render <- function(version, profile = NULL) {
+.reproduce_render <- function(
+  version,
+  profile = NULL,
+  cached = character(),
+  interpreter_versions = NULL
+) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
     on.exit(.set_envvar(previous), add = TRUE)
@@ -170,14 +194,27 @@
     ]]
     libraries <- unique(c(libs, .Library))
   }
-  restore_session <- .build_user_start(libraries)
-  on.exit(restore_session(), add = TRUE, after = FALSE)
   projr_yml_check()
   .yml_hooks_check_exist(NULL)
   stages <- .stage_plan(.pipeline_plan("build"))
   engines <- .build_planned_engines(stages, NULL, "patch", NULL)
   .build_docs_check(engines)
-  .build_python_check(engines, stages = stages)
+  python <- .build_python_check(
+    engines,
+    stages = stages,
+    phases = c("pre", "post-output")
+  )
+  child_r <- .r_interpreter()
+  .interpreter_report_differences(
+    interpreter_versions,
+    list(r_child = child_r$version, python = python$version)
+  )
+  restore_session <- .build_user_start(
+    libraries,
+    r = child_r,
+    python = python$path
+  )
+  on.exit(restore_session(), add = TRUE, after = FALSE)
   sources <- .reproduce_sources(engines, stages)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (
@@ -189,27 +226,43 @@
       call. = FALSE
     )
   }
-  # Frozen project results can otherwise bypass the checked-out analysis code.
+  # Clear native Quarto freeze results unless explicitly restored as cache.
   native_cache <- if ("quarto_project" %in% names(engines)) .path_get("_freeze")
-  .reproduce_check_dirs(sources, native_cache)
+  dirs <- .reproduce_check_dirs(sources, native_cache)
+  labels <- names(cached)
+  .reproduce_cache_check(labels, dirs, "replay configuration")
+  cache_paths <- dirs[labels]
+  for (label in labels) {
+    target <- cache_paths[[label]]
+    .path_assert_length(file.path(target, .hash_dir_files(cached[[label]])))
+    fs::dir_delete(target[dir.exists(target)])
+    fs::dir_create(dirname(target))
+    fs::dir_copy(cached[[label]], target)
+  }
   restore_project <- .build_engines_backup_project(engines)
   on.exit(restore_project(), add = TRUE, after = FALSE)
   .build_pre_hooks_run()
   .reproduce_at_version(version, {
     # Hooks may change the configuration. Check every target before clearing any.
     dirs <- .reproduce_check_dirs(sources, native_cache)
-    outputs <- c(
-      .yml_dir_get_label_output(NULL),
-      .yml_dir_get_label_docs(NULL),
-      .yml_dir_get_label_cache(NULL)
+    if (length(labels) && !identical(dirs[labels], cache_paths)) {
+      stop("A pre-build hook changed the restored cache paths.", call. = FALSE)
+    }
+    outputs <- setdiff(
+      c(
+        .yml_dir_get_label_output(NULL),
+        .yml_dir_get_label_docs(NULL),
+        .yml_dir_get_label_cache(NULL)
+      ),
+      labels
     )
-    clean <- unique(c(unname(dirs[outputs]), native_cache))
+    clean <- setdiff(c(unname(dirs[outputs]), native_cache), cache_paths)
     .cli_step("Clearing the replay's output and cache directories")
     fs::dir_delete(clean[dir.exists(clean)])
     fs::dir_create(unname(dirs[outputs]))
     .build_include_check_config()
-    # The restored raw inputs already include the licenses recorded for this build.
-    for (cache in .yml_dir_get_label_cache(NULL)) {
+    # Restored directories already include any licenses recorded for this build.
+    for (cache in setdiff(.yml_dir_get_label_cache(NULL), labels)) {
       .license_dir_create(cache, safe = FALSE)
     }
     rendered <- .build_run_plan(

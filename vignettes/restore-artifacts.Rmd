@@ -176,6 +176,33 @@ subset(result$files, status != "identical")
 | `commit` alone | The last completed build at or before the commit, using that build's code. |
 | Both | The specified commit's code with the named version's inputs and expected outputs. |
 
+A cold replay clears the analysis cache directories before running the
+production scripts. Pass cache labels to reuse intermediate results from the
+selected build's archive.
+
+```{r eval=FALSE}
+result <- projr_reproduce(
+  "owner/study",
+  version = "1.2.3",
+  destination = "archive",
+  cache = c("cache-model", "cache-simulations")
+)
+result$replay_mode
+result$restored_cache
+result$exact
+```
+
+Each requested label must have been published to that destination. projr checks
+the archived filenames and hashes before running any hooks or scripts.
+`replay_mode` identifies a `"cold"` or `"cache-assisted"` run.
+`restored_cache` lists the restored labels and their verified snapshot IDs
+when available. Both modes can return `exact = TRUE`. A cold match shows the
+scripts produced matching outputs from cleared analysis caches. A
+cache-assisted match shows matching outputs with the recorded intermediate
+results available for reuse. Projr reserves `.projr/content/` for the managed
+content store. Replay stops before clearing or replacing an analysis directory
+that contains this store.
+
 A lockfile supplies the package versions for the run. With only a
 `DESCRIPTION`, pak installs the dependencies and their versions are unpinned.
 Inspect `result$dependencies$packages` to see which versions were available.

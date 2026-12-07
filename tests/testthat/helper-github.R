@@ -78,7 +78,8 @@
   env = parent.frame(),
   repo = "fixture/project",
   checkout_repo = repo,
-  tag_commit = NULL
+  tag_commit = NULL,
+  persist = FALSE
 ) {
   api <- "https://fixture.invalid"
   # Fixtures reuse asset IDs, which GitHub never does: forget cached bundles.
@@ -219,6 +220,23 @@
       return(.test_github_response(204))
     }
     stop("Unexpected fixture request: ", req$method, " ", req$url)
+  }
+  if (persist) {
+    fixture <- file.path(directory, "fixture.rds")
+    request <- handle
+    handle <- function(req) {
+      if (file.exists(fixture)) {
+        saved <- readRDS(fixture)
+        assets <<- saved$assets
+        next_id <<- saved$next_id
+        tags <<- saved$tags
+      }
+      on.exit(saveRDS(
+        list(assets = assets, next_id = next_id, tags = tags),
+        fixture
+      ))
+      request(req)
+    }
   }
   .test_github_request(handle, env = env)
   invisible(function(name, times = 1L, stored = FALSE) {

@@ -50,7 +50,9 @@
   # Key by the path inside the directory: on Windows the same folder can be
   # spelled with a short (8.3) or long name before and after the build.
   stats::setNames(
-    paste(info$size, format(as.numeric(info$mtime), digits = 22)),
+    # Millisecond precision: full-precision doubles of the same timestamp can
+    # differ between calls (x87 registers on 32-bit Windows).
+    paste(info$size, sprintf("%.3f", as.numeric(info$mtime))),
     as.character(fs::path_rel(files, path_dir))
   )
 }

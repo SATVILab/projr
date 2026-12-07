@@ -33,13 +33,25 @@
     path = "project",
     destination = input("DESTINATION") %||% "archive",
     inspect_sources = FALSE,
-    finish = function(build, baseline, scratch, renv_profile) {
-      .gha_reproduce_plan(build, baseline, renv_profile)
+    finish = function(
+      build,
+      baseline,
+      scratch,
+      renv_profile,
+      cached,
+      interpreter_versions
+    ) {
+      .gha_reproduce_plan(build, baseline, renv_profile, interpreter_versions)
     }
   )
 }
 
-.gha_reproduce_plan <- function(build, baseline, renv_profile) {
+.gha_reproduce_plan <- function(
+  build,
+  baseline,
+  renv_profile,
+  interpreter_versions
+) {
   env <- Sys.getenv()
   env <- env[grepl(
     "^PROJR_(BUILD_|RUN_CONFIG$|PROFILE$|PIPELINE$|REPRODUCE_PIPELINE$)",
@@ -50,6 +62,7 @@
       build = build,
       baseline = baseline,
       renv_profile = renv_profile,
+      interpreter_versions = interpreter_versions,
       env = stats::setNames(as.character(env), names(env))
     ),
     "/plan/build.rds"
@@ -157,10 +170,15 @@
         PKG_SYSREQS_DB_UPDATE = "false"
       )
     }
+    .interpreter_report_differences(
+      plan$interpreter_versions,
+      list(r = as.character(getRversion()))
+    )
     .reproduce_run(
       plan$build$version,
       tempdir(),
       renv_profile = plan$renv_profile,
+      interpreter_versions = plan$interpreter_versions,
       cellar = "/replay/cellar"
     )
     return(invisible(NULL))
@@ -173,10 +191,7 @@
   )
   report <- c(
     result,
-    list(
-      replay_mode = "cold",
-      restored_cache = data.frame(label = character(), snapshot = character())
-    ),
+    .reproduce_cache_report(),
     plan$build[c(
       "version",
       "branch",

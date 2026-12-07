@@ -52,6 +52,9 @@ projr_yml_check <- function(profile = NULL) {
       on.exit(restore_config(), add = TRUE)
       .yml_check_top_level(value)
       .yml_settings_hashing(profile)
+      .interpreter_settings("r")
+      .interpreter_settings("python")
+      .interpreter_warn_shared_paths(value)
       .parallel_settings(profile)
       .yml_dir_check(profile)
       .yml_build_check(profile)
@@ -76,7 +79,14 @@ projr_yml_check <- function(profile = NULL) {
   if (length(settings)) {
     .assert_in(
       names(settings),
-      c("hashing", "parallel", "version-format", "self-contained-html"),
+      c(
+        "hashing",
+        "parallel",
+        "version-format",
+        "self-contained-html",
+        "r",
+        "python"
+      ),
       nm = "settings"
     )
   }
@@ -1196,7 +1206,7 @@ projr_yml_check <- function(profile = NULL) {
   if (!grepl(pattern, settings[["repo"]])) {
     stop(
       key,
-      ".repo must be a Hugging Face repository, namespace/name.",
+      ".repo must be a Hugging Face repository or bucket, namespace/name.",
       call. = FALSE
     )
   }
@@ -1205,9 +1215,25 @@ projr_yml_check <- function(profile = NULL) {
   }
   .assert_in_single(
     settings[["repo-type"]],
-    c("dataset", "model"),
+    c("dataset", "model", "bucket"),
     nm = paste0(key, ".repo-type")
   )
+  if (identical(settings[["repo-type"]], "bucket")) {
+    if (!is.null(settings[["revision"]])) {
+      stop(
+        key,
+        ".revision is unavailable for Hugging Face buckets.",
+        call. = FALSE
+      )
+    }
+    if (identical(settings[["structure"]], "cas")) {
+      stop(
+        key,
+        ".structure: cas is unavailable for Hugging Face buckets.",
+        call. = FALSE
+      )
+    }
+  }
   .yml_check_remote_token_name(settings[["token"]], key, "^hf_")
   invisible(TRUE)
 }

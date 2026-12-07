@@ -16,6 +16,13 @@
 #'   in the R session's temporary directory. Supply a path to keep the results.
 #' @param destination Registered archive name or GitHub release tag for recovering
 #'   missing snapshots and inputs. Defaults to `"archive"`.
+#' @param cache Character vector of cache directory labels to restore from
+#'   `destination` for the selected build. By default (`"none"`), replay clears
+#'   caches before running the production scripts. Every requested label must
+#'   be available in the archive and pass filename and hash verification
+#'   before the replay runs. Cache-assisted reproduction can reuse results
+#'   from earlier steps. An exact output match in this mode establishes
+#'   agreement with those cached results available.
 #' @details With neither selector, reproduce the latest completed build on the
 #'   branch. A version on its own selects that build and its code.
 #'   With a lockfile, projr restores its package versions with renv (using
@@ -33,7 +40,11 @@
 #'   commit and dependency method. `dependencies$packages` lists package names and versions,
 #'   `dependencies$pinned` indicates whether the run used a lockfile, and
 #'   `dependencies$renv_profile` records any renv profile used.
-#'   A missing baseline cannot produce an exact match.
+#'   A missing baseline cannot produce an exact match. `replay_mode` is
+#'   `"cold"` or `"cache-assisted"`. `restored_cache` has one row per restored
+#'   cache, with columns `label` and `snapshot` (the verified manifest snapshot
+#'   ID or CAS tree ID, or `NA` if unavailable). Cold results have zero rows.
+#'   `exact` describes the output comparison in either mode.
 #' @export
 #' @examples
 #' \dontrun{
@@ -48,7 +59,8 @@ projr_reproduce <- function(
   version = NULL,
   commit = NULL,
   path = tempfile("projr-reproduce-"),
-  destination = "archive"
+  destination = "archive",
+  cache = "none"
 ) {
   .reproduce(
     repo,
@@ -57,13 +69,28 @@ projr_reproduce <- function(
     commit,
     path,
     destination,
-    finish = function(build, baseline, scratch, renv_profile) {
+    cache,
+    finish = function(
+      build,
+      baseline,
+      scratch,
+      renv_profile,
+      cached,
+      interpreter_versions
+    ) {
       dependencies <- .reproduce_run(
         build$version,
         scratch,
-        renv_profile = renv_profile
+        renv_profile = renv_profile,
+        cached = cached,
+        interpreter_versions = interpreter_versions
       )
-      c(.reproduce_compare(baseline), build, list(dependencies = dependencies))
+      c(
+        .reproduce_compare(baseline),
+        build,
+        list(dependencies = dependencies),
+        .reproduce_cache_report(cached)
+      )
     }
   )
 }
@@ -75,10 +102,25 @@ projr_reproduce <- function(
   commit,
   path,
   destination,
+  cache = "none",
   finish,
   inspect_sources = TRUE
 ) {
   .assert_string(destination, TRUE)
+  .assert_chr(cache, TRUE)
+  .assert_directory_labels(cache)
+  if (length(cache) == 1L && cache == "none") {
+    cache <- character()
+  } else if (
+    !all(.yml_dir_label_class_detect_cache(cache)) ||
+      any(endsWith(cache, "-empty"))
+  ) {
+    stop(
+      'cache must be "none" or a vector of cache directory labels.',
+      call. = FALSE
+    )
+  }
+  cache <- unique(cache)
   git_environment <- .reproduce_git_environment()
   on.exit(.set_envvar(git_environment), add = TRUE)
   build <- .reproduce_checkout(repo, branch, commit, version, path)
@@ -135,10 +177,13 @@ projr_reproduce <- function(
   }
   dirs <- check_dirs()
   raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
+  .reproduce_cache_check(cache, dirs, "recorded build")
+  cached <- .reproduce_cache_stage(cache, build$version, destination, scratch)
   inputs <- .reproduce_inputs(dirs[raw], build$version, destination, scratch)
 
   setwd(path)
   dirs <- check_dirs()
+  .reproduce_cache_check(cache, dirs, "selected code")
   code_raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   if (!setequal(code_raw, raw)) {
     stop(
@@ -165,7 +210,20 @@ projr_reproduce <- function(
     cfg <- .profile_config("renv")$profile
     if (length(cfg)) cfg[[1L]]
   }
-  finish(build, baseline, scratch, renv_profile)
+  if (inspect_sources) {
+    .interpreter_report_differences(
+      record$interpreter_versions,
+      list(r = as.character(getRversion()))
+    )
+  }
+  finish(
+    build,
+    baseline,
+    scratch,
+    renv_profile,
+    cached,
+    record$interpreter_versions
+  )
 }
 
 .reproduce_inputs <- function(paths, version, destination, scratch) {
@@ -195,5 +253,92 @@ projr_reproduce <- function(
       # or moved to the selected code worktree.
       paths
     }
+  )
+}
+
+.reproduce_cache_check <- function(labels, dirs, context) {
+  missing <- setdiff(labels, names(dirs))
+  if (length(missing)) {
+    stop(
+      "The ",
+      context,
+      " does not declare cache label(s): ",
+      paste(missing, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
+  }
+}
+
+.reproduce_cache_stage <- function(labels, version, destination, scratch) {
+  if (!length(labels)) {
+    return(character())
+  }
+  metadata <- list(
+    type = "metadata",
+    store = .manifest_project_dir(),
+    csv = .path_get("manifest.csv")
+  )
+  tryCatch(
+    {
+      ref <- .restore_destination(
+        labels,
+        destination,
+        .buildlog_record(version)$yml$remotes
+      )
+      resolved <- .get_resolve(
+        ref$type,
+        if (!ref$registered) .gh_repo_get(),
+        if (ref$registered) ref$title,
+        if (!ref$registered) ref$title,
+        labels,
+        version,
+        scratch,
+        metadata = metadata
+      )
+      cached <- .get_install(
+        resolved$sources,
+        labels,
+        version,
+        resolved$producer,
+        file.path(scratch, "cache"),
+        overwrite = FALSE,
+        workspace = scratch,
+        require_archive = TRUE
+      )
+      for (path in cached) {
+        .reproduce_check_content_cache(fs::dir_ls(
+          path,
+          recurse = TRUE,
+          all = TRUE
+        ))
+      }
+      cached
+    },
+    error = function(e) {
+      stop(
+        "Could not restore archived cache ",
+        paste(labels, collapse = ", "),
+        " for build ",
+        version,
+        " from ",
+        destination,
+        ": ",
+        conditionMessage(e),
+        call. = FALSE
+      )
+    }
+  )
+}
+
+.reproduce_cache_report <- function(cached = character()) {
+  labels <- names(cached) %||% character()
+  snapshots <- attr(cached, "snapshots")[labels]
+  list(
+    replay_mode = if (length(labels)) "cache-assisted" else "cold",
+    restored_cache = data.frame(
+      label = labels,
+      snapshot = unname(snapshots %||% rep(NA_character_, length(labels)))
+    )
   )
 }

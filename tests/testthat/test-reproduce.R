@@ -74,6 +74,7 @@ test_that("reproduction restores the selected inputs and compares an independent
         path = file.path(base, "first")
       )
       expect_true(replay$exact)
+      expect_identical(replay$replay_mode, "cold")
       expect_identical(replay$code_commit, first)
       expect_identical(replay$files$status, "identical")
       expect_identical(replay$dependencies$method, "session")

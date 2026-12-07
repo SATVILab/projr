@@ -162,7 +162,7 @@ test_that("production checks both one-off archives before publishing or running 
         )
       )
       report <- conditionMessage(error)
-      expect_match(report, "local\\.archive.*0\\.8\\.0")
+      expect_match(report, "local\\.archive.*Integrate build v0\\.8\\.0")
       expect_match(report, "github\\.archive.*0\\.9\\.0")
       expect_match(report, "github\\.fresh.*empty")
       expect_match(report, "local\\.incomplete.*VERSION")
@@ -261,4 +261,51 @@ test_that("an explicit read-only restriction distinguishes completed and propose
     force = TRUE,
     quiet = TRUE
   )
+})
+
+test_that("a publication claim is reported before scripts even without a version check", {
+  skip_if(.is_test_select())
+  project <- as.character(fs::path_real(withr::local_tempdir()))
+  withr::local_dir(project)
+  yaml::write_yaml(
+    list(
+      directories = list(`raw-data` = list(path = "inputs")),
+      remotes = list(local = list(archive = list(path = "_archive"))),
+      build = list(
+        git = FALSE,
+        scripts = "analysis.R",
+        dest = "archive",
+        restrictions = list(not_behind_remote = FALSE)
+      )
+    ),
+    "_projr.yml"
+  )
+  fs::dir_create("inputs")
+  writeLines("sample", "inputs/example")
+  writeLines('file.create("ran-script")', "analysis.R")
+  fs::dir_create("_archive/.projr")
+  marker <- .build_lock_path(file.path(project, "_archive"))
+  writeLines('{"attempt_id":"publisher"}', marker)
+
+  error <- expect_error(
+    projr_build_patch(project = project),
+    class = "projr_build_locked"
+  )
+  expect_match(conditionMessage(error), marker, fixed = TRUE)
+  expect_match(conditionMessage(error), "projr_publish_retry", fixed = TRUE)
+  expect_false(file.exists("ran-script"))
+  expect_true(file.exists(marker))
+
+  .test_local_github_releases("archive")
+  config <- yaml::read_yaml("_projr.yml")
+  config$remotes <- list(github = list(archive = list(tag = "archive")))
+  yaml::write_yaml(config, "_projr.yml")
+  release <- .pub_claim("github", c(tag = "archive"))
+  withr::defer(release())
+  error <- expect_error(
+    projr_build_patch(project = project),
+    class = "projr_build_locked"
+  )
+  expect_match(conditionMessage(error), "projr-manifest.lock", fixed = TRUE)
+  expect_false(file.exists("ran-script"))
 })
