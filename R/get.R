@@ -442,7 +442,11 @@ projr_get_github <- function(
       type,
       key,
       def,
-      record,
+      if (all_versions && !is.null(remote)) {
+        .source_target_record(type, key, def, record)
+      } else {
+        record
+      },
       version %||% producer$version,
       producer$head,
       tag,

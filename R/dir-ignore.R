@@ -93,7 +93,11 @@
   directory = .yml_dir_get_label(label, NULL),
   root = .path_get()
 ) {
-  path <- if (identical(label, "data")) "data" else directory[["path"]]
+  path <- if (identical(label, "data")) {
+    "data"
+  } else {
+    .yml_dir_path_value(directory)
+  }
   .ignore_project_relative(path, root)
 }
 

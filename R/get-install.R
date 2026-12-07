@@ -494,10 +494,9 @@
   if (!is.null(cache_root)) {
     for (label in intersect(names(prepared), cache_labels)) {
       entry <- prepared[[label]]
-      if (dir.exists(entry$path)) {
-        .content_cache_put(cache_root, entry$path, entry$files)
-      }
-      if (!is.null(entry$tree)) {
+      retained <- dir.exists(entry$path) &&
+        isTRUE(.content_cache_retain(cache_root, entry$path, entry$files))
+      if (retained && !is.null(entry$tree)) {
         entry$path <- NULL
         entry$files <- as.list(entry$files)
         entry$directories <- as.list(entry$directories)

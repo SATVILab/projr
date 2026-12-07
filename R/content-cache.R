@@ -1,22 +1,10 @@
 # The store contains only immutable file copies. Associations with builds and
 # source versions belong to the checkout, even when the store is external.
-.content_cache_subtree <- ".projr/content/cache"
-
-.content_cache_default <- function(profile = NULL) {
-  settings <- .yml_get(profile)[["settings"]]
-  if ("content-cache" %in% names(settings)) {
-    .assert_flag(
-      settings[["content-cache"]],
-      TRUE,
-      nm = "settings.content-cache"
-    )
-  }
-  isTRUE(settings[["content-cache"]])
-}
+.content_cache_subtree <- "content"
 
 .content_cache_enabled <- function(labels, profile = NULL) {
-  default <- .content_cache_default(profile)
   directories <- .yml_dir_get(profile)
+  default <- !is.null(.content_cache_label(directories))
   stats::setNames(
     vapply(
       labels,
@@ -28,7 +16,7 @@
             TRUE,
             nm = paste0("directories.", label, ".cache")
           )
-          return(directory[["cache"]])
+          return(default && directory[["cache"]])
         }
         default
       },
@@ -38,16 +26,21 @@
   )
 }
 
+.content_cache_label <- function(directories) {
+  for (label in names(directories)) {
+    .yml_dir_check_cache_flag(directories[[label]], label, "content")
+  }
+  selected <- .yml_dir_check_cache_single(directories, "content")
+  if (length(selected)) selected[[1L]]
+}
+
 .content_cache_root <- function(
   profile = NULL,
   directories = .yml_dir_get(profile)
 ) {
-  for (label in names(directories)) {
-    .yml_dir_check_cache_flag(directories[[label]], label, "cache-store")
-  }
-  label <- .yml_dir_check_cache_single(directories, "cache-store")
-  if (!length(label)) {
-    return(as.character(.path_join_remote(.path_get(), .content_cache_subtree)))
+  label <- .content_cache_label(directories)
+  if (is.null(label)) {
+    return(NULL)
   }
   path <- .path_resolve_root(.yml_dir_get_path(label, profile))
   root <- as.character(.path_get())
@@ -56,8 +49,10 @@
     .path_within(root, path) ||
       any(.path_within(
         path,
-        file.path(root, c(".git", ".projr", "_projr", "renv"))
-      ))
+        file.path(root, c(".git", "_projr", "renv"))
+      )) ||
+      (.path_within(path, file.path(root, ".projr")) &&
+        !identical(path, file.path(root, ".projr", "cache")))
   ) {
     stop(
       "Content cache location overlaps protected project state: ",
@@ -71,7 +66,7 @@
 .content_cache_state <- function() {
   root <- as.character(.path_get())
   path <- ".projr/source/content-cache"
-  .path_join_remote(root, path)
+  .content_cache_check_path(root, path)
 }
 
 .content_cache_roots <- function(
@@ -95,7 +90,7 @@
       path <- jsonlite::read_json(file)
       if (
         !.is_string(path) ||
-          !endsWith(path, paste0("/", .content_cache_subtree)) ||
+          !any(endsWith(path, c("/content", "/.projr/content/cache"))) ||
           !fs::is_absolute_path(path) ||
           basename(file) != .stage_digest(path)
       ) {
@@ -105,8 +100,6 @@
     },
     ""
   )
-  default <- as.character(.path_get(.content_cache_subtree))
-  active <- if (!identical(active, default) || dir.exists(default)) active
   unique(vapply(
     c(active, unname(old)),
     .path_resolve_links,
@@ -128,14 +121,18 @@
   )
   # A producer or another checkout can expose an already initialized store
   # without the current checkout having a location record for it.
-  child <- file.path(path, .content_cache_subtree)
-  if (.content_cache_has_format(child)) {
-    stores <- unique(c(stores, .path_resolve_links(child)))
+  for (child in file.path(
+    path,
+    c(.content_cache_subtree, ".projr/content/cache")
+  )) {
+    if (.content_cache_has_format(child)) {
+      stores <- unique(c(stores, .path_resolve_links(child)))
+    }
   }
   parent <- path
   repeat {
     if (
-      endsWith(parent, paste0("/", .content_cache_subtree)) &&
+      any(endsWith(parent, c("/content", "/.projr/content/cache"))) &&
         .content_cache_has_format(parent)
     ) {
       stores <- unique(c(stores, parent))
@@ -156,7 +153,12 @@
   stores <- stores[overlap]
   if (allow_parent && all(.path_within(stores, path))) {
     relative <- as.character(fs::path_rel(stores, path))
-    if (all(relative == .content_cache_subtree)) return(.content_cache_subtree)
+    if (
+      length(relative) == 1L &&
+        tolower(relative) %in% c("content", ".projr/content/cache")
+    ) {
+      return(relative)
+    }
   }
   stop("Directory overlaps the managed content cache: ", path, call. = FALSE)
 }
@@ -183,7 +185,7 @@
   }
   build <- .path_resolve_root(.dir_get_build_root(profile))
   # The default build root contains independent version folders.
-  if (!.path_within(.path_get(".projr"), build)) {
+  if (!identical(as.character(.path_get(".projr")), as.character(build))) {
     .content_cache_protect(build, stores = stores)
   }
   invisible(NULL)
@@ -215,17 +217,19 @@
   }
 }
 
-.content_cache_put <- function(root, path, files) {
+.content_cache_put <- function(root, path, files, approved = FALSE) {
   if (is.null(root)) {
     return(invisible(NULL))
   }
-  .path_write_require(root, "write content cache files in")
-  .path_check_no_links(root)
+  if (!approved) {
+    .path_write_require(root, "write content cache files in")
+  }
+  .content_cache_check_path(root)
   fs::dir_create(root, mode = "0700")
-  lockpath <- .path_join_remote(root, ".lock")
+  lockpath <- .content_cache_check_path(root, ".lock")
   lock <- filelock::lock(lockpath)
   on.exit(filelock::unlock(lock))
-  format <- .path_join_remote(root, "FORMAT")
+  format <- .content_cache_check_path(root, "FORMAT")
   if (!file.exists(format)) {
     if (
       length(setdiff(list.files(root, all.files = TRUE, no.. = TRUE), ".lock"))
@@ -239,12 +243,12 @@
   .content_cache_check_format(root)
   state <- .content_cache_state()
   for (directory in c(root, state)) {
-    ignore <- .path_join_remote(directory, ".gitignore")
+    ignore <- .content_cache_check_path(directory, ".gitignore")
     if (!file.exists(ignore)) {
       .content_cache_atomic(ignore, function(path) writeLines("*", path))
     }
   }
-  location <- .path_join_remote(
+  location <- .content_cache_check_path(
     state,
     file.path("locations", .stage_digest(root))
   )
@@ -260,17 +264,17 @@
       next
     }
     .content_cache_atomic(object, function(stage) {
-      fs::file_copy(.path_join_remote(path, names(files)[i]), stage)
+      fs::file_copy(.content_cache_check_path(path, names(files)[i]), stage)
       if (!.content_cache_matches(stage, files[[i]])) {
         stop("Input changed while caching: ", names(files)[i], call. = FALSE)
       }
     })
   }
-  invisible(NULL)
+  invisible(TRUE)
 }
 
 .content_cache_check_format <- function(root) {
-  .path_check_no_links(root, "FORMAT")
+  .content_cache_check_path(root, "FORMAT")
   if (!.content_cache_has_format(root)) {
     stop("Invalid content cache at ", root, call. = FALSE)
   }
@@ -280,7 +284,10 @@
   format <- file.path(root, "FORMAT")
   !fs::link_exists(root) &&
     fs::is_file(format, follow = FALSE) &&
-    identical(readLines(format, n = 2L, warn = FALSE), "projr-content-v1")
+    tryCatch(
+      identical(readLines(format, n = 2L, warn = FALSE), "projr-content-v1"),
+      error = function(e) FALSE
+    )
 }
 
 .content_cache_object <- function(root, hash) {
@@ -289,7 +296,7 @@
     stop("Invalid content cache hash.", call. = FALSE)
   }
   digest <- sub("^[a-z0-9]+:", "", hash)
-  .path_join_remote(
+  .content_cache_check_path(
     root,
     file.path(
       "objects",
@@ -317,8 +324,68 @@
   )
 }
 
-# Return affected relative paths for a miss. The caller owns a private stage.
+.content_cache_check_path <- function(root, paths = character()) {
+  class <- "projr_content_cache_unsafe"
+  if (length(paths)) {
+    .path_join_remote(root, paths, class = class)
+  } else {
+    .path_check_no_links(root, class = class)
+  }
+}
+
+.content_cache_try <- function(code, fallback) {
+  tryCatch(
+    code,
+    error = function(e) {
+      if (inherits(e, "projr_content_cache_unsafe")) {
+        stop(e)
+      }
+      fallback(e)
+    }
+  )
+}
+
+.content_cache_retain <- function(root, path, files) {
+  .path_write_require(root, "write content cache files in")
+  .content_cache_try(
+    .content_cache_put(root, path, files, approved = TRUE),
+    function(e) {
+      .cli_info(
+        "Could not retain verified files in the content cache ({conditionMessage(e)})."
+      )
+      FALSE
+    }
+  )
+}
+
 .content_cache_stage <- function(root, dest, files, dirs = NULL, tree = NULL) {
+  missing <- .content_cache_try(
+    .content_cache_materialize(root, dest, files, dirs, tree),
+    function(e) {
+      .cli_info(
+        "Content cache unavailable ({conditionMessage(e)})."
+      )
+      c(names(files), if (!length(files)) "<directory tree>")
+    }
+  )
+  if (length(missing)) {
+    .cli_info(
+      "Cache missing or corrupt for {.path {utils::head(missing, 5L)}}{if (length(missing) > 5L) ' and other paths'}. Trying the archive."
+    )
+  }
+  missing
+}
+
+# Return affected relative paths for a miss. The caller owns a private stage.
+.content_cache_materialize <- function(
+  root,
+  dest,
+  files,
+  dirs = NULL,
+  tree = NULL
+) {
+  .content_cache_check_path(root, "FORMAT")
+  objects <- vapply(files, function(hash) .content_cache_object(root, hash), "")
   if (length(files)) {
     if (!file.exists(file.path(root, "FORMAT"))) {
       return(names(files))
@@ -326,8 +393,8 @@
     .content_cache_check_format(root)
   }
   .path_assert_length(file.path(dest, c(dirs, names(files))))
+  .content_cache_check_path(dest, dirs)
   fd <- fs::dir_create(dest)
-  objects <- vapply(files, function(hash) .content_cache_object(root, hash), "")
   missing <- !fs::is_file(objects, follow = FALSE)
   if (any(missing)) {
     present <- which(!missing & !duplicated(objects))
@@ -341,12 +408,12 @@
     return(names(files)[missing | objects %in% objects[present[corrupt]]])
   }
   if (length(files)) {
-    targets <- .path_join_remote(fd, names(files))
+    targets <- .content_cache_check_path(fd, names(files))
     fs::dir_create(unique(dirname(targets)))
     fs::file_copy(objects, targets)
   }
   if (length(dirs)) {
-    fs::dir_create(.path_join_remote(fd, dirs))
+    fs::dir_create(.content_cache_check_path(fd, dirs))
   }
   actual <- .restore_build_hashes(fd, expected = files)
   wrong <- names(files)[
@@ -366,7 +433,7 @@
   if (is.null(key)) {
     return(NULL)
   }
-  .path_join_remote(
+  .content_cache_check_path(
     .content_cache_state(),
     file.path(kind, paste0(key, ".json"))
   )
@@ -374,9 +441,16 @@
 
 .content_cache_record_write <- function(path, value) {
   if (!is.null(path)) {
-    .content_cache_atomic(path, function(stage) {
-      jsonlite::write_json(value, stage, auto_unbox = TRUE, null = "null")
-    })
+    .content_cache_try(
+      .content_cache_atomic(path, function(stage) {
+        jsonlite::write_json(value, stage, auto_unbox = TRUE, null = "null")
+      }),
+      function(e) {
+        .cli_info(
+          "Could not save the content cache record ({conditionMessage(e)})."
+        )
+      }
+    )
   }
 }
 
@@ -432,68 +506,10 @@
   )
 }
 
-.content_cache_remote_identity <- function(type, title, def, record, version) {
-  def[c("get", "send", "content", "token")] <- NULL
-  address <- if (type == "project") {
-    def$repo %||% as.character(fs::path_abs(def$path, start = .path_get()))
-  } else {
-    .get_remote_target(
-      type,
-      title,
-      def,
-      record,
-      version,
-      .template_checkout_head(),
-      optional = TRUE
-    )
-  }
-  if (is.null(address)) {
-    return(NULL)
-  }
-  if (type == "local") {
-    address <- as.character(fs::path_abs(address, start = .path_get()))
-  }
-  if (type == "github" && !identical(def$transport, "zenodo")) {
-    def$repo <- def$repo %||% with_dir(.path_get(), .gh_repo_get())
-  }
-  list(type = type, definition = def, address = address)
-}
-
-.content_cache_source_key <- function(source, label, version) {
-  type <- source$type
-  if (
-    type %in%
-      c("url", "zenodo") ||
-      identical(.source_project_def(source)$stage, "dev")
-  ) {
-    return(NULL)
-  }
-  # Archive history is resolved in the consumer's current context. The pin
-  # selects a producer version within that concrete archive.
-  record <- if (type != "project") .buildlog_record(NULL)
-  current <- if (type != "project") {
-    record$version %||%
-      tryCatch(.restore_build_version(NULL), error = function(e) NULL)
-  }
-  identity <- .content_cache_remote_identity(
-    type,
-    source$title,
-    .yml_remote_definition(type, source$title),
-    record,
-    current
-  )
-  if (!is.null(identity)) {
-    .stage_digest(list(
-      identity,
-      .source_from(source, label),
-      version,
-      .source_selection_digest(source, label)
-    ))
-  }
-}
-
 .content_cache_source_write <- function(root, record, stage, files, plan) {
-  .content_cache_put(root, stage, files)
+  if (!isTRUE(.content_cache_retain(root, stage, files))) {
+    return(invisible(NULL))
+  }
   # Bind the verified directory shape separately from the flat file list.
   # Filtered selections use the shape of their materialized subset.
   shape <- if (isTRUE(plan$cas)) {

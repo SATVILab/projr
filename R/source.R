@@ -539,11 +539,26 @@ projr_source <- function(
   ) {
     return(NULL)
   }
-  enabled <- .content_cache_enabled(source[["content"]])
+  version <- .version_v_add(requested)
   matches <- vapply(
     source[["content"]],
     function(label) {
       record <- .source_record_read(label)
+      recorded_key <- record$source_key %||% record$cache_key
+      # Legacy records still describe local edits. Verify the producer once
+      # before trusting an exact pin when no concrete identity was saved.
+      if (
+        is.null(recorded_key) ||
+          !identical(record$remote, ref) ||
+          !identical(record$version, version) ||
+          !identical(record$selection, .source_selection_digest(source, label))
+      ) {
+        return(FALSE)
+      }
+      key <- .source_identity_key(source, label, version)
+      if (is.null(key) || !identical(recorded_key, key)) {
+        return(FALSE)
+      }
       files <- record[["files"]]
       shape_ok <- !isTRUE(record$cas) ||
         {
@@ -552,14 +567,7 @@ projr_source <- function(
             all(unlist(record$directories) %in% .cas_read_dirs(path))
         }
       local_for_record <- .source_local_for(label, local[[label]], files)
-      cache_key <- if (enabled[[label]] && !is.null(record$cache_key)) {
-        .content_cache_source_key(source, label, .version_v_add(requested))
-      }
       shape_ok &&
-        (is.null(cache_key) || identical(record$cache_key, cache_key)) &&
-        identical(record[["remote"]], ref) &&
-        identical(record[["version"]], .version_v_add(requested)) &&
-        identical(record$selection, .source_selection_digest(source, label)) &&
         identical(
           local_for_record[sort(names(local_for_record))],
           files[sort(names(files))]
@@ -593,7 +601,7 @@ projr_source <- function(
   misses <- plans <- list()
   if (!is.null(root) && exact && source$cue != "always") {
     for (label in labels[enabled]) {
-      key <- .content_cache_source_key(source, label, .version_v_add(requested))
+      key <- .source_identity_key(source, label, .version_v_add(requested))
       record_path <- .content_cache_record("source", key)
       record <- .content_cache_record_read(record_path)
       if (is.null(record)) {
@@ -633,7 +641,7 @@ projr_source <- function(
         local[[label]],
         stage,
         cached = record,
-        cache_record = record_path
+        source_key = key
       )
     }
   }
@@ -715,14 +723,10 @@ projr_source <- function(
         "{ref} last published {from} in {label_version}; using it for build {version}."
       )
     }
-    record <- if (
-      enabled[[label]] && grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)
-    ) {
-      .content_cache_record(
-        "source",
-        .content_cache_source_key(source, label, version)
-      )
+    key <- if (grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)) {
+      .source_identity_key(source, label, version)
     }
+    record <- if (enabled[[label]]) .content_cache_record("source", key)
     plan <- .source_plan_label(
       source,
       ref,
@@ -734,7 +738,8 @@ projr_source <- function(
       local[[label]],
       stage,
       cache_root = if (enabled[[label]]) root,
-      cache_record = record
+      cache_record = record,
+      source_key = key
     )
     plan[["version"]] <- version
     plans[[label]] <- plan
@@ -801,7 +806,8 @@ projr_source <- function(
   stage,
   cached = NULL,
   cache_root = NULL,
-  cache_record = NULL
+  cache_record = NULL,
+  source_key = NULL
 ) {
   path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
   record <- .source_record_read(label)
@@ -818,9 +824,7 @@ projr_source <- function(
     path = path,
     version = version,
     previous = record[["version"]],
-    cache_key = if (!is.null(cache_record)) {
-      tools::file_path_sans_ext(basename(cache_record))
-    },
+    source_key = source_key,
     selection = selection,
     root = select[["root"]],
     files_selected = select[["files"]],
@@ -1537,7 +1541,7 @@ projr_source <- function(
       files = as.list(plan[["files"]])
     ) |>
       c(
-        if (!is.null(plan$cache_key)) list(cache_key = plan$cache_key),
+        if (!is.null(plan$source_key)) list(source_key = plan$source_key),
         if (!is.null(plan$download_selection)) {
           list(download_selection = plan$download_selection)
         },

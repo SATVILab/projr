@@ -1006,7 +1006,7 @@
 
 # Join remote-supplied relative paths to a local directory, refusing any that
 # would escape it.
-.path_join_remote <- function(path_dir, paths) {
+.path_join_remote <- function(path_dir, paths, class = NULL) {
   paths <- as.character(paths)
   unsafe <- !.path_rel_is_safe(paths)
   if (any(unsafe)) {
@@ -1014,16 +1014,17 @@
       "Unsafe path from a remote: '",
       paths[unsafe][[1L]],
       "'",
-      call. = FALSE
+      call. = FALSE,
+      class = class
     )
   }
-  .path_check_no_links(path_dir, paths)
+  .path_check_no_links(path_dir, paths, class = class)
   file.path(path_dir, paths)
 }
 
 # Refuse to change files through a link: the directory itself and every
 # directory and file below it used by the operation must not be a symbolic link.
-.path_check_no_links <- function(path_dir, paths = character()) {
+.path_check_no_links <- function(path_dir, paths = character(), class = NULL) {
   dirs <- c(path_dir, file.path(path_dir, paths))
   parents <- setdiff(dirname(paths), ".")
   while (length(parents)) {
@@ -1035,7 +1036,8 @@
     stop(
       "Refusing to change files through the link ",
       linked[[1L]],
-      call. = FALSE
+      call. = FALSE,
+      class = class
     )
   }
   invisible(TRUE)
