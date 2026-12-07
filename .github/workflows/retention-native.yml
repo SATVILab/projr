@@ -1,0 +1,46 @@
+name: Native retention checks
+
+on:
+  push:
+    branches: [ci/retention-native-1293]
+
+permissions:
+  contents: read
+
+jobs:
+  retention:
+    name: Retention (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      NOT_CRAN: 'true'
+      PROJR_TEST_LIVE_GITHUB: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          extra-packages: any::pkgload
+          needs: check
+      - name: Run retention, layout and recovery checks
+        shell: Rscript {0}
+        run: |
+          results <- as.data.frame(testthat::test_local(
+            filter = "^(remote-prune|local-archive-layout|publication-recovery)$",
+            reporter = "summary"
+          ))
+          print(aggregate(
+            results[c("passed", "failed", "error", "warning", "skipped")],
+            list(file = results$file), sum
+          ))
+          stopifnot(any(results$file == "test-remote-prune.R" &
+                        !results$skipped & results$passed >= 60))
