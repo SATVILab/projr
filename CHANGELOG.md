@@ -1,5 +1,31 @@
 # Technical changelog
 
+## 0.23.0
+
+* Preview and apply local archive retention with `projr_remote_prune()`.
+  Check the preview before confirming its token. The confirmed operation
+  records retirement before deleting verified payloads and protects shared
+  and inherited snapshots still needed by retained builds. Use `resume = TRUE`
+  on the original host after an interruption. A later preview can reclaim
+  a previously protected donor once its last retained reference is gone
+  (#230, #1290, #1293).
+* Local publication preflight rejects overlapping archive and analysis paths,
+  including hashed cache directories and cache directories published by
+  another selected destination (#1291).
+* Preserve the standard cache directory exclusion when checking it outside
+  a projr project (#1292).
+
+### Retention limits
+
+* Retention supports ordinary, fixed-path, label-prefixed local archives
+  with modern publication histories and three-component build versions.
+  S3, GitHub and content-addressed archive pruning remain open under #230.
+* Use retention-aware projr clients for online reads and writes to a pruned
+  archive. A retired build can still be recovered from a verified offline
+  cache or an independent archive that kept it.
+* Keep the original archive claim and journal together for recovery. A kill
+  before the journal was written can require manual claim recovery.
+
 ## 0.22.0
 
 * Group titles that publish to the same archive under one claim. Publish
