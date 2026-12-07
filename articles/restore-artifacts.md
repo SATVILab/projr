@@ -323,11 +323,14 @@ projr_source(remote = "local:network-backup")
 
 ## Keep verified inputs for offline restores
 
-Set `content: true` on one cache directory label to keep verified file
-contents across downloads and restores. Set `cache: false` on an
-individual label to disable both cache reads and writes for it.
+Set `settings.cache-content: true` to keep verified file contents across
+downloads and restores. Set `cache: false` on an individual label to
+disable both cache reads and writes for it.
 
 ``` yaml
+settings:
+  cache-content: true
+
 directories:
   raw-survey:
     path: _raw_data/survey
@@ -337,15 +340,15 @@ directories:
   cache:
     path: _tmp
     projr: true
-    content: true
+    cache-store: true
 ```
 
-Here `_tmp/content/` stores the file objects and `_tmp/projr/` holds the
-build working directories. The flags can use separate cache labels. Omit
-`path` on the selected content cache label to use
-`.projr/cache/content/`. This shorthand applies only to the selected
-label. Set a machine-specific path in `_projr-local.yml`. External
-locations follow the approval rules in
+Here `_tmp/.projr/cache/` stores the file objects and `_tmp/projr/`
+holds the build working directories. The flags can use separate cache
+labels. Without a `cache-store: true` label, the store is
+`.projr/cache/` in the checkout. Selecting a location alone leaves
+caching disabled. Set a machine-specific path in `_projr-local.yml`.
+External locations follow the approval rules in
 [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md).
 
 A complete cached snapshot can satisfy
@@ -366,10 +369,10 @@ establish which producer supplied that version.
 
 Projr verifies filenames and hashes in staging and applies the usual
 local-edit protections. If an object is missing or corrupt, projr tries
-the archive. The managed `content/` subtree is excluded from published
-cache labels and preserved when clearing or restoring ordinary analysis
-cache files. To reclaim its disk space, remove the managed subtree when
-no projects are using it. The next fetch can repopulate it.
+the archive. The managed `.projr/cache/` subtree is excluded from
+published cache labels and preserved when clearing or restoring ordinary
+analysis cache files. To reclaim its disk space, remove the managed
+subtree when no projects are using it. The next fetch can repopulate it.
 
 ## Parameters
 

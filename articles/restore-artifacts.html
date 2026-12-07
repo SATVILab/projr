@@ -366,27 +366,30 @@ and now calls <code><a href="../reference/projr_source.html">projr_source()</a><
 <div class="section level2">
 <h2 id="keep-verified-inputs-for-offline-restores">Keep verified inputs for offline restores<a class="anchor" aria-label="anchor" href="#keep-verified-inputs-for-offline-restores"></a>
 </h2>
-<p>Set <code>content: true</code> on one cache directory label to keep
-verified file contents across downloads and restores. Set
-<code>cache: false</code> on an individual label to disable both cache
-reads and writes for it.</p>
-<div class="sourceCode" id="cb15"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-survey</span><span class="kw">:</span></span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/survey</span></span>
-<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-reference</span><span class="kw">:</span></span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/reference</span></span>
-<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="at">    </span><span class="fu">cache</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="at">  </span><span class="fu">cache</span><span class="kw">:</span></span>
-<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _tmp</span></span>
-<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="at">    </span><span class="fu">projr</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a><span class="at">    </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
-<p>Here <code>_tmp/content/</code> stores the file objects and
+<p>Set <code>settings.cache-content: true</code> to keep verified file
+contents across downloads and restores. Set <code>cache: false</code> on
+an individual label to disable both cache reads and writes for it.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="at">  </span><span class="fu">cache-content</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-survey</span><span class="kw">:</span></span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/survey</span></span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-reference</span><span class="kw">:</span></span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _raw_data/reference</span></span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="at">    </span><span class="fu">cache</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a><span class="at">  </span><span class="fu">cache</span><span class="kw">:</span></span>
+<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _tmp</span></span>
+<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a><span class="at">    </span><span class="fu">projr</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a><span class="at">    </span><span class="fu">cache-store</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<p>Here <code>_tmp/.projr/cache/</code> stores the file objects and
 <code>_tmp/projr/</code> holds the build working directories. The flags
-can use separate cache labels. Omit <code>path</code> on the selected
-content cache label to use <code>.projr/cache/content/</code>. This
-shorthand applies only to the selected label. Set a machine-specific
-path in <code>_projr-local.yml</code>. External locations follow the
-approval rules in <code><a href="../reference/projr_path_allow.html">projr_path_allow()</a></code>.</p>
+can use separate cache labels. Without a <code>cache-store: true</code>
+label, the store is <code>.projr/cache/</code> in the checkout.
+Selecting a location alone leaves caching disabled. Set a
+machine-specific path in <code>_projr-local.yml</code>. External
+locations follow the approval rules in
+<code><a href="../reference/projr_path_allow.html">projr_path_allow()</a></code>.</p>
 <p>A complete cached snapshot can satisfy <code><a href="../reference/projr_restore.html">projr_restore()</a></code>
 when the checkout has its manifest. It can also satisfy an exact version
 request to a named or configured <code><a href="../reference/projr_source.html">projr_source()</a></code> remote
@@ -402,11 +405,11 @@ version request checks the archive once to establish which producer
 supplied that version.</p>
 <p>Projr verifies filenames and hashes in staging and applies the usual
 local-edit protections. If an object is missing or corrupt, projr tries
-the archive. The managed <code>content/</code> subtree is excluded from
-published cache labels and preserved when clearing or restoring ordinary
-analysis cache files. To reclaim its disk space, remove the managed
-subtree when no projects are using it. The next fetch can repopulate
-it.</p>
+the archive. The managed <code>.projr/cache/</code> subtree is excluded
+from published cache labels and preserved when clearing or restoring
+ordinary analysis cache files. To reclaim its disk space, remove the
+managed subtree when no projects are using it. The next fetch can
+repopulate it.</p>
 </div>
 <div class="section level2">
 <h2 id="parameters">Parameters<a class="anchor" aria-label="anchor" href="#parameters"></a>

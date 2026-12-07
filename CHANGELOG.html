@@ -49,7 +49,7 @@
 <h2 id="id_0220">0.22.0<a class="anchor" aria-label="anchor" href="#id_0220"></a></h2>
 <ul><li>Group titles that publish to the same archive under one claim. Publish completion metadata only after every selected title finishes. Use <code><a href="reference/projr_publish_retry.html">projr_publish_retry()</a></code> to resume an accepted build from the original checkout. Use <code><a href="reference/projr_build_unlock.html">projr_build_unlock()</a></code> to inspect an abandoned checkout lock.</li>
 <li>Publish to native Hugging Face Storage Buckets with Xet and transfer ordinary S3 payloads concurrently. With 250 files, 40 ms per Moto request and the same concurrent transfer code, batching S3 journal backups reduced a fresh complete publication from 22.1 to 6.4 seconds and a full latest replacement from 39.5 to 10.3 seconds. Both archives passed verification.</li>
-<li>Reproduce with verified archived cache inputs and report the replay mode and snapshot IDs. Set <code>directories.&lt;cache-label&gt;.content: true</code> to retain verified input objects for offline restores.</li>
+<li>Reproduce with verified archived cache inputs and report the replay mode and snapshot IDs. Set <code>settings.cache-content: true</code> to retain verified input objects in <code>.projr/cache/</code> for offline restores. A cache label with <code>cache-store: true</code> relocates the store without enabling retention.</li>
 <li>Check and record R and Python versions. Opt in to a project Python environment for local builds and reproduction, using uv or pinned requirements.</li>
 <li>Generate GitHub Actions workflows for production builds and isolated cold reproduction. Clarify the migration from legacy YAML script hooks.</li>
 </ul><div class="section level3">

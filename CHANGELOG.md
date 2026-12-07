@@ -15,8 +15,10 @@
   and a full latest replacement from 39.5 to 10.3 seconds. Both archives
   passed verification.
 - Reproduce with verified archived cache inputs and report the replay
-  mode and snapshot IDs. Set `directories.<cache-label>.content: true`
-  to retain verified input objects for offline restores.
+  mode and snapshot IDs. Set `settings.cache-content: true` to retain
+  verified input objects in `.projr/cache/` for offline restores. A
+  cache label with `cache-store: true` relocates the store without
+  enabling retention.
 - Check and record R and Python versions. Opt in to a project Python
   environment for local builds and reproduction, using uv or pinned
   requirements.
