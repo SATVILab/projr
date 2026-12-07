@@ -2,6 +2,10 @@
 
 ## projr (development version)
 
+- `projr_reproduce(cache = ...)` can restore verified cache directories
+  from the selected build’s archive before replaying the analysis
+  ([\#1229](https://github.com/SATVILab/projr/issues/1229)).
+
 - Declare supported R and Python versions and machine-local interpreter
   paths. Builds validate versions before writing, record them, and
   report differences during reproduction

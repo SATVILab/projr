@@ -65,7 +65,8 @@ your usual R permissions. The replay itself creates no version or release.</p>
 <span>  version <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  commit <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"projr-reproduce-"</span><span class="op">)</span>,</span>
-<span>  destination <span class="op">=</span> <span class="st">"archive"</span></span>
+<span>  destination <span class="op">=</span> <span class="st">"archive"</span>,</span>
+<span>  cache <span class="op">=</span> <span class="st">"none"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -100,6 +101,14 @@ in the R session's temporary directory. Supply a path to keep the results.</p></
 <dt id="arg-destination">destination<a class="anchor" aria-label="anchor" href="#arg-destination"></a></dt>
 <dd><p>Registered archive name or GitHub release tag for recovering
 missing snapshots and inputs. Defaults to <code>"archive"</code>.</p></dd>
+
+
+<dt id="arg-cache">cache<a class="anchor" aria-label="anchor" href="#arg-cache"></a></dt>
+<dd><p>Character vector of cache directory labels to restore from
+<code>destination</code> for the selected build. By default (<code>"none"</code>), replay clears
+caches before running the production scripts. Every requested label must
+be available in the archive and pass filename and hash verification
+before the replay runs.</p></dd>
 
 </dl></div>
     <div class="section level2">

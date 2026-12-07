@@ -15,7 +15,8 @@ projr_reproduce(
   version = NULL,
   commit = NULL,
   path = tempfile("projr-reproduce-"),
-  destination = "archive"
+  destination = "archive",
+  cache = "none"
 )
 ```
 
@@ -50,6 +51,14 @@ projr_reproduce(
 
   Registered archive name or GitHub release tag for recovering missing
   snapshots and inputs. Defaults to `"archive"`.
+
+- cache:
+
+  Character vector of cache directory labels to restore from
+  `destination` for the selected build. By default (`"none"`), replay
+  clears caches before running the production scripts. Every requested
+  label must be available in the archive and pass filename and hash
+  verification before the replay runs.
 
 ## Value
 

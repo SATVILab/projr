@@ -191,6 +191,24 @@ subset(result$files, status != "identical")
 | `commit` alone | The last completed build at or before the commit, using that build’s code. |
 | Both | The specified commit’s code with the named version’s inputs and expected outputs. |
 
+By default, replay clears the cache directories before running the
+analysis. Pass the cache labels you want to reuse from the selected
+build’s archive.
+
+``` r
+
+projr_reproduce(
+  "owner/study",
+  version = "1.2.3",
+  destination = "archive",
+  cache = c("cache-model", "cache-simulations")
+)
+```
+
+Each requested label must have been published to that destination. projr
+checks the archived filenames and hashes before running any hooks or
+scripts. The results still compare the output and documentation files.
+
 A lockfile supplies the package versions for the run. With only a
 `DESCRIPTION`, pak installs the dependencies and their versions are
 unpinned. Inspect `result$dependencies$packages` to see which versions
