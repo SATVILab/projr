@@ -56,6 +56,8 @@ projr_cache_clear <- function(what = "all") {
   # A uv runner chosen earlier in the session may no longer exist.
   if (what %in% c("all", "uv")) {
     .hf_state$runner <- NULL
+    .hf_state$runner_bucket <- NULL
+    .hf_state$checked <- NULL
   }
   invisible(paths)
 }
