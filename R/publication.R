@@ -856,6 +856,9 @@
     }
     recovered <- !identical(target$structure, "cas") &&
       .pub_recover(type, remote_pre)
+    if (!identical(target$structure, "cas") && type %in% c("local", "s3")) {
+      .pub_check_read_claim(type, remote_pre)
+    }
     prepared <- .pub_prepare(type, remote_pre)
     prepared$recovered <- recovered
     .pub_state$prepared[[paste0(type, ":", title)]] <- prepared

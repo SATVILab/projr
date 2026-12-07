@@ -700,20 +700,6 @@
     },
     add = TRUE
   )
-  if (retry) {
-    for (dest in state$receipt$destinations) {
-      if (isTRUE(dest$done)) {
-        next
-      }
-      entry <- plan[[dest$key]]
-      .pub_prepare_target(
-        entry$type,
-        entry$title,
-        entry$target,
-        c(entry$labels, entry$release_items)
-      )
-    }
-  }
   pending <- !vapply(
     state$receipt$destinations,
     function(dest) {
@@ -724,6 +710,16 @@
   for (group in .dest_send_groups(plan[pending])) {
     group_keys <- names(group)
     state$indices <- match(group_keys, keys)
+    if (retry) {
+      for (alias in group) {
+        .pub_prepare_target(
+          alias$type,
+          alias$title,
+          alias$target,
+          c(alias$labels, alias$release_items)
+        )
+      }
+    }
     entry <- group[[1L]]
     if (entry$type == "github") {
       do.call(
@@ -827,8 +823,8 @@
 #' files. Keep the original checkout and its `.projr/pending-publications/`
 #' directory. Retry on the publishing branch with its original upstream and
 #' destination settings. projr checks the cached files against the accepted
-#' Git build and skips destinations already marked complete. If a local or
-#' GitHub publisher was killed on this machine, leave the archive claim and
+#' Git build and skips destinations already marked complete. If a local,
+#' GitHub or S3 publisher was killed on this machine, leave the archive claim and
 #' recovery files in place so the retry can restore the previous publication
 #' before sending the saved build.
 #' A retry runs no scripts or hooks and preserves the checkout version.

@@ -503,8 +503,18 @@
           .pub_check_observation(type, alias)
         }
         checked <- TRUE
-        if (type == "local" || github) {
-          journal <- .pub_journal_start(type, remote_pre, prepared, local_state)
+        if (type %in% c("local", "s3") || github) {
+          journal <- .pub_journal_start(
+            type,
+            remote_pre,
+            prepared,
+            local_state,
+            attr(release, "claim")
+          )
+        }
+        .pub_advance_generation(type, remote_pre)
+        if (type == "s3") {
+          .pub_state$s3_journal <- journal
         }
         if (github) {
           .pub_github_stage(remote_pre, prepared, observed)
@@ -562,13 +572,24 @@
         ))
       },
       finally = {
-        if (!completed && started && (github || !is.null(local_backup))) {
+        if (type == "s3") {
+          .pub_state$s3_journal <- NULL
+        }
+        if (!completed && started && !is.null(journal)) {
           suspendInterrupts(tryCatch(
             {
               if (github) {
                 .pub_github_rollback()
               }
-              if (!is.null(local_backup)) local_backup$restore()
+              if (!is.null(local_backup)) {
+                local_backup$restore()
+              }
+              if (type == "s3") {
+                .pub_s3_restore(journal, remote_pre)
+              }
+              .pub_journal_update(journal, list(rolled_back = TRUE))
+              recovery <- readRDS(.path_join_remote(journal, "state.rds"))
+              .pub_recover_receipt(type, remote_pre, recovery)
             },
             error = function(rollback) {
               recovery_failed <<- TRUE
@@ -579,7 +600,7 @@
             }
           ))
         }
-        if (checked && !completed && !recovery_failed && type != "s3") {
+        if (checked && !completed && is.null(journal)) {
           try(.pub_pending_observe(type, prepared), silent = TRUE)
         }
         if (!is.null(prepared)) {
@@ -588,7 +609,8 @@
         if (!is.null(journal) && !recovery_failed) {
           .pub_journal_update(journal, list(finished = TRUE))
         }
-        if (recovery_failed || (type == "s3" && started && !completed)) {
+        if (recovery_failed) {
+          .pub_journal_update(journal, list(quiescent = TRUE))
           release(keep = TRUE)
         } else {
           release()

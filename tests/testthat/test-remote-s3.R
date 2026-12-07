@@ -135,7 +135,10 @@ test_that("production builds publish to an S3 archive", {
     ) %in%
       keys
   ))
-  expect_false(any(startsWith(keys, ".projr/")))
+  expect_identical(
+    keys[startsWith(keys, ".projr/")],
+    ".projr/publication-generation"
+  )
   version <- .with_s3_target(
     target,
     .remote_get_version_file("s3", .test_s3_k(target, "study"))
@@ -166,8 +169,9 @@ test_that("production builds publish to an S3 archive", {
   expect_identical(nrow(history), 3L)
 })
 
-test_that("S3 defers shared archive metadata while sending a second title", {
+test_that("S3 retries a shared latest publication after payload and close failures", {
   skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
   target <- .test_s3_bucket()
   prefix <- .test_s3_k(target, "shared")
   project <- .test_s3_project(
@@ -176,35 +180,120 @@ test_that("S3 defers shared archive metadata while sending a second title", {
   )
   config <- yaml::read_yaml("_projr.yml")
   config$remotes$s3$alias <- config$remotes$s3$store
+  config$build$git <- TRUE
   config$build$dest <- list(
     store = list(content = "raw-data"),
     alias = list(content = "output")
   )
   yaml::write_yaml(config, "_projr.yml")
+  writeLines(
+    'writeLines(readLines("_raw_data/a.txt"), projr::projr_path_get("output", "result"))',
+    "analysis.R"
+  )
+  config$build$scripts <- "analysis.R"
+  yaml::write_yaml(config, "_projr.yml")
+  git <- function(...) processx::run("git", c(...))
+  upstream <- withr::local_tempdir()
+  git("init", "--quiet", "--bare", "-b", "main", upstream)
+  git("init", "--quiet", "-b", "main")
+  .test_setup_project_git_config()
+  git("add", ".")
+  git("commit", "-qm", "fixture")
+  git("remote", "add", "origin", upstream)
+  git("push", "-u", "origin", "main")
+
   projr_build_patch(project = project)
-  seen <- function() .with_s3_target(target, .pub_seen("s3", prefix))
-  before <- seen()
+  before <- .with_s3_target(target, .pub_seen("s3", prefix))
+  out <- withr::local_tempdir()
+  get <- function() {
+    projr_get(
+      "s3",
+      remote = "store",
+      label = c("raw-data", "output"),
+      out = out,
+      overwrite = TRUE
+    )
+  }
+  lock <- function() {
+    .with_s3_target(target, .s3_exists(.s3_key(prefix, ".projr/build.lock")))
+  }
+  get()
+  read_label <- .get_s3_label
+  interleave <- TRUE
+  local_mocked_bindings(.get_s3_label = function(...) {
+    found <- read_label(...)
+    if (interleave) {
+      interleave <<- FALSE
+      .with_s3_target(target, {
+        release <- .s3_claim(prefix)
+        on.exit(release())
+        .pub_advance_generation("s3", prefix)
+      })
+    }
+    found
+  })
+  writeLines("local edit", file.path(out, "raw-data", "a.txt"))
+  expect_error(get(), "archive changed while it was being read")
+  expect_identical(readLines(file.path(out, "raw-data", "a.txt")), "local edit")
+  get()
   writeLines("b", file.path("_raw_data", "a.txt"))
   send <- .dest_send_label
-  local_mocked_bindings(.dest_send_label = function(label, ...) {
-    if (label == "output") {
-      expect_identical(seen(), before)
-      stop("interrupted second S3 title")
+  upload <- .pub_upload
+  restore <- .pub_s3_restore
+  point <- "payload"
+  local_mocked_bindings(
+    .dest_send_label = function(label, ...) {
+      if (point == "payload" && label == "output") {
+        expect_identical(
+          .with_s3_target(target, .pub_seen("s3", prefix)),
+          before
+        )
+        stop("interrupted second S3 title")
+      }
+      send(label, ...)
+    },
+    .pub_upload = function(type, remote_pre, workspace, fn, ...) {
+      upload(type, remote_pre, workspace, fn, ...)
+      if (point == "metadata" && type == "s3" && fn == "VERSION-history.csv") {
+        stop("interrupted S3 close")
+      }
+    },
+    .pub_s3_restore = function(journal, remote) {
+      if (point == "metadata" && !is.null(.pub_state$transfer)) {
+        stop("rollback temporarily unavailable")
+      }
+      restore(journal, remote)
     }
-    send(label, ...)
-  })
+  )
   expect_error(
     projr_build_patch(project = project),
     "interrupted second S3 title"
   )
-  expect_identical(seen(), before)
-  expect_true(.with_s3_target(
+  expect_false(lock())
+  expect_true(projr_get_check("s3", remote = "store", verify = TRUE)$ok)
+  expect_identical(.with_s3_target(target, .pub_seen("s3", prefix)), before)
+
+  point <- "metadata"
+  expect_error(projr_publish_retry(project = project), "interrupted S3 close")
+  expect_true(lock())
+  expect_error(get(), "publication claim")
+  expect_identical(readLines(file.path(out, "raw-data", "a.txt")), "a")
+  point <- ""
+  expect_true(projr_publish_retry(project = project))
+  expect_false(lock())
+  get()
+  expect_identical(readLines(file.path(out, "raw-data", "a.txt")), "b")
+  expect_identical(readLines(file.path(out, "output", "result")), "b")
+  history <- .with_s3_target(
     target,
-    .s3_exists(.s3_key(prefix, ".projr/build.lock"))
-  ))
-  check <- projr_get_check("s3", remote = "store", label = "raw-data")
-  expect_false(check$ok)
-  expect_match(check$directories$detail, "publication claim")
+    .pub_read("s3", prefix, withr::local_tempdir())
+  )
+  expect_identical(history$builds$build_version, c("0.0.2", "0.0.3"))
+  run <- history$builds$run_id[[2L]]
+  expect_setequal(
+    history$dirs$directory[history$dirs$run_id == run],
+    c("raw-data", "output")
+  )
 })
 
 test_that("a latest S3 destination replaces its files", {

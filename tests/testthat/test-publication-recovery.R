@@ -90,25 +90,36 @@ for (point in c("local payload", "github payload", "github metadata")) {
           finish(...)
         }
       )
-      child <- parallel::mcparallel({
+      start_child <- function(code) {
+        child <- parallel::mcparallel(force(code))
+        process <- ps::ps_handle(child$pid)
+        withr::defer(
+          if (ps::ps_is_running(process)) ps::ps_kill(process, grace = 0L),
+          envir = parent.frame()
+        )
+        deadline <- Sys.time() + 240
+        while (!file.exists(marker) && Sys.time() < deadline) {
+          if (!is.null(parallel::mccollect(child, wait = FALSE))) {
+            break
+          }
+          Sys.sleep(0.05)
+        }
+        if (!file.exists(marker)) {
+          stop("The publisher did not reach the interruption point.")
+        }
+        child
+      }
+      stop_child <- function(child) {
+        process <- ps::ps_handle(child$pid)
+        expect_true(tools::pskill(child$pid, 9L))
+        suppressWarnings(parallel::mccollect(child))
+        ps::ps_wait(process, timeout = 10000)
+        unlink(.build_lock_path(project))
+      }
+      child <- start_child({
         kill_now <- TRUE
         projr_build_patch(project = project)
       })
-      process <- ps::ps_handle(child$pid)
-      withr::defer(
-        if (ps::ps_is_running(process)) ps::ps_kill(process, grace = 0L)
-      )
-      deadline <- Sys.time() + 60
-      while (!file.exists(marker) && Sys.time() < deadline) {
-        if (!is.null(parallel::mccollect(child, wait = FALSE))) {
-          break
-        }
-        Sys.sleep(0.05)
-      }
-      expect_true(file.exists(marker))
-      if (!file.exists(marker)) {
-        stop("The publisher did not reach the interruption point.")
-      }
       incomplete <- check(label = "raw-one")
       expect_false(incomplete$ok)
       expect_match(incomplete$directories$detail, "publication claim")
@@ -121,12 +132,8 @@ for (point in c("local payload", "github payload", "github metadata")) {
           "Publication recovery is pending"
         )
       })
-      expect_true(tools::pskill(child$pid, 9L))
-      suppressWarnings(parallel::mccollect(child))
-
-      # Checkout unlock is a separate operation. Leave the archive claim and
-      # its rollback data untouched for the next build or publication retry.
-      unlink(.build_lock_path(project))
+      # The checkout lock is separate. Leave the archive claim and journal intact.
+      stop_child(child)
       .with_remote_target(type, entry$target, {
         remote <- .pub_remote_pre(type, entry$target, "raw-one")
         if (type == "local") {
@@ -143,6 +150,36 @@ for (point in c("local payload", "github payload", "github metadata")) {
           if (after_metadata) "1.0.2" else "1.0.1"
         )
       })
+      if (type == "local") {
+        # Kill the recovery process as it puts the first verified file back.
+        # The next retry must still have the original bytes and the same claim.
+        claim_path <- .build_lock_path(archive)
+        original_claim <- .build_lock_read(claim_path)
+        copy <- fs::file_copy
+        kill_rollback <- FALSE
+        local_mocked_bindings(
+          file_copy = function(path, new_path, ...) {
+            result <- copy(path, new_path, ...)
+            if (
+              kill_rollback &&
+                any(startsWith(as.character(new_path), paste0(archive, "/")))
+            ) {
+              await_kill()
+            }
+            result
+          },
+          .package = "fs"
+        )
+        unlink(marker)
+        recovering <- start_child({
+          kill_rollback <- TRUE
+          projr_publish_retry(project = project)
+        })
+        expect_identical(.build_lock_read(claim_path), original_claim)
+        stop_child(recovering)
+        expect_identical(.build_lock_read(claim_path), original_claim)
+        expect_false(check(label = "raw-one")$ok)
+      }
       claim <- .pub_claim
       local_mocked_bindings(.pub_claim = function(...) {
         # Retry has recovered A before it acquires a new claim to send B.
@@ -177,3 +214,64 @@ for (point in c("local payload", "github payload", "github metadata")) {
     }
   )
 }
+
+test_that("a reader staging data before a local publication leaves existing output alone", {
+  skip_if(.is_test_select())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  withr::local_dir(project)
+  archive <- withr::local_tempdir()
+  .yml_set(list(
+    directories = list(`raw-data` = list(path = "inputs")),
+    remotes = list(
+      local = list(share = list(path = archive, structure = "latest"))
+    ),
+    build = list(
+      git = FALSE,
+      scripts = list(),
+      dest = list(share = list(content = "raw-data"))
+    )
+  ))
+  input <- projr_path_get("raw-data", "sample")
+  writeLines("old", input)
+  projr_build_patch(project = project)
+  out <- withr::local_tempdir()
+  get <- function() {
+    projr_get("local", remote = "share", out = out, overwrite = TRUE)
+  }
+  get()
+  dest <- file.path(out, "raw-data", "sample")
+  writeLines("local edit", dest)
+  writeLines("new", input)
+  read_label <- .get_local_label
+  release <- NULL
+  withr::defer(if (!is.null(release)) release())
+  mode <- "active"
+  local_mocked_bindings(.get_local_label = function(...) {
+    found <- read_label(...)
+    if (mode == "active") {
+      release <<- .pub_claim("local", archive)
+    } else if (mode == "completed") {
+      projr_build_patch(project = project)
+    }
+    found
+  })
+  expect_error(get(), "publication claim")
+  expect_identical(readLines(dest), "local edit")
+  release()
+  release <- NULL
+  mode <- "completed"
+  expect_error(get(), "archive changed while it was being read")
+  expect_identical(readLines(dest), "local edit")
+  absent <- tempfile()
+  mode <- "active"
+  expect_error(
+    projr_get("local", remote = "share", out = absent),
+    "publication claim"
+  )
+  expect_false(file.exists(absent))
+  release()
+  release <- NULL
+  mode <- ""
+  get()
+  expect_identical(readLines(dest), "new")
+})

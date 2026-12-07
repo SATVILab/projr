@@ -1,5 +1,6 @@
-# Stage every selected label beside its destination. Committing by rename lets
-# a failed download leave all destination directories as they were. `option`
+# Verify every selected label in private before writing to the destination.
+# Install by rename once the archive and local destination have been checked.
+# `option`
 # names the caller's argument that allows replacing local changes.
 .get_install <- function(
   sources,
@@ -78,13 +79,10 @@
       )
     }
   }
-  fs::dir_create(out)
-  lockpath <- file.path(out, ".projr-get.lock")
-  if (fs::link_exists(lockpath)) {
-    stop("Output lock is a symbolic link.", call. = FALSE)
+  local_snapshot <- function(path) {
+    .stage_directory(path, hashing$algorithm, hashing$approach, hashing$cores)
   }
-  lock <- filelock::lock(lockpath)
-  on.exit(filelock::unlock(lock), add = TRUE)
+  before <- lapply(paths, local_snapshot)
   stages <- moved <- installed <- character()
   done <- FALSE
   on.exit(
@@ -157,8 +155,7 @@
         )
       }
       source <- cas[[1L]]
-      fs::dir_create(dirname(path))
-      stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+      stages[[label]] <- .dir_create_private(".projr-get-", workspace)
       dest <- file.path(stages[[label]], "new")
       project_sources <- Filter(
         function(s) s$type %in% c("metadata", "project"),
@@ -359,8 +356,7 @@
           file.path(path, files),
           file.path(dirname(path), ".projr-get-00000000", "new", files)
         ))
-        fs::dir_create(dirname(path))
-        stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+        stages[[label]] <- .dir_create_private(".projr-get-", workspace)
       }
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
@@ -450,7 +446,34 @@
       )
     }
   }
-  for (label in names(stages)[dir.exists(file.path(stages, "new"))]) {
+  .pub_check_source_generations(sources)
+  install <- names(stages)[dir.exists(file.path(stages, "new"))]
+  if (length(install)) {
+    fs::dir_create(out)
+    lockpath <- file.path(out, ".projr-get.lock")
+    .path_check_no_links(out, ".projr-get.lock")
+    lock <- filelock::lock(lockpath)
+    on.exit(filelock::unlock(lock), add = TRUE)
+    if (!identical(before[install], lapply(paths[install], local_snapshot))) {
+      stop(
+        "The local destination changed while the archive was being read.",
+        call. = FALSE
+      )
+    }
+  }
+  for (label in install) {
+    path <- paths[[label]]
+    fs::dir_create(dirname(path))
+    stage <- file.path(stages[[label]], "new")
+    stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+    beside <- file.path(stages[[label]], "new")
+    # The private workspace and caller-selected directory may be on distinct
+    # filesystems. Copy beside the target before the final atomic rename.
+    if (!suppressWarnings(file.rename(stage, beside))) {
+      fs::dir_copy(stage, beside)
+    }
+  }
+  for (label in install) {
     path <- paths[[label]]
     if (dir.exists(path)) {
       if (!file.rename(path, file.path(stages[[label]], "original"))) {

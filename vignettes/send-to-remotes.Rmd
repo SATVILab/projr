@@ -535,7 +535,7 @@ for the shared archive. It updates the manifest, changelog, histories and
 Use the same archive structure and separate label paths. Different GitHub
 asset prefixes keep independent metadata bundles on the same release.
 
-If a publisher is killed while replacing a local or GitHub archive, keep the
+If a publisher is killed while updating a local, GitHub or S3 archive, keep the
 original checkout and archive claim for recovery. See
 [Collaborating on a projr project](collaboration.html) for the recovery steps.
 
