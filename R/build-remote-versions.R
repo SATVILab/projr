@@ -38,7 +38,8 @@
     bump_component,
     archive_github,
     archive_local,
-    always_archive
+    always_archive,
+    proposed
   )
   if (!sum(lengths(selected))) {
     return(invisible(FALSE))

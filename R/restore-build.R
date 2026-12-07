@@ -325,7 +325,10 @@ projr_restore <- function(
             metadata = project
           ),
           error = function(e) {
-            if (!all(labels[release] %in% names(origins))) {
+            if (
+              inherits(e, "projr_remote_pruned") ||
+                !all(labels[release] %in% names(origins))
+            ) {
               stop(e)
             }
             .cli_debug("Archive unavailable: {conditionMessage(e)}")

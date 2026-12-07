@@ -56,7 +56,7 @@ reference:
   - projr_build_major
   - projr_build_unlock
   - projr_publish_retry
-  - projr_archive_prune
+  - projr_remote_prune
   - projr_reconcile
   - projr_build_check_packages
   - projr_comp_clone

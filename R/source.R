@@ -367,6 +367,9 @@ projr_source <- function(
         reads = reads
       ),
       error = function(e) {
+        if (inherits(e, "projr_remote_pruned")) {
+          stop(e)
+        }
         stop("Cannot inspect ", id, ": ", conditionMessage(e), call. = FALSE)
       }
     )
@@ -705,6 +708,7 @@ projr_source <- function(
   } else {
     .source_version_match(store, requested, ref)
   }
+  .prune_assert_active(version, store$pub_generation$retired, store$root)
   explicit <- isTRUE(source[["explicit"]])
   plans <- list()
   for (label in labels) {
@@ -750,7 +754,10 @@ projr_source <- function(
 
 # The latest completed version within a requested major (`x`) or minor (`x.y`).
 .source_version_match <- function(store, requested, ref) {
+  retired <- store$pub_generation$retired
+  .prune_assert_active(requested, retired, store$root)
   versions <- unique(.get_source_index(store)$version)
+  versions <- versions[!.prune_is_retired(versions, retired)]
   numbers <- numeric_version(sub("^v", "", versions), strict = FALSE)
   prefix <- as.integer(strsplit(requested, ".", fixed = TRUE)[[1L]])
   exact <- length(prefix) == 3L

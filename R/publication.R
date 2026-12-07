@@ -478,7 +478,10 @@
 }
 
 # Compare the completed version and history, including older VERSION-only archives.
-.pub_seen <- function(type, remote_pre, files = c(.pub_files(), "VERSION")) {
+.pub_seen <- function(type, remote_pre, files = NULL) {
+  if (is.null(files)) {
+    files <- c(.pub_files(), "VERSION", if (type == "local") .prune_ledger_key)
+  }
   if (type == "github") {
     location <- .pub_github_location(remote_pre)
     assets <- .remote_get_info_github_httr(location$repo, location$tag)
@@ -493,6 +496,9 @@
     blobs <- lapply(files, function(fn) .hf_blob(.hf_key(remote_pre, fn)))
     names(blobs) <- files
     return(Filter(Negate(is.null), blobs))
+  }
+  if (.prune_ledger_key %in% files) {
+    .path_check_no_links(remote_pre, .prune_ledger_key)
   }
   paths <- file.path(remote_pre, files)
   present <- files[file.exists(paths)]
@@ -806,6 +812,9 @@
   claim_root = NULL,
   resuming = FALSE
 ) {
+  if (type == "local") {
+    .prune_check_pending(claim_root %||% remote_pre)
+  }
   if (!is.null(claim_root) && type == "local") {
     marker <- .build_lock_path(claim_root)
     if (
@@ -852,7 +861,8 @@
   bump_component,
   archive_github,
   archive_local,
-  always_archive
+  always_archive,
+  version
 ) {
   if (!.dest_send_check(bump_component)) {
     return(invisible(FALSE))
@@ -879,7 +889,7 @@
         always_archive
       )
       content <- .dest_send_title_get_content(title, type, archive_type)
-      .pub_prepare_target(type, title, target, content)
+      .pub_prepare_target(type, title, target, content, version)
     }
   }
   invisible(TRUE)
@@ -898,7 +908,7 @@
   )
 }
 
-.pub_prepare_target <- function(type, title, target, content) {
+.pub_prepare_target <- function(type, title, target, content, version) {
   .with_remote_target(type, target, {
     remote_pre <- .pub_remote_pre(type, target, content[[1L]])
     claim_root <- remote_pre
@@ -915,6 +925,10 @@
       claim_root = claim_root,
       resuming = resuming
     )
+    if (type == "local") {
+      prepared$retired <- .prune_retired(remote_pre, prepared$history$builds)
+      .prune_assert_active(version, prepared$retired, remote_pre)
+    }
     prepared$recovered <- recovered
     .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
     if (identical(target$structure, "cas")) {
@@ -1060,6 +1074,12 @@
       if (!is.null(asset$id)) markers <- c(markers, paste0(prefix, asset$id))
     }
     version_file <- c(version_file, markers)
+  }
+  if (type == "local") {
+    version_file <- .prune_history(
+      version_file,
+      .prune_retired(remote_pre, builds)
+    )
   }
   .remote_write_version_file(type, remote_pre, version_file)
   if (type == "github") {

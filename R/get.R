@@ -484,6 +484,17 @@ projr_get_github <- function(
         start = root
       ))
       source$pub_generation <- .pub_read_generation(type, source$root)
+      requested <- archive_version %||% version
+      if (any(.prune_is_retired(requested, source$pub_generation$retired))) {
+        if (is.null(remote)) {
+          next
+        }
+        .prune_assert_active(
+          requested,
+          source$pub_generation$retired,
+          source$root
+        )
+      }
       source$store <- file.path(source$root, "manifests")
       source$csv <- file.path(source$root, "manifest.csv")
     } else if (type == "s3") {
@@ -617,6 +628,22 @@ projr_get_github <- function(
       "No completed build recorded at this source. Supply version.",
       call. = FALSE
     )
+  }
+  # The version can be resolved only after loading the sources. Keep eligible
+  # alternatives in an implicit search, even if an optional archive pruned it.
+  retired <- vapply(
+    sources,
+    function(source) {
+      .prune_is_retired(version, source$pub_generation$retired)
+    },
+    logical(1L)
+  )
+  if (any(retired)) {
+    if (!is.null(remote) || all(retired)) {
+      source <- sources[[which(retired)[[1L]]]]
+      .prune_assert_active(version, source$pub_generation$retired, source$root)
+    }
+    sources <- sources[!retired]
   }
   if (is.null(label)) {
     indexes <- lapply(sources, .get_source_index)
@@ -765,7 +792,8 @@ projr_get_github <- function(
       snapshot = source$hf_snapshot
     )
   } else {
-    text <- .remote_get_version_file_read(file.path(source$root, "VERSION"))
+    text <- source$pub_generation$version %||%
+      .remote_get_version_file_read(file.path(source$root, "VERSION"))
   }
   # Older VERSION files can contain just the version instead of labelled lines.
   text <- trimws(text)
