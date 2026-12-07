@@ -96,15 +96,20 @@
     )
   }
   # Index downloaded sources as a local repository for offline installation.
+  # pak starts its subprocess from the working directory and may load that
+  # directory's .Rprofile. Resolve the target by absolute path from scratch.
+  project <- getwd()
+  old_wd <- setwd(tempdir())
   plan <- tryCatch(
-    pak::pkg_deps("deps::.", dependencies = TRUE),
+    pak::pkg_deps(paste0("deps::", project), dependencies = TRUE),
     error = function(error) {
       stop(
         "Could not resolve DESCRIPTION for offline replay. Record required versions in renv.lock.\n",
         conditionMessage(error),
         call. = FALSE
       )
-    }
+    },
+    finally = setwd(old_wd)
   )
   sources <- plan[plan$type != "deps", ]
   if (any(sources$type != "standard" | sources$platform != "source")) {

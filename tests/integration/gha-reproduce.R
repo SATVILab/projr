@@ -124,7 +124,11 @@ local({
     "probe.R"
   )
   writeLines(
-    c("source('probe.R')", "writeLines('startup', '.startup-ran')"),
+    c(
+      "stopifnot(!dir.exists('/fixture/mirror'))",
+      "source('probe.R')",
+      "writeLines('startup', '.startup-ran')"
+    ),
     ".Rprofile"
   )
   writeLines(
@@ -174,6 +178,7 @@ local({
   )
   git("add", ".")
   git("commit", "-qm", "Completed build")
+  analysis <- readLines("analyze.R")
   cat(
     "writeLines('changed', 'results/answer.txt')\n",
     file = "analyze.R",
@@ -190,6 +195,19 @@ local({
   )
   git("commit", "-qam", "Requires network")
   needs_network <- trimws(git("rev-parse", "HEAD"))
+  writeLines(analysis, "analyze.R")
+  git("rm", "renv.lock")
+  writeLines(
+    c(
+      "Package: replayfixture",
+      "Version: 1.0.0",
+      "Imports: isolationprobe (== 1.0.0)"
+    ),
+    "DESCRIPTION"
+  )
+  git("add", "DESCRIPTION", "analyze.R")
+  git("commit", "-qm", "Resolve dependencies from DESCRIPTION")
+  description_commit <- trimws(git("rev-parse", "HEAD"))
   setwd(root)
 
   # Redirect only online preparation to a local Git origin and package mirror.
@@ -213,6 +231,8 @@ local({
         '    args+=(--ro-bind %s /fixture --setenv GIT_CONFIG_NOSYSTEM 0 --setenv GIT_CONFIG_SYSTEM /fixture/gitconfig)',
         shQuote(fixture)
       ),
+      '    args+=(--setenv PKG_CRAN_MIRROR file:///fixture/mirror --setenv PKG_USE_BIOCONDUCTOR false)',
+      '    args+=(--setenv PKG_SYSREQS_DB_UPDATE false --setenv https_proxy http://127.0.0.1:9 --setenv http_proxy http://127.0.0.1:9)',
       "  fi",
       "done",
       sprintf('exec %s "${args[@]}"', shQuote(bwrap))
@@ -267,7 +287,14 @@ local({
     !file.exists(report),
     grepl("cannot open the connection", blocked$stderr, fixed = TRUE)
   )
+  stopifnot(run(description_commit)$status == 0L)
+  result <- jsonlite::fromJSON(report)
+  stopifnot(
+    isTRUE(result$exact),
+    identical(result$files$status, "identical"),
+    identical(result$code_commit, description_commit)
+  )
   cat(
-    "Replay installation, startup, hooks and scripts stayed inside the sandbox.\n"
+    "renv and DESCRIPTION replay installation, startup, hooks and scripts stayed inside the sandbox.\n"
   )
 })
