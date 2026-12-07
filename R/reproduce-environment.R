@@ -2,7 +2,8 @@
   version,
   scratch,
   renv_profile = NULL,
-  interpreter_versions = NULL
+  interpreter_versions = NULL,
+  python_environment = NULL
 ) {
   child_r <- .r_interpreter()
   root <- getwd()
@@ -149,7 +150,8 @@
       driver,
       libs,
       renv_profile,
-      interpreter_versions
+      interpreter_versions,
+      python_environment
     )
   )
 }
@@ -206,7 +208,8 @@
   driver,
   bootstrap_libs,
   renv_profile = NULL,
-  interpreter_versions = NULL
+  interpreter_versions = NULL,
+  python_environment = NULL
 ) {
   if (method == "session") {
     message(
@@ -225,7 +228,8 @@
   )
   get(".reproduce_render", envir = ns)(
     version,
-    interpreter_versions = interpreter_versions
+    interpreter_versions = interpreter_versions,
+    python_environment = python_environment
   )
   available <- utils::installed.packages(
     lib.loc = unique(c(analysis_libs, .Library)),
@@ -237,10 +241,14 @@
     version = available[, "Version"],
     row.names = NULL
   )
-  list(
+  dependencies <- list(
     method = method,
     pinned = method == "renv",
     renv_profile = if (method == "renv") renv_profile,
     packages = packages[order(packages$package), , drop = FALSE]
   )
+  if (!is.null(python_environment)) {
+    dependencies$python_environment <- python_environment
+  }
+  dependencies
 }

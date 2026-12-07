@@ -74,7 +74,8 @@
   engines,
   is_dev_build = FALSE,
   stages = NULL,
-  phases = .hook_phases
+  phases = .hook_phases,
+  require_lock = FALSE
 ) {
   paths <- c(
     as.character(unlist(engines[names(engines) == "python"])),
@@ -85,8 +86,18 @@
     unlist(lapply(phases, .build_hooks_paths, is_dev_build))
   )
   settings <- .interpreter_settings("python")
-  if (any(.script_is_python(paths)) || !is.null(settings$version)) {
-    python <- .python_select(settings)
+  environment <- .python_environment_settings()
+  if (
+    any(.script_is_python(paths)) ||
+      !is.null(settings$version) ||
+      !is.null(environment)
+  ) {
+    python <- if (is.null(environment)) {
+      .python_select(settings)
+    } else {
+      .python_environment_paths(environment)
+      .python_environment_interpreter()
+    }
     version <- .python_version(python)
     if (is.null(version)) {
       stop(
@@ -97,7 +108,14 @@
       )
     }
     .interpreter_check(version, settings, "Python")
-    list(path = python, version = version)
+    if (!is.null(environment)) {
+      .python_environment_check(
+        environment,
+        python,
+        require_lock || (!is_dev_build && environment$snapshot == "never")
+      )
+    }
+    list(path = python, version = version, environment = environment)
   }
 }
 

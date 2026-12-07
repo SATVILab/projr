@@ -279,8 +279,10 @@ projr_build_patch <- function(
 #' `.ipynb`, `.typ`, `.tex` and `.md` documents. Select `.typ`, `.tex` and
 #' `.md` by exact path or with an extension-specific glob. Notebooks execute
 #' by default. Set `build.execute-notebooks: false` to use Quarto's execution
-#' settings. Python scripts use `PROJR_PYTHON`, `settings.python.path`,
-#' `python3` or `python`, in that order. Prefix a pattern with `!` to exclude matches. Use an empty
+#' settings. Python scripts use the project's `.venv` when `build.python`
+#' selects an environment. Otherwise they use `PROJR_PYTHON`,
+#' `settings.python.path`, `python3` or `python`, in that order.
+#' Prefix a pattern with `!` to exclude matches. Use an empty
 #' character vector or `""` to skip running scripts. With a pipeline
 #' selected, these scripts take the place of `dev.scripts` and combine with
 #' the pipeline's; add `pipeline = FALSE` to run only them. The default, `NULL`,
@@ -558,7 +560,8 @@ projr_build_dev <- function(
       r = r_version,
       r_child = child_r$version,
       python = python$version
-    )
+    ),
+    python_environment = python$environment
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
   clear_output <- .build_get_clear_output(clear_output)
@@ -1037,6 +1040,7 @@ projr_build_dev <- function(
 
   .cli_step("Recording build metadata")
   .build_renv_snapshot(output_run, phase = "post")
+  .build_python_snapshot(output_run, "post")
   # Help, NAMESPACE and citation files were generated with the outputs, before
   # the output package was built (.build_copy()).
   # hash raw-data and outputs, then save manifest table

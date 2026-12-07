@@ -201,15 +201,17 @@ exclude it, or list the scripts to run.
 
 ### Python scripts
 
-projr runs each `.py` script or hook with the system Python from the project
-root: `PROJR_PYTHON` if set, otherwise `python3`, otherwise `python`. If a
-build selects a Python script or hook and projr finds no working Python, it
-stops before running any hook or script. Python inherits the build's
+projr runs each `.py` script or hook from the project root. With
+`build.python` configured, it uses the interpreter from the project's
+`.venv`. Otherwise it tries `PROJR_PYTHON`, `settings.python.path`, then the
+first working `python3` or `python`. If a build selects a Python script or
+hook and projr finds no working Python, it stops before running any hook or
+script. Python inherits the build's
 environment variables, such as `PROJR_BUILD_VERSION`. Its output appears in
 the console as it runs. A non-zero exit status fails the build, and the error
 shows the script name and its standard error.
-projr does not create or activate a Python environment; set `PROJR_PYTHON` to
-a virtual environment's interpreter to use one.
+Set up the project environment before building. See the project Python
+environments section in `vignette("configuration")` for a worked example.
 
 ```yaml
 build:

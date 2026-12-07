@@ -22,11 +22,13 @@
   attempt <- substr(gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)), 1, 8)
   dir <- file.path(root, ".projr", "recovery", attempt)
   files <- file.path(root, c("VERSION", "DESCRIPTION", "R/sysdata.rda"))
+  python <- .build_user_state$current$python_environment
   metadata <- if (!is.null(version)) {
     unique(c(
       "CHANGELOG.md",
       .build_recovery_generated,
       .renv_lockfile_rel(root),
+      python$lockfile,
       fs::path_rel(.buildlog_record_path(.version_v_add(version)), root),
       if (!length(.buildlog_versions())) {
         c(.project_old_buildlogs, .project_legacy_history)
@@ -76,7 +78,11 @@
     dirs = snapshot,
     files = contents,
     metadata = metadata,
-    index = c(metadata, if (length(state_dirs)) .build_recovery_generated_dirs),
+    index = c(
+      metadata,
+      if (!is.null(version)) python$declaration,
+      if (length(state_dirs)) .build_recovery_generated_dirs
+    ),
     new_dirs = new_dirs
   )
   ready <- TRUE

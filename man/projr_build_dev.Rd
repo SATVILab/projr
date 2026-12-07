@@ -22,8 +22,10 @@ or absolute. Supported types are \code{.R} and \code{.py} scripts and \code{.Rmd
 \code{.ipynb}, \code{.typ}, \code{.tex} and \code{.md} documents. Select \code{.typ}, \code{.tex} and
 \code{.md} by exact path or with an extension-specific glob. Notebooks execute
 by default. Set \code{build.execute-notebooks: false} to use Quarto's execution
-settings. Python scripts use \code{PROJR_PYTHON}, \code{settings.python.path},
-\code{python3} or \code{python}, in that order. Prefix a pattern with \code{!} to exclude matches. Use an empty
+settings. Python scripts use the project's \code{.venv} when \code{build.python}
+selects an environment. Otherwise they use \code{PROJR_PYTHON},
+\code{settings.python.path}, \code{python3} or \code{python}, in that order.
+Prefix a pattern with \code{!} to exclude matches. Use an empty
 character vector or \code{""} to skip running scripts. With a pipeline
 selected, these scripts take the place of \code{dev.scripts} and combine with
 the pipeline's; add \code{pipeline = FALSE} to run only them. The default, \code{NULL},

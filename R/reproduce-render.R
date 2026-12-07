@@ -157,7 +157,8 @@
 .reproduce_render <- function(
   version,
   profile = NULL,
-  interpreter_versions = NULL
+  interpreter_versions = NULL,
+  python_environment = NULL
 ) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
@@ -179,22 +180,6 @@
   stages <- .stage_plan(.pipeline_plan("build"))
   engines <- .build_planned_engines(stages, NULL, "patch", NULL)
   .build_docs_check(engines)
-  python <- .build_python_check(
-    engines,
-    stages = stages,
-    phases = c("pre", "post-output")
-  )
-  child_r <- .r_interpreter()
-  .interpreter_report_differences(
-    interpreter_versions,
-    list(r_child = child_r$version, python = python$version)
-  )
-  restore_session <- .build_user_start(
-    libraries,
-    r = child_r,
-    python = python$path
-  )
-  on.exit(restore_session(), add = TRUE, after = FALSE)
   sources <- .reproduce_sources(engines, stages)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (
@@ -209,6 +194,25 @@
   # Frozen project results can otherwise bypass the checked-out analysis code.
   native_cache <- if ("quarto_project" %in% names(engines)) .path_get("_freeze")
   .reproduce_check_dirs(sources, native_cache)
+  .python_environment_restore(python_environment)
+  python <- .build_python_check(
+    engines,
+    stages = stages,
+    phases = c("pre", "post-output"),
+    require_lock = !is.null(python_environment)
+  )
+  child_r <- .r_interpreter()
+  .interpreter_report_differences(
+    interpreter_versions,
+    list(r_child = child_r$version, python = python$version)
+  )
+  restore_session <- .build_user_start(
+    libraries,
+    r = child_r,
+    python = python$path,
+    python_environment = python$environment
+  )
+  on.exit(restore_session(), add = TRUE, after = FALSE)
   restore_project <- .build_engines_backup_project(engines)
   on.exit(restore_project(), add = TRUE, after = FALSE)
   .build_pre_hooks_run()

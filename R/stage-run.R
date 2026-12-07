@@ -128,7 +128,12 @@
   scripts <- c(stage$scripts, stage$pre, stage$post)
   python <- any(.script_is_python(scripts))
   r <- any(!.script_is_python(scripts))
-  locks <- c(if (r) .renv_lockfile_rel(root), if (python) "uv.lock")
+  locks <- c(
+    if (r) .renv_lockfile_rel(root),
+    if (python) {
+      .build_user_state$current$python_environment$lockfile %||% "uv.lock"
+    }
+  )
   env_files <- file.path(
     root,
     c(

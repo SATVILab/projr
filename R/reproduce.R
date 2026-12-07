@@ -23,6 +23,9 @@
 #'   selects a renv profile via `profile.renv`). With only
 #'   a DESCRIPTION, pak installs its dependencies and their versions are
 #'   unpinned. With neither file, the analysis uses the available R libraries.
+#'   When the build recorded a Python environment, replay verifies the lockfile
+#'   and restores its dependencies into the clone's `.venv` before running hooks
+#'   or scripts.
 #'   The input, output and cache paths used during replay must be inside the
 #'   clone. Archives can be stored elsewhere.
 #' @return A list with `exact` for the whole comparison, a `directories` data
@@ -31,8 +34,9 @@
 #'   with each label, relative path and status. The result also identifies the
 #'   checkout path, version, code commit, build record commit, archive metadata
 #'   commit and dependency method. `dependencies$packages` lists package names and versions,
-#'   `dependencies$pinned` indicates whether the run used a lockfile, and
+#'   `dependencies$pinned` indicates whether the R dependencies used a lockfile, and
 #'   `dependencies$renv_profile` records any renv profile used.
+#'   `dependencies$python_environment` identifies any verified Python lockfile.
 #'   A missing baseline cannot produce an exact match.
 #' @export
 #' @examples
@@ -138,7 +142,8 @@ projr_reproduce <- function(
     build$version,
     scratch,
     renv_profile = renv_profile,
-    interpreter_versions = record$interpreter_versions
+    interpreter_versions = record$interpreter_versions,
+    python_environment = record$python_environment
   )
   result <- .reproduce_compare(baseline)
   c(result, build, list(dependencies = dependencies))

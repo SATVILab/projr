@@ -38,8 +38,9 @@ identical, changed, missing and extra files, and a \code{files} data frame
 with each label, relative path and status. The result also identifies the
 checkout path, version, code commit, build record commit, archive metadata
 commit and dependency method. \code{dependencies$packages} lists package names and versions,
-\code{dependencies$pinned} indicates whether the run used a lockfile, and
+\code{dependencies$pinned} indicates whether the R dependencies used a lockfile, and
 \code{dependencies$renv_profile} records any renv profile used.
+\code{dependencies$python_environment} identifies any verified Python lockfile.
 A missing baseline cannot produce an exact match.
 }
 \description{
@@ -56,6 +57,9 @@ With a lockfile, projr restores its package versions with renv (using
 selects a renv profile via \code{profile.renv}). With only
 a DESCRIPTION, pak installs its dependencies and their versions are
 unpinned. With neither file, the analysis uses the available R libraries.
+When the build recorded a Python environment, replay verifies the lockfile
+and restores its dependencies into the clone's \code{.venv} before running hooks
+or scripts.
 The input, output and cache paths used during replay must be inside the
 clone. Archives can be stored elsewhere.
 }
