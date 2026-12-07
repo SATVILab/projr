@@ -53,17 +53,20 @@
     return(invisible(FALSE))
   }
   .cli_info("Creating CITATION file")
-  .file_rm(path_inst_citation)
-  .cite_citation_inst_write()
+  .cite_citation_inst_write(replace = TRUE)
   .cite_citation_inst_add_header()
   invisible(TRUE)
 }
 
-.cite_citation_inst_write <- function() {
-  .dep_install("cffr")
+.cite_citation_inst_write <- function(replace = FALSE) {
+  .cite_require_cffr("cff_write_citation")
+  path <- .path_get("inst", "CITATION")
+  if (replace) {
+    .file_rm(path)
+  }
   cffr::cff_write_citation(
     .with_citation_source(function() cffr::cff_create()),
-    file = .path_get("inst", "CITATION")
+    file = path
   )
 }
 
@@ -90,7 +93,7 @@
 }
 
 .cite_bibtex_get <- function() {
-  .dep_install("cffr")
+  .cite_require_cffr("as_bibentry")
   bibtex_txt <- utils::toBibtex(
     cffr::as_bibentry(.with_citation_source(function() cffr::cff_create()))
   ) |>
@@ -106,6 +109,16 @@
     ),
     bibtex_txt
   )
+}
+
+.cite_require_cffr <- function(export) {
+  .dep_install("cffr")
+  if (!export %in% getNamespaceExports("cffr")) {
+    stop(
+      "Update cffr to 1.0.0 or later to generate package citation entries.",
+      call. = FALSE
+    )
+  }
 }
 
 .cite_cff_set <- function(create = TRUE) {

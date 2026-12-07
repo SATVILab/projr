@@ -168,7 +168,10 @@ test_that("the helper runs with a ready Python, else with uv", {
     .hf_runner_problem = function(runner, minimum) {
       if (ready) NULL else "missing"
     },
-    .uv_ensure = function(reason) "/cache/uv"
+    .uv_ensure = function(reason) "/cache/uv",
+    .uv_script_args = function(path) {
+      c("run", "--quiet", "--no-config", "--script")
+    }
   )
   .hf_state$runner <- NULL
   withr::defer(.hf_state$runner <- NULL)

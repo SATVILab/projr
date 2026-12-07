@@ -516,8 +516,11 @@
     return(invisible(FALSE))
   }
   if (!.path_write_allowed(path_dir, "clear")) {
-    cli::cli_warn(
-      "Not clearing {.path {path_dir}}: it is outside the project and not approved (see {.fn projr_path_allow})."
+    warning(
+      "Not clearing ",
+      path_dir,
+      ": it is outside the project and not approved (see projr_path_allow()).",
+      call. = FALSE
     )
     return(invisible(FALSE))
   }

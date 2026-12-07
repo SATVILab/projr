@@ -196,6 +196,30 @@
   )
 }
 
+.uv_script_args <- function(path) {
+  result <- processx::run(
+    path,
+    c("run", "--no-config", "--help"),
+    wd = tempdir(),
+    error_on_status = FALSE,
+    timeout = 30
+  )
+  if (
+    result$status != 0L ||
+      !grepl("(^|[[:space:]])--script([[:space:]=]|$)", result$stdout)
+  ) {
+    stop(
+      "Update uv at '",
+      path,
+      "' to a version that supports uv run --script and --no-config. ",
+      "Alternatively, set PROJR_PYTHON to a Python with huggingface_hub and hf_xet.",
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
+  }
+  c("run", "--quiet", "--no-config", "--script")
+}
+
 # GitHub release asset for this platform.
 .uv_asset <- function(
   sysname = Sys.info()[["sysname"]],

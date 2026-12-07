@@ -15,6 +15,49 @@
   if (length(path) && !is.na(path) && nzchar(path)) path else ""
 }
 
+.build_quarto_check_cli <- function(quarto, required) {
+  help_flags <- function(command) {
+    if (!nzchar(quarto)) {
+      return(character())
+    }
+    result <- tryCatch(
+      processx::run(
+        quarto,
+        c(command, "--help"),
+        error_on_status = FALSE,
+        timeout = 30
+      ),
+      error = function(e) NULL
+    )
+    if (is.null(result) || result$status != 0L) {
+      return(character())
+    }
+    help <- paste(result$stdout, result$stderr)
+    regmatches(
+      help,
+      gregexpr(
+        "(?<![[:alnum:]_-])--?[[:alpha:]][[:alnum:]-]*",
+        help,
+        perl = TRUE
+      )
+    )[[1L]]
+  }
+  # Quarto incorporates Pandoc flags that its own render help omits.
+  missing <- setdiff(names(required), help_flags("render"))
+  if (length(missing)) {
+    missing <- setdiff(missing, help_flags("pandoc"))
+  }
+  if (length(missing)) {
+    options <- paste0(required[missing], " (", missing, ")")
+    stop(
+      "The installed Quarto R package and CLI cannot render with ",
+      paste(options, collapse = ", "),
+      ". Update the quarto R package and install a Quarto CLI that supports the listed flags.",
+      call. = FALSE
+    )
+  }
+}
+
 .build_quarto_available <- function() {
   .build_quarto_pkg_available() || nzchar(.build_quarto_path())
 }
@@ -33,7 +76,10 @@
 
 .build_quarto_inspect <- function(input = .path_get(), profile = NULL) {
   if (.build_quarto_pkg_available() && !length(profile)) {
-    return(quarto::quarto_inspect(input, quiet = TRUE))
+    inspect <- quarto::quarto_inspect
+    if ("quiet" %in% names(formals(inspect))) {
+      return(inspect(as.character(input), quiet = TRUE))
+    }
   }
   quarto <- .build_quarto_path()
   if (!nzchar(quarto)) {
@@ -66,7 +112,7 @@
   .build_quarto_inspect(.path_get(), profile = profile)
 }
 
-.build_quarto_cli_args <- function(args) {
+.build_quarto_cli_args <- function(args, allow_extra = FALSE) {
   known <- c(
     "input",
     "output_format",
@@ -90,7 +136,7 @@
     "as_job"
   )
   extra <- setdiff(names(args), known)
-  if (length(extra)) {
+  if (length(extra) && !allow_extra) {
     stop(
       "Unsupported Quarto CLI option(s): ",
       paste(extra, collapse = ", "),
@@ -131,7 +177,7 @@
       yaml::write_yaml(
         args$execute_params,
         params_file,
-        handlers = list(logical = yaml::verbatim_logical)
+        handlers = list(logical = .build_quarto_yaml_logical)
       )
       temp_files <- c(temp_files, params_file)
       cli <- c(cli, "--execute-params", params_file)
@@ -168,11 +214,17 @@
     cli <- c(cli, "--cache-refresh")
   }
   if (!is.null(args$metadata)) {
+    if (allow_extra && length(args$metadata_file) == 1L) {
+      metadata <- yaml::read_yaml(args$metadata_file, eval.expr = FALSE)
+      metadata[names(args$metadata)] <- args$metadata
+      args$metadata <- metadata
+      args$metadata_file <- NULL
+    }
     meta_file <- tempfile("projr-quarto-meta-", fileext = ".yml")
     yaml::write_yaml(
       args$metadata,
       meta_file,
-      handlers = list(logical = yaml::verbatim_logical)
+      handlers = list(logical = .build_quarto_yaml_logical)
     )
     temp_files <- c(temp_files, meta_file)
     cli <- c(cli, "--metadata-file", meta_file)
@@ -195,6 +247,26 @@
       paste(as.character(args$profile), collapse = ",")
     )
   }
+  for (option in extra) {
+    value <- args[[option]]
+    if (is.null(value)) {
+      next
+    }
+    if (!is.atomic(value) || length(value) != 1L || is.na(value)) {
+      stop(
+        "Cannot pass Quarto option '",
+        option,
+        "' to the CLI. Update the quarto R package.",
+        call. = FALSE
+      )
+    }
+    flag <- paste0("--", gsub("_", "-", option, fixed = TRUE))
+    if (is.logical(value)) {
+      cli <- c(cli, if (value) flag else paste0("--no-", substring(flag, 3L)))
+    } else {
+      cli <- c(cli, flag, as.character(value))
+    }
+  }
   if (length(args$quarto_args)) {
     cli <- c(cli, as.character(args$quarto_args))
   }
@@ -204,55 +276,68 @@
   list(args = cli, temp_files = temp_files)
 }
 
-.build_quarto_render_cli <- function(args) {
+# yaml gained verbatim_logical() after the older versions supported here.
+.build_quarto_yaml_logical <- function(value) {
+  structure(tolower(as.character(value)), class = "verbatim")
+}
+
+.build_quarto_render_cli <- function(args, check = FALSE) {
   quarto <- .build_quarto_path()
   if (!nzchar(quarto)) {
     .build_quarto_require()
   }
-  cli <- .build_quarto_cli_args(args)
+  cli <- .build_quarto_cli_args(args, allow_extra = check)
   on.exit(unlink(cli$temp_files), add = TRUE)
-  .build_user_call(
-    function(quarto, cli_args) {
-      if (!nzchar(Sys.getenv("QUARTO_R", unset = ""))) {
-        old_r <- Sys.getenv("QUARTO_R", unset = NA_character_)
-        Sys.setenv(QUARTO_R = R.home("bin"))
-        on.exit(
-          if (is.na(old_r)) {
-            Sys.unsetenv("QUARTO_R")
-          } else {
-            Sys.setenv(QUARTO_R = old_r)
-          },
-          add = TRUE
-        )
-      }
-      result <- processx::run(
-        quarto,
-        cli_args,
-        wd = getwd(),
-        error_on_status = FALSE,
-        cleanup_tree = TRUE
-      )
-      if (result$status != 0L) {
-        detail <- trimws(paste(
-          c(
-            if (nzchar(result$stderr)) result$stderr,
-            if (!nzchar(result$stderr) && nzchar(result$stdout)) result$stdout
-          ),
-          collapse = "\n"
-        ))
-        stop(
-          if (nzchar(detail)) {
-            detail
-          } else {
-            paste0("Quarto exited with status ", result$status)
-          },
-          call. = FALSE
-        )
-      }
-      invisible(NULL)
-    },
-    list(quarto, cli$args)
+  if (check) {
+    flags <- sub("=.*$", "", grep("^--?[[:alpha:]]", cli$args, value = TRUE))
+    names <- gsub("-", "_", sub("^--?", "", flags))
+    .build_quarto_check_cli(quarto, stats::setNames(names, flags))
+  }
+  # The wrapper compatibility check already runs inside the build R session.
+  if (check) {
+    return(.build_quarto_run_cli(quarto, cli$args))
+  }
+  .build_user_call(.build_quarto_run_cli, list(quarto, cli$args))
+}
+
+.build_quarto_run_cli <- function(quarto, cli_args) {
+  if (!nzchar(Sys.getenv("QUARTO_R", unset = ""))) {
+    old_r <- Sys.getenv("QUARTO_R", unset = NA_character_)
+    Sys.setenv(QUARTO_R = R.home("bin"))
+    on.exit(
+      if (is.na(old_r)) {
+        Sys.unsetenv("QUARTO_R")
+      } else {
+        Sys.setenv(QUARTO_R = old_r)
+      },
+      add = TRUE
+    )
+  }
+  result <- processx::run(
+    quarto,
+    cli_args,
+    wd = getwd(),
+    error_on_status = FALSE,
+    cleanup_tree = TRUE
   )
+  if (result$status != 0L) {
+    detail <- trimws(paste(
+      c(
+        if (nzchar(result$stderr)) result$stderr,
+        if (!nzchar(result$stderr) && nzchar(result$stdout)) result$stdout
+      ),
+      collapse = "\n"
+    ))
+    stop(
+      if (nzchar(detail)) {
+        detail
+      } else {
+        paste0("Quarto exited with status ", result$status)
+      },
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
 }
 
 .build_native_document_command <- function(engine) {

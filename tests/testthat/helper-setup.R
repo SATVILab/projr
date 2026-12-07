@@ -464,3 +464,11 @@
   scripts[[title]][["cue"]] <- cue
   .yml_script_set(scripts, profile)
 }
+
+.test_git_init_branch <- function(branch, path = ".", bare = FALSE) {
+  processx::run("git", c("init", if (bare) "--bare", path))
+  processx::run(
+    "git",
+    c("-C", path, "symbolic-ref", "HEAD", paste0("refs/heads/", branch))
+  )
+}

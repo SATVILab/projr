@@ -32,10 +32,10 @@ SystemRequirements: Git (optional, for version control),
     R Markdown), Python or uv (optional, for Python scripts and
     'Hugging Face' remotes)
 Suggests:
-    remotes, roxygen2, usethis, gert, gh, codemeta,
-    cffr, pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.0.0),
+    remotes, roxygen2, usethis, gert (>= 1.9.3), gh, codemeta,
+    cffr (>= 1.0.0), pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.0.0),
     devtools, covr, htmltools, DT, rlang, withr, BiocManager,
-    pak, paws.storage, waldo, zip (>= 3.0.0), keyring
+    pak, paws.storage (>= 0.7.0), waldo, zip (>= 3.0.0), keyring
 Config/testthat/edition: 3
 URL: https://satvilab.github.io/projr/, https://github.com/SATVILab/projr
 BugReports: https://github.com/SATVILab/projr/issues

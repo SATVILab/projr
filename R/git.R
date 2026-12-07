@@ -155,6 +155,12 @@
     vectorize_all = FALSE
   )
   if (any(patterns != files)) {
+    if (!"pathspec" %in% names(formals(gert::git_status))) {
+      stop(
+        "Update gert to 1.9.3 or later to stage literal paths, or use the Git CLI.",
+        call. = FALSE
+      )
+    }
     matches <- gert::git_status(staged = FALSE, pathspec = patterns)$file
     if (length(setdiff(matches, files))) {
       stop("Git would stage files outside the selected paths.", call. = FALSE)
@@ -224,6 +230,9 @@
     return(empty)
   }
   if (!cli) {
+    if (!"git_ignore_path_is_ignored" %in% getNamespaceExports("gert")) {
+      stop("Update gert to 1.9.3 or later, or use the Git CLI.", call. = FALSE)
+    }
     ignored <- paths[gert::git_ignore_path_is_ignored(paths)]
     return(data.frame(
       path = ignored,
@@ -597,13 +606,16 @@
 
 .git_changed_filter_gert <- function(path) {
   path_known <- path[path %in% gert::git_ls()[["path"]]]
-  git_status_tbl <- gert::git_status(pathspec = path_known)
+  git_status_tbl <- if ("pathspec" %in% names(formals(gert::git_status))) {
+    gert::git_status(pathspec = path_known)
+  } else {
+    gert::git_status()
+  }
   # check if known files have been modified
-  path_known_changed <- path_known[
-    path_known %in%
-      git_status_tbl[["file"]] &
-      git_status_tbl[["status"]] %in% c("modified", "new")
+  changed <- git_status_tbl$file[
+    git_status_tbl$status %in% c("modified", "new")
   ]
+  path_known_changed <- path_known[path_known %in% changed]
   # unknown files are a changed
   path_unknown <- setdiff(path, path_known)
   c(path_known_changed, path_unknown)
@@ -660,6 +672,12 @@
   if (!.git_system_check_gert()) {
     .cli_debug("Failed to install gert package")
     stop("Failed to install gert and Git executable not available")
+  }
+  if (as.package_version(getNamespaceVersion("gert")) < "1.9.3") {
+    stop(
+      "Update gert to 1.9.3 or later, or use the Git CLI for builds.",
+      call. = FALSE
+    )
   }
   invisible(TRUE)
 }
