@@ -414,6 +414,24 @@ projr_restore_check <- function(
     }
   }
 
+  fence_error <- tryCatch(
+    {
+      .pub_check_source_generations(sources)
+      NULL
+    },
+    error = identity
+  )
+  if (!is.null(fence_error)) {
+    dir_rows <- lapply(dir_rows, function(row) {
+      row$available <- row$verified <- FALSE
+      row$status <- "error"
+      row$detail <- conditionMessage(fence_error)
+      row
+    })
+    issue_rows <- lapply(labels, function(label) {
+      .check_issue_row(label, "", "error")
+    })
+  }
   .check_result_build(dir_rows, issue_rows, version, verify)
 }
 

@@ -631,7 +631,7 @@ test_that("HF detects a legacy VERSION change after preflight and before uploadi
   expect_length(fake$tags, 0L)
 })
 
-test_that("HF titles sharing an archive inherit only this build's closing commit", {
+test_that("HF keeps a shared latest archive unpublished if its second title fails", {
   skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
@@ -642,21 +642,27 @@ test_that("HF titles sharing an archive inherit only this build's closing commit
     alias = list(content = "output")
   )
   yaml::write_yaml(config, "_projr.yml")
-  fake$hook <- function(command, args) {
-    # The first closing commit released the claim before its tag was made.
-    if (identical(command, "tag")) fake$commit_outside("VERSION", "99.0.0")
-  }
-  expect_error(
-    projr_build_patch(msg = "Two titles", project = project),
-    "archive now records v99.0.0",
-    class = "projr_publication_conflict"
-  )
-  expect_identical(fake$read("VERSION"), "99.0.0")
-  expect_identical(fake$read("raw-data/a.txt"), "a")
-  expect_false(".projr/publish.json" %in% fake$files())
+  projr_build_patch(project = project)
+  old_version <- fake$read("VERSION")
+  old_history <- fake$read("BUILD-history.csv")
+  writeLines("b", file.path("_raw_data", "a.txt"))
+  send <- .dest_send_label
+  local_mocked_bindings(.dest_send_label = function(label, ...) {
+    if (label == "output") {
+      expect_identical(fake$read("VERSION"), old_version)
+      expect_identical(fake$read("BUILD-history.csv"), old_history)
+      expect_true(".projr/publish.json" %in% fake$files())
+      stop("interrupted second title")
+    }
+    send(label, ...)
+  })
+  expect_error(projr_build_patch(project = project), "interrupted second title")
+  expect_identical(fake$read("VERSION"), old_version)
+  expect_identical(fake$read("BUILD-history.csv"), old_history)
+  expect_true(".projr/publish.json" %in% fake$files())
 })
 
-test_that("HF archive tags can be completed by the same build across titles", {
+test_that("HF closes and tags one publication across all titles", {
   skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "archive"))

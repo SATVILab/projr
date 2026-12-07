@@ -514,6 +514,39 @@ Each author can also specify `role`, `orcid` or `affiliation`. The optional
 `license` and `url` project fields record metadata. Applying a licence is a
 separate initialization choice.
 
+### Interpreter versions and paths
+
+Share the supported versions in `_projr.yml`.
+
+```yaml
+settings:
+  r:
+    version: ">= 4.3"
+  python:
+    version: ">= 3.10, < 3.13"
+```
+
+Put machine-specific paths in your Git-ignored `_projr-local.yml`.
+
+```yaml
+settings:
+  r:
+    path: /opt/R/4.4/bin/Rscript
+  python:
+    path: /opt/python/3.11/bin/python3
+```
+
+A range is a quoted, comma-separated set of comparisons. Use `>`, `>=`,
+`<`, `<=`, `==`, or `!=`. A bare version or a single `=` tests equality.
+All comparisons must pass. Builds check the calling R and the R selected for
+child processes. A configured Python range is checked even when no Python
+script or hook is selected. For Python, `PROJR_PYTHON` overrides the configured
+path, followed by discovery of `python3` and `python` when neither is set.
+Relative configured paths resolve from the project root.
+
+Production records store the interpreter versions. Reproduction reports
+differences from the recorded versions.
+
 ## Archive version checks
 
 Before a production build publishes, projr shows the last completed version in

@@ -58,7 +58,7 @@
 }
 
 # A build or restore can adopt files owned by previous versions of projr.
-.project_state_upgrade <- function(root) {
+.project_state_upgrade <- function(root, preserve = getwd()) {
   .path_check_no_links(file.path(root, ".projr"))
   old <- file.path(root, "_projr")
   if (!dir.exists(old)) {
@@ -125,7 +125,7 @@
   for (directory in old_dirs) {
     if (
       dir.exists(directory) &&
-        !fs::path_has_parent(getwd(), directory) &&
+        !fs::path_has_parent(preserve, directory) &&
         !length(list.files(directory, all.files = TRUE, no.. = TRUE))
     ) {
       suppressWarnings(file.remove(directory))

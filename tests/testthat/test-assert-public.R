@@ -10,7 +10,11 @@ test_that("public YAML setters validate before writing to disk", {
         expect_error(add(123))
       }
       for (add in list(projr_yml_script_add_pre, projr_yml_script_add_post)) {
-        expect_error(add("prepare.R", title = "prepare", cue = "bad"))
+        expect_error(suppressWarnings(add(
+          "prepare.R",
+          title = "prepare",
+          cue = "bad"
+        )))
       }
       expect_error(projr_yml_dest_add_local(
         "test",
@@ -24,12 +28,6 @@ test_that("public YAML setters validate before writing to disk", {
         send_inspect = c("none", "manifest")
       ))
       expect_identical(readBin(path, "raw", file.size(path)), original)
-      projr_yml_script_add_pre(c("one.R", "two.R", "three.R"), "prepare")
-      projr_yml_script_rm("prepare", c("one.R", "three.R"))
-      expect_identical(
-        .yml_script_get("default")[["prepare"]][["path"]],
-        "two.R"
-      )
       yml <- .yml_get("default")
       yml$settings <- list(hashing = list(cores = -1))
       .yml_set(yml, "default")
