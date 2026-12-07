@@ -2,8 +2,13 @@
 
 ## projr (development version)
 
+- `clear-output: post` compares file times to the millisecond, so
+  unchanged files are reliably cleared (it could keep them on 32-bit
+  Windows).
+
 - Windows R 4.1 and older-dependency compatibility fixes
   ([\#1199](https://github.com/SATVILab/projr/issues/1199)):
+
   - Windows path-length checks no longer fail in
     [`base::dirname()`](https://rdrr.io/r/base/basename.html) on paths
     of 260 characters or more, and now stop early before CAS and
@@ -22,8 +27,10 @@
     to
     [`gert::git_reset_hard()`](https://docs.ropensci.org/gert/reference/git_reset.html)
     on `gert` \< 2.5.0.
+
 - Publishing with gert no longer requires gert 2.5.0 or later (it called
   [`gert::git_config_get()`](https://docs.ropensci.org/gert/reference/git_config.html)).
+
 - The build-record ignore preflight error now reads “Git ignore rules
   block required production build record path(s)”.
 

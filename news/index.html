@@ -45,7 +45,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li>Windows R 4.1 and older-dependency compatibility fixes (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>):
+<ul><li><p><code>clear-output: post</code> compares file times to the millisecond, so unchanged files are reliably cleared (it could keep them on 32-bit Windows).</p></li>
+<li>
+<p>Windows R 4.1 and older-dependency compatibility fixes (<a href="https://github.com/SATVILab/projr/issues/1199" class="external-link">#1199</a>):</p>
 <ul><li>Windows path-length checks no longer fail in <code><a href="https://rdrr.io/r/base/basename.html" class="external-link">base::dirname()</a></code> on paths of 260 characters or more, and now stop early before CAS and manifest store writes.</li>
 <li>Updating <code>.gitignore</code> and <code>.Rbuildignore</code> no longer duplicates a leading UTF-8 BOM on non-UTF-8 locales (such as Windows R 4.1).</li>
 <li>Build recovery directory copies delegate to <code><a href="https://fs.r-lib.org/reference/copy.html" class="external-link">fs::dir_copy()</a></code> on Windows and guard against <code>NA</code> entry types.</li>
@@ -53,8 +55,8 @@
 <li>Concurrent download support checks parse pre-release libcurl versions (such as <code>8.14.1-DEV</code>) via <code>.curl_version_at_least()</code>.</li>
 <li>Publication retry verification falls back from <code><a href="https://docs.ropensci.org/gert/reference/git_restore.html" class="external-link">gert::git_restore()</a></code> to <code><a href="https://docs.ropensci.org/gert/reference/git_reset.html" class="external-link">gert::git_reset_hard()</a></code> on <code>gert</code> &lt; 2.5.0.</li>
 </ul></li>
-<li>Publishing with gert no longer requires gert 2.5.0 or later (it called <code><a href="https://docs.ropensci.org/gert/reference/git_config.html" class="external-link">gert::git_config_get()</a></code>).</li>
-<li>The build-record ignore preflight error now reads “Git ignore rules block required production build record path(s)”.</li>
+<li><p>Publishing with gert no longer requires gert 2.5.0 or later (it called <code><a href="https://docs.ropensci.org/gert/reference/git_config.html" class="external-link">gert::git_config_get()</a></code>).</p></li>
+<li><p>The build-record ignore preflight error now reads “Git ignore rules block required production build record path(s)”.</p></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.21.1" id="projr-0211">projr 0.21.1<a class="anchor" aria-label="anchor" href="#projr-0211"></a></h2>
