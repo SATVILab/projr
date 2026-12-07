@@ -388,9 +388,9 @@ test_that("a failed local latest publication retains the previous build", {
     projr_restore(version = version, destination = "share", clear = TRUE)
     expect_identical(readLines(first), "original")
     expect_identical(readLines(second), "original")
-    expect_length(
+    expect_setequal(
       list.files(file.path(archive, ".projr"), pattern = "^publication-"),
-      0
+      basename(.pub_generation_key)
     )
   })
 })

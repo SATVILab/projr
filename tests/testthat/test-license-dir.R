@@ -206,7 +206,7 @@ test_that(".build_label_get_dir_exc does not exclude LICENSE", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
 
-  # Test that LICENSE is NOT excluded for various labels
+  withr::local_dir(withr::local_tempdir())
   exc_output <- .build_label_get_dir_exc("output")
   expect_false("LICENSE" %in% exc_output %||% character(0))
 

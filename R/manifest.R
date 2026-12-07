@@ -72,6 +72,9 @@
   # For cache labels, exclude the "projr" subdirectory
   # For other labels (including custom ones), return NULL (no exclusions)
   if (.yml_dir_label_class_detect_cache(label)) {
+    if (is.null(path) && is.null(.path_project_root(required = FALSE))) {
+      return("projr")
+    }
     path <- path %||% projr_path_get_dir(label, safe = FALSE, create = FALSE)
     reserved <- .content_cache_protect(path, allow_parent = TRUE)
     return(c("projr", if (!is.null(reserved)) .regex_escape(reserved)))
