@@ -297,7 +297,7 @@ test_that("production dispatch validates inputs before restoring and building", 
     projr_build = function(bump_component, profile, project) {
       expect_true(restored)
       expect_identical(bump_component, "minor")
-      expect_identical(profile, c("ci", "public"))
+      expect_identical(profile, "ci,public")
       expect_identical(project, getwd())
     }
   )
@@ -308,4 +308,25 @@ test_that("production dispatch validates inputs before restoring and building", 
   expect_false(restored)
   Sys.setenv(PROJR_CI_PROFILE = "ci, public")
   .gha_production_run()
+})
+
+test_that("hosted workflows reject a configured or recorded Python environment", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(
+    PROJR_CI_BUMP = "patch",
+    PROJR_CI_PROFILE = "ci",
+    PROJR_PROFILE = NA_character_
+  ))
+  writeLines("build: {python: false}", "_projr.yml")
+  writeLines("build: {python: {manager: uv}}", "_projr-ci.yml")
+  local_mocked_bindings(
+    .gha_restore_dependencies = function() stop("unexpected restore")
+  )
+  expect_error(.gha_production_run(), "do not support managed Python")
+  expect_error(
+    .gha_check_python_environment(list(manager = "requirements")),
+    "do not support managed Python"
+  )
+  expect_invisible(.gha_check_python_environment())
 })

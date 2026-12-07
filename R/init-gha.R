@@ -191,11 +191,30 @@ projr_init_gha <- function(
   if (nzchar(profile)) {
     profiles <- trimws(strsplit(profile, ",", fixed = TRUE)[[1L]])
     invisible(lapply(profiles, .init_profile_name))
+    profiles <- paste(profiles, collapse = ",")
   } else {
     profiles <- NULL
   }
+  if (!is.null(profiles)) {
+    previous <- .set_envvar(c(PROJR_PROFILE = profiles))
+    on.exit(.set_envvar(previous), add = TRUE)
+  }
+  .gha_check_python_environment()
   .gha_restore_dependencies()
   projr_build(bump, profile = profiles, project = getwd())
+}
+
+.gha_check_python_environment <- function(recorded = NULL) {
+  root <- .path_project_root(required = FALSE)
+  if (
+    !is.null(recorded) ||
+      (!is.null(root) && !is.null(.python_environment_settings()))
+  ) {
+    stop(
+      "The generated GitHub Actions workflows do not support managed Python environments (build.python). Run the build or projr_reproduce() locally.",
+      call. = FALSE
+    )
+  }
 }
 
 .gha_restore_dependencies <- function() {

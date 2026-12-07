@@ -152,7 +152,8 @@
   libraries = .libPaths(),
   r = NULL,
   python = NULL,
-  versions = NULL
+  versions = NULL,
+  python_environment = NULL
 ) {
   previous <- .build_user_state$current
   run <- new.env(parent = emptyenv())
@@ -160,6 +161,7 @@
   run$r <- r
   run$python <- python
   run$versions <- versions
+  run$python_environment <- python_environment
   .build_user_state$current <- run
   function() {
     .build_user_state$current <- previous

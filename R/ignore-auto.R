@@ -226,6 +226,7 @@ projr_ignore_auto <- function() {
 # projr config files
 # -------------------------------------------------------------------------
 .ignore_project_state <- function() {
+  python <- !is.null(.python_environment_settings())
   .ignore_auto_file_git(c(
     "/.projr/manifests/.versions.lock",
     "/.projr/build.lock",
@@ -238,10 +239,11 @@ projr_ignore_auto <- function() {
     "/.projr/v*/",
     "/.projr/dev/",
     "/.projr/build.unlock.lock",
+    if (python) "/.venv/",
     .ignore_secret_files
   ))
   if (file.exists(.path_get("DESCRIPTION"))) {
-    .ignore_auto_dir_rbuild(".projr")
+    .ignore_auto_dir_rbuild(c(".projr", if (python) ".venv"))
     .ignore_auto_file_rbuild(.ignore_secret_files)
   }
 }

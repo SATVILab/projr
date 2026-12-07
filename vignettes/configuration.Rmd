@@ -547,6 +547,79 @@ Relative configured paths resolve from the project root.
 Production records store the interpreter versions. Reproduction reports
 differences from the recorded versions.
 
+### Project Python environments
+
+Use `build.python` to run Python scripts and hooks in the project's `.venv`
+and record a dependency lock. Start with a project that runs
+`analysis.py`. Add this configuration to `_projr.yml`:
+
+```yaml
+build:
+  scripts: [analysis.py]
+  python:
+    manager: uv
+    snapshot: pre-and-post
+settings:
+  python:
+    version: ">= 3.11, < 3.13"
+```
+
+Put the dependencies in a root `pyproject.toml`.
+
+```toml
+[project]
+name = "measurements"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = ["pandas==2.2.3"]
+```
+
+Run `uv sync` once from the project root to create `.venv` and `uv.lock`.
+Use a recent uv. If you run `projr_uv_install()`, use the executable path
+it returns to run the shell commands.
+Run `uv sync` again when editing dependencies. Commit `pyproject.toml`
+and `uv.lock`. Keep `.venv/` Git-ignored. uv must find its workspace root
+in the projr checkout. projr uses its usual user cache settings for uv.
+
+For a pip project, set `build.python.manager: requirements` and put the
+dependencies in `requirements.txt`, for example `pandas==2.2.3`.
+Run the following commands once and repeat the install command after editing
+the requirements.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+On Windows, use `python` and `.venv\Scripts\python.exe`. Use pip 22.2 or
+later for dependency checks. Production builds write `requirements.lock`
+from the installed package versions reported by `pip freeze`. List named
+packages with optional version constraints in `requirements.txt` and
+commit it with `requirements.lock`. Use uv for editable projects, direct
+dependencies, and other requirement forms.
+
+Development and production builds require an existing, isolated `.venv`
+with the declared dependencies installed. They check it before running
+hooks or scripts. Production builds snapshot the lock `pre`, `post`,
+`pre-and-post` (the default), or `never`. With `never`, provide an existing
+lock matching the environment. Development builds skip snapshots. A post
+snapshot describes the environment at the end of the build. Keep dependencies
+fixed throughout the analysis for reproducible builds.
+
+A production record stores the lockfile's name and SHA-256 (with normalized
+line endings). `projr_reproduce()` verifies that lock in its checkout and
+creates a fresh `.venv` before running the analysis. For requirements
+projects, replay uses uv to create the virtual environment when available,
+or Python's built-in `venv` otherwise. The replay base interpreter follows
+`PROJR_PYTHON`, `settings.python.path`, then the system Python discovery order.
+Projects can set `build.python: false` to disable this behavior in a profile.
+The requirements lock checksum verifies the list of versions. Package
+artifact hashes and multi-platform locks are not yet supported by that manager.
+Use a local build or replay for managed Python. The generated hosted production
+and reproduction workflows stop when they encounter `build.python` because
+they do not provision a Python environment or stage its packages for offline
+installation.
+
 ## Archive version checks
 
 Before a production build publishes, projr shows the last completed version in

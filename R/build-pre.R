@@ -23,12 +23,13 @@
   invisible(TRUE)
 }
 
-# Steps that may write: the renv snapshot and Git setup.
+# Steps that may write: dependency snapshots and Git setup.
 .build_pre_check <- function(output_run) {
   if (!output_run) {
     return(invisible(FALSE))
   }
   .build_renv_snapshot(output_run)
+  .build_python_snapshot(output_run, "pre")
   .build_git_check(output_run)
   .build_github_check(output_run)
 }
