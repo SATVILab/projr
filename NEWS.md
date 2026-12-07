@@ -1,3 +1,5 @@
+# projr 0.23.0
+
 # projr 0.22.0
 
 * Enable offline content caching with `settings.cache-content: true`. The
