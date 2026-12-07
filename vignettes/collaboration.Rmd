@@ -192,10 +192,39 @@ the hashes for the combined analysis.
 history again after claiming that destination and before sending files.
 Inspect the branch and version that reached the archive. If two branches
 share the same address by mistake, give them distinct destinations using
-`@branch` before their next builds. An interrupted process can also leave
-a claim or an incomplete upload. Check which writer owns it and inspect the
-destination's build history before clearing a stale claim. A retry stops if
-another writer has since changed the archive.
+`@branch` before their next builds. A retry stops if another writer has since
+changed the archive.
+
+**The publisher was killed while updating a local, GitHub or S3 archive.**
+Keep the original checkout and its `.projr/publication-recovery/` directory.
+A local archive also keeps its backup under its own `.projr/`. For S3, the
+checkout keeps backups of the objects the publication changed. The S3
+publishing connection needs read access to those objects, and the checkout
+needs disk space for their previous bytes. On the same machine, confirm the
+writer and its children have exited. If it left the
+checkout's `.projr/build.lock`, clear that checkout lock first. Leave the
+local or S3 archive's `.projr/build.lock` or the GitHub release asset
+`projr-manifest.lock`
+in place. The archive claim protects the rollback. The next production build
+or publication retry from the original checkout verifies the backups and
+restores the previous payload and metadata under that claim. Then it
+releases the claim and can publish again. Readers refuse the archive while
+the claim is present.
+
+A process killed between acquiring the archive claim and installing the
+journal leaves a claim that needs operator review. This publication has
+yet to change payload or metadata at that point. A legacy claim or a missing
+recovery directory can look the same. Confirm the writer has exited, then
+identify the last completed archive version and compare its files and metadata
+to the recorded manifest. Restore from an independent verified copy if they
+differ. Then remove the local or S3 archive's `.projr/build.lock` or the
+release's `projr-manifest.lock` asset, set aside any unusable recovery state,
+and retry. For a Hugging Face repository, recover from a previously completed
+copy, such as its last completed tag, before removing `.projr/publish.json`.
+
+An ephemeral CI runner can lose the checkout, journal and publication retry
+receipt when its job ends. Keep the original checkout and these files if the
+runner must support automatic retry after an interruption.
 
 **Git accepted the build, but an upload was interrupted.** Keep the original
 checkout, including its Git-ignored `.projr/pending-publications/` folder.

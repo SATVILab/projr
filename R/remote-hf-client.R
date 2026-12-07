@@ -1,11 +1,12 @@
-# Hugging Face Hub repositories
-# =============================
+# Hugging Face Hub repositories and Storage Buckets
+# =================================================
 #
 # An `hf` remote keeps the local and S3 remotes' hierarchical layout (see
 # `R/remote-local.R`) as paths in a Hugging Face dataset or model repository,
 # under an optional `prefix`: `<prefix>/<label>/v<version>/<file>` for an
 # archive, `<prefix>/<label>/...` for latest, with VERSION, manifests and the
-# publication history at the prefix root. As in S3, a "directory" exists when
+# publication history at the prefix root. Buckets use the same object paths.
+# As in S3, a "directory" exists when
 # a file exists under it, and an empty version is a `.projr-empty` file.
 #
 # Transport is the official Python `huggingface_hub` (with `hf_xet`), run
@@ -14,7 +15,8 @@
 #
 # Reads are pinned to one commit: within a `.with_hf_target()` scope, the
 # first read resolves the revision's head and lists the files under the
-# prefix, and later reads use that snapshot.
+# prefix, and later reads use that snapshot. Buckets list object sizes and
+# Xet hashes instead of a commit and transfer by those hashes.
 #
 # Writes are staged in a session and committed with `parent_commit`, so a
 # commit that lands in between stops projr (HTTP 412). A publication
@@ -23,17 +25,18 @@
 # batches of data commits; one closing commit holds every deletion, the
 # manifests, VERSION, the publication records and the removal of
 # `publish.json`; the closing commit is then tagged. Outside a publication,
-# each backend operation commits once when it finishes.
+# each backend operation commits once when it finishes. Buckets use native
+# batches and finish publication under the marker (see R/remote-hf-bucket.R).
 
 .hf_state <- new.env(parent = emptyenv())
 
 # Evaluate `code` with `target` (a completed `remotes.hf.<title>` entry) as the
 # repository that the backend functions address.
-.with_hf_target <- function(target, code) {
+.with_hf_target <- function(target, code, snapshot = NULL) {
   previous <- .hf_state$target
   previous_snapshot <- .hf_state$snapshot
   .hf_state$target <- target
-  .hf_state$snapshot <- NULL
+  .hf_state$snapshot <- snapshot
   on.exit(
     {
       .hf_state$target <- previous
@@ -54,6 +57,10 @@
 
 .hf_repo_type <- function(target = .hf_target()) {
   target[["repo-type"]] %||% "dataset"
+}
+
+.hf_is_bucket <- function(target = .hf_state$target) {
+  identical(target[["repo-type"]], "bucket")
 }
 
 .hf_revision <- function(target = .hf_target()) {
@@ -90,7 +97,7 @@
   list(
     repo = target[["repo"]],
     repo_type = .hf_repo_type(target),
-    revision = .hf_revision(target),
+    revision = if (!.hf_is_bucket(target)) .hf_revision(target),
     token_name = target[["token"]]
   )
 }
@@ -99,7 +106,12 @@
 .hf_where <- function(path = "", target = .hf_target()) {
   base <- paste0(
     "hf://",
-    if (.hf_repo_type(target) == "model") "" else "datasets/",
+    switch(
+      .hf_repo_type(target),
+      bucket = "buckets/",
+      dataset = "datasets/",
+      ""
+    ),
     target[["repo"]]
   )
   if (!identical(.hf_revision(target), "main")) {
@@ -128,9 +140,10 @@
 # named in the script's PEP 723 header from its cache under projr's cache
 # directory (see `.uv_env()`). Finding no uv, projr offers to install one (see
 # `.uv_ensure()`).
-.hf_helper_command <- function() {
-  if (!is.null(.hf_state$runner)) {
-    return(.hf_state$runner)
+.hf_helper_command <- function(bucket = .hf_is_bucket()) {
+  cache <- if (bucket) "runner_bucket" else "runner"
+  if (!is.null(.hf_state[[cache]])) {
+    return(.hf_state[[cache]])
   }
   script <- .hf_script()
   configured <- Sys.getenv("PROJR_PYTHON")
@@ -141,13 +154,19 @@
   if (nzchar(python)) {
     # -I: ignore PYTHON* variables, user site-packages and the working directory.
     candidate <- list(command = python, args = c("-I", script))
-    if (is.null(.hf_runner_problem(candidate))) {
+    minimum <- if (bucket) "2.6.0" else "1.0"
+    if (is.null(.hf_runner_problem(candidate, minimum))) {
       runner <- candidate
     }
   }
   if (is.null(runner)) {
-    uv <- .uv_ensure("use Hugging Face repositories")
-    .uv_env_consent("use Hugging Face repositories", uv)
+    reason <- if (bucket) {
+      "use Hugging Face buckets"
+    } else {
+      "use Hugging Face repositories"
+    }
+    uv <- .uv_ensure(reason)
+    .uv_env_consent(reason, uv)
     runner <- list(
       command = uv,
       env = .uv_env(),
@@ -156,7 +175,7 @@
       args = c("run", "--quiet", "--no-config", "--script", script)
     )
   }
-  .hf_state$runner <- runner
+  .hf_state[[cache]] <- runner
   runner
 }
 
@@ -183,7 +202,13 @@
 # Run one helper subcommand with `args` as JSON on stdin; return its parsed
 # JSON result, or signal a classed error.
 .hf_helper_run <- function(subcommand, args = list(), runner = NULL) {
-  runner <- runner %||% .hf_helper_command()
+  if (is.null(runner)) {
+    runner <- if (identical(args$repo_type, "bucket")) {
+      .hf_helper_command(bucket = TRUE)
+    } else {
+      .hf_helper_command()
+    }
+  }
   input <- tempfile(fileext = ".json")
   on.exit(unlink(input), add = TRUE)
   args <- Filter(Negate(is.null), args)
@@ -262,7 +287,7 @@
 
 # Why `runner` cannot run the helper, or NULL when it can: it must import
 # huggingface_hub (>= 1.0) and hf_xet.
-.hf_runner_problem <- function(runner) {
+.hf_runner_problem <- function(runner, minimum = "1.0") {
   out <- tryCatch(
     .hf_helper_run("check", runner = runner),
     error = function(e) e
@@ -270,11 +295,13 @@
   if (inherits(out, "error")) {
     return(conditionMessage(out))
   }
-  if (!.hf_version_at_least(out$huggingface_hub, "1.0")) {
+  if (!.hf_version_at_least(out$huggingface_hub, minimum)) {
     return(paste0(
       "huggingface_hub ",
       out$huggingface_hub %||% "?",
-      " is too old; version 1.0 or later is needed."
+      " is too old; version ",
+      minimum,
+      " or later is needed."
     ))
   }
   if (is.null(out$hf_xet)) {
@@ -286,11 +313,12 @@
 # Check once per runner that the helper runs, so a build stops before it runs
 # rather than when it publishes.
 .hf_helper_check <- function() {
+  minimum <- if (.hf_is_bucket()) "2.6.0" else "1.0"
   runner <- tryCatch(.hf_helper_command(), error = function(e) e)
   key <- if (inherits(runner, "error")) {
     ""
   } else {
-    paste(unlist(runner), collapse = " ")
+    paste(c(minimum, unlist(runner)), collapse = " ")
   }
   if (nzchar(key) && key %in% .hf_state$checked) {
     return(invisible(TRUE))
@@ -298,14 +326,16 @@
   problem <- if (inherits(runner, "error")) {
     conditionMessage(runner)
   } else {
-    .hf_runner_problem(runner)
+    .hf_runner_problem(runner, minimum)
   }
   if (!is.null(problem)) {
     stop(errorCondition(
       paste0(
         "Hugging Face remotes need either uv (which provides Python and the ",
         "packages itself; run projr_init_hf() or projr_uv_install()) or a ",
-        "Python with huggingface_hub (>= 1.0) and hf_xet ",
+        "Python with huggingface_hub (>= ",
+        minimum,
+        ") and hf_xet ",
         "(`pip install \"huggingface_hub[hf_xet]\"` for PROJR_PYTHON, else ",
         "python3, else python). ",
         problem
@@ -334,7 +364,7 @@
   revision = .hf_revision(target)
 ) {
   args <- .hf_args(target)
-  args$revision <- revision
+  args$revision <- if (!.hf_is_bucket(target)) revision
   args$path <- .hf_prefix(target)
   out <- .hf_helper_run("snapshot", args)
   files <- out$files
@@ -351,6 +381,7 @@
   list(
     key = .hf_target_key(target),
     oid = out$oid,
+    bucket_state = out$bucket_state,
     files = data.frame(
       path = get("path", NA_character_),
       blob_id = get("blob_id", NA_character_),
@@ -484,14 +515,22 @@
     }
     args <- .hf_args()
     args$revision <- snapshot$oid
+    args$path <- if (.hf_is_bucket()) .hf_prefix()
+    args$bucket_state <- snapshot$bucket_state
     if (is.finite(limit)) {
       args$max_bytes <- limit
     }
     args$files <- lapply(which(!staged), function(i) {
-      list(
+      item <- list(
         path_in_repo = keys[[i]],
         dest = normalizePath(paths[[i]], winslash = "/", mustWork = FALSE)
       )
+      if (.hf_is_bucket()) {
+        index <- match(keys[[i]], snapshot$files$path)
+        item$xet_hash <- snapshot$files$blob_id[[index]]
+        item$size <- snapshot$files$size[[index]]
+      }
+      item
     })
     .hf_helper_run("download", args)
   }
@@ -556,6 +595,13 @@
 # One commit on top of the session's last commit. A 412 means another commit
 # landed in between.
 .hf_session_commit <- function(session, operations, message) {
+  if (.hf_is_bucket(session$target)) {
+    .hf_helper_run(
+      "commit",
+      c(.hf_args(session$target), list(operations = operations))
+    )
+    return(invisible(NULL))
+  }
   args <- c(
     .hf_args(session$target),
     list(parent = session$oid, message = message, operations = operations)
@@ -629,8 +675,16 @@
   }
   .hf_writing({
     session <- .hf_session()
-    caps <- .hf_commit_caps()
     sizes <- file.size(paths)
+    if (.hf_is_bucket(session$target)) {
+      # The SDK chunks the transfer and uploads each chunk in a Xet group.
+      .hf_session_commit(session, unname(Map(.hf_op_add, keys, paths)), NULL)
+      .hf_remote_add(session, keys, sizes)
+      session$deletes <- setdiff(session$deletes, keys)
+      session$meta[intersect(keys, names(session$meta))] <- NULL
+      return(invisible(TRUE))
+    }
+    caps <- .hf_commit_caps()
     start <- 1L
     while (start <= length(keys)) {
       end <- start
@@ -738,8 +792,19 @@
       ": ",
       lock,
       " exists. ",
-      "Wait for an active publisher to finish. If publication was interrupted, ",
-      'see the Hugging Face recovery instructions in vignette("send-to-remotes").'
+      "Wait for an active publisher to finish. ",
+      if (.hf_is_bucket()) {
+        paste0(
+          "If publication was interrupted, use projr_publish_retry() in ",
+          "the original publishing checkout. Without a saved receipt, ",
+          "inspect the partial publication before removing the marker."
+        )
+      } else {
+        paste0(
+          "If publication was interrupted, see the Hugging Face recovery ",
+          'instructions in vignette("send-to-remotes").'
+        )
+      }
     ),
     class = c("projr_build_locked", "projr_error"),
     call = NULL
@@ -756,6 +821,15 @@
   lock <- .hf_publish_lock(remote_pre)
   if (.hf_exists(lock)) {
     .hf_publish_locked(lock)
+  }
+  if (.hf_is_bucket()) {
+    .hf_helper_run(
+      "bucket_check",
+      c(
+        .hf_args(),
+        list(path = .hf_prefix(), bucket_state = .hf_snapshot()$bucket_state)
+      )
+    )
   }
   invisible(TRUE)
 }
@@ -784,13 +858,18 @@
   .hf_state$snapshot <- NULL
   snapshot <- .hf_snapshot()
   lock <- .hf_publish_lock(remote_pre)
-  if (lock %in% snapshot$files$path) {
+  if (
+    lock %in%
+      snapshot$files$path &&
+      !(.hf_is_bucket(target) && !is.null(.hf_bucket_retry_marker(lock)))
+  ) {
     .hf_publish_locked(lock)
   }
   version <- .version_get()
   tag <- .hf_tag_name(remote_pre, version)
   if (
-    identical(target[["structure"]] %||% "archive", "archive") &&
+    !.hf_is_bucket(target) &&
+      identical(target[["structure"]] %||% "archive", "archive") &&
       tag %in% .hf_tags(target) &&
       !.hf_tag_matches_run(target, tag, remote_pre, version)
   ) {
@@ -818,20 +897,20 @@
     "attempt-",
     gsub("-", "", uuid::UUIDgenerate(use.time = FALSE))
   )
+  session$attempt <- attempt
   path <- file.path(session$stage, "publish.json")
-  writeLines(
-    as.character(jsonlite::toJSON(
-      list(
-        attempt_id = attempt,
-        version = version,
-        labels = as.list(labels),
-        started_at = .pub_time_utc()
-      ),
-      auto_unbox = TRUE,
-      pretty = TRUE
-    )),
-    path
+  marker <- list(
+    attempt_id = attempt,
+    version = version,
+    labels = as.list(labels),
+    started_at = .pub_time_utc()
   )
+  if (.hf_is_bucket(target)) {
+    marker$run_id <- Sys.getenv("PROJR_BUILD_UUID")
+    marker$title <- target$title
+  }
+  jsonlite::write_json(marker, path, auto_unbox = TRUE, pretty = TRUE)
+
   tryCatch(
     .hf_session_commit(
       session,
@@ -863,6 +942,12 @@
   session <- .hf_session()
   if (is.null(session) || !isTRUE(session$publish) || session$closed) {
     return(invisible(FALSE))
+  }
+  if (.hf_is_bucket(session$target)) {
+    .hf_bucket_close(session)
+    session$closed <- TRUE
+    .hf_state$snapshot <- NULL
+    return(invisible(TRUE))
   }
   session$deletes <- union(session$deletes, session$lock)
   .hf_commit_staged(session, paste0("projr: publish ", session$tag))
@@ -914,6 +999,14 @@
 # `publish.json` again. Otherwise the repository is partly updated, so leave
 # it to warn readers and later publications.
 .hf_publish_abort <- function(session) {
+  if (.hf_is_bucket(session$target)) {
+    where <- .hf_where()
+    lock <- session$lock
+    .cli_info(
+      "Publication to {where} did not finish. {lock} marks the incomplete publication."
+    )
+    return(invisible(FALSE))
+  }
   if (session$data_commits == 0L) {
     removed <- tryCatch(
       {

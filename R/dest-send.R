@@ -47,16 +47,10 @@
     on.exit(.pub_state$generated <- previous, add = TRUE)
   }
   completed <- character()
-  for (key in names(plan)) {
-    entry <- plan[[key]]
+  for (group in .dest_send_groups(plan)) {
+    key <- paste(names(group), collapse = ", ")
     tryCatch(
-      .dest_send_title(
-        entry$title,
-        entry$type,
-        bump_component,
-        entry$archive,
-        entry$always
-      ),
+      .dest_send_group(group, bump_component),
       error = function(e) {
         e$message <- paste0(
           conditionMessage(e),
@@ -69,9 +63,41 @@
         stop(e)
       }
     )
-    completed <- c(completed, key)
+    completed <- c(completed, names(group))
   }
   invisible(length(plan) > 0L)
+}
+
+# A group shares one metadata namespace. Prefixed projects sharing a GitHub
+# release retain independent bundles, and CAS destinations are already disjoint.
+.dest_send_groups <- function(plan) {
+  places <- vapply(
+    seq_along(plan),
+    function(i) {
+      entry <- plan[[i]]
+      key <- names(plan)[[i]]
+      if (identical(entry$target$structure, "cas")) {
+        return(key)
+      }
+      prepared <- .pub_state$prepared[[key]]
+      place <- prepared$place %||%
+        .with_remote_target(
+          entry$type,
+          entry$target,
+          .pub_place(
+            entry$type,
+            .pub_remote_pre(
+              entry$type,
+              entry$target,
+              c(entry$labels, entry$release_items)[[1L]]
+            )
+          )
+        )
+      paste(entry$type, place, sep = "\r")
+    },
+    ""
+  )
+  lapply(unique(places), function(place) plan[places == place])
 }
 
 .dest_send_plan <- function(
@@ -388,12 +414,37 @@
     target$structure,
     target$transport
   )
-  content_vec <- content_vec[!content_vec %in% release_items]
+  .dest_send_group(
+    list(list(
+      title = title,
+      type = type,
+      target = target,
+      archive = archive_type,
+      always = always_archive,
+      labels = setdiff(content_vec, release_items),
+      release_items = release_items
+    )),
+    bump_component
+  )
+}
+
+.dest_send_group <- function(entries, bump_component) {
+  first <- entries[[1L]]
+  type <- first$type
+  target <- first$target
+  title <- first$title
+  content_vec <- unlist(lapply(entries, `[[`, "labels"), use.names = FALSE)
+  release_items <- unlist(
+    lapply(entries, `[[`, "release_items"),
+    use.names = FALSE
+  )
   if (!length(content_vec) && !"package" %in% release_items) {
     return(invisible(TRUE))
   }
-  shown <- .remote_shown(type, title, target)
-  .cli_info("Updating {shown}")
+  for (entry in entries) {
+    shown <- .remote_shown(type, entry$title, entry$target)
+    .cli_info("Updating {shown}")
+  }
   if (identical(target$structure, "cas")) {
     return(.with_remote_target(
       type,
@@ -423,11 +474,21 @@
     }
     # Hold one claim for the whole publication, and check the history before
     # anything is sent.
+    recovered <- .pub_recover(type, remote_pre)
+    local_state <- type == "local" &&
+      dir.exists(file.path(remote_pre, ".projr"))
     release <- .pub_claim(type, remote_pre, shared = TRUE, labels = content_vec)
+    github <- type == "github" && !is.null(.pub_state$github)
+    previous_transfer <- .pub_state$transfer
+    transfer <- new.env(parent = emptyenv())
+    transfer$type <- type
+    .pub_state$transfer <- transfer
+    on.exit(.pub_state$transfer <- previous_transfer, add = TRUE)
     prepared <- NULL
     checked <- FALSE
     sent <- character()
-    local_backup <- NULL
+    local_backup <- journal <- NULL
+    started <- FALSE
     completed <- FALSE
     recovery_failed <- FALSE
     tryCatch(
@@ -436,34 +497,58 @@
         prepared <- .pub_take_prepared(type, title) %||%
           .pub_prepare(type, remote_pre)
         observed <- .pub_check_observation(type, prepared)
+        transfer$recovered <- recovered || isTRUE(prepared$recovered)
+        for (entry in entries[-1L]) {
+          alias <- .pub_state$prepared[[paste(type, entry$title, sep = ":")]]
+          .pub_check_observation(type, alias)
+        }
         checked <- TRUE
-        if (type == "github") {
+        if (type %in% c("local", "s3") || github) {
+          journal <- .pub_journal_start(
+            type,
+            remote_pre,
+            prepared,
+            local_state,
+            attr(release, "claim")
+          )
+        }
+        .pub_advance_generation(type, remote_pre)
+        if (type == "s3") {
+          .pub_state$s3_journal <- journal
+        }
+        if (github) {
           .pub_github_stage(remote_pre, prepared, observed)
-          if (identical(target$structure, "latest")) {
-            .pub_state$github$backups <- list()
-          }
+          .pub_state$github$backups <- list()
+          .pub_state$github$structure <- target$structure
         }
-        if (type == "local" && identical(target$structure, "latest")) {
+        if (type == "local") {
           local_backup <- .pub_local_backup(remote_pre, target, content_vec)
+          .pub_journal_update(journal, list(local = local_backup$state))
         }
+        started <- TRUE
         if ("package" %in% release_items) {
           .build_release_package_send()
           sent <- "package"
         }
         records <- list()
-        for (index in seq_along(content_vec)) {
-          records[[index]] <- .dest_send_label(
-            content_vec[[index]],
-            title,
-            type,
-            .build_get_output_run(bump_component),
-            archive_type,
-            always_archive,
-            index == length(content_vec)
-          )
-          sent <- c(sent, content_vec[[index]])
+        for (entry in entries) {
+          if (type == "github") {
+            options(projr.github.split = entry$target$send$split)
+          }
+          for (label in entry$labels) {
+            records[[length(records) + 1L]] <- .dest_send_label(
+              label,
+              entry$title,
+              type,
+              .build_get_output_run(bump_component),
+              entry$archive,
+              entry$always,
+              length(records) + 1L == length(content_vec)
+            )
+            sent <- c(sent, label)
+          }
         }
-        # Every selected label reached the destination: record the publication.
+        # Finalize the shared destination only after every title has sent.
         .pub_write(type, target, records, prepared)
         .pub_finish(type, remote_pre)
         completed <- TRUE
@@ -487,13 +572,24 @@
         ))
       },
       finally = {
-        if (!completed && (type == "github" || !is.null(local_backup))) {
+        if (type == "s3") {
+          .pub_state$s3_journal <- NULL
+        }
+        if (!completed && started && !is.null(journal)) {
           suspendInterrupts(tryCatch(
             {
-              if (type == "github") {
+              if (github) {
                 .pub_github_rollback()
               }
-              if (!is.null(local_backup)) local_backup$restore()
+              if (!is.null(local_backup)) {
+                local_backup$restore()
+              }
+              if (type == "s3") {
+                .pub_s3_restore(journal, remote_pre)
+              }
+              .pub_journal_update(journal, list(rolled_back = TRUE))
+              recovery <- readRDS(.path_join_remote(journal, "state.rds"))
+              .pub_recover_receipt(type, remote_pre, recovery)
             },
             error = function(rollback) {
               recovery_failed <<- TRUE
@@ -504,23 +600,31 @@
             }
           ))
         }
-        if (checked && !completed && !recovery_failed) {
+        if (checked && !completed && is.null(journal)) {
           try(.pub_pending_observe(type, prepared), silent = TRUE)
         }
-        if (!is.null(local_backup) && (completed || local_backup$restored)) {
-          unlink(local_backup$path, recursive = TRUE, expand = FALSE)
-        }
         if (!is.null(prepared)) {
-          if (recovery_failed && type == "github") {
-            message(
-              "Copies of the original GitHub assets are in ",
-              prepared$workspace
+          unlink(prepared$workspace, recursive = TRUE, expand = FALSE)
+        }
+        if (!is.null(journal) && !recovery_failed) {
+          .pub_journal_update(journal, list(finished = TRUE))
+        }
+        if (recovery_failed) {
+          .pub_journal_update(journal, list(quiescent = TRUE))
+          release(keep = TRUE)
+        } else {
+          release()
+          if (!is.null(local_backup)) {
+            unlink(local_backup$path, recursive = TRUE, expand = FALSE)
+            .build_lock_remove_empty_dir(
+              file.path(remote_pre, ".projr"),
+              !local_state
             )
-          } else {
-            unlink(prepared$workspace, recursive = TRUE, expand = FALSE)
+          }
+          if (!is.null(journal)) {
+            unlink(journal, recursive = TRUE, expand = FALSE)
           }
         }
-        release()
       }
     )
   })

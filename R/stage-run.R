@@ -50,7 +50,12 @@
 
 # Include empty directories, hidden files and the distinction between an empty
 # and a missing root. Links and special files have no portable byte snapshot.
-.stage_directory <- function(path) {
+.stage_directory <- function(
+  path,
+  algorithm = .yml_settings_hash_algorithm(),
+  engine = .yml_settings_hash_engine(),
+  cores = .yml_settings_hash_cores()
+) {
   if (!dir.exists(path)) {
     if (file.exists(path) || fs::is_link(path)) {
       return(NA_character_)
@@ -71,7 +76,12 @@
   .stage_digest(list(
     names = as.character(fs::path_rel(entries, start = path)),
     types = types,
-    hashes = unname(.hash_file(entries[types == "file"]))
+    hashes = unname(.hash_file(
+      entries[types == "file"],
+      engine,
+      cores,
+      algorithm
+    ))
   ))
 }
 

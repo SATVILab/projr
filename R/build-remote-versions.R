@@ -236,7 +236,10 @@
     source$target <- target
     empty <- .with_s3_target(target, {
       !.s3_exists(.s3_key(source$root, "VERSION")) &&
-        !length(.s3_list(source$root))
+        !length(setdiff(
+          .s3_list_rel(source$root),
+          ".projr/publication-generation"
+        ))
     })
     if (empty) {
       return(NULL)
@@ -265,7 +268,14 @@
           character()
         }
       )
-      if (!length(entries)) return(NULL)
+      if (
+        !length(setdiff(
+          as.character(fs::path_rel(entries, source$root)),
+          ".projr"
+        ))
+      ) {
+        return(NULL)
+      }
     }
   }
   version <- .get_archive_version(source, workspace)
