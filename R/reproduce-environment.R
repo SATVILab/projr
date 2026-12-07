@@ -1,4 +1,9 @@
-.reproduce_run <- function(version, scratch, renv_profile = NULL) {
+.reproduce_run <- function(
+  version,
+  scratch,
+  renv_profile = NULL,
+  cached = character()
+) {
   root <- getwd()
   lockfile <- if (
     !is.null(renv_profile) && !identical(renv_profile, "default")
@@ -132,7 +137,7 @@
   }
   call(
     .reproduce_worker,
-    list(version, method, analysis_libs, driver, libs, renv_profile)
+    list(version, method, analysis_libs, driver, libs, renv_profile, cached)
   )
 }
 
@@ -187,7 +192,8 @@
   analysis_libs,
   driver,
   bootstrap_libs,
-  renv_profile = NULL
+  renv_profile = NULL,
+  cached = character()
 ) {
   if (method == "session") {
     message(
@@ -204,7 +210,7 @@
     R_LIBS_USER = child_libs,
     R_LIBS_SITE = "NULL"
   )
-  get(".reproduce_render", envir = ns)(version)
+  get(".reproduce_render", envir = ns)(version, cached = cached)
   available <- utils::installed.packages(
     lib.loc = unique(c(analysis_libs, .Library)),
     noCache = TRUE
