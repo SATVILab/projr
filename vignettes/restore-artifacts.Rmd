@@ -295,14 +295,11 @@ projr_source(remote = "local:network-backup")
 
 ## Keep verified inputs for offline restores
 
-Set `settings.content-cache: true` to keep verified file contents
-across downloads and restores. Set `directories.<label>.cache` to
-override the default for an individual label.
+Set `content: true` on one cache directory label to keep verified file
+contents across downloads and restores. Set `cache: false` on an individual
+label to disable both cache reads and writes for it.
 
 ```yaml
-settings:
-  content-cache: true
-
 directories:
   raw-survey:
     path: _raw_data/survey
@@ -312,14 +309,14 @@ directories:
   cache:
     path: _tmp
     projr: true
-    cache-store: true
+    content: true
 ```
 
-Here `_tmp/.projr/content/cache/` stores the file objects and `_tmp/projr/`
-holds the build working directories. The flags can use separate cache labels.
-With no `cache-store: true` label, projr stores objects in
-`.projr/content/cache/` in the checkout. Set a machine-specific path in
-`_projr-local.yml`. External locations follow the approval rules in
+Here `_tmp/content/` stores the file objects and `_tmp/projr/` holds
+the build working directories. The flags can use separate cache labels.
+Omit `path` on the selected content cache label to use `.projr/cache/content/`.
+This shorthand applies only to the selected label. Set a machine-specific
+path in `_projr-local.yml`. External locations follow the approval rules in
 `projr_path_allow()`.
 
 A complete cached snapshot can satisfy `projr_restore()` when the checkout
@@ -327,10 +324,16 @@ has its manifest. It can also satisfy an exact version request to a named
 or configured `projr_source()` remote after that snapshot has been fetched.
 Requests for the latest version or a version prefix still consult the
 remote. Use `cue = "always"` to check the remote again with `projr_source()`.
+Use `inspect = "file"` with that cue to verify and retain an archive copy
+even when the working files already match. Enabling caching while a
+working snapshot is current may leave the store empty until a verified fetch.
+Older last-fetch records without a concrete source identity still protect
+local edits. An exact version request checks the archive once to establish
+which producer supplied that version.
 
 Projr verifies filenames and hashes in staging and applies the usual
 local-edit protections. If an object is missing or corrupt, projr tries the
-archive. The managed `.projr/content/cache/` subtree is excluded from published cache
+archive. The managed `content/` subtree is excluded from published cache
 labels and preserved when clearing or restoring ordinary analysis cache
 files. To reclaim its disk space, remove the managed subtree when no
 projects are using it. The next fetch can repopulate it.

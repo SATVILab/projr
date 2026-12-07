@@ -184,3 +184,91 @@
   )
   digest::digest(file = canonical, algo = "sha256")
 }
+
+.source_target_record <- function(type, title, def, record) {
+  if (is.null(record$destinations[[type]][[title]]$destination)) {
+    return(record)
+  }
+  previous <- .yml_remote_definition(type, title, record$yml)
+  keys <- switch(
+    type,
+    local = "path",
+    github = c("repo", "tag", "title"),
+    s3 = c("bucket", "endpoint", "prefix"),
+    hf = c("repo", "repo-type", "revision", "prefix"),
+    character()
+  )
+  # Keep recorded template expansions only while the configured address
+  # still describes the same source.
+  for (key in keys) {
+    if (!identical(previous[[key]], def[[key]])) {
+      record$destinations[[type]][[title]] <- NULL
+      break
+    }
+  }
+  record
+}
+
+.source_remote_identity <- function(type, title, def, record, version) {
+  def[c("get", "send", "content", "token")] <- NULL
+  address <- if (type == "project") {
+    def$repo %||% as.character(fs::path_abs(def$path, start = .path_get()))
+  } else {
+    .get_remote_target(
+      type,
+      title,
+      def,
+      record,
+      version,
+      .template_checkout_head(),
+      optional = TRUE
+    )
+  }
+  if (is.null(address)) {
+    return(NULL)
+  }
+  if (type == "local") {
+    address <- as.character(fs::path_abs(address, start = .path_get()))
+  }
+  if (type == "github" && !identical(def$transport, "zenodo")) {
+    def$repo <- def$repo %||% with_dir(.path_get(), .gh_repo_get())
+  }
+  list(type = type, definition = def, address = address)
+}
+
+.source_identity_key <- function(source, label, version) {
+  type <- source$type
+  if (
+    type %in%
+      c("url", "zenodo") ||
+      identical(.source_project_def(source)$stage, "dev")
+  ) {
+    return(NULL)
+  }
+  # Archive history is resolved in the consumer's current context. The pin
+  # selects a producer version within that concrete archive.
+  record <- if (type != "project") .buildlog_record(NULL)
+  current <- if (type != "project") {
+    record$version %||%
+      tryCatch(.restore_build_version(NULL), error = function(e) NULL)
+  }
+  def <- .yml_remote_definition(type, source$title)
+  identity <- tryCatch(
+    .source_remote_identity(
+      type,
+      source$title,
+      def,
+      .source_target_record(type, source$title, def, record),
+      current
+    ),
+    error = function(e) NULL
+  )
+  if (!is.null(identity)) {
+    .stage_digest(list(
+      identity,
+      .source_from(source, label),
+      version,
+      .source_selection_digest(source, label)
+    ))
+  }
+}

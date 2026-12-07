@@ -83,9 +83,9 @@
     types = types,
     hashes = unname(.hash_file(
       entries[types == "file"],
-      engine,
-      cores,
-      algorithm
+      algorithm = algorithm,
+      engine = engine,
+      cores = cores
     ))
   ))
 }

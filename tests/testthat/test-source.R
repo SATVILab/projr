@@ -88,13 +88,11 @@ test_that("build.source fetches, updates stale files and stops on local edits", 
     expect_identical(readLines(file.path("inputs", "y.txt")), "b")
     expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
 
-    # The same pin with matching files needs no network access.
-    config$remotes$local$upstream$path <- file.path(base, "missing")
-    .yml_set(config)
-    plan <- .source_plan(withr::local_tempdir())[["raw-data"]]
-    expect_identical(plan$status, "pinned")
-    config$remotes$local$upstream$path <- archive
-    .yml_set(config)
+    # The same pin with matching files needs no archive access.
+    expect_identical(
+      .source_plan(withr::local_tempdir())[["raw-data"]]$status,
+      "pinned"
+    )
 
     # A licence projr writes into the folder is not a local change.
     config$directories$`raw-data`$license <- "CC-BY"

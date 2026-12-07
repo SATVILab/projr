@@ -311,13 +311,13 @@ test_that("replay protects a managed store inside an analysis cache", {
     writeLines(
       c(
         "directories:",
-        "  cache: {path: scratch, cache-store: true}",
+        "  cache: {path: scratch, content: true}",
         "  output: {path: results}",
         "build: {scripts: []}"
       ),
       "_projr.yml"
     )
-    managed <- "scratch/.projr/content/cache"
+    managed <- "scratch/content"
     fs::dir_create(managed)
     writeLines("retain", file.path(managed, "object"))
     staged <- withr::local_tempdir()
