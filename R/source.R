@@ -739,6 +739,7 @@ projr_source <- function(
     plan[["version"]] <- version
     plans[[label]] <- plan
   }
+  .pub_check_source_generations(resolved$sources)
   plans
 }
 

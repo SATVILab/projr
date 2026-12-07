@@ -135,15 +135,11 @@ test_that("an accepted build retries only its pending archive with the saved byt
       writeLines("from build", frozen)
       # A stale attempt must leave all of the other writer's bytes in place.
       version_file <- file.path(second, "VERSION")
-      version_before <- readBin(
-        version_file,
-        "raw",
-        n = file.size(version_file)
-      )
+      expect_false(file.exists(version_file))
       writeLines("Project: 9.0.0", version_file)
       expect_error(projr_publish_retry(project = project), "archive changed")
       expect_identical(readLines(version_file), "Project: 9.0.0")
-      writeBin(version_before, version_file)
+      unlink(version_file)
       # Lose the local acknowledgment after the second archive has completed.
       save_receipt <- .pub_pending_save
       lose_ack <- TRUE

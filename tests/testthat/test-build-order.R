@@ -120,6 +120,43 @@ test_that("post hooks run on the completed build with the released version", {
   expect_identical(readLines("seen.txt"), c("0.0.2", "v0.0.2"))
 })
 
+test_that("deprecated script helpers use production hook timing for any bump", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  projr_yml_remote_add_local(
+    "archive",
+    path = "_archive",
+    content = "output",
+    dest = TRUE
+  )
+  writeLines(
+    'writeLines(projr::projr_version_get(), "pre-version.txt")',
+    "legacy-pre.R"
+  )
+  writeLines(
+    'writeLines(readLines("_archive/VERSION"), "published-version.txt")',
+    "legacy-post.R"
+  )
+  expect_warning(
+    projr_yml_script_add_pre("legacy-pre.R", "prepare"),
+    "before the pre-build commit and version bump",
+    class = "deprecatedWarning"
+  )
+  expect_warning(
+    projr_yml_script_add_post("legacy-post.R", "publish", cue = "major"),
+    "Post hooks run after publication",
+    class = "deprecatedWarning"
+  )
+  projr_yml_script_rm("publish")
+
+  expect_true(projr_build_patch(msg = "Deprecated hooks", project = project))
+  expect_identical(readLines("pre-version.txt"), "0.0.1")
+  expect_identical(
+    readLines("published-version.txt"),
+    readLines("_archive/VERSION")
+  )
+})
+
 test_that("a failing post hook keeps the completed build", {
   skip_if(.is_test_select())
   project <- .test_order_project()

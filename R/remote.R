@@ -1000,6 +1000,11 @@
 .remote_file_add <- function(type, remote, path_dir_local, fn, ...) {
   .assert_in_single(type, .opt_remote_get_type(), TRUE)
 
+  # Batch transports can bypass the single-object PUT path.
+  if (type == "s3" && length(fn)) {
+    .pub_s3_backup(.s3_key_vec(file.path(remote, fn)))
+  }
+
   switch(
     type,
     "local" = .remote_file_add_local(

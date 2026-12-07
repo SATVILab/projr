@@ -1,5 +1,6 @@
-# Stage every selected label beside its destination. Committing by rename lets
-# a failed download leave all destination directories as they were. `option`
+# Verify every selected label in private before writing to the destination.
+# Install by rename once the archive and local destination have been checked.
+# `option`
 # names the caller's argument that allows replacing local changes.
 .get_install <- function(
   sources,
@@ -90,15 +91,21 @@
       )
     }
   }
-  fs::dir_create(out)
-  lockpath <- file.path(out, ".projr-get.lock")
-  if (fs::link_exists(lockpath)) {
-    stop("Output lock is a symbolic link.", call. = FALSE)
+  local_snapshot <- function(label) {
+    .stage_directory(
+      paths[[label]],
+      hashing$algorithm,
+      hashing$approach,
+      hashing$cores,
+      exclude = reserved[[label]]
+    )
   }
-  lock <- filelock::lock(lockpath)
-  on.exit(filelock::unlock(lock), add = TRUE)
+  before <- stats::setNames(lapply(labels, local_snapshot), labels)
   stages <- installed <- keep_existing <- character()
   moved <- list()
+  snapshots <- if (require_archive) {
+    stats::setNames(rep(NA_character_, length(labels)), labels)
+  }
   done <- FALSE
   on.exit(
     {
@@ -216,8 +223,7 @@
         )
       }
       source <- cas[[1L]]
-      fs::dir_create(dirname(path))
-      stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+      stages[[label]] <- .dir_create_private(".projr-get-", workspace)
       dest <- file.path(stages[[label]], "new")
       project_sources <- Filter(
         function(s) s$type %in% c("metadata", "project"),
@@ -283,6 +289,9 @@
         keep_existing <- c(keep_existing, label)
       } else {
         check_changes(existing, snap$files, setdiff(dirs, selected))
+      }
+      if (require_archive) {
+        snapshots[[label]] <- roots[[1L]]
       }
       next
     }
@@ -397,8 +406,7 @@
           file.path(path, files),
           file.path(dirname(path), ".projr-get-00000000", "new", files)
         ))
-        fs::dir_create(dirname(path))
-        stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+        stages[[label]] <- .dir_create_private(".projr-get-", workspace)
       }
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
@@ -446,7 +454,8 @@
       } else if (source$type == "hf") {
         found <- .with_hf_target(
           source$target,
-          .get_hf_label(source, label, version, snap, dest, hashing)
+          .get_hf_label(source, label, version, snap, dest, hashing),
+          snapshot = source$hf_snapshot
         )
       } else if (source$type == "github") {
         found <- .with_github_token(
@@ -490,7 +499,11 @@
         call. = FALSE
       )
     }
+    if (require_archive) {
+      snapshots[[label]] <- snap$id %||% NA_character_
+    }
   }
+  .pub_check_source_generations(sources)
   if (!is.null(cache_root)) {
     for (label in intersect(names(prepared), cache_labels)) {
       entry <- prepared[[label]]
@@ -503,6 +516,34 @@
         entry$directories <- as.list(entry$directories)
         .content_cache_record_write(cache_records[[label]], entry)
       }
+    }
+  }
+  replace <- setdiff(
+    names(stages)[dir.exists(file.path(stages, "new"))],
+    keep_existing
+  )
+  if (length(replace)) {
+    fs::dir_create(out)
+    lockpath <- file.path(out, ".projr-get.lock")
+    .path_check_no_links(out, ".projr-get.lock")
+    lock <- filelock::lock(lockpath)
+    on.exit(filelock::unlock(lock), add = TRUE)
+    current <- stats::setNames(lapply(replace, local_snapshot), replace)
+    if (!identical(before[replace], current)) {
+      stop(
+        "The local destination changed while the archive was being read.",
+        call. = FALSE
+      )
+    }
+  }
+  for (label in replace) {
+    path <- paths[[label]]
+    fs::dir_create(dirname(path))
+    from <- file.path(stages[[label]], "new")
+    stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
+    to <- file.path(stages[[label]], "new")
+    if (!suppressWarnings(file.rename(from, to))) {
+      fs::dir_copy(from, to)
     }
   }
   backup <- function(path, to, label) {
@@ -521,10 +562,7 @@
     }
     installed <<- c(installed, path)
   }
-  for (label in setdiff(
-    names(stages)[dir.exists(file.path(stages, "new"))],
-    keep_existing
-  )) {
+  for (label in replace) {
     path <- paths[[label]]
     new <- file.path(stages[[label]], "new")
     original <- file.path(stages[[label]], "original")
@@ -558,6 +596,9 @@
   }
   done <- TRUE
   .cli_success("Verified {paste(labels, collapse = ', ')} for build {version}")
+  if (require_archive) {
+    attr(paths, "snapshots") <- snapshots
+  }
   paths
 }
 
@@ -798,10 +839,10 @@
 
 # As `.get_s3_label()`, for a Hugging Face repository.
 .get_hf_label <- function(source, label, version, snap, dest, hashing) {
+  .hf_check_not_publishing(source$root)
   if (!length(snap$files)) {
     return(TRUE)
   }
-  .hf_check_not_publishing(source$root)
   for (v in unique(c(version, snap$versions))) {
     key <- .hf_key(.remote_get_path_rel_hierarchy(
       source$root,

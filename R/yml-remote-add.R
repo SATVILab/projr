@@ -24,18 +24,18 @@
 #'   project root.
 #' @param repo character or NULL. For GitHub, the repository (`owner/repo`);
 #'   defaults to the project's own repository. For Hugging Face (required),
-#'   the Hub repository (`namespace/name`), which must already exist.
+#'   the Hub repository or bucket (`namespace/name`), which must already exist.
 #' @param tag character or NULL. GitHub release tag; defaults to `title`.
 #' @param branch character or NULL. Branch a new release tag targets.
 #' @param bucket character. S3 bucket, which must already exist.
 #' @param prefix character or NULL. Key prefix in the bucket, or path prefix
-#'   in the Hugging Face repository; the root by default. For GitHub, the
+#'   in the Hugging Face repository or bucket; the root by default. For GitHub, the
 #'   start of every asset name (`<prefix>-output-v1.2.3.zip`), so several
 #'   projects can share one release; none by default.
-#' @param repo_type "dataset" or "model". Hugging Face repository type.
+#' @param repo_type "dataset", "model" or "bucket". Hugging Face storage type.
 #'   Default (NULL) is "dataset".
 #' @param revision character or NULL. Hugging Face branch to publish to and
-#'   read from. Default (NULL) is "main".
+#'   read from. Default (NULL) is "main" for repositories. Omit for buckets.
 #' @param token character or NULL. The name of the token this remote uses,
 #'   never the token itself, so `_projr.yml` can be shared: each person stores
 #'   their own token under the same name. The name is upper-cased, with other
