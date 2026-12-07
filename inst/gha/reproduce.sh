@@ -17,6 +17,8 @@ sandbox=(
   --ro-bind /usr /usr --ro-bind /opt /opt
   --ro-bind /bin /bin --ro-bind /lib /lib --ro-bind-try /lib64 /lib64
   --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache
+  --ro-bind /etc/os-release /etc/os-release
+  --ro-bind-try /var/lib/dpkg/status /var/lib/dpkg/status
   --ro-bind-try /etc/alternatives /etc/alternatives
   --ro-bind-try /etc/R /etc/R --ro-bind-try /etc/fonts /etc/fonts
   --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group

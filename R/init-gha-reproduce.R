@@ -78,6 +78,12 @@
   # Keep the cellar outside the checkout for the offline installation.
   dir.create(cellar, showWarnings = FALSE)
   renv::retrieve(lockfile = lockfile, destdir = cellar, project = getwd())
+  # renv initializes Bioconductor before restoring any locked packages.
+  if (
+    !is.null(lock$Bioconductor$Version) && is.null(lock$Packages$BiocManager)
+  ) {
+    renv::retrieve("BiocManager", destdir = cellar, project = getwd())
+  }
   invisible(NULL)
 }
 
@@ -90,25 +96,45 @@
     )
   }
   # Index downloaded sources as a local repository for offline installation.
-  deps <- metadata$get_deps()
-  base <- rownames(utils::installed.packages(
-    lib.loc = .Library,
-    priority = "base"
-  ))
-  packages <- setdiff(deps$package[deps$type != "Enhances"], c("R", base))
+  plan <- tryCatch(
+    pak::pkg_deps("deps::.", dependencies = TRUE),
+    error = function(error) {
+      stop(
+        "Could not resolve DESCRIPTION for offline replay. Record required versions in renv.lock.\n",
+        conditionMessage(error),
+        call. = FALSE
+      )
+    }
+  )
+  sources <- plan[plan$type != "deps", ]
+  if (any(sources$type != "standard" | sources$platform != "source")) {
+    stop(
+      "Record dependencies without a standard package source in renv.lock.",
+      call. = FALSE
+    )
+  }
   contrib <- file.path(repository, "src", "contrib")
   dir.create(contrib, recursive = TRUE, showWarnings = FALSE)
-  if (length(packages)) {
-    staging <- tempfile("projr-package-sources-", tmpdir = dirname(repository))
-    on.exit(unlink(staging, recursive = TRUE))
-    downloaded <- pak::pkg_download(
-      packages,
-      staging,
-      dependencies = NA,
-      platforms = "source"
-    )
-    sources <- unique(downloaded$fulltarget[file.exists(downloaded$fulltarget)])
-    fs::file_move(sources, file.path(contrib, basename(sources)))
+  for (index in seq_len(nrow(sources))) {
+    package <- sources$package[index]
+    version <- sources$version[index]
+    .assert_detect_single(package, "^[A-Za-z][A-Za-z0-9.]*$", TRUE)
+    .assert_detect_single(version, "^[0-9]+([.-][0-9]+)+$", TRUE)
+    dest <- file.path(contrib, paste0(package, "_", version, ".tar.gz"))
+    for (url in sources$sources[[index]]) {
+      tryCatch(.download_file(url, dest), error = function(error) NULL)
+      if (file.exists(dest)) break
+    }
+    if (!file.exists(dest)) {
+      stop(
+        "Could not stage ",
+        package,
+        " ",
+        version,
+        " for replay.",
+        call. = FALSE
+      )
+    }
   }
   tools::write_PACKAGES(contrib, type = "source")
   if (!file.exists(file.path(contrib, "PACKAGES"))) {
@@ -147,7 +173,17 @@
   )
   report <- c(
     result,
-    plan$build[c("version", "branch", "code_commit", "build_commit")]
+    list(
+      replay_mode = "cold",
+      restored_cache = data.frame(label = character(), snapshot = character())
+    ),
+    plan$build[c(
+      "version",
+      "branch",
+      "code_commit",
+      "build_commit",
+      "metadata_commit"
+    )]
   )
   cat(jsonlite::toJSON(report, auto_unbox = TRUE, pretty = TRUE), "\n")
   quit(save = "no", status = if (isTRUE(result$exact)) 0L else 1L)

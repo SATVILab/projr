@@ -65,8 +65,14 @@
   if (!is.null(renv_profile) && method == "renv") {
     vars[["RENV_PROFILE"]] <- renv_profile
   }
-  if (!is.null(cellar)) {
+  if (method == "renv" && !is.null(cellar) && dir.exists(cellar)) {
+    cellar <- normalizePath(cellar, winslash = "/")
     vars[["RENV_PATHS_CELLAR"]] <- cellar
+    vars[["RENV_CONFIG_REPOS_OVERRIDE"]] <- paste0(
+      "file://",
+      if (!startsWith(cellar, "/")) "/",
+      utils::URLencode(cellar)
+    )
   }
   # An activated caller may have supplied absolute paths to its own lockfile,
   # library, or renv profile. Keep the caller's package cache available for reads.
@@ -160,6 +166,27 @@
     message("Restoring packages from ", lockfile)
     library <- renv::paths$library(project = getwd())
     dir.create(library, recursive = TRUE, showWarnings = FALSE)
+    cellar <- Sys.getenv("RENV_PATHS_CELLAR")
+    bootstrap <- list.files(
+      cellar,
+      "^BiocManager_.*[.]tar[.]gz$",
+      full.names = TRUE
+    )
+    if (length(bootstrap)) {
+      Sys.setenv(
+        R_PROFILE_USER = tempfile("projr-no-profile-"),
+        R_ENVIRON_USER = tempfile("projr-no-environ-")
+      )
+      utils::install.packages(
+        bootstrap[[1L]],
+        lib = library,
+        repos = NULL,
+        type = "source"
+      )
+      if (!file.exists(file.path(library, "BiocManager", "DESCRIPTION"))) {
+        stop("Could not install the staged BiocManager source.", call. = FALSE)
+      }
+    }
     renv::restore(
       project = getwd(),
       library = library,

@@ -1124,6 +1124,10 @@ projr version to install. Use a release tag or commit SHA for repeatable setup.
 
 The workflow serializes production builds and uses the Actions bot identity.
 Configure `build.git` and `build.dest` as for a local production build.
+Provide raw inputs in the fresh checkout through `build.source` or a
+provisioning step before the build. The generated workflow sets
+`PROJR_AUTO_INSTALL=false`. Add any packages, system libraries, or external
+tools required by your archive backends to the runner setup.
 The job's `GITHUB_TOKEN` allows it to push and publish in the workflow
 repository when repository and branch rules permit. For an archive in a
 different GitHub repository, set the remote's `token` to a credential name
@@ -1145,10 +1149,19 @@ projr_publish_retry(project = "/path/to/publishing/checkout", version = "1.2.3")
 ```
 
 The retry uses the original version and sends the remaining destinations.
-On a GitHub-hosted runner the checkout is ephemeral. A retry requires retaining
-the original checkout and pending state separately. Use the job log and
-accepted Git commit to identify the build and check publication progress
-before dispatching another production build.
+The generated GitHub-hosted job has no automatic publication recovery after
+the runner is discarded. For retryable publication, use a persistent
+self-hosted runner with a dedicated checkout on persistent storage. Point the
+workflow job at that runner and keep the checkout, verified outputs, and
+`.projr/pending-publications/` after failure. Run the retry there on the
+publishing branch before a fresh checkout or another build replaces its state.
+Keep that state private.
+
+An interrupted Hugging Face bucket publication can leave a marker that
+blocks readers until publication completes. Retain the publishing checkout
+for recovery when using that backend. If a hosted runner has already
+disappeared, use the job log and accepted Git commit to identify the build and
+inspect the destination before dispatching another production build.
 
 ### Isolated reproduction in GitHub Actions
 
@@ -1173,9 +1186,15 @@ Within the VM, Bubblewrap supplies a separate filesystem view, process
 namespace and network namespace for installation, project startup, scripts,
 hooks and renderers. The replay receives the checkout, staged input and
 package files, and runner tools. It has an empty home directory, a restricted
-environment and no outbound network access. A renv lockfile pins dependencies
+environment and runs in a network namespace isolated from the host. The Linux
+fixture in `tests/integration/gha-reproduce.R` exercises this boundary with
+Bubblewrap. Hosted results depend on the runner supporting the same sandbox
+options. A renv lockfile pins dependencies
 to package sources available through a public repository or a checked-in
-renv cellar. A DESCRIPTION alone uses unpinned repository packages. Record
+renv cellar. Some renv versions also request metadata from Git-hosted
+package sources during restore. Such locks can fail offline even after
+the source archives have been downloaded. A DESCRIPTION alone uses unpinned
+repository packages and staging resolves its version constraints before replay. Record
 nonstandard dependencies from `Remotes` or `Additional_repositories` in a
 lockfile. Supply system libraries and tools in the runner setup, and match
 `r_version` to the target analysis when needed.
@@ -1184,6 +1203,9 @@ The job prints the comparison by directory and uploads
 `projr-comparison.json` with the directory and file statuses. A mismatch
 fails the job and still uploads the comparison. The workflow uploads only the
 comparison report.
+The report identifies the code, build and metadata commits and records
+`replay_mode: cold` with an empty `restored_cache` list. Use
+`projr_reproduce(cache = ...)` for a cache-assisted replay.
 
 ### Devcontainer validation
 

@@ -97,7 +97,7 @@ test_that("renv and pak install the selected analysis packages before rendering"
             "License: MIT",
             "Author: Test",
             "Maintainer: Test <test@example.org>",
-            "Imports: replayprobe"
+            "Imports: replayprobe (== 1.2.3)"
           ),
           "DESCRIPTION"
         )
@@ -161,6 +161,16 @@ test_that("renv and pak install the selected analysis packages before rendering"
             finally = stopifnot(file.rename(hidden, repo))
           )
         } else {
+          desc <- readLines("DESCRIPTION")
+          writeLines(
+            sub("== 1.2.3", "== 99.0.0", desc, fixed = TRUE),
+            "DESCRIPTION"
+          )
+          expect_error(
+            .gha_reproduce_description(file.path(scratch, "unavailable")),
+            "Could not resolve DESCRIPTION"
+          )
+          writeLines(desc, "DESCRIPTION")
           mirror <- file.path(scratch, "mirror")
           .gha_reproduce_description(mirror)
           expect_true(file.exists(file.path(
