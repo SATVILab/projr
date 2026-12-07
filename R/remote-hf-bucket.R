@@ -107,8 +107,9 @@
   attempt <- .hf_bucket_retry_marker(lock)
   if (is.null(attempt)) {
     if (!is.null(.hf_bucket_retry_marker(lock, same_title = FALSE))) {
-      # An alias prepared later shares the baseline. The owning title is
-      # retried first and refreshes the alias after completing its send.
+      # Other titles sharing the prefix may prepare from the baseline.
+      # The title named in the marker is responsible for replaying the
+      # close, and grouped publication acknowledges all titles together.
       return(TRUE)
     }
     .hf_publish_locked(lock)
