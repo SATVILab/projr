@@ -219,7 +219,8 @@
         rmd <- any(vapply(
           inputs,
           function(input) {
-            "knitr" %in% .build_quarto_inspect(input)$engines
+            metadata <- .build_quarto_inspect(input)
+            "knitr" %in% c(metadata$engines, metadata$engine)
           },
           logical(1)
         ))

@@ -1,0 +1,22 @@
+specs <- strsplit(trimws(Sys.getenv("PROJR_COMPAT_PACKAGES")), "[[:space:]]+")[[
+  1L
+]]
+for (spec in specs) {
+  fields <- strsplit(spec, "@", fixed = TRUE)[[1L]]
+  installed <- packageVersion(fields[[1L]])
+  cat(fields[[1L]], as.character(installed), "\n")
+  if (length(fields) == 2L && installed != fields[[2L]]) {
+    stop("Expected ", spec, " but installed ", installed, call. = FALSE)
+  }
+}
+cat(R.version.string, "\n")
+cat("libcurl", curl::curl_version()$version, "\n")
+stopifnot(all(nzchar(Sys.which(c("quarto", "pandoc", "git", "uv")))))
+testthat::test_local(
+  filter = paste0(
+    "^(external-compat|build-html|cite|network-hardening|",
+    "publication-git|publication-retry|remote-hf|remote-s3|uv)$"
+  ),
+  reporter = "summary",
+  stop_on_failure = TRUE
+)

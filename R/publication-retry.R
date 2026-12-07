@@ -361,6 +361,7 @@
     stop("Invalid CAS locator commit.", call. = FALSE)
   }
   if (!nzchar(Sys.which("git"))) {
+    .pub_retry_check_gert()
     sha <- tip
     repeat {
       if (identical(sha, target$commit)) {
@@ -448,6 +449,7 @@
       sub("\r$", "", lines(git("show", paste0(commit, ":./", path))))
     }
   } else {
+    .pub_retry_check_gert()
     # gert has no blob reader. Clone locally without a checkout, load the
     # build's index, and restore only the requested metadata in private.
     repo <- gert::git_info()$path
@@ -574,6 +576,18 @@
         call. = FALSE
       )
     }
+  }
+}
+
+.pub_retry_check_gert <- function() {
+  if (
+    !requireNamespace("gert", quietly = TRUE) ||
+      as.package_version(getNamespaceVersion("gert")) < "2.4.0"
+  ) {
+    stop(
+      "Publication retry requires the Git CLI or gert 2.4.0 or later.",
+      call. = FALSE
+    )
   }
 }
 

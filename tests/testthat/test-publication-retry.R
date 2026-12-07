@@ -10,8 +10,9 @@ test_that("an accepted build retries only its pending archive with the saved byt
   first <- file.path(parent, "first")
   second <- file.path(parent, "second")
   git <- function(...) processx::run("git", c(...))
-  git("init", "--quiet", "--bare", "-b", "main", origin)
+  .test_git_init_branch("main", origin, bare = TRUE)
   git("clone", "--quiet", origin, project)
+  git("-C", project, "symbolic-ref", "HEAD", "refs/heads/main")
   withr::local_envvar(c(
     GIT_AUTHOR_NAME = "projr test",
     GIT_COMMITTER_NAME = "projr test",
@@ -97,12 +98,22 @@ test_that("an accepted build retries only its pending archive with the saved byt
             )
           )
         }
-        expect_no_error(verify())
-        index <- file.path(run, "files", "manifests", "output", "versions.csv")
-        index_bytes <- readBin(index, "raw", n = file.size(index))
-        writeLines(readLines(index, n = 1L), index)
-        expect_error(verify(), "manifest index differs")
-        writeBin(index_bytes, index)
+        if (packageVersion("gert") >= "2.4.0") {
+          expect_no_error(verify())
+          index <- file.path(
+            run,
+            "files",
+            "manifests",
+            "output",
+            "versions.csv"
+          )
+          index_bytes <- readBin(index, "raw", n = file.size(index))
+          writeLines(readLines(index, n = 1L), index)
+          expect_error(verify(), "manifest index differs")
+          writeBin(index_bytes, index)
+        } else {
+          expect_error(verify(), "Git CLI or gert 2.4.0")
+        }
       }
       # A checked-in retry record must not authorize publication from a clone.
       git("add", "-f", "--", receipt_path)
@@ -170,13 +181,17 @@ test_that("an accepted build retries only its pending archive with the saved byt
       locator <- trimws(git("rev-parse", "HEAD")$stdout)
       expect_false(identical(locator, commit))
       if (requireNamespace("gert", quietly = TRUE)) {
-        expect_identical(
+        resolve_locator <- function() {
           withr::with_envvar(
             c(PATH = ""),
             .pub_pending_locator(list(commit = commit), locator, "1.0.1")
-          ),
-          locator
-        )
+          )
+        }
+        if (packageVersion("gert") >= "2.4.0") {
+          expect_identical(resolve_locator(), locator)
+        } else {
+          expect_error(resolve_locator(), "Git CLI or gert 2.4.0")
+        }
       }
       git("commit", "--allow-empty", "-m", "unrelated work")
       lost_push <- FALSE

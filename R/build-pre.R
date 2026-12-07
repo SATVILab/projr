@@ -111,10 +111,10 @@
   # check if it's an option
   if (.is_interactive_and_not_test()) {
     cli::cli_alert_warning("Git repository not found.")
-    cli::cli_inform(
+    cli::cli_alert_info(
       "It is not required, but recommended, and projr will handle setup and (by default) commits for you."
     )
-    cli::cli_inform(
+    cli::cli_alert_info(
       "If you choose not to create one now, then Git handling by projr will be disabled."
     )
     choice <- utils::menu(
@@ -124,7 +124,7 @@
     choice == 1
   } else {
     cli::cli_alert_warning("Git repository not found.")
-    cli::cli_inform(
+    cli::cli_alert_info(
       "Git repository will be created automatically, as in non-interactive mode."
     )
     TRUE
@@ -139,8 +139,10 @@
 
 .build_git_depends_disable <- function() {
   cli::cli_alert_info("Git repository setup not requested.")
-  cli::cli_inform("Disabling Git handling by projr.")
-  cli::cli_inform("You can re-enable it by running `projr_yml_git_set(TRUE)`.")
+  cli::cli_alert_info("Disabling Git handling by projr.")
+  cli::cli_alert_info(
+    "You can re-enable it by running `projr_yml_git_set(TRUE)`."
+  )
   projr_yml_git_set(FALSE)
   .config_update_run(list(build = list(git = FALSE)))
   invisible(TRUE)
@@ -186,7 +188,7 @@
     )
     if (choice == 2) {
       cli::cli_alert_info("Disabling automated pushes to GitHub by projr.")
-      cli::cli_inform(
+      cli::cli_alert_info(
         "You can re-enable it by running `projr_yml_git_set(push = TRUE)`."
       ) # nolint
       projr_yml_git_set(push = FALSE)
@@ -312,11 +314,13 @@
 .build_output_get_msg <- function(msg) {
   if (is.null(msg) || .is_len_0(msg)) {
     if (.is_interactive_and_not_test()) {
-      cli::cli_inform("Please enter a one-line description of the change:")
+      cli::cli_alert_info("Please enter a one-line description of the change:")
       msg <- readline(prompt = ">> ")
       while (.is_len_0(msg)) {
         cli::cli_alert_warning("Message cannot be empty.")
-        cli::cli_inform("Please enter a one-line description of the change:")
+        cli::cli_alert_info(
+          "Please enter a one-line description of the change:"
+        )
         msg <- readline(prompt = ">> ")
       }
     } else {

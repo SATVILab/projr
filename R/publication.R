@@ -910,6 +910,9 @@
 
 .pub_prepare_target <- function(type, title, target, content, version) {
   .with_remote_target(type, target, {
+    if (type == "s3") {
+      .s3_check_conditional_put(.s3_client()$put_object)
+    }
     remote_pre <- .pub_remote_pre(type, target, content[[1L]])
     claim_root <- remote_pre
     if (identical(target$structure, "cas")) {

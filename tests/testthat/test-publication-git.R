@@ -80,9 +80,9 @@ test_that("a collaborator's mid-build push keeps both their commit and the archi
   usethis::with_project(
     project,
     {
-      git("init", "--initial-branch=main")
+      .test_git_init_branch("main")
       .test_setup_project_git_config()
-      git("init", "--bare", "--initial-branch=main", upstream)
+      .test_git_init_branch("main", upstream, bare = TRUE)
       yaml::write_yaml(
         list(
           directories = list(output = list(path = "_output")),
@@ -141,9 +141,9 @@ test_that("publication pushes just the upstream branch through either Git backen
   upstream <- withr::local_tempdir()
   git <- function(...) processx::run("git", c(...))$stdout
   withr::local_dir(project)
-  git("init", "--initial-branch=local")
+  .test_git_init_branch("local")
   .test_setup_project_git_config()
-  git("init", "--bare", "--initial-branch=published", upstream)
+  .test_git_init_branch("published", upstream, bare = TRUE)
   git("commit", "--allow-empty", "-m", "initial")
   git("remote", "add", "team", upstream)
   git("push", "--set-upstream", "team", "local:published")
@@ -177,8 +177,9 @@ test_that("a pushed build tracks its generated record when new files stay local"
     project <- file.path(parent, "checkout")
     origin <- file.path(parent, "origin")
     git <- function(...) trimws(processx::run("git", c(...))$stdout)
-    git("init", "--bare", "-b", "main", origin)
+    .test_git_init_branch("main", origin, bare = TRUE)
     git("clone", origin, project)
+    git("-C", project, "symbolic-ref", "HEAD", "refs/heads/main")
     usethis::with_project(
       project,
       {
@@ -267,9 +268,9 @@ test_that("production tags point to the package build and cannot be replaced", {
   usethis::with_project(
     project,
     {
-      git("init", "--initial-branch=main")
+      .test_git_init_branch("main")
       .test_setup_project_git_config()
-      git("init", "--bare", "--initial-branch=main", upstream)
+      .test_git_init_branch("main", upstream, bare = TRUE)
       writeLines(
         c(
           "build:",
@@ -360,12 +361,12 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
   remote_git <- function(...) git("-C", upstream, ...)
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
 
-  git("init", "--bare", "--initial-branch=main", upstream)
+  .test_git_init_branch("main", upstream, bare = TRUE)
 
   usethis::with_project(
     main_dir,
     {
-      git("init", "--initial-branch=main")
+      .test_git_init_branch("main")
       .test_setup_project_git_config()
       writeLines(
         c(

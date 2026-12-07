@@ -172,7 +172,7 @@
       env = .uv_env(),
       # --no-config: ignore uv.toml and pyproject.toml settings (for example
       # another package index) in the working directory and its parents.
-      args = c("run", "--quiet", "--no-config", "--script", script)
+      args = c(.uv_script_args(uv), script)
     )
   }
   .hf_state[[cache]] <- runner

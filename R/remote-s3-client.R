@@ -65,6 +65,8 @@
   .dep_install_only("paws.storage")
   config <- list(
     region = target[["region"]] %||% "us-east-1",
+    # Older paws clients default to legacy signing for presigned URLs.
+    signature_version = "s3v4",
     # Hugging Face and most S3-compatible services need path-style requests.
     s3_force_path_style = !isFALSE(target[["path-style"]]) &&
       !is.null(target[["endpoint"]])
@@ -183,25 +185,26 @@
 # Prefer a service-verified full-object SHA-256 for immutable payload reuse.
 # An endpoint without checksum support falls back to checking the object bytes.
 .s3_cas_head <- function(key) {
-  client <- .s3_client()
+  head <- .s3_client()$head_object
+  args <- list(Bucket = .s3_bucket(), Key = key)
+  if ("ChecksumMode" %in% names(formals(head))) {
+    args$ChecksumMode <- "ENABLED"
+  }
   tryCatch(
-    client$head_object(
-      Bucket = .s3_bucket(),
-      Key = key,
-      ChecksumMode = "ENABLED"
-    ),
+    do.call(head, args),
     error = function(e) {
       if (.s3_is_not_found(e)) {
         return(NULL)
       }
       if (
-        grepl(
-          "NotImplemented|InvalidRequest|HTTP (400|403|501)|unused argument",
-          conditionMessage(e)
-        )
+        !is.null(args$ChecksumMode) &&
+          grepl(
+            "NotImplemented|InvalidRequest|HTTP (400|403|501)",
+            conditionMessage(e)
+          )
       ) {
         return(tryCatch(
-          client$head_object(Bucket = .s3_bucket(), Key = key),
+          head(Bucket = .s3_bucket(), Key = key),
           error = function(e) if (.s3_is_not_found(e)) NULL else stop(e)
         ))
       }
@@ -230,7 +233,14 @@
 
 .s3_presign <- function(method, key, client = .s3_client()) {
   bucket <- .s3_bucket()
-  url <- client$generate_presigned_url(
+  presign <- client$generate_presigned_url
+  if (is.null(presign)) {
+    stop(
+      "Update paws.storage to 0.7.0 or later to sign S3 transfers.",
+      call. = FALSE
+    )
+  }
+  url <- presign(
     client_method = method,
     params = list(Bucket = bucket, Key = .s3_key(key)),
     expires_in = 900L
@@ -363,6 +373,10 @@
   if (file.size(path) > .s3_part_size()) {
     return(.s3_put_multipart(path, key, if_none_match))
   }
+  put <- .s3_client()$put_object
+  if (if_none_match) {
+    .s3_check_conditional_put(put)
+  }
   args <- list(
     Bucket = .s3_bucket(),
     Key = .s3_key(key),
@@ -371,6 +385,7 @@
   if (if_none_match) {
     args$IfNoneMatch <- "*"
   }
+  checksum <- checksum && "ChecksumSHA256" %in% names(formals(put))
   if (checksum) {
     args$ChecksumSHA256 <- if (.is_string(sha256)) {
       .hex_base64(sha256)
@@ -385,7 +400,7 @@
   }
   tryCatch(
     {
-      do.call(.s3_client()$put_object, args)
+      do.call(put, args)
       invisible(TRUE)
     },
     error = function(e) {
@@ -417,6 +432,15 @@
     substring(hex, starts, starts + 1L),
     16L
   ))))
+}
+
+.s3_check_conditional_put <- function(operation) {
+  if (!"IfNoneMatch" %in% names(formals(operation))) {
+    stop(
+      "S3 publication requires conditional uploads. Update paws.storage to 0.7.0 or later.",
+      call. = FALSE
+    )
+  }
 }
 
 .s3_delete <- function(keys) {
@@ -456,6 +480,9 @@
 # aborted so it leaves nothing behind.
 .s3_put_multipart <- function(path, key, if_none_match = FALSE) {
   client <- .s3_client()
+  if (if_none_match) {
+    .s3_check_conditional_put(client$complete_multipart_upload)
+  }
   key <- .s3_key(key)
   upload <- client$create_multipart_upload(Bucket = .s3_bucket(), Key = key)
   id <- upload$UploadId

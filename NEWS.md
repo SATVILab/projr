@@ -1,3 +1,20 @@
+# projr (development version)
+
+* Quarto builds preserve CLI options on older R wrappers that expose
+  `pandoc_args`, including the default for offline HTML and staging paths
+  for profiled projects. If the wrapper cannot express a requested option,
+  projr checks the installed CLI before rendering and uses it directly when
+  it supports the option (#1297).
+* Builds use older `cli` and `gert` interfaces where possible. Package citation
+  entries require `cffr` 1.0.0, and publication retry without the Git CLI
+  requires `gert` 2.4.0. S3 publishing checks conditional upload support
+  before the build and uses Signature V4 for presigned downloads. The Hugging
+  Face helper checks that uv can run isolated scripts (#1297).
+* Compatibility CI runs the same tests on R 4.1 with historical packages and
+  on current R with current packages and tools. The historical job uses the
+  declared minimums for `renv`, `ps`, `curl`, `gert`, `cffr`,
+  `paws.storage` and `zip`, which postdate 2022 (#1297).
+
 # projr 0.23.0
 
 * Use `projr_remote_prune()` to preview and confirm local archive retirement,

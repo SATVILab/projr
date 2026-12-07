@@ -85,17 +85,54 @@
   if (!.build_quarto_pkg_available()) {
     return(.build_quarto_render_cli(args))
   }
-  # A background RStudio job would return before outputs and hooks are ready.
-  # Older quarto releases always render synchronously and have no as_job argument.
   .build_user_call(
     function(args) {
-      if ("as_job" %in% names(formals(quarto::quarto_render))) {
-        args$as_job <- FALSE
-      }
-      do.call(quarto::quarto_render, args)
+      utils::getFromNamespace(".build_quarto_render_compat", "projr")(args)
     },
     list(args)
   )
+}
+
+.build_quarto_render_compat <- function(args, render = quarto::quarto_render) {
+  supported <- names(formals(render))
+  # A background RStudio job would return before outputs and hooks are ready.
+  args$as_job <- if ("as_job" %in% supported) FALSE
+  # Older wrappers append pandoc_args directly to the same Quarto command.
+  if (!"quarto_args" %in% supported && "pandoc_args" %in% supported) {
+    args$pandoc_args <- c(args[["quarto_args"]], args[["pandoc_args"]])
+    args$quarto_args <- NULL
+  }
+  unsupported <- setdiff(
+    names(Filter(Negate(is.null), args)),
+    c("", supported, "profile")
+  )
+  argument_names <- names(args) %||% rep("", length(args))
+  positional <- !nzchar(argument_names)
+  if (length(unsupported)) {
+    slots <- setdiff(supported, c(names(args), "..."))
+    if (sum(positional) > length(slots)) {
+      stop(
+        "Name the positional Quarto options to use the CLI fallback.",
+        call. = FALSE
+      )
+    }
+    names(args)[positional] <- head(slots, sum(positional))
+    return(.build_quarto_render_cli(args, check = TRUE))
+  }
+  profile <- args[["profile"]]
+  if (!"profile" %in% supported && length(profile)) {
+    .build_quarto_check_cli(.build_quarto_path(), c("--profile" = "profile"))
+    previous <- Sys.getenv("QUARTO_PROFILE", unset = NA_character_)
+    on.exit(
+      if (is.na(previous)) {
+        Sys.unsetenv("QUARTO_PROFILE")
+      } else {
+        Sys.setenv(QUARTO_PROFILE = previous)
+      }
+    )
+    Sys.setenv(QUARTO_PROFILE = paste(profile, collapse = ","))
+  }
+  do.call(render, args[positional | argument_names %in% supported])
 }
 
 .build_engine_quarto_project <- function(args_engine, scripts = NULL) {
@@ -298,7 +335,12 @@
     return(args)
   }
   quarto_args <- args[["quarto_args"]] %||% character()
-  if (any(grepl("embed-resources|self-contained", quarto_args))) {
+  if (
+    any(grepl(
+      "embed-resources|self-contained",
+      c(quarto_args, args[["pandoc_args"]], names(args[["metadata"]]))
+    ))
+  ) {
     return(args)
   }
   if (.build_doc_sets_embedding(path)) {
