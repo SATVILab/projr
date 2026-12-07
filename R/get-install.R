@@ -85,6 +85,9 @@
   }
   before <- lapply(paths, local_snapshot)
   stages <- moved <- installed <- character()
+  snapshots <- if (require_archive) {
+    stats::setNames(rep(NA_character_, length(labels)), labels)
+  }
   done <- FALSE
   on.exit(
     {
@@ -232,6 +235,9 @@
           " = TRUE to replace them.",
           call. = FALSE
         )
+      }
+      if (require_archive) {
+        snapshots[[label]] <- roots[[1L]]
       }
       next
     }
@@ -452,6 +458,9 @@
         call. = FALSE
       )
     }
+    if (require_archive) {
+      snapshots[[label]] <- snap$id %||% NA_character_
+    }
   }
   .pub_check_source_generations(sources)
   install <- names(stages)[dir.exists(file.path(stages, "new"))]
@@ -495,6 +504,9 @@
   }
   done <- TRUE
   .cli_success("Verified {paste(labels, collapse = ', ')} for build {version}")
+  if (require_archive) {
+    attr(paths, "snapshots") <- snapshots
+  }
   paths
 }
 

@@ -17,6 +17,8 @@
   their shared metadata once (#1231).
 * `settings.r.path` now accepts a working Rscript on Windows; its output
   was previously misread because of Windows line endings.
+* Reproduction results identify cold and cache-assisted replays and list
+  restored cache labels and their verified snapshot IDs (#1229).
 * `projr_reproduce(cache = ...)` can restore verified cache directories from
   the selected build's archive before replaying the analysis (#1229).
 * Declare supported R and Python versions and machine-local interpreter paths.

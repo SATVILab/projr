@@ -20,7 +20,9 @@
 #'   `destination` for the selected build. By default (`"none"`), replay clears
 #'   caches before running the production scripts. Every requested label must
 #'   be available in the archive and pass filename and hash verification
-#'   before the replay runs.
+#'   before the replay runs. Cache-assisted reproduction can reuse results
+#'   from earlier steps. An exact output match in this mode establishes
+#'   agreement with those cached results available.
 #' @details With neither selector, reproduce the latest completed build on the
 #'   branch. A version on its own selects that build and its code.
 #'   With a lockfile, projr restores its package versions with renv (using
@@ -38,7 +40,11 @@
 #'   commit and dependency method. `dependencies$packages` lists package names and versions,
 #'   `dependencies$pinned` indicates whether the run used a lockfile, and
 #'   `dependencies$renv_profile` records any renv profile used.
-#'   A missing baseline cannot produce an exact match.
+#'   A missing baseline cannot produce an exact match. `replay_mode` is
+#'   `"cold"` or `"cache-assisted"`. `restored_cache` has one row per restored
+#'   cache, with columns `label` and `snapshot` (the verified manifest snapshot
+#'   ID or CAS tree ID, or `NA` if unavailable). Cold results have zero rows.
+#'   `exact` describes the output comparison in either mode.
 #' @export
 #' @examples
 #' \dontrun{
@@ -165,7 +171,12 @@ projr_reproduce <- function(
     interpreter_versions = record$interpreter_versions
   )
   result <- .reproduce_compare(baseline)
-  c(result, build, list(dependencies = dependencies))
+  c(
+    result,
+    build,
+    list(dependencies = dependencies),
+    .reproduce_cache_report(cached)
+  )
 }
 
 .reproduce_inputs <- function(paths, version, destination, scratch) {
@@ -238,7 +249,7 @@ projr_reproduce <- function(
         scratch,
         metadata = metadata
       )
-      .get_install(
+      cached <- .get_install(
         resolved$sources,
         labels,
         version,
@@ -248,6 +259,14 @@ projr_reproduce <- function(
         workspace = scratch,
         require_archive = TRUE
       )
+      for (path in cached) {
+        .reproduce_check_content_cache(fs::dir_ls(
+          path,
+          recurse = TRUE,
+          all = TRUE
+        ))
+      }
+      cached
     },
     error = function(e) {
       stop(
@@ -262,5 +281,17 @@ projr_reproduce <- function(
         call. = FALSE
       )
     }
+  )
+}
+
+.reproduce_cache_report <- function(cached = character()) {
+  labels <- names(cached) %||% character()
+  snapshots <- attr(cached, "snapshots")[labels]
+  list(
+    replay_mode = if (length(labels)) "cache-assisted" else "cold",
+    restored_cache = data.frame(
+      label = labels,
+      snapshot = unname(snapshots %||% rep(NA_character_, length(labels)))
+    )
   )
 }
