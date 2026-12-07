@@ -489,7 +489,7 @@ including `project`, `url` and `zenodo`. It accepts `content`, `version`,
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `remotes.local.<title>.path` | Path | None | Required. Relative to the project root or absolute. Accepts [templates](#templates). |
+| `remotes.local.<title>.path` | Path | None | Required. Relative to the project root or absolute. Accepts [templates](#templates). A publishing destination must be outside configured non-cache directories, the cache-store directory and any cache directory it publishes. |
 | `remotes.local.<title>.ignore` | `git`, `rbuild` | Both | Limits the generated ignore rule for a path inside the checkout to `.gitignore` or `.Rbuildignore`. |
 
 A one-off `archive_local` build registers `remotes.local.archive` with

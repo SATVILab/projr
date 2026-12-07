@@ -185,6 +185,12 @@
   if (!.dest_send_check(bump_component)) {
     return(invisible(TRUE))
   }
+  plan <- .dest_send_plan(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
   seen <- places <- list()
   for (type in .dest_send_get_type(archive_github, archive_local)) {
     archive_type <- .dest_send_get_archive_type(
@@ -363,12 +369,7 @@
       }
     }
   }
-  groups <- .dest_send_groups(.dest_send_plan(
-    bump_component,
-    archive_github,
-    archive_local,
-    always_archive
-  ))
+  groups <- .dest_send_groups(plan)
   for (group in groups) {
     if (length(group) < 2L) {
       next
@@ -396,6 +397,43 @@
         paste(names(group), collapse = ", "),
         " sharing an archive must use the same structure and separate label paths.",
         call. = FALSE
+      )
+    }
+  }
+  invisible(TRUE)
+}
+
+.dest_check_local_layout <- function(title, path, content) {
+  directories <- .yml_dir_get(NULL)
+  labels <- names(directories)
+  cache <- labels[.yml_dir_label_class_detect_cache(labels)]
+  protected <- c(
+    setdiff(labels, cache),
+    .content_cache_label(directories),
+    intersect(cache, content)
+  )
+  archive <- .path_resolve_links(path)
+  for (label in unique(protected)) {
+    directory <- .path_resolve_links(.path_resolve_root(.yml_dir_get_path(
+      label,
+      NULL
+    )))
+    if (.path_within(archive, directory)) {
+      stop(
+        "Local archive ",
+        sQuote(title),
+        " at ",
+        archive,
+        " overlaps directories.",
+        label,
+        " (",
+        directory,
+        "). ",
+        "Set remotes.local.",
+        title,
+        ".path outside that directory.",
+        call. = FALSE,
+        class = "projr_config_error"
       )
     }
   }

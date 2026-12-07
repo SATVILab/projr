@@ -118,6 +118,9 @@
     )) {
       target <- .yml_dest_get_title_complete(title, type, NULL, archive, always)
       content <- .dest_send_title_get_content(title, type, archive)
+      if (type == "local") {
+        .dest_check_local_layout(title, target$id, content)
+      }
       release_items <- .dest_github_release_items(
         type,
         content,
