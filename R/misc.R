@@ -1051,7 +1051,12 @@ init_engine_bookdown_contents_index <- function(nm_list = NULL) {
 # xfun::Rscript_call() did. The child finds its libraries as Rscript would
 # (from the environment, not this session's library paths). `vanilla` is
 # `Rscript --vanilla`: no site or user profile or environment file.
-.rscript_call <- function(fun, args = list(), vanilla = FALSE) {
+.rscript_call <- function(
+  fun,
+  args = list(),
+  vanilla = FALSE,
+  arch = .r_child()$arch
+) {
   name <- deparse(substitute(fun))[1]
   env <- callr::rcmd_safe_env()
   if (vanilla) {
@@ -1064,6 +1069,7 @@ init_engine_bookdown_contents_index <- function(nm_list = NULL) {
       fun,
       args,
       libpath = NULL,
+      arch = arch,
       show = TRUE,
       system_profile = !vanilla,
       user_profile = !vanilla,

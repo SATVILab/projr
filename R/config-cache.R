@@ -28,12 +28,13 @@
   )
 }
 
-.config_live <- function(root = .path_project_root()) {
+.config_live <- function(root = .path_project_root(), starter = NULL) {
   env_profile <- Sys.getenv("PROJR_PROFILE")
   previous <- if (isTRUE(getOption("projr.cache", TRUE))) .config_state$live
   base <- .config_inputs(c("default", "local"), root)
   if (
-    identical(previous$root, root) &&
+    is.null(starter) &&
+      identical(previous$root, root) &&
       identical(previous$env_profile, env_profile) &&
       identical(base, previous$base)
   ) {
@@ -41,6 +42,9 @@
     if (identical(previous$named, named)) return(previous)
   }
   layers <- .config_parse(base)
+  if (is.null(base$bytes$default) && !is.null(starter)) {
+    layers$default <- starter
+  }
   settings <- lapply(layers, function(layer) {
     .profile_config_value(layer[["profile"]])
   })
@@ -59,7 +63,7 @@
     base = base,
     named = named
   )
-  if (isTRUE(getOption("projr.cache", TRUE))) {
+  if (is.null(starter) && isTRUE(getOption("projr.cache", TRUE))) {
     .config_state$live <- value
   }
   value

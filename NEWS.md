@@ -4,6 +4,27 @@
   and retry individual requests on HTTP 429 and 5xx responses. Set
   `PROJR_S3_CONCURRENCY` to change the default of eight transfers (#1268).
 
+* Use `repo-type: bucket` under `remotes.hf` to publish and restore files with
+  native Hugging Face Storage Bucket Xet transfers and `HF_TOKEN` (#1269).
+
+* Recover interrupted local, GitHub and S3 publications from the original
+  checkout and verify the saved build before retrying. Local and S3 readers
+  reject a changed archive generation before installing staged files. An
+  abandoned claim without a journal, including one left on an ephemeral runner
+  that lost its recovery state, requires manual verification and recovery
+  (#1236).
+* Publish all titles targeting the same archive under one claim and finalize
+  their shared metadata once (#1231).
+* `settings.r.path` now accepts a working Rscript on Windows; its output
+  was previously misread because of Windows line endings.
+* `projr_reproduce(cache = ...)` can restore verified cache directories from
+  the selected build's archive before replaying the analysis (#1229).
+* Declare supported R and Python versions and machine-local interpreter paths.
+  Builds validate versions before writing, record them, and report differences
+  during reproduction (#1239).
+* Deprecated `projr_yml_script_add()` and its pre/post wrappers in favour of
+  `projr_yml_hooks_add()` and its wrappers. The deprecated helpers now append
+  paths to `build.hooks` and, for all-build cues, to `dev.hooks` (#1248).
 * `clear-output: post` compares file times to the millisecond, so unchanged
   files are reliably cleared (it could keep them on 32-bit Windows).
 
@@ -25,6 +46,9 @@
   `gert::git_config_get()`).
 * The build-record ignore preflight error now reads "Git ignore rules block
   required production build record path(s)".
+* Preview and safely remove abandoned checkout locks with `projr_build_unlock()`.
+  Interrupted production builds preserve checkout recovery metadata, and
+  preflight errors give recovery steps for upstream and archive blockers (#1267).
 
 # projr 0.21.1
 

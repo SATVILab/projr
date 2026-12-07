@@ -62,16 +62,17 @@
   .cli_step("Rendering Bookdown project")
   # Bookdown can cache a different project's YAML after a standalone R Markdown render.
   x_return <- try(.build_user_call(
-    function(args) {
+    function(args, arch) {
       callr::r(
         function(args) try(do.call(bookdown::render_book, args), silent = TRUE),
         list(args),
+        arch = arch,
         show = TRUE,
         system_profile = TRUE,
         user_profile = TRUE
       )
     },
-    list(args_engine)
+    list(args_engine, .r_child()$arch)
   ))
   err_msg <- .try_err_msg_get(x_return, require_try_error = FALSE)
   if (is.null(err_msg)) {

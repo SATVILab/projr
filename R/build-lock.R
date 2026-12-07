@@ -8,8 +8,8 @@
 # - fail, without changing anything, if it already exists;
 # - on exit, remove it only if it still holds this attempt's ID.
 #
-# A crash leaves the file behind. projr never takes over an existing claim:
-# after confirming that no build is running, delete the file and retry.
+# After a crash, inspect the checkout claim with projr_build_unlock().
+# Archive claims must use the publication recovery workflow.
 #
 # A build started from inside the claiming build, for example by README.Rmd,
 # a hook or a script, shares its claim. The owner puts its attempt ID in
@@ -30,12 +30,22 @@
   }
   path <- .build_lock_path(root)
   if (.build_lock_is_own(path)) {
-    return(function() invisible(NULL))
+    return(function(keep = FALSE) invisible(NULL))
   }
   id <- paste0("attempt-", gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)))
   contents <- as.character(jsonlite::toJSON(
-    list(attempt_id = id),
-    auto_unbox = TRUE
+    list(
+      attempt_id = id,
+      host = Sys.info()[["nodename"]],
+      pid = Sys.getpid(),
+      process_started = tryCatch(
+        as.numeric(ps::ps_create_time()),
+        error = function(e) NULL
+      ),
+      started_at = .pub_time_utc()
+    ),
+    auto_unbox = TRUE,
+    digits = NA
   ))
   created <- tryCatch(
     claim_file_create(path, contents),
@@ -50,29 +60,39 @@
   )
   if (!created) {
     .build_lock_remove_empty_dir(dir, created_dir)
-    stop(errorCondition(
+    advice <- if (is.null(what)) {
       paste0(
-        "Another build may be using ",
-        what %||% "this project",
-        ": ",
-        path,
-        " exists. If no build is running, for example after a crash, ",
-        "delete that file and retry."
-      ),
-      class = c("projr_build_locked", "projr_error"),
-      call = NULL
-    ))
+        "Inspect the lock with projr_build_unlock(project = ",
+        encodeString(as.character(fs::path_abs(root)), quote = '"'),
+        ")."
+      )
+    } else {
+      .build_archive_claim_advice()
+    }
+    stop(
+      "Another build may be using ",
+      what %||% "this project",
+      ". ",
+      "Lock: ",
+      path,
+      ". ",
+      .build_lock_owner_text(.build_lock_parse(.build_lock_read(path))),
+      " ",
+      advice,
+      class = "projr_build_locked",
+      call. = FALSE
+    )
   }
   previous <- Sys.getenv("PROJR_BUILD_LOCK", unset = NA_character_)
   Sys.setenv(PROJR_BUILD_LOCK = id)
-  function() {
+  function(keep = FALSE) {
     if (is.na(previous)) {
       Sys.unsetenv("PROJR_BUILD_LOCK")
     } else {
       Sys.setenv(PROJR_BUILD_LOCK = previous)
     }
     # A script may have replaced or rewritten the claim; leave it alone then.
-    if (identical(.build_lock_read(path), contents)) {
+    if (!keep && identical(.build_lock_read(path), contents)) {
       unlink(path, expand = FALSE)
     }
     .build_lock_remove_empty_dir(dir, created_dir)
@@ -107,6 +127,193 @@
   if (is.null(contents)) {
     return(FALSE)
   }
+  identical(.build_lock_parse(contents)$attempt_id, own)
+}
+
+.build_lock_parse <- function(contents) {
   claim <- tryCatch(jsonlite::fromJSON(contents), error = function(e) NULL)
-  is.list(claim) && identical(claim$attempt_id, own)
+  if (is.list(claim)) claim
+}
+
+.build_lock_owner_text <- function(claim) {
+  fields <- c(
+    attempt = "attempt_id",
+    host = "host",
+    PID = "pid",
+    started = "started_at"
+  )
+  values <- lapply(unname(fields), function(field) claim[[field]])
+  present <- vapply(
+    values,
+    function(value) {
+      .is_string(value) ||
+        (is.numeric(value) && length(value) == 1L && is.finite(value))
+    },
+    logical(1L)
+  )
+  if (!any(present)) {
+    return("Owner information unavailable.")
+  }
+  values <- vapply(values[present], as.character, character(1L))
+  paste0(
+    "Owner: ",
+    paste(names(fields)[present], encodeString(values), collapse = ", "),
+    "."
+  )
+}
+
+.build_lock_owner_active <- function(claim) {
+  pid <- claim$pid
+  started <- claim$process_started
+  .is_string(claim$host) &&
+    identical(claim$host, Sys.info()[["nodename"]]) &&
+    is.numeric(pid) &&
+    length(pid) == 1L &&
+    is.finite(pid) &&
+    pid > 0 &&
+    pid <= .Machine$integer.max &&
+    pid == trunc(pid) &&
+    is.numeric(started) &&
+    length(started) == 1L &&
+    is.finite(started) &&
+    tryCatch(
+      ps::ps_is_running(ps::ps_handle(
+        as.integer(pid),
+        time = as.POSIXct(started, origin = "1970-01-01", tz = "UTC")
+      )),
+      error = function(e) FALSE
+    )
+}
+
+.build_archive_claim_advice <- function() {
+  paste(
+    "Wait for an active publisher to finish. If publication was interrupted,",
+    'see vignette("collaboration") before clearing the archive marker.',
+    "If Git accepted the build, use projr_publish_retry() from the original",
+    "publishing checkout."
+  )
+}
+
+#' Inspect or remove a checkout's build lock
+#'
+#' Preview the exact lock and any recovery snapshots. After confirming that the
+#' build and its child processes have stopped, pass the preview token to remove
+#' that lock. A live local owner or a change to the lock prevents removal.
+#' Recovery snapshots and pending publications stay in the checkout.
+#' Use the archive recovery instructions in `vignette("collaboration")` for
+#' a destination's publication claim.
+#'
+#' @param project Character. The root of an existing projr checkout. Defaults
+#'   to the project containing the working directory for a preview.
+#'   Supply the root explicitly when removing a lock.
+#' @param confirm Character. The token from a previous preview. Supplying it
+#'   confirms that the build and its children have stopped.
+#' @return Invisibly, the confirmation token on preview, `TRUE` after removal,
+#'   or `NULL` if there is no lock or the preview finds an active owner.
+#' @export
+#' @examples
+#' \dontrun{
+#' token <- projr_build_unlock(project = ".")
+#' # After checking that the writer has stopped:
+#' projr_build_unlock(project = ".", confirm = token)
+#' }
+projr_build_unlock <- function(project = NULL, confirm = NULL) {
+  .assert_string(project, required = !is.null(confirm))
+  .assert_string(confirm)
+  start <- as.character(fs::path_real(project %||% getwd()))
+  root <- as.character(fs::path_real(
+    rprojroot::find_root(.projr_root_criterion, path = start)
+  ))
+  if (!is.null(project) && !identical(start, root)) {
+    stop("Pass the checkout root as project: ", root, call. = FALSE)
+  }
+
+  path <- .build_lock_path(root)
+  rel <- ".projr/build.lock"
+  guard <- ".projr/build.unlock.lock"
+  .path_check_no_links(root, rel)
+  if (!is.null(confirm)) {
+    # Serialize removals. Builders and projcli still claim the main file
+    # exclusively, so they can acquire it once this removal has finished.
+    .path_check_no_links(root, guard)
+    .project_write_path(guard, root)
+    lock <- filelock::lock(file.path(root, guard), timeout = 0)
+    if (is.null(lock)) {
+      stop(
+        "Another session is checking this checkout lock. Try again.",
+        call. = FALSE
+      )
+    }
+    on.exit(filelock::unlock(lock), add = TRUE)
+  }
+  info <- fs::file_info(path, follow = FALSE, fail = FALSE)
+  if (is.na(info$type)) {
+    if (!is.null(confirm)) {
+      stop("The build lock changed since preview.", call. = FALSE)
+    }
+    message("No build lock at ", path, ".")
+    return(invisible(NULL))
+  }
+  contents <- .build_lock_read(path)
+  if (is.null(contents)) {
+    stop("Cannot safely inspect the build lock at ", path, ".", call. = FALSE)
+  }
+  token <- digest::digest(list(
+    path,
+    contents,
+    info$inode,
+    info$modification_time
+  ))
+  claim <- .build_lock_parse(contents)
+  active <- .build_lock_is_own(path) || .build_lock_owner_active(claim)
+  if (!is.null(confirm)) {
+    if (
+      !identical(token, confirm) || !identical(contents, .build_lock_read(path))
+    ) {
+      stop(
+        "The build lock changed since preview. Inspect it again.",
+        call. = FALSE
+      )
+    }
+    if (active) {
+      stop("The build lock has an active owner.", call. = FALSE)
+    }
+    if (unlink(path, expand = FALSE) != 0L) {
+      stop("Could not remove the build lock at ", path, ".", call. = FALSE)
+    }
+    message("Removed the checkout build lock at ", path, ".")
+    return(invisible(TRUE))
+  }
+
+  message("Build lock: ", path, "\n", .build_lock_owner_text(claim))
+  recovery <- file.path(root, ".projr", "recovery")
+  snapshots <- list.dirs(recovery, full.names = TRUE, recursive = FALSE)
+  if (length(snapshots)) {
+    message(
+      "Preserve and inspect checkout recovery state before rebuilding:\n",
+      paste0(
+        "  ",
+        snapshots,
+        ifelse(
+          file.exists(file.path(snapshots, "state.rds")),
+          " (snapshot metadata saved)",
+          " (snapshot metadata unavailable)"
+        ),
+        collapse = "\n"
+      )
+    )
+  }
+  if (active) {
+    message("The lock has an active owner. Wait for it to finish.")
+    return(invisible(NULL))
+  }
+  message(
+    "Confirm that the writer and its child processes have stopped before removing this lock.\n",
+    "projr_build_unlock(project = ",
+    encodeString(root, quote = '"'),
+    ', confirm = "',
+    token,
+    '")'
+  )
+  invisible(token)
 }

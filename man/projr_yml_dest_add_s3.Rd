@@ -30,7 +30,7 @@ projr_yml_dest_add_s3(
 \item{bucket}{character. S3 bucket, which must already exist.}
 
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default. For GitHub, the
+in the Hugging Face repository or bucket; the root by default. For GitHub, the
 start of every asset name (\verb{<prefix>-output-v1.2.3.zip}), so several
 projects can share one release; none by default.}
 

@@ -105,7 +105,7 @@ with this title. Default is FALSE.}
 
 \item{repo}{character or NULL. For GitHub, the repository (\code{owner/repo});
 defaults to the project's own repository. For Hugging Face (required),
-the Hub repository (\code{namespace/name}), which must already exist.}
+the Hub repository or bucket (\code{namespace/name}), which must already exist.}
 
 \item{tag}{character or NULL. GitHub release tag; defaults to \code{title}.}
 
@@ -130,7 +130,7 @@ letters, digits, periods, underscores or hyphens.
 Default (NULL) uses the usual lookup directly.}
 
 \item{prefix}{character or NULL. Key prefix in the bucket, or path prefix
-in the Hugging Face repository; the root by default. For GitHub, the
+in the Hugging Face repository or bucket; the root by default. For GitHub, the
 start of every asset name (\verb{<prefix>-output-v1.2.3.zip}), so several
 projects can share one release; none by default.}
 
@@ -149,11 +149,11 @@ Credentials are never written to \verb{_projr.yml}.}
 \item{path_style}{logical or NULL. Path-style requests; on by default when
 \code{endpoint} is set.}
 
-\item{repo_type}{"dataset" or "model". Hugging Face repository type.
+\item{repo_type}{"dataset", "model" or "bucket". Hugging Face storage type.
 Default (NULL) is "dataset".}
 
 \item{revision}{character or NULL. Hugging Face branch to publish to and
-read from. Default (NULL) is "main".}
+read from. Default (NULL) is "main" for repositories. Omit for buckets.}
 }
 \value{
 Invisibly returns \code{TRUE}.

@@ -1,13 +1,13 @@
-#' @title Set up Hugging Face repositories for publishing
+#' @title Set up Hugging Face repositories and buckets for publishing
 #'
 #' @description
 #' Prepares everything an `hf` remote needs, asking only about what is
 #' missing, so it is safe to run again:
 #'
 #' 1. **A runner for projr's helper.** A Python with `huggingface_hub`
-#'    (>= 1.0) and `hf_xet`, or else uv, which provides Python and the
-#'    packages itself. Without either, projr offers to install uv
-#'    (`projr_uv_install()`).
+#'    (>= 1.0 for repositories, >= 2.6.0 for buckets) and `hf_xet`, or else uv,
+#'    which provides Python and the packages itself. Without either, projr
+#'    offers to install uv (`projr_uv_install()`).
 #' 2. **The remote.** With `repo`, registers `remotes.hf.<title>` unless it
 #'    exists. Without it, checks every `hf` remote in the configuration (or
 #'    only `title`).
@@ -21,8 +21,8 @@
 #'    other Python tools share. It does not change the active login. A remote
 #'    without a `token` key gets one named after the repository's namespace.
 #'    Tokens are never written to `_projr.yml`.
-#' 4. **The repository.** Checks it exists, offering to create it (private by
-#'    default), and that the token can write to it.
+#' 4. **The repository or bucket.** Checks it exists, offering to create it
+#'    (private by default), and that the token can write to it.
 #'
 #' Outside an interactive session it only checks, and stops at the first
 #' problem with instructions.
@@ -30,9 +30,9 @@
 #' @param title character or NULL. Name of the remote under `remotes.hf`.
 #'   With `repo`, defaults to `"hf"`. Without `repo`, `NULL` checks every `hf`
 #'   remote.
-#' @param repo character or NULL. Hub repository (`namespace/name`) to
+#' @param repo character or NULL. Hub repository or bucket (`namespace/name`) to
 #'   register as `title`.
-#' @param repo_type "dataset" or "model". Used when registering or creating.
+#' @param repo_type "dataset", "model" or "bucket". Used when registering or creating.
 #'   Default is "dataset".
 #' @param token character or NULL. Name of the token for a newly registered
 #'   remote. Default (NULL) names it after the repository's namespace.
@@ -67,27 +67,24 @@ projr_init_hf <- function(
 ) {
   .assert_string(title)
   .assert_string(repo)
-  .assert_in_single(repo_type, c("dataset", "model"), TRUE)
+  .assert_in_single(repo_type, c("dataset", "model", "bucket"), TRUE)
   .assert_string(token)
   .assert_flag(private, TRUE)
   .assert_flag(create)
   .assert_flag(dest)
   .assert_string(profile, TRUE)
 
-  # 1. The runner (offers to install uv).
+  # Find a runner for each configured remote (offers to install uv).
   .hf_state$runner <- NULL
+  .hf_state$runner_bucket <- NULL
   .hf_state$checked <- NULL
-  .hf_helper_check()
-  runner <- .hf_helper_command()
-  .cli_info(
-    "Running projr's Hugging Face helper with {basename(runner$command)}"
-  )
 
   # 2. The remotes.
   if (!is.null(repo)) {
     title <- title %||% "hf"
     existing <- .yml_get(profile)[["remotes"]][["hf"]][[title]]
     if (is.null(existing)) {
+      .with_hf_target(list("repo-type" = repo_type), .hf_helper_check())
       projr_yml_remote_add_hf(
         title,
         repo = repo,
@@ -96,11 +93,16 @@ projr_init_hf <- function(
         dest = dest,
         profile = profile
       )
-    } else if (!identical(existing[["repo"]], repo)) {
+    } else if (
+      !identical(existing[["repo"]], repo) ||
+        (!missing(repo_type) && !identical(.hf_repo_type(existing), repo_type))
+    ) {
       stop(
         "remotes.hf.",
         title,
-        " already points to ",
+        " already points to the ",
+        .hf_repo_type(existing),
+        " ",
         existing[["repo"]],
         ". Choose another title.",
         call. = FALSE,
@@ -138,6 +140,7 @@ projr_init_hf <- function(
 .hf_init_remote <- function(title, settings, private, create, profile) {
   repo <- settings[["repo"]]
   repo_type <- settings[["repo-type"]] %||% "dataset"
+  .with_hf_target(settings, .hf_helper_check())
   args <- list(repo = repo, repo_type = repo_type)
 
   # A remote without a token name gets one, so its token can be stored.

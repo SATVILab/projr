@@ -359,6 +359,7 @@
   checksum = FALSE,
   sha256 = NULL
 ) {
+  .pub_s3_backup(.s3_key(key))
   if (file.size(path) > .s3_part_size()) {
     return(.s3_put_multipart(path, key, if_none_match))
   }
@@ -425,6 +426,7 @@
   }
   for (start in seq.int(1L, length(keys), by = 1000L)) {
     batch <- keys[start:min(start + 999L, length(keys))]
+    .pub_s3_backup(batch)
     result <- .s3_client()$delete_objects(
       Bucket = .s3_bucket(),
       Delete = list(Objects = lapply(batch, function(key) list(Key = key)))

@@ -382,31 +382,44 @@
         .pub_where("s3", remote_pre),
         ": ",
         key,
-        " exists. If no build is running, for example after a crash, ",
-        "delete that object and retry."
+        " exists. Use the original publishing checkout to recover it. ",
+        "For a legacy claim, verify and repair the archive before clearing it."
       ),
       class = c("projr_build_locked", "projr_error"),
       call = NULL
     ))
   }
   target <- .s3_target()
-  function() {
-    .with_s3_target(target, {
-      current <- tempfile()
-      on.exit(unlink(current), add = TRUE)
-      held <- tryCatch(
-        {
-          .s3_get(key, current)
-          identical(readChar(current, file.size(current)), contents)
-        },
-        error = function(e) FALSE
-      )
-      if (held) {
-        .s3_delete(key)
-      }
-    })
+  release <- function(keep = FALSE) {
+    if (!keep) {
+      .with_s3_target(target, .s3_release_claim(remote_pre, contents))
+    }
     invisible(NULL)
   }
+  attr(release, "claim") <- contents
+  release
+}
+
+.s3_read_claim <- function(remote_pre) {
+  key <- .s3_key(remote_pre, ".projr", "build.lock")
+  path <- tempfile()
+  on.exit(unlink(path))
+  tryCatch(
+    {
+      .s3_get(key, path)
+      rawToChar(.pub_file_bytes(path))
+    },
+    error = function(e) {
+      if (.s3_is_not_found(e)) NULL else stop(e)
+    }
+  )
+}
+
+.s3_release_claim <- function(remote_pre, claim) {
+  if (!identical(.s3_read_claim(remote_pre), claim)) {
+    stop("The S3 publication claim changed.", call. = FALSE)
+  }
+  .s3_delete(.s3_key(remote_pre, ".projr", "build.lock"))
 }
 
 # An unlabeled latest destination shares its root with release metadata:

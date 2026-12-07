@@ -64,6 +64,27 @@
   fake$read <- function(path_in_repo, revision = fake$head) {
     readLines(fake$trees[[resolve(revision)]][[path_in_repo]])
   }
+  bucket_state <- function(tree, path = "") {
+    keys <- vapply(
+      c(".projr/publish.json", ".projr/generation", "VERSION"),
+      function(key) .hf_key(path, key),
+      ""
+    )
+    stats::setNames(
+      lapply(keys, function(key) {
+        if (key %in% names(tree)) unname(tools::md5sum(tree[[key]]))
+      }),
+      keys
+    )
+  }
+  check_state <- function(args) {
+    observed <- bucket_state(fake$trees[[fake$head]], args$path %||% "")
+    if (
+      !is.null(args$bucket_state) && !identical(observed, args$bucket_state)
+    ) {
+      stop("Hugging Face bucket publication changed during the read.")
+    }
+  }
   fake$commits <- function() {
     Filter(function(x) identical(x$cmd, "commit"), fake$calls)
   }
@@ -76,7 +97,11 @@
       subcommand,
       check = list(huggingface_hub = "2.5.0", hf_xet = "1.0.0"),
       snapshot = {
-        oid <- resolve(args$revision)
+        oid <- if (identical(args$repo_type, "bucket")) {
+          fake$head
+        } else {
+          resolve(args$revision)
+        }
         tree <- fake$trees[[oid]]
         paths <- names(tree) %||% character()
         prefix <- args$path %||% ""
@@ -84,7 +109,10 @@
           paths <- paths[startsWith(paths, paste0(prefix, "/"))]
         }
         list(
-          oid = oid,
+          oid = if (!identical(args$repo_type, "bucket")) oid,
+          bucket_state = if (identical(args$repo_type, "bucket")) {
+            bucket_state(tree, prefix)
+          },
           files = lapply(paths, function(p) {
             list(
               path = p,
@@ -95,9 +123,26 @@
           })
         )
       },
-      commit = list(oid = fake$commit(args$operations, args$parent)),
+      commit = {
+        if (identical(args$repo_type, "bucket")) {
+          fake$commit(args$operations)
+          list()
+        } else {
+          list(oid = fake$commit(args$operations, args$parent))
+        }
+      },
+      bucket_check = {
+        check_state(args)
+        list()
+      },
       download = {
-        tree <- fake$trees[[resolve(args$revision)]]
+        check_state(args)
+        oid <- if (identical(args$repo_type, "bucket")) {
+          fake$head
+        } else {
+          resolve(args$revision)
+        }
+        tree <- fake$trees[[oid]]
         for (item in args$files) {
           dir.create(dirname(item$dest), recursive = TRUE, showWarnings = FALSE)
           file.copy(tree[[item$path_in_repo]], item$dest, overwrite = TRUE)

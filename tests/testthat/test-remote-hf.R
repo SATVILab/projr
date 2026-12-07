@@ -79,11 +79,11 @@ test_that("the bundled helper is found and reports a missing package", {
     readLines(script, n = 7L),
     c(
       "# /// script",
-      "# requires-python = \">=3.9\"",
-      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0,<2\"]",
+      "# requires-python = \">=3.10\"",
+      "# dependencies = [\"huggingface_hub[hf_xet]>=2.6,<3\"]",
       "#",
       "# [tool.uv]",
-      "# exclude-newer = \"2026-12-01T00:00:00Z\"",
+      "# exclude-newer = \"2026-12-07T00:00:00Z\"",
       "# ///"
     )
   )
@@ -165,7 +165,9 @@ test_that("the helper runs with a ready Python, else with uv", {
   ready <- TRUE
   local_mocked_bindings(
     .python_find = function(candidates) "/usr/bin/python3",
-    .hf_runner_problem = function(runner) if (ready) NULL else "missing",
+    .hf_runner_problem = function(runner, minimum) {
+      if (ready) NULL else "missing"
+    },
     .uv_ensure = function(reason) "/cache/uv"
   )
   .hf_state$runner <- NULL
@@ -411,7 +413,7 @@ test_that("an outside commit stops an hf publication and leaves the marker", {
   )
   expect_error(
     projr_build_patch(msg = "Again", project = project),
-    "delete study/.projr/publish.json"
+    "Hugging Face recovery instructions"
   )
 })
 
@@ -459,7 +461,7 @@ test_that("leftover publish.json and existing archive tags stop the build early"
   fake$commit_outside("study/.projr/publish.json", "{}")
   expect_error(
     projr_build_patch(msg = "First", project = project),
-    "delete study/.projr/publish.json"
+    "Hugging Face recovery instructions"
   )
   # Stopped before the build: the version is unchanged.
   expect_identical(projr_version_get(), "0.0.1")
@@ -629,7 +631,7 @@ test_that("HF detects a legacy VERSION change after preflight and before uploadi
   expect_length(fake$tags, 0L)
 })
 
-test_that("HF titles sharing an archive inherit only this build's closing commit", {
+test_that("HF keeps a shared latest archive unpublished if its second title fails", {
   skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
@@ -640,21 +642,27 @@ test_that("HF titles sharing an archive inherit only this build's closing commit
     alias = list(content = "output")
   )
   yaml::write_yaml(config, "_projr.yml")
-  fake$hook <- function(command, args) {
-    # The first closing commit released the claim before its tag was made.
-    if (identical(command, "tag")) fake$commit_outside("VERSION", "99.0.0")
-  }
-  expect_error(
-    projr_build_patch(msg = "Two titles", project = project),
-    "archive now records v99.0.0",
-    class = "projr_publication_conflict"
-  )
-  expect_identical(fake$read("VERSION"), "99.0.0")
-  expect_identical(fake$read("raw-data/a.txt"), "a")
-  expect_false(".projr/publish.json" %in% fake$files())
+  projr_build_patch(project = project)
+  old_version <- fake$read("VERSION")
+  old_history <- fake$read("BUILD-history.csv")
+  writeLines("b", file.path("_raw_data", "a.txt"))
+  send <- .dest_send_label
+  local_mocked_bindings(.dest_send_label = function(label, ...) {
+    if (label == "output") {
+      expect_identical(fake$read("VERSION"), old_version)
+      expect_identical(fake$read("BUILD-history.csv"), old_history)
+      expect_true(".projr/publish.json" %in% fake$files())
+      stop("interrupted second title")
+    }
+    send(label, ...)
+  })
+  expect_error(projr_build_patch(project = project), "interrupted second title")
+  expect_identical(fake$read("VERSION"), old_version)
+  expect_identical(fake$read("BUILD-history.csv"), old_history)
+  expect_true(".projr/publish.json" %in% fake$files())
 })
 
-test_that("HF archive tags can be completed by the same build across titles", {
+test_that("HF closes and tags one publication across all titles", {
   skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "archive"))
