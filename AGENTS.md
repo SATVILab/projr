@@ -58,12 +58,15 @@ Key architectural patterns:
   entries, on any failure before the post-build commit; from that commit
   on it keeps the new state. The pre-build commit precedes the version
   bump and output clearing. Only the build that took the snapshot
-  restores it. Production builds clear their build folders when they
-  finish; development builds only with `dev.clear-old-builds: true`
-  (default `false`). Require a docs directory when rendering documents.
-  Resolve configured paths, safe build paths and ignore rules from the
-  project root, including when called from a nested renderer working
-  directory.
+  restores it automatically. Write its `state.rds` atomically after
+  making the directory copies, before changing managed files. Include
+  the checkout lock attempt, original file bytes, path mapping and
+  command-line Git index entries. Keep the snapshot after a process
+  kill. Production builds clear their build folders when they finish;
+  development builds only with `dev.clear-old-builds: true` (default
+  `false`). Require a docs directory when rendering documents. Resolve
+  configured paths, safe build paths and ignore rules from the project
+  root, including when called from a nested renderer working directory.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
@@ -525,6 +528,12 @@ protected from cleanup and replay.
   remote. Empty archives pass. Keep Git’s upstream check separate under
   `not_behind_git`, accepting the historical `not_behind` spelling.
   Development builds skip both checks.
+- [`projr_build_unlock()`](https://satvilab.github.io/projr/reference/projr_build_unlock.md)
+  previews a checkout claim and requires an explicit root and
+  confirmation token for that exact claim before removal. Refuse a live
+  local owner or a changed claim. Preserve recovery directories and
+  pending publications. Diagnose archive claims before rendering and
+  direct users to publication recovery.
 - Compare each destination’s preflight observation again under its
   publication claim before changing payloads. Check prerequisites and
   credentials before fetching `build.source` inputs, and create releases

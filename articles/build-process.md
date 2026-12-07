@@ -89,12 +89,31 @@ A build holds the Git-ignored `.projr/build.lock` in its checkout. A
 second independent build in that checkout stops with
 `projr_build_locked`. A nested build started by a script or hook shares
 the outer build’s lock. On success or error, the outer build removes the
-lock if it still holds its original contents. If an interruption leaves
-the lock behind, confirm that no build is running in that checkout
-before deleting it and retrying. Publishing to a local archive takes a
-separate lock at `.projr/build.lock` under the archive root. See
+lock if it still holds its original contents. If a killed or crashed
+process leaves the lock behind, preview it from the checkout root and
+confirm that the build and its child processes have stopped before using
+the returned token.
+
+``` r
+
+token <- projr_build_unlock(project = ".")
+# After checking the writer and any checkout recovery snapshots:
+projr_build_unlock(project = ".", confirm = token)
+```
+
+The preview shows available owner information and any recovery
+directories. A live local owner or a changed lock prevents removal. For
+a killed production build, preserve `.projr/recovery/` and inspect
+`git status`, the current version and any changed outputs before
+rebuilding. Each new complete snapshot includes a `state.rds` with its
+attempt, the directory copy locations, the original file bytes and the
+staged entries reported by command-line Git when available. Unlocking
+leaves these files and the working tree as they are. Check whether the
+build commit landed before deciding which files need recovery.
+
+Publishing takes a separate claim at the archive. See
 [Collaboration](https://satvilab.github.io/projr/articles/collaboration.html#recover-when-a-collaborator-gets-there-first)
-for how to check a destination after an interrupted upload.
+for archive recovery.
 
 Review configured directories and destinations before building an
 unfamiliar project. If a build needs to clear an external directory

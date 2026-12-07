@@ -53,12 +53,13 @@ readLines(".gitignore")
 #> [11] "/.projr/stages/"                                                                
 #> [12] "/.projr/v*/"                                                                    
 #> [13] "/.projr/dev/"                                                                   
-#> [14] ".Renviron"                                                                      
-#> [15] ".env"                                                                           
-#> [16] ".env.local"                                                                     
-#> [17] ".httr-oauth"                                                                    
-#> [18] "_environment.local"                                                             
-#> [19] "# End of projr section"                                                         
+#> [14] "/.projr/build.unlock.lock"                                                      
+#> [15] ".Renviron"                                                                      
+#> [16] ".env"                                                                           
+#> [17] ".env.local"                                                                     
+#> [18] ".httr-oauth"                                                                    
+#> [19] "_environment.local"                                                             
+#> [20] "# End of projr section"                                                         
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
 ```

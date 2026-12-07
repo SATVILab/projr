@@ -34,9 +34,18 @@
   [`projr_yml_script_add()`](https://satvilab.github.io/projr/reference/yml-script.md)
   and its pre/post wrappers in favour of
   [`projr_yml_hooks_add()`](https://satvilab.github.io/projr/reference/yml-hooks.md)
-  and its wrappers. The deprecated helpers now append paths to
-  `build.hooks` and, for all-build cues, to `dev.hooks`
-  ([\#1248](https://github.com/SATVILab/projr/issues/1248)).
+  and its wrappers
+  ([\#1248](https://github.com/SATVILab/projr/issues/1248)). The
+  deprecated helpers append unique paths regardless of `title` or
+  `overwrite`. Pass `overwrite = FALSE` to append with the modern
+  helpers, which replace the phase’s paths by default. Remove new hooks
+  by editing their paths in `build.hooks` and `dev.hooks`. Removal by
+  title only applies to legacy `build.script` entries. All cues register
+  hooks for every production build. Only `NULL`, `"build"` and `"dev"`
+  also register development hooks. Production `pre` hooks run before the
+  pre-build commit and version bump, and `post` hooks run after
+  publication. Use `post-output` for changes that belong in the hashed,
+  committed and published outputs.
 
 - `clear-output: post` compares file times to the millisecond, so
   unchanged files are reliably cleared (it could keep them on 32-bit
@@ -69,6 +78,12 @@
 
 - The build-record ignore preflight error now reads “Git ignore rules
   block required production build record path(s)”.
+
+- Preview and safely remove abandoned checkout locks with
+  [`projr_build_unlock()`](https://satvilab.github.io/projr/reference/projr_build_unlock.md).
+  Interrupted production builds preserve checkout recovery metadata, and
+  preflight errors give recovery steps for upstream and archive blockers
+  ([\#1267](https://github.com/SATVILab/projr/issues/1267)).
 
 ## projr 0.21.1
 

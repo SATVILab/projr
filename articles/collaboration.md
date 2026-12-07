@@ -169,6 +169,22 @@ staged location. Share completed results through a named archive.
 
 ## Recover when a collaborator gets there first
 
+If preflight reports that your checkout is behind Git upstream, run
+`git pull --ff-only` from a clean checkout that can fast-forward. If
+branches diverged, inspect
+`git log --oneline --left-right 'HEAD...@{upstream}'` and integrate
+upstream while preserving your edits. Use
+[`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
+for merge conflicts limited to projr bookkeeping. If an archive is
+ahead, the preflight report names the version to integrate and includes
+the publishing branch and commit when those are available.
+
+A stuck checkout lock has its own recovery command. Preview it with
+`projr_build_unlock(project = ".")` and check any saved recovery files
+before confirming removal. See [Build
+process](https://satvilab.github.io/projr/articles/build-process.md) for
+the steps.
+
 **The branch advanced during your build.** With Git pushing enabled,
 projr pushes the build commit before uploading the results. If Git
 rejects the push, your local build commit still holds your work. Fetch

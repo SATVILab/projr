@@ -119,6 +119,8 @@ Main functions for project workflow
   : Build project to output
 - [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
   : Build dev project
+- [`projr_build_unlock()`](https://satvilab.github.io/projr/reference/projr_build_unlock.md)
+  : Inspect or remove a checkout's build lock
 - [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
   : Retry publication of a pushed build
 - [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
