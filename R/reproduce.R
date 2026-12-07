@@ -62,6 +62,50 @@ projr_reproduce <- function(
   destination = "archive",
   cache = "none"
 ) {
+  .reproduce(
+    repo,
+    branch,
+    version,
+    commit,
+    path,
+    destination,
+    cache,
+    finish = function(
+      build,
+      baseline,
+      scratch,
+      renv_profile,
+      cached,
+      interpreter_versions
+    ) {
+      dependencies <- .reproduce_run(
+        build$version,
+        scratch,
+        renv_profile = renv_profile,
+        cached = cached,
+        interpreter_versions = interpreter_versions
+      )
+      c(
+        .reproduce_compare(baseline),
+        build,
+        list(dependencies = dependencies),
+        .reproduce_cache_report(cached)
+      )
+    }
+  )
+}
+
+.reproduce <- function(
+  repo,
+  branch,
+  version,
+  commit,
+  path,
+  destination,
+  cache = "none",
+  finish,
+  inspect_sources = TRUE
+) {
   .assert_string(destination, TRUE)
   .assert_chr(cache, TRUE)
   .assert_directory_labels(cache)
@@ -124,14 +168,21 @@ projr_reproduce <- function(
   on.exit(.set_envvar(old_selection), add = TRUE)
 
   baseline <- .reproduce_baseline(build$version, destination)
-  dirs <- .reproduce_check_dirs()
+  check_dirs <- function() {
+    if (inspect_sources) {
+      .reproduce_check_dirs()
+    } else {
+      .reproduce_check_dirs(sources = character())
+    }
+  }
+  dirs <- check_dirs()
   raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   .reproduce_cache_check(cache, dirs, "recorded build")
   cached <- .reproduce_cache_stage(cache, build$version, destination, scratch)
   inputs <- .reproduce_inputs(dirs[raw], build$version, destination, scratch)
 
   setwd(path)
-  dirs <- .reproduce_check_dirs()
+  dirs <- check_dirs()
   .reproduce_cache_check(cache, dirs, "selected code")
   code_raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   if (!setequal(code_raw, raw)) {
@@ -159,23 +210,19 @@ projr_reproduce <- function(
     cfg <- .profile_config("renv")$profile
     if (length(cfg)) cfg[[1L]]
   }
-  .interpreter_report_differences(
-    record$interpreter_versions,
-    list(r = as.character(getRversion()))
-  )
-  dependencies <- .reproduce_run(
-    build$version,
-    scratch,
-    renv_profile = renv_profile,
-    cached = cached,
-    interpreter_versions = record$interpreter_versions
-  )
-  result <- .reproduce_compare(baseline)
-  c(
-    result,
+  if (inspect_sources) {
+    .interpreter_report_differences(
+      record$interpreter_versions,
+      list(r = as.character(getRversion()))
+    )
+  }
+  finish(
     build,
-    list(dependencies = dependencies),
-    .reproduce_cache_report(cached)
+    baseline,
+    scratch,
+    renv_profile,
+    cached,
+    record$interpreter_versions
   )
 }
 
