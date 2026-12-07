@@ -178,7 +178,7 @@ projr_restore_check <- function(
     ),
     error = function(e) {
       resolve_err <<- conditionMessage(e)
-      pruned <<- inherits(e, "projr_archive_pruned")
+      pruned <<- inherits(e, "projr_remote_pruned")
       NULL
     }
   )
@@ -352,7 +352,7 @@ projr_restore_check <- function(
     ),
     error = function(e) {
       resolve_err <<- conditionMessage(e)
-      pruned <<- inherits(e, "projr_archive_pruned")
+      pruned <<- inherits(e, "projr_remote_pruned")
       NULL
     }
   )

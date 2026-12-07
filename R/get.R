@@ -629,8 +629,21 @@ projr_get_github <- function(
       call. = FALSE
     )
   }
-  for (source in sources) {
-    .prune_assert_active(version, source$pub_generation$retired, source$root)
+  # The version can be resolved only after loading the sources. Keep eligible
+  # alternatives in an implicit search, even if an optional archive pruned it.
+  retired <- vapply(
+    sources,
+    function(source) {
+      .prune_is_retired(version, source$pub_generation$retired)
+    },
+    logical(1L)
+  )
+  if (any(retired)) {
+    if (!is.null(remote) || all(retired)) {
+      source <- sources[[which(retired)[[1L]]]]
+      .prune_assert_active(version, source$pub_generation$retired, source$root)
+    }
+    sources <- sources[!retired]
   }
   if (is.null(label)) {
     indexes <- lapply(sources, .get_source_index)

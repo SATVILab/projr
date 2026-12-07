@@ -32,10 +32,22 @@ test_that("local retention previews protect shared and inherited payloads", {
   projr_build_minor(msg = "Second", project = project)
   projr_build_patch(msg = "Third", project = project)
 
+  config$remotes$local$store$structure <- "latest"
+  config$remotes$github <- list(other = list(repo = "example/project"))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_remote_prune("store", keep_last = 1L), "local:latest")
+  expect_error(
+    projr_remote_prune("github:other", keep_last = 1L),
+    "github:archive"
+  )
+  config$remotes$local$store$structure <- NULL
+  config$remotes$github <- NULL
+  yaml::write_yaml(config, "_projr.yml")
+
   writeLines("unowned", file.path(archive, "output", "notes"))
   before <- .restore_build_hashes(archive)
   checkout <- .restore_build_hashes(project)
-  plan <- projr_archive_prune("local:store", keep_last = 1L)
+  plan <- projr_remote_prune("local:store", keep_last = 1L)
   expect_identical(plan$retained$build_version, "1.10.1")
   expect_identical(plan$retiring$build_version, c("1.10.0", "1.9.9"))
   expect_setequal(plan$removals$path, c("output/v1.9.9", "output/v1.10.0"))
@@ -47,22 +59,22 @@ test_that("local retention previews protect shared and inherited payloads", {
   expect_gt(plan$bytes, 0)
   expect_identical(
     plan$token,
-    projr_archive_prune("store", keep = "v1.10.1")$token
+    projr_remote_prune("store", keep = "v1.10.1")$token
   )
   expect_identical(.restore_build_hashes(archive), before)
   expect_identical(.restore_build_hashes(project), checkout)
-  expect_equal(nrow(projr_archive_prune("store", keep_last = 3)$removals), 0L)
+  expect_equal(nrow(projr_remote_prune("store", keep_last = 3)$removals), 0L)
   expect_identical(
-    projr_archive_prune("store", keep = c("1.9.9", "1.10.1"))$removals$path,
+    projr_remote_prune("store", keep = c("1.9.9", "1.10.1"))$removals$path,
     "output/v1.10.0"
   )
-  expect_error(projr_archive_prune("store", keep = "1.10.0"), "current build")
-  expect_error(projr_archive_prune("store", keep = "1.2.3"), "unknown")
+  expect_error(projr_remote_prune("store", keep = "1.10.0"), "current build")
+  expect_error(projr_remote_prune("store", keep = "1.2.3"), "unknown")
   expect_error(
-    projr_archive_prune("store", keep = c("v1.10.1", "1.10.1")),
+    projr_remote_prune("store", keep = c("v1.10.1", "1.10.1")),
     "distinct"
   )
-  expect_error(projr_archive_prune("store", keep_last = 0), "whole number")
+  expect_error(projr_remote_prune("store", keep_last = 0), "whole number")
 
   simulated <- withr::local_tempdir()
   fs::dir_copy(archive, simulated, overwrite = TRUE)
@@ -99,7 +111,7 @@ test_that("local retention previews protect shared and inherited payloads", {
   fs::dir_create(obstruction)
   writeLines("unowned", file.path(obstruction, "blocked"))
   expect_error(
-    projr_archive_prune("store", keep_last = 1L),
+    projr_remote_prune("store", keep_last = 1L),
     "obstructed payload path"
   )
   expect_false(
@@ -113,7 +125,7 @@ test_that("local retention previews protect shared and inherited payloads", {
   unlink(obstruction, recursive = TRUE)
   marker <- paste0(obstruction, "-empty")
   dir.create(marker)
-  marked <- projr_archive_prune("store", keep_last = 1L)
+  marked <- projr_remote_prune("store", keep_last = 1L)
   expect_true("output-blank/v1.10.1-empty" %in% marked$skipped$path)
   unlink(marker, recursive = TRUE)
 
@@ -127,20 +139,20 @@ test_that("local retention previews protect shared and inherited payloads", {
   expect_identical(readLines("inherited/data"), "inherited")
 
   dir.create(file.path(archive, "output", "v1.9.9", "unowned"))
-  changed <- projr_archive_prune("store", keep_last = 1L)
+  changed <- projr_remote_prune("store", keep_last = 1L)
   expect_identical(changed$removals$path, "output/v1.10.0")
   expect_false(identical(changed$token, plan$token))
 
   writeLines("active", .build_lock_path(archive))
   expect_error(
-    projr_archive_prune("store", keep_last = 1L),
+    projr_remote_prune("store", keep_last = 1L),
     class = "projr_build_locked"
   )
   unlink(.build_lock_path(archive))
 
   writeLines("changed", file.path(archive, "raw-data", "v1.9.9", "data"))
   expect_error(
-    projr_archive_prune("store", keep_last = 1L),
+    projr_remote_prune("store", keep_last = 1L),
     "unverified payloads"
   )
   writeLines("shared", file.path(archive, "raw-data", "v1.9.9", "data"))
@@ -149,7 +161,7 @@ test_that("local retention previews protect shared and inherited payloads", {
   for (path in c(file.path(archive, "nested", "@version"), toupper(archive))) {
     config$remotes$local$overlap <- list(path = path)
     yaml::write_yaml(config, "_projr.yml")
-    expect_error(projr_archive_prune("store", keep_last = 1L), "overlaps")
+    expect_error(projr_remote_prune("store", keep_last = 1L), "overlaps")
   }
   config$remotes$local$overlap <- NULL
   yaml::write_yaml(config, "_projr.yml")
@@ -157,20 +169,31 @@ test_that("local retention previews protect shared and inherited payloads", {
   dir.create(managed)
   writeLines("projr-content-v1", file.path(managed, "FORMAT"))
   expect_error(
-    projr_archive_prune("store", keep_last = 1L),
+    projr_remote_prune("store", keep_last = 1L),
     "managed content cache"
   )
   unlink(managed, recursive = TRUE)
 
-  stale <- projr_archive_prune("store", keep_last = 2L)
+  config$settings <- list("cache-content" = TRUE)
+  yaml::write_yaml(config, "_projr.yml")
+  unlink("inputs/data")
+  projr_source(
+    "raw-data",
+    remote = "store",
+    version = "1.9.9",
+    conflict = "remote"
+  )
+  expect_identical(readLines("inputs/data"), "shared")
+
+  stale <- projr_remote_prune("store", keep_last = 2L)
   projr_build_patch(msg = "Fourth", project = project)
   expect_error(
-    projr_archive_prune("store", keep_last = 2L, confirm = stale$token),
+    projr_remote_prune("store", keep_last = 2L, confirm = stale$token),
     "preview changed"
   )
   expect_true(file.exists(file.path(archive, "output", "v1.9.9", "result")))
   expect_false(file.exists(.build_lock_path(archive)))
-  first <- projr_archive_prune("store", keep_last = 2L)
+  first <- projr_remote_prune("store", keep_last = 2L)
   history_paths <- file.path(archive, .pub_files())
   history_before <- lapply(history_paths, .pub_file_bytes)
 
@@ -207,7 +230,7 @@ test_that("local retention previews protect shared and inherited payloads", {
     }
   )
   apply_first <- function() {
-    projr_archive_prune("store", keep_last = 2L, confirm = first$token)
+    projr_remote_prune("store", keep_last = 2L, confirm = first$token)
   }
   advance_generation <- .pub_advance_generation
   pause_generation <- TRUE
@@ -221,7 +244,7 @@ test_that("local retention previews protect shared and inherited payloads", {
   expect_true(all(dir.exists(file.path(archive, first$removals$path))))
   expect_false(file.exists(file.path(archive, .prune_ledger_key)))
   pause_generation <- FALSE
-  resume_first <- function() projr_archive_prune("store", resume = TRUE)
+  resume_first <- function() projr_remote_prune("store", resume = TRUE)
   if (fork) {
     child <- parallel::mcparallel(resume_first(), silent = TRUE)
     process <- ps::ps_handle(child$pid)
@@ -237,7 +260,7 @@ test_that("local retention previews protect shared and inherited payloads", {
       Sys.sleep(0.05)
     }
     expect_true(file.exists(signal))
-    expect_error(projr_archive_prune("store", resume = TRUE), "already working")
+    expect_error(projr_remote_prune("store", resume = TRUE), "already working")
     expect_error(
       projr_get_local(remote = "store", label = "output"),
       class = "projr_build_locked"
@@ -254,7 +277,7 @@ test_that("local retention previews protect shared and inherited payloads", {
     class = "projr_build_locked"
   )
   expect_error(
-    projr_archive_prune("store", keep_last = 1L, resume = TRUE),
+    projr_remote_prune("store", keep_last = 1L, resume = TRUE),
     "saved plan"
   )
   expect_identical(
@@ -262,7 +285,7 @@ test_that("local retention previews protect shared and inherited payloads", {
     sort(first$retiring$build_version)
   )
   expect_false(identical(stale$token, first$token))
-  projr_archive_prune("store", resume = TRUE)
+  projr_remote_prune("store", resume = TRUE)
   expect_false(any(dir.exists(file.path(archive, first$removals$path))))
   expect_identical(lapply(history_paths, .pub_file_bytes), history_before)
   expect_true(dir.exists(file.path(archive, "output", "v1.10.1")))
@@ -276,8 +299,16 @@ test_that("local retention previews protect shared and inherited payloads", {
 
   expect_error(
     projr_get_local(remote = "store", label = "raw-data", version = "1.9.9"),
-    class = "projr_archive_pruned"
+    class = "projr_remote_pruned"
   )
+  unlink("inputs/data")
+  projr_source(
+    "raw-data",
+    remote = "store",
+    version = "1.9.9",
+    conflict = "remote"
+  )
+  expect_identical(readLines("inputs/data"), "shared")
   expect_error(
     projr_source(
       "raw-data",
@@ -285,7 +316,7 @@ test_that("local retention previews protect shared and inherited payloads", {
       version = "1.9.9",
       cue = "always"
     ),
-    class = "projr_archive_pruned"
+    class = "projr_remote_pruned"
   )
   expect_identical(
     projr_get_check(
@@ -297,7 +328,7 @@ test_that("local retention previews protect shared and inherited payloads", {
     "pruned"
   )
   expect_error(
-    projr_archive_prune("store", keep = c("1.9.9", "1.10.2")),
+    projr_remote_prune("store", keep = c("1.9.9", "1.10.2")),
     "already retired"
   )
   expect_error(
@@ -314,7 +345,55 @@ test_that("local retention previews protect shared and inherited payloads", {
       "raw-data",
       "1.9.9"
     ),
-    class = "projr_archive_pruned"
+    class = "projr_remote_pruned"
+  )
+
+  intact <- projr_get_local(
+    remote = "projected",
+    label = "raw-data",
+    version = "1.9.9",
+    out = "intact"
+  )
+  expect_identical(readLines(file.path(intact, "data")), "shared")
+
+  # Discover the version after assembling the sources. This producer has
+  # no local payload and must fall back to the independent archive.
+  consumer <- normalizePath(withr::local_tempdir(), winslash = "/")
+  yaml::write_yaml(config, file.path(consumer, "_projr.yml"))
+  archive_version <- .get_archive_version
+  withr::with_dir(
+    consumer,
+    local({
+      local_mocked_bindings(
+        .get_archive_version = function(source, workspace) {
+          if (identical(source$type, "project")) {
+            return("v1.9.9")
+          }
+          archive_version(source, workspace)
+        },
+        .package = "projr"
+      )
+      resolved <- .get_resolve(
+        "local",
+        consumer,
+        NULL,
+        NULL,
+        "raw-data",
+        NULL,
+        tempdir()
+      )
+      archives <- Filter(
+        function(source) source$type == "local",
+        resolved$sources
+      )
+      expect_identical(vapply(archives, `[[`, "", "key"), "projected")
+      fallback <- projr_get_local(
+        path = consumer,
+        label = "raw-data",
+        out = "fallback"
+      )
+      expect_identical(readLines(file.path(fallback, "data")), "shared")
+    })
   )
 
   expect_identical(
@@ -326,9 +405,11 @@ test_that("local retention previews protect shared and inherited payloads", {
     "pruned"
   )
   unlink("inputs/data")
+  config$settings <- NULL
+  yaml::write_yaml(config, "_projr.yml")
   expect_error(
     projr_restore("raw-data", version = "1.9.9", destination = "store"),
-    class = "projr_archive_pruned"
+    class = "projr_remote_pruned"
   )
   writeLines("shared", "inputs/data")
   # The next publication produces the exact bytes of a removed output.
@@ -345,7 +426,7 @@ test_that("local retention previews protect shared and inherited payloads", {
 
   junk <- file.path(archive, "output", "v1.10.1", "keep-me")
   writeLines("unowned", junk)
-  second <- projr_archive_prune("store", keep_last = 1L)
+  second <- projr_remote_prune("store", keep_last = 1L)
   expect_true("raw-data/v1.9.9" %in% second$protected$path)
   expect_true("output/v1.10.1" %in% second$skipped$path)
   expect_identical(second$removals$path, "output/v1.10.2")
@@ -368,7 +449,7 @@ test_that("local retention previews protect shared and inherited payloads", {
       checks <<- checks + 1L
       if (checks == 2L) {
         expect_error(
-          projr_archive_prune("store", keep_last = 1L, confirm = second$token),
+          projr_remote_prune("store", keep_last = 1L, confirm = second$token),
           "after deletion"
         )
         expect_false(dir.exists(file.path(archive, "output", "v1.10.2")))
@@ -391,10 +472,10 @@ test_that("local retention previews protect shared and inherited payloads", {
   expect_identical(readLines("reader/output/result"), "local")
   expect_false(dir.exists(file.path(archive, "output", "v1.10.2")))
   expect_true(file.exists(junk))
-  later <- projr_archive_prune("store", keep_last = 1L)
+  later <- projr_remote_prune("store", keep_last = 1L)
   expect_identical(
     later$skipped$reason[later$skipped$path == "output/v1.10.1"],
-    "Previously retired payload left in place"
+    "Missing or unverified payload"
   )
   expect_equal(nrow(later$retiring), 0L)
   expect_equal(nrow(later$removals), 0L)
@@ -414,6 +495,48 @@ test_that("local retention previews protect shared and inherited payloads", {
     conflict = "remote"
   )
   expect_identical(readLines("inherited/data"), "inherited")
+  # Replacing the inherited label frees its donor when the last build
+  # that used it is retired.
+  config$build$dest$store$content <- c(
+    config$build$dest$store$content,
+    "raw-inherited"
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("replacement", "inherited/data")
+  projr_build_patch(msg = "Replace inherited input", project = project)
+  reclaim <- projr_remote_prune("store", keep_last = 1L)
+  expect_true("raw-inherited/v1.9.9" %in% reclaim$removals$path)
+  expect_true("raw-data/v1.9.9" %in% reclaim$protected$path)
+  expect_true("output/v1.10.1" %in% reclaim$skipped$path)
+  projr_remote_prune("store", keep_last = 1L, confirm = reclaim$token)
+  expect_false(dir.exists(file.path(archive, "raw-inherited", "v1.9.9")))
+  expect_true(file.exists(junk))
+  expect_true(file.exists(file.path(archive, "output", "notes")))
+  latest <- projr_get_local(
+    remote = "store",
+    label = "raw-inherited",
+    out = "latest"
+  )
+  expect_identical(readLines(file.path(latest, "data")), "replacement")
+
+  # A repaired, previously skipped payload can be verified in a later
+  # preview even when the selection adds no new retirements.
+  unlink(junk)
+  cleanup <- projr_remote_prune("store", keep_last = 1L)
+  expect_equal(nrow(cleanup$retiring), 0L)
+  expect_identical(cleanup$removals$path, "output/v1.10.1")
+  ledger <- .pub_file_bytes(file.path(archive, .prune_ledger_key))
+  generation <- .pub_read_generation("local", archive)$generation
+  projr_remote_prune("store", keep_last = 1L, confirm = cleanup$token)
+  expect_false(dir.exists(file.path(archive, "output", "v1.10.1")))
+  expect_identical(
+    .pub_file_bytes(file.path(archive, .prune_ledger_key)),
+    ledger
+  )
+  expect_false(identical(
+    .pub_read_generation("local", archive)$generation,
+    generation
+  ))
 })
 
 test_that("the retention ledger matches completed run identities", {

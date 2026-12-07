@@ -28,8 +28,9 @@
 #'   to a pruned archive. Older clients can see historical entries and may fail
 #'   to retrieve files, or read shared bytes for a retired build. Verified
 #'   offline files and independent archives retain their own availability.
-#'   Unverified paths are left in place and remain listed on later previews
-#'   while present. Coordinate any external changes when no projr writer is
+#'   Each preview can reclaim a previously protected payload once no retained
+#'   build needs it. Any unverified path stays in place until a later preview
+#'   can verify it. Coordinate any external changes when no projr writer is
 #'   active. Logical bytes are the size of the listed files before deletion.
 #' @return A list with the archive path, retained and retiring publication rows,
 #'   protected payloads and reasons, relative removal paths and logical bytes,
@@ -37,12 +38,12 @@
 #' @export
 #' @examples
 #' \dontrun{
-#' plan <- projr_archive_prune("local:archive", keep_last = 3L)
-#' projr_archive_prune("local:archive", keep_last = 3L, confirm = plan$token)
+#' plan <- projr_remote_prune("local:archive", keep_last = 3L)
+#' projr_remote_prune("local:archive", keep_last = 3L, confirm = plan$token)
 #' # If the confirmed operation was interrupted
-#' projr_archive_prune("local:archive", resume = TRUE)
+#' projr_remote_prune("local:archive", resume = TRUE)
 #' }
-projr_archive_prune <- function(
+projr_remote_prune <- function(
   remote,
   keep_last = NULL,
   keep = NULL,
@@ -60,24 +61,52 @@ projr_archive_prune <- function(
         call. = FALSE
       )
     }
-    return(.prune_resume(.prune_root(remote, profile), profile))
-  }
-  .assert_count(keep_last, minimum = 1L)
-  if (is.null(keep_last) == is.null(keep)) {
-    stop("Supply exactly one of keep_last and keep.", call. = FALSE)
-  }
-  if (!is.null(keep)) {
-    keep <- .prune_versions(keep)
-    if (!length(keep) || anyDuplicated(keep)) {
-      stop("keep must name distinct completed versions.", call. = FALSE)
+  } else {
+    .assert_count(keep_last, minimum = 1L)
+    if (is.null(keep_last) == is.null(keep)) {
+      stop("Supply exactly one of keep_last and keep.", call. = FALSE)
     }
+    if (!is.null(keep)) {
+      keep <- .prune_versions(keep)
+      if (!length(keep) || anyDuplicated(keep)) {
+        stop("keep must name distinct completed versions.", call. = FALSE)
+      }
+    }
+    .assert_detect_single(confirm, "^[a-f0-9]{64}$")
   }
 
-  root <- .prune_root(remote, profile)
+  yml <- .yml_get(profile)
+  ref <- .yml_remote_ref_resolve(remote, yml$remotes, "remote")
+  def <- .yml_remote_definition(ref$type, ref$title, yml)
+  backend <- paste(ref$type, def$structure %||% "archive", sep = ":")
+  switch(
+    backend,
+    "local:archive" = .prune_local(
+      def,
+      yml,
+      keep_last,
+      keep,
+      profile,
+      confirm,
+      resume
+    ),
+    stop(
+      "Retention supports ordinary label-prefixed local archives. Unsupported remote type and structure: ",
+      backend,
+      ".",
+      call. = FALSE
+    )
+  )
+}
+
+.prune_local <- function(def, yml, keep_last, keep, profile, confirm, resume) {
+  root <- .prune_root(def, yml, profile)
+  if (resume) {
+    return(.prune_resume(root, profile))
+  }
   if (is.null(confirm)) {
     return(.prune_plan(root, keep_last, keep, profile)$plan)
   }
-  .assert_detect_single(confirm, "^[a-f0-9]{64}$", TRUE)
   .prune_apply(root, keep_last, keep, profile, confirm)
 }
 
@@ -168,8 +197,12 @@ projr_archive_prune <- function(
     root
   )
   protected <- protection$paths
+  old_assets <- unique(dirs$asset[
+    dirs$run_id %in% retired$run_id & nzchar(dirs$asset)
+  ])
+  old_assets <- old_assets[.prune_exists(file.path(root, old_assets))]
   candidates <- setdiff(
-    unique(dirs$asset[dirs$run_id %in% retiring$run_id]),
+    union(dirs$asset[dirs$run_id %in% retiring$run_id], old_assets),
     c("", protected$path)
   )
   paths <- union(protected$path, candidates)
@@ -228,11 +261,6 @@ projr_archive_prune <- function(
     )
   )
   unverified <- candidates[is.na(bytes[candidates])]
-  leftover <- setdiff(
-    intersect(protection$retired_only, known),
-    protected$path
-  )
-  leftover <- leftover[.prune_exists(file.path(root, leftover))]
   removals <- sort(setdiff(candidates, unverified), method = "radix")
   identities <- lapply(file.path(root, removals), .prune_identity)
   names(identities) <- removals
@@ -244,14 +272,10 @@ projr_archive_prune <- function(
     protected = protected,
     removals = data.frame(path = removals, bytes = unname(bytes[removals])),
     skipped = data.frame(
-      path = c(unknown, unverified, leftover),
+      path = c(unknown, unverified),
       reason = rep(
-        c(
-          "Unowned entry",
-          "Missing or unverified payload",
-          "Previously retired payload left in place"
-        ),
-        c(length(unknown), length(unverified), length(leftover))
+        c("Unowned entry", "Missing or unverified payload"),
+        c(length(unknown), length(unverified))
       )
     ),
     bytes = sum(bytes[removals])
@@ -328,17 +352,10 @@ projr_archive_prune <- function(
   sub("^v", "", versions)
 }
 
-.prune_root <- function(remote, profile) {
-  yml <- .yml_get(profile)
-  ref <- .yml_remote_ref_resolve(remote, yml$remotes, "remote")
-  def <- .yml_remote_definition(ref$type, ref$title, yml)
-  if (
-    ref$type != "local" ||
-      !identical(def$structure %||% "archive", "archive") ||
-      !isTRUE(def[["path-append-label"]] %||% TRUE)
-  ) {
+.prune_root <- function(def, yml, profile) {
+  if (!isTRUE(def[["path-append-label"]] %||% TRUE)) {
     stop(
-      "Retention preview supports ordinary label-prefixed local archives.",
+      "Retention supports ordinary label-prefixed local archives.",
       call. = FALSE
     )
   }
@@ -620,8 +637,7 @@ projr_archive_prune <- function(
         "Snapshot needed by a retained build"
       )
     )),
-    empty = witnesses,
-    retired_only = retired_only
+    empty = witnesses
   )
 }
 
@@ -782,7 +798,7 @@ projr_archive_prune <- function(
         archive,
         "."
       ),
-      class = c("projr_archive_pruned", "projr_error"),
+      class = c("projr_remote_pruned", "projr_error"),
       call = NULL
     ))
   }
@@ -794,7 +810,7 @@ projr_archive_prune <- function(
     stop(
       "Archive retention is pending at ",
       root,
-      ". Finish it with projr_archive_prune(remote, resume = TRUE).",
+      ". Finish it with projr_remote_prune(remote, resume = TRUE).",
       class = "projr_build_locked",
       call. = FALSE
     )

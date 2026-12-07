@@ -326,7 +326,7 @@ projr_restore <- function(
           ),
           error = function(e) {
             if (
-              inherits(e, "projr_archive_pruned") ||
+              inherits(e, "projr_remote_pruned") ||
                 !all(labels[release] %in% names(origins))
             ) {
               stop(e)

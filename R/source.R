@@ -367,7 +367,7 @@ projr_source <- function(
         reads = reads
       ),
       error = function(e) {
-        if (inherits(e, "projr_archive_pruned")) {
+        if (inherits(e, "projr_remote_pruned")) {
           stop(e)
         }
         stop("Cannot inspect ", id, ": ", conditionMessage(e), call. = FALSE)

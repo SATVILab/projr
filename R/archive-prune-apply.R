@@ -17,18 +17,16 @@
       call. = FALSE
     )
   }
-  if (!nrow(approved$plan$retiring)) {
+  if (!nrow(approved$plan$retiring) && !length(approved$remove)) {
     return(approved$plan)
   }
 
   guard <- .prune_guard(root)
   on.exit(filelock::unlock(guard), add = TRUE)
   id <- uuid::UUIDgenerate(use.time = FALSE)
-  retiring <- transform(
-    approved$plan$retiring,
-    retired_at = .pub_time_utc(),
-    operation_id = id
-  )
+  retiring <- approved$plan$retiring
+  retiring$retired_at <- rep(.pub_time_utc(), nrow(retiring))
+  retiring$operation_id <- rep(id, nrow(retiring))
   ledger <- rbind(approved$retired, retiring[names(approved$retired)])
   rownames(ledger) <- NULL
   state <- list(
@@ -157,7 +155,7 @@
       (!generation && !identical(observed$generation, before$generation)) ||
       (!ledger && !identical(observed$retired, before$retired)) ||
       (!version && !identical(observed$version, before$version)) ||
-      (ledger && !generation) ||
+      (ledger && !generation && !identical(before$retired, state$ledger)) ||
       (version && !ledger) ||
       (committed && !(generation && ledger && version))
   ) {
