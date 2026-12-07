@@ -40,6 +40,7 @@ done
 online=(
   --share-net --ro-bind /etc/resolv.conf /etc/resolv.conf
   --ro-bind /etc/ssl/certs /etc/ssl/certs --setenv GIT_ALLOW_PROTOCOL https:file
+  --setenv R_PROFILE_USER /dev/null --setenv R_ENVIRON_USER /dev/null
 )
 # Target-controlled text must not become GitHub workflow commands.
 echo "::stop-commands::$marker"
