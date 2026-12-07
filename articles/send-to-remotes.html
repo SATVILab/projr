@@ -335,6 +335,12 @@ the same layout as a local destination:
 <code>VERSION</code>, the directory histories and the publication
 records at the prefix root. Files are stored individually, not zipped.
 Install the optional <code>paws.storage</code> package.</p>
+<p>S3 file transfers use up to eight concurrent requests by default. Set
+<code>PROJR_S3_CONCURRENCY</code> to adjust this limit. Concurrent
+transfers retry individual requests on HTTP 429 and 5xx responses. Large
+uploads still use multipart transfers. With libcurl older than 8.4.0 and
+a download size limit enabled, downloads run sequentially to enforce
+that limit.</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
 <span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="at">  </span><span class="fu">s3</span><span class="kw">:</span></span>
 <span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>

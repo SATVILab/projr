@@ -2,6 +2,11 @@
 
 ## projr (development version)
 
+- S3 archives and latest destinations transfer small payload files
+  concurrently and retry individual requests on HTTP 429 and 5xx
+  responses. Set `PROJR_S3_CONCURRENCY` to change the default of eight
+  transfers ([\#1268](https://github.com/SATVILab/projr/issues/1268)).
+
 - Use `repo-type: bucket` under `remotes.hf` to publish and restore
   files with native Hugging Face Storage Bucket Xet transfers and
   `HF_TOKEN` ([\#1269](https://github.com/SATVILab/projr/issues/1269)).
@@ -20,6 +25,10 @@
 
 - `settings.r.path` now accepts a working Rscript on Windows; its output
   was previously misread because of Windows line endings.
+
+- Reproduction results identify cold and cache-assisted replays and list
+  restored cache labels and their verified snapshot IDs
+  ([\#1229](https://github.com/SATVILab/projr/issues/1229)).
 
 - `projr_reproduce(cache = ...)` can restore verified cache directories
   from the selected build’s archive before replaying the analysis

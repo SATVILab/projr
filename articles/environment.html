@@ -299,9 +299,9 @@ restores, fetches, ZIP extraction and directory copies</td>
 <td><code>PROJR_S3_CONCURRENCY</code></td>
 <td>Whole number</td>
 <td><code>8</code></td>
-<td>Concurrent object downloads from S3 content-addressed
-(<code>structure: cas</code>) archives; <code>1</code> downloads one at
-a time</td>
+<td>Concurrent S3 payload uploads and downloads, including downloads
+from content-addressed (<code>structure: cas</code>) archives.
+<code>1</code> transfers one at a time. The maximum is 64</td>
 </tr>
 <tr class="odd">
 <td><code>PROJR_UV_VERSION</code></td>

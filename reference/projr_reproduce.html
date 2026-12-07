@@ -108,7 +108,9 @@ missing snapshots and inputs. Defaults to <code>"archive"</code>.</p></dd>
 <code>destination</code> for the selected build. By default (<code>"none"</code>), replay clears
 caches before running the production scripts. Every requested label must
 be available in the archive and pass filename and hash verification
-before the replay runs.</p></dd>
+before the replay runs. Cache-assisted reproduction can reuse results
+from earlier steps. An exact output match in this mode establishes
+agreement with those cached results available.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -121,7 +123,11 @@ checkout path, version, code commit, build record commit, archive metadata
 commit and dependency method. <code>dependencies$packages</code> lists package names and versions,
 <code>dependencies$pinned</code> indicates whether the run used a lockfile, and
 <code>dependencies$renv_profile</code> records any renv profile used.
-A missing baseline cannot produce an exact match.</p>
+A missing baseline cannot produce an exact match. <code>replay_mode</code> is
+<code>"cold"</code> or <code>"cache-assisted"</code>. <code>restored_cache</code> has one row per restored
+cache, with columns <code>label</code> and <code>snapshot</code> (the verified manifest snapshot
+ID or CAS tree ID, or <code>NA</code> if unavailable). Cold results have zero rows.
+<code>exact</code> describes the output comparison in either mode.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

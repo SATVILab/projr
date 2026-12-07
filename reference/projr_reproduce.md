@@ -58,7 +58,9 @@ projr_reproduce(
   `destination` for the selected build. By default (`"none"`), replay
   clears caches before running the production scripts. Every requested
   label must be available in the archive and pass filename and hash
-  verification before the replay runs.
+  verification before the replay runs. Cache-assisted reproduction can
+  reuse results from earlier steps. An exact output match in this mode
+  establishes agreement with those cached results available.
 
 ## Value
 
@@ -71,6 +73,11 @@ metadata commit and dependency method. `dependencies$packages` lists
 package names and versions, `dependencies$pinned` indicates whether the
 run used a lockfile, and `dependencies$renv_profile` records any renv
 profile used. A missing baseline cannot produce an exact match.
+`replay_mode` is `"cold"` or `"cache-assisted"`. `restored_cache` has
+one row per restored cache, with columns `label` and `snapshot` (the
+verified manifest snapshot ID or CAS tree ID, or `NA` if unavailable).
+Cold results have zero rows. `exact` describes the output comparison in
+either mode.
 
 ## Details
 

@@ -126,7 +126,7 @@ automatically.
 | `PROJR_UV` | Path | Unset | uv for projr’s Python helpers |
 | `PROJR_MAX_DOWNLOAD_SIZE` | Size such as `50GB`, or `none` | `20GB` | Largest download, unpacked ZIP, or restored CAS directory. Repeated CAS file objects count once per output path |
 | `PROJR_CHECK_PATH_LENGTH` | `TRUE`/`FALSE` | `TRUE` | `FALSE` skips the Windows path-length check before restores, fetches, ZIP extraction and directory copies |
-| `PROJR_S3_CONCURRENCY` | Whole number | `8` | Concurrent object downloads from S3 content-addressed (`structure: cas`) archives; `1` downloads one at a time |
+| `PROJR_S3_CONCURRENCY` | Whole number | `8` | Concurrent S3 payload uploads and downloads, including downloads from content-addressed (`structure: cas`) archives. `1` transfers one at a time. The maximum is 64 |
 | `PROJR_UV_VERSION` | uv release, such as `0.13.12` | `0.13.10` | Release [`projr_uv_install()`](https://satvilab.github.io/projr/reference/projr_uv_install.md) downloads; projr checks its own pinned release against checksums it records |
 
 `PROJR_OUTPUT_LEVEL` controls console verbosity. `debug` shows detailed

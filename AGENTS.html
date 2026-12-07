@@ -441,7 +441,7 @@
 <code>FALSE</code> skips the Windows path-length check before restores, fetches, extraction and directory copies (build includes, docs collection, local archives)</td>
 </tr><tr><td><code>PROJR_S3_CONCURRENCY</code></td>
 <td>count</td>
-<td>Concurrent S3 CAS object downloads (default 8; <code>1</code> = sequential)</td>
+<td>Concurrent S3 payload uploads and downloads, including CAS downloads (default 8; <code>1</code> = sequential; maximum 64)</td>
 </tr><tr><td><code>PROJR_MAX_DOWNLOAD_SIZE</code></td>
 <td>size (<code>50GB</code>) / <code>none</code>
 </td>

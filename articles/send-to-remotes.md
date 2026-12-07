@@ -277,6 +277,12 @@ histories and the publication records at the prefix root. Files are
 stored individually, not zipped. Install the optional `paws.storage`
 package.
 
+S3 file transfers use up to eight concurrent requests by default. Set
+`PROJR_S3_CONCURRENCY` to adjust this limit. Concurrent transfers retry
+individual requests on HTTP 429 and 5xx responses. Large uploads still
+use multipart transfers. With libcurl older than 8.4.0 and a download
+size limit enabled, downloads run sequentially to enforce that limit.
+
 ``` yaml
 remotes:
   s3:

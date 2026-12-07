@@ -1039,7 +1039,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `PROJR_LOG_PROGRESS_SECONDS` | seconds | Interval between transfer progress lines in the detailed log (default 30) |
 | `PROJR_PYTHON` | path or command | Python for `.py` scripts and hooks (default `python3`, then `python`) |
 | `PROJR_CHECK_PATH_LENGTH` | `TRUE` / `FALSE` | `FALSE` skips the Windows path-length check before restores, fetches, extraction and directory copies (build includes, docs collection, local archives) |
-| `PROJR_S3_CONCURRENCY` | count | Concurrent S3 CAS object downloads (default 8; `1` = sequential) |
+| `PROJR_S3_CONCURRENCY` | count | Concurrent S3 payload uploads and downloads, including CAS downloads (default 8; `1` = sequential; maximum 64) |
 | `PROJR_MAX_DOWNLOAD_SIZE` | size (`50GB`) / `none` | Largest download or unpacked ZIP archive (default `20GB`) |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |

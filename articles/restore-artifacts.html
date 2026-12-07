@@ -254,20 +254,31 @@ expected outputs.</td>
 </tr>
 </tbody>
 </table>
-<p>By default, replay clears the cache directories before running the
-analysis. Pass the cache labels you want to reuse from the selected
-build’s archive.</p>
+<p>A cold replay clears the analysis cache directories before running
+the production scripts. Pass cache labels to reuse intermediate results
+from the selected build’s archive.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_reproduce.html">projr_reproduce</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_reproduce.html">projr_reproduce</a></span><span class="op">(</span></span>
 <span>  <span class="st">"owner/study"</span>,</span>
 <span>  version <span class="op">=</span> <span class="st">"1.2.3"</span>,</span>
 <span>  destination <span class="op">=</span> <span class="st">"archive"</span>,</span>
 <span>  cache <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cache-model"</span>, <span class="st">"cache-simulations"</span><span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span>
+<span><span class="va">result</span><span class="op">$</span><span class="va">replay_mode</span></span>
+<span><span class="va">result</span><span class="op">$</span><span class="va">restored_cache</span></span>
+<span><span class="va">result</span><span class="op">$</span><span class="va">exact</span></span></code></pre></div>
 <p>Each requested label must have been published to that destination.
 projr checks the archived filenames and hashes before running any hooks
-or scripts. The results still compare the output and documentation
-files.</p>
+or scripts. <code>replay_mode</code> identifies a <code>"cold"</code> or
+<code>"cache-assisted"</code> run. <code>restored_cache</code> lists the
+restored labels and their verified snapshot IDs when available. Both
+modes can return <code>exact = TRUE</code>. A cold match shows the
+scripts produced matching outputs from cleared analysis caches. A
+cache-assisted match shows matching outputs with the recorded
+intermediate results available for reuse. Projr reserves
+<code>.projr/content/</code> for the managed content store. Replay stops
+before clearing or replacing an analysis directory that contains this
+store.</p>
 <p>A lockfile supplies the package versions for the run. With only a
 <code>DESCRIPTION</code>, pak installs the dependencies and their
 versions are unpinned. Inspect <code>result$dependencies$packages</code>
