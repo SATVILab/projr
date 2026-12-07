@@ -816,9 +816,7 @@
     if (!setequal(files, names(snap$files))) {
       next
     }
-    for (file in snap$fetch %||% files) {
-      .s3_get(.s3_key(key, file), .path_join_remote(dest, file))
-    }
+    .s3_get_files(key, snap$fetch %||% files, dest)
     expected_snap <- .get_expected(snap)
     if (
       identical(

@@ -231,72 +231,127 @@
   !is.finite(limit) || (limit > 0 && .curl_version_at_least("8.4.0"))
 }
 
-# Download `urls` to the new files `paths` with at most `concurrency`
-# transfers at once. The caller owns and removes the files. The first failure
-# is reported by its label once every transfer has ended.
-.download_many <- function(urls, paths, labels, concurrency) {
-  pool <- curl::new_pool(total_con = concurrency, host_con = concurrency)
+# The caller owns the transfer files. Report the first failure in input order
+# after all requests have settled, so a publication can safely release its claim.
+.http_transfer_many <- function(
+  urls,
+  paths,
+  labels,
+  concurrency,
+  upload = FALSE
+) {
+  # One request per connection keeps the limit independent of HTTP/2 streams.
+  pool <- curl::new_pool(
+    total_con = concurrency,
+    host_con = concurrency,
+    multiplex = FALSE
+  )
+  resources <- vector("list", length(urls))
   errors <- character(length(urls))
-  writers <- vector("list", length(urls))
+  status <- integer(length(urls))
+  pending <- seq_along(urls)
   on.exit({
     for (handle in curl::multi_list(pool)) {
       curl::multi_cancel(handle)
     }
-    for (writer in writers) {
-      if (!is.null(writer)) try(writer(close = TRUE), silent = TRUE)
+    for (close_resource in resources) {
+      if (!is.null(close_resource)) try(close_resource(), silent = TRUE)
     }
   })
-  started <- Sys.time()
-  for (i in seq_along(urls)) {
-    local({
-      index <- i
-      handle <- .http_handle()
-      curl::handle_setopt(handle, url = urls[[index]], failonerror = TRUE)
-      writer <- curl::file_writer(paths[[index]])
-      writers[[index]] <<- writer
-      finish <- function() {
-        writer(close = TRUE)
-        writers[index] <<- list(NULL)
-      }
-      curl::multi_add(
-        handle,
-        data = writer,
-        done = function(response) {
-          finish()
-          if (response$status_code >= 300L) {
-            errors[[index]] <<- paste("HTTP", response$status_code)
+
+  for (attempt in seq_len(4L)) {
+    for (i in pending) {
+      local({
+        index <- i
+        path <- paths[[index]]
+        handle <- .http_handle()
+        curl::handle_setopt(handle, url = urls[[index]], pipewait = FALSE)
+        errors[[index]] <<- ""
+        status[[index]] <<- 0L
+        writer <- function(...) invisible(NULL)
+        if (upload) {
+          con <- NULL
+          resources[[index]] <<- function() {
+            if (!is.null(con)) close(con)
           }
-        },
-        fail = function(message) {
-          finish()
-          errors[[index]] <<- message
-        },
-        pool = pool
-      )
-    })
+          curl::handle_setopt(
+            handle,
+            followlocation = FALSE,
+            upload = TRUE,
+            infilesize_large = file.size(path),
+            readfunction = function(n) {
+              if (is.null(con)) {
+                con <<- file(path, "rb")
+              }
+              readBin(con, "raw", n = n)
+            }
+          )
+        } else {
+          unlink(path, expand = FALSE)
+          writer <- curl::file_writer(path)
+          resources[[index]] <<- function() writer(close = TRUE)
+        }
+        finish <- function() {
+          resources[[index]]()
+          resources[index] <<- list(NULL)
+        }
+        curl::multi_add(
+          handle,
+          data = writer,
+          done = function(response) {
+            finish()
+            status[[index]] <<- response$status_code
+            if (response$status_code >= 300L) {
+              errors[[index]] <<- paste("HTTP", response$status_code)
+            }
+          },
+          fail = function(message) {
+            finish()
+            errors[[index]] <<- message
+          },
+          pool = pool
+        )
+      })
+    }
+    curl::multi_run(pool = pool)
+    pending <- pending[
+      status[pending] == 429L |
+        (status[pending] >= 500L & status[pending] < 600L)
+    ]
+    if (!length(pending) || attempt == 4L) {
+      break
+    }
+    Sys.sleep(0.25 * 2^(attempt - 1L))
   }
-  curl::multi_run(pool = pool)
+
   failed <- which(nzchar(errors))
   if (length(failed)) {
     index <- failed[[1L]]
-    if (grepl("file size", errors[[index]], ignore.case = TRUE)) {
+    if (!upload && grepl("file size", errors[[index]], ignore.case = TRUE)) {
       stop(
         .size_limit_message(paste0("The download of ", labels[[index]])),
         call. = FALSE
       )
     }
     stop(
-      "Could not download ",
+      "Could not ",
+      if (upload) "upload " else "download ",
       labels[[index]],
       ": ",
       .http_error_text(errors[[index]]),
       call. = FALSE
     )
   }
+}
+
+# Download concurrently, retaining the usual transfer log and empty files.
+.download_many <- function(urls, paths, labels, concurrency) {
+  started <- Sys.time()
+  .http_transfer_many(urls, paths, labels, concurrency)
   # An empty response leaves the lazily opened writer's file uncreated.
   missing <- !file.exists(paths)
-  if (any(missing)) {
-    file.create(paths[missing])
+  if (any(missing) && !all(file.create(paths[missing]))) {
+    stop("Could not create empty download files.", call. = FALSE)
   }
   if (.transfer_log_active() && length(urls)) {
     seconds <- as.numeric(difftime(Sys.time(), started, units = "secs"))
