@@ -295,7 +295,7 @@ projr_source(remote = "local:network-backup")
 
 ## Keep verified inputs for offline restores
 
-Set `content: true` on one cache directory label to keep verified file
+Set `cache-store: true` on one cache directory label to keep verified file
 contents across downloads and restores. Set `cache: false` on an individual
 label to disable both cache reads and writes for it.
 
@@ -309,7 +309,7 @@ directories:
   cache:
     path: _tmp
     projr: true
-    content: true
+    cache-store: true
 ```
 
 Here `_tmp/content/` stores the file objects and `_tmp/projr/` holds

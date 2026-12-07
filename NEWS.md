@@ -1,6 +1,6 @@
 # projr (development version)
 
-* Select a cache directory with `directories.<cache-label>.content: true`
+* Select a cache directory with `directories.<cache-label>.cache-store: true`
   to enable offline content caching. Individual labels can opt out with
   `cache: false`.
   Verified file contents are deduplicated across snapshots and reused by

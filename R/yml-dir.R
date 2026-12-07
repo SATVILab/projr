@@ -266,7 +266,8 @@
 
 .yml_dir_path_value <- function(directory) {
   if (is.list(directory)) {
-    directory[["path"]] %||% if (isTRUE(directory[["content"]])) ".projr/cache"
+    directory[["path"]] %||%
+      if (isTRUE(directory[["cache-store"]])) ".projr/cache"
   }
 }
 

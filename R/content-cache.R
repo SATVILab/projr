@@ -28,9 +28,9 @@
 
 .content_cache_label <- function(directories) {
   for (label in names(directories)) {
-    .yml_dir_check_cache_flag(directories[[label]], label, "content")
+    .yml_dir_check_cache_flag(directories[[label]], label, "cache-store")
   }
-  selected <- .yml_dir_check_cache_single(directories, "content")
+  selected <- .yml_dir_check_cache_single(directories, "cache-store")
   if (length(selected)) selected[[1L]]
 }
 
@@ -369,8 +369,10 @@
     }
   )
   if (length(missing)) {
+    paths <- paste(utils::head(missing, 5L), collapse = ", ")
+    suffix <- if (length(missing) > 5L) " and other paths" else ""
     .cli_info(
-      "Cache missing or corrupt for {.path {utils::head(missing, 5L)}}{if (length(missing) > 5L) ' and other paths'}. Trying the archive."
+      "Cache missing or corrupt for {paths}{suffix}. Trying the archive."
     )
   }
   missing

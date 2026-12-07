@@ -266,11 +266,11 @@ projr_yml_check <- function(profile = NULL) {
       "package",
       "projr",
       "cache",
-      "content"
+      "cache-store"
     )
   )
   .yml_dir_check_cache_flag(yml_label, label, "projr")
-  .yml_dir_check_cache_flag(yml_label, label, "content")
+  .yml_dir_check_cache_flag(yml_label, label, "cache-store")
   if ("cache" %in% names(yml_label)) {
     .assert_flag(
       yml_label[["cache"]],

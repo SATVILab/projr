@@ -148,7 +148,7 @@ test_that("unsafe cache object links fail closed before archive fallback", {
   skip_if(.is_test_select())
   skip_on_os("windows")
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
-    writeLines("directories: {cache: {content: true}}", "_projr.yml")
+    writeLines("directories: {cache: {cache-store: true}}", "_projr.yml")
     writeLines("input", "seed")
     files <- c(seed = unname(tools::md5sum("seed")))
     root <- .content_cache_root()
