@@ -107,13 +107,19 @@ projr_build_unlock(project = ".", confirm = token)
 ```
 
 The preview shows available owner information and any recovery directories. A
-live local owner or a changed lock prevents removal. For a killed production
-build, preserve `.projr/recovery/` and inspect `git status`, the current version
-and any changed outputs before rebuilding. Each new complete snapshot includes
-a `state.rds` with its attempt, the directory copy locations, the original file
-bytes and the staged entries reported by command-line Git when available.
-Unlocking leaves these files and the working tree as they are. Check whether
-the build commit landed before deciding which files need recovery.
+live local owner or a change detected during confirmation prevents removal.
+Coordinate with anyone else using the checkout before confirming. A client that
+bypasses the unlock guard can replace the lock between the final check and
+deletion.
+
+For a killed production build, preserve `.projr/recovery/` and inspect
+`git status`, the current version and any changed outputs before rebuilding.
+Each new complete snapshot includes a `state.rds` with its attempt, the
+directory copy locations, the original file bytes and the staged entries
+reported by command-line Git when available. Unlocking leaves these files and
+the working tree as they are. Check the Git history before restoring files.
+If the post-build commit landed, keep the committed build state. A crash
+immediately after the commit can leave a snapshot of the old state.
 
 Publishing takes a separate claim at the archive. See
 [Collaboration](collaboration.html#recover-when-a-collaborator-gets-there-first)

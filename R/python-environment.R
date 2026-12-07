@@ -186,6 +186,26 @@
   )
 }
 
+.python_requirements_declaration <- function(path) {
+  lines <- trimws(sub("[[:blank:]]+#.*$", "", readLines(path, warn = FALSE)))
+  lines <- lines[nzchar(lines) & !startsWith(lines, "#")]
+  version <- "[[:blank:]]*(===|==|~=|!=|<=|>=|<|>)[[:blank:]]*[0-9][a-zA-Z0-9.!+*-]*"
+  named <- paste0(
+    "^[a-zA-Z0-9][a-zA-Z0-9_.-]*(",
+    version,
+    "([[:blank:]]*,",
+    version,
+    ")*)?$"
+  )
+  if (!all(grepl(named, lines))) {
+    stop(
+      "requirements.txt supports named packages with optional version constraints. Use build.python.manager: uv for editable, path or URL dependencies.",
+      call. = FALSE
+    )
+  }
+  lines
+}
+
 .python_requirements_pins <- function(lines) {
   lines <- trimws(lines)
   lines <- lines[nzchar(lines) & !startsWith(lines, "#")]
@@ -234,6 +254,12 @@
       "Checking .venv against uv.lock (run 'uv sync' to update the project environment)"
     )
   } else {
+    requirements <- tempfile("projr-requirements-")
+    on.exit(unlink(requirements), add = TRUE)
+    writeLines(
+      .python_requirements_declaration(settings$declaration),
+      requirements
+    )
     .python_environment_pip(
       python,
       "check",
@@ -251,7 +277,7 @@
         "--report",
         "-",
         "-r",
-        settings$declaration
+        requirements
       ),
       "Checking requirements.txt (install its dependencies in .venv before building)"
     )

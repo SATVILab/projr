@@ -1,5 +1,15 @@
 # projr (development version)
 
+* S3 publications inventory the claimed prefix once and back up overwritten
+  objects concurrently. Retrieval stages payloads on the destination
+  filesystem so verified files can be installed by rename.
+* `projr_init_gha()` generates default-branch production workflows and
+  isolated reproduction workflows with per-file comparison artifacts
+  (#1242, #1235).
+* S3 archives and latest destinations transfer small payload files concurrently
+  and retry individual requests on HTTP 429 and 5xx responses. Set
+  `PROJR_S3_CONCURRENCY` to change the default of eight transfers (#1268).
+
 * Use `repo-type: bucket` under `remotes.hf` to publish and restore files with
   native Hugging Face Storage Bucket Xet transfers and `HF_TOKEN` (#1269).
 
@@ -13,6 +23,8 @@
   their shared metadata once (#1231).
 * `settings.r.path` now accepts a working Rscript on Windows; its output
   was previously misread because of Windows line endings.
+* Reproduction results identify cold and cache-assisted replays and list
+  restored cache labels and their verified snapshot IDs (#1229).
 * `projr_reproduce(cache = ...)` can restore verified cache directories from
   the selected build's archive before replaying the analysis (#1229).
 * Declare supported R and Python versions and machine-local interpreter paths.

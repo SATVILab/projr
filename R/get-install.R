@@ -1,7 +1,6 @@
-# Verify every selected label in private before writing to the destination.
+# Stage on the destination filesystem without creating the destination.
 # Install by rename once the archive and local destination have been checked.
-# `option`
-# names the caller's argument that allows replacing local changes.
+# `option` names the caller's argument that allows replacing local changes.
 .get_install <- function(
   sources,
   labels,
@@ -81,10 +80,25 @@
     }
   }
   local_snapshot <- function(path) {
-    .stage_directory(path, hashing$algorithm, hashing$approach, hashing$cores)
+    .stage_directory(
+      path,
+      algorithm = hashing$algorithm,
+      engine = hashing$approach,
+      cores = hashing$cores
+    )
+  }
+  stage_for <- function(path) {
+    parent <- dirname(path)
+    while (!dir.exists(parent)) {
+      parent <- dirname(parent)
+    }
+    .dir_create_private(".projr-get-", parent)
   }
   before <- lapply(paths, local_snapshot)
   stages <- moved <- installed <- character()
+  snapshots <- if (require_archive) {
+    stats::setNames(rep(NA_character_, length(labels)), labels)
+  }
   done <- FALSE
   on.exit(
     {
@@ -156,7 +170,7 @@
         )
       }
       source <- cas[[1L]]
-      stages[[label]] <- .dir_create_private(".projr-get-", workspace)
+      stages[[label]] <- stage_for(path)
       dest <- file.path(stages[[label]], "new")
       project_sources <- Filter(
         function(s) s$type %in% c("metadata", "project"),
@@ -232,6 +246,9 @@
           " = TRUE to replace them.",
           call. = FALSE
         )
+      }
+      if (require_archive) {
+        snapshots[[label]] <- roots[[1L]]
       }
       next
     }
@@ -361,7 +378,7 @@
           file.path(path, files),
           file.path(dirname(path), ".projr-get-00000000", "new", files)
         ))
-        stages[[label]] <- .dir_create_private(".projr-get-", workspace)
+        stages[[label]] <- stage_for(path)
       }
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
@@ -452,6 +469,9 @@
         call. = FALSE
       )
     }
+    if (require_archive) {
+      snapshots[[label]] <- snap$id %||% NA_character_
+    }
   }
   .pub_check_source_generations(sources)
   install <- names(stages)[dir.exists(file.path(stages, "new"))]
@@ -471,17 +491,6 @@
   for (label in install) {
     path <- paths[[label]]
     fs::dir_create(dirname(path))
-    stage <- file.path(stages[[label]], "new")
-    stages[[label]] <- .dir_create_private(".projr-get-", dirname(path))
-    beside <- file.path(stages[[label]], "new")
-    # The private workspace and caller-selected directory may be on distinct
-    # filesystems. Copy beside the target before the final atomic rename.
-    if (!suppressWarnings(file.rename(stage, beside))) {
-      fs::dir_copy(stage, beside)
-    }
-  }
-  for (label in install) {
-    path <- paths[[label]]
     if (dir.exists(path)) {
       if (!file.rename(path, file.path(stages[[label]], "original"))) {
         stop("Could not move existing ", path, call. = FALSE)
@@ -495,6 +504,9 @@
   }
   done <- TRUE
   .cli_success("Verified {paste(labels, collapse = ', ')} for build {version}")
+  if (require_archive) {
+    attr(paths, "snapshots") <- snapshots
+  }
   paths
 }
 
@@ -712,9 +724,7 @@
     if (!setequal(files, names(snap$files))) {
       next
     }
-    for (file in snap$fetch %||% files) {
-      .s3_get(.s3_key(key, file), .path_join_remote(dest, file))
-    }
+    .s3_get_files(key, snap$fetch %||% files, dest)
     expected_snap <- .get_expected(snap)
     if (
       identical(

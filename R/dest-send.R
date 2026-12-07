@@ -514,7 +514,7 @@
         }
         .pub_advance_generation(type, remote_pre)
         if (type == "s3") {
-          .pub_state$s3_journal <- journal
+          .pub_state$s3_journal <- .pub_s3_journal(journal, remote_pre)
         }
         if (github) {
           .pub_github_stage(remote_pre, prepared, observed)

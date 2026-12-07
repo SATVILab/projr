@@ -36,7 +36,9 @@ missing snapshots and inputs. Defaults to \code{"archive"}.}
 \code{destination} for the selected build. By default (\code{"none"}), replay clears
 caches before running the production scripts. Every requested label must
 be available in the archive and pass filename and hash verification
-before the replay runs.}
+before the replay runs. Cache-assisted reproduction can reuse results
+from earlier steps. An exact output match in this mode establishes
+agreement with those cached results available.}
 }
 \value{
 A list with \code{exact} for the whole comparison, a \code{directories} data
@@ -48,7 +50,11 @@ commit and dependency method. \code{dependencies$packages} lists package names a
 \code{dependencies$pinned} indicates whether the R dependencies used a lockfile, and
 \code{dependencies$renv_profile} records any renv profile used.
 \code{dependencies$python_environment} identifies any verified Python lockfile.
-A missing baseline cannot produce an exact match.
+A missing baseline cannot produce an exact match. \code{replay_mode} is
+\code{"cold"} or \code{"cache-assisted"}. \code{restored_cache} has one row per restored
+cache, with columns \code{label} and \code{snapshot} (the verified manifest snapshot
+ID or CAS tree ID, or \code{NA} if unavailable). Cold results have zero rows.
+\code{exact} describes the output comparison in either mode.
 }
 \description{
 Clone a trusted analysis, restore its recorded inputs and run its production

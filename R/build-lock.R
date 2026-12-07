@@ -198,8 +198,14 @@
 #'
 #' Preview the exact lock and any recovery snapshots. After confirming that the
 #' build and its child processes have stopped, pass the preview token to remove
-#' that lock. A live local owner or a change to the lock prevents removal.
-#' Recovery snapshots and pending publications stay in the checkout.
+#' that lock. A live local owner or a change detected during confirmation
+#' prevents removal. Coordinate with other users and tools so they leave the
+#' lock alone during confirmation. A client that bypasses the unlock guard
+#' could replace the lock between the final check and deletion.
+#'
+#' Recovery snapshots and pending publications stay in the checkout. Check
+#' whether the build commit landed before restoring files from a snapshot.
+#' A crash after the commit can leave a snapshot of the old state.
 #' Use the archive recovery instructions in `vignette("collaboration")` for
 #' a destination's publication claim.
 #'
@@ -233,8 +239,8 @@ projr_build_unlock <- function(project = NULL, confirm = NULL) {
   guard <- ".projr/build.unlock.lock"
   .path_check_no_links(root, rel)
   if (!is.null(confirm)) {
-    # Serialize removals. Builders and projcli still claim the main file
-    # exclusively, so they can acquire it once this removal has finished.
+    # Serialize removals through this command. A client that bypasses the
+    # guard can still replace the lock between the last read and unlink.
     .path_check_no_links(root, guard)
     .project_write_path(guard, root)
     lock <- filelock::lock(file.path(root, guard), timeout = 0)
@@ -290,7 +296,7 @@ projr_build_unlock <- function(project = NULL, confirm = NULL) {
   snapshots <- list.dirs(recovery, full.names = TRUE, recursive = FALSE)
   if (length(snapshots)) {
     message(
-      "Preserve and inspect checkout recovery state before rebuilding:\n",
+      "Preserve checkout recovery state and check whether the build commit landed before restoring files.\n",
       paste0(
         "  ",
         snapshots,

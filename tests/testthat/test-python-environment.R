@@ -124,6 +124,33 @@ test_that("builds check the virtual environment before hooks and execute with it
   expect_true("/.venv/" %in% readLines(".gitignore"))
 })
 
+test_that("requirements preflight rejects direct dependencies before calling pip", {
+  .test_python_environment_project("requirements")
+  settings <- .python_environment_settings()
+  local_mocked_bindings(
+    .python_environment_pip = function(...) stop("unexpected pip invocation")
+  )
+  for (requirement in c(
+    "sample @ https://example.com/file.whl",
+    "-r other.txt",
+    "./local"
+  )) {
+    writeLines(requirement, "requirements.txt")
+    expect_error(
+      .python_environment_check(settings, "python"),
+      "named packages"
+    )
+  }
+  writeLines(
+    c("# requirements", "sample>=1.0, <2", "other==2.0 # pinned"),
+    "requirements.txt"
+  )
+  expect_identical(
+    .python_requirements_declaration("requirements.txt"),
+    c("sample>=1.0, <2", "other==2.0")
+  )
+})
+
 test_that("the post snapshot records Python dependencies and rolls back on failure", {
   root <- .test_python_environment_project(
     "requirements",

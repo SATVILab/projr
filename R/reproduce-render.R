@@ -24,6 +24,12 @@
   outputs <- setdiff(labels, .yml_dir_get_label_raw(NULL))
   paths <- c(dirs, setdiff(native_cache, dirs[outputs]))
   .restore_build_check_paths(paths)
+  # Refuse whole-directory replacement when a managed content store is nested
+  # directly inside an analysis directory.
+  content <- file.path(paths, ".projr", "content")
+  .reproduce_check_content_cache(content[
+    file.exists(content) | fs::link_exists(content)
+  ])
   .reproduce_check_paths(paths, c(.path_get(c("R", "man", "tests")), sources))
   dirs
 }
@@ -52,7 +58,9 @@
   )
   protected <- vapply(protected, .path_resolve_links, character(1))
   for (path in paths) {
+    .reproduce_check_content_cache(path)
     path <- .path_resolve_links(path)
+    .reproduce_check_content_cache(path)
     if (
       identical(as.character(root), path) ||
         !fs::path_has_parent(path, root) ||
@@ -69,6 +77,17 @@
     }
   }
   invisible(TRUE)
+}
+
+.reproduce_check_content_cache <- function(paths) {
+  reserved <- grepl("(^|/)\\.projr/content(/|$)", paths, ignore.case = TRUE)
+  if (any(reserved)) {
+    stop(
+      "Replay path overlaps the managed content cache: ",
+      paths[which(reserved)[[1L]]],
+      call. = FALSE
+    )
+  }
 }
 
 .reproduce_sources <- function(
