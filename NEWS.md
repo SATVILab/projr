@@ -1,5 +1,8 @@
 # projr (development version)
 
+* `clear-output: post` compares file times to the millisecond, so unchanged
+  files are reliably cleared (it could keep them on 32-bit Windows).
+
 * Windows R 4.1 and older-dependency compatibility fixes (#1199):
   - Windows path-length checks no longer fail in `base::dirname()` on paths of
     260 characters or more, and now stop early before CAS and manifest store
