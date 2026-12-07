@@ -1,5 +1,9 @@
 # projr (development version)
 
+* `projr_init_gha()` generates default-branch production workflows and
+  isolated reproduction workflows with per-file comparison artifacts
+  (#1242, #1235).
+
 * Windows R 4.1 and older-dependency compatibility fixes (#1199):
   - Windows path-length checks no longer fail in `base::dirname()` on paths of
     260 characters or more, and now stop early before CAS and manifest store

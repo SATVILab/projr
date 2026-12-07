@@ -1,12 +1,19 @@
-.reproduce_run <- function(version, scratch, renv_profile = NULL) {
-  root <- getwd()
-  lockfile <- if (
-    !is.null(renv_profile) && !identical(renv_profile, "default")
-  ) {
-    file.path("renv", "profiles", renv_profile, "renv.lock")
+.reproduce_lockfile <- function(profile) {
+  if (!is.null(profile) && profile != "default") {
+    file.path("renv", "profiles", profile, "renv.lock")
   } else {
     "renv.lock"
   }
+}
+
+.reproduce_run <- function(
+  version,
+  scratch,
+  renv_profile = NULL,
+  cellar = NULL
+) {
+  root <- getwd()
+  lockfile <- .reproduce_lockfile(renv_profile)
   if (
     !is.null(renv_profile) &&
       !identical(renv_profile, "default") &&
@@ -57,6 +64,9 @@
   )
   if (!is.null(renv_profile) && method == "renv") {
     vars[["RENV_PROFILE"]] <- renv_profile
+  }
+  if (!is.null(cellar)) {
+    vars[["RENV_PATHS_CELLAR"]] <- cellar
   }
   # An activated caller may have supplied absolute paths to its own lockfile,
   # library, or renv profile. Keep the caller's package cache available for reads.

@@ -1,0 +1,62 @@
+name: Projr reproduction
+
+'on':
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: GitHub owner/repo (blank uses this repository)
+        type: string
+      branch:
+        description: Branch to search (blank uses the target's default branch)
+        type: string
+      version:
+        description: Completed build version (blank uses the latest)
+        type: string
+      commit:
+        description: Optional commit SHA
+        type: string
+      destination:
+        description: Archive name or GitHub release tag
+        type: string
+        default: archive
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PROJR_AUTO_INSTALL: "false"
+      RENV_CONFIG_AUTOLOADER_ENABLED: "false"
+    steps:
+      @setup_steps@
+      - name: Install replay sandbox
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends bubblewrap
+          if ! bwrap --unshare-user --unshare-net --ro-bind / / -- /usr/bin/true; then
+            if [[ -f /etc/apparmor.d/bwrap-userns-restrict ]]; then
+              sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+            else
+              sudo apt-get install --yes --no-install-recommends apparmor-profiles
+              sudo apparmor_parser -r /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+            fi
+          fi
+      - name: Reproduce and compare
+        env:
+          PROJR_CI_REPOSITORY: ${{ inputs.repository || github.repository }}
+          PROJR_CI_BRANCH: ${{ inputs.branch }}
+          PROJR_CI_VERSION: ${{ inputs.version }}
+          PROJR_CI_COMMIT: ${{ inputs.commit }}
+          PROJR_CI_DESTINATION: ${{ inputs.destination }}
+          GITHUB_TOKEN: ${{ (inputs.repository == '' || inputs.repository == github.repository) && github.token || '' }}
+        run: bash "$(Rscript --vanilla -e 'cat(system.file("gha", "reproduce.sh", package = "projr", mustWork = TRUE))')"
+      - name: Upload comparison
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: projr-reproduction
+          path: ${{ runner.temp }}/projr-comparison.json
+          if-no-files-found: ignore

@@ -50,6 +50,34 @@ projr_reproduce <- function(
   path = tempfile("projr-reproduce-"),
   destination = "archive"
 ) {
+  .reproduce(
+    repo,
+    branch,
+    version,
+    commit,
+    path,
+    destination,
+    finish = function(build, baseline, scratch, renv_profile) {
+      dependencies <- .reproduce_run(
+        build$version,
+        scratch,
+        renv_profile = renv_profile
+      )
+      c(.reproduce_compare(baseline), build, list(dependencies = dependencies))
+    }
+  )
+}
+
+.reproduce <- function(
+  repo,
+  branch,
+  version,
+  commit,
+  path,
+  destination,
+  finish,
+  inspect_sources = TRUE
+) {
   .assert_string(destination, TRUE)
   git_environment <- .reproduce_git_environment()
   on.exit(.set_envvar(git_environment), add = TRUE)
@@ -98,12 +126,19 @@ projr_reproduce <- function(
   on.exit(.set_envvar(old_selection), add = TRUE)
 
   baseline <- .reproduce_baseline(build$version, destination)
-  dirs <- .reproduce_check_dirs()
+  check_dirs <- function() {
+    if (inspect_sources) {
+      .reproduce_check_dirs()
+    } else {
+      .reproduce_check_dirs(sources = character())
+    }
+  }
+  dirs <- check_dirs()
   raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   inputs <- .reproduce_inputs(dirs[raw], build$version, destination, scratch)
 
   setwd(path)
-  dirs <- .reproduce_check_dirs()
+  dirs <- check_dirs()
   code_raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   if (!setequal(code_raw, raw)) {
     stop(
@@ -130,13 +165,7 @@ projr_reproduce <- function(
     cfg <- .profile_config("renv")$profile
     if (length(cfg)) cfg[[1L]]
   }
-  dependencies <- .reproduce_run(
-    build$version,
-    scratch,
-    renv_profile = renv_profile
-  )
-  result <- .reproduce_compare(baseline)
-  c(result, build, list(dependencies = dependencies))
+  finish(build, baseline, scratch, renv_profile)
 }
 
 .reproduce_inputs <- function(paths, version, destination, scratch) {

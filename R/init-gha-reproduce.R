@@ -1,0 +1,154 @@
+# The workflow runs the same preparation and replay as projr_reproduce(),
+# with a process and network boundary between the two phases.
+.gha_reproduce_prepare <- function() {
+  input <- function(name) {
+    value <- Sys.getenv(paste0("PROJR_CI_", name))
+    if (nzchar(value)) value
+  }
+  repo <- input("REPOSITORY")
+  .assert_detect_single(
+    repo,
+    "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$",
+    TRUE,
+    nm = "repository"
+  )
+
+  token <- readLines("/run/projr-token", n = 1L)
+  if (length(token) && nzchar(token)) {
+    Sys.setenv(GITHUB_TOKEN = token)
+    helper <- paste0(
+      '!f() { if [ "$1" = get ]; then printf ',
+      '"username=x-access-token\\npassword=%s\\n" "$GITHUB_TOKEN"; fi; }; f'
+    )
+    .git_run_write(
+      c("config", "--global", "credential.https://github.com.helper", helper)
+    )
+  }
+
+  .reproduce(
+    repo,
+    branch = input("BRANCH"),
+    version = input("VERSION"),
+    commit = input("COMMIT"),
+    path = "project",
+    destination = input("DESTINATION") %||% "archive",
+    inspect_sources = FALSE,
+    finish = function(build, baseline, scratch, renv_profile) {
+      .gha_reproduce_plan(build, baseline, renv_profile)
+    }
+  )
+}
+
+.gha_reproduce_plan <- function(build, baseline, renv_profile) {
+  env <- Sys.getenv()
+  env <- env[grepl(
+    "^PROJR_(BUILD_|RUN_CONFIG$|PROFILE$|PIPELINE$|REPRODUCE_PIPELINE$)",
+    names(env)
+  )]
+  saveRDS(
+    list(
+      build = build,
+      baseline = baseline,
+      renv_profile = renv_profile,
+      env = stats::setNames(as.character(env), names(env))
+    ),
+    "/plan/build.rds"
+  )
+}
+
+.gha_reproduce_download <- function() {
+  plan <- readRDS("/plan/build.rds")
+  setwd(plan$build$path)
+  lockfile <- .reproduce_lockfile(plan$renv_profile)
+  if (file.exists(lockfile)) {
+    .gha_reproduce_packages(lockfile, "/replay/cellar")
+  } else if (file.exists("DESCRIPTION")) {
+    .gha_reproduce_description("/replay/packages")
+  }
+}
+
+.gha_reproduce_packages <- function(lockfile, cellar) {
+  lock <- renv::lockfile_read(lockfile)
+  repos <- unlist(lock$R$Repositories, use.names = TRUE)
+  if (length(repos)) {
+    old_options <- options(repos = repos)
+    on.exit(options(old_options))
+  }
+  # retrieve() downloads or copies package sources without installing them.
+  # Keep the cellar outside the checkout for the offline installation.
+  dir.create(cellar, showWarnings = FALSE)
+  renv::retrieve(lockfile = lockfile, destdir = cellar, project = getwd())
+  invisible(NULL)
+}
+
+.gha_reproduce_description <- function(repository) {
+  metadata <- desc::desc(file = "DESCRIPTION")
+  if (any(metadata$has_fields(c("Remotes", "Additional_repositories")))) {
+    stop(
+      "Record nonstandard DESCRIPTION dependencies in renv.lock.",
+      call. = FALSE
+    )
+  }
+  # Index downloaded sources as a local repository for offline installation.
+  deps <- metadata$get_deps()
+  base <- rownames(utils::installed.packages(
+    lib.loc = .Library,
+    priority = "base"
+  ))
+  packages <- setdiff(deps$package[deps$type != "Enhances"], c("R", base))
+  contrib <- file.path(repository, "src", "contrib")
+  dir.create(contrib, recursive = TRUE, showWarnings = FALSE)
+  if (length(packages)) {
+    staging <- tempfile("projr-package-sources-", tmpdir = dirname(repository))
+    on.exit(unlink(staging, recursive = TRUE))
+    downloaded <- pak::pkg_download(
+      packages,
+      staging,
+      dependencies = NA,
+      platforms = "source"
+    )
+    sources <- unique(downloaded$fulltarget[file.exists(downloaded$fulltarget)])
+    fs::file_move(sources, file.path(contrib, basename(sources)))
+  }
+  tools::write_PACKAGES(contrib, type = "source")
+  if (!file.exists(file.path(contrib, "PACKAGES"))) {
+    file.create(file.path(contrib, "PACKAGES"))
+  }
+  invisible(NULL)
+}
+
+.gha_reproduce_offline <- function(compare = FALSE) {
+  plan <- readRDS("/plan/build.rds")
+  .set_envvar(plan$env)
+  setwd(plan$build$path)
+  if (!compare) {
+    if (dir.exists("/replay/packages")) {
+      repository <- "file:///replay/packages"
+      options(repos = c(CRAN = repository))
+      Sys.setenv(
+        PKG_CRAN_MIRROR = repository,
+        PKG_USE_BIOCONDUCTOR = "false",
+        PKG_SYSREQS_DB_UPDATE = "false"
+      )
+    }
+    .reproduce_run(
+      plan$build$version,
+      tempdir(),
+      renv_profile = plan$renv_profile,
+      cellar = "/replay/cellar"
+    )
+    return(invisible(NULL))
+  }
+  .reproduce_check_dirs(sources = character())
+  result <- .reproduce_compare(plan$baseline)
+  writeLines(
+    utils::capture.output(print(result$directories, row.names = FALSE)),
+    stderr()
+  )
+  report <- c(
+    result,
+    plan$build[c("version", "branch", "code_commit", "build_commit")]
+  )
+  cat(jsonlite::toJSON(report, auto_unbox = TRUE, pretty = TRUE), "\n")
+  quit(save = "no", status = if (isTRUE(result$exact)) 0L else 1L)
+}

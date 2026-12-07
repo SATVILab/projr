@@ -5,7 +5,7 @@
 \title{Initialize a GitHub Actions workflow}
 \usage{
 projr_init_gha(
-  template = c("analysis", "devcontainer"),
+  template = c("analysis", "devcontainer", "production", "reproduce"),
   compendium = NULL,
   profile = NULL,
   r_version = as.character(getRversion()),
@@ -18,13 +18,13 @@ projr_init_gha(
 )
 }
 \arguments{
-\item{template}{Workflow to generate.}
+\item{template}{Workflow to generate. One of analysis, devcontainer, production or reproduce.}
 
 \item{compendium}{Whether to run a compendium. NULL detects \code{comp}.}
 
-\item{profile}{Projr profile(s) for the analysis or compendium.}
+\item{profile}{Projr profile(s) for analysis or the production dispatch default.}
 
-\item{r_version}{Exact R version to set up for an analysis workflow.}
+\item{r_version}{Exact R version to set up for the R workflows.}
 
 \item{projr_ref}{GitHub ref of projr to install in the workflow.}
 
@@ -46,6 +46,11 @@ Invisibly, the workflow path.
 Analysis workflows run only on manual dispatch and perform development
 builds. In a compendium they clone the configured repositories, restore
 dependencies in each checkout and override all child build modes to dev.
+Production workflows manually bump the version and run a production build
+on the default branch, using Git and the configured build destinations.
+Reproduction workflows replay a selected GitHub build in an offline
+sandbox and upload its file comparison. See the configuration vignette
+for credentials, dependency requirements and publication recovery.
 A devcontainer workflow validates with the Dev Container CLI and can
 optionally publish to GHCR on a manual run of the default branch. The
 registry credential is used only by the job that publishes the built image.
