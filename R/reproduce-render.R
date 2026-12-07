@@ -154,7 +154,11 @@
   force(code)
 }
 
-.reproduce_render <- function(version, profile = NULL) {
+.reproduce_render <- function(
+  version,
+  profile = NULL,
+  interpreter_versions = NULL
+) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
     on.exit(.set_envvar(previous), add = TRUE)
@@ -170,14 +174,27 @@
     ]]
     libraries <- unique(c(libs, .Library))
   }
-  restore_session <- .build_user_start(libraries)
-  on.exit(restore_session(), add = TRUE, after = FALSE)
   projr_yml_check()
   .yml_hooks_check_exist(NULL)
   stages <- .stage_plan(.pipeline_plan("build"))
   engines <- .build_planned_engines(stages, NULL, "patch", NULL)
   .build_docs_check(engines)
-  .build_python_check(engines, stages = stages)
+  python <- .build_python_check(
+    engines,
+    stages = stages,
+    phases = c("pre", "post-output")
+  )
+  child_r <- .r_interpreter()
+  .interpreter_report_differences(
+    interpreter_versions,
+    list(r_child = child_r$version, python = python$version)
+  )
+  restore_session <- .build_user_start(
+    libraries,
+    r = child_r,
+    python = python$path
+  )
+  on.exit(restore_session(), add = TRUE, after = FALSE)
   sources <- .reproduce_sources(engines, stages)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (

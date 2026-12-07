@@ -1,5 +1,9 @@
 # Resolve and authorize the checkout before creating the starter or migrating files.
-.build_prepare_project <- function(project, initialize = TRUE) {
+.build_prepare_project <- function(
+  project,
+  initialize = TRUE,
+  defer_writes = FALSE
+) {
   .assert_string(project)
   start <- project %||% getwd()
   .assert_dir_exists_single(start, TRUE, nm = "project")
@@ -68,10 +72,12 @@
     }
   }
   .path_check_no_links(file.path(root, ".projr"))
-  if (needs_config) {
-    .build_init_config(root)
+  if (!defer_writes) {
+    if (needs_config) {
+      .build_init_config(root)
+    }
+    .project_state_upgrade(root)
   }
-  .project_state_upgrade(root)
   root
 }
 

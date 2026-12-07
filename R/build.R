@@ -150,7 +150,7 @@ projr_build <- function(
   force_stages = FALSE,
   scripts = NULL
 ) {
-  old_wd <- setwd(.build_prepare_project(project))
+  old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
   on.exit(setwd(old_wd), add = TRUE)
   msg <- .build_output_get_msg(msg)
 
@@ -165,7 +165,8 @@ projr_build <- function(
     archive_local = archive_local,
     always_archive = always_archive,
     clear_output = clear_output,
-    force_stages = force_stages
+    force_stages = force_stages,
+    caller_dir = old_wd
   )
 }
 
@@ -278,8 +279,8 @@ projr_build_patch <- function(
 #' `.ipynb`, `.typ`, `.tex` and `.md` documents. Select `.typ`, `.tex` and
 #' `.md` by exact path or with an extension-specific glob. Notebooks execute
 #' by default. Set `build.execute-notebooks: false` to use Quarto's execution
-#' settings. Python scripts run with `PROJR_PYTHON`, `python3` or
-#' `python`. Prefix a pattern with `!` to exclude matches. Use an empty
+#' settings. Python scripts use `PROJR_PYTHON`, `settings.python.path`,
+#' `python3` or `python`, in that order. Prefix a pattern with `!` to exclude matches. Use an empty
 #' character vector or `""` to skip running scripts. With a pipeline
 #' selected, these scripts take the place of `dev.scripts` and combine with
 #' the pipeline's; add `pipeline = FALSE` to run only them. The default, `NULL`,
@@ -360,7 +361,7 @@ projr_build_dev <- function(
       call. = FALSE
     )
   }
-  old_wd <- setwd(.build_prepare_project(project))
+  old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
   on.exit(setwd(old_wd), add = TRUE)
   .build(
     scripts = scripts,
@@ -369,11 +370,12 @@ projr_build_dev <- function(
     profile = profile,
     pipeline = pipeline,
     clear_output = clear_output,
-    force_stages = force_stages
+    force_stages = force_stages,
+    caller_dir = old_wd
   )
 }
 
-.build_init_config <- function(root) {
+.build_starter_config <- function(root) {
   starter <- system.file(
     "project_structure",
     "_projr.yml",
@@ -386,6 +388,10 @@ projr_build_dev <- function(
   } else if (!.build_has_upstream(root)) {
     config$build$git <- list(push = FALSE)
   }
+  config
+}
+
+.build_init_config <- function(root, config = .build_starter_config(root)) {
   # Never overwrite configuration created by another process during discovery.
   tmp <- tempfile(tmpdir = root)
   on.exit(unlink(tmp), add = TRUE)
@@ -414,14 +420,13 @@ projr_build_dev <- function(
   archive_local = FALSE,
   always_archive = TRUE,
   clear_output = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  caller_dir = getwd()
 ) {
   # One build writer per project, shared with projcli. Released last.
   # A build started from inside a build (README, hook, script) shares its
   # claim and must not change the outer build's version.
   nested <- .build_lock_is_own(.build_lock_path(getwd()))
-  release_lock <- .build_lock_acquire()
-  on.exit(release_lock(), add = TRUE)
   restore_prepared <- .pub_prepared_scope()
   on.exit(restore_prepared(), add = TRUE)
   # Nested builds must select scripts and version settings with their own profile.
@@ -432,7 +437,6 @@ projr_build_dev <- function(
     old_profile <- .set_envvar(c(PROJR_PROFILE = unname(profile)))
     on.exit(.set_envvar(old_profile), add = TRUE, after = FALSE)
   }
-  bump_component <- .build_output_get_bump_component(bump_component)
   if (!is.null(pipeline)) {
     if (isFALSE(pipeline)) {
       pipeline <- .pipeline_none
@@ -452,9 +456,22 @@ projr_build_dev <- function(
       after = FALSE
     )
   }
-  # set and unset environment variables
-  restore_environment <- .build_env_start()
+  root <- getwd()
+  starter <- if (is.null(.path_project_root(FALSE))) .build_starter_config(root)
+  restore_planning <- .config_scope(.config_live(root, starter))
+  on.exit(restore_planning(), add = TRUE, after = FALSE)
+  bump_component <- .build_output_get_bump_component(bump_component)
+  restore_environment <- .build_env_start(ignore = FALSE)
   on.exit(restore_environment(), add = TRUE, after = FALSE)
+  config <- .config_live(root, starter)
+  restore_planning()
+  restore_planning <- .config_scope(config)
+  r_settings <- .interpreter_settings("r")
+  r_version <- as.character(getRversion())
+  .interpreter_check(r_version, r_settings, "Calling R")
+  child_r <- .r_interpreter(r_settings)
+  .interpreter_check(child_r$version, r_settings, "Child R")
+  current_version <- .version_get_v(required = FALSE)
   output_run <- .build_get_output_run(bump_component)
   version_run_on_list <- if (output_run) {
     .version_run_onwards_get(bump_component, initial = "0.0.1")
@@ -468,8 +485,6 @@ projr_build_dev <- function(
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
-  restore_config <- .config_start_run()
-  on.exit(restore_config(), add = TRUE, after = FALSE)
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   mode <- .pipeline_mode(bump_component)
@@ -484,12 +499,6 @@ projr_build_dev <- function(
   stages <- .stage_plan(pipeline_plan, quarto_profile)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
-  if (!is.null(dev_successor)) {
-    .cli_step(
-      "{.version_get_v()} is a completed build; setting development version to {dev_successor}"
-    )
-    projr_version_set(dev_successor)
-  }
   engines <- tryCatch(
     .build_planned_engines(
       stages,
@@ -503,9 +512,54 @@ projr_build_dev <- function(
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
   }
+  python <- .build_python_check(
+    if (!inherits(engines, "error")) engines,
+    .is_dev_build(bump_component),
+    stages
+  )
+  # Claim and verify the state used for the read-only plan before changing files.
+  release_lock <- .build_lock_acquire()
+  on.exit(release_lock(), add = TRUE, after = TRUE)
+  if (
+    !identical(current_version, .version_get_v(required = FALSE)) ||
+      !identical(config$layers, .config_live(root, starter)$layers) ||
+      (!nested &&
+        !output_run &&
+        !identical(dev_successor, .build_pending_dev_version()))
+  ) {
+    stop(
+      "The project version or configuration changed during preflight. Retry the build.",
+      call. = FALSE
+    )
+  }
+  restore_planning()
+  restore_planning <- function() NULL
+  if (!is.null(starter)) {
+    .build_init_config(root, starter)
+  }
+  .project_state_upgrade(root, preserve = caller_dir)
+  restore_config <- .config_start_run()
+  on.exit(restore_config(), add = TRUE, after = FALSE)
+  if (file.exists("_environment.local")) {
+    .env_file_activate_ind_ignore("_environment.local")
+  }
+  if (!is.null(dev_successor)) {
+    .cli_step(
+      "{.version_get_v()} is a completed build; setting development version to {dev_successor}"
+    )
+    projr_version_set(dev_successor)
+  }
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
-  restore_session <- .build_user_start()
+  restore_session <- .build_user_start(
+    r = child_r,
+    python = python$path,
+    versions = list(
+      r = r_version,
+      r_child = child_r$version,
+      python = python$version
+    )
+  )
   on.exit(restore_session(), add = TRUE, after = FALSE)
   clear_output <- .build_get_clear_output(clear_output)
 
@@ -596,8 +650,7 @@ projr_build_dev <- function(
           always_archive,
           engines,
           documents,
-          version_run_on_list,
-          stages
+          version_run_on_list
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
           unique(c(.path_get(), dirname(documents)))
@@ -736,15 +789,13 @@ projr_build_dev <- function(
   always_archive,
   engines,
   documents,
-  version_run_on_list,
-  stages = NULL
+  version_run_on_list
 ) {
   .cli_step("Checking project configuration")
 
   projr_yml_check(NULL)
   .build_docs_check(engines)
   .yml_hooks_check_exist(NULL)
-  .build_python_check(engines, .is_dev_build(bump_component), stages)
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
   .build_readme_hook_check(output_run)

@@ -56,26 +56,27 @@ projr_env_set <- function(file = NULL) {
   .env_set(file)
 }
 
-.env_set <- function(file = NULL, previous = NULL) {
+.env_set <- function(file = NULL, previous = NULL, ignore = TRUE) {
   .assert_chr_min(file)
   if (length(file)) {
     .assert_chr(file)
   }
   if (!is.null(file)) {
     for (x in file) {
-      .env_file_activate_ind(file = x, previous)
+      .env_file_activate_ind(file = x, previous, ignore)
     }
     return(invisible(TRUE))
   }
-  .env_file_activate_ind("_environment.local", previous)
+  .env_file_activate_ind("_environment.local", previous, ignore)
   env_profile_vec <- .env_profile_get()
   for (i in seq_along(env_profile_vec)) {
     .env_file_activate_ind(
       paste0("_environment-", env_profile_vec[[i]]),
-      previous
+      previous,
+      ignore
     )
   }
-  .env_file_activate_ind("_environment", previous)
+  .env_file_activate_ind("_environment", previous, ignore)
   invisible(TRUE)
 }
 
@@ -117,12 +118,14 @@ projr_env_set <- function(file = NULL) {
   invisible(TRUE)
 }
 
-.env_file_activate_ind <- function(file, previous = NULL) {
+.env_file_activate_ind <- function(file, previous = NULL, ignore = TRUE) {
   path_env <- .path_get(file)
   if (!file.exists(path_env)) {
     return(invisible(FALSE))
   }
-  .env_file_activate_ind_ignore(file)
+  if (ignore) {
+    .env_file_activate_ind_ignore(file)
+  }
   fn_vec_local <- readLines(path_env, warn = FALSE)
   for (i in seq_along(fn_vec_local)) {
     .env_var_set_line(fn_vec_local[[i]], previous)
@@ -203,7 +206,7 @@ projr_env_set <- function(file = NULL) {
 
 # Keep each build's cleanup private, including when a nested build starts or
 # activation fails after loading the first file.
-.build_env_start <- function(file = NULL) {
+.build_env_start <- function(file = NULL, ignore = TRUE) {
   previous <- new.env(parent = emptyenv())
   restore <- function() {
     values <- as.list(previous, all.names = TRUE)
@@ -214,7 +217,7 @@ projr_env_set <- function(file = NULL) {
   }
   complete <- FALSE
   on.exit(if (!complete) restore())
-  .env_set(file, previous)
+  .env_set(file, previous, ignore)
   complete <- TRUE
   restore
 }

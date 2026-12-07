@@ -1,5 +1,9 @@
 # projr (development version)
 
+* Declare supported R and Python versions and machine-local interpreter paths.
+  Builds validate versions before writing, record them, and report differences
+  during reproduction (#1239).
+
 * Windows R 4.1 and older-dependency compatibility fixes (#1199):
   - Windows path-length checks no longer fail in `base::dirname()` on paths of
     260 characters or more, and now stop early before CAS and manifest store
