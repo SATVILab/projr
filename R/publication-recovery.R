@@ -114,6 +114,9 @@
   if (!type %in% c("local", "github", "s3")) {
     return(invisible(FALSE))
   }
+  if (type == "local") {
+    .prune_check_pending(remote)
+  }
   path <- .pub_journal_path(type, remote)
   if (!dir.exists(path)) {
     return(invisible(FALSE))
@@ -255,6 +258,9 @@
 }
 
 .pub_check_read_claim <- function(type, root = NULL, assets = NULL) {
+  if (type == "local") {
+    .prune_check_pending(root)
+  }
   claimed <- switch(
     type,
     local = file.exists(.build_lock_path(root)),
@@ -389,13 +395,17 @@
 # and survives rollback. A reader may miss the whole claim lifetime.
 .pub_generation_key <- file.path(".projr", "publication-generation")
 
-.pub_advance_generation <- function(type, root) {
+.pub_advance_generation <- function(
+  type,
+  root,
+  generation = uuid::UUIDgenerate(use.time = FALSE)
+) {
   if (!type %in% c("local", "s3")) {
     return(invisible(NULL))
   }
   path <- tempfile()
   on.exit(unlink(path))
-  writeLines(uuid::UUIDgenerate(use.time = FALSE), path)
+  writeLines(generation, path)
   if (type == "local") {
     .pub_write_atomic(path, .path_join_remote(root, .pub_generation_key))
   } else {
@@ -406,16 +416,21 @@
 .pub_read_generation <- function(type, root) {
   .pub_check_read_claim(type, root)
   generation <- if (type == "local") {
-    path <- .path_join_remote(root, .pub_generation_key)
-    list(
-      generation = .remote_get_version_file_read(path),
-      version = .remote_get_version_file_read(file.path(root, "VERSION"))
-    )
+    .pub_local_generation(root)
   } else {
     .pub_seen(type, root, c(".projr/publication-generation", "VERSION"))
   }
   .pub_check_read_claim(type, root)
   generation
+}
+
+.pub_local_generation <- function(root) {
+  path <- .path_join_remote(root, .pub_generation_key)
+  list(
+    generation = .remote_get_version_file_read(path),
+    version = .remote_get_version_file_read(file.path(root, "VERSION")),
+    retired = .prune_retired(root)
+  )
 }
 
 .pub_check_source_generations <- function(sources) {

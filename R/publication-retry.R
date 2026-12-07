@@ -332,6 +332,9 @@
         .pub_links(entry$type, observed$remote_pre),
         .pub_legacy_lines(lines)
       )
+      if (entry$type == "local") {
+        final <- .prune_history(final, observed$retired)
+      }
       if (identical(lines[!startsWith(lines, "# GitHub asset ")], final)) {
         "completed"
       } else {
@@ -717,7 +720,8 @@
           alias$type,
           alias$title,
           alias$target,
-          c(alias$labels, alias$release_items)
+          c(alias$labels, alias$release_items),
+          receipt$version
         )
       }
     }
@@ -778,6 +782,9 @@
   observed <- .pub_state$prepared[[key]]
   if (!identical(.stage_digest(observed$place), dest$place)) {
     stop("The physical destination changed.", call. = FALSE)
+  }
+  if (entry$type == "local") {
+    .prune_assert_active(receipt$version, observed$retired, observed$remote_pre)
   }
   same <- identical(.pub_pending_token(observed), dest$expected)
   own <- if (!same && retry) {

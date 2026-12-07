@@ -164,6 +164,7 @@ projr_restore_check <- function(
   }
   registered <- destination$registered
   resolve_err <- NULL
+  pruned <- FALSE
   resolved <- tryCatch(
     .get_resolve(
       destination$type,
@@ -177,6 +178,7 @@ projr_restore_check <- function(
     ),
     error = function(e) {
       resolve_err <<- conditionMessage(e)
+      pruned <<- inherits(e, "projr_archive_pruned")
       NULL
     }
   )
@@ -197,11 +199,11 @@ projr_restore_check <- function(
     )
     sources <- sources[!unavailable]
   }
-  sources <- c(sources, unname(origins))
+  sources <- if (pruned) list() else c(sources, unname(origins))
   producer <- resolved$producer %||% list()
   producer$hashing <- .yml_settings_hashing()
 
-  .get_check_sources(
+  result <- .get_check_sources(
     sources = sources,
     labels = labels,
     version = version,
@@ -211,6 +213,10 @@ projr_restore_check <- function(
     fallback_archive = archive_name,
     resolve_error = resolve_err
   )
+  if (pruned) {
+    result$directories$status <- "pruned"
+  }
+  result
 }
 
 .get_check_local <- function(
@@ -332,6 +338,7 @@ projr_restore_check <- function(
     if (!is.null(tag)) paste0("@", tag) else ""
   )
   resolve_err <- NULL
+  pruned <- FALSE
   resolved <- tryCatch(
     .get_resolve(
       type,
@@ -345,6 +352,7 @@ projr_restore_check <- function(
     ),
     error = function(e) {
       resolve_err <<- conditionMessage(e)
+      pruned <<- inherits(e, "projr_archive_pruned")
       NULL
     }
   )
@@ -359,7 +367,7 @@ projr_restore_check <- function(
         manifest = FALSE,
         available = FALSE,
         verified = FALSE,
-        status = "error",
+        status = if (pruned) "pruned" else "error",
         detail = resolve_err
       )
     })
@@ -525,6 +533,11 @@ projr_restore_check <- function(
         issues = list(.check_issue_row(label, "", "error"))
       ))
     }
+    archived_empty <- source$type == "local" &&
+      identical(source$structure, "archive") &&
+      !is.null(snap$files) &&
+      !length(snap$files) &&
+      !length(snap$missing_hash)
     if (source$type %in% c("metadata", "project")) {
       project_snap <- snap
     }
@@ -585,8 +598,8 @@ projr_restore_check <- function(
     }
     expected_snap <- snap
 
-    # Recorded empty directory needs no remote payload.
-    if (!length(snap$files) && !length(snap$missing_hash)) {
+    # Check the physical empty witnesses for an ordinary local archive.
+    if (!archived_empty && !length(snap$files) && !length(snap$missing_hash)) {
       arch <- if (source$type == "metadata") {
         "checkout"
       } else {
@@ -619,6 +632,7 @@ projr_restore_check <- function(
 
     arch <- .check_source_name(source)
     checked_archives <- unique(c(checked_archives, arch))
+    snap$archived_empty <- archived_empty
     attempt <- .check_source_payload(
       source,
       producer,
@@ -1071,6 +1085,13 @@ projr_restore_check <- function(
     }
   }
 
+  if (
+    isTRUE(snap$archived_empty) &&
+      .get_local_empty_absent(candidates) &&
+      .get_local_empty_recorded(source, version)
+  ) {
+    return(list(ok = TRUE, available = TRUE, verified = verify))
+  }
   best %||%
     list(
       ok = FALSE,

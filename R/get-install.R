@@ -348,6 +348,7 @@
         next
       }
       snap <- .restore_build_snapshot(source$store, source$csv, label, version)
+      archived_empty <- !is.null(snap$files) && !length(snap$files)
       if (source$type %in% c("metadata", "project")) {
         project_snapshot <- snap
       }
@@ -485,7 +486,7 @@
           snap,
           dest,
           hashing,
-          archived_empty = require_archive && !length(expected)
+          archived_empty = archived_empty
         )
       }
       if (found) {
@@ -710,10 +711,32 @@
   if (
     archived_empty && source$type == "local" && source$structure == "archive"
   ) {
-    paths <- c(candidates, sub("-empty$", "", candidates))
-    return(!any(file.exists(paths) | fs::link_exists(paths)))
+    return(
+      .get_local_empty_absent(candidates) &&
+        .get_local_empty_recorded(source, version)
+    )
   }
   FALSE
+}
+
+.get_local_empty_absent <- function(markers) {
+  paths <- c(markers, sub("-empty$", "", markers))
+  !any(file.exists(paths) | fs::link_exists(paths))
+}
+
+.get_local_empty_recorded <- function(source, version) {
+  version <- .version_v_rm(version)
+  summary <- source$pub_generation$version
+  if (identical(version, .pub_version_line(summary, "Project")$version)) {
+    return(TRUE)
+  }
+  key <- .pub_files()[["builds"]]
+  path <- .path_join_remote(source$root, key)
+  if (!file.exists(path)) {
+    return(FALSE)
+  }
+  builds <- .manifest_store_read_csv(path, .pub_build_cols())
+  version %in% sub("^v", "", builds$build_version)
 }
 
 .get_github_label <- function(

@@ -497,6 +497,14 @@
         prepared <- .pub_take_prepared(type, title) %||%
           .pub_prepare(type, remote_pre)
         observed <- .pub_check_observation(type, prepared)
+        if (type == "local") {
+          .prune_check_pending(remote_pre)
+          .prune_assert_active(
+            projr_version_get(),
+            .prune_retired(remote_pre, prepared$history$builds),
+            remote_pre
+          )
+        }
         transfer$recovered <- recovered || isTRUE(prepared$recovered)
         for (entry in entries[-1L]) {
           alias <- .pub_state$prepared[[paste(type, entry$title, sep = ":")]]

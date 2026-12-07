@@ -1,4 +1,4 @@
-#' @title Preview retention for a local archive
+#' @title Preview or apply retention for a local archive
 #' @description Plan which completed publications to retain and which
 #'   manifest-owned payloads could be removed from a registered local archive.
 #'   The preview verifies files and leaves the archive and checkout unchanged.
@@ -7,28 +7,61 @@
 #' @param keep_last integer. Number of newest completed builds to keep.
 #' @param keep character. Exact versions to keep, with an optional `v` prefix.
 #' @param profile character. projr profile(s) used to resolve the archive.
+#' @param confirm character. Token from a preview for the same archive and
+#'   selection. A matching token authorizes retiring the builds and deleting
+#'   the listed payloads.
+#' @param resume logical. Finish an interrupted, previously confirmed operation
+#'   on this archive. Omit `keep_last`, `keep` and `confirm` when resuming.
 #' @details Supply exactly one of `keep_last` and `keep`. Always keep the
 #'   archive's current build. This preview requires an ordinary, label-prefixed
 #'   local archive with modern publication history and a fixed path. It
 #'   conservatively protects all recorded payloads matching retained snapshots,
 #'   including inherited labels, and reports unowned or unverified paths.
-#'   Retirement and deletion are future operations. The token identifies the
-#'   observed preview and does not grant permission to delete files.
+#'   Versions must have exactly three numeric components.
+#'   Keep the preview token and pass it back with the same selection to apply.
+#'   An interrupted prune keeps its archive claim. Resume from the same host
+#'   after the original process exits, or after a reported error. A process
+#'   killed before it creates the journal may leave a claim for manual recovery.
+#'   Keep the archive claim and journal together during recovery.
+#'
+#'   Use a projr version supporting retirement for online reads and all writes
+#'   to a pruned archive. Older clients can see historical entries and may fail
+#'   to retrieve files, or read shared bytes for a retired build. Verified
+#'   offline files and independent archives retain their own availability.
+#'   Unverified paths are left in place and remain listed on later previews
+#'   while present. Coordinate any external changes when no projr writer is
+#'   active. Logical bytes are the size of the listed files before deletion.
 #' @return A list with the archive path, retained and retiring publication rows,
 #'   protected payloads and reasons, relative removal paths and logical bytes,
 #'   skipped paths and reasons, and the preview token.
 #' @export
 #' @examples
 #' \dontrun{
-#' projr_archive_prune("local:archive", keep_last = 3L)
+#' plan <- projr_archive_prune("local:archive", keep_last = 3L)
+#' projr_archive_prune("local:archive", keep_last = 3L, confirm = plan$token)
+#' # If the confirmed operation was interrupted
+#' projr_archive_prune("local:archive", resume = TRUE)
 #' }
 projr_archive_prune <- function(
   remote,
   keep_last = NULL,
   keep = NULL,
-  profile = NULL
+  profile = NULL,
+  confirm = NULL,
+  resume = FALSE
 ) {
   .assert_string(remote, TRUE)
+  .assert_flag(resume, TRUE)
+  .assert_string(confirm)
+  if (resume) {
+    if (!is.null(keep_last) || !is.null(keep) || !is.null(confirm)) {
+      stop(
+        "Resume uses the saved plan. Omit keep_last, keep and confirm.",
+        call. = FALSE
+      )
+    }
+    return(.prune_resume(.prune_root(remote, profile), profile))
+  }
   .assert_count(keep_last, minimum = 1L)
   if (is.null(keep_last) == is.null(keep)) {
     stop("Supply exactly one of keep_last and keep.", call. = FALSE)
@@ -41,6 +74,14 @@ projr_archive_prune <- function(
   }
 
   root <- .prune_root(remote, profile)
+  if (is.null(confirm)) {
+    return(.prune_plan(root, keep_last, keep, profile)$plan)
+  }
+  .assert_detect_single(confirm, "^[a-f0-9]{64}$", TRUE)
+  .prune_apply(root, keep_last, keep, profile, confirm)
+}
+
+.prune_plan <- function(root, keep_last, keep, profile, claim = NULL) {
   store <- file.path(root, "manifests")
   metadata <- c(
     "VERSION",
@@ -49,14 +90,12 @@ projr_archive_prune <- function(
     ".projr",
     ".projr/build.lock",
     .pub_generation_key,
-    ".projr/retention.json",
-    ".projr/prune.json"
+    .prune_ledger_key,
+    .prune_journal_key
   )
   .path_check_no_links(root, metadata)
-  generation <- .pub_read_generation("local", root)
-  if (file.exists(file.path(root, ".projr/prune.json"))) {
-    stop("This archive has an unfinished retention operation.", call. = FALSE)
-  }
+  generation <- .prune_observe(root, claim)
+  .prune_check_pending(root)
 
   workspace <- tempfile("projr-prune-")
   dir.create(workspace)
@@ -121,13 +160,14 @@ projr_archive_prune <- function(
   retiring <- active[!active$build_version %in% keep, , drop = FALSE]
 
   dirs <- .prune_inventory(root, store, dirs)
-  protected <- .prune_protected(
+  protection <- .prune_protected(
     dirs,
     retained,
     retired,
     generation$version,
     root
   )
+  protected <- protection$paths
   candidates <- setdiff(
     unique(dirs$asset[dirs$run_id %in% retiring$run_id]),
     c("", protected$path)
@@ -135,13 +175,17 @@ projr_archive_prune <- function(
   paths <- union(protected$path, candidates)
   units <- dirs[match(paths, dirs$asset), , drop = FALSE]
   hashing <- .yml_settings_hashing(profile)
+  files <- stats::setNames(
+    lapply(seq_len(nrow(units)), function(i) {
+      .prune_manifest(store, units[i, ])
+    }),
+    paths
+  )
   bytes <- stats::setNames(
     vapply(
-      seq_len(nrow(units)),
-      function(i) {
-        unit <- units[i, ]
-        expected <- .prune_manifest(store, unit)
-        .prune_verify(root, unit$asset, expected, hashing)
+      paths,
+      function(path) {
+        .prune_verify(root, path, files[[path]], hashing)
       },
       numeric(1L)
     ),
@@ -153,6 +197,8 @@ projr_archive_prune <- function(
       call. = FALSE
     )
   }
+  .prune_check_empty(root, protection$empty, protected$path, hashing)
+  manifest <- .prune_manifest_observation(store, dirs)
   known <- unique(dirs$asset[nzchar(dirs$asset)])
   labels <- unique(dirs$directory)
   unknown <- setdiff(
@@ -182,7 +228,15 @@ projr_archive_prune <- function(
     )
   )
   unverified <- candidates[is.na(bytes[candidates])]
+  leftover <- setdiff(
+    intersect(protection$retired_only, known),
+    protected$path
+  )
+  leftover <- leftover[.prune_exists(file.path(root, leftover))]
   removals <- sort(setdiff(candidates, unverified), method = "radix")
+  identities <- lapply(file.path(root, removals), .prune_identity)
+  names(identities) <- removals
+  root_identity <- .prune_identity(root)
   plan <- list(
     archive = root,
     retained = retained[c("build_version", "run_id")],
@@ -190,27 +244,73 @@ projr_archive_prune <- function(
     protected = protected,
     removals = data.frame(path = removals, bytes = unname(bytes[removals])),
     skipped = data.frame(
-      path = c(unknown, unverified),
+      path = c(unknown, unverified, leftover),
       reason = rep(
-        c("Unowned entry", "Missing or unverified payload"),
-        c(length(unknown), length(unverified))
+        c(
+          "Unowned entry",
+          "Missing or unverified payload",
+          "Previously retired payload left in place"
+        ),
+        c(length(unknown), length(unverified), length(leftover))
       )
     ),
     bytes = sum(bytes[removals])
   )
   if (
-    !identical(generation, .pub_read_generation("local", root)) ||
+    !identical(generation, .prune_observe(root, claim)) ||
       !identical(history$seen, .pub_seen("local", root)) ||
       !identical(retired, .prune_retired(root, builds))
   ) {
     stop("The archive changed during preview. Preview it again.", call. = FALSE)
   }
   plan$token <- digest::digest(
-    list(schema = 1L, plan, generation, history$seen, retired, dirs),
+    list(
+      schema = 1L,
+      plan,
+      generation,
+      history$seen,
+      retired,
+      dirs,
+      manifest,
+      root_identity,
+      identities
+    ),
     algo = "sha256"
   )
-  plan
+  list(
+    plan = plan,
+    baseline = history$seen,
+    manifest = manifest,
+    observation = generation,
+    retired = retired,
+    remove = files[removals],
+    protect = files[protected$path],
+    empty = protection$empty,
+    root_identity = root_identity,
+    identities = identities
+  )
 }
+
+.prune_observe <- function(root, claim) {
+  if (is.null(claim)) {
+    return(.pub_read_generation("local", root))
+  }
+  .prune_check_claim(root, claim)
+  state <- .pub_local_generation(root)
+  .prune_check_claim(root, claim)
+  state
+}
+
+.prune_check_claim <- function(root, claim) {
+  if (
+    is.null(claim) ||
+      !identical(.build_lock_read(.build_lock_path(root)), claim)
+  ) {
+    stop("Archive claim changed during retention.", call. = FALSE)
+  }
+}
+
+.prune_exists <- function(paths) file.exists(paths) | fs::link_exists(paths)
 
 .prune_versions <- function(versions) {
   if (
@@ -265,23 +365,49 @@ projr_archive_prune <- function(
       call. = FALSE
     )
   }
-  resolve <- function(paths) {
-    fixed <- paths[!grepl(.template_token_pattern, paths, perl = TRUE)]
-    vapply(
-      fs::path_abs(path.expand(fixed), start = project),
-      .path_resolve_links,
-      character(1L)
-    )
+  # For a template, its fixed ancestor bounds every possible expansion.
+  resolve <- function(path) {
+    resolved <- .path_resolve_links(path, allow_broken = TRUE)
+    if (.Platform$OS.type == "windows") resolved else sub("^/+", "/", resolved)
+  }
+  targets <- function(path) {
+    path <- as.character(fs::path_abs(path.expand(path), start = project))
+    token <- regexpr(.template_token_pattern, path, perl = TRUE)[[1L]]
+    if (token < 0L) {
+      return(resolve(path))
+    }
+    fixed <- sub("[^/]*$", "", substr(path, 1L, token - 1L))
+    expanded <- tryCatch(.template_expand(path), error = function(e) {
+      stop(
+        "Cannot establish archive overlap for templated path ",
+        path,
+        ". ",
+        conditionMessage(e),
+        call. = FALSE
+      )
+    })
+    c(resolve(fixed), resolve(as.character(fs::path_abs(expanded))))
   }
   configured <- lapply(yml$directories, function(directory) directory[["path"]])
-  archives <- lapply(yml$remotes$local, function(archive) {
-    archive$path %||% "_archive"
-  })
-  other <- c(
-    resolve(c(unlist(configured, use.names = FALSE), "data")),
-    setdiff(resolve(unlist(archives, use.names = FALSE)), root)
+  other <- unlist(
+    lapply(c(unlist(configured, use.names = FALSE), "data"), targets),
+    use.names = FALSE
   )
-  if (any(.path_within(root, other) | .path_within(other, root))) {
+  for (archive in yml$remotes$local) {
+    path <- archive$path %||% "_archive"
+    exact <- as.character(fs::path_abs(path.expand(path), start = project))
+    same_layout <- identical(archive$structure %||% "archive", "archive") &&
+      isTRUE(archive[["path-append-label"]] %||% TRUE)
+    if (!identical(exact, root) || !same_layout) {
+      other <- c(other, targets(path))
+    }
+  }
+  if (
+    any(
+      .path_within(tolower(root), tolower(other)) |
+        .path_within(tolower(other), tolower(root))
+    )
+  ) {
     stop(
       "Archive overlaps a project directory or another archive.",
       call. = FALSE
@@ -302,9 +428,9 @@ projr_archive_prune <- function(
 
 # Ledger v1 stores only committed retirements. An operation's progress belongs
 # in its separate journal, so a ledger entry can never mean "pending".
-.prune_retired <- function(root, builds) {
-  path <- file.path(root, ".projr", "retention.json")
-  .path_check_no_links(root, ".projr/retention.json")
+.prune_retired <- function(root, builds = NULL) {
+  path <- file.path(root, .prune_ledger_key)
+  .path_check_no_links(root, .prune_ledger_key)
   if (!file.exists(path)) {
     return(.pub_empty_df(c(
       "run_id",
@@ -324,10 +450,18 @@ projr_archive_prune <- function(
       anyNA(rows[cols]) ||
       any(!nzchar(unlist(rows[cols]))) ||
       anyDuplicated(rows$run_id) ||
-      !identical(
-        .prune_versions(rows$build_version),
-        builds$build_version[match(rows$run_id, builds$run_id)]
-      )
+      anyDuplicated(rows$build_version)
+  ) {
+    stop("Invalid archive retirement ledger.", call. = FALSE)
+  }
+  version <- .prune_versions(rows$build_version)
+  if (
+    !identical(version, rows$build_version) ||
+      (!is.null(builds) &&
+        !identical(
+          version,
+          sub("^v", "", builds$build_version[match(rows$run_id, builds$run_id)])
+        ))
   ) {
     stop("Invalid archive retirement ledger.", call. = FALSE)
   }
@@ -472,14 +606,76 @@ projr_archive_prune <- function(
     )
   }
   protected <- payload & (key %in% key[required] | current)
-  unique(data.frame(
-    path = dirs$asset[protected],
-    reason = ifelse(
-      dirs$asset[protected] %in% dirs$asset[current & payload],
-      "Current VERSION",
-      "Snapshot needed by a retained build"
+  empty <- unique(key[required[dirs$availability[required] == "empty"]])
+  witnesses <- lapply(empty, function(id) {
+    rows <- dirs[key == id, ]
+    unique(file.path(rows$directory, paste0("v", rows$build_version, "-empty")))
+  })
+  list(
+    paths = unique(data.frame(
+      path = dirs$asset[protected],
+      reason = ifelse(
+        dirs$asset[protected] %in% dirs$asset[current & payload],
+        "Current VERSION",
+        "Snapshot needed by a retained build"
+      )
+    )),
+    empty = witnesses,
+    retired_only = retired_only
+  )
+}
+
+.prune_check_empty <- function(root, witnesses, verified, hashing) {
+  for (markers in witnesses) {
+    if (
+      any(markers %in% verified) ||
+        .get_local_empty_absent(file.path(root, markers))
+    ) {
+      next
+    }
+    # An unrecorded marker can witness emptiness, but never becomes a removal.
+    existing <- markers[dir.exists(file.path(root, markers))]
+    intact <- vapply(
+      existing,
+      function(marker) {
+        !is.na(.prune_verify(root, marker, character(), hashing))
+      },
+      logical(1L)
     )
-  ))
+    if (!any(intact)) {
+      stop(
+        "A retained empty snapshot has an obstructed payload path.",
+        call. = FALSE
+      )
+    }
+  }
+}
+
+# Keep a stable observation of the metadata as well as the verified bytes.
+.prune_manifest_observation <- function(store, dirs) {
+  rows <- unique(data.frame(label = dirs$directory, snapshot = dirs$snapshot))
+  labels <- vapply(unique(rows$label), .path_encode_component, "")
+  files <- sort(
+    c(
+      "FORMAT",
+      file.path(labels, "versions.csv"),
+      .remote_manifest_snapshots(rows)
+    ),
+    method = "radix"
+  )
+  .prune_manifest_digests(store, files)
+}
+
+.prune_manifest_digests <- function(store, files) {
+  paths <- .path_join_remote(store, files)
+  stats::setNames(
+    vapply(
+      paths,
+      function(path) digest::digest(file = path, algo = "sha256"),
+      ""
+    ),
+    files
+  )
 }
 
 .prune_manifest <- function(store, row) {
@@ -496,21 +692,52 @@ projr_archive_prune <- function(
   expected
 }
 
-.prune_verify <- function(root, asset, expected, hashing) {
+.prune_verify <- function(root, asset, expected, hashing, partial = FALSE) {
   path <- file.path(root, asset)
   tryCatch(
     {
       .path_check_no_links(root, asset)
-      if (
-        !dir.exists(path) ||
-          !identical(
-            .restore_build_hashes(path, hashing = hashing, expected = expected),
-            expected
+      if (!dir.exists(path)) {
+        return(NA_real_)
+      }
+      actual <- .restore_build_hashes(
+        path,
+        hashing = hashing,
+        expected = expected
+      )
+      verified <- if (partial) {
+        !length(actual) ||
+          (all(names(actual) %in% names(expected)) &&
+            identical(actual, expected[names(actual)]))
+      } else {
+        identical(actual, expected)
+      }
+      if (!verified) {
+        return(NA_real_)
+      }
+      formats <- names(expected) %||% character()
+      formats <- formats[basename(formats) == "FORMAT"]
+      caches <- dirname(formats)
+      caches <- caches[vapply(
+        caches,
+        function(path) {
+          any(
+            paste0("/", path) == paste0("/", .content_cache_subtrees) |
+              endsWith(path, paste0("/", .content_cache_subtrees))
           )
+        },
+        logical(1L)
+      )]
+      if (
+        any(vapply(
+          file.path(path, caches),
+          .content_cache_has_format,
+          logical(1L)
+        ))
       ) {
         return(NA_real_)
       }
-      parents <- unique(dirname(names(expected)))
+      parents <- unique(dirname(names(expected) %||% character()))
       ancestors <- character()
       while (length(parents <- setdiff(parents, "."))) {
         ancestors <- union(ancestors, parents)
@@ -522,14 +749,71 @@ projr_archive_prune <- function(
         recurse = TRUE,
         type = "directory"
       )
-      if (!setequal(as.character(fs::path_rel(subdirs, path)), ancestors)) {
+      subdirs <- as.character(fs::path_rel(subdirs, path))
+      if (
+        !all(subdirs %in% ancestors) ||
+          (!partial && !setequal(subdirs, ancestors))
+      ) {
         return(NA_real_)
       }
       sum(
-        file.size(file.path(path, names(expected))),
-        na.rm = !length(expected)
+        file.size(file.path(path, names(actual))),
+        na.rm = !length(actual)
       )
     },
     error = function(e) NA_real_
+  )
+}
+
+.prune_ledger_key <- ".projr/retention.json"
+.prune_journal_key <- ".projr/prune.rds"
+
+.prune_is_retired <- function(versions, retired) {
+  sub("^v", "", versions) %in% retired$build_version
+}
+
+.prune_assert_active <- function(version, retired, archive) {
+  if (any(.prune_is_retired(version, retired))) {
+    stop(errorCondition(
+      paste0(
+        "Build ",
+        .version_v_add(sub("^v", "", version)),
+        " was pruned from ",
+        archive,
+        "."
+      ),
+      class = c("projr_archive_pruned", "projr_error"),
+      call = NULL
+    ))
+  }
+  invisible(NULL)
+}
+
+.prune_check_pending <- function(root) {
+  if (.prune_exists(file.path(root, .prune_journal_key))) {
+    stop(
+      "Archive retention is pending at ",
+      root,
+      ". Finish it with projr_archive_prune(remote, resume = TRUE).",
+      class = "projr_build_locked",
+      call. = FALSE
+    )
+  }
+}
+
+.prune_history <- function(lines, retired) {
+  if (is.null(retired) || !nrow(retired)) {
+    return(lines)
+  }
+  header <- match("## Retired publications", lines)
+  if (!is.na(header)) {
+    lines <- lines[seq_len(header - 2L)]
+  }
+  c(
+    lines,
+    "",
+    "## Retired publications",
+    "",
+    paste0("- v", retired$build_version, " (", retired$retired_at, ").")
   )
 }
