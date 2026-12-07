@@ -63,16 +63,18 @@ profile: [site-a]                  # projr profiles, first listed wins
 
 directories:
   raw-data:                        # label: raw*, cache*, output*, docs*, scripts*, or code
-    path: _raw_data                # required (except data)
+    path: _raw_data                # required for raw labels
     ignore: true                   # true | false | ignore | no-ignore | manual
     ignore-git: true               # as ignore, Git only
     ignore-rbuild: true            # as ignore, .Rbuildignore only
     ignore-even-if-inactive: true  # default true
     hash: true                     # default true; false for cache labels
+    cache: false                   # opt out when a content cache is selected
     license: CC-BY                 # CC-BY | CC0 | Apache-2.0 | MIT | Proprietary
   cache:
     path: _tmp
     projr: false                   # one cache label only; default false
+    content: false                 # enable and locate the content cache
   output:
     path: _output
     include: [raw-data, docs]      # output labels only; raw, docs or output labels
@@ -292,7 +294,7 @@ See [directory declarations](configuration.html#directory-declarations).
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data`. Accepts [templates](#templates). Raw, cache, output and scripts paths cannot be inside `R/`, `man/` or `tests/`. |
+| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data` and the cache label with `content: true`. Accepts [templates](#templates). Raw, cache, output and scripts paths cannot be inside `R/`, `man/` or `tests/`. |
 | `directories.<label>.ignore` | `true`, `false`, `ignore`, `no-ignore`, `manual` | `true`; `false` for `data` | Sets Git and R build ignore rules together. For `scripts`, `ignore-git` defaults to `false` and `ignore-rbuild` defaults to `true`. |
 | `directories.<label>.ignore-git` | As `ignore` | As `ignore` | Git rule only. Must agree with `ignore` when both are set. |
 | `directories.<label>.ignore-rbuild` | As `ignore` | As `ignore` | `.Rbuildignore` rule only. Must agree with `ignore` when both are set. |
@@ -304,6 +306,8 @@ See [directory declarations](configuration.html#directory-declarations).
 | `directories.<label>.package` | `true`, `false` | `false` | Output labels only. Also builds the R source package into `pkg/`. |
 | `directories.<label>.documents` | List of paths or globs | None | Docs labels only. Standalone documents to collect in this label. |
 | `directories.<label>.projr` | `true`, `false` | `false` | Cache labels only, and at most one. Stages build folders in `<cache>/projr/`. |
+| `directories.<label>.cache` | `true`, `false` | `true` when a content cache is selected | Sets whether this label reads and writes verified cached objects. |
+| `directories.<label>.content` | `true`, `false` | `false` | Cache labels only, and at most one. Enables the content cache under `<path>/content/`. A selected label without a path uses `.projr/cache/content/`. |
 
 ## `build`
 

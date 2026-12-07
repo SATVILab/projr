@@ -311,17 +311,20 @@ test_that("replay protects a managed store inside an analysis cache", {
     writeLines(
       c(
         "directories:",
-        "  cache: {path: scratch}",
+        "  cache: {path: scratch, content: true}",
         "  output: {path: results}",
-        "build: {scripts: [], hooks: {pre: pre.R}}"
+        "build: {scripts: []}"
       ),
       "_projr.yml"
     )
-    writeLines("stop('pre-hook ran')", "pre.R")
-    managed <- "scratch/.projr/content/cache"
+    managed <- "scratch/content"
     fs::dir_create(managed)
     writeLines("retain", file.path(managed, "object"))
-    expect_error(.reproduce_render("v1.0.0"), "managed content cache")
+    staged <- withr::local_tempdir()
+    fs::dir_create(file.path(staged, ".projr/content"))
+    writeLines("analysis", file.path(staged, ".projr/content/result.txt"))
+    expect_true(.reproduce_render("v1.0.0", cached = c(cache = staged)))
+    expect_identical(readLines("scratch/.projr/content/result.txt"), "analysis")
     expect_identical(readLines(file.path(managed, "object")), "retain")
     expect_error(
       .reproduce_check_paths(.path_get(managed)),

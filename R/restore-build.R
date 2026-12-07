@@ -150,7 +150,17 @@ projr_restore <- function(
     format = "absolute",
     create = FALSE
   )
-  .restore_build_check_paths(paths)
+  .restore_build_check_paths(
+    paths,
+    cache_parents = .yml_dir_get_label_cache(NULL)
+  )
+  stores <- .content_cache_roots()
+  reserved <- lapply(
+    paths,
+    .content_cache_protect,
+    allow_parent = TRUE,
+    stores = stores
+  )
   if (check_only) {
     if (cas || missing_version || !all(dir.exists(paths))) {
       return(NULL)
@@ -161,7 +171,16 @@ projr_restore <- function(
         is.null(files) ||
           (length(files) &&
             !all(file.exists(file.path(paths[[i]], names(files))))) ||
-          !identical(.restore_build_hashes(paths[[i]], expected = files), files)
+          !identical(
+            .restore_build_hashes(
+              paths[[i]],
+              expected = files,
+              dir_exc = if (!is.null(reserved[[i]])) {
+                .regex_escape(reserved[[i]])
+              }
+            ),
+            files
+          )
       ) {
         return(NULL)
       }
@@ -180,9 +199,16 @@ projr_restore <- function(
   .cli_info("Checking {paste(labels, collapse = ', ')} against build {version}")
   existing <- stats::setNames(
     Map(
-      function(path, snap) .restore_build_hashes(path, expected = snap$files),
+      function(path, snap, exclude) {
+        .restore_build_hashes(
+          path,
+          expected = snap$files,
+          dir_exc = if (!is.null(exclude)) .regex_escape(exclude)
+        )
+      },
       paths,
-      snapshots
+      snapshots,
+      reserved
     ),
     labels
   )
@@ -204,66 +230,149 @@ projr_restore <- function(
         },
         logical(1)
       )
+  cache_enabled <- .content_cache_enabled(labels)
+  cache_root <- if (any(cache_enabled)) .content_cache_root()
+  cached <- misses <- cache_records <- list()
+  cache_stages <- character()
+  on.exit(
+    unlink(
+      cache_stages[!dir.exists(file.path(cache_stages, "original"))],
+      recursive = TRUE,
+      expand = FALSE
+    ),
+    add = TRUE
+  )
+  if (!is.null(cache_root)) {
+    for (i in which(release & cache_enabled)) {
+      label <- labels[[i]]
+      files <- snapshots[[i]]$files
+      shape <- NULL
+      if (cas) {
+        identity <- .source_remote_identity(
+          destination$type,
+          destination$title,
+          archive,
+          record,
+          version
+        )
+        if (is.null(identity)) {
+          next
+        }
+        key <- .stage_digest(list(identity, label, version))
+        cache_records[[label]] <- .content_cache_record("restore", key)
+        shape <- .content_cache_record_read(cache_records[[label]])
+        if (is.null(shape)) {
+          # An exact, unfiltered source fetch from the same CAS archive may
+          # already have verified the entire tree, including empty folders.
+          source_key <- .stage_digest(list(identity, label, version, NULL))
+          shape <- .content_cache_record_read(.content_cache_record(
+            "source",
+            source_key
+          ))
+        }
+        if (is.null(shape$tree) || !identical(shape$files, files)) {
+          next
+        }
+      }
+      if (is.null(files)) {
+        next
+      }
+      path <- paths[[i]]
+      # Stage on the destination filesystem for the install's final rename.
+      fs::dir_create(dirname(path))
+      stage <- .dir_create_private(".projr-get-", dirname(path))
+      cache_stages <- c(cache_stages, stage)
+      dest <- file.path(stage, "new")
+      missing <- .content_cache_stage(
+        cache_root,
+        dest,
+        files,
+        shape$directories,
+        shape$tree
+      )
+      if (length(missing)) {
+        misses[[label]] <- missing
+        next
+      }
+      .content_cache_check_payload(dest, reserved[[i]])
+      cached[[label]] <- list(
+        stage = stage,
+        files = files,
+        tree = shape$tree,
+        directories = shape$directories
+      )
+      release[[i]] <- FALSE
+    }
+  }
   sources <- list(project)
   producer <- list()
-  if (any(release)) {
-    origins <- if (use_recorded_source && !cas) {
-      .restore_zenodo_sources(record, project, labels[release])
-    }
-    registered <- destination$registered
-    resolved <- tryCatch(
-      .get_resolve(
-        destination$type,
-        if (!registered) .gh_repo_get(),
-        if (registered) destination$title,
-        if (!registered) destination$title,
-        labels[release],
-        version,
-        workspace,
-        metadata = project
-      ),
-      error = function(e) {
-        if (!all(labels[release] %in% names(origins))) {
-          stop(e)
+  tryCatch(
+    {
+      if (any(release)) {
+        origins <- if (use_recorded_source && !cas) {
+          .restore_zenodo_sources(record, project, labels[release])
         }
-        .cli_debug("Archive unavailable: {conditionMessage(e)}")
-        NULL
+        registered <- destination$registered
+        resolved <- tryCatch(
+          .get_resolve(
+            destination$type,
+            if (!registered) .gh_repo_get(),
+            if (registered) destination$title,
+            if (!registered) destination$title,
+            labels[release],
+            version,
+            workspace,
+            metadata = project
+          ),
+          error = function(e) {
+            if (!all(labels[release] %in% names(origins))) {
+              stop(e)
+            }
+            .cli_debug("Archive unavailable: {conditionMessage(e)}")
+            NULL
+          }
+        )
+        resolved_sources <- resolved$sources %||% sources
+        unavailable <- vapply(
+          resolved_sources,
+          function(source) source$type == "local" && !dir.exists(source$root),
+          TRUE
+        )
+        if (any(unavailable) && !all(labels[release] %in% names(origins))) {
+          stop(
+            "Local archive ",
+            destination$title,
+            " not found at ",
+            resolved_sources[[which(unavailable)[1L]]]$root,
+            ". Make it available on this machine or choose another destination.",
+            call. = FALSE
+          )
+        }
+        sources <- c(resolved_sources[!unavailable], unname(origins))
+        producer <- resolved$producer %||% producer
       }
-    )
-    resolved_sources <- resolved$sources %||% sources
-    unavailable <- vapply(
-      resolved_sources,
-      function(source) source$type == "local" && !dir.exists(source$root),
-      TRUE
-    )
-    if (any(unavailable) && !all(labels[release] %in% names(origins))) {
-      stop(
-        "Local archive ",
-        destination$title,
-        " not found at ",
-        resolved_sources[[which(unavailable)[1L]]]$root,
-        ". Make it available on this machine or choose another destination.",
-        call. = FALSE
-      )
-    }
-    sources <- c(resolved_sources[!unavailable], unname(origins))
-    producer <- resolved$producer %||% producer
-  }
-  producer$hashing <- .yml_settings_hashing()
-  if (any(todo)) {
-    .get_install(
-      sources,
-      labels[todo],
-      version,
-      producer,
-      workspace,
-      clear,
-      workspace,
-      paths = paths[todo],
-      option = "clear",
-      existing_hashes = existing
-    )
-  }
+      producer$hashing <- .yml_settings_hashing()
+      if (any(todo)) {
+        .get_install(
+          sources,
+          labels[todo],
+          version,
+          producer,
+          workspace,
+          clear,
+          workspace,
+          paths = paths[todo],
+          option = "clear",
+          existing_hashes = existing,
+          cached = cached,
+          cache_root = cache_root,
+          cache_labels = labels[cache_enabled],
+          cache_records = cache_records
+        )
+      }
+    },
+    error = function(e) .content_cache_error(e, misses)
+  )
   # Record snapshots recovered from the release in the checkout's manifest.
   recovered <- list()
   for (i in which(release & vapply(snapshots, \(x) is.null(x$files), TRUE))) {
@@ -480,12 +589,13 @@ projr_restore <- function(
 .restore_build_hashes <- function(
   path,
   hashing = .yml_settings_hashing(),
-  expected = NULL
+  expected = NULL,
+  dir_exc = NULL
 ) {
   if (!dir.exists(path)) {
     return(character())
   }
-  files <- .hash_dir_files(path, allow_links = FALSE)
+  files <- .hash_dir_files(path, dir_exc, allow_links = FALSE)
   if (!length(files)) {
     return(character())
   }
@@ -540,7 +650,11 @@ projr_restore <- function(
   )
 }
 
-.restore_build_check_paths <- function(paths, action = "restore files into") {
+.restore_build_check_paths <- function(
+  paths,
+  action = "restore files into",
+  cache_parents = character()
+) {
   .path_write_require(paths, action)
   root <- as.character(fs::path_real(.path_get()))
   paths <- vapply(
@@ -563,11 +677,19 @@ projr_restore <- function(
     },
     character(1)
   )
+  stores <- .content_cache_roots()
   for (i in seq_along(paths)) {
+    reserved <- .content_cache_protect(
+      paths[i],
+      allow_parent = names(paths)[i] %in% cache_parents,
+      stores = stores
+    )
     if (
       .path_within(root, paths[i]) ||
         .path_within(paths[i], file.path(root, ".git")) ||
-        .path_within(paths[i], file.path(root, ".projr")) ||
+        (.path_within(paths[i], file.path(root, ".projr")) &&
+          !(identical(paths[[i]], file.path(root, ".projr", "cache")) &&
+            length(reserved))) ||
         .path_within(paths[i], file.path(root, "_projr")) ||
         any(.path_within(paths[-i], paths[i]))
     ) {

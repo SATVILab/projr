@@ -23,13 +23,10 @@
   )
   outputs <- setdiff(labels, .yml_dir_get_label_raw(NULL))
   paths <- c(dirs, setdiff(native_cache, dirs[outputs]))
-  .restore_build_check_paths(paths)
-  # Refuse whole-directory replacement when a managed content store is nested
-  # directly inside an analysis directory.
-  content <- file.path(paths, ".projr", "content")
-  .reproduce_check_content_cache(content[
-    file.exists(content) | fs::link_exists(content)
-  ])
+  .restore_build_check_paths(
+    paths,
+    cache_parents = .yml_dir_get_label_cache(NULL)
+  )
   .reproduce_check_paths(paths, c(.path_get(c("R", "man", "tests")), sources))
   dirs
 }
@@ -43,12 +40,15 @@
     ".projr",
     c(
       "config",
+      "content",
       "manifests",
       "logs",
       "source",
       "stages",
       "builds",
       "legacy",
+      "recovery",
+      "pending-publications",
       "BUILDLOG.md"
     )
   )
@@ -57,10 +57,10 @@
     protected
   )
   protected <- vapply(protected, .path_resolve_links, character(1))
+  stores <- .content_cache_roots()
   for (path in paths) {
-    .reproduce_check_content_cache(path)
+    .content_cache_protect(path, allow_parent = TRUE, stores = stores)
     path <- .path_resolve_links(path)
-    .reproduce_check_content_cache(path)
     if (
       identical(as.character(root), path) ||
         !fs::path_has_parent(path, root) ||
@@ -77,17 +77,6 @@
     }
   }
   invisible(TRUE)
-}
-
-.reproduce_check_content_cache <- function(paths) {
-  reserved <- grepl("(^|/)\\.projr/content(/|$)", paths, ignore.case = TRUE)
-  if (any(reserved)) {
-    stop(
-      "Replay path overlaps the managed content cache: ",
-      paths[which(reserved)[[1L]]],
-      call. = FALSE
-    )
-  }
 }
 
 .reproduce_sources <- function(
@@ -239,9 +228,11 @@
   for (label in labels) {
     target <- cache_paths[[label]]
     .path_assert_length(file.path(target, .hash_dir_files(cached[[label]])))
-    fs::dir_delete(target[dir.exists(target)])
+    reserved <- .content_cache_protect(target, allow_parent = TRUE)
+    .content_cache_check_payload(cached[[label]], reserved)
+    .reproduce_clear_dir(target)
     fs::dir_create(dirname(target))
-    fs::dir_copy(cached[[label]], target)
+    fs::dir_copy(cached[[label]], target, overwrite = TRUE)
   }
   restore_project <- .build_engines_backup_project(engines)
   on.exit(restore_project(), add = TRUE, after = FALSE)
@@ -262,7 +253,9 @@
     )
     clean <- setdiff(c(unname(dirs[outputs]), native_cache), cache_paths)
     .cli_step("Clearing the replay's output and cache directories")
-    fs::dir_delete(clean[dir.exists(clean)])
+    for (path in clean) {
+      .reproduce_clear_dir(path)
+    }
     fs::dir_create(unname(dirs[outputs]))
     .build_include_check_config()
     # Restored directories already include any licenses recorded for this build.
@@ -308,4 +301,23 @@
     .build_post_finalise_artefacts("patch", NULL, "pre", rendered)
   })
   invisible(TRUE)
+}
+
+
+.reproduce_clear_dir <- function(path) {
+  reserved <- .content_cache_protect(path, allow_parent = TRUE)
+  if (!dir.exists(path)) {
+    return(invisible(NULL))
+  }
+  if (length(reserved)) {
+    entries <- .content_cache_entries(path, reserved)
+    if (
+      unlink(file.path(path, entries), recursive = TRUE, expand = FALSE) != 0L
+    ) {
+      stop("Could not clear replay directory: ", path, call. = FALSE)
+    }
+  } else {
+    fs::dir_delete(path)
+  }
+  invisible(NULL)
 }

@@ -314,11 +314,7 @@ projr_reproduce <- function(
         require_archive = TRUE
       )
       for (path in cached) {
-        .reproduce_check_content_cache(fs::dir_ls(
-          path,
-          recurse = TRUE,
-          all = TRUE
-        ))
+        .content_cache_check_payload(path, ".projr/content/cache")
       }
       cached
     },

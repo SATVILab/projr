@@ -24,7 +24,10 @@
   files <- Map(
     function(directory, label) {
       .assert_dir_exists(directory, TRUE)
-      paths <- .hash_dir_files(directory, .build_label_get_dir_exc(label))
+      paths <- .hash_dir_files(
+        directory,
+        .build_label_get_dir_exc(label, directory)
+      )
       # Empty directories have one manifest row with blank filename and hash.
       if (length(paths)) paths else ""
     },
@@ -64,12 +67,14 @@
   hash_tbl[!grepl("^projr/v\\d+", hash_tbl[["fn"]]), , drop = FALSE]
 }
 
-.build_label_get_dir_exc <- function(label) {
+.build_label_get_dir_exc <- function(label, path = NULL) {
   # Return directories to exclude when copying/hashing this label
   # For cache labels, exclude the "projr" subdirectory
   # For other labels (including custom ones), return NULL (no exclusions)
   if (.yml_dir_label_class_detect_cache(label)) {
-    return("projr")
+    path <- path %||% projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    reserved <- .content_cache_protect(path, allow_parent = TRUE)
+    return(c("projr", if (!is.null(reserved)) .regex_escape(reserved)))
   }
   NULL
 }

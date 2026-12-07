@@ -214,6 +214,9 @@
       if (length(artifacts)) {
         .build_release_check(type, target, artifacts)
       }
+      if (type == "local") {
+        .content_cache_protect(target$id)
+      }
       place <- .dest_overlap_place(type, target)
       bucket <- .dest_hf_bucket_address(type, target)
       address <- if (!is.null(bucket)) {

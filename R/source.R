@@ -415,7 +415,7 @@ projr_source <- function(
 #
 # `.source_plan()` resolves each selected remote, compares its files with the
 # local copy and the last fetch, downloads what is needed into `workspace` and
-# stops on conflicts. It changes nothing locally. `.source_install()` then
+# stops on conflicts before changing inputs. `.source_install()` then
 # applies the plan and writes the fetch records.
 
 .source_plan <- function(
@@ -539,10 +539,26 @@ projr_source <- function(
   ) {
     return(NULL)
   }
+  version <- .version_v_add(requested)
   matches <- vapply(
     source[["content"]],
     function(label) {
       record <- .source_record_read(label)
+      recorded_key <- record$source_key %||% record$cache_key
+      # Legacy records still describe local edits. Verify the producer once
+      # before trusting an exact pin when no concrete identity was saved.
+      if (
+        is.null(recorded_key) ||
+          !identical(record$remote, ref) ||
+          !identical(record$version, version) ||
+          !identical(record$selection, .source_selection_digest(source, label))
+      ) {
+        return(FALSE)
+      }
+      key <- .source_identity_key(source, label, version)
+      if (is.null(key) || !identical(recorded_key, key)) {
+        return(FALSE)
+      }
       files <- record[["files"]]
       shape_ok <- !isTRUE(record$cas) ||
         {
@@ -552,9 +568,6 @@ projr_source <- function(
         }
       local_for_record <- .source_local_for(label, local[[label]], files)
       shape_ok &&
-        identical(record[["remote"]], ref) &&
-        identical(record[["version"]], .version_v_add(requested)) &&
-        identical(record$selection, .source_selection_digest(source, label)) &&
         identical(
           local_for_record[sort(names(local_for_record))],
           files[sort(names(files))]
@@ -582,6 +595,96 @@ projr_source <- function(
   }
   requested <- source[["version"]]
   exact <- grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
+  labels <- source[["content"]]
+  enabled <- .content_cache_enabled(labels)
+  root <- if (any(enabled)) .content_cache_root()
+  misses <- plans <- list()
+  if (!is.null(root) && exact && source$cue != "always") {
+    for (label in labels[enabled]) {
+      key <- .source_identity_key(source, label, .version_v_add(requested))
+      record_path <- .content_cache_record("source", key)
+      record <- .content_cache_record_read(record_path)
+      if (is.null(record)) {
+        next
+      }
+      if (
+        isTRUE(record$cas) &&
+          !identical(
+            .stage_digest(as.list(record$directories %||% character())),
+            record$shape
+          )
+      ) {
+        misses[[label]] <- "<directory tree>"
+        next
+      }
+      path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
+      record$staging <- file.path(stage(path), "cached")
+      missing <- .content_cache_stage(
+        root,
+        record$staging,
+        record$files,
+        record$directories,
+        record$tree
+      )
+      if (length(missing)) {
+        misses[[label]] <- missing
+        next
+      }
+      plans[[label]] <- .source_plan_label(
+        source,
+        ref,
+        label,
+        .version_v_add(requested),
+        NULL,
+        NULL,
+        workspace,
+        local[[label]],
+        stage,
+        cached = record,
+        source_key = key
+      )
+    }
+  }
+  todo <- setdiff(labels, names(plans))
+  if (length(todo)) {
+    plans <- tryCatch(
+      c(
+        plans,
+        .source_plan_archive(
+          source,
+          ref,
+          workspace,
+          stage,
+          reads,
+          local,
+          todo,
+          root,
+          enabled
+        )
+      ),
+      error = function(e) .content_cache_error(e, misses)
+    )
+  }
+  plans <- plans[intersect(labels, names(plans))]
+  list(
+    plans = plans,
+    conflicts = unlist(lapply(plans, `[[`, "conflict"), use.names = FALSE)
+  )
+}
+
+.source_plan_archive <- function(
+  source,
+  ref,
+  workspace,
+  stage,
+  reads,
+  local,
+  labels,
+  root,
+  enabled
+) {
+  requested <- source[["version"]]
+  exact <- grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
   fs::dir_create(workspace)
   # Read the whole history so an earlier row can stand for an unchanged label.
   resolved <- source[["resolved"]] %||%
@@ -590,7 +693,7 @@ projr_source <- function(
       NULL,
       source[["title"]],
       NULL,
-      .source_from(source),
+      .source_from(source, labels),
       if (exact) requested,
       workspace,
       all_versions = TRUE,
@@ -604,19 +707,11 @@ projr_source <- function(
   }
   explicit <- isTRUE(source[["explicit"]])
   plans <- list()
-  conflicts <- character()
-  for (label in source[["content"]]) {
+  for (label in labels) {
     from <- .source_from(source, label)
     label_version <- .source_label_version(store, from, version)
     if (is.null(label_version)) {
-      message <- paste0(
-        ref,
-        " has no ",
-        from,
-        " in build ",
-        version,
-        "."
-      )
+      message <- paste0(ref, " has no ", from, " in build ", version, ".")
       if (explicit) {
         stop("build.source: ", message, call. = FALSE)
       }
@@ -628,6 +723,10 @@ projr_source <- function(
         "{ref} last published {from} in {label_version}; using it for build {version}."
       )
     }
+    key <- if (grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)) {
+      .source_identity_key(source, label, version)
+    }
+    record <- if (enabled[[label]]) .content_cache_record("source", key)
     plan <- .source_plan_label(
       source,
       ref,
@@ -637,16 +736,16 @@ projr_source <- function(
       resolved,
       workspace,
       local[[label]],
-      stage
+      stage,
+      cache_root = if (enabled[[label]]) root,
+      cache_record = record,
+      source_key = key
     )
-    if (!is.null(plan[["conflict"]])) {
-      conflicts <- c(conflicts, plan[["conflict"]])
-    }
     plan[["version"]] <- version
     plans[[label]] <- plan
   }
   .pub_check_source_generations(resolved$sources)
-  list(plans = plans, conflicts = conflicts)
+  plans
 }
 
 # The latest completed version within a requested major (`x`) or minor (`x.y`).
@@ -705,7 +804,11 @@ projr_source <- function(
   resolved,
   workspace,
   local,
-  stage
+  stage,
+  cached = NULL,
+  cache_root = NULL,
+  cache_record = NULL,
+  source_key = NULL
 ) {
   path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
   record <- .source_record_read(label)
@@ -722,6 +825,7 @@ projr_source <- function(
     path = path,
     version = version,
     previous = record[["version"]],
+    source_key = source_key,
     selection = selection,
     root = select[["root"]],
     files_selected = select[["files"]],
@@ -732,7 +836,13 @@ projr_source <- function(
     plan[["status"]] <- "present"
     return(plan)
   }
-  staging <- NULL
+  exclude <- if (!is.null(store[["dir"]])) {
+    .content_cache_protect(
+      store[["dir"]],
+      .yml_dir_label_class_detect_cache(from)
+    )
+  }
+  staging <- cached$staging
   download <- function() {
     if (is.null(staging)) {
       out <- stage(path)
@@ -740,11 +850,15 @@ projr_source <- function(
         .path_assert_length(
           file.path(out, from, fetch %||% names(snapshot$files))
         )
-        if (is.null(fetch)) {
+        if (is.null(fetch) && is.null(exclude)) {
           fs::dir_copy(store[["dir"]], file.path(out, from))
         } else {
           fs::dir_create(file.path(out, from))
-          .dir_copy_file(fetch, store[["dir"]], file.path(out, from))
+          .dir_copy_file(
+            fetch %||% names(snapshot$files),
+            store[["dir"]],
+            file.path(out, from)
+          )
         }
         # The source can change between hashing and copying: install only a
         # copy that matches what was planned.
@@ -786,45 +900,50 @@ projr_source <- function(
     }
     staging
   }
-  if (!is.null(store$cas)) {
-    .cas_store_preflight(store$cas, path)
-    id <- .cas_get_reference(store, version, from)
-    tree <- store$index$tree[
-      store$index$reference == id & store$index$label == from
-    ]
-    if (!length(tree)) {
-      stop(
-        "CAS archive has no directory ",
-        from,
-        " at ",
-        version,
-        ".",
-        call. = FALSE
-      )
-    }
-    plan$snapshot <- tree[[1L]]
+  if (isTRUE(cached$cas) || !is.null(store$cas)) {
     plan$cas <- TRUE
-    if (
-      source$inspect == "manifest" &&
-        isTRUE(record$cas) &&
-        identical(record$remote, ref) &&
-        identical(record$snapshot, plan$snapshot) &&
-        identical(record$selection, selection) &&
-        identical(.source_local_for(label, local, base), base) &&
-        dir.exists(path) &&
-        all(unlist(record$directories) %in% .cas_read_dirs(path))
-    ) {
-      plan$files <- base
-      plan$directories <- unlist(record$directories, use.names = FALSE)
-      plan$status <- "current"
-      return(plan)
-    }
-    download()
-    # A file filter selects files, not the folders around them.
-    plan$directories <- if (is.null(select[["files"]])) {
-      .cas_read_dirs(staging)
+    if (is.null(cached)) {
+      .cas_store_preflight(store$cas, path)
+      id <- .cas_get_reference(store, version, from)
+      tree <- store$index$tree[
+        store$index$reference == id & store$index$label == from
+      ]
+      if (!length(tree)) {
+        stop(
+          "CAS archive has no directory ",
+          from,
+          " at ",
+          version,
+          ".",
+          call. = FALSE
+        )
+      }
+      plan$snapshot <- tree[[1L]]
+      if (
+        source$inspect == "manifest" &&
+          isTRUE(record$cas) &&
+          identical(record$remote, ref) &&
+          identical(record$snapshot, plan$snapshot) &&
+          identical(record$selection, selection) &&
+          identical(.source_local_for(label, local, base), base) &&
+          dir.exists(path) &&
+          all(unlist(record$directories) %in% .cas_read_dirs(path))
+      ) {
+        plan$files <- base
+        plan$directories <- unlist(record$directories, use.names = FALSE)
+        plan$status <- "current"
+        return(plan)
+      }
+      download()
+      # A file filter selects files, not the folders around them.
+      plan$directories <- if (is.null(select[["files"]])) {
+        .cas_read_dirs(staging)
+      } else {
+        character()
+      }
     } else {
-      character()
+      plan$snapshot <- cached$snapshot
+      plan$directories <- cached$directories
     }
     plan$make_dirs <- if (!dir.exists(path)) {
       c(".", plan$directories)
@@ -838,39 +957,63 @@ projr_source <- function(
       )
     }
   }
-  snapshot <- if (!is.null(store[["dir"]])) {
-    .source_dir_snapshot(store[["dir"]])
-  } else {
-    .restore_build_snapshot(store$store, store$csv, from, version)
-  }
-  if (!isTRUE(plan$cas)) {
-    plan$snapshot <- snapshot$id
-  }
-  remote <- snapshot$files
-  if (!is.null(select)) {
-    picked <- .source_select(
-      names(remote),
-      select[["root"]],
-      select[["files"]],
-      paste0("build.source: ", ref, " ", from, " at ", version)
-    )
-    fetch <- unname(picked)
-    remote <- stats::setNames(remote[fetch], names(picked))
-    plan$label_snapshot <- plan$snapshot
-    if (!isTRUE(plan$cas)) {
-      plan$snapshot <- .source_files_snapshot(remote)
+  if (is.null(cached)) {
+    snapshot <- if (!is.null(store[["dir"]])) {
+      if (is.null(exclude)) {
+        .source_dir_snapshot(store[["dir"]])
+      } else {
+        .source_dir_snapshot(store[["dir"]], exclude)
+      }
+    } else {
+      .restore_build_snapshot(store$store, store$csv, from, version)
     }
-    .cli_debug(
-      "{label}: selected {length(remote)} of {length(snapshot$files)} files in {from}"
-    )
+    if (!isTRUE(plan$cas)) {
+      plan$snapshot <- snapshot$id
+    }
+    remote <- snapshot$files
+    if (!is.null(select)) {
+      picked <- .source_select(
+        names(remote),
+        select[["root"]],
+        select[["files"]],
+        paste0("build.source: ", ref, " ", from, " at ", version)
+      )
+      fetch <- unname(picked)
+      remote <- stats::setNames(remote[fetch], names(picked))
+      plan$label_snapshot <- plan$snapshot
+      if (!isTRUE(plan$cas)) {
+        plan$snapshot <- .source_files_snapshot(remote)
+      }
+      .cli_debug(
+        "{label}: selected {length(remote)} of {length(snapshot$files)} files in {from}"
+      )
+    }
+  } else {
+    plan$snapshot <- cached$snapshot
+    plan$label_snapshot <- cached$label_snapshot
+    remote <- cached$files
   }
   .path_assert_length(file.path(path, names(remote)))
   # Ordinary file inspection verifies the archive even for an empty label.
-  if (source$inspect != "manifest") {
+  if (
+    source$inspect != "manifest" || (!is.null(cache_root) && !length(remote))
+  ) {
     download()
   }
+  verified <- remote
   remote <- remote[setdiff(names(remote), .source_managed_files(label))]
   plan[["files"]] <- remote
+  retain <- function() {
+    if (!is.null(cache_root) && is.null(cached) && !is.null(staging)) {
+      .content_cache_source_write(
+        cache_root,
+        cache_record,
+        staging,
+        verified,
+        plan
+      )
+    }
+  }
   local_remote <- .source_local_for(label, local, remote)
   if (
     source[["cue"]] == "if-change" &&
@@ -880,6 +1023,7 @@ projr_source <- function(
       identical(local_remote, remote)
   ) {
     plan[["status"]] <- "current"
+    retain()
     return(plan)
   }
 
@@ -947,6 +1091,9 @@ projr_source <- function(
   }
   if (length(write) && is.null(plan[["conflict"]])) {
     plan[["staging"]] <- download()
+  }
+  if (is.null(plan[["conflict"]])) {
+    retain()
   }
   plan
 }
@@ -1098,6 +1245,8 @@ projr_source <- function(
   }
   dir <- file.path(workspace, "download")
   .download_fetch(target, dir, def[["extract"]])
+  enabled <- .content_cache_enabled(source[["content"]])
+  root <- if (any(enabled)) .content_cache_root()
   plans <- list()
   conflicts <- character()
   for (label in source[["content"]]) {
@@ -1110,7 +1259,8 @@ projr_source <- function(
       NULL,
       NULL,
       local[[label]],
-      stage
+      stage,
+      cache_root = if (enabled[[label]]) root
     )
     plan$from <- NULL
     plan$download_selection <- selection
@@ -1121,8 +1271,11 @@ projr_source <- function(
 }
 
 # The file list and snapshot ID a manifest would record for `path`.
-.source_dir_snapshot <- function(path) {
-  files <- .restore_build_hashes(path)
+.source_dir_snapshot <- function(path, exclude = NULL) {
+  files <- .restore_build_hashes(
+    path,
+    dir_exc = if (!is.null(exclude)) .regex_escape(exclude)
+  )
   canonical <- tempfile()
   on.exit(unlink(canonical, expand = FALSE))
   .manifest_store_write_files(
@@ -1389,6 +1542,7 @@ projr_source <- function(
       files = as.list(plan[["files"]])
     ) |>
       c(
+        if (!is.null(plan$source_key)) list(source_key = plan$source_key),
         if (!is.null(plan$download_selection)) {
           list(download_selection = plan$download_selection)
         },

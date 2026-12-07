@@ -292,6 +292,7 @@
 
 .remote_rm_local <- function(remote) {
   .assert_string(remote, TRUE)
+  .content_cache_protect(remote)
   if (!dir.exists(remote)) {
     return(invisible(FALSE))
   }
@@ -305,6 +306,7 @@
 
 .remote_final_rm_local <- function(remote) {
   .assert_string(remote, TRUE)
+  .content_cache_protect(remote)
   if (isTRUE(attr(remote, "label_at_root"))) {
     return(invisible(FALSE))
   }
@@ -333,6 +335,7 @@
 
 .remote_final_empty_local <- function(remote) {
   .assert_string(remote, TRUE)
+  .content_cache_protect(remote)
   if (!dir.exists(remote)) {
     .cli_debug(
       "Local remote: Directory '{remote}' does not exist, cannot empty, returning FALSE"
@@ -424,6 +427,7 @@
     return(invisible(FALSE))
   }
   .assert_string(remote, TRUE)
+  .content_cache_protect(remote)
   fn_vec <- .file_filter_exists(.path_join_remote(remote, fn))
   if (length(fn_vec) == 0L) {
     .cli_debug(
@@ -457,6 +461,7 @@
   .assert_string(path_dir_local, TRUE)
   .assert_path_not_file(path_dir_local)
   .assert_string(remote, TRUE)
+  .content_cache_protect(remote)
 
   .path_join_remote(path_dir_local, fn)
   .path_join_remote(remote, fn)

@@ -54,7 +54,8 @@
   path,
   algorithm = .yml_settings_hash_algorithm(),
   engine = .yml_settings_hash_engine(),
-  cores = .yml_settings_hash_cores()
+  cores = .yml_settings_hash_cores(),
+  exclude = NULL
 ) {
   if (!dir.exists(path)) {
     if (file.exists(path) || fs::is_link(path)) {
@@ -65,10 +66,14 @@
   if (fs::is_link(path)) {
     return(NA_character_)
   }
-  entries <- sort(
-    as.character(fs::dir_ls(path, recurse = TRUE, all = TRUE)),
-    method = "radix"
-  )
+  entries <- if (is.null(exclude)) {
+    fs::dir_ls(path, recurse = TRUE, all = TRUE)
+  } else {
+    top <- file.path(path, .content_cache_entries(path, exclude))
+    dirs <- top[fs::is_dir(top, follow = FALSE)]
+    c(top, if (length(dirs)) fs::dir_ls(dirs, recurse = TRUE, all = TRUE))
+  }
+  entries <- sort(as.character(entries), method = "radix")
   types <- as.character(fs::file_info(entries, follow = FALSE)$type)
   if (!all(types %in% c("file", "directory"))) {
     return(NA_character_)
@@ -78,9 +83,9 @@
     types = types,
     hashes = unname(.hash_file(
       entries[types == "file"],
-      engine,
-      cores,
-      algorithm
+      algorithm = algorithm,
+      engine = engine,
+      cores = cores
     ))
   ))
 }
@@ -100,7 +105,13 @@
     # The staged location can change with the version. Keep its role in the
     # fingerprint and compare the actual files available to this build.
     paths <- if (label %in% staged_only) safe else unique(c(configured, safe))
-    values <- lapply(paths, .stage_directory)
+    values <- lapply(paths, function(path) {
+      exclude <- .content_cache_protect(
+        path,
+        .yml_dir_label_class_detect_cache(label)
+      )
+      .stage_directory(path, exclude = exclude)
+    })
     list(path = configured, present = any(dir.exists(paths)), values = values)
   })
   absent <- vapply(

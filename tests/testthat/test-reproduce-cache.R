@@ -177,7 +177,7 @@ test_that("reproduction refuses managed content in a legacy analysis cache archi
         "archive",
         withr::local_tempdir()
       ),
-      "managed content cache"
+      "reserved content cache"
     )
   })
 })

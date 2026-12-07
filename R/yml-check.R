@@ -170,7 +170,8 @@ projr_yml_check <- function(profile = NULL) {
   for (x in nm_vec) {
     .yml_dir_check_label(x, profile)
   }
-  .yml_dir_check_projr_single(yml_dir)
+  .yml_dir_check_cache_single(yml_dir, "projr")
+  .content_cache_check_dirs(profile, yml_dir)
   .yml_dir_include_plan(.yml_get(profile)[["directories"]], profile)
   invisible(TRUE)
 }
@@ -178,41 +179,44 @@ projr_yml_check <- function(profile = NULL) {
 # directory labels
 # ----------------------
 
-# `projr: true` on a cache directory keeps build folders in `<cache>/projr/`.
-.yml_dir_check_label_projr <- function(yml_label, label) {
-  if (!"projr" %in% names(yml_label)) {
+.yml_dir_check_cache_flag <- function(yml_label, label, flag) {
+  if (!flag %in% names(yml_label)) {
     return(invisible(TRUE))
   }
   .assert_flag(
-    yml_label[["projr"]],
+    yml_label[[flag]],
     TRUE,
-    nm = paste0("directories.", label, ".projr")
+    nm = paste0("directories.", label, ".", flag)
   )
   if (!.yml_dir_label_class_detect_cache(label)) {
     stop(
       "directories.",
       label,
-      ".projr is only allowed on cache directories.",
+      ".",
+      flag,
+      " is only allowed on cache directories.",
       call. = FALSE
     )
   }
   invisible(TRUE)
 }
 
-.yml_dir_check_projr_single <- function(directories) {
+.yml_dir_check_cache_single <- function(directories, flag) {
   selected <- names(Filter(
-    function(x) is.list(x) && isTRUE(x[["projr"]]),
+    function(x) is.list(x) && isTRUE(x[[flag]]),
     directories
   ))
   if (length(selected) > 1L) {
     stop(
-      "Only one cache directory can set projr: true; found ",
+      "Only one cache directory can set ",
+      flag,
+      ": true. Found ",
       paste(selected, collapse = ", "),
       ".",
       call. = FALSE
     )
   }
-  invisible(TRUE)
+  selected
 }
 
 # `project` always means the project root, so it is never declared.
@@ -260,10 +264,20 @@ projr_yml_check <- function(profile = NULL) {
       "license",
       "hash",
       "package",
-      "projr"
+      "projr",
+      "cache",
+      "content"
     )
   )
-  .yml_dir_check_label_projr(yml_label, label)
+  .yml_dir_check_cache_flag(yml_label, label, "projr")
+  .yml_dir_check_cache_flag(yml_label, label, "content")
+  if ("cache" %in% names(yml_label)) {
+    .assert_flag(
+      yml_label[["cache"]],
+      TRUE,
+      nm = paste0("directories.", label, ".cache")
+    )
+  }
   if (.yml_dir_label_class_detect_scripts(label)) {
     bad <- intersect(
       names(yml_label),
@@ -303,7 +317,7 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_dir_check_label_path <- function(yml_label, label, profile) {
   .assert_string(
-    yml_label[["path"]],
+    .yml_dir_path_value(yml_label),
     required = label != "data",
     nm = paste0("directories.", label, ".path")
   )
@@ -323,7 +337,7 @@ projr_yml_check <- function(profile = NULL) {
       )
   ) {
     .assert_path_not_sub(
-      .path_resolve_root(yml_label[["path"]]),
+      .path_resolve_root(.yml_dir_path_value(yml_label)),
       .path_get(restricted)
     )
   }
