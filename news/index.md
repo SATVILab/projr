@@ -2,6 +2,16 @@
 
 ## projr (development version)
 
+- Select a cache directory with
+  `directories.<cache-label>.content: true` to enable offline content
+  caching. Individual labels can opt out with `cache: false`. Verified
+  file contents are deduplicated across snapshots and reused by
+  [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
+  and
+  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+  for offline restores
+  ([\#1060](https://github.com/SATVILab/projr/issues/1060)).
+
 - S3 publications inventory the claimed prefix once and back up
   overwritten objects concurrently. Retrieval stages payloads on the
   destination filesystem so verified files can be installed by rename.

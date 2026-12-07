@@ -175,6 +175,16 @@ builds), `inspect`, `strategy` and `conflict`.
   verification. Treat their IDs as mutable for fetch cues and verify
   their files against the original build manifest on restore.
 
+Use `directories.<cache-label>.content: true` to retain verified source
+and restore objects in its `content/` child. With no path, that label
+uses `.projr/cache/`. This setting is independent of `projr: true`. An
+individual label can opt out with `cache: false`. Verify complete cache
+hits before installing files, preserve the managed subtree during
+directory replacement and replay, and keep ordinary sibling files
+eligible for hashing and publication. Bind exact source pins to the
+resolved source even with caching disabled. If objects are unavailable
+or corrupt, verify the archive instead.
+
 Set the file hashing approach, worker limit and algorithm under
 `settings.hashing`. The defaults are `approach: cpp`, `cores: 1` and
 `algorithm: blake3` (`blake3` or `sha256`). New file hashes are prefixed
