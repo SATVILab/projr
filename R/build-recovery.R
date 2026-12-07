@@ -195,7 +195,8 @@
 .build_recovery_copy_dir <- function(from, to) {
   from <- fs::path_norm(from)
   to <- fs::path_norm(to)
-  if (.is_windows()) {
+  # Windows R < 4.2 cannot list long paths reliably; copy plainly there.
+  if (.is_windows() && getRversion() < "4.2.0") {
     fs::dir_copy(from, to)
     return(invisible(to))
   }
