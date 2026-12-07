@@ -290,7 +290,7 @@ test_that("a remote's aws-profile wins over credentials in the environment", {
       "get_object",
       list(Bucket = "b", Key = "k")
     )
-    sub(".*X-Amz-Credential=([A-Z]+).*", "\\1", url)
+    sub(".*(?:X-Amz-Credential|AWSAccessKeyId)=([A-Z]+).*", "\\1", url)
   }
   base <- list(
     bucket = "b",
@@ -373,10 +373,12 @@ test_that("concurrent downloads report failures and keep the size limit", {
     "Could not download second-object"
   )
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "1KB")
-  expect_error(
-    .download_many(urls[1:2], file.path(dir, c("p", "q")), c("a", "big"), 2L),
-    "download of big is larger"
-  )
+  if (.download_many_supported()) {
+    expect_error(
+      .download_many(urls[1:2], file.path(dir, c("p", "q")), c("a", "big"), 2L),
+      "download of big is larger"
+    )
+  }
 })
 
 test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {

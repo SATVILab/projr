@@ -1,5 +1,9 @@
 test_that("two GitHub tree exports keep historical bytes and require a trusted locator", {
   skip_if(.is_test_select())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R < 4.2 has a 260-character path limit"
+  )
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("share")
   root <- withr::local_tempdir()

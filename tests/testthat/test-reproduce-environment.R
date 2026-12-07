@@ -1,6 +1,10 @@
 test_that("renv and pak install the selected analysis packages before rendering", {
   skip_if(.is_test_select())
   skip_if(.is_test_cran())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R 4.1 snapshot renv 1.2.0 fails local cellar graph restore"
+  )
   skip_if_not_installed("pak")
   root <- withr::local_tempdir()
   repo <- file.path(root, "repository")

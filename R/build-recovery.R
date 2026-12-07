@@ -195,9 +195,17 @@
 .build_recovery_copy_dir <- function(from, to) {
   from <- fs::path_norm(from)
   to <- fs::path_norm(to)
+  if (.is_windows()) {
+    fs::dir_copy(from, to)
+    return(invisible(to))
+  }
   fs::dir_create(to)
   entries <- fs::dir_info(from, all = TRUE, recurse = TRUE)
   if (!nrow(entries)) {
+    return(invisible(to))
+  }
+  if (anyNA(entries$type)) {
+    fs::dir_copy(from, to)
     return(invisible(to))
   }
   rel <- fs::path_rel(entries$path, from)

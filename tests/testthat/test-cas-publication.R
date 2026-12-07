@@ -111,6 +111,10 @@ test_that("local CAS publishes through a production build and reads by version",
 
 test_that("GitHub CAS builds retain an exact old snapshot and a verified locator", {
   skip_if(.is_test_select())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R < 4.2 has a 260-character path limit"
+  )
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)

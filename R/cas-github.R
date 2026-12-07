@@ -368,6 +368,7 @@
 }
 
 .cas_gh_save_locator <- function(path, bytes) {
+  .path_assert_length(path)
   fs::dir_create(dirname(path))
   stage <- tempfile("binding-", tmpdir = dirname(path))
   on.exit(unlink(stage, expand = FALSE))

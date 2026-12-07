@@ -29,7 +29,25 @@
   if (!file.exists(path)) {
     return(character(0))
   }
-  suppressWarnings(readLines(path))
+  raw_bytes <- readBin(path, "raw", file.size(path))
+  if (any(raw_bytes == as.raw(0))) {
+    return(suppressWarnings(readLines(path)))
+  }
+  bom <- as.raw(c(0xef, 0xbb, 0xbf))
+  if (identical(utils::head(raw_bytes, 3L), bom)) {
+    raw_bytes <- utils::tail(raw_bytes, -3L)
+  }
+  if (!length(raw_bytes)) {
+    return(character(0))
+  }
+  text <- rawToChar(raw_bytes)
+  lines <- strsplit(
+    text,
+    "(?<=\\n)|(?<=\\r)(?!\\n)",
+    perl = TRUE,
+    useBytes = TRUE
+  )[[1L]]
+  sub("[\\r\\n]+$", "", lines, perl = TRUE, useBytes = TRUE)
 }
 
 # get the indices of the projr-managed section from the specified file

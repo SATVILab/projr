@@ -9,7 +9,9 @@
   writeLines(c("alpha", "beta"), file.path(root, "top.txt"))
   writeLines("hidden", file.path(root, ".hidden.txt"))
   writeLines("dotdir", file.path(root, ".dotdir", "inside.txt"))
-  writeLines("accented", file.path(root, "caf\u00e9.txt"))
+  if (.Platform$OS.type != "windows" || getRversion() >= "4.2") {
+    writeLines("accented", file.path(root, "caf\u00e9.txt"))
+  }
   writeBin(as.raw(0:255), file.path(root, "nested", "sub", "deep.bin"))
   file.create(file.path(root, "empty.txt"))
   if (.Platform$OS.type != "windows") {

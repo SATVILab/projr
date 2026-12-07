@@ -19,7 +19,8 @@
     gsub("\\", "/", getwd(), fixed = TRUE),
     paths[relative]
   )
-  parents <- unique(dirname(paths))
+  # base::dirname() rejects paths >= 260 chars on Windows R < 4.2.
+  parents <- unique(sub("/[^/]+$", "", sub("/+$", "", paths)))
   over <- c(paths[nchar(paths) >= 260L], parents[nchar(parents) >= 248L])
   if (!length(over)) {
     return(invisible(TRUE))
