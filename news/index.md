@@ -1,6 +1,6 @@
 # Changelog
 
-## projr (development version)
+## projr 0.22.0
 
 - Select a cache directory with
   `directories.<cache-label>.content: true` to enable offline content

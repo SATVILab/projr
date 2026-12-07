@@ -34,7 +34,7 @@ remotes::install_github("SATVILab/projr@*release")
 library(projr)
 ```
 
-To install version 0.21.1 specifically, use `SATVILab/projr@v0.21.1`;
+To install version 0.22.0 specifically, use `SATVILab/projr@v0.22.0`;
 for the development version, use `SATVILab/projr@main`. Source tarballs
 are also on [GitHub
 Releases](https://github.com/SATVILab/projr/releases).
