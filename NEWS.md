@@ -19,8 +19,16 @@
   Builds validate versions before writing, record them, and report differences
   during reproduction (#1239).
 * Deprecated `projr_yml_script_add()` and its pre/post wrappers in favour of
-  `projr_yml_hooks_add()` and its wrappers. The deprecated helpers now append
-  paths to `build.hooks` and, for all-build cues, to `dev.hooks` (#1248).
+  `projr_yml_hooks_add()` and its wrappers (#1248). The deprecated helpers
+  append unique paths regardless of `title` or `overwrite`. Pass
+  `overwrite = FALSE` to append with the modern helpers, which replace the
+  phase's paths by default. Remove new hooks by editing their paths in
+  `build.hooks` and `dev.hooks`. Removal by title only applies to legacy
+  `build.script` entries. All cues register hooks for every production build.
+  Only `NULL`, `"build"` and `"dev"` also register development hooks.
+  Production `pre` hooks run before the pre-build commit and version bump,
+  and `post` hooks run after publication. Use `post-output` for changes
+  that belong in the hashed, committed and published outputs.
 * `clear-output: post` compares file times to the millisecond, so unchanged
   files are reliably cleared (it could keep them on 32-bit Windows).
 
