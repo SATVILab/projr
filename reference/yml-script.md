@@ -1,15 +1,20 @@
-# Build script-related functions
+# Deprecated build script helpers
 
-Convenience functions to add or remove scripts to run before or after
-the build.
+Use
+[`projr_yml_hooks_add()`](https://satvilab.github.io/projr/reference/yml-hooks.md),
+[`projr_yml_hooks_add_pre()`](https://satvilab.github.io/projr/reference/yml-hooks.md)
+or
+[`projr_yml_hooks_add_post()`](https://satvilab.github.io/projr/reference/yml-hooks.md)
+to configure production hooks. Set `dev.hooks` in the projr YAML to
+configure development hooks. The deprecated add helpers append paths
+under `build.hooks` and also under `dev.hooks` when `cue` is `NULL`,
+`"build"` or `"dev"`.
 
-- .yml_script_add\`: Add a script to run before or after the build.
-
-- .yml_script_rm\`: Remove scripts to run.
-
-.yml_script_add_pre` and .yml_script_add_post` are wrappers around
-.yml_script_add`that set the`stage`argument to`"pre"`or`"post"`, respectively. .yml_script_rm_all`
-removes all scripts.
+`projr_yml_script_rm()` and `projr_yml_script_rm_all()` remove entries
+from the legacy `build.script` key. Edit `build.hooks` or `dev.hooks` to
+remove individual current hooks, or use
+[`projr_yml_hooks_rm_all()`](https://satvilab.github.io/projr/reference/yml-hooks.md)
+to remove all production hooks.
 
 ## Usage
 
@@ -48,71 +53,50 @@ projr_yml_script_add_post(
 
 - path:
 
-  character vector. Path(s) to scripts, relative to project root (if not
-  absolute).
+  character vector. Paths to scripts relative to the project root, or
+  absolute paths.
 
 - title:
 
-  character. Title for set of scripts. Initial and trailing spaces are
-  removed, and the middle spaces are converted to dashes. For example,
-  `" a b "` is converted to `"a-b"`. \`
+  character. Legacy title. Used by `projr_yml_script_rm()`.
 
 - stage:
 
-  "pre" or "post". Whether to run the script before or after the build.
+  character. Either `"pre"` or `"post"`.
 
 - cue:
 
-  "build", "dev", "patch", "minor" or "major". Which minimum build level
-  triggers the scripts. "build" and "dev" are equivalent, and always
-  trigger the scripts.
+  character. `NULL`, `"build"` and `"dev"` also register a development
+  hook. `"patch"`, `"minor"` and `"major"` register a production hook
+  for every production build.
 
 - overwrite:
 
-  logical. Whether to overwrite any script settings of the same title in
-  the `projr` configuration file. If `FALSE` and there already exists a
-  key under `build/script` with the name `title`, an error is thrown.
-  Default is `TRUE`.
+  logical. Retained for compatibility. The add helpers append paths
+  without duplicates and preserve existing hooks.
 
 - profile:
 
-  character. Profile to add the script to. If `"default"` (the default),
-  the script is added to the default profile, which is `_projr.yml`.
+  character. Configuration profile to edit. Defaults to `"default"`.
 
 ## Value
 
 Invisibly returns `TRUE` after updating the configuration file.
 
-## Details
-
-Within a stage (pre- or post-build), scripts are run in the order set in
-`_projr.yml`. They are not run in the same environment as the build
-process. The pre-build scripts are run immediately after bumping the
-project version (if that is done) and immediately before committing the
-present state of the code to Git. The post-build scripts are run
-immediately after committing the present state of the code to Git, and
-before distributing project artefacts to the remotes.
-
 ## Examples
 
 ``` r
-# A minimal project in the temporary directory
-dir <- file.path(tempdir(), "projr-example-script")
-dir.create(dir)
-old_wd <- setwd(dir)
-writeLines(
-  c(
-    "directories:",
-    "  output:",
-    "    path: _output"
-  ),
-  "_projr.yml"
-)
-
-projr_yml_script_add_pre("prepare.R", title = "prepare")
-projr_yml_script_add_post("summarise.R", title = "summarise")
-projr_yml_script_rm("prepare")
-projr_yml_script_rm_all()
-setwd(old_wd)
-unlink(dir, recursive = TRUE)
+local({
+  project <- tempfile("projr-example-script-")
+  dir.create(project)
+  old_wd <- setwd(project)
+  on.exit({
+    setwd(old_wd)
+    unlink(project, recursive = TRUE)
+  })
+  writeLines("build: {}", "_projr.yml")
+  writeLines('message("Preparing")', "prepare.R")
+  suppressWarnings(projr_yml_script_add_pre("prepare.R", title = "prepare"))
+  projr_yml_check()
+})
 ```

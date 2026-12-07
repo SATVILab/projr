@@ -304,7 +304,7 @@ Functions for managing \_projr.yml configuration
   [`projr_yml_script_rm_all()`](https://satvilab.github.io/projr/reference/yml-script.md)
   [`projr_yml_script_add_pre()`](https://satvilab.github.io/projr/reference/yml-script.md)
   [`projr_yml_script_add_post()`](https://satvilab.github.io/projr/reference/yml-script.md)
-  : Build script-related functions
+  : Deprecated build script helpers
 
 - [`projr_yml_hooks_add()`](https://satvilab.github.io/projr/reference/yml-hooks.md)
   [`projr_yml_hooks_rm_all()`](https://satvilab.github.io/projr/reference/yml-hooks.md)
