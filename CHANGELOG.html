@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.22.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,18 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0230">0.23.0<a class="anchor" aria-label="anchor" href="#id_0230"></a></h2>
+<ul><li>Preview and apply local archive retention with <code><a href="reference/projr_remote_prune.html">projr_remote_prune()</a></code>. Check the preview before confirming its token. The confirmed operation records retirement before deleting verified payloads and protects shared and inherited snapshots still needed by retained builds. Use <code>resume = TRUE</code> on the original host after an interruption. A later preview can reclaim a previously protected donor once its last retained reference is gone (#230, #1290, #1293).</li>
+<li>Local publication preflight rejects overlapping archive and analysis paths, including hashed cache directories and cache directories published by another selected destination (#1291).</li>
+<li>Preserve the standard cache directory exclusion when checking it outside a projr project (#1292).</li>
+</ul><div class="section level3">
+<h3 id="retention-limits">Retention limits<a class="anchor" aria-label="anchor" href="#retention-limits"></a></h3>
+<ul><li>Retention supports ordinary, fixed-path, label-prefixed local archives with modern publication histories and three-component build versions. S3, GitHub and content-addressed archive pruning remain open under #230.</li>
+<li>Use retention-aware projr clients for online reads and writes to a pruned archive. A retired build can still be recovered from a verified offline cache or an independent archive that kept it.</li>
+<li>Keep the original archive claim and journal together for recovery. A kill before the journal was written can require manual claim recovery.</li>
+</ul></div>
+</div>
 <div class="section level2">
 <h2 id="id_0220">0.22.0<a class="anchor" aria-label="anchor" href="#id_0220"></a></h2>
 <ul><li>Group titles that publish to the same archive under one claim. Publish completion metadata only after every selected title finishes. Use <code><a href="reference/projr_publish_retry.html">projr_publish_retry()</a></code> to resume an accepted build from the original checkout. Use <code><a href="reference/projr_build_unlock.html">projr_build_unlock()</a></code> to inspect an abandoned checkout lock.</li>

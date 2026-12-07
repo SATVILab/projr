@@ -1,5 +1,18 @@
 # Changelog
 
+## projr 0.23.0
+
+- Use
+  [`projr_remote_prune()`](https://satvilab.github.io/projr/reference/projr_remote_prune.md)
+  to preview and confirm local archive retirement, and resume
+  interrupted removal from the saved plan
+  ([\#230](https://github.com/SATVILab/projr/issues/230)).
+- Reject local archives whose writable paths overlap analysis
+  directories, hashed caches or caches selected for publication
+  ([\#1291](https://github.com/SATVILab/projr/issues/1291)).
+- Preserve the standard cache exclusion when no projr project is active
+  ([\#1292](https://github.com/SATVILab/projr/issues/1292)).
+
 ## projr 0.22.0
 
 - Enable offline content caching with `settings.cache-content: true`.

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.22.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,12 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.23.0" id="projr-0230">projr 0.23.0<a class="anchor" aria-label="anchor" href="#projr-0230"></a></h2>
+<ul><li>Use <code><a href="../reference/projr_remote_prune.html">projr_remote_prune()</a></code> to preview and confirm local archive retirement, and resume interrupted removal from the saved plan (<a href="https://github.com/SATVILab/projr/issues/230" class="external-link">#230</a>).</li>
+<li>Reject local archives whose writable paths overlap analysis directories, hashed caches or caches selected for publication (<a href="https://github.com/SATVILab/projr/issues/1291" class="external-link">#1291</a>).</li>
+<li>Preserve the standard cache exclusion when no projr project is active (<a href="https://github.com/SATVILab/projr/issues/1292" class="external-link">#1292</a>).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.22.0" id="projr-0220">projr 0.22.0<a class="anchor" aria-label="anchor" href="#projr-0220"></a></h2>
 <ul><li><p>Enable offline content caching with <code>settings.cache-content: true</code>. The store defaults to <code>.projr/cache/</code>. Use <code>cache-store: true</code> on a cache directory to relocate it, or <code>cache: false</code> on a label to opt it out. Verified file contents are deduplicated across snapshots and reused by <code><a href="../reference/projr_source.html">projr_source()</a></code> and <code><a href="../reference/projr_restore.html">projr_restore()</a></code> for offline restores (<a href="https://github.com/SATVILab/projr/issues/1060" class="external-link">#1060</a>).</p></li>
