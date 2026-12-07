@@ -15,9 +15,6 @@ jobs:
     runs-on: ${{ matrix.config.os }}
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
     timeout-minutes: 120
-    # Windows R 4.1 cannot install current dependencies (ragg needs a newer
-    # Rtools); report it without failing the run (#1199).
-    continue-on-error: ${{ matrix.config.os == 'windows-latest' && matrix.config.r == '4.1' }}
 
     strategy:
       fail-fast: false

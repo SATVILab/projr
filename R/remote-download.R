@@ -228,8 +228,7 @@
 # (or a zero limit) need the byte-counting path in .http_fetch().
 .download_many_supported <- function() {
   limit <- .size_limit()
-  !is.finite(limit) ||
-    (limit > 0 && numeric_version(curl::curl_version()$version) >= "8.4.0")
+  !is.finite(limit) || (limit > 0 && .curl_version_at_least("8.4.0"))
 }
 
 # Download `urls` to the new files `paths` with at most `concurrency`
