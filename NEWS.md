@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.22.0
 
 * Enable offline content caching with `settings.cache-content: true`. The
   store defaults to `.projr/cache/`. Use `cache-store: true` on a cache
