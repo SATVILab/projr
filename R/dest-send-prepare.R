@@ -291,12 +291,31 @@
         }
       }
       for (label in content) {
-        # Prefixed GitHub remotes share a release under distinct asset names.
-        name <- if (type == "github" && !is.null(target[["prefix"]])) {
-          paste0(target[["prefix"]], "-", label)
-        } else {
-          label
+        name <- label
+        if (
+          type == "github" &&
+            !label %in%
+              .dest_github_release_items(
+                type,
+                content,
+                target$structure,
+                target$transport
+              )
+        ) {
+          name <- .remote_get_path_rel_flat(
+            target$path,
+            target[["path-append-label"]],
+            label,
+            "latest",
+            version = NULL,
+            empty = FALSE
+          )
+          if (!is.null(target$prefix)) {
+            name <- paste(target$prefix, name, sep = "-")
+          }
         }
+        # Also retain the logical label collision check below for aliases
+        # within one metadata namespace, even when asset paths differ.
         key <- paste(place, name, sep = "\r")
         other <- seen[[key]]
         if (!is.null(other)) {
@@ -317,6 +336,42 @@
         }
         seen[[key]] <- paste0(type, ":", title)
       }
+    }
+  }
+  groups <- .dest_send_groups(.dest_send_plan(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  ))
+  for (group in groups) {
+    if (length(group) < 2L) {
+      next
+    }
+    type <- group[[1L]]$type
+    targets <- lapply(group, `[[`, "target")
+    labels <- unlist(lapply(group, `[[`, "labels"), use.names = FALSE)
+    if (anyDuplicated(labels)) {
+      stop(
+        "Remotes ",
+        paste(names(group), collapse = ", "),
+        " would both publish ",
+        labels[anyDuplicated(labels)],
+        " to the same archive.",
+        call. = FALSE
+      )
+    }
+    if (
+      length(unique(vapply(targets, `[[`, "", "structure"))) != 1L ||
+        (type != "github" &&
+          any(!vapply(targets, `[[`, TRUE, "path-append-label")))
+    ) {
+      stop(
+        "Remotes ",
+        paste(names(group), collapse = ", "),
+        " sharing an archive must use the same structure and separate label paths.",
+        call. = FALSE
+      )
     }
   }
   invisible(TRUE)

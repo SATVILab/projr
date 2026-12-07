@@ -1,5 +1,13 @@
 # projr (development version)
 
+* Recover interrupted local, GitHub and S3 publications from the original
+  checkout and verify the saved build before retrying. Local and S3 readers
+  reject a changed archive generation before installing staged files. An
+  abandoned claim without a journal, including one left on an ephemeral runner
+  that lost its recovery state, requires manual verification and recovery
+  (#1236).
+* Publish all titles targeting the same archive under one claim and finalize
+  their shared metadata once (#1231).
 * `settings.r.path` now accepts a working Rscript on Windows; its output
   was previously misread because of Windows line endings.
 * `projr_reproduce(cache = ...)` can restore verified cache directories from

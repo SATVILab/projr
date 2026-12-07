@@ -479,6 +479,7 @@ projr_get_github <- function(
         fs::path_expand(target),
         start = root
       ))
+      source$pub_generation <- .pub_read_generation(type, source$root)
       source$store <- file.path(source$root, "manifests")
       source$csv <- file.path(source$root, "manifest.csv")
     } else if (type == "s3") {
@@ -487,6 +488,10 @@ projr_get_github <- function(
       source$root <- if (nzchar(.s3_key(target))) .s3_key(target) else "."
       metadata <- tempfile(tmpdir = workspace)
       fs::dir_create(metadata)
+      source$pub_generation <- .with_s3_target(
+        source$target,
+        .pub_read_generation(type, source$root)
+      )
       source$store <- .with_s3_target(
         source$target,
         .s3_manifest_stage(source$root, metadata)
@@ -502,6 +507,8 @@ projr_get_github <- function(
       source$store <- .with_hf_target(source$target, {
         .hf_helper_check()
         .hf_check_not_publishing(source$root)
+        # Use the same commit for the completion record, manifests and payload.
+        source$target$revision <- .hf_snapshot()$oid
         .hf_manifest_stage(source$root, metadata)
       })
       source$csv <- file.path(metadata, "manifest.csv")
@@ -528,6 +535,7 @@ projr_get_github <- function(
       if (is.null(source$release)) {
         next
       }
+      .pub_check_read_claim(type, assets = source$release$assets)
       source$assets <- names(source$release$assets)
       if (
         isTRUE(source$direct_tag) &&
@@ -658,6 +666,7 @@ projr_get_github <- function(
   if (!length(label)) {
     stop("No published labels for ", version, ".", call. = FALSE)
   }
+  .pub_check_source_generations(sources)
   .assert_directory_labels(label)
   list(
     sources = sources,
