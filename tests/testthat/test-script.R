@@ -9,7 +9,7 @@ test_that(".yml_script_ functions work works", {
     path = dir_test,
     code = {
       # test.yml_script_add
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "tests/testthat/test-script.R",
         title = "test-script",
         stage = "pre"
@@ -32,7 +32,7 @@ test_that(".yml_script_ functions work works", {
       )
 
       # test.yml_script_rm_title
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "tests/testthat/test-script.R",
         title = "test-script",
         stage = "pre",
@@ -48,7 +48,7 @@ test_that(".yml_script_ functions work works", {
       )
 
       # test.yml_script_rm_all
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "tests/testthat/test-script.R",
         title = "test-script",
         stage = "pre",
@@ -61,7 +61,7 @@ test_that(".yml_script_ functions work works", {
       )
 
       # test.yml_script_rm
-      .yml_script_add(
+      .test_add_legacy_script(
         path = c(
           "tests/testthat/test-script.R",
           "tests/testthat/test-script-2.R"
@@ -124,7 +124,7 @@ test_that(".yml_script_ functions work works with other profile", {
         "_projr-test.yml"
       )
       # test.yml_script_add
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "tests/testthat/test-script.R",
         title = "test-script",
         stage = "pre",
@@ -148,7 +148,7 @@ test_that(".yml_script_ functions work works with other profile", {
       )
 
       # test.yml_script_rm_title
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "tests/testthat/test-script.R",
         title = "test-script",
         stage = "pre",
@@ -165,7 +165,7 @@ test_that(".yml_script_ functions work works with other profile", {
       )
 
       # test.yml_script_rm_all
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "tests/testthat/test-script.R",
         title = "test-script",
         stage = "pre",
@@ -180,7 +180,7 @@ test_that(".yml_script_ functions work works with other profile", {
       )
 
       # test.yml_script_rm
-      .yml_script_add(
+      .test_add_legacy_script(
         path = c(
           "tests/testthat/test-script.R",
           "tests/testthat/test-script-2.R"
@@ -239,7 +239,7 @@ test_that(".build_script... functions work works", {
       if (exists("y", inherits = FALSE)) {
         rm(y)
       }
-      .yml_script_add(
+      .test_add_legacy_script(
         "title" = "test-script",
         path = c("script1.R", "script2.R"),
         stage = "pre"
@@ -276,207 +276,63 @@ test_that(".build_script... functions work works", {
   )
 })
 
-# Tests for exported functions
-test_that("projr_yml_script_add works with all parameters", {
-  skip_if(.is_test_cran())
+test_that("deprecated script helpers write current hooks to the selected profile", {
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
-    path = dir_test,
-    code = {
-      # Test basic add with pre stage
-      projr_yml_script_add(
-        path = "script1.R",
-        title = "test-script",
-        stage = "pre"
-      )
-      expect_identical(
-        .yml_script_get("default")[["test-script"]][["stage"]],
-        "pre"
-      )
-      expect_identical(
-        .yml_script_get("default")[["test-script"]][["path"]],
-        "script1.R"
-      )
+    project,
+    {
+      dir.create(".projr/config", recursive = TRUE, showWarnings = FALSE)
+      config <- ".projr/config/study.yml"
+      writeLines("dev: {scripts: []}", config)
+      writeLines('cat("existing\\n", file = "order")', "existing.R")
+      writeLines('cat("pre\\n", file = "order", append = TRUE)', "pre.R")
+      writeLines('cat("post\\n", file = "order", append = TRUE)', "post.R")
+      writeLines('stop("production hook ran in dev")', "production.R")
+      projr_yml_hooks_add_pre("existing.R", profile = "study")
 
-      # Test add with post stage and cue
-      projr_yml_script_add(
-        path = "script2.R",
-        title = "post-script",
-        stage = "post",
-        cue = "minor"
+      expect_warning(
+        projr_yml_script_add_pre("pre.R", "prepare", profile = "study"),
+        "projr_yml_hooks_add_pre",
+        class = "deprecatedWarning"
       )
-      expect_identical(
-        .yml_script_get("default")[["post-script"]][["stage"]],
-        "post"
-      )
-      expect_identical(
-        .yml_script_get("default")[["post-script"]][["cue"]],
-        "minor"
-      )
-
-      # Test add with multiple paths
-      projr_yml_script_add(
-        path = c("script3.R", "script4.R"),
-        title = "multi-script",
-        stage = "pre"
-      )
-      expect_identical(
-        .yml_script_get("default")[["multi-script"]][["path"]],
-        c("script3.R", "script4.R")
-      )
-    }
-  )
-})
-
-test_that("projr_yml_script_add handles title with spaces", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Test title with leading/trailing spaces
-      projr_yml_script_add(
-        path = "script1.R",
-        title = "  test script  ",
-        stage = "pre"
-      )
-      expect_true("test-script" %in% names(.yml_script_get("default")))
-
-      # Test title with multiple spaces
-      projr_yml_script_add(
-        path = "script2.R",
-        title = "my   test   script",
-        stage = "post"
-      )
-      expect_true("my-test-script" %in% names(.yml_script_get("default")))
-    }
-  )
-})
-
-test_that("projr_yml_script_add overwrite parameter works", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Add initial script
-      projr_yml_script_add(
-        path = "script1.R",
-        title = "test-script",
-        stage = "pre"
-      )
-
-      # Test overwrite = TRUE (default) allows replacement
-      projr_yml_script_add(
-        path = "script2.R",
-        title = "test-script",
-        stage = "post",
-        overwrite = TRUE
-      )
-      expect_identical(
-        .yml_script_get("default")[["test-script"]][["path"]],
-        "script2.R"
-      )
-      expect_identical(
-        .yml_script_get("default")[["test-script"]][["stage"]],
-        "post"
-      )
-
-      # Test overwrite = FALSE throws error
-      expect_error(
-        projr_yml_script_add(
-          path = "script3.R",
-          title = "test-script",
-          stage = "pre",
-          overwrite = FALSE
+      expect_warning(
+        projr_yml_script_add_post(
+          "post.R",
+          "finish",
+          cue = "dev",
+          profile = "study"
         ),
-        "already exists"
+        "projr_yml_hooks_add_post",
+        class = "deprecatedWarning"
       )
-    }
-  )
-})
-
-test_that("projr_yml_script_add works with different cue values", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Test each valid cue value
-      cue_values <- c("build", "dev", "patch", "minor", "major")
-      for (i in seq_along(cue_values)) {
-        title <- paste0("script-", i)
+      expect_warning(
         projr_yml_script_add(
-          path = paste0("script", i, ".R"),
-          title = title,
-          stage = "pre",
-          cue = cue_values[i]
-        )
-        expect_identical(
-          .yml_script_get("default")[[title]][["cue"]],
-          cue_values[i]
-        )
-      }
-
-      # Test NULL cue (should not be in output)
-      projr_yml_script_add(
-        path = "script-no-cue.R",
-        title = "no-cue-script",
-        stage = "pre",
-        cue = NULL
-      )
-      expect_null(
-        .yml_script_get("default")[["no-cue-script"]][["cue"]]
-      )
-    }
-  )
-})
-
-test_that("projr_yml_script_add_pre and projr_yml_script_add_post work", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Test projr_yml_script_add_pre
-      projr_yml_script_add_pre(
-        path = "pre-script.R",
-        title = "pre-test"
-      )
-      expect_identical(
-        .yml_script_get("default")[["pre-test"]][["stage"]],
-        "pre"
-      )
-      expect_identical(
-        .yml_script_get("default")[["pre-test"]][["path"]],
-        "pre-script.R"
+          "production.R",
+          "publish",
+          "pre",
+          cue = "patch",
+          profile = "study"
+        ),
+        "projr_yml_hooks_add",
+        class = "deprecatedWarning"
       )
 
-      # Test projr_yml_script_add_post
-      projr_yml_script_add_post(
-        path = "post-script.R",
-        title = "post-test",
-        cue = "major"
-      )
+      expect_false(file.exists("_projr-study.yml"))
+      yml <- yaml::read_yaml(config)
+      expect_null(yml[["build"]][["script"]])
       expect_identical(
-        .yml_script_get("default")[["post-test"]][["stage"]],
-        "post"
+        yml$build$hooks$pre,
+        c("existing.R", "pre.R", "production.R")
       )
-      expect_identical(
-        .yml_script_get("default")[["post-test"]][["cue"]],
-        "major"
-      )
-    }
+      expect_identical(yml$build$hooks$post, "post.R")
+      expect_identical(yml$dev$hooks, list(pre = "pre.R", post = "post.R"))
+      expect_true(projr_yml_check("study"))
+      projr_build_dev(project = project, profile = "study")
+      expect_identical(readLines("order"), c("pre", "post"))
+    },
+    quiet = TRUE,
+    force = TRUE
   )
 })
 
@@ -489,7 +345,7 @@ test_that("projr_yml_script_rm works with title only", {
     path = dir_test,
     code = {
       # Add scripts
-      projr_yml_script_add(
+      .test_add_legacy_script(
         path = c("script1.R", "script2.R"),
         title = "test-script",
         stage = "pre"
@@ -511,14 +367,17 @@ test_that("projr_yml_script_rm works with title and path", {
     path = dir_test,
     code = {
       # Add script with multiple paths
-      projr_yml_script_add(
-        path = c("script1.R", "script2.R", "script3.R"),
+      .test_add_legacy_script(
+        path = c("script1.R", "script2.R", "script3.R", "script4.R"),
         title = "test-script",
         stage = "pre"
       )
 
-      # Remove one path
-      projr_yml_script_rm(title = "test-script", path = "script2.R")
+      # Remove multiple paths
+      projr_yml_script_rm(
+        title = "test-script",
+        path = c("script2.R", "script4.R")
+      )
       expect_identical(
         .yml_script_get("default")[["test-script"]][["path"]],
         c("script1.R", "script3.R")
@@ -547,17 +406,17 @@ test_that("projr_yml_script_rm_all works", {
     path = dir_test,
     code = {
       # Add multiple scripts
-      projr_yml_script_add(
+      .test_add_legacy_script(
         path = "script1.R",
         title = "script-1",
         stage = "pre"
       )
-      projr_yml_script_add(
+      .test_add_legacy_script(
         path = "script2.R",
         title = "script-2",
         stage = "post"
       )
-      projr_yml_script_add(
+      .test_add_legacy_script(
         path = "script3.R",
         title = "script-3",
         stage = "pre"
@@ -589,7 +448,7 @@ test_that("projr_yml_script functions work with custom profile", {
       )
 
       # Add script to custom profile
-      projr_yml_script_add(
+      .test_add_legacy_script(
         path = "script1.R",
         title = "custom-script",
         stage = "pre",
@@ -605,13 +464,13 @@ test_that("projr_yml_script functions work with custom profile", {
       expect_null(.yml_script_get("custom")[["custom-script"]])
 
       # Add multiple and remove all from custom profile
-      projr_yml_script_add(
+      .test_add_legacy_script(
         path = "script2.R",
         title = "script-a",
         stage = "pre",
         profile = "custom"
       )
-      projr_yml_script_add(
+      .test_add_legacy_script(
         path = "script3.R",
         title = "script-b",
         stage = "post",
@@ -633,46 +492,46 @@ test_that("projr_yml_script input validation works", {
     code = {
       # Invalid stage
       expect_error(
-        projr_yml_script_add(
+        suppressWarnings(projr_yml_script_add(
           path = "script.R",
           title = "test",
           stage = "invalid"
-        )
+        ))
       )
 
       # Invalid cue
       expect_error(
-        projr_yml_script_add(
+        suppressWarnings(projr_yml_script_add(
           path = "script.R",
           title = "test",
           stage = "pre",
           cue = "invalid"
-        )
+        ))
       )
 
       # Missing required parameters
       expect_error(
-        projr_yml_script_add(
+        suppressWarnings(projr_yml_script_add(
           path = "script.R",
           title = "test",
           stage = NULL
-        )
+        ))
       )
 
       expect_error(
-        projr_yml_script_add(
+        suppressWarnings(projr_yml_script_add(
           path = "script.R",
           title = NULL,
           stage = "pre"
-        )
+        ))
       )
 
       expect_error(
-        projr_yml_script_add(
+        suppressWarnings(projr_yml_script_add(
           path = NULL,
           title = "test",
           stage = "pre"
-        )
+        ))
       )
     }
   )

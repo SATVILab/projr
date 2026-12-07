@@ -11,14 +11,14 @@ test_that(".build_pre_script_run and .build_post_script_run work", {
       cat("y <- 2; saveRDS(y, 'post.rds')", file = "post-script.R")
 
       # Add pre-script
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "pre-script.R",
         title = "pre-test",
         stage = "pre"
       )
 
       # Add post-script
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "post-script.R",
         title = "post-test",
         stage = "post"
@@ -216,22 +216,22 @@ test_that(".build_script_run handles multiple titles with different stages", {
       cat("saveRDS('post2', 'post2.rds')", file = "post2.R")
 
       # Add multiple titles with different stages
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "pre1.R",
         title = "pre-title-1",
         stage = "pre"
       )
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "pre2.R",
         title = "pre-title-2",
         stage = "pre"
       )
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "post1.R",
         title = "post-title-1",
         stage = "post"
       )
-      .yml_script_add(
+      .test_add_legacy_script(
         path = "post2.R",
         title = "post-title-2",
         stage = "post"
@@ -327,7 +327,7 @@ test_that(".build_script_run processes scripts in order", {
       cat("cat('3\\n', file = 'order.txt', append = TRUE)", file = "script3.R")
 
       # Add scripts with multiple paths
-      .yml_script_add(
+      .test_add_legacy_script(
         path = c("script1.R", "script2.R", "script3.R"),
         title = "ordered-scripts",
         stage = "pre"

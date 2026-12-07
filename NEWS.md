@@ -1,5 +1,8 @@
 # projr (development version)
 
+* Deprecated `projr_yml_script_add()` and its pre/post wrappers in favour of
+  `projr_yml_hooks_add()` and its wrappers. The deprecated helpers now append
+  paths to `build.hooks` and, for all-build cues, to `dev.hooks` (#1248).
 * `clear-output: post` compares file times to the millisecond, so unchanged
   files are reliably cleared (it could keep them on 32-bit Windows).
 
