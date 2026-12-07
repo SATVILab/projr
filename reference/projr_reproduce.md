@@ -71,10 +71,11 @@ with each label, relative path and status. The result also identifies
 the checkout path, version, code commit, build record commit, archive
 metadata commit and dependency method. `dependencies$packages` lists
 package names and versions, `dependencies$pinned` indicates whether the
-run used a lockfile, and `dependencies$renv_profile` records any renv
-profile used. A missing baseline cannot produce an exact match.
-`replay_mode` is `"cold"` or `"cache-assisted"`. `restored_cache` has
-one row per restored cache, with columns `label` and `snapshot` (the
+R dependencies used a lockfile, and `dependencies$renv_profile` records
+any renv profile used. `dependencies$python_environment` identifies any
+verified Python lockfile. A missing baseline cannot produce an exact
+match. `replay_mode` is `"cold"` or `"cache-assisted"`. `restored_cache`
+has one row per restored cache, with columns `label` and `snapshot` (the
 verified manifest snapshot ID or CAS tree ID, or `NA` if unavailable).
 Cold results have zero rows. `exact` describes the output comparison in
 either mode.
@@ -87,9 +88,11 @@ lockfile, projr restores its package versions with renv (using
 `renv/profiles/<name>/renv.lock` when the build record or configuration
 selects a renv profile via `profile.renv`). With only a DESCRIPTION, pak
 installs its dependencies and their versions are unpinned. With neither
-file, the analysis uses the available R libraries. The input, output and
-cache paths used during replay must be inside the clone. Archives can be
-stored elsewhere.
+file, the analysis uses the available R libraries. When the build
+recorded a Python environment, replay verifies the lockfile and restores
+its dependencies into the clone's `.venv` before running hooks or
+scripts. The input, output and cache paths used during replay must be
+inside the clone. Archives can be stored elsewhere.
 
 ## Examples
 

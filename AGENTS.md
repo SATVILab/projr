@@ -52,21 +52,22 @@ Key architectural patterns:
   project state. A production build snapshots `VERSION`, `DESCRIPTION`,
   the final output and docs directories inside the project, package
   `data/`, `R/sysdata.rda` and the records it regenerates (build record,
-  `CHANGELOG.md`, `.projr/manifests/`, citation files, `renv.lock`,
-  `NAMESPACE`, `man/`) (into the Git-ignored `.projr/recovery/`) before
-  changing them, and restores them exactly, with their Git index
-  entries, on any failure before the post-build commit; from that commit
-  on it keeps the new state. The pre-build commit precedes the version
-  bump and output clearing. Only the build that took the snapshot
-  restores it automatically. Write its `state.rds` atomically after
-  making the directory copies, before changing managed files. Include
-  the checkout lock attempt, original file bytes, path mapping and
-  command-line Git index entries. Keep the snapshot after a process
-  kill. Production builds clear their build folders when they finish;
-  development builds only with `dev.clear-old-builds: true` (default
-  `false`). Require a docs directory when rendering documents. Resolve
-  configured paths, safe build paths and ignore rules from the project
-  root, including when called from a nested renderer working directory.
+  `CHANGELOG.md`, `.projr/manifests/`, citation files, `renv.lock`, the
+  configured Python lockfile, `NAMESPACE`, `man/`) (into the Git-ignored
+  `.projr/recovery/`) before changing them, and restores them exactly,
+  with their Git index entries, on any failure before the post-build
+  commit; from that commit on it keeps the new state. The pre-build
+  commit precedes the version bump and output clearing. Only the build
+  that took the snapshot restores it automatically. Write its
+  `state.rds` atomically after making the directory copies, before
+  changing managed files. Include the checkout lock attempt, original
+  file bytes, path mapping and command-line Git index entries. Keep the
+  snapshot after a process kill. Production builds clear their build
+  folders when they finish; development builds only with
+  `dev.clear-old-builds: true` (default `false`). Require a docs
+  directory when rendering documents. Resolve configured paths, safe
+  build paths and ignore rules from the project root, including when
+  called from a nested renderer working directory.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
@@ -327,12 +328,12 @@ library and restore the calling session on exit.
   reproduction skips it). `both` covers `pre` and `post`.
 - Build scripts are `.R` and `.py` scripts and `.qmd` and `.Rmd`
   documents; hooks are `.R` or `.py`. Run `.py` files (the `python`
-  engine) with `PROJR_PYTHON`, then `settings.python.path`, then the
-  first working `python3` or `python`, from the project root with the
-  build’s environment. Stop before any hook or script when a selected
-  Python script or hook has no Python. A non-zero exit fails the build
-  with the script name and its stderr. Python environment management is
-  out of scope.
+  engine) with the declared project environment when enabled. Otherwise
+  use `PROJR_PYTHON`, then `settings.python.path`, then the first
+  working `python3` or `python`, from the project root with the build’s
+  environment. Stop before any hook or script when a selected Python
+  script or hook has no Python. A non-zero exit fails the build with the
+  script name and its stderr.
 - Declare interpreter version ranges under `settings.r.version` and
   `settings.python.version`. Use `settings.r.path` (Rscript for child
   sessions) and `settings.python.path` in Git-ignored
@@ -341,6 +342,19 @@ library and restore the calling session on exit.
   before any build write or hook. If a Python range is configured, check
   it even without selected Python scripts or hooks. Record versions
   without machine-local paths and report differences on reproduction.
+- Opt in with `build.python.manager: uv` (`pyproject.toml`, `uv.lock`)
+  or `requirements` (`requirements.txt`, `requirements.lock`). Use the
+  checkout’s Git-ignored `.venv` for Python scripts and hooks. Check the
+  interpreter and installed dependencies before build changes. Builds
+  never initialize or sync the environment. Apply
+  `build.python.snapshot` in production (`pre`, `post`, `pre-and-post`
+  by default, or `never`). Keep the lock with the build commit, restore
+  it on build failure, and record its relative path and SHA-256 with
+  normalized line endings. Reproduction verifies the recorded lock and
+  creates the environment in the replay checkout. The requirements
+  manager uses uv to create the replay virtual environment when
+  available, falling back to Python’s `venv`. Keep uv caches under the
+  existing projr user cache.
 - Run explicitly selected scripts in the listed order. Sort matches
   alphabetically (byte order, the same in every locale) within each glob
   and keep repeated literal R and Python scripts and standalone

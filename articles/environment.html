@@ -335,7 +335,11 @@ on the <code>PATH</code>. Set machine-local <code>settings.r.path</code>
 to the Rscript for child R processes. Share supported versions under
 <code>settings.r.version</code> and <code>settings.python.version</code>
 in <code>_projr.yml</code>. Builds check the versions during preflight,
-and reproduction reports differences from the build record.</p>
+and reproduction reports differences from the build record. When
+<code>build.python</code> selects a project environment, scripts and
+hooks use <code>.venv</code>. <code>PROJR_PYTHON</code> and
+<code>settings.python.path</code> can choose the base Python when replay
+creates that environment.</p>
 <p><code>PROJR_UV</code> names the uv executable projr uses to run its
 own Python helpers, such as the one for Hugging Face repositories. uv
 provides a suitable Python and the helper’s packages, kept in projr’s

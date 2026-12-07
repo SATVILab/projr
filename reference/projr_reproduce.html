@@ -121,8 +121,9 @@ identical, changed, missing and extra files, and a <code>files</code> data frame
 with each label, relative path and status. The result also identifies the
 checkout path, version, code commit, build record commit, archive metadata
 commit and dependency method. <code>dependencies$packages</code> lists package names and versions,
-<code>dependencies$pinned</code> indicates whether the run used a lockfile, and
+<code>dependencies$pinned</code> indicates whether the R dependencies used a lockfile, and
 <code>dependencies$renv_profile</code> records any renv profile used.
+<code>dependencies$python_environment</code> identifies any verified Python lockfile.
 A missing baseline cannot produce an exact match. <code>replay_mode</code> is
 <code>"cold"</code> or <code>"cache-assisted"</code>. <code>restored_cache</code> has one row per restored
 cache, with columns <code>label</code> and <code>snapshot</code> (the verified manifest snapshot
@@ -138,6 +139,9 @@ With a lockfile, projr restores its package versions with renv (using
 selects a renv profile via <code>profile.renv</code>). With only
 a DESCRIPTION, pak installs its dependencies and their versions are
 unpinned. With neither file, the analysis uses the available R libraries.
+When the build recorded a Python environment, replay verifies the lockfile
+and restores its dependencies into the clone's <code>.venv</code> before running hooks
+or scripts.
 The input, output and cache paths used during replay must be inside the
 clone. Archives can be stored elsewhere.</p>
     </div>

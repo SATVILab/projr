@@ -272,17 +272,19 @@ top-level Python module out of an automatic build, start its name with
 <div class="section level3">
 <h3 id="python-scripts">Python scripts<a class="anchor" aria-label="anchor" href="#python-scripts"></a>
 </h3>
-<p>projr runs each <code>.py</code> script or hook with the system
-Python from the project root: <code>PROJR_PYTHON</code> if set,
-otherwise <code>python3</code>, otherwise <code>python</code>. If a
-build selects a Python script or hook and projr finds no working Python,
-it stops before running any hook or script. Python inherits the build’s
+<p>projr runs each <code>.py</code> script or hook from the project
+root. With <code>build.python</code> configured, it uses the interpreter
+from the project’s <code>.venv</code>. Otherwise it tries
+<code>PROJR_PYTHON</code>, <code>settings.python.path</code>, then the
+first working <code>python3</code> or <code>python</code>. If a build
+selects a Python script or hook and projr finds no working Python, it
+stops before running any hook or script. Python inherits the build’s
 environment variables, such as <code>PROJR_BUILD_VERSION</code>. Its
 output appears in the console as it runs. A non-zero exit status fails
 the build, and the error shows the script name and its standard error.
-projr does not create or activate a Python environment; set
-<code>PROJR_PYTHON</code> to a virtual environment’s interpreter to use
-one.</p>
+Set up the project environment before building. See the project Python
+environments section in <code><a href="../articles/configuration.html">vignette("configuration")</a></code> for a
+worked example.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
 <span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span></span>
 <span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> prepare.py</span></span>

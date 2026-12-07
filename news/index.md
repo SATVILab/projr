@@ -49,6 +49,11 @@
   report differences during reproduction
   ([\#1239](https://github.com/SATVILab/projr/issues/1239)).
 
+- Opt in to a project Python environment with `build.python`. Builds run
+  scripts and hooks in an existing `.venv` and record the dependency
+  lock. Reproduction verifies that lock and restores the environment
+  ([\#1238](https://github.com/SATVILab/projr/issues/1238)).
+
 - Deprecated
   [`projr_yml_script_add()`](https://satvilab.github.io/projr/reference/yml-script.md)
   and its pre/post wrappers in favour of

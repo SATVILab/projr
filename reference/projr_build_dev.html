@@ -88,8 +88,10 @@ or absolute. Supported types are <code>.R</code> and <code>.py</code> scripts an
 <code>.ipynb</code>, <code>.typ</code>, <code>.tex</code> and <code>.md</code> documents. Select <code>.typ</code>, <code>.tex</code> and
 <code>.md</code> by exact path or with an extension-specific glob. Notebooks execute
 by default. Set <code>build.execute-notebooks: false</code> to use Quarto's execution
-settings. Python scripts use <code>PROJR_PYTHON</code>, <code>settings.python.path</code>,
-<code>python3</code> or <code>python</code>, in that order. Prefix a pattern with <code>!</code> to exclude matches. Use an empty
+settings. Python scripts use the project's <code>.venv</code> when <code>build.python</code>
+selects an environment. Otherwise they use <code>PROJR_PYTHON</code>,
+<code>settings.python.path</code>, <code>python3</code> or <code>python</code>, in that order.
+Prefix a pattern with <code>!</code> to exclude matches. Use an empty
 character vector or <code>""</code> to skip running scripts. With a pipeline
 selected, these scripts take the place of <code>dev.scripts</code> and combine with
 the pipeline's; add <code>pipeline = FALSE</code> to run only them. The default, <code>NULL</code>,

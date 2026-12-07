@@ -153,7 +153,10 @@ It overrides `settings.python.path` in your Git-ignored
 to the Rscript for child R processes. Share supported versions under
 `settings.r.version` and `settings.python.version` in `_projr.yml`.
 Builds check the versions during preflight, and reproduction reports
-differences from the build record.
+differences from the build record. When `build.python` selects a project
+environment, scripts and hooks use `.venv`. `PROJR_PYTHON` and
+`settings.python.path` can choose the base Python when replay creates
+that environment.
 
 `PROJR_UV` names the uv executable projr uses to run its own Python
 helpers, such as the one for Hugging Face repositories. uv provides a
