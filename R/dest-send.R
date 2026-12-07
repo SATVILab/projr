@@ -138,6 +138,7 @@
       }
     }
   }
+  .dest_check_local_layout(result)
   result
 }
 
