@@ -1,10 +1,27 @@
 # The store contains only immutable file copies. Associations with builds and
 # source versions belong to the checkout, even when the store is external.
-.content_cache_subtree <- "content"
+.content_cache_subtree <- ".projr/cache"
+.content_cache_subtrees <- c(
+  .content_cache_subtree,
+  "content",
+  ".projr/content/cache"
+)
+
+.content_cache_default <- function(profile = NULL) {
+  settings <- .yml_get(profile)[["settings"]]
+  if ("cache-content" %in% names(settings)) {
+    .assert_flag(
+      settings[["cache-content"]],
+      TRUE,
+      nm = "settings.cache-content"
+    )
+  }
+  isTRUE(settings[["cache-content"]])
+}
 
 .content_cache_enabled <- function(labels, profile = NULL) {
   directories <- .yml_dir_get(profile)
-  default <- !is.null(.content_cache_label(directories))
+  default <- .content_cache_default(profile)
   stats::setNames(
     vapply(
       labels,
@@ -39,11 +56,14 @@
   directories = .yml_dir_get(profile)
 ) {
   label <- .content_cache_label(directories)
-  if (is.null(label)) {
+  if (!.content_cache_default(profile)) {
     return(NULL)
   }
-  path <- .path_resolve_root(.yml_dir_get_path(label, profile))
   root <- as.character(.path_get())
+  if (is.null(label)) {
+    return(.path_join_remote(root, .content_cache_subtree))
+  }
+  path <- .path_resolve_root(.yml_dir_get_path(label, profile))
   path <- .path_resolve_links(as.character(fs::path_abs(path)))
   if (
     .path_within(root, path) ||
@@ -51,8 +71,7 @@
         path,
         file.path(root, c(".git", "_projr", "renv"))
       )) ||
-      (.path_within(path, file.path(root, ".projr")) &&
-        !identical(path, file.path(root, ".projr", "cache")))
+      .path_within(path, file.path(root, ".projr"))
   ) {
     stop(
       "Content cache location overlaps protected project state: ",
@@ -90,7 +109,7 @@
       path <- jsonlite::read_json(file)
       if (
         !.is_string(path) ||
-          !any(endsWith(path, c("/content", "/.projr/content/cache"))) ||
+          !any(endsWith(path, paste0("/", .content_cache_subtrees))) ||
           !fs::is_absolute_path(path) ||
           basename(file) != .stage_digest(path)
       ) {
@@ -123,7 +142,7 @@
   # without the current checkout having a location record for it.
   for (child in file.path(
     path,
-    c(.content_cache_subtree, ".projr/content/cache")
+    .content_cache_subtrees
   )) {
     if (.content_cache_has_format(child)) {
       stores <- unique(c(stores, .path_resolve_links(child)))
@@ -132,7 +151,7 @@
   parent <- path
   repeat {
     if (
-      any(endsWith(parent, c("/content", "/.projr/content/cache"))) &&
+      any(endsWith(parent, paste0("/", .content_cache_subtrees))) &&
         .content_cache_has_format(parent)
     ) {
       stores <- unique(c(stores, parent))
@@ -155,7 +174,7 @@
     relative <- as.character(fs::path_rel(stores, path))
     if (
       length(relative) == 1L &&
-        tolower(relative) %in% c("content", ".projr/content/cache")
+        tolower(relative) %in% .content_cache_subtrees
     ) {
       return(relative)
     }

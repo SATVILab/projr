@@ -238,7 +238,7 @@ projr_path_get_cache_build <- function(..., create = FALSE, profile = NULL) {
   if (!length(selected)) {
     return(".projr")
   }
-  path <- .yml_dir_path_value(directories[[selected[[1L]]]])
+  path <- directories[[selected[[1L]]]][["path"]]
   .assert_string(
     path,
     TRUE,
@@ -263,7 +263,7 @@ projr_path_get_cache_build <- function(..., create = FALSE, profile = NULL) {
       call. = FALSE
     )
   }
-  path <- .yml_dir_path_value(directories[[cache[[1L]]]])
+  path <- directories[[cache[[1L]]]][["path"]]
   .assert_string(path, TRUE, nm = paste0("directories.", cache[[1L]], ".path"))
   .template_expand(path)
 }

@@ -74,7 +74,7 @@ directories:
   cache:
     path: _tmp
     projr: false                   # one cache label only; default false
-    cache-store: false             # enable and locate the content cache
+    cache-store: false             # relocate the content cache
   output:
     path: _output
     include: [raw-data, docs]      # output labels only; raw, docs or output labels
@@ -222,6 +222,7 @@ remotes:
       stage: output                # output | dev; default output
 
 settings:
+  cache-content: false             # enable the verified file cache
   r:
     version: ">= 4.3"             # optional
   python:
@@ -294,7 +295,7 @@ See [directory declarations](configuration.html#directory-declarations).
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data` and the cache label with `cache-store: true`. Accepts [templates](#templates). Raw, cache, output and scripts paths cannot be inside `R/`, `man/` or `tests/`. |
+| `directories.<label>.path` | Path, relative to the project root or absolute | None | Required except for `data`. Accepts [templates](#templates). Raw, cache, output and scripts paths cannot be inside `R/`, `man/` or `tests/`. |
 | `directories.<label>.ignore` | `true`, `false`, `ignore`, `no-ignore`, `manual` | `true`; `false` for `data` | Sets Git and R build ignore rules together. For `scripts`, `ignore-git` defaults to `false` and `ignore-rbuild` defaults to `true`. |
 | `directories.<label>.ignore-git` | As `ignore` | As `ignore` | Git rule only. Must agree with `ignore` when both are set. |
 | `directories.<label>.ignore-rbuild` | As `ignore` | As `ignore` | `.Rbuildignore` rule only. Must agree with `ignore` when both are set. |
@@ -307,7 +308,7 @@ See [directory declarations](configuration.html#directory-declarations).
 | `directories.<label>.documents` | List of paths or globs | None | Docs labels only. Standalone documents to collect in this label. |
 | `directories.<label>.projr` | `true`, `false` | `false` | Cache labels only, and at most one. Stages build folders in `<cache>/projr/`. |
 | `directories.<label>.cache` | `true`, `false` | `true` when a content cache is selected | Sets whether this label reads and writes verified cached objects. |
-| `directories.<label>.cache-store` | `true`, `false` | `false` | Cache labels only, and at most one. Enables the content cache under `<path>/content/`. A selected label without a path uses `.projr/cache/content/`. |
+| `directories.<label>.cache-store` | `true`, `false` | `false` | Cache labels only, and at most one. Relocates the store to `<path>/.projr/cache/`. |
 
 ## `build`
 
@@ -596,6 +597,7 @@ entries keyed before `pipeline` run first, entries keyed after it run last.
 | `settings.python.path` | Path to Python | First working `python3` or `python` | Put in your Git-ignored `_projr-local.yml`. `PROJR_PYTHON` takes precedence. For a managed project, builds use `.venv` and replay uses this setting to select its base Python. |
 | `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | `metadata.version-format` is the older location. |
 | `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto and R Markdown HTML. Set `false` to disable embedding (passes `self_contained: false` to standalone R Markdown HTML formats and leaves Quarto's default); document YAML and `args_engine` take precedence, and Quarto/Bookdown projects are unaffected. |
+| `settings.cache-content` | `true`, `false` | `false` | Enables verified file caching. Without a `cache-store` label, the store is `.projr/cache/` in the checkout. |
 | `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
 | `settings.hashing.cores` | Positive whole number | `1` | Files hashed at once: C++ threads with `cpp`, R worker processes with `legacy`. |
 | `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |

@@ -52,6 +52,7 @@ projr_yml_check <- function(profile = NULL) {
       on.exit(restore_config(), add = TRUE)
       .yml_check_top_level(value)
       .yml_settings_hashing(profile)
+      .content_cache_default(profile)
       .interpreter_settings("r")
       .interpreter_settings("python")
       .interpreter_warn_shared_paths(value)
@@ -84,6 +85,7 @@ projr_yml_check <- function(profile = NULL) {
         "parallel",
         "version-format",
         "self-contained-html",
+        "cache-content",
         "r",
         "python"
       ),
@@ -317,7 +319,7 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_dir_check_label_path <- function(yml_label, label, profile) {
   .assert_string(
-    .yml_dir_path_value(yml_label),
+    yml_label[["path"]],
     required = label != "data",
     nm = paste0("directories.", label, ".path")
   )
@@ -337,7 +339,7 @@ projr_yml_check <- function(profile = NULL) {
       )
   ) {
     .assert_path_not_sub(
-      .path_resolve_root(.yml_dir_path_value(yml_label)),
+      .path_resolve_root(yml_label[["path"]]),
       .path_get(restricted)
     )
   }

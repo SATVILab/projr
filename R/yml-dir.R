@@ -259,20 +259,13 @@
   if (is.null(directory)) {
     stop("label '", label, "' not found in _projr.yml", call. = FALSE)
   }
-  path <- .yml_dir_path_value(directory)
+  path <- if (is.list(directory)) directory[["path"]]
   .assert_string(path, TRUE, nm = paste0("directories.", label, ".path"))
   .template_expand(path)
 }
 
-.yml_dir_path_value <- function(directory) {
-  if (is.list(directory)) {
-    directory[["path"]] %||%
-      if (isTRUE(directory[["cache-store"]])) ".projr/cache"
-  }
-}
-
 .yml_dir_get_path_raw <- function(label, profile) {
-  .yml_dir_path_value(.yml_dir_get_label(label, profile))
+  .yml_dir_get_label(label, profile)[["path"]]
 }
 
 .yml_dir_set_path <- function(path, label, profile) {

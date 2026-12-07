@@ -23,8 +23,9 @@ test_that("exact pins use the producer identity with and without caching", {
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     conf <- function(producer, cached, label_cache = TRUE) {
       config <- list(
+        settings = list(`cache-content` = cached),
         directories = list(
-          cache = list(path = "_tmp", content = cached),
+          cache = list(path = "_tmp", `cache-store` = TRUE),
           `raw-data` = list(path = "inputs", cache = label_cache)
         ),
         remotes = list(
@@ -148,7 +149,7 @@ test_that("unsafe cache object links fail closed before archive fallback", {
   skip_if(.is_test_select())
   skip_on_os("windows")
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
-    writeLines("directories: {cache: {cache-store: true}}", "_projr.yml")
+    writeLines("settings: {cache-content: true}", "_projr.yml")
     writeLines("input", "seed")
     files <- c(seed = unname(tools::md5sum("seed")))
     root <- .content_cache_root()
