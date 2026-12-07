@@ -351,16 +351,22 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
 }
 
 .renv_lockfile_path_get <- function() {
-  renv::paths$lockfile(project = as.character(.path_get()))
+  root <- as.character(.path_get())
+  as.character(fs::path_abs(
+    renv::paths$lockfile(project = root),
+    start = root
+  ))
 }
 
 .renv_lockfile_path_for <- function(project, profile = NULL) {
-  if (is.null(profile)) {
-    return(renv::paths$lockfile(project = project))
+  path <- if (is.null(profile)) {
+    renv::paths$lockfile(project = project)
+  } else {
+    old <- .set_envvar(c(RENV_PROFILE = profile))
+    on.exit(.set_envvar(old), add = TRUE)
+    renv::paths$lockfile(project = project)
   }
-  old <- .set_envvar(c(RENV_PROFILE = profile))
-  on.exit(.set_envvar(old), add = TRUE)
-  renv::paths$lockfile(project = project)
+  as.character(fs::path_abs(path, start = project))
 }
 
 .renv_lockfile_rel <- function(root = as.character(.path_get())) {

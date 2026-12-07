@@ -1,5 +1,9 @@
 test_that("numeric CAS reads ignore abandoned runs and preserve standalone CLI snapshots", {
   skip_if(.is_test_select())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R < 4.2 has a 260-character path limit"
+  )
   root <- withr::local_tempdir()
   store <- file.path(root, "store")
   project <- function(name, bytes) {
@@ -88,6 +92,10 @@ test_that("numeric CAS reads ignore abandoned runs and preserve standalone CLI s
 
 test_that("GitHub CAS hides interrupted builds until a build row reaches the release", {
   skip_if(.is_test_select())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R < 4.2 has a 260-character path limit"
+  )
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
@@ -162,6 +170,10 @@ test_that("GitHub CAS hides interrupted builds until a build row reaches the rel
 
 test_that("the publishing checkout recovers an interrupted first GitHub CAS upload", {
   skip_if(.is_test_select())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R < 4.2 has a 260-character path limit"
+  )
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)

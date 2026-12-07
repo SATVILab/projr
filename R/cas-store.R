@@ -74,6 +74,7 @@
 .cas_local_put <- function(base, key, source) {
   .cas_store_key_info(key)
   path <- .cas_local_path(base, key)
+  .path_assert_length(path)
   if (file.exists(path)) {
     return(.cas_store_check_key(key, path))
   }

@@ -451,7 +451,16 @@
     gitdir <- file.path(tmp, ".git")
     gert::git_clone(repo, path = gitdir, bare = TRUE, verbose = FALSE)
     gert::git_config_set("core.bare", "false", repo = gitdir)
-    gert::git_reset_mixed(commit, repo = tmp)
+    has_restore <- exists(
+      "git_restore",
+      envir = asNamespace("gert"),
+      inherits = FALSE
+    )
+    if (has_restore) {
+      gert::git_reset_mixed(commit, repo = tmp)
+    } else {
+      gert::git_reset_hard(commit, repo = tmp)
+    }
     subject <- gert::git_commit_info(commit, repo = tmp)$message
     tracked <- gert::git_ls(repo = tmp)$path
     if (base != ".") {
@@ -462,7 +471,9 @@
     }
     read_build <- function(path) {
       rel <- if (base == ".") path else file.path(base, path)
-      gert::git_restore(rel, ref = commit, repo = tmp)
+      if (has_restore) {
+        getExportedValue("gert", "git_restore")(rel, ref = commit, repo = tmp)
+      }
       readLines(.path_join_remote(tmp, rel), warn = FALSE)
     }
   }

@@ -183,6 +183,10 @@ test_that("an explicit CAS id disambiguates recorded versions without bypassing 
 
 test_that("local CAS metadata placement follows the snapshot across configuration changes", {
   skip_if(.is_test_select())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R < 4.2 has a 260-character path limit"
+  )
   project <- withr::local_tempdir()
   store <- withr::local_tempdir()
   source <- file.path(project, "source")

@@ -186,6 +186,10 @@ test_that("Pre/post/never clearing options work correctly", {
 test_that("a production build archives the script output under the same invocation UUID", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
+  skip_if(
+    .Platform$OS.type == "windows" && getRversion() < "4.2",
+    "Windows R < 4.2 has a 260-character path limit"
+  )
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(
     dir_test,

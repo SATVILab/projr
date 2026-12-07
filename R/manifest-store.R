@@ -322,6 +322,7 @@
       .manifest_store_write_files(files, tmp)
       id <- digest::digest(file = tmp, algo = "sha256")
       target <- .path_join_remote(directory, paste0("files-", id, ".csv"))
+      .path_assert_length(target)
       if (!file.exists(target)) {
         fs::file_move(tmp, target)
       }

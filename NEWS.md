@@ -1,5 +1,19 @@
 # projr (development version)
 
+* Windows R 4.1 and older-dependency compatibility fixes (#1199):
+  - Windows path-length checks no longer fail in `base::dirname()` on paths of
+    260 characters or more, and now stop early before CAS and manifest store
+    writes.
+  - Updating `.gitignore` and `.Rbuildignore` no longer duplicates a leading
+    UTF-8 BOM on non-UTF-8 locales (such as Windows R 4.1).
+  - Build recovery directory copies delegate to `fs::dir_copy()` on Windows and
+    guard against `NA` entry types.
+  - Relative `RENV_PATHS_LOCKFILE` paths are resolved against the project root
+    when using `renv` < 1.3.0.
+  - Concurrent download support checks parse pre-release libcurl versions (such
+    as `8.14.1-DEV`) via `.curl_version_at_least()`.
+  - Publication retry verification falls back from `gert::git_restore()` to
+    `gert::git_reset_hard()` on `gert` < 2.5.0.
 * Publishing with gert no longer requires gert 2.5.0 or later (it called
   `gert::git_config_get()`).
 * The build-record ignore preflight error now reads "Git ignore rules block
