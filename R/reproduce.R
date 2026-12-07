@@ -315,6 +315,7 @@ projr_reproduce <- function(
       )
       for (path in cached) {
         .content_cache_check_payload(path, ".projr/content/cache")
+        .content_cache_check_payload(path, .content_cache_subtree)
       }
       cached
     },

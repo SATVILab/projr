@@ -1,8 +1,8 @@
 # projr 0.22.0
 
-* Select a cache directory with `directories.<cache-label>.content: true`
-  to enable offline content caching. Individual labels can opt out with
-  `cache: false`.
+* Enable offline content caching with `settings.cache-content: true`. The
+  store defaults to `.projr/cache/`. Use `cache-store: true` on a cache
+  directory to relocate it, or `cache: false` on a label to opt it out.
   Verified file contents are deduplicated across snapshots and reused by
   `projr_source()` and `projr_restore()` for offline restores (#1060).
 

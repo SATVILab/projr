@@ -96,7 +96,7 @@
   path <- if (identical(label, "data")) {
     "data"
   } else {
-    .yml_dir_path_value(directory)
+    directory[["path"]]
   }
   .ignore_project_relative(path, root)
 }

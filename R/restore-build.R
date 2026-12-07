@@ -679,7 +679,7 @@ projr_restore <- function(
   )
   stores <- .content_cache_roots()
   for (i in seq_along(paths)) {
-    reserved <- .content_cache_protect(
+    .content_cache_protect(
       paths[i],
       allow_parent = names(paths)[i] %in% cache_parents,
       stores = stores
@@ -687,9 +687,7 @@ projr_restore <- function(
     if (
       .path_within(root, paths[i]) ||
         .path_within(paths[i], file.path(root, ".git")) ||
-        (.path_within(paths[i], file.path(root, ".projr")) &&
-          !(identical(paths[[i]], file.path(root, ".projr", "cache")) &&
-            length(reserved))) ||
+        .path_within(paths[i], file.path(root, ".projr")) ||
         .path_within(paths[i], file.path(root, "_projr")) ||
         any(.path_within(paths[-i], paths[i]))
     ) {
