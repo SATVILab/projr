@@ -411,7 +411,7 @@ test_that("an outside commit stops an hf publication and leaves the marker", {
   )
   expect_error(
     projr_build_patch(msg = "Again", project = project),
-    "delete study/.projr/publish.json"
+    "Hugging Face recovery instructions"
   )
 })
 
@@ -459,7 +459,7 @@ test_that("leftover publish.json and existing archive tags stop the build early"
   fake$commit_outside("study/.projr/publish.json", "{}")
   expect_error(
     projr_build_patch(msg = "First", project = project),
-    "delete study/.projr/publish.json"
+    "Hugging Face recovery instructions"
   )
   # Stopped before the build: the version is unchanged.
   expect_identical(projr_version_get(), "0.0.1")

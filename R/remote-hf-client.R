@@ -737,10 +737,9 @@
       .hf_where(),
       ": ",
       lock,
-      " exists. If no publication is running, for example after a crash, ",
-      "delete ",
-      lock,
-      " from the repository and retry."
+      " exists. ",
+      "Wait for an active publisher to finish. If publication was interrupted, ",
+      'see the Hugging Face recovery instructions in vignette("send-to-remotes").'
     ),
     class = c("projr_build_locked", "projr_error"),
     call = NULL
@@ -937,9 +936,8 @@
     " did not finish, so ",
     session$lock,
     " stays in the repository to mark it as partly updated. Earlier tags ",
-    "still point at complete publications. Check the repository, delete ",
-    session$lock,
-    ", then publish again."
+    "still point at complete publications. See the Hugging Face recovery ",
+    'instructions in vignette("send-to-remotes").'
   )
   .cli_info("{msg}")
   invisible(FALSE)

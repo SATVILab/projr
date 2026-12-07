@@ -96,6 +96,38 @@
         }
         failed <- failed || !is.null(reason)
         outcome <- paste0(version, ", ", reason %||% "check passed")
+        if (!is.null(reason)) {
+          history <- .pub_state$prepared[[paste0(
+            type,
+            ":",
+            title
+          )]]$history$builds
+          winner <- utils::tail(
+            history[
+              history$build_version %in% c(version, .version_v_rm(version)),
+              ,
+              drop = FALSE
+            ],
+            1L
+          )
+          if (.is_string(winner$source_branch)) {
+            outcome <- paste0(
+              outcome,
+              " (published from ",
+              winner$source_branch,
+              ")"
+            )
+          }
+          if (.is_string(winner$source_commit)) {
+            outcome <- paste0(outcome, " at commit ", winner$source_commit)
+          }
+          outcome <- paste0(
+            outcome,
+            ". Integrate build ",
+            version,
+            " before rebuilding for this archive."
+          )
+        }
       }
       report <- c(
         report,
