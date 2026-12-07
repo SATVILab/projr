@@ -59,7 +59,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.2: runner (2026-12-07 10:54:20)
+#> #### v0.0.2: runner (2026-12-07 11:47:07)
 #> 
 #> **Description**
 #> 
@@ -67,7 +67,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #> 
 #> **Metadata**
 #> 
-#> - Total time: 0s
+#> - Total time: 1s
 #> - `projr` profile: default
 #> 
 #> **Pipeline**
