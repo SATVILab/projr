@@ -86,7 +86,6 @@
 <url><loc>https://satvilab.github.io/projr/reference/index.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/instr_auth.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr-package.html</loc></url>
-<url><loc>https://satvilab.github.io/projr/reference/projr_archive_prune.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_auth.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_build.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_build_check_packages.html</loc></url>
@@ -129,6 +128,7 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_profile_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_publish_retry.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_reconcile.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_remote_prune.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_renv_restore.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_renv_test.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_reproduce.html</loc></url>

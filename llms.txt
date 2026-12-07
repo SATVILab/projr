@@ -123,8 +123,8 @@ Main functions for project workflow
   : Inspect or remove a checkout's build lock
 - [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
   : Retry publication of a pushed build
-- [`projr_archive_prune()`](https://satvilab.github.io/projr/reference/projr_archive_prune.md)
-  : Preview retention for a local archive
+- [`projr_remote_prune()`](https://satvilab.github.io/projr/reference/projr_remote_prune.md)
+  : Preview or apply retention for a local archive
 - [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
   : Reconcile projr bookkeeping after a Git merge
 - [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
