@@ -1,48 +1,46 @@
-# These tests need an S3-compatible server. Set PROJR_TEST_S3_ENDPOINT (for
-# example a moto or MinIO server); they create their own buckets. To test an
-# existing bucket instead (for example on Hugging Face, where buckets are made
-# in the web interface), also set PROJR_TEST_S3_BUCKET: each test then works
-# under a fresh prefix in that bucket and deletes it afterwards. Credentials
-# come from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
-.test_s3_bucket <- function(env = parent.frame()) {
-  endpoint <- Sys.getenv("PROJR_TEST_S3_ENDPOINT")
-  testthat::skip_if(!nzchar(endpoint), "PROJR_TEST_S3_ENDPOINT is not set")
-  testthat::skip_if_not_installed("paws.storage")
-  existing <- Sys.getenv("PROJR_TEST_S3_BUCKET")
-  if (!nzchar(Sys.getenv("AWS_ACCESS_KEY_ID"))) {
-    withr::local_envvar(
-      AWS_ACCESS_KEY_ID = "test",
-      AWS_SECRET_ACCESS_KEY = "test",
-      .local_envir = env
-    )
-  }
-  id <- gsub("-", "", uuid::UUIDgenerate())
-  target <- list(
-    bucket = if (nzchar(existing)) existing else paste0("projr-", id),
-    endpoint = endpoint,
-    region = "us-east-1"
+test_that("an S3 journal inventories once and batches first-touch backups", {
+  journal <- withr::local_tempdir()
+  keys <- c("root/old-1", "root/old-2", "root/new")
+  listings <- 0L
+  gets <- list()
+  local_mocked_bindings(
+    .s3_list = function(prefix) {
+      expect_identical(prefix, "root")
+      listings <<- listings + 1L
+      keys[1:2]
+    },
+    .s3_exists = function(...) stop("unexpected HEAD request"),
+    .s3_get_many_enabled = function() TRUE,
+    .s3_get_many = function(keys, paths) {
+      expect_length(list.files(journal, pattern = "[.]rds$"), 0L)
+      gets[[length(gets) + 1L]] <<- keys
+      for (i in seq_along(keys)) {
+        writeLines(keys[[i]], paths[[i]])
+      }
+    }
   )
-  if (nzchar(existing)) {
-    target$scope <- paste0("projr-test/", id)
-    withr::defer(
-      .with_s3_target(target, .s3_delete_prefix(target$scope)),
-      envir = env
-    )
-  } else {
-    target$scope <- ""
-    .s3_client(target)$create_bucket(Bucket = target$bucket)
+  previous <- .pub_state$s3_journal
+  withr::defer(.pub_state$s3_journal <- previous)
+  .pub_state$s3_journal <- .pub_s3_journal(journal, "root")
+  .pub_s3_backup(keys)
+  .pub_s3_backup(rev(keys))
+  expect_identical(listings, 1L)
+  expect_identical(gets, list(keys[1:2]))
+  for (i in seq_along(keys)) {
+    path <- file.path(journal, paste0("object-", .stage_digest(keys[[i]])))
+    record <- readRDS(paste0(path, ".rds"))
+    expect_identical(record$key, keys[[i]])
+    if (i < 3L) {
+      expect_identical(
+        record$checksum,
+        digest::digest(file = path, algo = "sha256")
+      )
+    } else {
+      expect_null(record$checksum)
+      expect_false(file.exists(path))
+    }
   }
-  target
-}
-
-# A key inside this test's scope.
-.test_s3_k <- function(target, ...) {
-  .s3_key(target$scope, ...)
-}
-
-.test_s3_keys <- function(target, prefix = "") {
-  .with_s3_target(target, sort(.s3_list_rel(prefix)))
-}
+})
 
 test_that("S3 primitives list, read, write, delete and claim", {
   skip_if(.is_test_select())

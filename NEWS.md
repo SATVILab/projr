@@ -1,5 +1,9 @@
 # projr (development version)
 
+* S3 publications inventory the claimed prefix once and back up overwritten
+  objects concurrently. Retrieval stages payloads on the destination
+  filesystem so verified files can be installed by rename.
+
 * Use `repo-type: bucket` under `remotes.hf` to publish and restore files with
   native Hugging Face Storage Bucket Xet transfers and `HF_TOKEN` (#1269).
 
