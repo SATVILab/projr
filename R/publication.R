@@ -320,11 +320,17 @@
 # fresh history would silently discard the record of earlier builds.
 # `seen` records what was read, so `.pub_upload()` can refuse to replace a file
 # another writer changed in the meantime.
-.pub_read <- function(type, remote_pre, workspace) {
+.pub_read <- function(
+  type,
+  remote_pre,
+  workspace,
+  check_claim = FALSE,
+  resuming = FALSE
+) {
   if (type == "hf") {
     # Stop before the build if another publication is under way there.
     .hf_helper_check()
-    .hf_check_not_publishing(remote_pre)
+    if (!resuming) .hf_check_not_publishing(remote_pre)
   }
   files <- .pub_files()
   if (type == "github") {
@@ -332,7 +338,12 @@
     scope <- .pub_github_scope(location$repo, location$tag)
     token <- scope$token %||% .auth_get_github_pat_find()
     release <- scope$release %||%
-      .gh_read_release(location$repo, location$tag, token)
+      .gh_read_release(
+        location$repo,
+        location$tag,
+        token,
+        check_claim = check_claim && is.null(scope)
+      )
     seen <- .pub_github_ids(release$assets)
   } else {
     seen <- .pub_seen(type, remote_pre)
@@ -789,10 +800,36 @@
 }
 
 # Read and check the destination's history before any label is sent.
-.pub_prepare <- function(type, remote_pre) {
+.pub_prepare <- function(
+  type,
+  remote_pre,
+  claim_root = NULL,
+  resuming = FALSE
+) {
+  if (!is.null(claim_root) && type == "local") {
+    marker <- .build_lock_path(claim_root)
+    if (
+      (file.exists(marker) || fs::link_exists(marker)) &&
+        !.build_lock_is_own(marker)
+    ) {
+      .pub_preflight_locked(type, claim_root, marker)
+    }
+  }
+  if (!is.null(claim_root) && type == "s3") {
+    marker <- .s3_key(claim_root, ".projr", "build.lock")
+    if (.s3_exists(marker)) {
+      .pub_preflight_locked(type, claim_root, marker)
+    }
+  }
   workspace <- .dir_create_tmp_random()
   history <- tryCatch(
-    .pub_read(type, remote_pre, workspace),
+    .pub_read(
+      type,
+      remote_pre,
+      workspace,
+      check_claim = !is.null(claim_root),
+      resuming = resuming
+    ),
     error = function(e) {
       unlink(workspace, recursive = TRUE)
       stop(e)
@@ -848,18 +885,36 @@
   invisible(TRUE)
 }
 
+.pub_preflight_locked <- function(type, remote_pre, marker) {
+  stop(
+    "Publication is claimed at ",
+    .pub_where(type, remote_pre),
+    ". Marker: ",
+    marker,
+    ". ",
+    .build_archive_claim_advice(),
+    class = "projr_build_locked",
+    call. = FALSE
+  )
+}
+
 .pub_prepare_target <- function(type, title, target, content) {
   .with_remote_target(type, target, {
     remote_pre <- .pub_remote_pre(type, target, content[[1L]])
+    claim_root <- remote_pre
     if (identical(target$structure, "cas")) {
       remote_pre <- .cas_accounting(type, remote_pre)
     }
     recovered <- !identical(target$structure, "cas") &&
       .pub_recover(type, remote_pre)
-    if (!identical(target$structure, "cas") && type %in% c("local", "s3")) {
-      .pub_check_read_claim(type, remote_pre)
-    }
-    prepared <- .pub_prepare(type, remote_pre)
+    resuming <- type == "hf" && .hf_is_bucket() && .hf_bucket_resume(remote_pre)
+    # Check the physical root, even when CAS metadata lives below it.
+    prepared <- .pub_prepare(
+      type,
+      remote_pre,
+      claim_root = claim_root,
+      resuming = resuming
+    )
     prepared$recovered <- recovered
     .pub_state$prepared[[paste0(type, ":", title)]] <- prepared
     if (identical(target$structure, "cas")) {

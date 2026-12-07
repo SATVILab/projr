@@ -514,9 +514,9 @@ A one-off `archive_github` build registers `remotes.github.archive`.
 | Key | Values | Default | Notes |
 |---|---|---|---|
 | `remotes.hf.<title>.repo` | `namespace/name` | None | Required. |
-| `remotes.hf.<title>.repo-type` | `dataset`, `model` | `dataset` | |
-| `remotes.hf.<title>.revision` | Branch | `main` | |
-| `remotes.hf.<title>.prefix` | Path prefix | Repository root | Accepts [templates](#templates). |
+| `remotes.hf.<title>.repo-type` | `dataset`, `model`, `bucket` | `dataset` | Bucket remotes support `archive` and `latest`. |
+| `remotes.hf.<title>.revision` | Branch | `main` | Omit for buckets. |
+| `remotes.hf.<title>.prefix` | Path prefix | Repository or bucket root | Accepts [templates](#templates). |
 | `remotes.hf.<title>.token` | Token name | None | Uses `HF_TOKEN_<NAME>`, then the stored token of that name, then `HF_TOKEN` or the active login. |
 
 ### `remotes.zenodo`

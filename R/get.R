@@ -507,8 +507,12 @@ projr_get_github <- function(
       source$store <- .with_hf_target(source$target, {
         .hf_helper_check()
         .hf_check_not_publishing(source$root)
-        # Use the same commit for the completion record, manifests and payload.
-        source$target$revision <- .hf_snapshot()$oid
+        if (.hf_is_bucket()) {
+          source$hf_snapshot <- .hf_snapshot()
+        } else {
+          # Use the same commit for the completion record, manifests and payload.
+          source$target$revision <- .hf_snapshot()$oid
+        }
         .hf_manifest_stage(source$root, metadata)
       })
       source$csv <- file.path(metadata, "manifest.csv")
@@ -750,7 +754,11 @@ projr_get_github <- function(
   } else if (source$type == "hf") {
     text <- .with_hf_target(
       source$target,
-      .remote_get_version_file("hf", source$root)
+      {
+        .hf_check_not_publishing(source$root)
+        .remote_get_version_file("hf", source$root)
+      },
+      snapshot = source$hf_snapshot
     )
   } else {
     text <- .remote_get_version_file_read(file.path(source$root, "VERSION"))

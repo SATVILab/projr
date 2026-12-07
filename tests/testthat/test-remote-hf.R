@@ -79,11 +79,11 @@ test_that("the bundled helper is found and reports a missing package", {
     readLines(script, n = 7L),
     c(
       "# /// script",
-      "# requires-python = \">=3.9\"",
-      "# dependencies = [\"huggingface_hub[hf_xet]>=1.0,<2\"]",
+      "# requires-python = \">=3.10\"",
+      "# dependencies = [\"huggingface_hub[hf_xet]>=2.6,<3\"]",
       "#",
       "# [tool.uv]",
-      "# exclude-newer = \"2026-12-01T00:00:00Z\"",
+      "# exclude-newer = \"2026-12-07T00:00:00Z\"",
       "# ///"
     )
   )
@@ -165,7 +165,9 @@ test_that("the helper runs with a ready Python, else with uv", {
   ready <- TRUE
   local_mocked_bindings(
     .python_find = function(candidates) "/usr/bin/python3",
-    .hf_runner_problem = function(runner) if (ready) NULL else "missing",
+    .hf_runner_problem = function(runner, minimum) {
+      if (ready) NULL else "missing"
+    },
     .uv_ensure = function(reason) "/cache/uv"
   )
   .hf_state$runner <- NULL
@@ -411,7 +413,7 @@ test_that("an outside commit stops an hf publication and leaves the marker", {
   )
   expect_error(
     projr_build_patch(msg = "Again", project = project),
-    "delete study/.projr/publish.json"
+    "Hugging Face recovery instructions"
   )
 })
 
@@ -459,7 +461,7 @@ test_that("leftover publish.json and existing archive tags stop the build early"
   fake$commit_outside("study/.projr/publish.json", "{}")
   expect_error(
     projr_build_patch(msg = "First", project = project),
-    "delete study/.projr/publish.json"
+    "Hugging Face recovery instructions"
   )
   # Stopped before the build: the version is unchanged.
   expect_identical(projr_version_get(), "0.0.1")
