@@ -26,6 +26,9 @@
     return(archive)
   }
   store <- if (type == "local") {
+    if (write) {
+      .content_cache_protect(target$id)
+    }
     .cas_store_placement(target$id, project, title, target[["manifest"]], write)
   } else {
     .cas_object_remote(type, target, workspace, write)

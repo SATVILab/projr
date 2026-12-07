@@ -63,16 +63,18 @@ profile: [site-a]                  # projr profiles, first listed wins
 
 directories:
   raw-data:                        # label: raw*, cache*, output*, docs*, scripts*, or code
-    path: _raw_data                # required (except data)
+    path: _raw_data                # required for raw labels
     ignore: true                   # true | false | ignore | no-ignore | manual
     ignore-git: true               # as ignore, Git only
     ignore-rbuild: true            # as ignore, .Rbuildignore only
     ignore-even-if-inactive: true  # default true
     hash: true                     # default true; false for cache labels
+    cache: true                    # defaults to settings.content-cache
     license: CC-BY                 # CC-BY | CC0 | Apache-2.0 | MIT | Proprietary
   cache:
     path: _tmp
     projr: false                   # one cache label only; default false
+    cache-store: false             # one cache label only; default false
   output:
     path: _output
     include: [raw-data, docs]      # output labels only; raw, docs or output labels
@@ -219,6 +221,7 @@ remotes:
       stage: output                # output | dev; default output
 
 settings:
+  content-cache: false             # retain verified downloads by default
   r:
     version: ">= 4.3"             # optional
   python:
@@ -303,6 +306,8 @@ See [directory declarations](configuration.html#directory-declarations).
 | `directories.<label>.package` | `true`, `false` | `false` | Output labels only. Also builds the R source package into `pkg/`. |
 | `directories.<label>.documents` | List of paths or globs | None | Docs labels only. Standalone documents to collect in this label. |
 | `directories.<label>.projr` | `true`, `false` | `false` | Cache labels only, and at most one. Stages build folders in `<cache>/projr/`. |
+| `directories.<label>.cache` | `true`, `false` | `settings.content-cache` | Retains verified downloads for this label. |
+| `directories.<label>.cache-store` | `true`, `false` | `false` | Cache labels only, and at most one. Places the content store under this directory's `.projr/content/cache/`. |
 
 ## `build`
 
@@ -588,6 +593,7 @@ entries keyed before `pipeline` run first, entries keyed after it run last.
 | `settings.python.path` | Path to Python | First working `python3` or `python` | Put in your Git-ignored `_projr-local.yml`. `PROJR_PYTHON` takes precedence. |
 | `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | `metadata.version-format` is the older location. |
 | `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto and R Markdown HTML. Set `false` to disable embedding (passes `self_contained: false` to standalone R Markdown HTML formats and leaves Quarto's default); document YAML and `args_engine` take precedence, and Quarto/Bookdown projects are unaffected. |
+| `settings.content-cache` | `true`, `false` | `false` | Default retention for verified downloads. With no store label selected, the store is `.projr/content/cache/` in the checkout. |
 | `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
 | `settings.hashing.cores` | Positive whole number | `1` | Files hashed at once: C++ threads with `cpp`, R worker processes with `legacy`. |
 | `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |

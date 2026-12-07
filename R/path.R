@@ -405,6 +405,10 @@
 # remove directory itself
 .dir_rm <- function(path) {
   .assert_chr_min(path, TRUE)
+  stores <- .content_cache_roots()
+  for (p in path) {
+    .content_cache_protect(p, stores = stores)
+  }
   for (i in seq_along(path)) {
     .assert_path_not_file(path[[i]])
     if (!dir.exists(path[[i]])) {
@@ -455,6 +459,7 @@
     return(invisible(FALSE))
   }
   target <- fs::path_real(path_dir)
+  .content_cache_protect(target)
   root <- fs::path_real(.path_get())
   if (.path_can_relativise(root, target) && fs::path_has_parent(root, target)) {
     stop(
@@ -473,6 +478,7 @@
       ".projr",
       c(
         "config",
+        "content",
         "manifests",
         "builds",
         "legacy",

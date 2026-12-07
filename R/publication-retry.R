@@ -95,16 +95,17 @@
   .path_check_no_links(source)
   # A cache label excludes projr's own build folders from its manifest.
   # Leave that subtree out of the frozen CAS tree, including its directories.
-  excluded <- .build_label_get_dir_exc(label)
   from <- source
   to <- dest
-  if (length(excluded)) {
+  if (.yml_dir_label_class_detect_cache(label)) {
+    reserved <- .content_cache_protect(source, allow_parent = TRUE)
     entries <- .path_filter_spec(
-      list.files(source, all.files = TRUE, no.. = TRUE),
-      excluded
+      .content_cache_entries(source, reserved),
+      "projr"
     )
     from <- file.path(source, entries)
     to <- file.path(dest, entries)
+    fs::dir_create(unique(dirname(to)))
   }
   directories <- fs::is_dir(from, follow = FALSE)
   files <- fs::is_file(from, follow = FALSE)
@@ -199,7 +200,7 @@
       files <- if (recorded || !dir.exists(source)) {
         rows$fn
       } else {
-        .hash_dir_files(source, .build_label_get_dir_exc(label))
+        .hash_dir_files(source, .build_label_get_dir_exc(label, source))
       }
       if (length(files) && !.dir_copy_file(files, source, dest)) {
         stop("Could not freeze the files for ", label, call. = FALSE)

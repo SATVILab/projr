@@ -214,6 +214,9 @@
       if (length(artifacts)) {
         .build_release_check(type, target, artifacts)
       }
+      if (type == "local") {
+        .content_cache_protect(target$id)
+      }
       place <- .dest_overlap_place(type, target)
       address <- if (type %in% c("s3", "hf")) {
         .dest_overlap_place(type, utils::modifyList(target, list(id = ".")))

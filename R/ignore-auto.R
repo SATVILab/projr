@@ -57,6 +57,7 @@ projr_ignore_auto <- function() {
   # root level files
   .ignore_auto_yml()
   .ignore_project_state()
+  .content_cache_ignore()
   .ignore_auto_env()
   .ignore_auto_build_tex(.ignore_document_sources(documents))
   .ignore_auto_ext()

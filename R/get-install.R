@@ -13,7 +13,11 @@
   option = "overwrite",
   existing_hashes = NULL,
   select = NULL,
-  require_archive = FALSE
+  require_archive = FALSE,
+  cached = list(),
+  cache_root = NULL,
+  cache_labels = character(),
+  cache_records = list()
 ) {
   hashing <- producer$hashing %||%
     list(approach = "cpp", cores = 1L, algorithm = "blake3")
@@ -21,6 +25,13 @@
     stop("Destination is a symbolic link.", call. = FALSE)
   }
   paths <- stats::setNames(vapply(paths, .path_resolve_links, ""), labels)
+  stores <- .content_cache_roots()
+  reserved <- lapply(
+    paths,
+    .content_cache_protect,
+    allow_parent = TRUE,
+    stores = stores
+  )
   protected <- character()
   for (source in sources) {
     if (!is.null(source$cas) && !is.null(source$project)) {
@@ -86,18 +97,18 @@
   }
   lock <- filelock::lock(lockpath)
   on.exit(filelock::unlock(lock), add = TRUE)
-  stages <- moved <- installed <- character()
+  stages <- installed <- keep_existing <- character()
+  moved <- list()
   done <- FALSE
   on.exit(
     {
       kept <- character()
       if (!done) {
-        unlink(paths[installed], recursive = TRUE, expand = FALSE)
-        for (label in moved) {
-          backup <- file.path(stages[[label]], "original")
-          if (!file.rename(backup, paths[[label]])) {
-            warning("Original files retained in ", backup, call. = FALSE)
-            kept <- c(kept, label)
+        unlink(installed, recursive = TRUE, expand = FALSE)
+        for (entry in rev(moved)) {
+          if (!file.rename(entry$backup, entry$path)) {
+            warning("Original files retained in ", entry$backup, call. = FALSE)
+            kept <- c(kept, entry$label)
           }
         }
       }
@@ -110,6 +121,7 @@
     add = TRUE,
     after = FALSE
   )
+  prepared <- list()
   for (label in labels) {
     path <- paths[[label]]
     if (file.exists(path) && !dir.exists(path)) {
@@ -128,7 +140,53 @@
       ) {
         return(existing_cached)
       }
-      .restore_build_hashes(path, hashing, expected = target)
+      .restore_build_hashes(
+        path,
+        hashing,
+        expected = target,
+        dir_exc = if (length(reserved[[label]])) {
+          .regex_escape(reserved[[label]])
+        }
+      )
+    }
+    check_changes <- function(existing, expected, extra_dirs = character()) {
+      if (
+        !overwrite &&
+          ((length(existing) &&
+            !identical(unname(existing), unname(expected[names(existing)]))) ||
+            length(extra_dirs))
+      ) {
+        stop(
+          "Local files in ",
+          path,
+          " differ from ",
+          version,
+          ". Use ",
+          option,
+          " = TRUE to replace them.",
+          call. = FALSE
+        )
+      }
+    }
+    read_dirs <- function() .cas_read_dirs(path, reserved[[label]])
+    cached_label <- cached[[label]]
+    if (!is.null(cached_label)) {
+      existing <- existing_for(cached_label$files)
+      is_cas <- !is.null(cached_label$tree)
+      dirs <- if (is_cas) read_dirs()
+      check_changes(
+        existing,
+        cached_label$files,
+        setdiff(dirs, cached_label$directories)
+      )
+      if (
+        !dir.exists(path) ||
+          !identical(existing, cached_label$files) ||
+          (is_cas && !identical(dirs, cached_label$directories))
+      ) {
+        stages[[label]] <- cached_label$stage
+      }
+      next
     }
     # CAS records directory shape as well as file membership. Verify the
     # selected remote before an empty or matching file list can bypass it.
@@ -208,33 +266,23 @@
         }
       }
       existing <- existing_for(snap$files)
-      dirs <- .cas_read_dirs(path)
+      dirs <- read_dirs()
       selected <- .cas_read_dirs(dest)
+      .content_cache_check_payload(dest, reserved[[label]])
+      prepared[[label]] <- list(
+        path = dest,
+        files = snap$files,
+        tree = roots[[1L]],
+        directories = selected
+      )
       if (
         identical(existing, snap$files) &&
           identical(dirs, selected) &&
           dir.exists(path)
       ) {
-        unlink(dest, recursive = TRUE, expand = FALSE)
-      } else if (
-        !overwrite &&
-          ((length(existing) &&
-            !identical(
-              unname(existing),
-              unname(snap$files[names(existing)])
-            )) ||
-            length(setdiff(dirs, selected)))
-      ) {
-        stop(
-          "Local files in ",
-          path,
-          " differ from ",
-          version,
-          ". Use ",
-          option,
-          " = TRUE to replace them.",
-          call. = FALSE
-        )
+        keep_existing <- c(keep_existing, label)
+      } else {
+        check_changes(existing, snap$files, setdiff(dirs, selected))
       }
       next
     }
@@ -342,22 +390,7 @@
         found <- TRUE
         break
       }
-      if (
-        !overwrite &&
-          length(existing) &&
-          !identical(unname(existing), unname(expected[names(existing)]))
-      ) {
-        stop(
-          "Local files in ",
-          path,
-          " differ from ",
-          version,
-          ". Use ",
-          option,
-          " = TRUE to replace them.",
-          call. = FALSE
-        )
-      }
+      check_changes(existing, expected)
       if (is.na(stages[label])) {
         files <- snap$fetch %||% names(expected)
         .path_assert_length(c(
@@ -441,6 +474,8 @@
         )
       }
       if (found) {
+        .content_cache_check_payload(dest, reserved[[label]])
+        prepared[[label]] <- list(path = dest, files = expected)
         break
       }
       unlink(dest, recursive = TRUE, expand = FALSE)
@@ -456,18 +491,70 @@
       )
     }
   }
-  for (label in names(stages)[dir.exists(file.path(stages, "new"))]) {
-    path <- paths[[label]]
-    if (dir.exists(path)) {
-      if (!file.rename(path, file.path(stages[[label]], "original"))) {
-        stop("Could not move existing ", path, call. = FALSE)
+  if (!is.null(cache_root)) {
+    for (label in intersect(names(prepared), cache_labels)) {
+      entry <- prepared[[label]]
+      if (dir.exists(entry$path)) {
+        .content_cache_put(cache_root, entry$path, entry$files)
       }
-      moved <- c(moved, label)
+      if (!is.null(entry$tree)) {
+        entry$path <- NULL
+        entry$files <- as.list(entry$files)
+        entry$directories <- as.list(entry$directories)
+        .content_cache_record_write(cache_records[[label]], entry)
+      }
     }
-    if (!file.rename(file.path(stages[[label]], "new"), path)) {
+  }
+  backup <- function(path, to, label) {
+    if (!file.rename(path, to)) {
+      stop("Could not move existing ", path, call. = FALSE)
+    }
+    moved[[length(moved) + 1L]] <<- list(
+      path = path,
+      backup = to,
+      label = label
+    )
+  }
+  install <- function(from, path) {
+    if (!file.rename(from, path)) {
       stop("Could not install ", path, call. = FALSE)
     }
-    installed <- c(installed, label)
+    installed <<- c(installed, path)
+  }
+  for (label in setdiff(
+    names(stages)[dir.exists(file.path(stages, "new"))],
+    keep_existing
+  )) {
+    path <- paths[[label]]
+    new <- file.path(stages[[label]], "new")
+    original <- file.path(stages[[label]], "original")
+    if (dir.exists(path) && length(reserved[[label]])) {
+      # The store remains in place throughout replacement, even for another
+      # checkout using the same objects. Journal each ordinary child instead.
+      for (entry in .content_cache_entries(path, reserved[[label]])) {
+        to <- file.path(original, entry)
+        fs::dir_create(dirname(to))
+        backup(file.path(path, entry), to, label)
+      }
+      for (entry in .content_cache_entries(new, reserved[[label]])) {
+        target <- file.path(path, entry)
+        install_parent <- dirname(target)
+        parent <- install_parent
+        missing <- character()
+        while (!dir.exists(parent)) {
+          missing <- c(parent, missing)
+          parent <- dirname(parent)
+        }
+        fs::dir_create(install_parent)
+        installed <- c(installed, missing)
+        install(file.path(new, entry), target)
+      }
+    } else {
+      if (dir.exists(path)) {
+        backup(path, original, label)
+      }
+      install(new, path)
+    }
   }
   done <- TRUE
   .cli_success("Verified {paste(labels, collapse = ', ')} for build {version}")
@@ -555,7 +642,7 @@
     } else {
       files <- .hash_dir_files(
         path,
-        .build_label_get_dir_exc(label),
+        .build_label_get_dir_exc(label, path),
         allow_links = FALSE
       )
     }

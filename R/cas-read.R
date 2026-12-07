@@ -187,15 +187,26 @@
   .restore_build_snapshot(source$store, source$csv, label, version)
 }
 
-.cas_read_dirs <- function(path) {
+.cas_read_dirs <- function(path, exclude = NULL) {
   if (!dir.exists(path)) {
     return(character())
   }
-  sort(
-    as.character(fs::path_rel(
-      fs::dir_ls(path, recurse = TRUE, all = TRUE, type = "directory"),
-      path
-    )),
-    method = "radix"
-  )
+  if (is.null(exclude)) {
+    dirs <- fs::dir_ls(path, recurse = TRUE, all = TRUE, type = "directory")
+    return(sort(as.character(fs::path_rel(dirs, path)), method = "radix"))
+  }
+  entries <- .content_cache_entries(path, exclude)
+  dirs <- file.path(path, entries)
+  dirs <- dirs[fs::is_dir(dirs, follow = FALSE)]
+  nested <- if (length(dirs)) {
+    fs::dir_ls(dirs, recurse = TRUE, all = TRUE, type = "directory")
+  }
+  parents <- character()
+  current <- setdiff(dirname(entries), ".")
+  while (length(current)) {
+    parents <- c(parents, current)
+    current <- setdiff(dirname(current), ".")
+  }
+  relative <- as.character(fs::path_rel(c(dirs, nested), path))
+  sort(unique(c(relative, parents)), method = "radix")
 }

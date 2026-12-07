@@ -1,5 +1,10 @@
 # projr (development version)
 
+* Enable persistent content caching with `settings.content-cache` or
+  `directories.<label>.cache`.
+  Verified file contents are deduplicated across snapshots and reused by
+  `projr_source()` and `projr_restore()` for offline restores (#1060).
+
 * `projr_reproduce(cache = ...)` can restore verified cache directories from
   the selected build's archive before replaying the analysis (#1229).
 * Declare supported R and Python versions and machine-local interpreter paths.
