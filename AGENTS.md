@@ -539,9 +539,22 @@ protected from cleanup and replay.
   in the publishing checkout, reusing their original version, run
   identity and verified files. Preserve subsequent CAS locator commits
   for reproduction.
-- Advance the archive’s project version only after publishing its final
-  selected directory and changelog. An earlier successful label in an
-  interrupted upload must preserve the last completed archive version.
+- Group publishing titles that share one archive metadata namespace
+  (including GitHub prefixes, local paths, S3 prefixes and HF
+  revisions). Hold one claim, preserve each title’s send settings, and
+  write its directory histories, changelog, completed build row and
+  VERSION only after all contributing labels send. Reject overlapping
+  labels and layouts before analysis.
+- Local, GitHub and S3 publication recovery keeps verified backups and
+  the claim identity until the archive completes. The original checkout
+  can resume recovery after an ordinary rollback failure or a dead
+  same-host writer. Record rollback completion before refreshing the
+  receipt. Maintain the local/S3 publication generation under the claim
+  and check it after staging and before any reader writes to its
+  destination. A kill before journal creation, a lost journal, or a
+  partial Hugging Face repository write requires operator recovery.
+  Preserve native Hugging Face bucket marker and close-plan recovery
+  separately when integrating \#1273.
 - `remotes.s3.<title>` (`bucket` required; `prefix`, `endpoint`,
   `region`, `aws-profile`, `path-style`) uses the local destination’s
   hierarchical layout and semantics as object keys under the prefix

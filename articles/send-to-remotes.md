@@ -597,8 +597,10 @@ still work; the first publication moves them into `projr.zip`. projr
 claims `projr-manifest.lock` on the release before sending the first
 selected directory and holds it while updating the publication history.
 If a second upload encounters the lock, retry it after the first upload
-finishes. If the first process was terminated, confirm that it has
-stopped before removing its lock asset.
+finishes. If the first process was terminated, follow the [archive
+recovery
+steps](https://satvilab.github.io/projr/articles/collaboration.md) from
+the publishing checkout.
 
 ### split
 
@@ -627,6 +629,24 @@ the limits; `mode: even` balances the parts. A single file larger than
 every part, check that none is missing and verify the merged files
 against the manifest. A directory label cannot be named `max-size`,
 `max-files` or `mode`. Splitting applies to GitHub releases only.
+
+## Publishing to the same archive from several titles
+
+Titles selected in the same build can publish disjoint labels to one
+local path, GitHub release and asset prefix, S3 bucket prefix, or
+Hugging Face repository revision and prefix. Each title keeps its send
+settings. projr uses the first selected title’s connection to hold one
+publication claim for the shared archive. It updates the manifest,
+changelog, histories and `VERSION` only after all contributing titles
+send. Use the same archive structure and separate label paths. Different
+GitHub asset prefixes keep independent metadata bundles on the same
+release.
+
+If a publisher is killed while updating a local, GitHub or S3 archive,
+keep the original checkout and archive claim for recovery. See
+[Collaborating on a projr
+project](https://satvilab.github.io/projr/articles/collaboration.md) for
+the recovery steps.
 
 ## Complete Configuration Examples
 

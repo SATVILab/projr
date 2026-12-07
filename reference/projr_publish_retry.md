@@ -5,8 +5,11 @@ original build version, run ID and verified local copies of its files.
 Keep the original checkout and its `.projr/pending-publications/`
 directory. Retry on the publishing branch with its original upstream and
 destination settings. projr checks the cached files against the accepted
-Git build and skips destinations already marked complete. A retry runs
-no scripts or hooks and preserves the checkout version.
+Git build and skips destinations already marked complete. If a local,
+GitHub or S3 publisher was killed on this machine, leave the archive
+claim and recovery files in place so the retry can restore the previous
+publication before sending the saved build. A retry runs no scripts or
+hooks and preserves the checkout version.
 
 ## Usage
 

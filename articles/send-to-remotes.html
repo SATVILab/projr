@@ -780,8 +780,8 @@ publication moves them into <code>projr.zip</code>. projr claims
 <code>projr-manifest.lock</code> on the release before sending the first
 selected directory and holds it while updating the publication history.
 If a second upload encounters the lock, retry it after the first upload
-finishes. If the first process was terminated, confirm that it has
-stopped before removing its lock asset.</p>
+finishes. If the first process was terminated, follow the <a href="collaboration.html">archive recovery steps</a> from the publishing
+checkout.</p>
 </div>
 <div class="section level3">
 <h3 id="split">split<a class="anchor" aria-label="anchor" href="#split"></a>
@@ -811,6 +811,23 @@ verify the merged files against the manifest. A directory label cannot
 be named <code>max-size</code>, <code>max-files</code> or
 <code>mode</code>. Splitting applies to GitHub releases only.</p>
 </div>
+</div>
+<div class="section level2">
+<h2 id="publishing-to-the-same-archive-from-several-titles">Publishing to the same archive from several titles<a class="anchor" aria-label="anchor" href="#publishing-to-the-same-archive-from-several-titles"></a>
+</h2>
+<p>Titles selected in the same build can publish disjoint labels to one
+local path, GitHub release and asset prefix, S3 bucket prefix, or
+Hugging Face repository revision and prefix. Each title keeps its send
+settings. projr uses the first selected title’s connection to hold one
+publication claim for the shared archive. It updates the manifest,
+changelog, histories and <code>VERSION</code> only after all
+contributing titles send. Use the same archive structure and separate
+label paths. Different GitHub asset prefixes keep independent metadata
+bundles on the same release.</p>
+<p>If a publisher is killed while updating a local, GitHub or S3
+archive, keep the original checkout and archive claim for recovery. See
+<a href="collaboration.html">Collaborating on a projr project</a> for
+the recovery steps.</p>
 </div>
 <div class="section level2">
 <h2 id="complete-configuration-examples">Complete Configuration Examples<a class="anchor" aria-label="anchor" href="#complete-configuration-examples"></a>
