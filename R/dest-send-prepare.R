@@ -403,41 +403,88 @@
   invisible(TRUE)
 }
 
-.dest_check_local_layout <- function(title, path, content) {
+.dest_check_local_layout <- function(plan) {
+  archives <- Filter(function(entry) entry$type == "local", plan)
   directories <- .yml_dir_get(NULL)
-  labels <- names(directories)
-  cache <- labels[.yml_dir_label_class_detect_cache(labels)]
-  protected <- c(
-    setdiff(labels, cache),
-    .content_cache_label(directories),
-    intersect(cache, content)
+  if (!length(archives) || !length(directories)) {
+    return(invisible(TRUE))
+  }
+  paths <- vapply(
+    names(directories),
+    function(label) {
+      .path_resolve_links(.path_resolve_root(.yml_dir_get_path(label, NULL)))
+    },
+    ""
   )
-  archive <- .path_resolve_links(path)
-  for (label in unique(protected)) {
-    directory <- .path_resolve_links(.path_resolve_root(.yml_dir_get_path(
-      label,
-      NULL
-    )))
-    if (.path_within(archive, directory)) {
-      stop(
-        "Local archive ",
-        sQuote(title),
-        " at ",
-        archive,
-        " overlaps directories.",
-        label,
-        " (",
-        directory,
-        "). ",
-        "Set remotes.local.",
-        title,
-        ".path outside that directory.",
-        call. = FALSE,
-        class = "projr_config_error"
-      )
+  published <- unlist(lapply(plan, `[[`, "labels"), use.names = FALSE)
+  hashed <- c(.build_manifest_pre_get_label(), .build_manifest_post_get_label())
+  labels <- names(paths)
+  project <- .path_resolve_links(.path_get())
+  root_docs <- labels == "docs" &
+    .path_within(paths, project) &
+    .path_within(project, paths)
+  # Root-level docs are hashed and sent from the final directory, which
+  # contains the checkout. They can share it with an archive only when the
+  # docs label is neither hashed nor published.
+  protected <- labels %in%
+    c(published, hashed, .content_cache_label(directories)) |
+    (!.yml_dir_label_class_detect_cache(labels) & !root_docs)
+
+  for (entry in archives) {
+    archive <- .path_resolve_links(entry$target$id)
+    writable <- .dest_local_writable_paths(entry, archive)
+    for (i in seq_along(paths)) {
+      directory <- paths[[i]]
+      inside <- .path_within(archive, directory)
+      if (inside && protected[[i]]) {
+        overlap <- archive
+      } else {
+        # A plain scratch directory (or unpublished root-level docs) may
+        # contain an archive in its own subdirectory.
+        contains_archive <- inside && !.path_within(directory, archive)
+        conflict <- .path_within(directory, writable) |
+          (!contains_archive & .path_within(writable, directory))
+        overlap <- writable[conflict]
+      }
+      if (length(overlap)) {
+        stop(
+          "Local archive ",
+          sQuote(entry$title),
+          " would write at ",
+          overlap[[1L]],
+          ", which overlaps directories.",
+          labels[[i]],
+          " (",
+          directory,
+          "). ",
+          "Set remotes.local.",
+          entry$title,
+          ".path so the archive writes separately.",
+          call. = FALSE,
+          class = "projr_config_error"
+        )
+      }
     }
   }
   invisible(TRUE)
+}
+
+.dest_local_writable_paths <- function(entry, archive) {
+  target <- entry$target
+  # An unlabeled archive shares the root across payloads. A CAS store also
+  # owns its root, including the object and tree namespaces.
+  if (!target[["path-append-label"]] || target$structure == "cas") {
+    return(archive)
+  }
+  labels <- entry$labels
+  if (target$structure == "latest") {
+    labels <- c(labels, paste0(labels, "-empty"))
+  }
+  vapply(
+    file.path(archive, c(labels, .remote_local_metadata_names())),
+    .path_resolve_links,
+    ""
+  )
 }
 
 .dest_overlap_place <- function(type, target) {

@@ -158,11 +158,23 @@
 }
 
 # These names belong to the archive when payload files share its root.
+.remote_local_metadata_names <- function() {
+  c(
+    "manifests",
+    "manifest.csv",
+    "VERSION",
+    "CHANGELOG.md",
+    unname(.pub_files()),
+    ".projr"
+  )
+}
+
 .remote_local_metadata_pattern <- function(remote) {
   if (isTRUE(attr(remote, "label_at_root"))) {
     paste0(
-      "(?i:manifests|manifest[.]csv|version|changelog[.]md|",
-      "version-history[.]csv|build-history[.]csv|[.]projr)"
+      "(?i:",
+      paste(.regex_escape(.remote_local_metadata_names()), collapse = "|"),
+      ")"
     )
   }
 }
