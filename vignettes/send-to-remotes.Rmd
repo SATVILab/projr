@@ -266,6 +266,11 @@ projr_yml_remote_add_s3(
 projr_yml_dest_add("archive", content = c("raw-data", "output"))
 ```
 
+For rollback, projr lists the prefix while holding the publication claim
+and saves the previous bytes of objects it will replace or delete. Use an
+endpoint with consistent object listings and give the publishing credentials
+list and read access to the archive.
+
 Credentials never go in `_projr.yml`. projr uses the standard AWS mechanisms:
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (for example in
 `_environment.local`), or a profile in `~/.aws/credentials` named by `aws-profile`.
