@@ -12,8 +12,8 @@
   publication (#1306).
 * Preserve live checkout lock detection on macOS when serialized process
   start times lose precision.
-* Reserve short, unique directories for Zenodo publication backups to stay
-  within Windows path limits.
+* Reserve short, unique directories for local and Zenodo publication backups
+  to reduce the risk of exceeding Windows path limits.
 
 ## 0.23.1
 

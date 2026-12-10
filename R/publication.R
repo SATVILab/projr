@@ -1422,15 +1422,8 @@
     ))
   }
   backup <- new.env(parent = emptyenv())
-  backup$path <- tempfile("publication-", tmpdir = file.path(root, ".projr"))
+  backup$path <- .dir_create_private("p-", file.path(root, ".projr"))
   backup$restored <- FALSE
-  check_backup_path <- function() {
-    .path_check_no_links(root, file.path(".projr", basename(backup$path)))
-  }
-  check_backup_path()
-  if (!dir.create(backup$path, mode = "0700", showWarnings = FALSE)) {
-    stop("Cannot create a private local publication backup.", call. = FALSE)
-  }
   ready <- FALSE
   on.exit(
     if (!ready) unlink(backup$path, recursive = TRUE, expand = FALSE),
