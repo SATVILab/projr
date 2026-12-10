@@ -7,6 +7,8 @@
   `build.source.<name>.mode: direct`. Each build resolves its whole-directory
   inputs at startup. The producer must finish first and keep its outputs
   stable while the consumer runs (#1305).
+* `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
+  build so the project can select its library and other startup settings.
 * Ignore `.projr-source-*` staging directories in Git, R package builds and
   raw-input scans. An input directory containing only abandoned stages still
   triggers an `if-empty` fetch. Keep rollback backups on disk during
