@@ -2,7 +2,9 @@
 
 * Dev builds can read whole directories in local `archive` and `latest`
   remotes with `mode: direct`. A pinned archive build can reuse an earlier
-  payload. A `latest` remote needs a separate directory per label (#1303).
+  payload. A `latest` remote needs a separate directory per label. Use
+  `inspect: file` to verify the hashes in place before hooks and scripts
+  run (#1303).
 * Dev builds can read a local `stage: dev` project source in place with
   `build.source.<name>.mode: direct`. Each build resolves its whole-directory
   inputs at startup. The producer must finish first and keep its outputs

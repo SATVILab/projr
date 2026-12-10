@@ -1,5 +1,16 @@
 # Technical changelog
 
+## 0.23.2
+
+* Bind development input labels to a local project's completed output paths
+  for the lifetime of a build, including its renderer sessions (#1305).
+* Resolve whole-directory inputs from pinned local archives and per-label
+  `latest` stores. Check file names against the manifest by default, or hash
+  the payload in place with `inspect: file` (#1303).
+* Exclude private source staging directories from input scans and package
+  builds. Keep rollback backups through restore and exclude them from CAS
+  publication (#1306).
+
 ## 0.23.1
 
 * Keep Quarto CLI arguments on older R wrappers through `pandoc_args`.
