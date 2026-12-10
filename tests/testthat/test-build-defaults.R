@@ -60,6 +60,130 @@ test_that("development builds keep earlier build folders by default", {
   expect_error(projr_yml_check(), "dev.clear-old-builds")
 })
 
+test_that("post clearing protects the checkout and clears a sibling output", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  project <- file.path(base, "project")
+  output <- file.path(base, "results")
+  fs::dir_create(c(project, output))
+  withr::local_dir(project)
+  gert::git_init(project)
+  writeLines("user notes", "notes.txt")
+  writeLines("writeLines('ran', 'hook-marker')", "hook.R")
+  writeLines(
+    "writeLines('new result', projr::projr_path_get('output', 'new.txt', safe = FALSE))",
+    "report.R"
+  )
+  config <- list(
+    directories = list(output = list(path = ".."), docs = list(path = ".")),
+    build = list(git = FALSE),
+    dev = list(scripts = "report.R", hooks = list(pre = "hook.R"))
+  )
+  git_head <- readLines(".git/HEAD")
+
+  for (path in c("..", ".git")) {
+    config$directories$output$path <- path
+    yaml::write_yaml(config, "_projr.yml")
+    original <- readLines("_projr.yml")
+    expect_error(
+      projr_build_dev(project = project, clear_output = "post"),
+      "Cannot clear (the entire project|a directory overlapping project state)"
+    )
+    expect_identical(readLines("_projr.yml"), original)
+    expect_identical(readLines(".git/HEAD"), git_head)
+    expect_identical(readLines("notes.txt"), "user notes")
+    expect_false(any(file.exists(file.path(c(base, ".git"), "new.txt"))))
+    expect_false(file.exists("hook-marker"))
+  }
+
+  config$directories$output$path <- "../results"
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("stale result", file.path(output, "stale.txt"))
+  expect_true(projr_build_dev(project = project, clear_output = "post"))
+  expect_false(file.exists(file.path(output, "stale.txt")))
+  expect_identical(readLines(file.path(output, "new.txt")), "new result")
+  expect_identical(readLines("hook-marker"), "ran")
+  expect_identical(readLines(".git/HEAD"), git_head)
+})
+
+test_that("clearing an output cannot delete declared raw inputs", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  config <- list(
+    directories = list(output = list(path = "results")),
+    build = list(git = FALSE),
+    dev = list(scripts = "report.R", hooks = list(pre = "hook.R"))
+  )
+  writeLines("writeLines('ran', 'hook-marker')", "hook.R")
+  writeLines("writeLines('ran', 'script-marker')", "report.R")
+
+  for (raw in c("results", "results/raw")) {
+    fs::dir_create(raw)
+    input <- file.path(raw, "original.txt")
+    writeLines("input bytes", input)
+    config$directories$`raw-data` <- list(path = raw)
+    yaml::write_yaml(config, "_projr.yml")
+
+    markers <- c("hook-marker", "script-marker")
+    unlink(markers)
+    for (mode in c("pre", "post")) {
+      expect_error(
+        projr_build_dev(project = project, clear_output = mode),
+        "Cannot clear output directory output .*contains raw input raw-data"
+      )
+      expect_false(any(file.exists(markers)))
+      expect_identical(readLines(input), "input bytes")
+    }
+
+    expect_true(projr_build_dev(project = project, clear_output = "never"))
+    expect_true(all(file.exists(markers)))
+    expect_identical(readLines(input), "input bytes")
+  }
+})
+
+test_that("output clearing rechecks paths after a hook or script redirects them", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  for (mode in c("pre", "post")) {
+    project <- withr::local_tempdir()
+    withr::with_dir(project, {
+      fs::dir_create(c("target/output", "inputs/output"))
+      input <- "inputs/output/original.txt"
+      writeLines("input bytes", input)
+      file.copy(input, "target/output/original.txt", copy.date = TRUE)
+      writeLines(
+        c(
+          "stopifnot(file.rename('target', 'old-target'))",
+          "stopifnot(file.symlink('inputs', 'target'))"
+        ),
+        "redirect.R"
+      )
+      yaml::write_yaml(
+        list(
+          directories = list(
+            output = list(path = "target/output"),
+            `raw-data` = list(path = "inputs/output")
+          ),
+          build = list(git = FALSE),
+          dev = if (mode == "pre") {
+            list(scripts = list(), hooks = list(pre = "redirect.R"))
+          } else {
+            list(scripts = "redirect.R")
+          }
+        ),
+        "_projr.yml"
+      )
+
+      expect_error(
+        projr_build_dev(project = project, clear_output = mode),
+        "Cannot clear output directory output .*contains raw input raw-data"
+      )
+      expect_identical(readLines(input), "input bytes")
+    })
+  }
+})
+
 test_that("a development build on a released version moves to its successor", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()

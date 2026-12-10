@@ -71,11 +71,12 @@
 # clear everything.
 .build_clear_post_dir <- function(label, path_dir) {
   before <- .build_clear_post_state[[.build_clear_post_key()]][[label]]
+  if (!dir.exists(path_dir) || (!is.null(before) && !length(before))) {
+    return(invisible(FALSE))
+  }
+  .build_check_clear_raw_overlap(label, path_dir)
   if (is.null(before)) {
     return(.dir_clear_build(path_dir))
-  }
-  if (!dir.exists(path_dir) || !length(before)) {
-    return(invisible(FALSE))
   }
   if (!.path_write_allowed(path_dir, "clear")) {
     cli::cli_warn(
@@ -83,6 +84,7 @@
     )
     return(invisible(FALSE))
   }
+  .dir_clear_check(path_dir)
   now <- .build_clear_post_files(path_dir)
   kept <- names(now) %in% names(before)
   stale <- names(now)[kept][now[kept] == before[names(now)[kept]]]

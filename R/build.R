@@ -487,6 +487,7 @@ projr_build_dev <- function(
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
+  clear_output <- .build_get_clear_output(clear_output)
   sources <- .yml_build_source_get(NULL)
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
@@ -499,6 +500,7 @@ projr_build_dev <- function(
     restore_planning <- .config_scope(config)
     sources <- Filter(Negate(.source_is_direct), sources)
   }
+  .build_check_clear_outputs(clear_output)
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   mode <- .pipeline_mode(bump_component)
@@ -584,7 +586,6 @@ projr_build_dev <- function(
     python_environment = python$environment
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
-  clear_output <- .build_get_clear_output(clear_output)
 
   build_type <- if (output_run) "output" else "dev"
 
@@ -844,7 +845,6 @@ projr_build_dev <- function(
     function(label) !is.null(.yml_dir_get_license(label, NULL)),
     licences
   )
-  clear_output <- .build_get_clear_output(clear_output)
   build_dir <- .dir_get_cache_auto_version(profile = NULL)
   working <- c(
     .path_get(".projr"),

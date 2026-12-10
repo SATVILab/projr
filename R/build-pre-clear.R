@@ -1,6 +1,51 @@
 # clear
 # -----------------
 
+.build_check_clear_outputs <- function(clear_output) {
+  if (clear_output == "never") {
+    return(invisible(NULL))
+  }
+  for (label in .yml_dir_get_label_output(NULL)) {
+    path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    .dir_clear_check(path)
+    .build_check_clear_raw_overlap(label, path)
+  }
+  invisible(NULL)
+}
+
+.build_check_clear_raw_overlap <- function(label, path) {
+  raw <- .yml_dir_get_label_raw(NULL)
+  if (!length(raw)) {
+    return(invisible(NULL))
+  }
+  resolve <- function(path) {
+    .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  }
+  output <- resolve(path)
+  for (input in raw) {
+    input_path <- resolve(projr_path_get_dir(
+      input,
+      safe = FALSE,
+      create = FALSE
+    ))
+    if (.path_within(input_path, output)) {
+      stop(
+        "Cannot clear output directory ",
+        label,
+        " (",
+        output,
+        "): it contains raw input ",
+        input,
+        " (",
+        input_path,
+        ").",
+        call. = FALSE
+      )
+    }
+  }
+  invisible(NULL)
+}
+
 .build_clear_pre <- function(output_run, clear_output) {
   # output directories
   .build_clear_pre_output(clear_output)
@@ -56,8 +101,9 @@
     # directly.
     # but we also clear the safe directories
     # because the user might be using them
-    projr_path_get_dir(label, safe = FALSE, create = FALSE) |>
-      .dir_clear_build()
+    path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    .build_check_clear_raw_overlap(label, path)
+    .dir_clear_build(path)
   }
   invisible(TRUE)
 }
