@@ -1,8 +1,10 @@
-# projr (development version)
+# projr 0.23.2
 
 * Dev builds can read whole directories in local `archive` and `latest`
   remotes with `mode: direct`. A pinned archive build can reuse an earlier
-  payload. A `latest` remote needs a separate directory per label (#1303).
+  payload. A `latest` remote needs a separate directory per label. Use
+  `inspect: file` to verify the hashes in place before hooks and scripts
+  run (#1303).
 * Dev builds can read a local `stage: dev` project source in place with
   `build.source.<name>.mode: direct`. Each build resolves its whole-directory
   inputs at startup. The producer must finish first and keep its outputs
@@ -11,6 +13,9 @@
   raw-input scans. An input directory containing only abandoned stages still
   triggers an `if-empty` fetch. Keep rollback backups on disk during
   `projr_restore()` and omit them from CAS publication (#1306).
+* Recognize a live checkout lock owner on macOS when JSON rounds the stored
+  process start time.
+* Shorten local and Zenodo publication recovery backup paths on Windows.
 
 # projr 0.23.1
 

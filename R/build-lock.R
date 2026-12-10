@@ -177,10 +177,23 @@
     length(started) == 1L &&
     is.finite(started) &&
     tryCatch(
-      ps::ps_is_running(ps::ps_handle(
-        as.integer(pid),
-        time = as.POSIXct(started, origin = "1970-01-01", tz = "UTC")
-      )),
+      {
+        handle <- ps::ps_handle(
+          as.integer(pid),
+          time = as.POSIXct(started, origin = "1970-01-01", tz = "UTC")
+        )
+        ps::ps_is_running(handle) ||
+          {
+            # JSON can round a process time that ps compares exactly on macOS.
+            handle <- ps::ps_handle(as.integer(pid))
+            recorded <- jsonlite::fromJSON(jsonlite::toJSON(
+              as.numeric(ps::ps_create_time(handle)),
+              auto_unbox = TRUE,
+              digits = NA
+            ))
+            recorded == started && ps::ps_is_running(handle)
+          }
+      },
       error = function(e) FALSE
     )
 }

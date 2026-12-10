@@ -11,6 +11,7 @@
   rm(list = ls(.gh_bundle_state), envir = .gh_bundle_state)
   state <- new.env()
   state$files <- list() # by deposition id: named list of raw content
+  state$downloads <- character()
   state$versions <- 0L
   state$draft <- NULL
   state$quota <- NULL # bucket quota in bytes, if any
@@ -122,6 +123,7 @@
         return(.test_github_response(204))
       }
       if (req$method == "GET") {
+        state$downloads <- c(state$downloads, req$dest_file)
         writeBin(state$files[[id]][[key]], req$dest_file)
         return(.test_github_response(200))
       }

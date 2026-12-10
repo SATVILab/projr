@@ -389,7 +389,7 @@ test_that("a failed local latest publication retains the previous build", {
     expect_identical(readLines(first), "original")
     expect_identical(readLines(second), "original")
     expect_setequal(
-      list.files(file.path(archive, ".projr"), pattern = "^publication-"),
+      list.files(file.path(archive, ".projr"), pattern = "^(p-|publication-)"),
       basename(.pub_generation_key)
     )
   })
@@ -469,6 +469,7 @@ test_that("a missing local backup leaves the destination in place", {
       list(`path-append-label` = FALSE),
       "output"
     )
+    expect_lte(nchar(basename(backup$path)), 16L)
     writeLines("current", file.path(root, "file"))
     unlink(file.path(backup$path, "file"))
     expect_error(
