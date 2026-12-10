@@ -522,3 +522,46 @@ test_that("an external store needs approval and local archives cannot clear it",
     )
   })
 })
+
+test_that("reserved paths sharing a case-folded parent are protected together", {
+  skip_if(.is_test_select())
+  path <- withr::local_tempdir()
+  fs::dir_create(file.path(path, "Data", c("A", "B")))
+  writeLines("report", file.path(path, "Data", "report.txt"))
+  writeLines("other", file.path(path, "other.txt"))
+  alias <- fs::path_abs("data", start = path)
+  case_folded <- dir.exists(alias)
+
+  check_alias <- function() {
+    if (!case_folded) {
+      file_exists <- fs::file_exists
+      local_mocked_bindings(
+        file_exists = function(path, ...) {
+          file_exists(path, ...) | fs::path_abs(path) == alias
+        },
+        .package = "fs"
+      )
+    }
+    expect_setequal(
+      .content_cache_entries(path, c("Data/A", "data/B")),
+      c("Data/report.txt", "other.txt")
+    )
+    expect_identical(
+      .content_cache_entries(path, c("Data", "data/B")),
+      "other.txt"
+    )
+    expect_identical(
+      .content_cache_entries(path, c("Data/A", "data")),
+      "other.txt"
+    )
+  }
+  check_alias()
+
+  if (!case_folded) {
+    fs::dir_create(file.path(path, "data", c("A", "B")))
+    expect_setequal(
+      .content_cache_entries(path, c("Data/A", "data/B")),
+      c("Data/B", "Data/report.txt", "data/A", "other.txt")
+    )
+  }
+})
