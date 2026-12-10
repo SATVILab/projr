@@ -119,32 +119,81 @@ test_that("cleanup skips an old build directory containing a local CAS store", {
   .test_cas_build_expect_input(store, snapshot)
 })
 
-test_that("final output and recovery leave a store moved by a hook intact", {
+test_that("a moved CAS store blocks only its own output recovery", {
   skip_if(.is_test_select())
+  skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
   withr::local_dir(project)
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   snapshot <- .test_cas_build_store("archive")
-  writeLines("stopifnot(file.rename('archive', 'results'))", "hook.R")
+  fs::dir_create(c("results", "independent"))
+  writeLines("old result", "results/prior.txt")
+  writeLines("independent result", "independent/prior.txt")
+  writeLines("0.0.1", "VERSION")
   writeLines(
-    "writeLines('new result', projr::projr_path_get('output', 'report.txt'))",
+    "stopifnot(file.rename('archive', 'results/archive'))",
+    "hook.R"
+  )
+  writeLines(
+    c(
+      "writeLines('new result', projr::projr_path_get('output', 'report.txt'))",
+      "writeLines('failed build', 'results/prior.txt')",
+      "writeLines('failed build', 'independent/prior.txt')"
+    ),
     "report.R"
   )
   yaml::write_yaml(
     list(
-      directories = list(output = list(path = "results")),
+      directories = list(
+        output = list(path = "results"),
+        `output-independent` = list(path = "independent")
+      ),
       build = list(
-        git = FALSE,
+        git = list(commit = TRUE, push = FALSE, `add-untracked` = FALSE),
         scripts = "report.R",
         hooks = list(pre = "hook.R")
       )
     ),
     "_projr.yml"
   )
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  git("init", "--quiet")
+  git("add", "--", "_projr.yml", "VERSION", "hook.R", "report.R")
+  git("commit", "--quiet", "-m", "Initial")
+  version_index <- git("ls-files", "--stage", "--", "VERSION")
+  version_before <- readLines("VERSION")
 
-  expect_error(
-    projr_build_patch(project = project),
-    "CAS store at .* overlaps the final output directory"
+  expect_message(
+    expect_error(
+      projr_build_patch(project = project, clear_output = "never"),
+      "CAS store at .* overlaps the final output directory"
+    ),
+    "Recovery snapshot kept at"
   )
+  expect_identical(readLines("VERSION"), version_before)
+  expect_identical(git("ls-files", "--stage", "--", "VERSION"), version_index)
+  expect_identical(readLines("independent/prior.txt"), "independent result")
+  expect_identical(readLines("results/prior.txt"), "failed build")
   expect_false(file.exists("results/report.txt"))
-  .test_cas_build_expect_input("results", snapshot)
+  .test_cas_build_expect_input("results/archive", snapshot)
+
+  recovery <- list.dirs(".projr/recovery", recursive = FALSE)
+  expect_length(recovery, 1L)
+  state <- readRDS(file.path(recovery, "state.rds"))
+  result <- Filter(
+    function(entry) basename(entry$path) == "results",
+    state$dirs
+  )
+  expect_identical(
+    readLines(file.path(result[[1L]]$copy, "prior.txt")),
+    "old result"
+  )
+
+  fs::file_move("results/archive", "archive")
+  writeLines("invisible(NULL)", "hook.R")
+  expect_true(projr_build_patch(project = project, clear_output = "never"))
+  expect_identical(projr_version_get(), "0.0.2")
+  expect_identical(readLines("results/report.txt"), "new result")
+  .test_cas_build_expect_input("archive", snapshot)
+  expect_identical(list.dirs(".projr/recovery", recursive = FALSE), recovery)
 })

@@ -182,16 +182,22 @@
 }
 
 .build_recovery_restore <- function() {
-  state <- .recovery_state[[paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))]]
+  key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
+  state <- .recovery_state[[key]]
   if (is.null(state)) {
     return(invisible(FALSE))
   }
   .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
   .path_check_no_links(state$root, state$metadata)
+  blocked <- character()
   for (entry in state$dirs) {
     .path_check_no_links(state$root, fs::path_rel(entry$path, state$root))
+    store <- .path_find_cas_overlap(entry$path)
+    if (length(store)) {
+      blocked <- c(blocked, paste0(entry$path, " (CAS store at ", store, ")"))
+      next
+    }
     if (dir.exists(entry$path)) {
-      .path_check_cas_write(entry$path, "the output recovery directory")
       unlink(entry$path, recursive = TRUE, expand = FALSE)
     }
     if (entry$existed) {
@@ -214,6 +220,20 @@
     if (!length(list.files(directory, all.files = TRUE, no.. = TRUE))) {
       unlink(directory, recursive = TRUE, expand = FALSE)
     }
+  }
+  if (length(blocked)) {
+    # Keep the snapshot on disk for the blocked paths. Later builds have
+    # their own snapshots and must never replay this one automatically.
+    rm(list = key, envir = .recovery_state)
+    message(
+      "Restored the version, build history and remaining output directories.\n",
+      "The following directories still overlap a CAS store.\n",
+      paste0("  ", blocked, collapse = "\n"),
+      "\nRecovery snapshot kept at ",
+      state$dir,
+      "."
+    )
+    return(invisible(FALSE))
   }
   .cli_info(
     "Restored the version, build history and final outputs as they were before the build"
