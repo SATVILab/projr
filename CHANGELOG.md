@@ -10,6 +10,8 @@
 * Exclude private source staging directories from input scans and package
   builds. Keep rollback backups through restore and exclude them from CAS
   publication (#1306).
+* Preserve live checkout lock detection on macOS when serialized process
+  start times lose precision.
 
 ## 0.23.1
 

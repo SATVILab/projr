@@ -13,6 +13,8 @@
   raw-input scans. An input directory containing only abandoned stages still
   triggers an `if-empty` fetch. Keep rollback backups on disk during
   `projr_restore()` and omit them from CAS publication (#1306).
+* Recognize a live checkout lock owner on macOS when JSON rounds the stored
+  process start time.
 
 # projr 0.23.1
 
