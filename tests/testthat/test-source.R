@@ -1,17 +1,19 @@
 # A local archive with two completed builds of raw-data:
 # v0.1.0 has x.txt = "a", y.txt = "b"; v0.2.0 has x.txt = "a2".
-.test_source_archive <- function(base) {
+.test_source_archive <- function(base, latest = c(x.txt = "a2")) {
   archive <- file.path(base, "archive")
   files <- list(
     "v0.1.0" = c(x.txt = "a", y.txt = "b"),
-    "v0.2.0" = c(x.txt = "a2")
+    "v0.2.0" = latest
   )
   rows <- list()
   for (version in names(files)) {
     dir <- file.path(archive, "raw-data", version)
     fs::dir_create(dir)
     for (fn in names(files[[version]])) {
-      writeLines(files[[version]][[fn]], file.path(dir, fn))
+      path <- file.path(dir, fn)
+      fs::dir_create(dirname(path))
+      writeLines(files[[version]][[fn]], path)
     }
     rows[[version]] <- data.frame(
       label = "raw-data",
@@ -48,6 +50,102 @@
   workspace <- withr::local_tempdir(.local_envir = parent.frame())
   .source_install(.source_plan(workspace))
 }
+
+test_that("both fetch entry points ignore abandoned stages in otherwise empty inputs", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  original <- "nested/.projr-source-abandoned/original.txt"
+  archive <- .test_source_archive(
+    base,
+    latest = c(x.txt = "a2", stats::setNames("archived stage", original))
+  )
+  for (standalone in c(FALSE, TRUE)) {
+    project <- .test_source_project(withr::local_tempdir(), archive, "upstream")
+    usethis::with_project(project, quiet = TRUE, force = TRUE, {
+      writeLines(c("Package: study", "Version: 0.0.1"), "DESCRIPTION")
+      config <- .yml_get("default")
+      config$directories$`raw-data`$ignore <- FALSE
+      .yml_set(config)
+      backup <- file.path("inputs", original)
+      fs::dir_create(dirname(backup))
+      writeLines("original bytes", backup)
+
+      if (standalone) {
+        projr_source(cue = "if-empty")
+      } else {
+        projr_build_dev(project = project, scripts = character())
+      }
+
+      expect_identical(readLines("inputs/x.txt"), "a2")
+      expect_identical(readLines(backup), "original bytes")
+      expect_identical(
+        .manifest_hash_label(
+          "raw-data",
+          output_run = TRUE,
+          version = "0.0.1"
+        )$fn,
+        "x.txt"
+      )
+      expect_true(
+        ".projr-source-*/" %in% .ignore_path_get_list(".gitignore")$content
+      )
+      rules <- .ignore_path_get_list(".Rbuildignore")$content
+      rule <- rules[grepl("projr-source-", rules, fixed = TRUE)]
+      expect_length(rule, 1L)
+      expect_match(backup, rule)
+      expect_false(grepl(rule, "inputs/x.txt"))
+      if (nzchar(Sys.which("git"))) {
+        expect_identical(system2("git", c("init", "--quiet")), 0L)
+        expect_identical(
+          system2("git", c("check-ignore", "--quiet", backup)),
+          0L
+        )
+        expect_identical(
+          system2("git", c("check-ignore", "--quiet", "inputs/x.txt")),
+          1L
+        )
+      }
+    })
+  }
+})
+
+test_that("the first build.source download is ignored while staging", {
+  skip_if(.is_test_select())
+  skip_if(!nzchar(Sys.which("git")))
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    expect_identical(system2("git", c("init", "--quiet")), 0L)
+    expect_false(file.exists(".gitignore"))
+    stage_dir <- .source_stage_dir
+    checked <- FALSE
+    local_mocked_bindings(.source_stage_dir = function(path) {
+      stage <- stage_dir(path)
+      if (!checked) {
+        file <- file.path(stage, "in-progress.txt")
+        writeLines("partial download", file)
+        expect_identical(
+          system2("git", c("check-ignore", "--quiet", shQuote(file))),
+          0L
+        )
+        status <- system2(
+          "git",
+          c("status", "--porcelain", "-uall"),
+          stdout = TRUE
+        )
+        expect_false(any(grepl(".projr-source-", status, fixed = TRUE)))
+        checked <<- TRUE
+      }
+      stage
+    })
+
+    projr_build_dev(project = project, scripts = character())
+
+    expect_true(checked)
+    expect_identical(readLines("inputs/x.txt"), "a2")
+  })
+})
 
 test_that("build.source fetches, updates stale files and stops on local edits", {
   skip_if(.is_test_select())
@@ -580,4 +678,113 @@ test_that("standalone installs respect the build claim and matching pins remain 
   )
   expect_identical(readLines("inputs/x.txt"), "a2")
   expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
+})
+
+test_that("restore preserves nested backups and verifies explicitly recorded stages", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  recorded <- "nested/.projr-source-legacy/recorded.txt"
+  archive <- .test_source_archive(
+    base,
+    latest = c(x.txt = "a2", stats::setNames("old snapshot bytes", recorded))
+  )
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    writeLines("0.2.0", "VERSION")
+    .dir_copy_exact(file.path(archive, "manifests"), .manifest_project_dir())
+    fs::dir_copy(
+      file.path(archive, "raw-data", "v0.2.0", "nested"),
+      "inputs/nested"
+    )
+    writeLines("a2", "inputs/x.txt")
+    backup <- "inputs/nested/.projr-source-abandoned/original.txt"
+    fs::dir_create(dirname(backup))
+    writeLines("rollback bytes", backup)
+
+    # The matching checkout succeeds even without access to its archive.
+    config <- .yml_get("default")
+    config$remotes$local$upstream$path <- file.path(base, "unavailable")
+    .yml_set(config)
+    expect_true(projr_restore("raw-data", destination = "upstream"))
+    expect_identical(readLines(backup), "rollback bytes")
+
+    config$remotes$local$upstream$path <- archive
+    .yml_set(config)
+    writeLines("edited", "inputs/x.txt")
+    legacy <- file.path("inputs", recorded)
+    writeLines("edited legacy payload", legacy)
+    expect_error(projr_restore("raw-data", destination = "upstream"), "differ")
+    expect_true(projr_restore(
+      "raw-data",
+      destination = "upstream",
+      clear = TRUE
+    ))
+    expect_identical(readLines("inputs/x.txt"), "a2")
+    expect_identical(readLines(legacy), "old snapshot bytes")
+    expect_identical(readLines(backup), "rollback bytes")
+
+    unlink("inputs/x.txt")
+    blocked <- "inputs/x.txt/.projr-source-abandoned/other.txt"
+    fs::dir_create(dirname(blocked))
+    writeLines("second rollback", blocked)
+    expect_error(
+      projr_restore("raw-data", destination = "upstream", clear = TRUE),
+      "obstructs the reserved source staging directory"
+    )
+    expect_identical(readLines(blocked), "second rollback")
+    expect_identical(readLines(backup), "rollback bytes")
+  })
+})
+
+test_that("restore rejects a case alias of a backup parent before moving files", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(
+    base,
+    latest = c("Trial/data.csv" = "archived data", x.txt = "archived text")
+  )
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    writeLines("0.2.0", "VERSION")
+    .dir_copy_exact(file.path(archive, "manifests"), .manifest_project_dir())
+    backup <- "inputs/trial/.projr-source-backup/original.txt"
+    fs::dir_create(dirname(backup))
+    writeLines("rollback bytes", backup)
+    writeLines("edited text", "inputs/x.txt")
+
+    case_insensitive <- dir.exists("inputs/Trial")
+    check_conflict <- function() {
+      if (!case_insensitive) {
+        # Exercise the guard on Linux too. Case-insensitive volumes use the
+        # real directory lookup below.
+        alias <- fs::path_abs("inputs/Trial")
+        dir_exists <- fs::dir_exists
+        local_mocked_bindings(
+          dir_exists = function(path) {
+            dir_exists(path) | fs::path_abs(path) == alias
+          },
+          .package = "fs"
+        )
+      }
+      expect_error(
+        projr_restore("raw-data", destination = "upstream", clear = TRUE),
+        "Snapshot entry Trial conflicts with the casing.*source staging directory"
+      )
+      expect_identical(list.files("inputs"), c("trial", "x.txt"))
+      expect_identical(readLines("inputs/x.txt"), "edited text")
+      expect_false(file.exists("inputs/trial/data.csv"))
+    }
+    check_conflict()
+    if (!case_insensitive) {
+      expect_true(projr_restore(
+        "raw-data",
+        destination = "upstream",
+        clear = TRUE
+      ))
+      expect_identical(readLines("inputs/Trial/data.csv"), "archived data")
+      expect_false(file.exists("inputs/trial/data.csv"))
+      expect_true(projr_restore("raw-data", destination = "upstream"))
+    }
+    expect_identical(readLines(backup), "rollback bytes")
+  })
 })

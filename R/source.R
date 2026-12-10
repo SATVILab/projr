@@ -432,6 +432,7 @@ projr_source <- function(
   }
   .cli_step("Checking raw-input sources")
   .source_check_paths(sources)
+  .ignore_source_staging()
   stages <- character()
   complete <- FALSE
   on.exit(if (!complete) unlink(stages, recursive = TRUE, expand = FALSE))
@@ -475,6 +476,9 @@ projr_source <- function(
     expand = FALSE
   )
 }
+
+# Both downloads and rollback backups use this prefix at any depth.
+.source_stage_exclude <- "(.*/)?\\.projr-source-[^/]*"
 
 .source_stage_dir <- function(path) {
   parent <- dirname(fs::path_abs(path))
@@ -1008,7 +1012,11 @@ projr_source <- function(
     download()
   }
   verified <- remote
-  remote <- remote[setdiff(names(remote), .source_managed_files(label))]
+  inputs <- .path_filter_spec(
+    names(remote) %||% character(),
+    .source_stage_exclude
+  )
+  remote <- remote[setdiff(inputs, .source_managed_files(label))]
   plan[["files"]] <- remote
   retain <- function() {
     if (!is.null(cache_root) && is.null(cached) && !is.null(staging)) {
@@ -1490,7 +1498,8 @@ projr_source <- function(
 .source_local_hashes <- function(label, expected = NULL) {
   hashes <- .restore_build_hashes(
     projr_path_get_dir(label, create = FALSE, safe = FALSE),
-    expected = expected
+    expected = expected,
+    dir_exc = .source_stage_exclude
   )
   hashes[setdiff(names(hashes), .source_managed_files(label))]
 }

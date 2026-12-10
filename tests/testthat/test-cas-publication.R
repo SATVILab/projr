@@ -88,6 +88,9 @@ test_that("local CAS publishes through a production build and reads by version",
   )
   yaml::write_yaml(yml, "_projr.yml")
   fs::dir_create("_raw_data/an empty directory")
+  backup <- "_raw_data/nested/.projr-source-abandoned/original.txt"
+  fs::dir_create(dirname(backup))
+  writeLines("rollback bytes", backup)
   projr_build_patch(project = project, msg = "first")
   expect_length(.cas_store_list(store), 1L)
   expect_true(file.exists(file.path(
@@ -107,6 +110,24 @@ test_that("local CAS publishes through a production build and reads by version",
   result <- projr_get_local(remote = "hub", label = "raw-data", out = out)
   expect_equal(readLines(file.path(result, "a.txt")), "a")
   expect_true(dir.exists(file.path(result, "an empty directory")))
+  expected <- .restore_build_snapshot(
+    .manifest_project_dir(),
+    NULL,
+    "raw-data",
+    "v0.0.2"
+  )$files
+  expect_identical(.restore_build_hashes(result[[1L]]), expected)
+  expect_false(dir.exists(file.path(
+    result,
+    "nested",
+    ".projr-source-abandoned"
+  )))
+  expect_identical(readLines(backup), "rollback bytes")
+  expect_true(projr_restore("raw-data", destination = "hub"))
+  writeLines("edited", "_raw_data/a.txt")
+  expect_true(projr_restore("raw-data", destination = "hub", clear = TRUE))
+  expect_identical(readLines("_raw_data/a.txt"), "a")
+  expect_identical(readLines(backup), "rollback bytes")
 })
 
 test_that("GitHub CAS builds retain an exact old snapshot and a verified locator", {

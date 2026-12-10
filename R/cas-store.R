@@ -321,7 +321,13 @@
   matches[[1L]]
 }
 
-.cas_store_publish <- function(store, directories, version, created_at = NULL) {
+.cas_store_publish <- function(
+  store,
+  directories,
+  version,
+  created_at = NULL,
+  exclusions = list()
+) {
   if (!length(directories) || is.null(names(directories))) {
     stop("CAS requires labelled directories.", call. = FALSE)
   }
@@ -338,7 +344,14 @@
     sent[[key]] <- TRUE
     invisible(TRUE)
   }
-  roots <- vapply(directories, .cas_tree_ingest, "", put = put)
+  labels <- names(directories)
+  roots <- vapply(
+    stats::setNames(labels, labels),
+    function(label) {
+      .cas_tree_ingest(directories[[label]], put, exclusions[[label]])
+    },
+    ""
+  )
   .cas_snapshot_write(
     version,
     roots,

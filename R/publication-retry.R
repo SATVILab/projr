@@ -106,6 +106,11 @@
     from <- file.path(source, entries)
     to <- file.path(dest, entries)
     fs::dir_create(unique(dirname(to)))
+  } else if (.yml_dir_label_class_detect_raw(label)) {
+    entries <- .dir_move_entries(source, .source_stage_exclude)
+    fs::dir_create(file.path(dest, entries$dirs))
+    from <- file.path(source, entries$files)
+    to <- file.path(dest, entries$files)
   }
   directories <- fs::is_dir(from, follow = FALSE)
   files <- fs::is_file(from, follow = FALSE)
