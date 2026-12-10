@@ -67,10 +67,15 @@
   hash_tbl[!grepl("^projr/v\\d+", hash_tbl[["fn"]]), , drop = FALSE]
 }
 
-.build_label_get_dir_exc <- function(label, path = NULL) {
-  # Return directories to exclude when copying/hashing this label
-  # For cache labels, exclude the "projr" subdirectory
-  # For other labels (including custom ones), return NULL (no exclusions)
+.build_label_get_dir_exc <- function(
+  label,
+  path = NULL,
+  exclude_source_staging = TRUE
+) {
+  # Return directories to exclude when copying or hashing this label.
+  if (exclude_source_staging && .yml_dir_label_class_detect_raw(label)) {
+    return(.source_stage_exclude)
+  }
   if (.yml_dir_label_class_detect_cache(label)) {
     if (is.null(path) && is.null(.path_project_root(required = FALSE))) {
       return("projr")

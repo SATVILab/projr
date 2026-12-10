@@ -4,6 +4,10 @@
   `build.source.<name>.mode: direct`. Each build resolves its whole-directory
   inputs at startup. The producer must finish first and keep its outputs
   stable while the consumer runs (#1305).
+* Ignore `.projr-source-*` staging directories in Git, R package builds and
+  raw-input scans. An input directory containing only abandoned stages still
+  triggers an `if-empty` fetch. Keep rollback backups on disk during
+  `projr_restore()` and omit them from CAS publication (#1306).
 
 # projr 0.23.1
 

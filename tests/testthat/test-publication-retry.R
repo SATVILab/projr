@@ -259,6 +259,23 @@ test_that("a frozen CAS cache keeps user empty directories and omits managed bui
   expect_true(dir.exists(file.path(frozen, "empty")))
 })
 
+test_that("frozen CAS raw inputs omit source stages and keep ordinary empty directories", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  writeLines("{}", file.path(root, "_projr.yml"))
+  withr::local_dir(root)
+  backup <- file.path("inputs", "nested", ".projr-source-abandoned", "original")
+  fs::dir_create(c("frozen", "inputs/nested/empty", dirname(backup)))
+  writeLines("input", "inputs/data.txt")
+  writeLines("backup", backup)
+
+  .pub_pending_copy_cas("inputs", "frozen", "raw-data")
+
+  expect_identical(readLines("frozen/data.txt"), "input")
+  expect_identical(.cas_read_dirs("frozen"), c("nested", "nested/empty"))
+  expect_identical(readLines(backup), "backup")
+})
+
 test_that("pending publication receipts remain readable across legacy and branch-aware tags", {
   skip_if(.is_test_select())
   root <- withr::local_tempdir()

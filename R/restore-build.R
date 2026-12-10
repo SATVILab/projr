@@ -173,12 +173,10 @@ projr_restore <- function(
           (length(files) &&
             !all(file.exists(file.path(paths[[i]], names(files))))) ||
           !identical(
-            .restore_build_hashes(
+            .restore_checkout_hashes(
               paths[[i]],
-              expected = files,
-              dir_exc = if (!is.null(reserved[[i]])) {
-                .regex_escape(reserved[[i]])
-              }
+              files,
+              reserved[[i]]
             ),
             files
           )
@@ -201,11 +199,7 @@ projr_restore <- function(
   existing <- stats::setNames(
     Map(
       function(path, snap, exclude) {
-        .restore_build_hashes(
-          path,
-          expected = snap$files,
-          dir_exc = if (!is.null(exclude)) .regex_escape(exclude)
-        )
+        .restore_checkout_hashes(path, snap$files, exclude)
       },
       paths,
       snapshots,
@@ -371,7 +365,8 @@ projr_restore <- function(
           cached = cached,
           cache_root = cache_root,
           cache_labels = labels[cache_enabled],
-          cache_records = cache_records
+          cache_records = cache_records,
+          preserve_source_stages = TRUE
         )
       }
     },
@@ -588,6 +583,52 @@ projr_restore <- function(
   }
   hashes <- stats::setNames(rows$hash, files)
   hashes[order(files, method = "radix")]
+}
+
+.restore_source_stages <- function(path, expected, reserved) {
+  if (!dir.exists(path)) {
+    return(character())
+  }
+  expected <- expected %||% character()
+  walk <- function(directory, prefix) {
+    children <- as.character(fs::dir_ls(
+      directory,
+      type = "directory",
+      all = TRUE
+    ))
+    paths <- paste0(prefix, basename(children), recycle0 = TRUE)
+    keep <- !paths %in% reserved
+    paths <- paths[keep]
+    children <- children[keep]
+    stages <- startsWith(basename(paths), ".projr-source-")
+    for (i in which(stages)) {
+      # A legacy snapshot may explicitly include files or empty directories here.
+      stages[i] <- !paths[i] %in% expected &&
+        !any(startsWith(expected, paste0(paths[i], "/")))
+    }
+    c(
+      paths[stages],
+      unlist(
+        Map(
+          walk,
+          children[!stages],
+          paste0(paths[!stages], "/", recycle0 = TRUE)
+        ),
+        use.names = FALSE
+      )
+    )
+  }
+  walk(path, "")
+}
+
+.restore_checkout_hashes <- function(path, expected, reserved) {
+  stages <- .restore_source_stages(path, names(expected), reserved)
+  exclude <- .regex_escape(c(reserved, stages))
+  .restore_build_hashes(
+    path,
+    expected = expected,
+    dir_exc = if (length(exclude)) exclude
+  )
 }
 
 .restore_build_hashes <- function(

@@ -327,7 +327,7 @@
   }
 }
 
-.cas_tree_ingest <- function(directory, put) {
+.cas_tree_ingest <- function(directory, put, exclude = NULL) {
   budget <- .cas_graph_budget()
   walk <- function(path, prefix, depth) {
     if (
@@ -340,6 +340,12 @@
     }
     entries <- fs::dir_info(path, all = TRUE, follow = FALSE)
     names <- enc2utf8(as.character(fs::path_file(entries$path)))
+    if (!is.null(exclude)) {
+      relative <- paste0(prefix, names, recycle0 = TRUE)
+      keep <- relative %in% .path_filter_spec(relative, exclude)
+      entries <- entries[keep, ]
+      names <- names[keep]
+    }
     .cas_names(names, files = TRUE)
     budget(prefix, names, depth)
     if (!all(entries$type %in% c("file", "directory"))) {
