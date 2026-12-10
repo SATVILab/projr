@@ -1,3 +1,8 @@
+# projr (development version)
+
+* Reject a local archive generation change between direct input resolutions
+  before running consumer hooks or scripts (#1317).
+
 # projr 0.23.2
 
 * Dev builds can read whole directories in local `archive` and `latest`
