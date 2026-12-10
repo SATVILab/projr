@@ -343,16 +343,44 @@ test_that("compendium reports read producer inputs across moves and retries", {
     expect_identical(inventory(analysis), producer)
     expect_identical(inventory(inputs), local_raw)
 
-    restored <- projr_get_local(
-      path = store,
-      version = published,
-      label = "output",
-      out = file.path(root, "restored")
+    config$dev$hooks <- NULL
+    config$remotes <- list(
+      local = list(
+        store = list(
+          path = "../Store",
+          structure = "cas"
+        )
+      )
     )
+    config$directories$`raw-data`$path <- "cas-inputs"
+    config$build$source <- list(
+      store = list(
+        mode = "direct",
+        version = published,
+        content = list(`raw-data` = "output")
+      )
+    )
+    yaml::write_yaml(config, report_config)
+    expect_error(
+      projr_comp_run(profile = "report-only"),
+      "mode: direct requires a local archive or latest remote"
+    )
+    expect_identical(readLines(observed), previous)
+    expect_false(dir.exists(file.path(report, "cas-inputs")))
+
+    config$build$source$store$mode <- "copy"
+    yaml::write_yaml(config, report_config)
     expect_identical(
-      readLines(file.path(restored[["output"]], "sample.txt")),
-      "published"
+      basename(projr_comp_run(profile = "report-only")),
+      "Report"
     )
+    copied <- file.path(report, "cas-inputs", "sample.txt")
+    expect_identical(
+      readLines(observed),
+      c("published", normalizePath(copied, winslash = "/"))
+    )
+    expect_identical(inventory(analysis), producer)
+    expect_identical(inventory(inputs), local_raw)
     expect_identical(inventory(store), stored)
     expect_identical(getwd(), cwd)
   })
