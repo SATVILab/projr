@@ -397,7 +397,7 @@ test_that("large S3 uploads go in parts and downloads stream to disk", {
   })
 })
 
-test_that("a remote's aws-profile wins over credentials in the environment", {
+test_that("S3 presigning uses the remote profile and signs PUT checksums", {
   skip_if(.is_test_select())
   skip_if_not_installed("paws.storage")
   dir <- withr::local_tempdir()
@@ -429,7 +429,28 @@ test_that("a remote's aws-profile wins over credentials in the environment", {
     region = "us-east-1"
   )
   expect_identical(key_used(base), "ENVKEY")
-  expect_identical(key_used(c(base, list("aws-profile" = "hf"))), "PROFILEKEY")
+  target <- c(base, list("aws-profile" = "hf"))
+  target$region <- "eu-west-2"
+  expect_identical(key_used(target), "PROFILEKEY")
+  url <- .with_s3_target(
+    target,
+    .s3_presign(
+      "put_object",
+      "payload/k",
+      content_md5 = "1B2M2Y8AsgTpgAmY7PhCfg=="
+    )
+  )
+  expect_identical(sub("[?].*$", "", url), "http://localhost:9/b/payload/k")
+  expect_match(
+    .test_url_query(url, "X-Amz-Credential"),
+    "^PROFILEKEY/[0-9]{8}/eu-west-2/s3/aws4_request$"
+  )
+  signed <- strsplit(
+    .test_url_query(url, "X-Amz-SignedHeaders"),
+    ";",
+    fixed = TRUE
+  )
+  expect_true("content-md5" %in% signed[[1L]])
   expect_error(
     .s3_profile_credentials("missing"),
     "needs aws_access_key_id"
