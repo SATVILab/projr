@@ -419,10 +419,8 @@ test_that("a remote's aws-profile wins over credentials in the environment", {
     AWS_SECRET_ACCESS_KEY = "envsecret"
   )
   key_used <- function(target) {
-    url <- .s3_client(target)$generate_presigned_url(
-      "get_object",
-      list(Bucket = "b", Key = "k")
-    )
+    url <- .with_s3_target(target, .s3_presign("get_object", "k"))
+    expect_true(startsWith(url, "http://localhost:9/b/k?"))
     sub(".*(?:X-Amz-Credential|AWSAccessKeyId)=([A-Z]+).*", "\\1", url)
   }
   base <- list(
@@ -623,7 +621,12 @@ test_that("S3 payload transfers are bounded and retry only transient errors", {
   local_mocked_bindings(
     .s3_client = function() {
       list(generate_presigned_url = function(client_method, params, ...) {
-        paste0(url, "/", params$Key, "?signature=fixture")
+        signature <- if (client_method == "put_object") {
+          curl::curl_escape(params$ContentMD5)
+        } else {
+          "fixture"
+        }
+        paste0(url, "/", params$Key, "?signature=", signature)
       })
     },
     .s3_bucket = function() "bucket"
