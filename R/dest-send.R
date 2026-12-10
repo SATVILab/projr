@@ -505,6 +505,13 @@
             .prune_retired(remote_pre, prepared$history$builds),
             remote_pre
           )
+          for (entry in entries) {
+            .dest_local_protect_archive_version(
+              entry,
+              remote_pre,
+              projr_version_get()
+            )
+          }
         }
         transfer$recovered <- recovered || isTRUE(prepared$recovered)
         for (entry in entries[-1L]) {

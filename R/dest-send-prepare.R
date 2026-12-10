@@ -549,7 +549,11 @@
     .dest_local_layout_conflict(title, "a CAS store", cas[[1L]])
   }
   if (entry$target$structure != "latest") {
-    return(invisible(TRUE))
+    return(.dest_local_protect_archive_version(
+      entry,
+      archive,
+      .template_version()
+    ))
   }
 
   payloads <- writable
@@ -558,6 +562,30 @@
     payloads <- .remote_local_payload_paths(root)
   }
   .dest_local_protect_payload(payloads, title)
+}
+
+.dest_local_protect_archive_version <- function(entry, archive, version) {
+  if (entry$target$structure != "archive" || is.null(version)) {
+    return(invisible(TRUE))
+  }
+  for (label in entry$labels) {
+    for (empty in c(FALSE, TRUE)) {
+      path <- .remote_final_get_local(
+        archive,
+        entry$target[["path-append-label"]],
+        label,
+        "archive",
+        version,
+        pre = FALSE,
+        empty = empty
+      )
+      store <- .path_find_cas_overlap(path)
+      if (length(store)) {
+        .dest_local_layout_conflict(entry$title, "a CAS store", store)
+      }
+    }
+  }
+  invisible(TRUE)
 }
 
 .dest_local_protect_payload <- function(payloads, title = NULL) {

@@ -465,3 +465,75 @@ test_that("simultaneous local destinations only share compatible archive paths",
     expect_false(dir.exists("archive"))
   })
 })
+
+test_that("a versioned diff leaves a CAS store in the selected version intact", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    withr::local_options(projr.supervise = FALSE)
+    writeLines(
+      c(
+        "directories: {raw-data: {path: inputs}}",
+        "remotes:",
+        "  local:",
+        "    archive:",
+        "      path: archive",
+        "      structure: archive",
+        "      send: {strategy: sync-diff, inspect: file, cue: always}",
+        "build:",
+        "  git: false",
+        "  renv: never",
+        "  scripts: []",
+        "  dest: {archive: {content: [raw-data]}}"
+      ),
+      "_projr.yml"
+    )
+    fs::dir_create("inputs")
+    writeLines("original", "inputs/source.txt")
+    expect_true(projr_build_patch(
+      msg = "Publish first version",
+      project = project
+    ))
+
+    before <- readLines("VERSION")
+    retained <- file.path("archive/raw-data", .version_get_v())
+    proposed <- .version_run_onwards_get("patch", initial = "0.0.1")
+    version_path <- file.path(
+      "archive/raw-data",
+      .version_v_add(proposed$desc[["run"]])
+    )
+    storage <- fs::path_abs(file.path(version_path, "nested/cas"))
+    .cas_store_publish(storage, c(raw = fs::path_abs("inputs")), "v1.0.0")
+    objects <- fs::dir_ls(storage, all = TRUE, recurse = TRUE, type = "file")
+    expect_gt(length(objects), 0L)
+    hashes <- tools::md5sum(objects)
+    writeLines('writeLines("ran", "hook-ran")', "pre.R")
+    cat("  hooks: {pre: pre.R}\n", file = "_projr.yml", append = TRUE)
+    writeLines("payload", "inputs/source.txt")
+
+    expect_error(
+      projr_build_patch(msg = "Publish versioned diff", project = project),
+      "overlaps a CAS store.*archive/raw-data/.*/nested/cas",
+      class = "projr_config_error"
+    )
+    expect_identical(readLines("VERSION"), before)
+    expect_false(file.exists("hook-ran"))
+    expect_false(file.exists(file.path(version_path, "source.txt")))
+    expect_identical(tools::md5sum(objects), hashes)
+
+    fs::file_move(
+      file.path(version_path, "nested"),
+      file.path(retained, "nested")
+    )
+    expect_true(projr_build_patch(
+      msg = "Publish versioned diff",
+      project = project
+    ))
+    expect_identical(
+      readLines(file.path(version_path, "source.txt")),
+      "payload"
+    )
+    retained_objects <- file.path(retained, fs::path_rel(objects, version_path))
+    expect_identical(unname(tools::md5sum(retained_objects)), unname(hashes))
+  })
+})
