@@ -558,13 +558,42 @@ test_that("a versioned diff protects CAS stores and checkouts in its destination
     )
     retained_objects <- file.path(retained, fs::path_rel(objects, version_path))
     expect_identical(unname(tools::md5sum(retained_objects)), unname(hashes))
-    kept_checkout <- file.path(
-      retained,
-      "nested-checkout",
-      fs::path_rel(checkout_files, checkout)
-    )
+    checkout_relative <- fs::path_rel(checkout_files, checkout)
+    kept_checkout <- file.path(retained, "nested-checkout")
     expect_identical(
-      unname(tools::md5sum(kept_checkout)),
+      unname(tools::md5sum(file.path(kept_checkout, checkout_relative))),
+      unname(checkout_hashes)
+    )
+
+    # A hook can introduce a checkout after destination preflight.
+    archive_version <- readLines("archive/VERSION")
+    proposed <- .version_run_onwards_get("patch", initial = "0.0.1")
+    next_path <- file.path(
+      "archive/raw-data",
+      .version_v_add(proposed$desc[["run"]])
+    )
+    next_checkout <- file.path(next_path, "nested-checkout")
+    quote_path <- function(path) encodeString(path, quote = '"')
+    writeLines(
+      c(
+        sprintf("dir.create(%s, recursive = TRUE)", quote_path(next_path)),
+        sprintf(
+          "stopifnot(file.rename(%s, %s))",
+          quote_path(kept_checkout),
+          quote_path(next_checkout)
+        )
+      ),
+      "pre.R"
+    )
+    expect_error(
+      projr_build_patch(msg = "Publish after hook", project = project),
+      "overlaps a checkout.*archive/raw-data/.*/nested-checkout",
+      class = "projr_config_error"
+    )
+    expect_identical(readLines("archive/VERSION"), archive_version)
+    expect_false(file.exists(file.path(next_path, "source.txt")))
+    expect_identical(
+      unname(tools::md5sum(file.path(next_checkout, checkout_relative))),
       unname(checkout_hashes)
     )
   })
