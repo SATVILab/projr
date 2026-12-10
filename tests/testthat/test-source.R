@@ -735,3 +735,56 @@ test_that("restore preserves nested backups and verifies explicitly recorded sta
     expect_identical(readLines(backup), "rollback bytes")
   })
 })
+
+test_that("restore rejects a case alias of a backup parent before moving files", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(
+    base,
+    latest = c("Trial/data.csv" = "archived data", x.txt = "archived text")
+  )
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    writeLines("0.2.0", "VERSION")
+    .dir_copy_exact(file.path(archive, "manifests"), .manifest_project_dir())
+    backup <- "inputs/trial/.projr-source-backup/original.txt"
+    fs::dir_create(dirname(backup))
+    writeLines("rollback bytes", backup)
+    writeLines("edited text", "inputs/x.txt")
+
+    case_insensitive <- dir.exists("inputs/Trial")
+    check_conflict <- function() {
+      if (!case_insensitive) {
+        # Exercise the guard on Linux too. Case-insensitive volumes use the
+        # real directory lookup below.
+        alias <- fs::path_abs("inputs/Trial")
+        dir_exists <- fs::dir_exists
+        local_mocked_bindings(
+          dir_exists = function(path) {
+            dir_exists(path) | fs::path_abs(path) == alias
+          },
+          .package = "fs"
+        )
+      }
+      expect_error(
+        projr_restore("raw-data", destination = "upstream", clear = TRUE),
+        "Snapshot entry Trial conflicts with the casing.*source staging directory"
+      )
+      expect_identical(list.files("inputs"), c("trial", "x.txt"))
+      expect_identical(readLines("inputs/x.txt"), "edited text")
+      expect_false(file.exists("inputs/trial/data.csv"))
+    }
+    check_conflict()
+    if (!case_insensitive) {
+      expect_true(projr_restore(
+        "raw-data",
+        destination = "upstream",
+        clear = TRUE
+      ))
+      expect_identical(readLines("inputs/Trial/data.csv"), "archived data")
+      expect_false(file.exists("inputs/trial/data.csv"))
+      expect_true(projr_restore("raw-data", destination = "upstream"))
+    }
+    expect_identical(readLines(backup), "rollback bytes")
+  })
+})

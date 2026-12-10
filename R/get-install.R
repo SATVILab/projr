@@ -582,11 +582,16 @@
         label,
         c(names(payload$files), payload$directories)
       )
-      for (entry in setdiff(exclude, reserved[[label]])) {
+      for (entry in exclude) {
         .content_cache_check_payload(
           file.path(stages[[label]], "new"),
           entry,
-          description = "source staging directory"
+          description = if (entry %in% reserved[[label]]) {
+            "content cache directory"
+          } else {
+            "source staging directory"
+          },
+          destination = paths[[label]]
         )
       }
       exclude

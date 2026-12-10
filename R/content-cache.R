@@ -553,7 +553,8 @@
 .content_cache_check_payload <- function(
   path,
   reserved,
-  description = "content cache directory"
+  description = "content cache directory",
+  destination = NULL
 ) {
   if (is.null(reserved) || !dir.exists(path)) {
     return(invisible(NULL))
@@ -561,6 +562,25 @@
   .path_check_no_links(path, reserved)
   parts <- strsplit(reserved, "/", fixed = TRUE)[[1L]]
   for (part in utils::head(parts, -1L)) {
+    if (!is.null(destination)) {
+      archived <- list.files(path, all.files = TRUE, no.. = TRUE)
+      actual <- list.files(destination, all.files = TRUE, no.. = TRUE)
+      aliases <- setdiff(archived[tolower(archived) == tolower(part)], actual)
+      conflicts <- aliases[fs::dir_exists(file.path(destination, aliases))]
+      destination <- file.path(destination, part)
+      if (length(conflicts)) {
+        stop(
+          "Snapshot entry ",
+          conflicts[[1L]],
+          " conflicts with the casing of ",
+          "a parent of the reserved ",
+          description,
+          ": ",
+          destination,
+          call. = FALSE
+        )
+      }
+    }
     path <- file.path(path, part)
     if (file.exists(path) && !dir.exists(path)) {
       stop(
