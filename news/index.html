@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,10 +44,12 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li>Dev builds can read whole directories in local <code>archive</code> and <code>latest</code> remotes with <code>mode: direct</code>. A pinned archive build can reuse an earlier payload. A <code>latest</code> remote needs a separate directory per label (<a href="https://github.com/SATVILab/projr/issues/1303" class="external-link">#1303</a>).</li>
+<h2 class="pkg-version" data-toc-text="0.23.2" id="projr-0232">projr 0.23.2<a class="anchor" aria-label="anchor" href="#projr-0232"></a></h2>
+<ul><li>Dev builds can read whole directories in local <code>archive</code> and <code>latest</code> remotes with <code>mode: direct</code>. A pinned archive build can reuse an earlier payload. A <code>latest</code> remote needs a separate directory per label. Use <code>inspect: file</code> to verify the hashes in place before hooks and scripts run (<a href="https://github.com/SATVILab/projr/issues/1303" class="external-link">#1303</a>).</li>
 <li>Dev builds can read a local <code>stage: dev</code> project source in place with <code>build.source.&lt;name&gt;.mode: direct</code>. Each build resolves its whole-directory inputs at startup. The producer must finish first and keep its outputs stable while the consumer runs (<a href="https://github.com/SATVILab/projr/issues/1305" class="external-link">#1305</a>).</li>
 <li>Ignore <code>.projr-source-*</code> staging directories in Git, R package builds and raw-input scans. An input directory containing only abandoned stages still triggers an <code>if-empty</code> fetch. Keep rollback backups on disk during <code><a href="../reference/projr_restore.html">projr_restore()</a></code> and omit them from CAS publication (<a href="https://github.com/SATVILab/projr/issues/1306" class="external-link">#1306</a>).</li>
+<li>Recognize a live checkout lock owner on macOS when JSON rounds the stored process start time.</li>
+<li>Shorten local and Zenodo publication recovery backup paths on Windows.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.23.1" id="projr-0231">projr 0.23.1<a class="anchor" aria-label="anchor" href="#projr-0231"></a></h2>

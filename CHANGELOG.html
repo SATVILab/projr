@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,14 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0232">0.23.2<a class="anchor" aria-label="anchor" href="#id_0232"></a></h2>
+<ul><li>Bind development input labels to a local project’s completed output paths for the lifetime of a build, including its renderer sessions (#1305).</li>
+<li>Resolve whole-directory inputs from pinned local archives and per-label <code>latest</code> stores. Check file names against the manifest by default, or hash the payload in place with <code>inspect: file</code> (#1303).</li>
+<li>Exclude private source staging directories from input scans and package builds. Keep rollback backups through restore and exclude them from CAS publication (#1306).</li>
+<li>Preserve live checkout lock detection on macOS when serialized process start times lose precision.</li>
+<li>Reserve short, unique directories for local and Zenodo publication backups to reduce the risk of exceeding Windows path limits.</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0231">0.23.1<a class="anchor" aria-label="anchor" href="#id_0231"></a></h2>
 <ul><li>Keep Quarto CLI arguments on older R wrappers through <code>pandoc_args</code>. When the wrapper cannot express a requested option, check CLI support before choosing a direct, synchronous render (#1297).</li>
