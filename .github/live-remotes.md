@@ -6,8 +6,14 @@ From the project checkout, run:
 Rscript --vanilla .github/scripts/test-workflows.R smoke
 ```
 
-Use the usual projr test dependencies, including `pkgload` and `testthat`. In
-GitHub Actions, dispatch **live-remotes** with the default backend `local`.
+Use a local R test library with the projr check dependencies. If you already
+have `pak`, set up that library from this checkout with:
+
+```sh
+Rscript --vanilla -e 'pak::local_install_dev_deps(upgrade = FALSE); pak::pkg_install("decor", upgrade = FALSE)'
+```
+
+In GitHub Actions, dispatch **live-remotes** with the default backend `local`.
 Both routes use temporary projects and require no service accounts, tokens or
 remote setup.
 
