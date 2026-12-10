@@ -59,7 +59,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.2: runner (2026-12-07 14:15:20)
+#> #### v0.0.2: runner (2026-12-10 13:39:26)
 #> 
 #> **Description**
 #> 
@@ -177,7 +177,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #>   fs: 2.1.0
 #>   htmlwidgets: 1.6.4
 #>   usethis: 3.2.2
-#>   ragg: 1.5.2
+#>   ragg: 1.6.0
 #>   fontawesome: 0.5.3
 #>   pkgconfig: 2.0.3
 #>   desc: 1.4.3
@@ -199,7 +199,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #>   compiler: 4.6.2
 #>   downlit: 0.4.5
 #>   askpass: 1.2.1
-#>   openssl: 2.6.0
+#>   openssl: 3.0.0
 #> matprod: default
 #> BLAS: /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3
 #> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so

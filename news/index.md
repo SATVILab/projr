@@ -1,5 +1,15 @@
 # Changelog
 
+## projr (development version)
+
+- Ignore `.projr-source-*` staging directories in Git, R package builds
+  and raw-input scans. An input directory containing only abandoned
+  stages still triggers an `if-empty` fetch. Keep rollback backups on
+  disk during
+  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+  and omit them from CAS publication
+  ([\#1306](https://github.com/SATVILab/projr/issues/1306)).
+
 ## projr 0.23.1
 
 - Quarto builds preserve CLI options on older R wrappers that expose

@@ -59,7 +59,8 @@ readLines(".gitignore")
 #> [17] ".env.local"                                                                     
 #> [18] ".httr-oauth"                                                                    
 #> [19] "_environment.local"                                                             
-#> [20] "# End of projr section"                                                         
+#> [20] ".projr-source-*/"                                                               
+#> [21] "# End of projr section"                                                         
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
 ```

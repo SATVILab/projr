@@ -44,6 +44,10 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
+<ul><li>Ignore <code>.projr-source-*</code> staging directories in Git, R package builds and raw-input scans. An input directory containing only abandoned stages still triggers an <code>if-empty</code> fetch. Keep rollback backups on disk during <code><a href="../reference/projr_restore.html">projr_restore()</a></code> and omit them from CAS publication (<a href="https://github.com/SATVILab/projr/issues/1306" class="external-link">#1306</a>).</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.23.1" id="projr-0231">projr 0.23.1<a class="anchor" aria-label="anchor" href="#projr-0231"></a></h2>
 <ul><li>Quarto builds preserve CLI options on older R wrappers that expose <code>pandoc_args</code>, including the default for offline HTML and staging paths for profiled projects. If the wrapper cannot express a requested option, projr checks the installed CLI before rendering and uses it directly when it supports the option (<a href="https://github.com/SATVILab/projr/issues/1297" class="external-link">#1297</a>).</li>
 <li>Builds use older <code>cli</code> and <code>gert</code> interfaces where possible. Package citation entries require <code>cffr</code> 1.0.0, and publication retry without the Git CLI requires <code>gert</code> 2.4.0. S3 publishing checks conditional upload support before the build and uses Signature V4 for presigned downloads. The Hugging Face helper checks that uv can run isolated scripts (<a href="https://github.com/SATVILab/projr/issues/1297" class="external-link">#1297</a>).</li>
