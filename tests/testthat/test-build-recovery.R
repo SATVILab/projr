@@ -51,6 +51,99 @@ test_that("a failure after outputs are copied restores them and the version", {
   expect_false(dir.exists(".projr/recovery"))
 })
 
+for (layout in c("existing output", "new output", "raw directory as output")) {
+  test_that(paste("rollback preserves fetched raw inputs with", layout), {
+    skip_if(.is_test_select())
+    project <- .test_recovery_project()
+    producer <- withr::local_tempdir()
+    dev <- file.path(producer, ".projr", "dev", "output")
+    fs::dir_create(dev)
+    yaml::write_yaml(
+      list(directories = list(output = list(path = "results"))),
+      file.path(producer, "_projr.yml")
+    )
+    writeLines("old input", file.path(dev, "raw.txt"))
+
+    existing <- layout == "existing output"
+    same_dir <- layout == "raw directory as output"
+    raw <- if (same_dir) "_output" else "_output/nested/raw"
+    sibling <- if (same_dir) {
+      "independent/report.txt"
+    } else {
+      "_output/nested/report.txt"
+    }
+    if (!existing) {
+      unlink("_output", recursive = TRUE)
+    }
+    if (existing || same_dir) {
+      fs::dir_create(dirname(sibling))
+      writeLines("old report", sibling)
+    }
+    config <- yaml::read_yaml("_projr.yml")
+    config$directories$`raw-data` <- list(path = raw)
+    if (same_dir) {
+      config$directories$`output-independent` <- list(path = "independent")
+      config$build$scripts <- list()
+    }
+    config$remotes <- list(
+      project = list(
+        research = list(
+          path = producer,
+          stage = "dev"
+        )
+      )
+    )
+    config$build$source <- list(
+      research = list(
+        cue = "if-change",
+        content = list(`raw-data` = "output")
+      )
+    )
+    config$build$`clear-output` <- "never"
+    config$build$hooks <- list(`post-output` = "fail.R")
+    yaml::write_yaml(config, "_projr.yml")
+    writeLines(
+      c(
+        sprintf('writeLines("failed report", "%s")', sibling),
+        'stopifnot(!"raw.txt" %in% basename(list.files(".projr/recovery", recursive = TRUE)))',
+        'stop("failed after fetching inputs")'
+      ),
+      "fail.R"
+    )
+    if (existing) {
+      expect_true(projr_source())
+      expect_identical(readLines(file.path(raw, "raw.txt")), "old input")
+    }
+
+    writeLines("new input", file.path(dev, "raw.txt"))
+    expect_error(
+      projr_build_patch(msg = "Fails", project = project),
+      "failed after fetching inputs"
+    )
+    expect_identical(projr_version_get(), "0.0.1")
+    if (existing || same_dir) {
+      expect_identical(readLines(sibling), "old report")
+    } else {
+      expect_false(file.exists(sibling))
+    }
+    expect_identical(readLines(file.path(raw, "raw.txt")), "new input")
+    expect_identical(
+      .source_record_read("raw-data")$files,
+      .source_dir_snapshot(raw)$files
+    )
+    expect_false(dir.exists(".projr/recovery"))
+
+    config$build$hooks <- NULL
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_build_patch(msg = "Retry", project = project))
+    expect_identical(projr_version_get(), "0.0.2")
+    expect_identical(readLines(file.path(raw, "raw.txt")), "new input")
+    if (!same_dir) {
+      expect_identical(readLines("_output/new.txt"), "new")
+    }
+  })
+}
+
 test_that("a failure after the post-build commit keeps the new state", {
   skip_if(.is_test_select())
   project <- .test_recovery_project()
