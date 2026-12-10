@@ -111,6 +111,7 @@ projr_restore <- function(
   labels <- unique(label)
   .assert_directory_labels(labels)
   .assert_in(labels, declared, TRUE)
+  .dir_require_writable_labels(labels, "restore")
   version <- .restore_build_version(version)
   record <- .buildlog_record(version)
   recorded <- record$yml$remotes
@@ -681,7 +682,21 @@ projr_restore <- function(
     character(1)
   )
   stores <- .content_cache_roots()
+  direct <- unname(.config_direct_inputs())
   for (i in seq_along(paths)) {
+    if (
+      length(direct) &&
+        any(.path_within(paths[i], direct) | .path_within(direct, paths[i]))
+    ) {
+      stop(
+        "Cannot ",
+        action,
+        " ",
+        paths[i],
+        ". It overlaps a read-only direct input.",
+        call. = FALSE
+      )
+    }
     .content_cache_protect(
       paths[i],
       allow_parent = names(paths)[i] %in% cache_parents,

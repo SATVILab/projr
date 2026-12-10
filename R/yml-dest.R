@@ -692,7 +692,12 @@
 # Split a `build.dest`/`build.source` value into global options and per-remote
 # settings. Accepts a remote name, a list of names (each optionally a
 # one-entry mapping with settings) or a mapping of options and remote names.
-.yml_build_role_parse <- function(value, key, options) {
+.yml_build_role_parse <- function(
+  value,
+  key,
+  options,
+  entry_options = options
+) {
   if (is.character(value)) {
     value <- as.list(value)
   }
@@ -731,7 +736,7 @@
     if (name %in% names(remotes)) {
       stop(key, " names remote ", name, " more than once.", call. = FALSE)
     }
-    .yml_check_remote_mapping(entry, paste0(key, ".", name), options)
+    .yml_check_remote_mapping(entry, paste0(key, ".", name), entry_options)
     remotes[name] <- list(entry %||% list())
   }
   list(global = global, remotes = remotes)
@@ -817,13 +822,25 @@
   parsed <- .yml_build_role_parse(
     source,
     "build.source",
-    c("content", names(fetch))
+    c("content", names(fetch)),
+    c("content", names(fetch), "mode")
   )
   labels <- names(yml[["directories"]])
   out <- list()
   for (ref in names(parsed[["remotes"]])) {
     remote <- .yml_remote_ref_resolve(ref, yml[["remotes"]], "build.source")
     id <- paste0(remote[["type"]], ":", remote[["title"]])
+    entry <- parsed[["remotes"]][[ref]]
+    mode <- entry[["mode"]]
+    .assert_in_single(
+      mode,
+      c("copy", "direct"),
+      nm = paste0(
+        "build.source.",
+        ref,
+        ".mode"
+      )
+    )
     if (id %in% names(out)) {
       stop("build.source names remote ", id, " more than once.", call. = FALSE)
     }
@@ -832,7 +849,7 @@
       yml[["remotes"]][[remote[["type"]]]][[remote[["title"]]]][["get"]] %||%
         list(),
       parsed[["global"]],
-      parsed[["remotes"]][[ref]]
+      entry
     )
     settings <- Reduce(
       function(x, y) utils::modifyList(x, Filter(Negate(is.null), y)),
@@ -848,6 +865,29 @@
     ) %||%
       stats::setNames(raw, raw)
     select <- attr(from, "select")
+    if (identical(mode, "direct")) {
+      def <- yml[["remotes"]][[remote[["type"]]]][[remote[["title"]]]]
+      if (
+        remote[["type"]] != "project" ||
+          !identical(def[["stage"]], "dev") ||
+          is.null(def[["path"]])
+      ) {
+        stop(
+          "build.source.",
+          ref,
+          ".mode: direct requires a local project remote at stage: dev.",
+          call. = FALSE
+        )
+      }
+      if (length(select) || !identical(settings[["version"]], "latest")) {
+        stop(
+          "build.source.",
+          ref,
+          ".mode: direct requires version: latest and whole-directory mappings.",
+          call. = FALSE
+        )
+      }
+    }
     out[[id]] <- c(
       remote,
       list(
@@ -856,6 +896,7 @@
         select = if (length(select)) select,
         explicit = !is.null(content)
       ),
+      if (!is.null(mode)) list(mode = mode),
       settings[names(fetch)]
     )
   }

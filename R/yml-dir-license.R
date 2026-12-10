@@ -226,8 +226,12 @@ projr_yml_dir_license_update <- function(labels = NULL, profile = "default") {
 
   # Get all directory labels if not specified
   if (is.null(labels)) {
-    yml_dir <- .yml_dir_get(profile)
-    labels <- names(yml_dir)
+    labels <- setdiff(
+      names(.yml_dir_get(profile)),
+      names(.config_direct_inputs())
+    )
+  } else {
+    .dir_require_writable_labels(labels, "update a license for")
   }
 
   # Track which labels were updated
@@ -354,7 +358,12 @@ projr_license_create_manual <- function(
 
   # Get default labels if not specified (all raw data directories)
   if (is.null(labels)) {
-    labels <- .yml_dir_get_label_in(profile)
+    labels <- setdiff(
+      .yml_dir_get_label_in(profile),
+      names(.config_direct_inputs())
+    )
+  } else {
+    .dir_require_writable_labels(labels, "create a license for")
   }
 
   # Create license config (without adding to YAML)

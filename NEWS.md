@@ -1,3 +1,10 @@
+# projr (development version)
+
+* Dev builds can read a local `stage: dev` project source in place with
+  `build.source.<name>.mode: direct`. Each build resolves its whole-directory
+  inputs at startup. The producer must finish first and keep its outputs
+  stable while the consumer runs (#1305).
+
 # projr 0.23.1
 
 * Quarto builds preserve CLI options on older R wrappers that expose
