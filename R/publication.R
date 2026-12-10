@@ -1287,19 +1287,19 @@
     ) {
       stop("Invalid GitHub backup asset size.", call. = FALSE)
     }
-    key <- if (.zen_active()) {
-      .stage_digest(asset$id)
+    backup <- if (.zen_active()) {
+      # Zenodo asset IDs are not numeric. The journal records the allocated
+      # path, so avoid stacking a second full digest under its directory.
+      assets <- fs::dir_create(.path_join_remote(workspace, "assets"))
+      .dir_create_private("", assets)
     } else {
-      .gh_resource_id(asset$id)
+      .path_join_remote(workspace, paste0("assets/", .gh_resource_id(asset$id)))
     }
     path <- .remote_file_get_all_github_httr(
       scope$repo,
       scope$tag,
       name,
-      .path_join_remote(
-        workspace,
-        paste0("assets/", key)
-      ),
+      backup,
       api_url = scope$api,
       token = scope$token,
       overwrite = FALSE,
@@ -1422,15 +1422,8 @@
     ))
   }
   backup <- new.env(parent = emptyenv())
-  backup$path <- tempfile("publication-", tmpdir = file.path(root, ".projr"))
+  backup$path <- .dir_create_private("p-", file.path(root, ".projr"))
   backup$restored <- FALSE
-  check_backup_path <- function() {
-    .path_check_no_links(root, file.path(".projr", basename(backup$path)))
-  }
-  check_backup_path()
-  if (!dir.create(backup$path, mode = "0700", showWarnings = FALSE)) {
-    stop("Cannot create a private local publication backup.", call. = FALSE)
-  }
   ready <- FALSE
   on.exit(
     if (!ready) unlink(backup$path, recursive = TRUE, expand = FALSE),

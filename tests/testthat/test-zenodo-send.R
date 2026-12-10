@@ -26,6 +26,13 @@ test_that("a build sends its labels and metadata to a Zenodo draft", {
     expect_length(zenodo$files[["101"]], 0L)
     writeLines("changed", file.path(raw, "sample.txt"))
     projr_build_patch("again", project = project)
+    backups <- grep(
+      "/publication-recovery/[^/]+/assets/",
+      gsub("\\", "/", zenodo$downloads, fixed = TRUE),
+      value = TRUE
+    )
+    expect_gt(length(backups), 0L)
+    expect_true(all(nchar(basename(dirname(backups))) <= 16L))
     expect_setequal(
       names(zenodo$files[["102"]]),
       c(
