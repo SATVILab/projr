@@ -23,9 +23,10 @@ remote setup.
 | `standard` | Adds dependent compendium builds and broader local publishing and restore coverage. | Publish two versions and restore both the pinned and current version |
 | `comprehensive` | Additional build, renderer, recovery and archive cases | Check that restoration protects local changes until explicitly cleared |
 
-Select the same tier on the command line or in Actions. Install Pandoc and
-Quarto locally if you want comprehensive to exercise those renderers. The
-Actions job installs both for that tier. The test output reports skipped cases.
+Select the same tier on the command line or in Actions. Put Pandoc on `PATH`
+for the standard and comprehensive Bookdown checks, and Quarto for the
+comprehensive renderer checks. The Actions job sets up the renderers for the
+selected tier. The test output reports skipped cases.
 
 The optional backends below run real service I/O. Choose `all` in Actions to
 run all four jobs, with inputs and credentials supplied for the hosted services.

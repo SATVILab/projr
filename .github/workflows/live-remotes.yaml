@@ -49,7 +49,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
-        if: inputs.tier == 'comprehensive'
+        if: inputs.tier != 'smoke'
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
         if: inputs.tier == 'comprehensive'
         with:
@@ -71,7 +71,6 @@ jobs:
             runuser -u "$(id -un)" -- env -i \
             PATH="$PATH" HOME="$test_home" R_USER="$test_home" \
             XDG_CONFIG_HOME="$test_home" R_LIBS="$r_library" \
-            RSTUDIO_PANDOC="${RSTUDIO_PANDOC:-}" QUARTO_PATH="${QUARTO_PATH:-}" \
             Rscript --vanilla .github/scripts/test-workflows.R "$TEST_TIER"
 
   s3:
