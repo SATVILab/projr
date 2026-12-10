@@ -12,8 +12,33 @@ if (length(args) > 1L || !tier %in% tiers) {
 if (!file.exists("DESCRIPTION") || !dir.exists("tests/testthat")) {
   stop("Run this command from the projr source checkout.", call. = FALSE)
 }
-if (!requireNamespace("testthat", quietly = TRUE)) {
-  stop("Install projr's check dependencies, including testthat.", call. = FALSE)
+description <- read.dcf("DESCRIPTION", fields = c("Imports", "LinkingTo"))
+dependencies <- unlist(strsplit(description[1L, ], ",", fixed = TRUE))
+dependencies <- trimws(sub("\\(.*", "", dependencies))
+packages <- unique(c(
+  "testthat",
+  "pkgload",
+  "decor",
+  "gert",
+  "usethis",
+  dependencies
+))
+missing <- packages[
+  !vapply(
+    packages,
+    function(package) {
+      length(find.package(package, quiet = TRUE)) > 0L
+    },
+    logical(1L)
+  )
+]
+if (length(missing)) {
+  stop(
+    "Missing R packages for the workflow tests: ",
+    paste(missing, collapse = ", "),
+    ". Install the check dependencies listed in .github/live-remotes.md.",
+    call. = FALSE
+  )
 }
 
 # The test setup supplies a temporary home and Git identity. Remove inherited
