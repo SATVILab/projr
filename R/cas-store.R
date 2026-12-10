@@ -120,6 +120,41 @@
   )
 }
 
+.cas_local_markers <- function() {
+  c(".projr/publication", "trees/v1", "tree-snapshots/v1")
+}
+
+.cas_local_marked <- function(paths) {
+  vapply(
+    paths,
+    function(path) {
+      markers <- dir.exists(file.path(path, .cas_local_markers()))
+      # A managed publication may keep its trees in the producer checkout.
+      markers[[1L]] || all(markers[-1L])
+    },
+    TRUE,
+    USE.NAMES = FALSE
+  )
+}
+
+.cas_local_ancestor <- function(path) {
+  repeat {
+    if (.cas_local_marked(path)) {
+      return(path)
+    }
+    parent <- dirname(path)
+    if (identical(parent, path)) {
+      return(character())
+    }
+    path <- parent
+  }
+}
+
+.cas_local_descendant <- function(path) {
+  roots <- .path_marker_roots(path, .cas_local_markers())
+  utils::head(roots[.cas_local_marked(roots)], 1L)
+}
+
 .cas_store_access <- function(store) {
   if (is.list(store)) {
     return(store)

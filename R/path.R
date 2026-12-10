@@ -305,6 +305,28 @@
   root
 }
 
+# Find directories identified by paths relative to their roots. The walk does
+# not follow links into other trees.
+.path_marker_roots <- function(path, markers) {
+  path <- path[dir.exists(path)]
+  if (!length(path)) {
+    return(character())
+  }
+  paths <- as.character(fs::dir_ls(
+    path,
+    all = TRUE,
+    recurse = TRUE,
+    regexp = paste0("/(?:", paste(.regex_escape(markers), collapse = "|"), ")$")
+  ))
+  unique(unlist(
+    lapply(paste0("/", markers), function(marker) {
+      matched <- paths[endsWith(paths, marker)]
+      substr(matched, 1L, nchar(matched) - nchar(marker))
+    }),
+    use.names = FALSE
+  ))
+}
+
 .path_get <- function(..., relative = FALSE) {
   .assert_flag(relative, required = TRUE)
   root <- .path_project_root()
