@@ -212,13 +212,14 @@ zenodo_draft <- function() {
       call. = FALSE
     )
   }
-  Sys.setenv(PROJR_ZENODO_API = sandbox)
-  if (!nzchar(Sys.getenv("ZENODO_TOKEN"))) {
+  token <- Sys.getenv("ZENODO_SANDBOX_TOKEN")
+  if (!nzchar(token)) {
     stop(
-      "Set ZENODO_TOKEN to a token from your Zenodo Sandbox account.",
+      "Set ZENODO_SANDBOX_TOKEN to a token from your Zenodo Sandbox account.",
       call. = FALSE
     )
   }
+  Sys.setenv(PROJR_ZENODO_API = sandbox, ZENODO_TOKEN = token)
 
   concept <- Sys.getenv("PROJR_SMOKE_ZENODO_CONCEPT")
   if (nzchar(concept)) {

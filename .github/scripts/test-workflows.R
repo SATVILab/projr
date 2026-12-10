@@ -32,7 +32,7 @@ Sys.setenv(
   NOT_CRAN = "true"
 )
 
-suites <- c("source-direct-local", "source-project")
+suites <- c("source-direct-local", "source-project", "workflow-single")
 if (tier %in% c("standard", "comprehensive")) {
   suites <- c(
     suites,

@@ -140,6 +140,6 @@ jobs:
           needs: check
       - name: Run Zenodo Sandbox smoke test
         env:
-          ZENODO_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
+          ZENODO_SANDBOX_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
           PROJR_SMOKE_ZENODO_CONCEPT: ${{ inputs.zenodo_concept }}
         run: Rscript --vanilla .github/scripts/smoke-remotes.R zenodo "$TEST_TIER"

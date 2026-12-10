@@ -13,8 +13,8 @@ remote setup.
 
 | Tier | Local fixtures | S3 and Hugging Face |
 | --- | --- | --- |
-| `smoke` | A short end-to-end build and restore check | Publish and restore one build |
-| `standard` | Production publishing, restore and direct development inputs | Publish two versions and restore both the pinned and current version |
+| `smoke` | A single checkout builds, publishes and restores after moving directories. Direct-input fixtures compare copy and direct reads. | Publish and restore one build |
+| `standard` | Adds dependent compendium builds and broader local publishing and restore coverage. | Publish two versions and restore both the pinned and current version |
 | `comprehensive` | Additional build, renderer, recovery and archive cases | Check that restoration protects local changes until explicitly cleared |
 
 Select the same tier on the command line or in Actions. Install Pandoc and
@@ -56,7 +56,7 @@ as the repository secret `HF_TOKEN_TEST`.
 ## Zenodo Sandbox
 
 Create a token with `deposit:write` in your [Zenodo Sandbox account](https://sandbox.zenodo.org).
-With the token set in `ZENODO_TOKEN`, run:
+With the token set in `ZENODO_SANDBOX_TOKEN`, run:
 
 ```sh
 Rscript --vanilla .github/scripts/smoke-remotes.R zenodo
