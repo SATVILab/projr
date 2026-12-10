@@ -57,6 +57,7 @@ if (tier == "comprehensive") {
     "build-lock",
     "build-recovery",
     "cas-read",
+    "local-archive-case",
     "local-archive-layout",
     "path-allow",
     "publication-recovery",
