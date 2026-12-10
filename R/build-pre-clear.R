@@ -2,8 +2,10 @@
 # -----------------
 
 .build_check_writable_paths <- function(clear_output) {
+  stage <- .dir_get_cache_auto_version(profile = NULL)
+  .path_check_direct_inputs(stage, "write build files in")
   .path_check_cas_write(
-    .dir_get_cache_auto_version(profile = NULL),
+    stage,
     "the build staging directory"
   )
   for (label in .yml_dir_get_label_output(NULL)) {
@@ -14,7 +16,11 @@
         next
       }
     }
-    .path_check_cas_write(path, paste("output directory", label))
+    .path_check_cas_write(
+      path,
+      paste("output directory", label),
+      fail = clear_output != "never"
+    )
   }
   invisible(NULL)
 }
@@ -29,18 +35,14 @@
   }
   output <- resolve(path)
   for (input in raw) {
-    input_path <- resolve(projr_path_get_dir(
-      input,
-      safe = FALSE,
-      create = FALSE
-    ))
-    if (.path_within(input_path, output)) {
+    input_path <- resolve(.dir_get(input, safe = FALSE))
+    if (.path_resolved_overlap(input_path, output)) {
       stop(
         "Cannot clear output directory ",
         label,
         " (",
         output,
-        "): it contains raw input ",
+        "): it overlaps raw input ",
         input,
         " (",
         input_path,
@@ -49,6 +51,7 @@
       )
     }
   }
+  .path_check_direct_inputs(output, "clear")
   invisible(NULL)
 }
 

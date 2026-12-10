@@ -118,11 +118,17 @@ test_that("clearing an output cannot delete declared raw inputs", {
   writeLines("writeLines('ran', 'hook-marker')", "hook.R")
   writeLines("writeLines('ran', 'script-marker')", "report.R")
 
-  for (raw in c("results", "results/raw")) {
-    fs::dir_create(raw)
-    input <- file.path(raw, "original.txt")
+  layouts <- list(
+    c("results", "results"),
+    c("results/raw", "results"),
+    c("results", "results/out")
+  )
+  for (paths in layouts) {
+    fs::dir_create(paths)
+    input <- file.path(paths[which.max(nchar(paths))], "original.txt")
     writeLines("input bytes", input)
-    config$directories$`raw-data` <- list(path = raw)
+    config$directories$`raw-data` <- list(path = paths[[1L]])
+    config$directories$output$path <- paths[[2L]]
     yaml::write_yaml(config, "_projr.yml")
 
     markers <- c("hook-marker", "script-marker")
@@ -130,7 +136,7 @@ test_that("clearing an output cannot delete declared raw inputs", {
     for (mode in c("pre", "post")) {
       expect_error(
         projr_build_dev(project = project, clear_output = mode),
-        "Cannot clear output directory output .*contains raw input raw-data"
+        "Cannot clear output directory output .*overlaps raw input raw-data"
       )
       expect_false(any(file.exists(markers)))
       expect_identical(readLines(input), "input bytes")
@@ -140,6 +146,167 @@ test_that("clearing an output cannot delete declared raw inputs", {
     expect_true(all(file.exists(markers)))
     expect_identical(readLines(input), "input bytes")
   }
+})
+
+test_that("output overlap follows the case rules of the filesystem", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  fs::dir_create("inputs/results")
+  writeLines("raw bytes", "inputs/results/raw.txt")
+  yaml::write_yaml(
+    list(
+      directories = list(
+        output = list(path = "INPUTS/results"),
+        `raw-data` = list(path = "inputs")
+      ),
+      build = list(git = FALSE, scripts = list())
+    ),
+    "_projr.yml"
+  )
+
+  if (dir.exists("INPUTS/results")) {
+    expect_error(
+      projr_build_dev(project = project, clear_output = "pre"),
+      "overlaps raw input"
+    )
+  } else {
+    fs::dir_create("INPUTS/results")
+    writeLines("stale result", "INPUTS/results/stale.txt")
+    expect_true(projr_build_dev(project = project, clear_output = "pre"))
+    expect_false(file.exists("INPUTS/results/stale.txt"))
+  }
+  expect_identical(readLines("inputs/results/raw.txt"), "raw bytes")
+})
+
+test_that("an unreadable output subdirectory permits builds without clearing", {
+  skip_if(.is_test_select())
+  skip_if(Sys.info()[["sysname"]] != "Linux")
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  locked <- "results/locked"
+  fs::dir_create(locked)
+  writeLines("keep", file.path(locked, "notes.txt"))
+  withr::defer(Sys.chmod(locked, "0700"))
+  Sys.chmod(locked, "0000")
+  skip_if(file.access(locked, 5L) == 0L, "Cannot restrict directory access")
+  yaml::write_yaml(
+    list(
+      directories = list(output = list(path = "results")),
+      build = list(git = FALSE),
+      dev = list(scripts = "report.R")
+    ),
+    "_projr.yml"
+  )
+  writeLines("writeLines('ran', 'script-marker')", "report.R")
+
+  expect_no_warning(expect_true(projr_build_dev(project = project)))
+  expect_true(file.exists("script-marker"))
+  Sys.chmod(locked, "0700")
+  expect_identical(readLines(file.path(locked, "notes.txt")), "keep")
+})
+
+test_that("clearing preserves both local raw files and pinned direct inputs", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  base <- withr::local_tempdir()
+  producer <- file.path(base, "producer")
+  report <- file.path(base, "report")
+  fs::dir_create(c(producer, report))
+  withr::with_dir(producer, {
+    yaml::write_yaml(
+      list(
+        directories = list(
+          cache = list(path = "cache", projr = TRUE),
+          output = list(path = "results")
+        ),
+        build = list(git = FALSE),
+        dev = list(scripts = "analysis.R")
+      ),
+      "_projr.yml"
+    )
+    writeLines(
+      c(
+        'writeLines("producer data", projr::projr_path_get("output", "value.txt"))',
+        'writeLines("second file", projr::projr_path_get("output", "nested", "other.txt"))'
+      ),
+      "analysis.R"
+    )
+    expect_true(projr_build_dev(project = producer))
+  })
+  payload <- file.path(producer, "cache/projr/dev/output")
+  inventory <- function() {
+    tools::md5sum(fs::dir_ls(payload, recurse = TRUE, type = "file"))
+  }
+  before <- inventory()
+  expect_length(before, 2L)
+
+  withr::local_dir(report)
+  yaml::write_yaml(
+    list(
+      directories = list(
+        cache = list(path = "cache", projr = TRUE),
+        output = list(path = "results"),
+        `raw-data` = list(path = "results/raw")
+      ),
+      remotes = list(
+        project = list(upstream = list(path = "../producer", stage = "dev"))
+      ),
+      build = list(
+        git = FALSE,
+        source = list(
+          upstream = list(
+            mode = "direct",
+            content = list(`raw-data` = "output")
+          )
+        )
+      ),
+      dev = list(scripts = "report.R", hooks = list(pre = "hook.R"))
+    ),
+    "_projr.yml"
+  )
+  fs::dir_create(c("cache", "results/raw"))
+  writeLines("local input", "results/raw/notes.txt")
+  redirect <- c(
+    "stopifnot(file.rename('cache', 'original-cache'))",
+    "stopifnot(file.symlink('../producer/cache', 'cache'))",
+    "writeLines('ran', 'hook-marker')"
+  )
+  writeLines(redirect, "hook.R")
+  writeLines(
+    "writeLines(readLines(projr::projr_path_get('raw-data', 'value.txt')), 'script-marker')",
+    "report.R"
+  )
+
+  for (mode in c("pre", "post")) {
+    expect_error(
+      projr_build_dev(project = report, clear_output = mode),
+      "overlaps raw input raw-data"
+    )
+    expect_false(any(file.exists(c("hook-marker", "script-marker"))))
+    expect_identical(readLines("results/raw/notes.txt"), "local input")
+  }
+
+  expect_error(projr_build_dev(project = report), "overlaps a direct input")
+  expect_true(file.exists("hook-marker"))
+  expect_false(file.exists("script-marker"))
+  expect_identical(inventory(), before)
+
+  unlink("cache")
+  expect_true(file.rename("original-cache", "cache"))
+  writeLines("writeLines('retry', 'hook-marker')", "hook.R")
+  expect_true(projr_build_dev(project = report))
+  expect_identical(readLines("script-marker"), "producer data")
+  expect_identical(inventory(), before)
+  expect_identical(readLines("results/raw/notes.txt"), "local input")
+
+  writeLines("0.0.1-1", "VERSION")
+  config <- yaml::read_yaml("_projr.yml")
+  config$dev$`clear-old-builds` <- TRUE
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines(redirect, "hook.R")
+  expect_error(projr_build_dev(project = report), "overlaps a direct input")
+  expect_identical(inventory(), before)
 })
 
 test_that("output clearing rechecks paths after a hook or script redirects them", {
@@ -177,7 +344,7 @@ test_that("output clearing rechecks paths after a hook or script redirects them"
 
       expect_error(
         projr_build_dev(project = project, clear_output = mode),
-        "Cannot clear output directory output .*contains raw input raw-data"
+        "Cannot clear output directory output .*overlaps raw input raw-data"
       )
       expect_identical(readLines(input), "input bytes")
     })

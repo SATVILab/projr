@@ -150,8 +150,8 @@
   }
 }
 
-.cas_local_descendant <- function(path) {
-  roots <- .path_marker_roots(path, .cas_local_markers())
+.cas_local_descendant <- function(path, fail = TRUE) {
+  roots <- .path_marker_roots(path, .cas_local_markers(), fail = fail)
   utils::head(roots[.cas_local_marked(roots)], 1L)
 }
 

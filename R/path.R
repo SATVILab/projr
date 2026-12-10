@@ -309,22 +309,31 @@
 
 # Find directories identified by paths relative to their roots. The walk does
 # not follow links into other trees.
-.path_marker_roots <- function(path, markers) {
+.path_marker_roots <- function(path, markers, fail = TRUE) {
   path <- path[dir.exists(path)]
   if (!length(path)) {
     return(character())
   }
-  paths <- as.character(fs::dir_ls(
-    path,
-    all = TRUE,
-    recurse = TRUE,
-    regexp = paste0(
-      "/(?:",
-      paste(.regex_escape(markers), collapse = "|"),
-      ")$"
+  paths <- withCallingHandlers(
+    fs::dir_ls(
+      path,
+      all = TRUE,
+      recurse = TRUE,
+      regexp = paste0(
+        "/(?:",
+        paste(.regex_escape(markers), collapse = "|"),
+        ")$"
+      ),
+      ignore.case = TRUE,
+      fail = fail
     ),
-    ignore.case = TRUE
-  ))
+    warning = function(warning) {
+      if (!fail && inherits(warning, c("EACCES", "EPERM"))) {
+        invokeRestart("muffleWarning")
+      }
+    }
+  )
+  paths <- as.character(paths)
   folded <- tolower(paths)
   unique(unlist(
     lapply(paste0("/", markers), function(marker) {
@@ -437,6 +446,7 @@
   .assert_chr_min(path, TRUE)
   stores <- .content_cache_roots()
   for (p in path) {
+    .path_check_direct_inputs(p, "clear")
     .content_cache_protect(p, stores = stores)
   }
   for (i in seq_along(path)) {
@@ -458,14 +468,14 @@
 # clearing
 # ---------------------
 
-.path_find_cas_overlap <- function(path) {
+.path_find_cas_overlap <- function(path, fail = TRUE) {
   store <- .cas_local_ancestor(path)
-  if (length(store)) store else .cas_local_descendant(path)
+  if (length(store)) store else .cas_local_descendant(path, fail = fail)
 }
 
-.path_check_cas_write <- function(path, action) {
+.path_check_cas_write <- function(path, action, fail = TRUE) {
   path <- .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
-  store <- .path_find_cas_overlap(path)
+  store <- .path_find_cas_overlap(path, fail = fail)
   if (length(store)) {
     stop(
       "CAS store at ",
@@ -475,6 +485,33 @@
       " (",
       path,
       "). Configure a separate directory",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+.path_check_direct_inputs <- function(path, action) {
+  inputs <- .config_direct_inputs()
+  if (!length(inputs)) {
+    return(invisible(NULL))
+  }
+  path <- .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  conflicts <- Filter(
+    function(input) .path_resolved_overlap(path, input),
+    inputs
+  )
+  if (length(conflicts)) {
+    stop(
+      "Cannot ",
+      action,
+      " ",
+      path,
+      ": overlaps a direct input for ",
+      names(conflicts)[[1L]],
+      " at ",
+      conflicts[[1L]],
+      ".",
       call. = FALSE
     )
   }
@@ -512,9 +549,12 @@
     return(invisible(FALSE))
   }
   target <- fs::path_real(path_dir)
+  .path_check_direct_inputs(target, "clear")
   .content_cache_protect(target)
   root <- fs::path_real(.path_get())
-  if (.path_can_relativise(root, target) && fs::path_has_parent(root, target)) {
+  if (
+    .path_can_relativise(root, target) && .path_within_resolved(root, target)
+  ) {
     stop(
       "Cannot clear the entire project or a directory containing it: ",
       target,
@@ -547,10 +587,12 @@
   protected <- protected[file.exists(protected)]
   if (
     length(protected) &&
-      any(
-        fs::path_has_parent(fs::path_real(protected), target) |
-          fs::path_has_parent(target, fs::path_real(protected))
-      )
+      any(vapply(
+        fs::path_real(protected),
+        .path_resolved_overlap,
+        TRUE,
+        other = target
+      ))
   ) {
     stop(
       "Cannot clear a directory overlapping project state: ",

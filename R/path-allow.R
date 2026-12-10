@@ -193,6 +193,28 @@ projr_path_allow_rm <- function(paths = "*", projects = NULL) {
   fs::path_has_parent(path, dir)
 }
 
+# The inputs are resolved absolute paths. Confirm alternate spellings on the
+# filesystem itself because case sensitivity varies by volume.
+.path_within_resolved <- function(path, dir) {
+  if (fs::path_has_parent(path, dir)) {
+    return(TRUE)
+  }
+  if (!fs::path_has_parent(tolower(path), tolower(dir))) {
+    return(FALSE)
+  }
+  depth <- length(fs::path_split(dir)[[1L]])
+  parts <- fs::path_split(path)[[1L]][seq_len(depth)]
+  ancestor <- do.call(fs::path, as.list(parts))
+  info <- fs::file_info(c(ancestor, dir), follow = TRUE, fail = FALSE)
+  isTRUE(
+    info$device_id[1L] == info$device_id[2L] && info$inode[1L] == info$inode[2L]
+  )
+}
+
+.path_resolved_overlap <- function(path, other) {
+  .path_within_resolved(path, other) || .path_within_resolved(other, path)
+}
+
 .path_is_fs_root <- function(path) {
   parts <- fs::path_split(path)[[1L]]
   length(parts) <= if (startsWith(parts[[1L]], "//")) 2L else 1L
