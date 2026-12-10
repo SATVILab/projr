@@ -318,11 +318,17 @@
     path,
     all = TRUE,
     recurse = TRUE,
-    regexp = paste0("/(?:", paste(.regex_escape(markers), collapse = "|"), ")$")
+    regexp = paste0(
+      "/(?:",
+      paste(.regex_escape(markers), collapse = "|"),
+      ")$"
+    ),
+    ignore.case = TRUE
   ))
+  folded <- tolower(paths)
   unique(unlist(
     lapply(paste0("/", markers), function(marker) {
-      matched <- paths[endsWith(paths, marker)]
+      matched <- paths[endsWith(folded, tolower(marker))]
       substr(matched, 1L, nchar(matched) - nchar(marker))
     }),
     use.names = FALSE
