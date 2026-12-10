@@ -51,10 +51,13 @@ if (tier %in% c("standard", "comprehensive")) {
 if (tier == "comprehensive") {
   suites <- c(
     suites,
+    "build-cas-safety",
+    "build-defaults",
     "build-engines",
     "build-lock",
     "build-recovery",
     "cas-read",
+    "local-archive-layout",
     "path-allow",
     "publication-recovery",
     "publication-retry",
