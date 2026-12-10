@@ -25,16 +25,12 @@
   fs::dir_create(stage)
   # A direct producer read is pinned to one Git commit. Fetch its tracked
   # project locator from the same commit used for YAML and ordinary manifests.
-  if (type == "github" && !is.null(producer$read) && is.null(project)) {
-    # The locator is built from the resolved project path (/private/var on
-    # macOS), so resolve it here too.
-    project <- fs::dir_create(file.path(stage, "producer"))
-    project <- as.character(fs::path_real(project))
-    locator <- .cas_gh_locator(project, key, snapshot)
-    contents <- producer$read(as.character(fs::path_rel(locator, project)))
+  locator_bytes <- if (
+    type == "github" && !is.null(producer$read) && is.null(project)
+  ) {
+    contents <- producer$read(.cas_gh_locator_key(key, snapshot))
     if (!is.null(contents)) {
-      fs::dir_create(dirname(locator))
-      writeBin(charToRaw(contents), locator)
+      charToRaw(contents)
     }
   }
   store <- .cas_open(
@@ -44,7 +40,8 @@
     workspace = stage,
     project = project,
     write = FALSE,
-    snapshot = snapshot
+    snapshot = snapshot,
+    locator_bytes = locator_bytes
   )$store
   store <- .cas_store_access(store)
   snapshots <- if (is.null(snapshot)) {

@@ -194,6 +194,9 @@ test_that("public GitHub CAS reads use the producer branch's exact locator", {
     list(charToRaw(config), readBin(locator, "raw", n = file.size(locator))),
     c("_projr.yml", relative)
   )
+  local_mocked_bindings(.cas_gh_locator = function(...) {
+    stop("GitHub producer reads must use the repo-relative locator")
+  })
   sha <- strrep("6", 40L)
   previous <- .test_github_request(function(req) {
     base <- "/repos/fixture/producer/"
