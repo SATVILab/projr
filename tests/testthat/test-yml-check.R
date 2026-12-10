@@ -371,6 +371,21 @@ test_that("raw paths are checked through symlinks to reserved directories", {
   expect_true(projr_yml_check())
   fs::dir_delete("manual-data")
   expect_true(projr_yml_check())
+
+  proposed <- .version_run_onwards_get("patch", initial = "0.0.1")
+  version_alias <- .version_v_add(proposed$desc[["run"]])
+  expect_true(file.symlink(fs::path_abs("man"), version_alias))
+  withr::defer(unlink(version_alias))
+  config <- yaml::read_yaml("_projr.yml")
+  config$directories[["raw-data"]]$path <- "@version/input"
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    projr_build_patch(msg = "Reject reserved version path", project = project),
+    message,
+    class = "projr_config_error"
+  )
+  expect_false(dir.exists(".projr/recovery"))
+  expect_false(file.exists(.source_record_path("raw-data")))
 })
 
 test_that(".yml_dir_check_label_ignore validates ignore settings", {
