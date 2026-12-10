@@ -9,6 +9,12 @@
   stable while the consumer runs (#1305).
 * `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
   build so the project can select its library and other startup settings.
+* Check local output, build cache and archive paths before they can overwrite
+  versioned data or clear a checkout, raw inputs or a CAS store.
+* With post-build output cleanup, verify unchanged file bytes before deleting
+  old results. Files rewritten with the same size and timestamp survive.
+* Reject filename collisions that would lose files on a case-insensitive
+  local archive filesystem.
 * Ignore `.projr-source-*` staging directories in Git, R package builds and
   raw-input scans. An input directory containing only abandoned stages still
   triggers an `if-empty` fetch. Keep rollback backups on disk during
