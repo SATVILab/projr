@@ -59,11 +59,13 @@ if (tier == "comprehensive") {
     "cas-read",
     "local-archive-case",
     "local-archive-layout",
+    "log-transfer",
     "path-allow",
     "publication-recovery",
     "publication-retry",
     "reconcile",
     "safety-offline",
+    "stage-build",
     "yml-check"
   )
 }
