@@ -712,29 +712,16 @@ projr_source <- function(
   root,
   enabled
 ) {
-  requested <- source[["version"]]
-  exact <- grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
   fs::dir_create(workspace)
-  # Read the whole history so an earlier row can stand for an unchanged label.
-  resolved <- source[["resolved"]] %||%
-    .get_resolve(
-      source[["type"]],
-      NULL,
-      source[["title"]],
-      NULL,
-      .source_from(source, labels),
-      if (exact) requested,
-      workspace,
-      all_versions = TRUE,
-      reads = reads
-    )
+  resolved <- .source_archive_resolve(
+    source,
+    ref,
+    workspace,
+    .source_from(source, labels),
+    reads
+  )
   store <- resolved[["sources"]][[1L]]
-  version <- if (requested == "latest") {
-    resolved[["version"]]
-  } else {
-    .source_version_match(store, requested, ref)
-  }
-  .prune_assert_active(version, store$pub_generation$retired, store$root)
+  version <- resolved[["version"]]
   explicit <- isTRUE(source[["explicit"]])
   plans <- list()
   for (label in labels) {
@@ -776,6 +763,40 @@ projr_source <- function(
   }
   .pub_check_source_generations(resolved$sources)
   plans
+}
+
+.source_archive_resolve <- function(
+  source,
+  ref,
+  workspace,
+  from = .source_from(source),
+  reads = new.env(parent = emptyenv())
+) {
+  requested <- source[["version"]]
+  exact <- grepl("^[0-9]+[.][0-9]+[.][0-9]+$", requested)
+  # Read the whole history so an earlier row can stand for an unchanged label.
+  resolved <- source[["resolved"]] %||%
+    .get_resolve(
+      source[["type"]],
+      NULL,
+      source[["title"]],
+      NULL,
+      from,
+      if (exact) requested,
+      workspace,
+      all_versions = TRUE,
+      reads = reads
+    )
+  store <- resolved[["sources"]][[1L]]
+  if (requested != "latest") {
+    resolved[["version"]] <- .source_version_match(store, requested, ref)
+  }
+  .prune_assert_active(
+    resolved[["version"]],
+    store$pub_generation$retired,
+    store$root
+  )
+  resolved
 }
 
 # The latest completed version within a requested major (`x`) or minor (`x.y`).
@@ -1256,11 +1277,27 @@ projr_source <- function(
   identical(source[["mode"]], "direct")
 }
 
+.source_direct_dev <- function(source, ref) {
+  root <- as.character(fs::path_real(.path_get()))
+  producer <- .path_resolve_root(.source_project_def(source)[["path"]])
+  if (
+    dir.exists(producer) &&
+      identical(root, as.character(fs::path_real(producer)))
+  ) {
+    stop(
+      "Direct inputs require a separate producer checkout: ",
+      ref,
+      call. = FALSE
+    )
+  }
+  .source_dev_outputs(source, ref)
+}
+
 .source_direct_inputs <- function(sources, output_run) {
   active <- Filter(function(source) source[["cue"]] != "never", sources)
   direct <- Filter(.source_is_direct, active)
   if (!length(direct)) {
-    return(character())
+    return(list())
   }
   if (output_run) {
     stop(
@@ -1269,21 +1306,15 @@ projr_source <- function(
     )
   }
   .source_check_labels(active)
-  root <- as.character(fs::path_real(.path_get()))
-  paths <- lapply(names(direct), function(ref) {
+  lapply(names(direct), function(ref) {
     source <- direct[[ref]]
-    producer <- .path_resolve_root(.source_project_def(source)[["path"]])
-    if (
-      dir.exists(producer) &&
-        identical(root, as.character(fs::path_real(producer)))
-    ) {
-      stop(
-        "Direct inputs require a separate producer checkout: ",
-        ref,
-        call. = FALSE
-      )
+    .yml_check_remote_fetch(source, paste0("build.source.", ref))
+    plan <- if (source[["type"]] == "local") {
+      .source_direct_local(source, ref)
+    } else {
+      .source_direct_dev(source, ref)
     }
-    paths <- .source_dev_outputs(source, ref)$dirs
+    paths <- plan$dirs
     unreadable <- paths[file.access(paths, 5L) != 0L]
     if (length(unreadable)) {
       stop(
@@ -1295,9 +1326,9 @@ projr_source <- function(
         call. = FALSE
       )
     }
-    paths
+    plan$remote <- ref
+    plan
   })
-  unlist(paths, use.names = TRUE)
 }
 
 # url and zenodo: one download serves every selected label. A pinned URL or a

@@ -488,7 +488,11 @@ projr_build_dev <- function(
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
   sources <- .yml_build_source_get(NULL)
-  direct_inputs <- .source_direct_inputs(sources, output_run)
+  direct_sources <- .source_direct_inputs(sources, output_run)
+  direct_inputs <- unlist(
+    lapply(direct_sources, `[[`, "dirs"),
+    use.names = TRUE
+  )
   if (length(direct_inputs)) {
     config$direct_inputs <- direct_inputs
     restore_planning()
@@ -660,8 +664,12 @@ projr_build_dev <- function(
         restore_project <- .build_engines_backup_project(engines)
         on.exit(restore_project(), add = TRUE, after = FALSE)
         documents <- .build_document_sources(engines)
-        for (label in names(direct_inputs)) {
-          .cli_debug("Reading {label} directly from {direct_inputs[[label]]}")
+        for (source in direct_sources) {
+          for (label in names(source$dirs)) {
+            .cli_debug(
+              "Reading {label} directly from {source$remote} at {source$version}: {source$dirs[[label]]}"
+            )
+          }
         }
         .build_pre(
           bump_component,

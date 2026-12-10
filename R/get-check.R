@@ -1047,7 +1047,7 @@ projr_restore_check <- function(
     if (!verify) {
       issues <- .check_compare_names(files, snap, label)
       if (!length(issues)) {
-        return(list(ok = TRUE, available = TRUE, verified = FALSE))
+        return(list(ok = TRUE, available = TRUE, verified = FALSE, path = path))
       }
       if (is.null(best)) {
         best <- list(
@@ -1071,7 +1071,7 @@ projr_restore_check <- function(
       files = files
     )
     if (!length(issues)) {
-      return(list(ok = TRUE, available = TRUE, verified = TRUE))
+      return(list(ok = TRUE, available = TRUE, verified = TRUE, path = path))
     }
     if (is.null(best)) {
       best <- list(
