@@ -322,3 +322,104 @@ test_that("project remotes are validated and read-only", {
     expect_error(.yml_build_dest_resolve(.yml_get("default")), "read-only")
   })
 })
+
+test_that("dev sync-diff stages and verifies only the files it installs", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  producer <- .test_project_producer(base)
+  output <- file.path(producer, ".projr", "v0.1.0-1", "output")
+  changed <- file.path(output, "x.txt")
+  writeLines("untouched", file.path(output, "y.txt"))
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev"),
+    list(`raw-data` = "output")
+  )
+  withr::local_dir(consumer)
+  withr::local_envvar(PROJR_PROFILE = "")
+  config <- .yml_get("default")
+  config$build$source$analysis$cue <- "if-change"
+  config$build$source$analysis$inspect <- "manifest"
+  config$build$source$analysis$strategy <- "sync-diff"
+  .yml_set(config)
+
+  inputs <- fs::path_abs("inputs")
+  empty_counts <- list(
+    staged = character(),
+    verified = character(),
+    installed = character()
+  )
+  counts <- empty_counts
+  hash <- .restore_build_hashes
+  move <- .source_move
+  record <- .source_record_write
+  fail_record <- FALSE
+  local_mocked_bindings(
+    .restore_build_hashes = function(path, ...) {
+      hashes <- hash(path, ...)
+      if (startsWith(basename(dirname(path)), ".projr-source-")) {
+        counts$staged <<- c(counts$staged, sort(.hash_dir_files(path)))
+        counts$verified <<- c(counts$verified, names(hashes))
+      }
+      hashes
+    },
+    .source_move = function(from, to) {
+      if (fs::path_has_parent(fs::path_abs(to), inputs)) {
+        counts$installed <<- c(counts$installed, basename(to))
+      }
+      move(from, to)
+    },
+    .source_record_write = function(plan) {
+      if (fail_record) {
+        stop("planned record failure")
+      }
+      record(plan)
+    }
+  )
+
+  both <- c("x.txt", "y.txt")
+  expect_true(projr_source())
+  expect_identical(
+    counts,
+    list(staged = both, verified = both, installed = both)
+  )
+  untouched <- file.path(inputs, "y.txt")
+  Sys.setFileTime(untouched, as.POSIXct("2000-01-01", tz = "UTC"))
+  original_mtime <- file.mtime(untouched)
+
+  counts <- empty_counts
+  expect_true(projr_source())
+  expect_identical(counts, empty_counts)
+
+  counts <- empty_counts
+  writeLines("second version", changed)
+  expect_true(projr_source())
+  expect_identical(
+    counts,
+    list(staged = "x.txt", verified = "x.txt", installed = "x.txt")
+  )
+  expect_identical(readLines(file.path(inputs, "x.txt")), "second version")
+  expect_identical(readLines(untouched), "untouched")
+  expect_identical(file.mtime(untouched), original_mtime)
+  snapshot <- .source_dir_snapshot(output)
+  fetch_record <- .source_record_read("raw-data")
+  expect_identical(fetch_record$files, snapshot$files)
+  expect_identical(fetch_record$snapshot, snapshot$id)
+
+  record_path <- .source_record_path("raw-data")
+  record_before <- .pub_file_bytes(record_path)
+  counts <- empty_counts
+  writeLines("third version", changed)
+  writeLines("local edit", file.path(inputs, "x.txt"))
+  expect_error(projr_source(), "local changes", class = "projr_source_conflict")
+  expect_identical(counts, empty_counts)
+  expect_identical(readLines(file.path(inputs, "x.txt")), "local edit")
+  expect_identical(.pub_file_bytes(record_path), record_before)
+
+  writeLines("second version", file.path(inputs, "x.txt"))
+  fail_record <- TRUE
+  expect_error(projr_source(), "planned record failure")
+  expect_identical(readLines(file.path(inputs, "x.txt")), "second version")
+  expect_identical(file.mtime(untouched), original_mtime)
+  expect_identical(.pub_file_bytes(record_path), record_before)
+})

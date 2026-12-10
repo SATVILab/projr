@@ -1148,6 +1148,16 @@ projr_source <- function(
     "current"
   }
   if (length(write) && is.null(plan[["conflict"]])) {
+    if (
+      !is.null(store[["dir"]]) &&
+        identical(source[["type"]], "project") &&
+        identical(source[["cue"]], "if-change") &&
+        identical(source[["inspect"]], "manifest") &&
+        identical(source[["strategy"]], "sync-diff")
+    ) {
+      # The full snapshot remains the basis of the fetch record and conflict checks.
+      fetch <- if (is.null(select)) write else unname(picked[write])
+    }
     plan[["staging"]] <- download()
   }
   if (is.null(plan[["conflict"]])) {

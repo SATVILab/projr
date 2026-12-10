@@ -3,6 +3,8 @@
 * `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
   build so the project can select its library and other startup settings.
 * Close streamed upload files when GitHub and Zenodo requests finish or fail.
+* Stage and verify only changed files when fetching local project dev outputs
+  with `sync-diff`, `inspect: manifest` and `cue: if-change` (#1312).
 
 # projr 0.23.2
 

@@ -435,6 +435,7 @@ test_that("a dev-stage project source copies only the selection", {
   )
   writeLines("0.1.0-1", file.path(producer, "VERSION"))
   writeLines("a", file.path(dev, "keep", "a.txt"))
+  writeLines("c", file.path(dev, "keep", "c.txt"))
   writeLines("b", file.path(dev, "b.txt"))
   consumer <- file.path(base, "consumer")
   fs::dir_create(file.path(consumer, "inputs"))
@@ -449,6 +450,9 @@ test_that("a dev-stage project source copies only the selection", {
       build = list(
         source = list(
           analysis = list(
+            cue = "if-change",
+            inspect = "manifest",
+            strategy = "sync-diff",
             content = list(`raw-data` = list(from = "output", root = "keep"))
           )
         )
@@ -466,7 +470,17 @@ test_that("a dev-stage project source copies only the selection", {
       copy(fn, ...)
     })
     .test_select_run()
+    expect_identical(copied, c("keep/a.txt", "keep/c.txt"))
+    expect_identical(
+      list.files("inputs", recursive = TRUE),
+      c("a.txt", "c.txt")
+    )
+
+    copied <- NULL
+    writeLines("changed", file.path(dev, "keep", "a.txt"))
+    .test_select_run()
     expect_identical(copied, "keep/a.txt")
-    expect_identical(list.files("inputs", recursive = TRUE), "a.txt")
+    expect_identical(readLines("inputs/a.txt"), "changed")
+    expect_identical(readLines("inputs/c.txt"), "c")
   })
 })
