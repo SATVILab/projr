@@ -1,3 +1,8 @@
+# projr (development version)
+
+* Read GitHub CAS locators without temporary filesystem paths and shorten the
+  private reproduction worktree paths on Windows.
+
 # projr 0.23.2
 
 * Dev builds can read whole directories in local `archive` and `latest`
