@@ -184,6 +184,65 @@ test_that("output clearing rechecks paths after a hook or script redirects them"
   }
 })
 
+test_that("post clearing keeps rewritten bytes with the same size and timestamp", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  fs::dir_create("results")
+  writeLines("old result", "results/report.txt")
+  writeLines("new result", "incoming.txt")
+  writeLines("unchanged", "results/stale.txt")
+  Sys.setFileTime(
+    c("results/report.txt", "incoming.txt"),
+    as.POSIXct("2024-01-01", tz = "UTC")
+  )
+  writeLines(
+    "stopifnot(file.copy('incoming.txt', 'results/report.txt', overwrite = TRUE, copy.date = TRUE))",
+    "report.R"
+  )
+  yaml::write_yaml(
+    list(
+      directories = list(output = list(path = "results")),
+      build = list(git = FALSE),
+      dev = list(scripts = "report.R")
+    ),
+    "_projr.yml"
+  )
+
+  expect_true(projr_build_dev(project = project, clear_output = "post"))
+  expect_identical(readLines("results/report.txt"), "new result")
+  expect_false(file.exists("results/stale.txt"))
+})
+
+test_that("post clearing preserves redirected links without reading their targets", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  fs::dir_create("results")
+  file.symlink("../absent-before", "results/report")
+  file.symlink("../absent-before", "results/stale")
+  writeLines(
+    c(
+      "unlink('results/report')",
+      "stopifnot(file.symlink('../absent-after', 'results/report'))"
+    ),
+    "report.R"
+  )
+  yaml::write_yaml(
+    list(
+      directories = list(output = list(path = "results")),
+      build = list(git = FALSE),
+      dev = list(scripts = "report.R")
+    ),
+    "_projr.yml"
+  )
+
+  expect_true(projr_build_dev(project = project, clear_output = "post"))
+  expect_identical(Sys.readlink("results/report"), "../absent-after")
+  expect_false(fs::link_exists("results/stale"))
+})
+
 test_that("a development build on a released version moves to its successor", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
