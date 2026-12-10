@@ -74,7 +74,7 @@
   key <- .build_clear_post_key()
   path_dir <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
   .dir_clear_check(path_dir)
-  .build_check_clear_raw_overlap(label, path_dir)
+  .build_check_clear_raw_overlap(path_dir, paste("output directory", label))
   state <- .build_clear_post_state[[key]] %||% list()
   files <- .build_clear_post_files(path_dir)
   state[[label]] <- list(
@@ -93,7 +93,7 @@
   if (!dir.exists(path_dir) || (!is.null(before) && !length(before$files))) {
     return(invisible(FALSE))
   }
-  .build_check_clear_raw_overlap(label, path_dir)
+  .build_check_clear_raw_overlap(path_dir, paste("output directory", label))
   if (is.null(before)) {
     return(.dir_clear_build(path_dir))
   }
@@ -197,11 +197,18 @@
   invisible(clear_old_builds)
 }
 
-.build_clear_old_outside_cas <- function(paths) {
+.build_clear_old_unprotected <- function(paths) {
   protected <- vapply(
     paths,
     function(path) {
       resolved <- .path_resolve_links(.path_resolve_root(path))
+      raw <- .build_clear_raw_conflict(resolved)
+      if (length(raw)) {
+        .cli_info(
+          "Keeping {path} because it overlaps raw input {names(raw)} at {raw}."
+        )
+        return(TRUE)
+      }
       store <- .path_find_cas_overlap(resolved)
       if (!length(store)) {
         return(FALSE)
@@ -232,7 +239,7 @@
     return(invisible(FALSE))
   }
   # Convert relative paths to full paths
-  path_dir_vec_full <- .build_clear_old_outside_cas(file.path(
+  path_dir_vec_full <- .build_clear_old_unprotected(file.path(
     path_dir,
     path_dir_vec
   ))
@@ -256,7 +263,7 @@
   dir_vec <- path_dir |>
     .dir_ls(recursive = FALSE) |>
     .dir_build_version_dirs()
-  dirs <- .build_clear_old_outside_cas(file.path(path_dir, dir_vec))
+  dirs <- .build_clear_old_unprotected(file.path(path_dir, dir_vec))
   if (!length(dirs)) {
     return(invisible(TRUE))
   }

@@ -60,6 +60,51 @@ test_that("development builds keep earlier build folders by default", {
   expect_error(projr_yml_check(), "dev.clear-old-builds")
 })
 
+test_that("build staging cleanup preserves declared raw inputs", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  raw <- "scratch/projr/dev/inputs"
+  fs::dir_create(raw)
+  input <- file.path(raw, "data.txt")
+  writeLines("local raw bytes", input)
+  writeLines("writeLines('ran', 'hook-marker')", "hook.R")
+  writeLines(
+    "writeLines(readLines(projr::projr_path_get('raw-data', 'data.txt')), 'report.txt')",
+    "report.R"
+  )
+  yaml::write_yaml(
+    list(
+      directories = list(
+        cache = list(path = "scratch", projr = TRUE),
+        `raw-data` = list(path = raw)
+      ),
+      build = list(git = FALSE),
+      dev = list(
+        scripts = "report.R",
+        hooks = list(pre = "hook.R"),
+        `clear-old-builds` = TRUE
+      )
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(
+    projr_build_dev(project = project, clear_output = "never"),
+    "Cannot clear build staging directory .*overlaps raw input raw-data"
+  )
+  expect_true(file.exists(input))
+  expect_false(any(file.exists(c("hook-marker", "report.txt"))))
+
+  writeLines("0.0.1-1", "VERSION")
+  stale <- "scratch/projr/v0.0.0"
+  fs::dir_create(stale)
+  expect_true(projr_build_dev(project = project, clear_output = "never"))
+  expect_identical(readLines(input), "local raw bytes")
+  expect_identical(readLines("report.txt"), "local raw bytes")
+  expect_false(dir.exists(stale))
+})
+
 test_that("post clearing protects the checkout and clears a sibling output", {
   skip_if(.is_test_select())
   base <- withr::local_tempdir()
