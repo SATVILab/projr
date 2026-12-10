@@ -85,6 +85,59 @@ test_that("a failed upload is logged as failed", {
   )))
 })
 
+test_that("file uploads close their connection after failures and retries", {
+  skip_if(.is_test_select())
+  body <- withr::local_tempfile()
+  payload <- charToRaw("upload payload")
+  writeBin(payload, body)
+  withr::local_envvar(
+    PROJR_ZENODO_API = "https://zenodo.fixture.invalid/api",
+    ZENODO_TOKEN = "fixture-token"
+  )
+
+  body_options <- NULL
+  local_mocked_bindings(
+    handle_setopt = function(handle, ...) {
+      opts <- list(...)
+      if (!is.null(opts$readfunction)) body_options <<- opts
+    },
+    .package = "curl"
+  )
+  is_open <- function() body %in% showConnections()[, "description"]
+  calls <- 0L
+  local_mocked_bindings(.gh_request_fetch = function(...) {
+    expect_false(is_open())
+    calls <<- calls + 1L
+    if (calls == 1L) {
+      expect_identical(body_options$readfunction(3L), payload[1:3])
+      stop("upload interrupted", call. = FALSE)
+    }
+
+    # With a known length curl can finish without a short read.
+    expect_identical(body_options$readfunction(length(payload)), payload)
+    body_options$seekfunction(0)
+    expect_identical(body_options$readfunction(length(payload)), payload)
+    status <- if (calls == 2L) 429L else 201L
+    list(
+      status_code = status,
+      headers = charToRaw(sprintf(
+        "HTTP/1.1 %s\r\nRetry-After: 0\r\n\r\n",
+        status
+      )),
+      content = raw()
+    )
+  })
+  expect_error(
+    .gh_request("PUT", "https://fixture.invalid/upload", body_file = body),
+    "upload interrupted"
+  )
+  expect_false(is_open())
+  reply <- .zen_call("PUT", "files/a/payload", "test upload", body_file = body)
+  expect_identical(reply$status, 201L)
+  expect_identical(calls, 3L)
+  expect_false(is_open())
+})
+
 test_that("a logged session writes its own log under .projr/logs", {
   skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
