@@ -343,17 +343,11 @@ test_that("a fresh reproduction uses the build's published locator but keeps its
       "--",
       ".projr/remotes"
     )
-    run_git <- .git_run_write
+    read_baseline <- .reproduce_baseline
     worktree_path <- NULL
-    local_mocked_bindings(.git_run_write = function(args, ...) {
-      if (identical(args[3:4], c("worktree", "add"))) {
-        worktree_path <<- args[[7L]]
-        relative <- as.character(fs::path_rel(worktree_path, base))
-        # The Windows check's fixture parent was about 60 characters long.
-        full_length <- 60L + nchar(relative) + max(nchar(metadata_paths)) + 2L
-        expect_lt(full_length, 260L)
-      }
-      run_git(args, ...)
+    local_mocked_bindings(.reproduce_baseline = function(...) {
+      worktree_path <<- as.character(fs::path_real(getwd()))
+      read_baseline(...)
     })
     replay <- projr_reproduce(
       producer,
@@ -370,6 +364,12 @@ test_that("a fresh reproduction uses the build's published locator but keeps its
       readLines(file.path(replay$path, "result", "answer")),
       "replayed"
     )
+    parent <- fs::path_real(base)
+    expect_true(fs::path_has_parent(worktree_path, parent))
+    relative <- as.character(fs::path_rel(worktree_path, parent))
+    # The Windows check's fixture parent was about 60 characters long.
+    full_length <- 60L + nchar(relative) + max(nchar(metadata_paths)) + 2L
+    expect_lt(full_length, 260L)
     expect_false(dir.exists(dirname(worktree_path)))
     earlier <- .reproduce_checkout(
       producer,
