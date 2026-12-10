@@ -579,10 +579,11 @@
         pre = FALSE,
         empty = empty
       )
-      store <- .path_find_cas_overlap(path)
+      store <- .cas_local_ancestor(path)
       if (length(store)) {
         .dest_local_layout_conflict(entry$title, "a CAS store", store)
       }
+      .dest_local_protect_payload(path, entry$title)
     }
   }
   invisible(TRUE)

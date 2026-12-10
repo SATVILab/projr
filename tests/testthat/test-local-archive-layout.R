@@ -466,7 +466,7 @@ test_that("simultaneous local destinations only share compatible archive paths",
   })
 })
 
-test_that("a versioned diff leaves a CAS store in the selected version intact", {
+test_that("a versioned diff protects CAS stores and checkouts in its destination", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
@@ -525,6 +525,29 @@ test_that("a versioned diff leaves a CAS store in the selected version intact", 
       file.path(version_path, "nested"),
       file.path(retained, "nested")
     )
+    checkout <- fs::path_abs(file.path(version_path, "nested-checkout"))
+    fs::dir_create(checkout)
+    gert::git_init(checkout)
+    writeLines("unfinished work", file.path(checkout, "notes.txt"))
+    checkout_files <- fs::dir_ls(
+      checkout,
+      all = TRUE,
+      recurse = TRUE,
+      type = "file"
+    )
+    checkout_hashes <- tools::md5sum(checkout_files)
+
+    expect_error(
+      projr_build_patch(msg = "Publish versioned diff", project = project),
+      "overlaps a checkout.*archive/raw-data/.*/nested-checkout",
+      class = "projr_config_error"
+    )
+    expect_identical(readLines("VERSION"), before)
+    expect_false(file.exists("hook-ran"))
+    expect_false(file.exists(file.path(version_path, "source.txt")))
+    expect_identical(tools::md5sum(checkout_files), checkout_hashes)
+
+    fs::file_move(checkout, file.path(retained, "nested-checkout"))
     expect_true(projr_build_patch(
       msg = "Publish versioned diff",
       project = project
@@ -535,5 +558,14 @@ test_that("a versioned diff leaves a CAS store in the selected version intact", 
     )
     retained_objects <- file.path(retained, fs::path_rel(objects, version_path))
     expect_identical(unname(tools::md5sum(retained_objects)), unname(hashes))
+    kept_checkout <- file.path(
+      retained,
+      "nested-checkout",
+      fs::path_rel(checkout_files, checkout)
+    )
+    expect_identical(
+      unname(tools::md5sum(kept_checkout)),
+      unname(checkout_hashes)
+    )
   })
 })
