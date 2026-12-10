@@ -49,9 +49,9 @@ projr_path_get(
   logical. When `TRUE` (the default), stage outputs, documentation and
   package data under the configured cache for the current build version.
   When `FALSE`, return their configured final paths. Both settings use
-  the producer's directory for direct inputs in a development build and
-  leave that directory untouched. Other input and cache directories use
-  their configured paths.
+  the resolved source directory for direct inputs in a development build
+  and leave that directory untouched. Other input and cache directories
+  use their configured paths.
 
 ## Value
 

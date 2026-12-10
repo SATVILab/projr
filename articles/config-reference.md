@@ -430,10 +430,10 @@ whole**, and can name any remote type.
 | `build.source.content.<label>.from` | Remote label | `<label>` | The remote’s label for ours. |
 | `build.source.content.<label>.root` | Relative folder path, `/`-separated, no patterns | None | Only files under it are fetched, installed without the `root` prefix. |
 | `build.source.content.<label>.files` | List of patterns | All files | Relative to `root`. `*` and `?` match within a folder, `**` across folders; `!` excludes; later patterns win. Each including pattern must match a file. See [selecting files](https://satvilab.github.io/projr/articles/configuration.html#selecting-files-within-a-remote-label). |
-| `build.source.<name>.mode` | `copy`, `direct` | `copy` | Per source. `direct` requires a dev build, a local `project` remote with `stage: dev`, and whole-directory mappings. See [reading development outputs in place](https://satvilab.github.io/projr/articles/configuration.html#reading-development-outputs-in-place). |
+| `build.source.<name>.mode` | `copy`, `direct` | `copy` | Per source. `direct` requires a dev build and whole-directory mappings. It supports local `project` remotes with `stage: dev`, local archives, and local `latest` remotes with a directory for each label. See [reading development outputs in place](https://satvilab.github.io/projr/articles/configuration.html#reading-development-outputs-in-place). |
 | `build.source.version`, `build.source.<name>.version` | `latest`, `x`, `x.y`, `x.y.z` | `latest` | Must be `latest` for `url`, `zenodo` and `stage: dev` project remotes. |
 | `build.source.cue`, `build.source.<name>.cue` | `if-empty`, `if-change`, `always`, `never` | `if-empty` | [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md) defaults to `if-change`. Direct mode resolves paths at the start of every build unless `cue: never`. |
-| `build.source.inspect`, `build.source.<name>.inspect` | `manifest`, `file`, `none` | `manifest` |  |
+| `build.source.inspect`, `build.source.<name>.inspect` | `manifest`, `file`, `none` | `manifest` | For direct reads from local `archive` and `latest` remotes, `manifest` checks file names and `file` also verifies hashes in place. |
 | `build.source.strategy`, `build.source.<name>.strategy` | `sync-diff`, `sync-purge`, `download-all`, `download-missing` | `sync-diff` |  |
 | `build.source.conflict`, `build.source.<name>.conflict` | `error`, `local`, `remote` | `error` | What to do with locally edited files. |
 
