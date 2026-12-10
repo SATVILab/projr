@@ -34,6 +34,9 @@ Thank you for your interest in contributing to `projr`.
    ```
 6. Add a bullet to `NEWS.md` for user-visible changes.
 
+See the [manual workflow tests](.github/live-remotes.md) for credential-free
+single-checkout and compendium runs, plus optional live backend checks.
+
 ## Code of Conduct
 
 Please note that this project is released with a

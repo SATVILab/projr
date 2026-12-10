@@ -1,5 +1,8 @@
 # projr (development version)
 
+* `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
+  build so the project can select its library and other startup settings.
+* Close streamed upload files when GitHub and Zenodo requests finish or fail.
 * Read GitHub CAS locators without temporary filesystem paths and shorten the
   private reproduction worktree paths on Windows.
 

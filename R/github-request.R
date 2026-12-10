@@ -58,7 +58,8 @@
       postfields = charToRaw(enc2utf8(as.character(json)))
     )
   } else if (!is.null(body_file)) {
-    .gh_request_stream_file(handle, body_file)
+    close_body <- .gh_request_stream_file(handle, body_file)
+    on.exit(close_body(), add = TRUE)
     finish_upload <- .transfer_log_start(
       handle,
       basename(body_file),
@@ -117,7 +118,8 @@
 
 # Stream `path` as the request body without reading it into memory (the
 # options httr::upload_file() used). The seek callback lets libcurl rewind
-# when it must resend the body.
+# when it must resend the body. The caller closes the file when the request
+# ends, since libcurl can stop reading without reaching EOF.
 .gh_request_stream_file <- function(handle, path) {
   con <- NULL
   open_con <- function() {
@@ -129,20 +131,15 @@
   curl::handle_setopt(
     handle,
     post = TRUE,
-    readfunction = function(nbytes, ...) {
-      bytes <- readBin(open_con(), "raw", nbytes)
-      if (length(bytes) < nbytes) {
-        close(con)
-        con <<- NULL
-      }
-      bytes
-    },
+    readfunction = function(nbytes, ...) readBin(open_con(), "raw", nbytes),
     seekfunction = function(offset, ...) {
       seek(open_con(), where = offset)
     },
     postfieldsize_large = file.size(path)
   )
-  invisible(handle)
+  invisible(function() {
+    if (!is.null(con)) close(con)
+  })
 }
 
 # Drop NULL elements, as httr did before encoding a JSON body.
