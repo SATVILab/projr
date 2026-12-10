@@ -500,7 +500,7 @@ projr_build_dev <- function(
     restore_planning <- .config_scope(config)
     sources <- Filter(Negate(.source_is_direct), sources)
   }
-  .build_check_clear_outputs(clear_output)
+  .build_check_writable_paths(clear_output)
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   mode <- .pipeline_mode(bump_component)

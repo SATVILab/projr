@@ -458,6 +458,29 @@
 # clearing
 # ---------------------
 
+.path_find_cas_overlap <- function(path) {
+  store <- .cas_local_ancestor(path)
+  if (length(store)) store else .cas_local_descendant(path)
+}
+
+.path_check_cas_write <- function(path, action) {
+  path <- .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  store <- .path_find_cas_overlap(path)
+  if (length(store)) {
+    stop(
+      "CAS store at ",
+      store,
+      " overlaps ",
+      action,
+      " (",
+      path,
+      "). Configure a separate directory",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 # remove directory contents
 .dir_clear <- function(
   path_dir,
@@ -535,6 +558,7 @@
       call. = FALSE
     )
   }
+  .path_check_cas_write(target, "the directory selected for clearing")
   invisible(TRUE)
 }
 

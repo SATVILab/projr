@@ -1,14 +1,20 @@
 # clear
 # -----------------
 
-.build_check_clear_outputs <- function(clear_output) {
-  if (clear_output == "never") {
-    return(invisible(NULL))
-  }
+.build_check_writable_paths <- function(clear_output) {
+  .path_check_cas_write(
+    .dir_get_cache_auto_version(profile = NULL),
+    "the build staging directory"
+  )
   for (label in .yml_dir_get_label_output(NULL)) {
     path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
-    .dir_clear_check(path)
-    .build_check_clear_raw_overlap(label, path)
+    if (clear_output != "never") {
+      .build_check_clear_raw_overlap(label, path)
+      if (.dir_clear_check(path)) {
+        next
+      }
+    }
+    .path_check_cas_write(path, paste("output directory", label))
   }
   invisible(NULL)
 }

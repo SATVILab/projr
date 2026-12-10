@@ -197,6 +197,26 @@
   invisible(clear_old_builds)
 }
 
+.build_clear_old_outside_cas <- function(paths) {
+  protected <- vapply(
+    paths,
+    function(path) {
+      resolved <- .path_resolve_links(.path_resolve_root(path))
+      store <- .path_find_cas_overlap(resolved)
+      if (!length(store)) {
+        return(FALSE)
+      }
+      .cli_info(
+        "Keeping {path} because it overlaps the CAS store at {store}.",
+        "Move the store to a separate directory to clear this build folder."
+      )
+      TRUE
+    },
+    logical(1L)
+  )
+  paths[!protected]
+}
+
 .build_clear_old_dev <- function() {
   current <- .dir_get_cache_auto_version(profile = NULL)
   path_dir <- dirname(current)
@@ -212,7 +232,13 @@
     return(invisible(FALSE))
   }
   # Convert relative paths to full paths
-  path_dir_vec_full <- file.path(path_dir, path_dir_vec)
+  path_dir_vec_full <- .build_clear_old_outside_cas(file.path(
+    path_dir,
+    path_dir_vec
+  ))
+  if (!length(path_dir_vec_full)) {
+    return(invisible(TRUE))
+  }
   .cli_debug(
     "Removing {length(path_dir_vec_full)} previous development build directories"
   )
@@ -230,12 +256,13 @@
   dir_vec <- path_dir |>
     .dir_ls(recursive = FALSE) |>
     .dir_build_version_dirs()
-  if (!length(dir_vec)) {
+  dirs <- .build_clear_old_outside_cas(file.path(path_dir, dir_vec))
+  if (!length(dirs)) {
     return(invisible(TRUE))
   }
-  .cli_debug("Removing {length(dir_vec)} build cache directories")
+  .cli_debug("Removing {length(dirs)} build cache directories")
   unlink(
-    file.path(path_dir, dir_vec),
+    dirs,
     recursive = TRUE,
     force = TRUE,
     expand = FALSE

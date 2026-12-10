@@ -191,6 +191,7 @@
   for (entry in state$dirs) {
     .path_check_no_links(state$root, fs::path_rel(entry$path, state$root))
     if (dir.exists(entry$path)) {
+      .path_check_cas_write(entry$path, "the output recovery directory")
       unlink(entry$path, recursive = TRUE, expand = FALSE)
     }
     if (entry$existed) {

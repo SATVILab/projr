@@ -96,8 +96,9 @@
       next
     }
 
-    # Get destination directory (will be created by .dir_move if needed)
-    dest_dir <- projr_path_get_dir(x, safe = FALSE)
+    # The move creates the destination after checking it.
+    dest_dir <- projr_path_get_dir(x, safe = FALSE, create = FALSE)
+    .path_check_cas_write(dest_dir, paste("the final", x, "directory"))
 
     # Move files from safe to unsafe directory
     .dir_move(source_dir, dest_dir)
