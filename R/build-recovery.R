@@ -181,6 +181,26 @@
   }
 }
 
+.build_recovery_restore_dir <- function(root, entry) {
+  .path_check_no_links(root, fs::path_rel(entry$path, root))
+  # An incomplete scan cannot rule out a store, so leave the directory alone.
+  store <- .path_find_cas_overlap(entry$path)
+  if (length(store)) {
+    return(paste0("CAS store at ", store))
+  }
+  if (
+    dir.exists(entry$path) &&
+      unlink(entry$path, recursive = TRUE, expand = FALSE) != 0L
+  ) {
+    return("could not remove the failed build's output")
+  }
+  if (entry$existed) {
+    fs::dir_create(dirname(entry$path))
+    .build_recovery_copy_dir(entry$copy, entry$path)
+  }
+  NULL
+}
+
 .build_recovery_restore <- function() {
   key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
   state <- .recovery_state[[key]]
@@ -191,18 +211,12 @@
   .path_check_no_links(state$root, state$metadata)
   blocked <- character()
   for (entry in state$dirs) {
-    .path_check_no_links(state$root, fs::path_rel(entry$path, state$root))
-    store <- .path_find_cas_overlap(entry$path)
-    if (length(store)) {
-      blocked <- c(blocked, paste0(entry$path, " (CAS store at ", store, ")"))
-      next
-    }
-    if (dir.exists(entry$path)) {
-      unlink(entry$path, recursive = TRUE, expand = FALSE)
-    }
-    if (entry$existed) {
-      fs::dir_create(dirname(entry$path))
-      .build_recovery_copy_dir(entry$copy, entry$path)
+    reason <- tryCatch(
+      .build_recovery_restore_dir(state$root, entry),
+      error = conditionMessage
+    )
+    if (!is.null(reason)) {
+      blocked <- c(blocked, paste0(entry$path, " (", reason, ")"))
     }
   }
   for (path in names(state$files)) {
@@ -227,7 +241,7 @@
     rm(list = key, envir = .recovery_state)
     message(
       "Restored the version, build history and remaining output directories.\n",
-      "The following directories still overlap a CAS store.\n",
+      "The following directories could not be restored.\n",
       paste0("  ", blocked, collapse = "\n"),
       "\nRecovery snapshot kept at ",
       state$dir,

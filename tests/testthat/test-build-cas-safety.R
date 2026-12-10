@@ -197,3 +197,89 @@ test_that("a moved CAS store blocks only its own output recovery", {
   .test_cas_build_expect_input("archive", snapshot)
   expect_identical(list.dirs(".projr/recovery", recursive = FALSE), recovery)
 })
+
+test_that("an unreadable output blocks only its own recovery", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  fs::dir_create(c("results", "independent"))
+  writeLines("old result", "results/prior.txt")
+  writeLines("independent result", "independent/prior.txt")
+  writeLines("0.0.1", "VERSION")
+  locked <- "results/locked"
+  withr::defer(if (dir.exists(locked)) Sys.chmod(locked, "0700"))
+  probe <- tempfile(tmpdir = project)
+  fs::dir_create(probe)
+  Sys.chmod(probe, "0000")
+  enforce_permissions <- tryCatch(
+    {
+      fs::dir_ls(probe)
+      FALSE
+    },
+    EACCES = function(e) TRUE,
+    EPERM = function(e) TRUE
+  )
+  Sys.chmod(probe, "0700")
+  fs::dir_delete(probe)
+  if (!enforce_permissions) {
+    scan <- .path_find_cas_overlap
+    local_mocked_bindings(.path_find_cas_overlap = function(path, fail = TRUE) {
+      if (fail && dir.exists(file.path(path, "locked"))) {
+        stop(errorCondition(
+          "[EACCES] Failed to search results/locked: permission denied",
+          class = c("EACCES", "fs_error")
+        ))
+      }
+      scan(path, fail = fail)
+    })
+  }
+  yaml::write_yaml(
+    list(
+      directories = list(
+        output = list(path = "results"),
+        `output-independent` = list(path = "independent")
+      ),
+      build = list(git = FALSE, renv = "never", scripts = "report.R")
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c(
+      "writeLines('failed build', 'results/prior.txt')",
+      "writeLines('failed build', 'independent/prior.txt')",
+      "dir.create('results/locked')",
+      "writeLines('keep partial data', 'results/locked/data.txt')",
+      if (enforce_permissions) "Sys.chmod('results/locked', '0000')",
+      "stop('planned failure')"
+    ),
+    "report.R"
+  )
+
+  expect_message(
+    expect_error(projr_build_patch(project = project), "planned failure"),
+    "\\[(EACCES|EPERM)\\].*results/locked"
+  )
+  expect_identical(readLines("VERSION"), "0.0.1")
+  expect_identical(readLines("independent/prior.txt"), "independent result")
+  expect_identical(readLines("results/prior.txt"), "failed build")
+  recovery <- list.dirs(".projr/recovery", recursive = FALSE)
+  expect_length(recovery, 1L)
+  state <- readRDS(file.path(recovery, "state.rds"))
+  entry <- Filter(function(entry) basename(entry$path) == "results", state$dirs)
+  expect_identical(
+    readLines(file.path(entry[[1L]]$copy, "prior.txt")),
+    "old result"
+  )
+
+  Sys.chmod(locked, "0700")
+  expect_identical(
+    readLines(file.path(locked, "data.txt")),
+    "keep partial data"
+  )
+  unlink(locked, recursive = TRUE)
+  writeLines("writeLines('retry result', 'results/prior.txt')", "report.R")
+  expect_true(projr_build_patch(project = project))
+  expect_identical(projr_version_get(), "0.0.2")
+  expect_identical(readLines("results/prior.txt"), "retry result")
+  expect_identical(list.dirs(".projr/recovery", recursive = FALSE), recovery)
+})
