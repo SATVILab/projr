@@ -3,6 +3,9 @@
 build. Without remote, projr_source() uses the remotes selected under
 build.source, or else every remote registered under remotes. A label
 offered by more than one registered remote must be fetched with remote.
+mode: direct applies to development builds. To copy files from a source
+configured for direct reads, select a profile that sets mode: copy for
+that source before calling projr_source().
 Arguments override the configured get settings for this call. Files that
 still match the last fetch are updated. Files changed locally since then
 are conflicts: an interactive session asks whether to keep or replace them,
@@ -16,6 +19,9 @@ Set PROJR_CHECK_PATH_LENGTH=FALSE to skip the check."><meta property="og:descrip
 build. Without remote, projr_source() uses the remotes selected under
 build.source, or else every remote registered under remotes. A label
 offered by more than one registered remote must be fetched with remote.
+mode: direct applies to development builds. To copy files from a source
+configured for direct reads, select a profile that sets mode: copy for
+that source before calling projr_source().
 Arguments override the configured get settings for this call. Files that
 still match the last fetch are updated. Files changed locally since then
 are conflicts: an interactive session asks whether to keep or replace them,
@@ -75,6 +81,9 @@ Set PROJR_CHECK_PATH_LENGTH=FALSE to skip the check."></head><body>
 build. Without <code>remote</code>, <code>projr_source()</code> uses the remotes selected under
 <code>build.source</code>, or else every remote registered under <code>remotes</code>. A label
 offered by more than one registered remote must be fetched with <code>remote</code>.</p>
+<p><code>mode: direct</code> applies to development builds. To copy files from a source
+configured for direct reads, select a profile that sets <code>mode: copy</code> for
+that source before calling <code>projr_source()</code>.</p>
 <p>Arguments override the configured <code>get</code> settings for this call. Files that
 still match the last fetch are updated. Files changed locally since then
 are conflicts: an interactive session asks whether to keep or replace them,

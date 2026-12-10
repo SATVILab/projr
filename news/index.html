@@ -45,7 +45,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
-<ul><li>Ignore <code>.projr-source-*</code> staging directories in Git, R package builds and raw-input scans. An input directory containing only abandoned stages still triggers an <code>if-empty</code> fetch. Keep rollback backups on disk during <code><a href="../reference/projr_restore.html">projr_restore()</a></code> and omit them from CAS publication (<a href="https://github.com/SATVILab/projr/issues/1306" class="external-link">#1306</a>).</li>
+<ul><li>Dev builds can read a local <code>stage: dev</code> project source in place with <code>build.source.&lt;name&gt;.mode: direct</code>. Each build resolves its whole-directory inputs at startup. The producer must finish first and keep its outputs stable while the consumer runs (<a href="https://github.com/SATVILab/projr/issues/1305" class="external-link">#1305</a>).</li>
+<li>Ignore <code>.projr-source-*</code> staging directories in Git, R package builds and raw-input scans. An input directory containing only abandoned stages still triggers an <code>if-empty</code> fetch. Keep rollback backups on disk during <code><a href="../reference/projr_restore.html">projr_restore()</a></code> and omit them from CAS publication (<a href="https://github.com/SATVILab/projr/issues/1306" class="external-link">#1306</a>).</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.23.1" id="projr-0231">projr 0.23.1<a class="anchor" aria-label="anchor" href="#projr-0231"></a></h2>

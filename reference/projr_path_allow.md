@@ -69,7 +69,7 @@ Sys.setenv(R_USER_CONFIG_DIR = file.path(tempdir(), "projr-example-config"))
 projr_path_allow(file.path(tempdir(), "shared"))
 projr_path_allow_get()
 #>                                   projects                  paths
-#> 1 /tmp/RtmpL9j9jg/projr-example-path-allow /tmp/RtmpL9j9jg/shared
+#> 1 /tmp/RtmpG0LABJ/projr-example-path-allow /tmp/RtmpG0LABJ/shared
 projr_path_allow_rm(file.path(tempdir(), "shared"))
 
 if (is.na(old_config)) {

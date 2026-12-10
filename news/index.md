@@ -2,6 +2,11 @@
 
 ## projr (development version)
 
+- Dev builds can read a local `stage: dev` project source in place with
+  `build.source.<name>.mode: direct`. Each build resolves its
+  whole-directory inputs at startup. The producer must finish first and
+  keep its outputs stable while the consumer runs
+  ([\#1305](https://github.com/SATVILab/projr/issues/1305)).
 - Ignore `.projr-source-*` staging directories in Git, R package builds
   and raw-input scans. An input directory containing only abandoned
   stages still triggers an `if-empty` fetch. Keep rollback backups on

@@ -430,15 +430,16 @@ whole**, and can name any remote type.
 | `build.source.content.<label>.from` | Remote label | `<label>` | The remote’s label for ours. |
 | `build.source.content.<label>.root` | Relative folder path, `/`-separated, no patterns | None | Only files under it are fetched, installed without the `root` prefix. |
 | `build.source.content.<label>.files` | List of patterns | All files | Relative to `root`. `*` and `?` match within a folder, `**` across folders; `!` excludes; later patterns win. Each including pattern must match a file. See [selecting files](https://satvilab.github.io/projr/articles/configuration.html#selecting-files-within-a-remote-label). |
+| `build.source.<name>.mode` | `copy`, `direct` | `copy` | Per source. `direct` requires a dev build, a local `project` remote with `stage: dev`, and whole-directory mappings. See [reading development outputs in place](https://satvilab.github.io/projr/articles/configuration.html#reading-development-outputs-in-place). |
 | `build.source.version`, `build.source.<name>.version` | `latest`, `x`, `x.y`, `x.y.z` | `latest` | Must be `latest` for `url`, `zenodo` and `stage: dev` project remotes. |
-| `build.source.cue`, `build.source.<name>.cue` | `if-empty`, `if-change`, `always`, `never` | `if-empty` | [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md) defaults to `if-change`. |
+| `build.source.cue`, `build.source.<name>.cue` | `if-empty`, `if-change`, `always`, `never` | `if-empty` | [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md) defaults to `if-change`. Direct mode resolves paths at the start of every build unless `cue: never`. |
 | `build.source.inspect`, `build.source.<name>.inspect` | `manifest`, `file`, `none` | `manifest` |  |
 | `build.source.strategy`, `build.source.<name>.strategy` | `sync-diff`, `sync-purge`, `download-all`, `download-missing` | `sync-diff` |  |
 | `build.source.conflict`, `build.source.<name>.conflict` | `error`, `local`, `remote` | `error` | What to do with locally edited files. |
 
-A setting under the remote’s name takes precedence over the same setting
-for the whole of `build.source`, then `remotes.<type>.<title>.get`, then
-the default. See [fetching raw
+For fetch settings other than `mode`, a setting under the remote’s name
+takes precedence over the same setting for the whole of `build.source`,
+then `remotes.<type>.<title>.get`, then the default. See [fetching raw
 inputs](https://satvilab.github.io/projr/articles/configuration.html#fetching-raw-inputs).
 
 ## `dev`
@@ -582,7 +583,7 @@ never publishes the record.
 | `remotes.project.<title>.path` | Path to a local checkout | None | Exactly one of `path` and `repo`. |
 | `remotes.project.<title>.repo` | `owner/repo` or `owner/repo@branch` | None | Exactly one of `path` and `repo`. |
 | `remotes.project.<title>.profile` | Profile name or list | Producer’s default | Requires `path`. |
-| `remotes.project.<title>.stage` | `output`, `dev` | `output` | `dev` requires `path` and copies the producer’s latest development build. |
+| `remotes.project.<title>.stage` | `output`, `dev` | `output` | `dev` requires `path` and reads the producer’s latest development outputs. The build source controls whether to copy or read in place. |
 
 See [inputs from another projr
 project](https://satvilab.github.io/projr/articles/configuration.html#inputs-from-another-projr-project)

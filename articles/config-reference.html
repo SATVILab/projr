@@ -1080,6 +1080,17 @@ See <a href="configuration.html#selecting-files-within-a-remote-label">selecting
 files</a>.</td>
 </tr>
 <tr class="odd">
+<td><code>build.source.&lt;name&gt;.mode</code></td>
+<td>
+<code>copy</code>, <code>direct</code>
+</td>
+<td><code>copy</code></td>
+<td>Per source. <code>direct</code> requires a dev build, a local
+<code>project</code> remote with <code>stage: dev</code>, and
+whole-directory mappings. See <a href="configuration.html#reading-development-outputs-in-place">reading
+development outputs in place</a>.</td>
+</tr>
+<tr class="even">
 <td>
 <code>build.source.version</code>,
 <code>build.source.&lt;name&gt;.version</code>
@@ -1092,7 +1103,7 @@ files</a>.</td>
 <td>Must be <code>latest</code> for <code>url</code>,
 <code>zenodo</code> and <code>stage: dev</code> project remotes.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>build.source.cue</code>,
 <code>build.source.&lt;name&gt;.cue</code>
@@ -1103,9 +1114,11 @@ files</a>.</td>
 </td>
 <td><code>if-empty</code></td>
 <td>
-<code><a href="../reference/projr_source.html">projr_source()</a></code> defaults to <code>if-change</code>.</td>
+<code><a href="../reference/projr_source.html">projr_source()</a></code> defaults to <code>if-change</code>.
+Direct mode resolves paths at the start of every build unless
+<code>cue: never</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>build.source.inspect</code>,
 <code>build.source.&lt;name&gt;.inspect</code>
@@ -1116,7 +1129,7 @@ files</a>.</td>
 <td><code>manifest</code></td>
 <td></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>build.source.strategy</code>,
 <code>build.source.&lt;name&gt;.strategy</code>
@@ -1128,7 +1141,7 @@ files</a>.</td>
 <td><code>sync-diff</code></td>
 <td></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>build.source.conflict</code>,
 <code>build.source.&lt;name&gt;.conflict</code>
@@ -1141,8 +1154,9 @@ files</a>.</td>
 </tr>
 </tbody>
 </table>
-<p>A setting under the remote’s name takes precedence over the same
-setting for the whole of <code>build.source</code>, then
+<p>For fetch settings other than <code>mode</code>, a setting under the
+remote’s name takes precedence over the same setting for the whole of
+<code>build.source</code>, then
 <code>remotes.&lt;type&gt;.&lt;title&gt;.get</code>, then the default.
 See <a href="configuration.html#fetching-raw-inputs">fetching raw
 inputs</a>.</p>
@@ -1775,8 +1789,9 @@ publishing.</td>
 </td>
 <td><code>output</code></td>
 <td>
-<code>dev</code> requires <code>path</code> and copies the
-producer’s latest development build.</td>
+<code>dev</code> requires <code>path</code> and reads the producer’s
+latest development outputs. The build source controls whether to copy or
+read in place.</td>
 </tr>
 </tbody>
 </table>

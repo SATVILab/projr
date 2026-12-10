@@ -6,6 +6,10 @@ selected under `build.source`, or else every remote registered under
 `remotes`. A label offered by more than one registered remote must be
 fetched with `remote`.
 
+`mode: direct` applies to development builds. To copy files from a
+source configured for direct reads, select a profile that sets
+`mode: copy` for that source before calling `projr_source()`.
+
 Arguments override the configured `get` settings for this call. Files
 that still match the last fetch are updated. Files changed locally since
 then are conflicts: an interactive session asks whether to keep or
