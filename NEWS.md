@@ -6,6 +6,8 @@
 * Check local output, build cache and archive paths before they can overwrite
   versioned data or clear a checkout, raw inputs or a CAS store.
   Keep earlier build folders that contain declared raw inputs.
+* Keep fetched raw inputs and their records when rolling back an enclosing
+  output directory.
 * With post-build output cleanup, verify unchanged file bytes before deleting
   old results. Files rewritten with the same size and timestamp survive.
 * Reject filename collisions that would lose files on a case-insensitive
