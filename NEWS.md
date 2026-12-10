@@ -1,3 +1,8 @@
+# projr (development version)
+
+* Use the configured S3 client when signing and sending requests. Presigned
+  streaming uploads send the same `Content-MD5` value used by the signer.
+
 # projr 0.23.2
 
 * Dev builds can read whole directories in local `archive` and `latest`
@@ -9,8 +14,6 @@
   `build.source.<name>.mode: direct`. Each build resolves its whole-directory
   inputs at startup. The producer must finish first and keep its outputs
   stable while the consumer runs (#1305).
-* Use the configured S3 client when signing and sending requests. Presigned
-  streaming uploads send the same `Content-MD5` value used by the signer.
 * Ignore `.projr-source-*` staging directories in Git, R package builds and
   raw-input scans. An input directory containing only abandoned stages still
   triggers an `if-empty` fetch. Keep rollback backups on disk during
