@@ -103,6 +103,7 @@ test_that("a dev-stage project remote copies the producer's dev build", {
     # The remote's profile selects the producer's configuration.
     config <- .yml_get("default")
     config$remotes$project$analysis$profile <- "alt"
+    config$build$source$analysis$mode <- "copy"
     config$build$source$analysis$content <- list(`raw-data` = "raw-data")
     config$build$source$analysis$conflict <- "remote"
     config$build$source$analysis$cue <- "if-change"
@@ -118,6 +119,134 @@ test_that("a dev-stage project remote copies the producer's dev build", {
       "no dev build of raw-data"
     )
   })
+})
+
+test_that("development builds read a producer's selected run directly", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  producer <- .test_project_producer(base)
+  yaml::write_yaml(
+    list(
+      directories = list(cache = list(path = "profile-cache", projr = TRUE))
+    ),
+    file.path(producer, "_projr-alt.yml")
+  )
+  outputs <- file.path(
+    producer,
+    "profile-cache",
+    "projr",
+    c("v0.1.0-1", "v0.1.0-2"),
+    "output"
+  )
+  fs::dir_create(outputs)
+  writeLines("first run", file.path(outputs[[1L]], "x.txt"))
+  writeLines("second run", file.path(outputs[[2L]], "x.txt"))
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev", profile = "alt"),
+    list(`raw-data` = "output")
+  )
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    unlink("inputs", recursive = TRUE)
+    config <- .yml_get("default")
+    config$directories$`raw-data`$license <- "CC-BY"
+    config$build$git <- FALSE
+    config$build$source$analysis$mode <- "direct"
+    config$dev <- list(hooks = list(pre = "pre-hook.R"), scripts = "report.R")
+    .yml_set(config)
+    writeLines(
+      c(
+        "input <- projr::projr_path_get('raw-data', 'x.txt')",
+        "writeLines(readLines(input), 'from-hook.txt')",
+        # Simulate the producer switching runs after the inputs were resolved.
+        "writeLines('0.1.0-2', '../producer/VERSION')"
+      ),
+      "pre-hook.R"
+    )
+    writeLines(
+      c(
+        "input <- projr::projr_path_get('raw-data', 'x.txt')",
+        "writeLines(readLines(input), 'from-script.txt')"
+      ),
+      "report.R"
+    )
+
+    expect_true(projr_build_dev(project = consumer))
+    expect_identical(readLines("from-hook.txt"), "first run")
+    expect_identical(readLines("from-script.txt"), "first run")
+    expect_identical(projr_path_get_dir("raw-data", create = FALSE), "inputs")
+
+    expect_true(projr_build_dev(project = consumer))
+    expect_identical(readLines("from-hook.txt"), "second run")
+    expect_identical(readLines("from-script.txt"), "second run")
+    expect_false(dir.exists("inputs"))
+    expect_false(fs::link_exists("inputs"))
+    expect_null(.source_record_read("raw-data"))
+    expect_false(any(file.exists(file.path(outputs, "LICENSE"))))
+
+    expect_error(
+      projr_build_patch("Release", project = consumer),
+      "direct is for development builds"
+    )
+    expect_identical(readLines("VERSION"), "0.0.1-1")
+
+    unlink("from-hook.txt")
+    writeLines("file blocks the cache directory", "blocked")
+    config$directories$cache <- list(path = "blocked/cache", projr = TRUE)
+    .yml_set(config)
+    expect_error(
+      projr_build_dev(project = consumer),
+      "Cannot .*blocked.*not a writable directory"
+    )
+    expect_false(file.exists("from-hook.txt"))
+    config$directories$cache <- NULL
+    .yml_set(config)
+
+    history <- file.path(".projr", "logs", "dev", "history")
+    unlink(c(history, "from-script.txt"), recursive = TRUE)
+    writeLines("file blocks the build history directory", history)
+    withr::with_envvar(c(PROJR_LOG_DETAILED = "FALSE"), {
+      expect_error(
+        projr_build_dev(project = consumer),
+        "Cannot .*history.*not a writable directory"
+      )
+    })
+    expect_false(file.exists("from-hook.txt"))
+    expect_false(file.exists("from-script.txt"))
+    unlink(history)
+
+    unlink(outputs[[2L]], recursive = TRUE)
+    expect_error(projr_build_dev(project = consumer), "no dev build of output")
+    expect_false(file.exists("from-hook.txt"))
+  })
+})
+
+test_that("standalone fetches require a copy setting for direct inputs", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  .test_project_producer(base)
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev"),
+    list(`raw-data` = "output")
+  )
+  withr::local_dir(consumer)
+  withr::local_envvar(PROJR_PROFILE = "")
+  config <- .yml_get("default")
+  config$build$source$analysis$mode <- "direct"
+  .yml_set(config)
+
+  expect_error(projr_source(), "Set mode: copy for project:analysis")
+  expect_error(projr_source(remote = "analysis"), "Set mode: copy")
+  expect_true(projr_source(cue = "never"))
+  expect_length(list.files("inputs"), 0L)
+  expect_null(.source_record_read("raw-data"))
+
+  config$build$source$analysis$mode <- "copy"
+  .yml_set(config)
+  expect_true(projr_source())
+  expect_identical(readLines(file.path("inputs", "x.txt")), "dev")
 })
 
 test_that("a dev-stage copy that no longer matches its hashes is not installed", {

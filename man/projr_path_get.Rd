@@ -36,7 +36,9 @@ If \code{"absolute"}, then the path returned is absolute.}
 \item{safe}{logical.
 When \code{TRUE} (the default), stage outputs, documentation and package data under
 the configured cache for the current build version. When \code{FALSE}, return
-their configured final paths. Inputs and cache directories use their configured paths.}
+their configured final paths. Both settings use the producer's directory
+for direct inputs in a development build and leave that directory untouched.
+Other input and cache directories use their configured paths.}
 }
 \value{
 Character.

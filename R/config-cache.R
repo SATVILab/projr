@@ -115,8 +115,11 @@
   NULL
 }
 
-.config_current <- function() {
-  root <- .path_project_root()
+.config_current <- function(required = TRUE) {
+  root <- .path_project_root(required = required)
+  if (is.null(root)) {
+    return(NULL)
+  }
   scoped <- .config_state$scoped
   if (identical(scoped$root, root)) {
     return(scoped)
@@ -133,13 +136,14 @@
   }
 }
 
-.config_start_run <- function() {
+.config_start_run <- function(direct_inputs = NULL) {
   previous <- Sys.getenv("PROJR_RUN_CONFIG", unset = NA_character_)
   run <- .config_live()
   .build_renv_profile_validate(run$root)
   version <- Sys.getenv("PROJR_BUILD_VERSION")
   run$version <- if (nzchar(version)) version
   run$uuid <- Sys.getenv("PROJR_BUILD_UUID")
+  run$direct_inputs <- direct_inputs
   folder <- .dir_create_private("projr-config-", tempdir())
   tryCatch(.config_publish_run(run, folder), error = function(e) {
     unlink(folder, recursive = TRUE, expand = FALSE)
@@ -169,6 +173,10 @@
   )
   run$merged <- .config_merge_layers(run$layers, run$profiles)
   .config_publish_run(run, dirname(run$path))
+}
+
+.config_direct_inputs <- function(config = .config_current(required = FALSE)) {
+  config$direct_inputs %||% character()
 }
 
 # Hand children a new filename only after the complete snapshot is on disk.

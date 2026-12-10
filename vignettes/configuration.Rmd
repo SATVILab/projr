@@ -1094,17 +1094,51 @@ production builds the way `projr_get_local(path = )` and
 `projr_get_github(repo = )` do. It uses the configuration recorded in the
 producer's build log to find its archives, and verifies the files.
 
-With `stage: dev` (local `path` only), projr copies the producer's latest dev
-build output, from `projr_path_get(label)` inside the producer. This lets a
-chain of projects run end to end without committing anything. A dev build
-has no manifest, so projr records the producer's version and a snapshot ID
-computed from the copied files. `version` must be `latest`. Files from a
-failed or unfinished dev build are not detected.
+With `stage: dev` (local `path` only), projr reads the producer's dev build
+outputs from `projr_path_get(label)` inside the producer. This lets a chain
+of projects run end to end without committing anything. `version` must be
+`latest`. In the default `mode: copy`, projr computes a snapshot ID from the
+copied files and records it with the producer's version. The caller is
+responsible for running the consumer after a successful producer build.
 
 `profile` (one profile or a list) selects the producer's configuration while
 projr reads it, and requires `path`. Without it, the producer's default
 configuration applies, whatever `PROJR_PROFILE` this build uses. Production
 builds also record the producer's label under **Raw-input sources**.
+
+#### Reading development outputs in place
+
+If a development report only reads its inputs, set `mode: direct` on the
+source. Use a local `project` remote with `stage: dev` and map whole
+directories. To opt in through a report profile, set that profile's
+`build.source` with all the sources the report needs. This example configures
+the `analysis` remote above in `_projr-direct.yml`.
+
+```yaml
+build:
+  source:
+    project:analysis:
+      mode: direct
+      content: {raw-data: output}
+```
+
+Run the report with `projr_build_dev(profile = "direct")`. At startup, projr
+resolves the directories using the producer's profile. Calls to
+`projr_path_get()` and `projr_path_get_dir()` use those same paths for the
+whole report build, including in renderer sessions. A new build or retry
+resolves the paths again. `cue: never` disables the source. With any other
+cue, projr resolves the producer paths even if the report has local inputs.
+
+Start the report after the producer succeeds, for example through a Slurm
+`afterok` dependency or `projr_comp_run()`. Keep the producer files stable
+until the report finishes, and use the shared inputs only for reading.
+Direct mode uses the files as provided by the producer and skips fetch
+verification and input licence generation. Preparation checks for missing
+producer directories and required report directories that cannot be written.
+
+Use `mode: copy` for production builds. If the same report has development
+and production builds, select the direct profile only in development.
+Use a copy profile for standalone `projr_source()` fetches as well.
 
 ### Inputs from a URL or Zenodo
 

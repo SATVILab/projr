@@ -127,6 +127,29 @@ test_that("projr_yml_dest_add_s3 registers and selects in one call", {
   )
 })
 
+test_that("projr_yml_source_add preserves an existing direct source", {
+  skip_if(.is_test_select())
+  .test_remote_add_project()
+  direct <- list(mode = "direct", content = list(`raw-data` = "output"))
+  yaml::write_yaml(
+    list(
+      directories = list(`raw-copy` = list(path = "_raw_copy")),
+      remotes = list(
+        project = list(analysis = list(path = "../analysis", stage = "dev")),
+        local = list(backup = list(path = "../backup"))
+      ),
+      build = list(source = list(`project:analysis` = direct))
+    ),
+    "_projr-study.yml"
+  )
+
+  projr_yml_source_add("backup", content = "raw-copy", profile = "study")
+
+  selection <- yaml::read_yaml("_projr-study.yml")$build$source
+  expect_identical(selection[["project:analysis"]], direct)
+  expect_identical(selection$backup, list(content = "raw-copy"))
+})
+
 test_that("download and project helpers validate and register sources in profiles", {
   skip_if(.is_test_select())
   root <- .test_remote_add_project()

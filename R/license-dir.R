@@ -5,6 +5,9 @@
 # -----------------------
 
 .license_dir_create <- function(label, safe, profile = NULL) {
+  if (label %in% names(.config_direct_inputs())) {
+    return(invisible(FALSE))
+  }
   # Get license configuration for this label
   license_config <- .yml_dir_get_license(label, profile)
   if (is.null(license_config)) {
@@ -44,6 +47,18 @@
 
   # Write to directory (always overwrites to ensure consistency with config)
   license_path <- file.path(path_dir, "LICENSE")
+  direct <- unname(.config_direct_inputs())
+  if (
+    length(direct) &&
+      any(.path_within(.path_resolve_links(license_path), direct))
+  ) {
+    stop(
+      "Cannot write ",
+      license_path,
+      ". Its target is in a read-only direct input.",
+      call. = FALSE
+    )
+  }
   writeLines(license_text, license_path)
   invisible(license_path)
 }

@@ -24,7 +24,9 @@
 #' @param safe logical.
 #' When `TRUE` (the default), stage outputs, documentation and package data under
 #' the configured cache for the current build version. When `FALSE`, return
-#' their configured final paths. Inputs and cache directories use their configured paths.
+#' their configured final paths. Both settings use the producer's directory
+#' for direct inputs in a development build and leave that directory untouched.
+#' Other input and cache directories use their configured paths.
 #' @return Character.
 #' Path to directory requested.
 #' @examples
@@ -56,23 +58,43 @@ projr_path_get_dir <- function(
   .assert_flag(create, TRUE)
   .assert_flag(safe, TRUE)
   .assert_string(label, TRUE)
-  restore_config <- .config_scope(.config_current())
+  config <- .config_current()
+  restore_config <- .config_scope(config)
   on.exit(restore_config(), add = TRUE)
 
   # Get the raw path (inheriting the format from config)
   path_raw <- .dir_get(label = label, ..., safe = safe)
 
-  # Safely create the directory (resolves to absolute under the hood)
-  .dir_get_create(path_raw, create)
-
   # Determine the inherited format from the YAML
   is_yaml_abs <- all(fs::is_absolute_path(path_raw))
+  direct <- .config_direct_inputs(config)[label]
+  path_raw <- if (is.na(direct)) {
+    .dir_get_create(path_raw, create)
+  } else {
+    # The producer path is a read-only input for projr.
+    .path_get_full(direct, ...)
+  }
   path_abs <- .path_resolve_root(path_raw)
 
   if (format == "absolute" || (format == "auto" && is_yaml_abs)) {
     return(path_abs)
   }
   .path_force_rel(path_abs, normalizePath(".", winslash = "/"))
+}
+
+.dir_require_writable_labels <- function(labels, action = "write to") {
+  direct <- intersect(labels, names(.config_direct_inputs()))
+  if (length(direct)) {
+    stop(
+      "Cannot ",
+      action,
+      " ",
+      paste(direct, collapse = ", "),
+      ". Direct inputs are read-only during the build.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
 }
 
 #' @title Return path

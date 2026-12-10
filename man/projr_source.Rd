@@ -64,6 +64,10 @@ build. Without \code{remote}, \code{projr_source()} uses the remotes selected un
 \code{build.source}, or else every remote registered under \code{remotes}. A label
 offered by more than one registered remote must be fetched with \code{remote}.
 
+\code{mode: direct} applies to development builds. To copy files from a source
+configured for direct reads, select a profile that sets \code{mode: copy} for
+that source before calling \code{projr_source()}.
+
 Arguments override the configured \code{get} settings for this call. Files that
 still match the last fetch are updated. Files changed locally since then
 are conflicts: an interactive session asks whether to keep or replace them,

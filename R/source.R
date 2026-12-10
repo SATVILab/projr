@@ -5,6 +5,10 @@
 #' `build.source`, or else every remote registered under `remotes`. A label
 #' offered by more than one registered remote must be fetched with `remote`.
 #'
+#' `mode: direct` applies to development builds. To copy files from a source
+#' configured for direct reads, select a profile that sets `mode: copy` for
+#' that source before calling `projr_source()`.
+#'
 #' Arguments override the configured `get` settings for this call. Files that
 #' still match the last fetch are updated. Files changed locally since then
 #' are conflicts: an interactive session asks whether to keep or replace them,
@@ -181,6 +185,15 @@ projr_source <- function(
   # The two offline cues can succeed in a read-only checkout. If any write is
   # possible, plan again under the build claim using the current local files.
   sources <- Filter(function(source) source[["cue"]] != "never", sources)
+  direct <- names(Filter(.source_is_direct, sources))
+  if (length(direct)) {
+    stop(
+      "projr_source() copies files. Set mode: copy for ",
+      paste(direct, collapse = ", "),
+      " to fetch them, or use projr_build_dev() to read them in place.",
+      call. = FALSE
+    )
+  }
   .source_check_paths(sources)
   if (
     all(vapply(
@@ -501,9 +514,27 @@ projr_source <- function(
 
 # One label per directory, and no directory inside another.
 .source_check_paths <- function(sources) {
-  labels <- unlist(lapply(sources, `[[`, "content"), use.names = FALSE)
+  labels <- .source_check_labels(sources)
   if (!length(labels)) {
     return(invisible(TRUE))
+  }
+  .dir_require_writable_labels(labels)
+  paths <- vapply(
+    labels,
+    function(label) {
+      as.character(fs::path_abs(
+        projr_path_get_dir(label, create = FALSE, safe = FALSE)
+      ))
+    },
+    character(1L)
+  )
+  .restore_build_check_paths(paths, action = "fetch raw inputs into")
+}
+
+.source_check_labels <- function(sources) {
+  labels <- unlist(lapply(sources, `[[`, "content"), use.names = FALSE)
+  if (!length(labels)) {
+    return(character())
   }
   .assert_directory_labels(labels)
   for (source in sources) {
@@ -518,16 +549,7 @@ projr_source <- function(
       call. = FALSE
     )
   }
-  paths <- vapply(
-    labels,
-    function(label) {
-      as.character(fs::path_abs(
-        projr_path_get_dir(label, create = FALSE, safe = FALSE)
-      ))
-    },
-    character(1L)
-  )
-  .restore_build_check_paths(paths, action = "fetch raw inputs into")
+  labels
 }
 
 .source_hashes <- function(source) {
@@ -1137,7 +1159,14 @@ projr_source <- function(
   } else {
     NA
   }
-  previous <- .set_envvar(c(PROJR_PROFILE = profile))
+  previous <- .set_envvar(c(
+    PROJR_PROFILE = profile,
+    PROJR_RUN_CONFIG = NA_character_,
+    PROJR_BUILD_VERSION = NA_character_,
+    PROJR_BUILD_UUID = NA_character_,
+    PROJR_BUILD_HEAD = NA_character_,
+    PROJR_BUILD_GIT_TAG = NA_character_
+  ))
   on.exit(.set_envvar(previous), add = TRUE)
   with_dir(root, {
     if (!identical(fs::path_real(.path_get()), fs::path_real(root))) {
@@ -1149,63 +1178,17 @@ projr_source <- function(
 
 # stage: dev copies a local producer's latest dev build output. There is no
 # manifest, so the files are hashed as found.
-# ponytail: a failed or running dev build can leave partial files; add a
-# completion marker to dev builds if that bites.
 .source_plan_dev <- function(source, ref, stage, local) {
-  from <- .source_from(source)
-  producer <- .project_remote_with(.source_project_def(source), {
-    list(
-      version = .version_get_v(required = FALSE) %||% "dev",
-      dirs = vapply(
-        from,
-        function(label) {
-          dir <- as.character(fs::path_abs(
-            projr_path_get_dir(label, create = FALSE, safe = TRUE)
-          ))
-          # The producer's configuration chooses this path: copy only from
-          # inside the producer, never from elsewhere on this machine.
-          resolved <- .path_resolve_links(dir, allow_broken = TRUE)
-          if (
-            !.path_within(resolved, as.character(fs::path_real(.path_get())))
-          ) {
-            stop(
-              "build.source: the producer's ",
-              label,
-              " directory (",
-              dir,
-              ") is outside the producer project.",
-              call. = FALSE
-            )
-          }
-          dir
-        },
-        character(1L)
-      )
-    )
-  })
+  producer <- .source_dev_outputs(source, ref)
   plans <- list()
   conflicts <- character()
-  for (i in seq_along(from)) {
-    label <- source[["content"]][[i]]
-    dir <- producer$dirs[[i]]
-    if (!dir.exists(dir)) {
-      stop(
-        "build.source: ",
-        ref,
-        " has no dev build of ",
-        from[[i]],
-        " (expected ",
-        dir,
-        "). Run projr_build_dev() there first.",
-        call. = FALSE
-      )
-    }
+  for (label in source[["content"]]) {
     plan <- .source_plan_label(
       source,
       ref,
       label,
       producer$version,
-      list(dir = dir),
+      list(dir = producer$dirs[[label]]),
       NULL,
       NULL,
       local[[label]],
@@ -1215,6 +1198,106 @@ projr_source <- function(
     plans[[label]] <- plan
   }
   list(plans = plans, conflicts = conflicts)
+}
+
+# The caller orders the builds and keeps the producer output stable while the
+# report runs. Resolve each directory once without enumerating its files.
+.source_dev_outputs <- function(source, ref) {
+  .project_remote_with(.source_project_def(source), {
+    root <- as.character(fs::path_real(.path_get()))
+    version <- .version_get_v(required = FALSE)
+    if (!is.null(version)) {
+      Sys.setenv(PROJR_BUILD_VERSION = version)
+    }
+    dirs <- vapply(
+      .source_from(source),
+      function(label) {
+        dir <- projr_path_get_dir(
+          label,
+          create = FALSE,
+          safe = TRUE,
+          format = "absolute"
+        )
+        resolved <- .path_resolve_links(dir, allow_broken = TRUE)
+        if (!.path_within(resolved, root)) {
+          stop(
+            "build.source: the producer's ",
+            label,
+            " directory (",
+            dir,
+            ") is outside the producer project.",
+            call. = FALSE
+          )
+        }
+        if (!dir.exists(resolved)) {
+          stop(
+            "build.source: ",
+            ref,
+            " has no dev build of ",
+            label,
+            " (expected ",
+            dir,
+            "). Run projr_build_dev() there first.",
+            call. = FALSE
+          )
+        }
+        resolved
+      },
+      character(1L)
+    )
+    list(
+      version = version %||% "dev",
+      dirs = stats::setNames(dirs, source[["content"]])
+    )
+  })
+}
+
+.source_is_direct <- function(source) {
+  identical(source[["mode"]], "direct")
+}
+
+.source_direct_inputs <- function(sources, output_run) {
+  active <- Filter(function(source) source[["cue"]] != "never", sources)
+  direct <- Filter(.source_is_direct, active)
+  if (!length(direct)) {
+    return(character())
+  }
+  if (output_run) {
+    stop(
+      "build.source mode: direct is for development builds. Use mode: copy for production.",
+      call. = FALSE
+    )
+  }
+  .source_check_labels(active)
+  root <- as.character(fs::path_real(.path_get()))
+  paths <- lapply(names(direct), function(ref) {
+    source <- direct[[ref]]
+    producer <- .path_resolve_root(.source_project_def(source)[["path"]])
+    if (
+      dir.exists(producer) &&
+        identical(root, as.character(fs::path_real(producer)))
+    ) {
+      stop(
+        "Direct inputs require a separate producer checkout: ",
+        ref,
+        call. = FALSE
+      )
+    }
+    paths <- .source_dev_outputs(source, ref)$dirs
+    unreadable <- paths[file.access(paths, 5L) != 0L]
+    if (length(unreadable)) {
+      stop(
+        "Cannot read direct inputs for ",
+        ref,
+        " in ",
+        paste(unreadable, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+    paths
+  })
+  unlist(paths, use.names = TRUE)
 }
 
 # url and zenodo: one download serves every selected label. A pinned URL or a

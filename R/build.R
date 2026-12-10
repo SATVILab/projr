@@ -487,6 +487,14 @@ projr_build_dev <- function(
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
+  sources <- .yml_build_source_get(NULL)
+  direct_inputs <- .source_direct_inputs(sources, output_run)
+  if (length(direct_inputs)) {
+    config$direct_inputs <- direct_inputs
+    restore_planning()
+    restore_planning <- .config_scope(config)
+    sources <- Filter(Negate(.source_is_direct), sources)
+  }
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   mode <- .pipeline_mode(bump_component)
@@ -514,6 +522,14 @@ projr_build_dev <- function(
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
   }
+  if (length(direct_inputs)) {
+    .build_check_direct_write_paths(
+      direct_inputs,
+      clear_output,
+      stages,
+      if (!inherits(engines, "error")) engines
+    )
+  }
   python <- .build_python_check(
     if (!inherits(engines, "error")) engines,
     .is_dev_build(bump_component),
@@ -540,7 +556,7 @@ projr_build_dev <- function(
     .build_init_config(root, starter)
   }
   .project_state_upgrade(root, preserve = caller_dir)
-  restore_config <- .config_start_run()
+  restore_config <- .config_start_run(direct_inputs)
   on.exit(restore_config(), add = TRUE, after = FALSE)
   if (file.exists("_environment.local")) {
     .env_file_activate_ind_ignore("_environment.local")
@@ -644,6 +660,9 @@ projr_build_dev <- function(
         restore_project <- .build_engines_backup_project(engines)
         on.exit(restore_project(), add = TRUE, after = FALSE)
         documents <- .build_document_sources(engines)
+        for (label in names(direct_inputs)) {
+          .cli_debug("Reading {label} directly from {direct_inputs[[label]]}")
+        }
         .build_pre(
           bump_component,
           msg,
@@ -653,7 +672,8 @@ projr_build_dev <- function(
           always_archive,
           engines,
           documents,
-          version_run_on_list
+          version_run_on_list,
+          sources = sources
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
           unique(c(.path_get(), dirname(documents)))
@@ -781,6 +801,103 @@ projr_build_dev <- function(
   clear_output
 }
 
+# Check only destinations the development build can identify from its plan.
+.build_check_direct_write_paths <- function(
+  inputs,
+  clear_output,
+  stages,
+  engines
+) {
+  root <- .path_get()
+  if (file.access(root, 3L) != 0L) {
+    stop(
+      "Cannot write build files in ",
+      root,
+      ": it is not a writable directory.",
+      call. = FALSE
+    )
+  }
+  output <- .yml_dir_get_label_output(NULL)
+  docs <- unlist(.build_docs_labels(engines), use.names = FALSE)
+  stage_outputs <- unlist(lapply(stages, `[[`, "outputs"), use.names = FALSE)
+  build_labels <- unique(c(output, docs, stage_outputs))
+  paths <- function(labels, safe) {
+    vapply(
+      labels,
+      projr_path_get_dir,
+      character(1L),
+      safe = safe,
+      create = FALSE,
+      format = "absolute"
+    )
+  }
+  licences <- setdiff(.yml_dir_get_label_in(NULL), names(inputs))
+  licences <- Filter(
+    function(label) !is.null(.yml_dir_get_license(label, NULL)),
+    licences
+  )
+  clear_output <- .build_get_clear_output(clear_output)
+  build_dir <- .dir_get_cache_auto_version(profile = NULL)
+  working <- c(
+    .path_get(".projr"),
+    file.path(.log_dir_get_base(), "dev", "history"),
+    if (.yml_dev_get_clear_old_builds(NULL)) dirname(build_dir),
+    build_dir
+  )
+  destinations <- c(
+    stats::setNames(working, rep("write build files in", length(working))),
+    stats::setNames(
+      paths(build_labels, TRUE),
+      rep("write output in", length(build_labels))
+    ),
+    if (clear_output != "never") {
+      stats::setNames(
+        paths(output, FALSE),
+        rep("clear output in", length(output))
+      )
+    },
+    stats::setNames(
+      paths(licences, FALSE),
+      rep("write a licence in", length(licences))
+    )
+  )
+  for (i in seq_along(destinations)) {
+    path <- .path_resolve_root(destinations[[i]])
+    action <- names(destinations)[[i]]
+    resolved <- .path_resolve_links(path, allow_broken = TRUE)
+    if (any(.path_within(inputs, resolved) | .path_within(resolved, inputs))) {
+      stop(
+        "Cannot ",
+        action,
+        " ",
+        path,
+        ": overlaps a direct input.",
+        call. = FALSE
+      )
+    }
+    parent <- path
+    while (
+      !file.exists(parent) &&
+        !fs::link_exists(parent) &&
+        !identical(parent, dirname(parent))
+    ) {
+      parent <- dirname(parent)
+    }
+    if (!dir.exists(parent) || file.access(parent, 3L) != 0L) {
+      stop(
+        "Cannot ",
+        action,
+        " ",
+        path,
+        ": ",
+        parent,
+        " is not a writable directory.",
+        call. = FALSE
+      )
+    }
+  }
+}
+
 # pre
 # ------------------------
 .build_pre <- function(
@@ -792,7 +909,8 @@ projr_build_dev <- function(
   always_archive,
   engines,
   documents,
-  version_run_on_list
+  version_run_on_list,
+  sources
 ) {
   .cli_step("Checking project configuration")
 
@@ -841,7 +959,7 @@ projr_build_dev <- function(
   # Plan raw-input fetches (downloads into staging only) before any changes.
   source_workspace <- .dir_create_tmp_random()
   on.exit(unlink(source_workspace, recursive = TRUE), add = TRUE)
-  source_plan <- .source_plan(source_workspace)
+  source_plan <- .source_plan(source_workspace, sources)
   on.exit(.source_stages_clear(source_plan), add = TRUE)
 
   if (output_run) {
