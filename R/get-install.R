@@ -680,7 +680,7 @@
     } else {
       files <- .hash_dir_files(
         path,
-        .build_label_get_dir_exc(label, path),
+        .get_local_dir_exc(source, label, path, names(snap$files)),
         allow_links = FALSE
       )
     }
@@ -717,6 +717,17 @@
     )
   }
   FALSE
+}
+
+.get_local_dir_exc <- function(source, label, path, expected) {
+  # Verify archives and older snapshots against their complete recorded lists.
+  expected <- expected %||% character()
+  .build_label_get_dir_exc(
+    label,
+    path,
+    exclude_source_staging = source$type == "project" &&
+      identical(.path_filter_spec(expected, .source_stage_exclude), expected)
+  )
 }
 
 .get_local_empty_absent <- function(markers) {

@@ -1,3 +1,9 @@
+# projr (development version)
+
+* Ignore `.projr-source-*` staging directories in Git, R package builds and
+  raw-input scans. An input directory containing only abandoned stages still
+  triggers an `if-empty` fetch. Rollback backups stay on disk (#1306).
+
 # projr 0.23.1
 
 * Quarto builds preserve CLI options on older R wrappers that expose

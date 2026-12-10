@@ -1,17 +1,19 @@
 # A local archive with two completed builds of raw-data:
 # v0.1.0 has x.txt = "a", y.txt = "b"; v0.2.0 has x.txt = "a2".
-.test_source_archive <- function(base) {
+.test_source_archive <- function(base, latest = c(x.txt = "a2")) {
   archive <- file.path(base, "archive")
   files <- list(
     "v0.1.0" = c(x.txt = "a", y.txt = "b"),
-    "v0.2.0" = c(x.txt = "a2")
+    "v0.2.0" = latest
   )
   rows <- list()
   for (version in names(files)) {
     dir <- file.path(archive, "raw-data", version)
     fs::dir_create(dir)
     for (fn in names(files[[version]])) {
-      writeLines(files[[version]][[fn]], file.path(dir, fn))
+      path <- file.path(dir, fn)
+      fs::dir_create(dirname(path))
+      writeLines(files[[version]][[fn]], path)
     }
     rows[[version]] <- data.frame(
       label = "raw-data",
@@ -48,6 +50,64 @@
   workspace <- withr::local_tempdir(.local_envir = parent.frame())
   .source_install(.source_plan(workspace))
 }
+
+test_that("both fetch entry points ignore abandoned stages in otherwise empty inputs", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  original <- "nested/.projr-source-abandoned/original.txt"
+  archive <- .test_source_archive(
+    base,
+    latest = c(x.txt = "a2", stats::setNames("archived stage", original))
+  )
+  for (standalone in c(FALSE, TRUE)) {
+    project <- .test_source_project(withr::local_tempdir(), archive, "upstream")
+    usethis::with_project(project, quiet = TRUE, force = TRUE, {
+      writeLines(c("Package: study", "Version: 0.0.1"), "DESCRIPTION")
+      config <- .yml_get("default")
+      config$directories$`raw-data`$ignore <- FALSE
+      .yml_set(config)
+      backup <- file.path("inputs", original)
+      fs::dir_create(dirname(backup))
+      writeLines("original bytes", backup)
+
+      if (standalone) {
+        projr_source(cue = "if-empty")
+      } else {
+        projr_build_dev(project = project, scripts = character())
+      }
+
+      expect_identical(readLines("inputs/x.txt"), "a2")
+      expect_identical(readLines(backup), "original bytes")
+      expect_identical(
+        .manifest_hash_label(
+          "raw-data",
+          output_run = TRUE,
+          version = "0.0.1"
+        )$fn,
+        "x.txt"
+      )
+      expect_true(
+        ".projr-source-*/" %in% .ignore_path_get_list(".gitignore")$content
+      )
+      rules <- .ignore_path_get_list(".Rbuildignore")$content
+      rule <- rules[grepl("projr-source-", rules, fixed = TRUE)]
+      expect_length(rule, 1L)
+      expect_match(backup, rule)
+      expect_false(grepl(rule, "inputs/x.txt"))
+      if (nzchar(Sys.which("git"))) {
+        expect_identical(system2("git", c("init", "--quiet")), 0L)
+        expect_identical(
+          system2("git", c("check-ignore", "--quiet", backup)),
+          0L
+        )
+        expect_identical(
+          system2("git", c("check-ignore", "--quiet", "inputs/x.txt")),
+          1L
+        )
+      }
+    })
+  }
+})
 
 test_that("build.source fetches, updates stale files and stops on local edits", {
   skip_if(.is_test_select())

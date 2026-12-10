@@ -1039,7 +1039,7 @@ projr_restore_check <- function(
     } else {
       .hash_dir_files(
         path,
-        .build_label_get_dir_exc(label, path),
+        .get_local_dir_exc(source, label, path, expected_names),
         allow_links = FALSE
       )
     }
