@@ -126,11 +126,13 @@ test_that("projr_comp_run needs approval and keeps to the compendium", {
   })
 })
 
-test_that("compendium reports read a rebuilt sibling's new output path directly", {
+test_that("compendium reports read producer inputs across moves and retries", {
   skip_if(.is_test_select())
   skip_if(.is_test_cran())
-  root <- withr::local_tempdir()
-  analysis <- file.path(root, "Analysis")
+  # Leave space for the versioned CAS locator in Windows checks.
+  root <- .dir_create_private("", tempdir())
+  withr::defer(unlink(root, recursive = TRUE))
+  analysis <- file.path(root, "A")
   report <- file.path(root, "Report")
   fs::dir_create(c(analysis, report))
   .build_project_approve(root)
@@ -163,7 +165,7 @@ test_that("compendium reports read a rebuilt sibling's new output path directly"
     c(
       "comp:",
       "  projects:",
-      "    - project: Analysis",
+      "    - project: A",
       "      profile: scratch",
       "    - Report"
     ),
@@ -173,8 +175,12 @@ test_that("compendium reports read a rebuilt sibling's new output path directly"
     c(
       "directories:",
       "  output: {path: results}",
+      "remotes:",
+      "  local:",
+      "    store: {path: ../Store, structure: cas}",
       "build:",
       "  git: false",
+      "  dest: {store: {content: [output]}}",
       "dev:",
       "  scripts: analysis.R"
     ),
@@ -194,7 +200,7 @@ test_that("compendium reports read a rebuilt sibling's new output path directly"
       "  output: {path: results}",
       "remotes:",
       "  project:",
-      "    analysis: {path: ../Analysis, stage: dev, profile: scratch}",
+      "    analysis: {path: ../A, stage: dev, profile: scratch}",
       "build:",
       "  git: false",
       "  source:",
@@ -211,6 +217,10 @@ test_that("compendium reports read a rebuilt sibling's new output path directly"
       "stopifnot(Sys.getenv('COMP_FIXTURE_CHECKOUT') == 'Report')",
       "input <- projr::projr_path_get('raw-data', 'sample.txt')",
       "observed <- c(readLines(input), normalizePath(input, winslash = '/'))",
+      "if (file.exists('fail')) {",
+      "  writeLines(observed, 'read-before-error.txt')",
+      "  stop('deliberate report failure')",
+      "}",
       "writeLines(observed, projr::projr_path_get('output', 'report.txt'))"
     ),
     file.path(report, "report.R")
@@ -218,21 +228,40 @@ test_that("compendium reports read a rebuilt sibling's new output path directly"
   observed <- file.path(report, ".projr", "dev", "output", "report.txt")
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     cwd <- getwd()
-    for (run in c("first", "second")) {
-      cache <- paste0("cache-", run)
+    store <- file.path(root, "Store")
+    inventory <- function(path) {
+      tools::md5sum(fs::dir_ls(path, all = TRUE, recurse = TRUE, type = "file"))
+    }
+    writeLines(
+      "comp: {projects: [{project: A, build: patch}]}",
+      "_projr-publish.yml"
+    )
+    writeLines("published", file.path(analysis, "sample-input.txt"))
+    expect_identical(basename(projr_comp_run(profile = "publish")), "A")
+    published <- withr::with_dir(analysis, projr_version_get())
+    stored <- inventory(store)
+    expect_gt(length(stored), 0L)
+
+    settings <- file.path(analysis, "_projr-scratch.yml")
+    for (run in c("first", "second", "moved")) {
+      cache <- if (run == "first") "cache-first" else "cache-second"
       writeLines(
-        c("directories:", paste0("  cache: {path: ", cache, ", projr: true}")),
-        file.path(analysis, "_projr-scratch.yml")
+        c(
+          "directories:",
+          paste0("  cache: {path: ", cache, ", projr: true}"),
+          if (run == "moved") "  output: {path: moved-results}"
+        ),
+        settings
       )
       writeLines(run, file.path(analysis, "sample-input.txt"))
 
-      expect_identical(basename(projr_comp_run()), c("Analysis", "Report"))
+      expect_identical(basename(projr_comp_run()), c("A", "Report"))
       expect_identical(getwd(), cwd)
       payload <- file.path(
         analysis,
         cache,
         "projr",
-        "dev",
+        withr::with_dir(analysis, .version_get_v()),
         "output",
         "sample.txt"
       )
@@ -256,7 +285,7 @@ test_that("compendium reports read a rebuilt sibling's new output path directly"
     writeLines(c("comp:", "  projects: [Report]"), "_projr-report-only.yml")
     report_config <- file.path(report, "_projr.yml")
     config <- yaml::read_yaml(report_config)
-    config$remotes$project$analysis$path <- "../Analysis/cache-second"
+    config$remotes$project$analysis$path <- "../A/cache-second"
     yaml::write_yaml(config, report_config)
     previous <- readLines(observed)
     expect_error(
@@ -265,6 +294,66 @@ test_that("compendium reports read a rebuilt sibling's new output path directly"
       fixed = TRUE
     )
     expect_identical(readLines(observed), previous)
+    expect_identical(getwd(), cwd)
+
+    config$remotes$project$analysis$path <- "../A"
+    config$dev$hooks <- list(pre = "switch.R")
+    yaml::write_yaml(config, report_config)
+    writeLines(
+      c(
+        "if (file.exists('switch')) {",
+        "  config <- yaml::read_yaml('../A/_projr-scratch.yml')",
+        "  config$directories$cache$path <- 'unused-cache'",
+        "  yaml::write_yaml(config, '../A/_projr-scratch.yml')",
+        "}"
+      ),
+      file.path(report, "switch.R")
+    )
+    inputs <- fs::dir_create(file.path(report, "inputs"))
+    writeLines("local raw file", file.path(inputs, "keep.txt"))
+    local_raw <- inventory(inputs)
+    producer <- inventory(analysis)
+    file.create(file.path(report, "fail"))
+    expect_error(
+      projr_comp_run(profile = "report-only"),
+      "deliberate report failure"
+    )
+    expect_identical(
+      readLines(file.path(report, "read-before-error.txt")),
+      previous
+    )
+    expect_false(file.exists(observed))
+    expect_identical(inventory(analysis), producer)
+    expect_identical(inventory(inputs), local_raw)
+    expect_identical(inventory(store), stored)
+
+    unlink(file.path(report, "fail"))
+    original <- readLines(settings)
+    file.create(file.path(report, "switch"))
+    expect_identical(
+      basename(projr_comp_run(profile = "report-only")),
+      "Report"
+    )
+    expect_identical(
+      yaml::read_yaml(settings)$directories$cache$path,
+      "unused-cache"
+    )
+    expect_identical(readLines(observed), previous)
+    writeLines(original, settings)
+    expect_identical(inventory(analysis), producer)
+    expect_identical(inventory(inputs), local_raw)
+
+    restored <- projr_get_local(
+      path = store,
+      version = published,
+      label = "output",
+      out = file.path(root, "restored")
+    )
+    expect_identical(
+      readLines(file.path(restored[["output"]], "sample.txt")),
+      "published"
+    )
+    expect_identical(inventory(store), stored)
     expect_identical(getwd(), cwd)
   })
 })
