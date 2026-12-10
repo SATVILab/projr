@@ -206,6 +206,8 @@ test_that("an unreadable output blocks only its own recovery", {
   writeLines("old result", "results/prior.txt")
   writeLines("independent result", "independent/prior.txt")
   writeLines("0.0.1", "VERSION")
+  changelog <- charToRaw("Earlier notes\r\n")
+  writeBin(changelog, "CHANGELOG.md")
   locked <- "results/locked"
   withr::defer(if (dir.exists(locked)) Sys.chmod(locked, "0700"))
   probe <- tempfile(tmpdir = project)
@@ -247,6 +249,8 @@ test_that("an unreadable output blocks only its own recovery", {
     c(
       "writeLines('failed build', 'results/prior.txt')",
       "writeLines('failed build', 'independent/prior.txt')",
+      "writeLines('failed history', 'CHANGELOG.md')",
+      "writeLines('failed citation', 'CITATION.cff')",
       "dir.create('results/locked')",
       "writeLines('keep partial data', 'results/locked/data.txt')",
       if (enforce_permissions) "Sys.chmod('results/locked', '0000')",
@@ -260,6 +264,8 @@ test_that("an unreadable output blocks only its own recovery", {
     "\\[(EACCES|EPERM)\\].*results/locked"
   )
   expect_identical(readLines("VERSION"), "0.0.1")
+  expect_identical(.pub_file_bytes("CHANGELOG.md"), changelog)
+  expect_false(file.exists("CITATION.cff"))
   expect_identical(readLines("independent/prior.txt"), "independent result")
   expect_identical(readLines("results/prior.txt"), "failed build")
   recovery <- list.dirs(".projr/recovery", recursive = FALSE)
