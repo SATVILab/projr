@@ -1,5 +1,8 @@
 # projr (development version)
 
+* `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
+  build so the project can select its library and other startup settings.
+* Close streamed upload files when GitHub and Zenodo requests finish or fail.
 * Use the configured S3 client when signing and sending requests. Presigned
   streaming uploads send the same `Content-MD5` value used by the signer.
 
