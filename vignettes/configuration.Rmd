@@ -1138,6 +1138,7 @@ producer directories and required report directories that cannot be written.
 
 Use `mode: copy` for production builds. If the same report has development
 and production builds, select the direct profile only in development.
+Use a copy profile for standalone `projr_source()` fetches as well.
 
 ### Inputs from a URL or Zenodo
 

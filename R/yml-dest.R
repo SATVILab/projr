@@ -809,6 +809,11 @@
 # build.source
 # -----------------
 
+.yml_build_source_parse <- function(value) {
+  options <- c("content", names(.opt_remote_fetch_get()))
+  .yml_build_role_parse(value, "build.source", options, c(options, "mode"))
+}
+
 # Remotes selected under `build.source`, keyed `<type>:<title>`, with their
 # content and fetch settings. Precedence: per-remote entry > whole
 # `build.source` > `remotes.<type>.<title>.get` > package default.
@@ -819,12 +824,7 @@
     return(list())
   }
   fetch <- .opt_remote_fetch_get()
-  parsed <- .yml_build_role_parse(
-    source,
-    "build.source",
-    c("content", names(fetch)),
-    c("content", names(fetch), "mode")
-  )
+  parsed <- .yml_build_source_parse(source)
   labels <- names(yml[["directories"]])
   out <- list()
   for (ref in names(parsed[["remotes"]])) {

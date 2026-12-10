@@ -651,18 +651,14 @@ projr_yml_source_add <- function(
     setdiff(c(.opt_remote_get_type(), .opt_remote_source_type()), ref$type)
   )
   name <- if (length(others)) paste0(ref$type, ":", ref$title) else ref$title
-  options <- if (role == "dest") {
-    c("content", .opt_build_send_names())
+  value <- config[["build"]][[role]] %||%
+    .yml_get_default()[["build"]][[role]] %||%
+    list()
+  parsed <- if (role == "dest") {
+    .yml_build_role_parse(value, key, c("content", .opt_build_send_names()))
   } else {
-    c("content", names(.opt_remote_fetch_get()))
+    .yml_build_source_parse(value)
   }
-  parsed <- .yml_build_role_parse(
-    config[["build"]][[role]] %||%
-      .yml_get_default()[["build"]][[role]] %||%
-      list(),
-    key,
-    options
-  )
   selection <- c(
     parsed[["global"]],
     lapply(parsed[["remotes"]], function(x) {

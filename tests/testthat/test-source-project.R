@@ -203,10 +203,50 @@ test_that("development builds read a producer's selected run directly", {
     config$directories$cache <- NULL
     .yml_set(config)
 
+    history <- file.path(".projr", "logs", "dev", "history")
+    unlink(c(history, "from-script.txt"), recursive = TRUE)
+    writeLines("file blocks the build history directory", history)
+    withr::with_envvar(c(PROJR_LOG_DETAILED = "FALSE"), {
+      expect_error(
+        projr_build_dev(project = consumer),
+        "Cannot .*history.*not a writable directory"
+      )
+    })
+    expect_false(file.exists("from-hook.txt"))
+    expect_false(file.exists("from-script.txt"))
+    unlink(history)
+
     unlink(outputs[[2L]], recursive = TRUE)
     expect_error(projr_build_dev(project = consumer), "no dev build of output")
     expect_false(file.exists("from-hook.txt"))
   })
+})
+
+test_that("standalone fetches require a copy setting for direct inputs", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  .test_project_producer(base)
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev"),
+    list(`raw-data` = "output")
+  )
+  withr::local_dir(consumer)
+  withr::local_envvar(PROJR_PROFILE = "")
+  config <- .yml_get("default")
+  config$build$source$analysis$mode <- "direct"
+  .yml_set(config)
+
+  expect_error(projr_source(), "Set mode: copy for project:analysis")
+  expect_error(projr_source(remote = "analysis"), "Set mode: copy")
+  expect_true(projr_source(cue = "never"))
+  expect_length(list.files("inputs"), 0L)
+  expect_null(.source_record_read("raw-data"))
+
+  config$build$source$analysis$mode <- "copy"
+  .yml_set(config)
+  expect_true(projr_source())
+  expect_identical(readLines(file.path("inputs", "x.txt")), "dev")
 })
 
 test_that("a dev-stage copy that no longer matches its hashes is not installed", {

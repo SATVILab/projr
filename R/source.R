@@ -5,6 +5,10 @@
 #' `build.source`, or else every remote registered under `remotes`. A label
 #' offered by more than one registered remote must be fetched with `remote`.
 #'
+#' `mode: direct` applies to development builds. To copy files from a source
+#' configured for direct reads, select a profile that sets `mode: copy` for
+#' that source before calling `projr_source()`.
+#'
 #' Arguments override the configured `get` settings for this call. Files that
 #' still match the last fetch are updated. Files changed locally since then
 #' are conflicts: an interactive session asks whether to keep or replace them,
@@ -181,6 +185,15 @@ projr_source <- function(
   # The two offline cues can succeed in a read-only checkout. If any write is
   # possible, plan again under the build claim using the current local files.
   sources <- Filter(function(source) source[["cue"]] != "never", sources)
+  direct <- names(Filter(.source_is_direct, sources))
+  if (length(direct)) {
+    stop(
+      "projr_source() copies files. Set mode: copy for ",
+      paste(direct, collapse = ", "),
+      " to fetch them, or use projr_build_dev() to read them in place.",
+      call. = FALSE
+    )
+  }
   .source_check_paths(sources)
   if (
     all(vapply(

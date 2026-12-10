@@ -840,7 +840,7 @@ projr_build_dev <- function(
   build_dir <- .dir_get_cache_auto_version(profile = NULL)
   working <- c(
     .path_get(".projr"),
-    if (.log_enabled()) file.path(.log_dir_get_base(), "dev", "history"),
+    file.path(.log_dir_get_base(), "dev", "history"),
     if (.yml_dev_get_clear_old_builds(NULL)) dirname(build_dir),
     build_dir
   )
