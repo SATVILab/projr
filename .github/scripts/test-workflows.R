@@ -21,6 +21,7 @@ packages <- unique(c(
   "decor",
   "gert",
   "usethis",
+  if (tier != "smoke") c("bookdown", "rmarkdown"),
   dependencies
 ))
 missing <- packages[
@@ -39,6 +40,20 @@ if (length(missing)) {
     ". Install the check dependencies listed in .github/live-remotes.md.",
     call. = FALSE
   )
+}
+if (tier != "smoke") {
+  pandoc <- rmarkdown::find_pandoc(cache = FALSE)
+  if (pandoc$version < "2.8") {
+    stop(
+      "The ",
+      tier,
+      " workflow tests require Pandoc 2.8 or newer for Bookdown. ",
+      "Install Pandoc and put it on PATH, then rerun. See .github/live-remotes.md.",
+      call. = FALSE
+    )
+  }
+  # Preserve the detected renderer when the test setup switches HOME.
+  Sys.setenv(RSTUDIO_PANDOC = normalizePath(pandoc$dir))
 }
 
 # The test setup supplies a temporary home and Git identity. Remove inherited

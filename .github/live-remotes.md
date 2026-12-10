@@ -23,8 +23,8 @@ remote setup.
 | `standard` | Adds dependent compendium builds and broader local publishing and restore coverage. | Publish two versions and restore both the pinned and current version |
 | `comprehensive` | Additional build, renderer, recovery and archive cases | Check that restoration protects local changes until explicitly cleared |
 
-Select the same tier on the command line or in Actions. Put Pandoc on `PATH`
-for the standard and comprehensive Bookdown checks, and Quarto for the
+Select the same tier on the command line or in Actions. Put Pandoc 2.8 or newer
+on `PATH` for the standard and comprehensive Bookdown checks, and Quarto for the
 comprehensive renderer checks. The Actions job sets up the renderers for the
 selected tier. The test output reports skipped cases.
 
