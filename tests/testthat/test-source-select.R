@@ -298,6 +298,75 @@ test_that("projr_source takes a one-off selection for one label", {
   })
 })
 
+test_that("a targeted fetch leaves an unavailable source and its label alone", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  archive <- .test_select_archive(base)
+  offline <- file.path(base, "offline")
+  fs::dir_copy(archive, offline)
+  project <- .test_select_project(
+    base,
+    archive,
+    list(
+      upstream = list(
+        content = list(`raw-data` = list(from = "output", root = "sub"))
+      ),
+      offline = list(
+        content = list(`raw-other` = list(from = "output", root = "sub"))
+      )
+    )
+  )
+
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$remotes$local$offline <- list(path = offline)
+    .yml_set(config)
+    expect_true(projr_source("raw-other", remote = "local:offline"))
+    record <- .source_record_path("raw-other")
+    expect_identical(.source_record_read("raw-other")$remote, "local:offline")
+    writeLines("local edit", "other/a.fcs")
+    read_bytes <- function(path) readBin(path, "raw", n = file.size(path))
+    other_files <- fs::dir_ls(
+      "other",
+      all = TRUE,
+      recurse = TRUE,
+      type = "file"
+    )
+    other_before <- lapply(other_files, read_bytes)
+    record_before <- read_bytes(record)
+    expect_true(file.rename(offline, paste0(offline, "-unavailable")))
+
+    calls <- written <- character()
+    resolve <- .get_resolve
+    write_record <- .source_record_write
+    local_mocked_bindings(
+      .get_resolve = function(type, direct, remote, ...) {
+        calls <<- c(calls, remote)
+        if (identical(remote, "offline")) {
+          stop("The unrelated archive is unavailable.")
+        }
+        resolve(type, direct, remote, ...)
+      },
+      .source_record_write = function(plan) {
+        written <<- c(written, plan$label)
+        write_record(plan)
+      }
+    )
+
+    expect_true(projr_source("raw-data"))
+    expect_identical(calls, "upstream")
+    expect_identical(written, "raw-data")
+    expect_identical(readLines("inputs/a.fcs"), "a3")
+    expect_identical(.source_record_read("raw-data")$remote, "local:upstream")
+    expect_identical(
+      fs::dir_ls("other", all = TRUE, recurse = TRUE, type = "file"),
+      other_files
+    )
+    expect_identical(lapply(other_files, read_bytes), other_before)
+    expect_identical(read_bytes(record), record_before)
+  })
+})
+
 test_that("projr_yml_source_add writes a selection", {
   skip_if(.is_test_select())
   base <- withr::local_tempdir()
