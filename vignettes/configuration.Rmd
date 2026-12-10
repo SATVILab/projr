@@ -1156,8 +1156,10 @@ Start the report after the producer succeeds, for example through a Slurm
 `afterok` dependency or `projr_comp_run()`. Keep the producer files stable
 until the report finishes, and use the shared inputs only for reading.
 Direct mode uses the files in place and skips input licence generation. For
-a local archive, preparation looks up the recorded file names and checks that
-the payload is present. The build reports missing input directories and
+local `archive` and `latest` remotes, the default `inspect: manifest` checks
+the payload's file names against the recorded manifest. Set `inspect: file`
+to also hash the files in place and compare them against the manifest.
+The build reports missing input directories and
 required report directories that cannot be written before running scripts.
 
 Use `mode: copy` for production builds. If the same report has development

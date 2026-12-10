@@ -3,6 +3,8 @@
   resolved <- .source_archive_resolve(source, ref, tempdir(), labels)
   store <- resolved$sources[[1L]]
   version <- resolved$version
+  verify <- identical(source[["inspect"]], "file")
+  hashing <- if (verify) .yml_settings_hashing()
 
   dirs <- vapply(
     labels,
@@ -23,16 +25,14 @@
           call. = FALSE
         )
       }
-      # Match the archive's file list without reading inputs that the report may
-      # not need. The caller keeps the selected payload stable during the build.
       check <- .check_local_payload(
         store,
         resolved$producer,
         label,
         label_version,
         snap,
-        hashing = NULL,
-        verify = FALSE
+        hashing = hashing,
+        verify = verify
       )
       if (is.null(check$path)) {
         stop(

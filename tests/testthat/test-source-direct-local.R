@@ -192,3 +192,37 @@ test_that("direct latest sources follow each completed local publication", {
   )
   expect_false(any(file.exists(markers)))
 })
+
+test_that("direct local file inspection rejects changed bytes before building", {
+  skip_if(.is_test_select())
+  for (structure in c("archive", "latest")) {
+    base <- withr::local_tempdir()
+    archive <- file.path(base, "archive")
+    payload <- file.path(archive, "output")
+    if (structure == "archive") {
+      payload <- file.path(payload, "v0.1.0")
+    }
+    fs::dir_create(payload)
+    path <- file.path(payload, "value.txt")
+    writeLines("original", path)
+    .test_direct_local_publish(archive, "v0.1.0", payload)
+    writeLines("modified", path)
+
+    direct <- .test_direct_local_report(base, "direct", structure, "latest")
+    expect_true(projr_build_dev(project = direct))
+    expect_identical(readLines(file.path(direct, "result.txt")), "modified")
+
+    withr::with_dir(direct, {
+      config <- .yml_get("default")
+      config$build$source$upstream$inspect <- "file"
+      .yml_set(config)
+    })
+    markers <- file.path(
+      direct,
+      c("hook-path.txt", "report-path.txt", "result.txt")
+    )
+    unlink(markers)
+    expect_error(projr_build_dev(project = direct), "hash_mismatch: 1")
+    expect_false(any(file.exists(markers)))
+  }
+})
