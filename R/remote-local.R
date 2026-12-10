@@ -179,6 +179,14 @@
   }
 }
 
+.remote_local_payload_paths <- function(remote) {
+  entries <- list.files(remote, all.files = TRUE, no.. = TRUE)
+  file.path(
+    remote,
+    .path_filter_spec(entries, .remote_local_metadata_pattern(remote))
+  )
+}
+
 .remote_local_check_payload <- function(source, root) {
   pattern <- .remote_local_metadata_pattern(root)
   top_level <- function(path) list.files(path, all.files = TRUE, no.. = TRUE)
@@ -355,12 +363,19 @@
     return(invisible(FALSE))
   }
   .path_check_no_links(remote)
+  if (.dest_local_checkout(remote)) {
+    .dest_local_layout_conflict(NULL, "a checkout", remote)
+  }
+  cas <- .cas_local_ancestor(.path_resolve_links(remote))
+  if (length(cas)) {
+    .dest_local_layout_conflict(NULL, "a CAS store", cas[[1L]])
+  }
+  payload <- .remote_local_payload_paths(remote)
+  .dest_local_protect_payload(payload)
   .cli_debug(
     "Local remote: Emptying directory '{remote}'"
   )
-  entries <- list.files(remote, all.files = TRUE, no.. = TRUE)
-  payload <- .path_filter_spec(entries, .remote_local_metadata_pattern(remote))
-  unlink(file.path(remote, payload), recursive = TRUE, expand = FALSE)
+  unlink(payload, recursive = TRUE, expand = FALSE)
   invisible(TRUE)
 }
 

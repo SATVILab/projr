@@ -257,21 +257,23 @@
 # get
 # ---------------------
 
+.path_project_config_markers <- function() {
+  file.path(
+    c(".projr/config", "_projr/config"),
+    rep(c("_projr.yml", "default.yml"), each = 2L)
+  )
+}
+
 # A default config inside .projr/config belongs to the surrounding project.
+.path_has_project_config <- function(path) {
+  is_config_dir <- basename(path) == "config" &&
+    basename(dirname(path)) %in% c(".projr", "_projr")
+  (!is_config_dir && utils::file_test("-f", file.path(path, "_projr.yml"))) ||
+    any(utils::file_test("-f", file.path(path, .path_project_config_markers())))
+}
+
 .projr_root_criterion <- rprojroot::root_criterion(
-  function(path) {
-    is_config_dir <- basename(path) == "config" &&
-      basename(dirname(path)) %in% c(".projr", "_projr")
-    (!is_config_dir && utils::file_test("-f", file.path(path, "_projr.yml"))) ||
-      any(utils::file_test(
-        "-f",
-        file.path(
-          path,
-          c(".projr/config", "_projr/config"),
-          rep(c("_projr.yml", "default.yml"), each = 2L)
-        )
-      ))
-  },
+  .path_has_project_config,
   "a projr project configuration"
 )
 

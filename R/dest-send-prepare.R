@@ -406,7 +406,7 @@
 .dest_check_local_layout <- function(plan) {
   archives <- Filter(function(entry) entry$type == "local", plan)
   directories <- .yml_dir_get(NULL)
-  if (!length(archives) || !length(directories)) {
+  if (!length(archives)) {
     return(invisible(TRUE))
   }
   paths <- vapply(
@@ -420,6 +420,14 @@
   hashed <- c(.build_manifest_pre_get_label(), .build_manifest_post_get_label())
   labels <- names(paths)
   project <- .path_resolve_links(.path_get())
+  state <- vapply(
+    c(
+      file.path(project, c(".projr", "_projr", ".git")),
+      .path_resolve_root(.dir_get_build_root(NULL))
+    ),
+    .path_resolve_links,
+    ""
+  )
   root_docs <- labels == "docs" &
     .path_within(paths, project) &
     .path_within(project, paths)
@@ -465,6 +473,111 @@
         )
       }
     }
+    if (
+      .path_within(project, archive) ||
+        any(vapply(
+          state,
+          function(path) {
+            .path_within(archive, path) ||
+              any(.path_within(writable, path) | .path_within(path, writable))
+          },
+          TRUE
+        ))
+    ) {
+      .dest_local_layout_conflict(entry$title, "project state", archive)
+    }
+    .dest_check_local_existing_layout(entry, archive, writable)
+  }
+  invisible(TRUE)
+}
+
+.dest_local_layout_conflict <- function(title, kind, path) {
+  if (is.null(title)) {
+    stop(
+      "Cannot clear the local archive because it overlaps ",
+      kind,
+      " at ",
+      path,
+      ". Choose a separate archive directory.",
+      call. = FALSE,
+      class = "projr_config_error"
+    )
+  }
+  stop(
+    "Local archive ",
+    sQuote(title),
+    " overlaps ",
+    kind,
+    " at ",
+    path,
+    ". Set remotes.local.",
+    title,
+    ".path to a separate archive directory.",
+    call. = FALSE,
+    class = "projr_config_error"
+  )
+}
+
+.dest_local_checkout <- function(paths) {
+  vapply(
+    paths,
+    function(path) {
+      file.exists(file.path(path, ".git")) ||
+        .path_has_project_config(path)
+    },
+    TRUE,
+    USE.NAMES = FALSE
+  )
+}
+
+.dest_check_local_existing_layout <- function(entry, archive, writable) {
+  title <- entry$title
+  checkout <- c(archive, writable)
+  checkout <- checkout[.dest_local_checkout(checkout)]
+  if (length(checkout)) {
+    .dest_local_layout_conflict(title, "a checkout", checkout[[1L]])
+  }
+
+  cas <- unique(unlist(lapply(
+    unique(c(archive, writable)),
+    .cas_local_ancestor
+  )))
+  if (entry$target$structure == "cas") {
+    cas <- setdiff(cas, archive)
+  }
+  if (length(cas)) {
+    .dest_local_layout_conflict(title, "a CAS store", cas[[1L]])
+  }
+  if (entry$target$structure != "latest") {
+    return(invisible(TRUE))
+  }
+
+  payloads <- writable
+  if (!entry$target[["path-append-label"]]) {
+    root <- structure(archive, label_at_root = TRUE)
+    payloads <- .remote_local_payload_paths(root)
+  }
+  .dest_local_protect_payload(payloads, title)
+}
+
+.dest_local_protect_payload <- function(payloads, title = NULL) {
+  payloads <- payloads[dir.exists(payloads)]
+  roots <- .path_marker_roots(
+    payloads[!fs::link_exists(payloads)],
+    c(
+      .cas_local_markers(),
+      ".git",
+      "_projr.yml",
+      .path_project_config_markers()
+    )
+  )
+  cas <- roots[.cas_local_marked(roots)]
+  if (length(cas)) {
+    .dest_local_layout_conflict(title, "a CAS store", cas[[1L]])
+  }
+  checkout <- roots[.dest_local_checkout(roots)]
+  if (length(checkout)) {
+    .dest_local_layout_conflict(title, "a checkout", checkout[[1L]])
   }
   invisible(TRUE)
 }
