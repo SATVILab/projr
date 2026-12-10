@@ -125,3 +125,146 @@ test_that("projr_comp_run needs approval and keeps to the compendium", {
     expect_error(projr_comp_run(), "inside the compendium")
   })
 })
+
+test_that("compendium reports read a rebuilt sibling's new output path directly", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  root <- withr::local_tempdir()
+  analysis <- file.path(root, "Analysis")
+  report <- file.path(root, "Report")
+  fs::dir_create(c(analysis, report))
+  .build_project_approve(root)
+  withr::local_envvar(c(
+    PROJR_PROFILE = "",
+    R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)
+  ))
+  package <- getNamespaceInfo(asNamespace("projr"), "path")
+  load_source <- if (file.exists(file.path(package, "R", "comp.R"))) {
+    # The child normally loads the package installed in its own project.
+    # When testing a source checkout, expose that same version via its profile.
+    sprintf(
+      "pkgload::load_all(%s, compile = FALSE, quiet = TRUE)",
+      encodeString(package, quote = '"')
+    )
+  }
+  writeLines(
+    "stop('unexpected compendium startup')",
+    file.path(root, ".Rprofile")
+  )
+  writeLines(
+    c(load_source, "Sys.setenv(COMP_FIXTURE_CHECKOUT = 'Analysis')"),
+    file.path(analysis, ".Rprofile")
+  )
+  writeLines(
+    c(load_source, "Sys.setenv(COMP_FIXTURE_CHECKOUT = 'Report')"),
+    file.path(report, ".Rprofile")
+  )
+  writeLines(
+    c(
+      "comp:",
+      "  projects:",
+      "    - project: Analysis",
+      "      profile: scratch",
+      "    - Report"
+    ),
+    file.path(root, "_projr.yml")
+  )
+  writeLines(
+    c(
+      "directories:",
+      "  output: {path: results}",
+      "build:",
+      "  git: false",
+      "dev:",
+      "  scripts: analysis.R"
+    ),
+    file.path(analysis, "_projr.yml")
+  )
+  writeLines(
+    c(
+      "stopifnot(Sys.getenv('COMP_FIXTURE_CHECKOUT') == 'Analysis')",
+      "writeLines(readLines('sample-input.txt'), projr::projr_path_get('output', 'sample.txt'))"
+    ),
+    file.path(analysis, "analysis.R")
+  )
+  writeLines(
+    c(
+      "directories:",
+      "  raw-data: {path: inputs}",
+      "  output: {path: results}",
+      "remotes:",
+      "  project:",
+      "    analysis: {path: ../Analysis, stage: dev, profile: scratch}",
+      "build:",
+      "  git: false",
+      "  source:",
+      "    analysis:",
+      "      mode: direct",
+      "      content: {raw-data: output}",
+      "dev:",
+      "  scripts: report.R"
+    ),
+    file.path(report, "_projr.yml")
+  )
+  writeLines(
+    c(
+      "stopifnot(Sys.getenv('COMP_FIXTURE_CHECKOUT') == 'Report')",
+      "input <- projr::projr_path_get('raw-data', 'sample.txt')",
+      "observed <- c(readLines(input), normalizePath(input, winslash = '/'))",
+      "writeLines(observed, projr::projr_path_get('output', 'report.txt'))"
+    ),
+    file.path(report, "report.R")
+  )
+  observed <- file.path(report, ".projr", "dev", "output", "report.txt")
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    cwd <- getwd()
+    for (run in c("first", "second")) {
+      cache <- paste0("cache-", run)
+      writeLines(
+        c("directories:", paste0("  cache: {path: ", cache, ", projr: true}")),
+        file.path(analysis, "_projr-scratch.yml")
+      )
+      writeLines(run, file.path(analysis, "sample-input.txt"))
+
+      expect_identical(basename(projr_comp_run()), c("Analysis", "Report"))
+      expect_identical(getwd(), cwd)
+      payload <- file.path(
+        analysis,
+        cache,
+        "projr",
+        "dev",
+        "output",
+        "sample.txt"
+      )
+      expect_identical(readLines(payload), run)
+      expect_identical(
+        readLines(observed),
+        c(run, normalizePath(payload, winslash = "/"))
+      )
+      expect_false(dir.exists(file.path(report, "inputs")))
+      expect_length(
+        list.files(
+          report,
+          "^sample\\.txt$",
+          recursive = TRUE,
+          all.files = TRUE
+        ),
+        0L
+      )
+    }
+
+    writeLines(c("comp:", "  projects: [Report]"), "_projr-report-only.yml")
+    report_config <- file.path(report, "_projr.yml")
+    config <- yaml::read_yaml(report_config)
+    config$remotes$project$analysis$path <- "../Analysis/cache-second"
+    yaml::write_yaml(config, report_config)
+    previous <- readLines(observed)
+    expect_error(
+      projr_comp_run(profile = "report-only"),
+      "cache-second is not the root of a projr project",
+      fixed = TRUE
+    )
+    expect_identical(readLines(observed), previous)
+    expect_identical(getwd(), cwd)
+  })
+})

@@ -192,30 +192,35 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
     PROJR_RUN_CONFIG = ""
   )
   profile <- if (length(profile)) paste(profile, collapse = ",")
-  callr::r(
-    function(root, build, profile, restore, libraries) {
-      if (restore) {
-        .libPaths(c(libraries, .libPaths()))
-        get(".gha_restore_dependencies", envir = asNamespace("projr"))()
-      }
-      if (build == "dev") {
-        projr::projr_build_dev(profile = profile, project = root)
-      } else {
-        projr::projr_build(build, profile = profile, project = root)
-      }
-      invisible(TRUE)
-    },
-    list(
-      root = root,
-      build = build,
-      profile = profile,
-      restore = restore,
-      libraries = if (restore) .libPaths()
-    ),
-    wd = root,
-    libpath = NULL,
-    show = TRUE,
-    env = env
+  # callr selects the project .Rprofile in the caller's directory before
+  # starting the process in wd.
+  with_dir(
+    root,
+    callr::r(
+      function(root, build, profile, restore, libraries) {
+        if (restore) {
+          .libPaths(c(libraries, .libPaths()))
+          get(".gha_restore_dependencies", envir = asNamespace("projr"))()
+        }
+        if (build == "dev") {
+          projr::projr_build_dev(profile = profile, project = root)
+        } else {
+          projr::projr_build(build, profile = profile, project = root)
+        }
+        invisible(TRUE)
+      },
+      list(
+        root = root,
+        build = build,
+        profile = profile,
+        restore = restore,
+        libraries = if (restore) .libPaths()
+      ),
+      wd = root,
+      libpath = NULL,
+      show = TRUE,
+      env = env
+    )
   )
 }
 
