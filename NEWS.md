@@ -15,6 +15,7 @@
   `projr_restore()` and omit them from CAS publication (#1306).
 * Recognize a live checkout lock owner on macOS when JSON rounds the stored
   process start time.
+* Keep Zenodo publication recovery backup paths short enough for Windows.
 
 # projr 0.23.1
 
