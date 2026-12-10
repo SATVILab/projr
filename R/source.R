@@ -196,7 +196,6 @@ projr_source <- function(
   }
   release <- .build_lock_acquire(.path_get())
   on.exit(release(), add = TRUE)
-  .ignore_source_staging()
   plans <- tryCatch(
     .source_plan(workspace, sources, reads),
     projr_source_conflict = function(e) {
@@ -433,6 +432,7 @@ projr_source <- function(
   }
   .cli_step("Checking raw-input sources")
   .source_check_paths(sources)
+  .ignore_source_staging()
   stages <- character()
   complete <- FALSE
   on.exit(if (!complete) unlink(stages, recursive = TRUE, expand = FALSE))

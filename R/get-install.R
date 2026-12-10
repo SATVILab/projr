@@ -17,7 +17,8 @@
   cached = list(),
   cache_root = NULL,
   cache_labels = character(),
-  cache_records = list()
+  cache_records = list(),
+  preserve_source_stages = FALSE
 ) {
   hashing <- producer$hashing %||%
     list(approach = "cpp", cores = 1L, algorithm = "blake3")
@@ -32,6 +33,16 @@
     allow_parent = TRUE,
     stores = stores
   )
+  protected_entries <- function(label, expected) {
+    exclude <- reserved[[label]]
+    if (preserve_source_stages) {
+      exclude <- c(
+        exclude,
+        .restore_source_stages(paths[[label]], expected, exclude)
+      )
+    }
+    if (length(exclude)) exclude
+  }
   protected <- character()
   for (source in sources) {
     if (!is.null(source$cas) && !is.null(source$project)) {
@@ -96,7 +107,7 @@
       algorithm = hashing$algorithm,
       engine = hashing$approach,
       cores = hashing$cores,
-      exclude = reserved[[label]]
+      exclude = protected_entries(label, names(existing_hashes[[label]]))
     )
   }
   stage_for <- function(path) {
@@ -141,9 +152,15 @@
       stop("Destination is a file or link: ", path, call. = FALSE)
     }
     existing_cached <- existing_hashes[[label]]
-    existing_for <- function(target) {
+    existing_for <- function(target, directories = character()) {
+      expected <- c(names(target), directories) %||% character()
       if (
         !is.null(existing_cached) &&
+          (!preserve_source_stages ||
+            identical(
+              .path_filter_spec(expected, .source_stage_exclude),
+              expected
+            )) &&
           (!length(existing_cached) ||
             !length(target) ||
             identical(
@@ -153,13 +170,12 @@
       ) {
         return(existing_cached)
       }
+      exclude <- protected_entries(label, expected)
       .restore_build_hashes(
         path,
         hashing,
         expected = target,
-        dir_exc = if (length(reserved[[label]])) {
-          .regex_escape(reserved[[label]])
-        }
+        dir_exc = if (length(exclude)) .regex_escape(exclude)
       )
     }
     check_changes <- function(existing, expected, extra_dirs = character()) {
@@ -181,12 +197,28 @@
         )
       }
     }
-    read_dirs <- function() .cas_read_dirs(path, reserved[[label]])
+    read_dirs <- function(files, directories) {
+      exclude <- protected_entries(label, c(names(files), directories))
+      actual <- .cas_read_dirs(path, exclude)
+      if (preserve_source_stages && length(exclude)) {
+        # A recorded empty parent can contain only a retained backup locally.
+        parents <- Filter(
+          function(dir) {
+            any(startsWith(exclude, paste0(dir, "/")))
+          },
+          directories
+        )
+        actual <- sort(unique(c(actual, parents)), method = "radix")
+      }
+      actual
+    }
     cached_label <- cached[[label]]
     if (!is.null(cached_label)) {
-      existing <- existing_for(cached_label$files)
+      existing <- existing_for(cached_label$files, cached_label$directories)
       is_cas <- !is.null(cached_label$tree)
-      dirs <- if (is_cas) read_dirs()
+      dirs <- if (is_cas) {
+        read_dirs(cached_label$files, cached_label$directories)
+      }
       check_changes(
         existing,
         cached_label$files,
@@ -277,9 +309,9 @@
           )
         }
       }
-      existing <- existing_for(snap$files)
-      dirs <- read_dirs()
       selected <- .cas_read_dirs(dest)
+      existing <- existing_for(snap$files, selected)
+      dirs <- read_dirs(snap$files, selected)
       .content_cache_check_payload(dest, reserved[[label]])
       prepared[[label]] <- list(
         path = dest,
@@ -542,6 +574,24 @@
       )
     }
   }
+  replacement_exclusions <- lapply(
+    stats::setNames(replace, replace),
+    function(label) {
+      payload <- cached[[label]] %||% prepared[[label]]
+      exclude <- protected_entries(
+        label,
+        c(names(payload$files), payload$directories)
+      )
+      for (entry in setdiff(exclude, reserved[[label]])) {
+        .content_cache_check_payload(
+          file.path(stages[[label]], "new"),
+          entry,
+          description = "source staging directory"
+        )
+      }
+      exclude
+    }
+  )
   backup <- function(path, to, label) {
     if (!file.rename(path, to)) {
       stop("Could not move existing ", path, call. = FALSE)
@@ -563,15 +613,15 @@
     fs::dir_create(dirname(path))
     new <- file.path(stages[[label]], "new")
     original <- file.path(stages[[label]], "original")
-    if (dir.exists(path) && length(reserved[[label]])) {
-      # The store remains in place throughout replacement, even for another
-      # checkout using the same objects. Journal each ordinary child instead.
-      for (entry in .content_cache_entries(path, reserved[[label]])) {
+    exclude <- replacement_exclusions[[label]]
+    if (dir.exists(path) && length(exclude)) {
+      # Keep protected directories in place and journal the ordinary entries.
+      for (entry in .content_cache_entries(path, exclude)) {
         to <- file.path(original, entry)
         fs::dir_create(dirname(to))
         backup(file.path(path, entry), to, label)
       }
-      for (entry in .content_cache_entries(new, reserved[[label]])) {
+      for (entry in .content_cache_entries(new, exclude)) {
         target <- file.path(path, entry)
         install_parent <- dirname(target)
         parent <- install_parent

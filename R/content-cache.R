@@ -550,7 +550,11 @@
   )
 }
 
-.content_cache_check_payload <- function(path, reserved) {
+.content_cache_check_payload <- function(
+  path,
+  reserved,
+  description = "content cache directory"
+) {
   if (is.null(reserved) || !dir.exists(path)) {
     return(invisible(NULL))
   }
@@ -560,7 +564,9 @@
     path <- file.path(path, part)
     if (file.exists(path) && !dir.exists(path)) {
       stop(
-        "Snapshot obstructs the reserved content cache directory: ",
+        "Snapshot obstructs the reserved ",
+        description,
+        ": ",
         path,
         call. = FALSE
       )
@@ -569,7 +575,9 @@
   target <- file.path(path, utils::tail(parts, 1L))
   if (file.exists(target)) {
     stop(
-      "Snapshot includes the reserved content cache directory: ",
+      "Snapshot includes the reserved ",
+      description,
+      ": ",
       target,
       call. = FALSE
     )
@@ -581,23 +589,25 @@
     return(character())
   }
   top <- list.files(path, all.files = TRUE, no.. = TRUE)
-  if (is.null(reserved)) {
+  if (!length(reserved)) {
     return(top)
   }
   .path_check_no_links(path, reserved)
   child <- sub("/.*$", "", reserved)
-  disk_child <- child
-  if (!child %in% top && file.exists(file.path(path, child))) {
-    alternative <- top[tolower(top) == tolower(child)]
-    if (length(alternative) == 1L) disk_child <- alternative
+  for (entry in unique(child)) {
+    disk_child <- entry
+    if (!entry %in% top && file.exists(file.path(path, entry))) {
+      alternative <- top[tolower(top) == tolower(entry)]
+      if (length(alternative) == 1L) disk_child <- alternative
+    }
+    top <- top[top != disk_child]
+    if (!entry %in% reserved) {
+      nested <- .content_cache_entries(
+        file.path(path, disk_child),
+        substring(reserved[child == entry], nchar(entry) + 2L)
+      )
+      top <- c(top, file.path(disk_child, nested))
+    }
   }
-  top <- top[top != disk_child]
-  if (identical(child, reserved)) {
-    return(top)
-  }
-  nested <- .content_cache_entries(
-    file.path(path, disk_child),
-    substring(reserved, nchar(child) + 2L)
-  )
-  c(top, if (length(nested)) file.path(disk_child, nested))
+  top
 }

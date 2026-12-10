@@ -57,6 +57,7 @@ projr_ignore_auto <- function() {
   # root level files
   .ignore_auto_yml()
   .ignore_project_state()
+  .ignore_source_staging()
   .content_cache_ignore()
   .ignore_auto_env()
   .ignore_auto_build_tex(.ignore_document_sources(documents))
@@ -227,7 +228,6 @@ projr_ignore_auto <- function() {
 # projr config files
 # -------------------------------------------------------------------------
 .ignore_project_state <- function() {
-  .ignore_source_staging()
   python <- !is.null(.python_environment_settings())
   .ignore_auto_file_git(c(
     "/.projr/manifests/.versions.lock",

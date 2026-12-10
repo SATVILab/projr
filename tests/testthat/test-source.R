@@ -109,6 +109,44 @@ test_that("both fetch entry points ignore abandoned stages in otherwise empty in
   }
 })
 
+test_that("the first build.source download is ignored while staging", {
+  skip_if(.is_test_select())
+  skip_if(!nzchar(Sys.which("git")))
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    expect_identical(system2("git", c("init", "--quiet")), 0L)
+    expect_false(file.exists(".gitignore"))
+    stage_dir <- .source_stage_dir
+    checked <- FALSE
+    local_mocked_bindings(.source_stage_dir = function(path) {
+      stage <- stage_dir(path)
+      if (!checked) {
+        file <- file.path(stage, "in-progress.txt")
+        writeLines("partial download", file)
+        expect_identical(
+          system2("git", c("check-ignore", "--quiet", shQuote(file))),
+          0L
+        )
+        status <- system2(
+          "git",
+          c("status", "--porcelain", "-uall"),
+          stdout = TRUE
+        )
+        expect_false(any(grepl(".projr-source-", status, fixed = TRUE)))
+        checked <<- TRUE
+      }
+      stage
+    })
+
+    projr_build_dev(project = project, scripts = character())
+
+    expect_true(checked)
+    expect_identical(readLines("inputs/x.txt"), "a2")
+  })
+})
+
 test_that("build.source fetches, updates stale files and stops on local edits", {
   skip_if(.is_test_select())
   base <- withr::local_tempdir()
@@ -640,4 +678,60 @@ test_that("standalone installs respect the build claim and matching pins remain 
   )
   expect_identical(readLines("inputs/x.txt"), "a2")
   expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
+})
+
+test_that("restore preserves nested backups and verifies explicitly recorded stages", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  recorded <- "nested/.projr-source-legacy/recorded.txt"
+  archive <- .test_source_archive(
+    base,
+    latest = c(x.txt = "a2", stats::setNames("old snapshot bytes", recorded))
+  )
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    writeLines("0.2.0", "VERSION")
+    .dir_copy_exact(file.path(archive, "manifests"), .manifest_project_dir())
+    fs::dir_copy(
+      file.path(archive, "raw-data", "v0.2.0", "nested"),
+      "inputs/nested"
+    )
+    writeLines("a2", "inputs/x.txt")
+    backup <- "inputs/nested/.projr-source-abandoned/original.txt"
+    fs::dir_create(dirname(backup))
+    writeLines("rollback bytes", backup)
+
+    # The matching checkout succeeds even without access to its archive.
+    config <- .yml_get("default")
+    config$remotes$local$upstream$path <- file.path(base, "unavailable")
+    .yml_set(config)
+    expect_true(projr_restore("raw-data", destination = "upstream"))
+    expect_identical(readLines(backup), "rollback bytes")
+
+    config$remotes$local$upstream$path <- archive
+    .yml_set(config)
+    writeLines("edited", "inputs/x.txt")
+    legacy <- file.path("inputs", recorded)
+    writeLines("edited legacy payload", legacy)
+    expect_error(projr_restore("raw-data", destination = "upstream"), "differ")
+    expect_true(projr_restore(
+      "raw-data",
+      destination = "upstream",
+      clear = TRUE
+    ))
+    expect_identical(readLines("inputs/x.txt"), "a2")
+    expect_identical(readLines(legacy), "old snapshot bytes")
+    expect_identical(readLines(backup), "rollback bytes")
+
+    unlink("inputs/x.txt")
+    blocked <- "inputs/x.txt/.projr-source-abandoned/other.txt"
+    fs::dir_create(dirname(blocked))
+    writeLines("second rollback", blocked)
+    expect_error(
+      projr_restore("raw-data", destination = "upstream", clear = TRUE),
+      "obstructs the reserved source staging directory"
+    )
+    expect_identical(readLines(blocked), "second rollback")
+    expect_identical(readLines(backup), "rollback bytes")
+  })
 })

@@ -351,7 +351,17 @@
       store$put(key, file)
     }
   }
-  id <- .cas_store_publish(writer, directories, version)
+  raw <- labels[.yml_dir_label_class_detect_raw(labels)]
+  exclusions <- stats::setNames(
+    rep(list(.source_stage_exclude), length(raw)),
+    raw
+  )
+  id <- .cas_store_publish(
+    writer,
+    directories,
+    version,
+    exclusions = exclusions
+  )
   record <- .cas_snapshot_read(id, function(key) pending)
   if (!is.null(store$flush)) {
     store$flush()
@@ -367,7 +377,10 @@
   complete <- NULL
   records <- lapply(record$directories, function(directory) {
     label <- directory$label
-    empty <- !length(.pub_local_files(directories[[label]]))
+    empty <- !length(.path_filter_spec(
+      .pub_local_files(directories[[label]]),
+      exclusions[[label]]
+    ))
     list(
       directory = label,
       directory_version = .version_v_rm(version),
