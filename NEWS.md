@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.23.2
 
 * Dev builds can read whole directories in local `archive` and `latest`
   remotes with `mode: direct`. A pinned archive build can reuse an earlier
