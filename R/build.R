@@ -500,7 +500,6 @@ projr_build_dev <- function(
     restore_planning <- .config_scope(config)
     sources <- Filter(Negate(.source_is_direct), sources)
   }
-  .build_check_writable_paths(clear_output)
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   mode <- .pipeline_mode(bump_component)
@@ -513,6 +512,7 @@ projr_build_dev <- function(
     }
   }
   stages <- .stage_plan(pipeline_plan, quarto_profile)
+  .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
   engines <- tryCatch(
