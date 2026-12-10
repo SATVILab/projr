@@ -159,3 +159,25 @@ test_that("unlock reports a live owner even outside its build environment", {
   expect_error(projr_build_unlock(root, confirm = token), "active owner")
   expect_true(file.exists(path))
 })
+
+test_that("a JSON-rounded start time still identifies a live claim owner", {
+  skip_if(.is_test_select())
+  started <- 1796914925.123456
+  local_mocked_bindings(
+    ps_handle = function(pid, time = NULL) {
+      if (is.null(time)) started else as.numeric(time)
+    },
+    ps_create_time = identity,
+    ps_is_running = function(handle) identical(handle, started),
+    .package = "ps"
+  )
+  claim <- list(host = Sys.info()[["nodename"]], pid = 1L)
+  claim$process_started <- started
+  expect_true(.build_lock_owner_active(claim))
+
+  claim$process_started <- 1796914925.12346
+  expect_true(.build_lock_owner_active(claim))
+
+  claim$process_started <- 1796914925.12347
+  expect_false(.build_lock_owner_active(claim))
+})
