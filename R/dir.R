@@ -24,7 +24,7 @@
 #' @param safe logical.
 #' When `TRUE` (the default), stage outputs, documentation and package data under
 #' the configured cache for the current build version. When `FALSE`, return
-#' their configured final paths. Both settings use the producer's directory
+#' their configured final paths. Both settings use the resolved source directory
 #' for direct inputs in a development build and leave that directory untouched.
 #' Other input and cache directories use their configured paths.
 #' @return Character.
@@ -71,7 +71,7 @@ projr_path_get_dir <- function(
   path_raw <- if (is.na(direct)) {
     .dir_get_create(path_raw, create)
   } else {
-    # The producer path is a read-only input for projr.
+    # The source path is a read-only input for projr.
     .path_get_full(direct, ...)
   }
   path_abs <- .path_resolve_root(path_raw)

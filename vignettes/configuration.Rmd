@@ -1109,10 +1109,10 @@ builds also record the producer's label under **Raw-input sources**.
 #### Reading development outputs in place
 
 If a development report only reads its inputs, set `mode: direct` on the
-source. Use a local `project` remote with `stage: dev` and map whole
-directories. To opt in through a report profile, set that profile's
-`build.source` with all the sources the report needs. This example configures
-the `analysis` remote above in `_projr-direct.yml`.
+source and map whole directories. To opt in through a report profile, set
+that profile's `build.source` with all the sources the report needs. This
+example configures the local `stage: dev` remote `analysis` above in
+`_projr-direct.yml`.
 
 ```yaml
 build:
@@ -1122,19 +1122,43 @@ build:
       content: {raw-data: output}
 ```
 
-Run the report with `projr_build_dev(profile = "direct")`. At startup, projr
-resolves the directories using the producer's profile. Calls to
-`projr_path_get()` and `projr_path_get_dir()` use those same paths for the
-whole report build, including in renderer sessions. A new build or retry
+Run the report with `projr_build_dev(profile = "direct")`. For a project
+remote, projr resolves the directories at startup using the producer's
+profile. Calls to `projr_path_get()` and `projr_path_get_dir()` use those same
+paths for the whole report build, including in renderer sessions. A new build or retry
 resolves the paths again. `cue: never` disables the source. With any other
 cue, projr resolves the producer paths even if the report has local inputs.
+
+For a `local` remote with `structure: archive`, use `version` to select the
+completed build. Projr can bind a directory from an earlier publication if
+the requested build reused its payload. Keep that directory available until
+the report finishes. This example pins the `tables` archive at `1.2.3`.
+
+```yaml
+remotes:
+  local:
+    tables:
+      path: ../tables-archive
+      structure: archive
+build:
+  source:
+    local:tables:
+      mode: direct
+      version: 1.2.3
+      content: {raw-data: output}
+```
+
+For `structure: latest`, leave `path-append-label` enabled so each label has
+its own directory. Use `version: latest`. Each report build resolves the most
+recent completed publication. Keep those files stable until the report finishes.
 
 Start the report after the producer succeeds, for example through a Slurm
 `afterok` dependency or `projr_comp_run()`. Keep the producer files stable
 until the report finishes, and use the shared inputs only for reading.
-Direct mode uses the files as provided by the producer and skips fetch
-verification and input licence generation. Preparation checks for missing
-producer directories and required report directories that cannot be written.
+Direct mode uses the files in place and skips input licence generation. For
+a local archive, preparation looks up the recorded file names and checks that
+the payload is present. The build reports missing input directories and
+required report directories that cannot be written before running scripts.
 
 Use `mode: copy` for production builds. If the same report has development
 and production builds, select the direct profile only in development.

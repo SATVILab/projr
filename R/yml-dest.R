@@ -866,24 +866,40 @@
       stats::setNames(raw, raw)
     select <- attr(from, "select")
     if (identical(mode, "direct")) {
-      def <- yml[["remotes"]][[remote[["type"]]]][[remote[["title"]]]]
-      if (
-        remote[["type"]] != "project" ||
-          !identical(def[["stage"]], "dev") ||
-          is.null(def[["path"]])
-      ) {
+      type <- remote[["type"]]
+      def <- yml[["remotes"]][[type]][[remote[["title"]]]]
+      structure <- def[["structure"]] %||% "archive"
+      project_dev <- type == "project" && identical(def[["stage"]], "dev")
+      local <- type == "local" && structure %in% c("archive", "latest")
+      key <- paste0("build.source.", ref, ".mode: direct")
+      if (!(project_dev || local) || is.null(def[["path"]])) {
         stop(
-          "build.source.",
-          ref,
-          ".mode: direct requires a local project remote at stage: dev.",
+          key,
+          " requires a local archive or latest remote, or a local project remote at stage: dev.",
           call. = FALSE
         )
       }
-      if (length(select) || !identical(settings[["version"]], "latest")) {
+      if (length(select)) {
         stop(
-          "build.source.",
-          ref,
-          ".mode: direct requires version: latest and whole-directory mappings.",
+          key,
+          " requires whole-directory mappings.",
+          call. = FALSE
+        )
+      }
+      if (
+        (project_dev || identical(structure, "latest")) &&
+          !identical(settings[["version"]], "latest")
+      ) {
+        stop(key, " requires version: latest for this remote.", call. = FALSE)
+      }
+      if (
+        local &&
+          identical(structure, "latest") &&
+          isFALSE(def[["path-append-label"]])
+      ) {
+        stop(
+          key,
+          " requires path-append-label: true for a local latest remote.",
           call. = FALSE
         )
       }
