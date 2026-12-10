@@ -1,5 +1,13 @@
 # Changelog
 
+## projr (development version)
+
+- [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
+  loads each checkout’s own `.Rprofile` before running its build so the
+  project can select its library and other startup settings.
+- Close streamed upload files when GitHub and Zenodo requests finish or
+  fail.
+
 ## projr 0.23.2
 
 - Dev builds can read whole directories in local `archive` and `latest`

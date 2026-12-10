@@ -1,99 +1,94 @@
-# Manual live-remote smoke tests
+# Manual workflow tests
 
-All regular CI runs mock remote services offline. Use these short smoke
-checks before a release or after touching a remote backend, either via
-GitHub Actions (`live-remotes.yaml`, `workflow_dispatch` only) or
-locally on your own machine.
+From the project checkout, run:
 
-## 1. S3 (via local MinIO or real bucket)
+``` sh
+Rscript --vanilla .github/scripts/test-workflows.R smoke
+```
 
-1.  Start a local MinIO container (no cloud account needed):
+Use a local R test library with the projr check dependencies. If you
+already have `pak`, set up that library from this checkout with:
 
-    ``` sh
-    docker run --rm -p 9000:9000 \
-      -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-      minio/minio:latest server /data
-    ```
+``` sh
+Rscript --vanilla -e 'pak::local_install_dev_deps(upgrade = FALSE); pak::pkg_install("decor", upgrade = FALSE)'
+```
 
-2.  Create a bucket (`projr-smoke`) and run the round-trip smoke script:
+In GitHub Actions, dispatch **live-remotes** with the default backend
+`local`. Both routes use temporary projects and require no service
+accounts, tokens or remote setup.
 
-    ``` sh
-    export AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin
-    export AWS_REGION=us-east-1 AWS_ENDPOINT_URL=http://127.0.0.1:9000
-    Rscript -e 'paws.storage::s3(config = list(region="us-east-1", endpoint="http://127.0.0.1:9000", s3_force_path_style=TRUE))$create_bucket(Bucket="projr-smoke")'
-    Rscript .github/scripts/smoke-remotes.R s3
-    ```
+| Tier | Local fixtures | S3 and Hugging Face |
+|----|----|----|
+| `smoke` | A single checkout builds, publishes and restores after moving directories. Direct-input fixtures compare copy and direct reads. | Publish and restore one build |
+| `standard` | Adds dependent compendium builds and broader local publishing and restore coverage. | Publish two versions and restore both the pinned and current version |
+| `comprehensive` | Additional build, renderer, recovery and archive cases | Check that restoration protects local changes until explicitly cleared |
 
-3.  **Check:** output ends with
-    `PASS [s3]: built, uploaded, deleted local _raw_data/, restored, and matched payload`.
+Select the same tier on the command line or in Actions. Put Pandoc 2.8
+or newer on `PATH` for the standard and comprehensive Bookdown checks,
+and Quarto for the comprehensive renderer checks. The Actions job sets
+up the renderers for the selected tier. The test output reports skipped
+cases.
 
-In CI: dispatch **live-remotes** with `backend: s3` (spins up MinIO
-automatically, zero secrets needed).
+The optional backends below run real service I/O. Choose `all` in
+Actions to run all four jobs, with inputs and credentials supplied for
+the hosted services.
 
-## 2. Hugging Face Hub
+## S3 on a disposable local server
 
-1.  Create a scratch dataset repo (e.g. `your-user/projr-smoke`) and a
-    fine-grained token with write access to **only** that repo.
+With Docker and the R package `paws.storage` installed, run:
 
-2.  Ensure Python has `huggingface_hub[hf_xet]`, then run:
+``` sh
+bash .github/scripts/test-s3.sh standard
+```
 
-    ``` sh
-    export HF_TOKEN="<your-scoped-token>"
-    export PROJR_SMOKE_HF_REPO="your-user/projr-smoke"
-    Rscript .github/scripts/smoke-remotes.R hf
-    ```
+This starts a fresh S3-compatible RustFS container on a free loopback
+port and removes it at the end. It uses fixture credentials and a
+temporary bucket. The Actions `s3` job runs the same command with the
+tier selected at dispatch.
 
-3.  **Check:** output ends with `PASS [hf]: ...`, and the repo on
-    Hugging Face shows the `smoke-<id>` prefix and restored `sample.txt`
-    matches.
+## Hugging Face Hub
 
-In CI: save the token as repo secret `HF_TOKEN_TEST`, then dispatch
-**live-remotes** with `backend: hf` and `hf_repo: <owner/repo>`.
+Create a dedicated scratch dataset repo in your account and give a
+fine-grained token write permission for that dataset. Install
+`huggingface_hub[hf_xet]` in a Python environment and make its
+interpreter available on `PATH` or through `PROJR_PYTHON`. With your
+token set in `HF_TOKEN`, run:
 
-## 3. Zenodo Sandbox
+``` sh
+PROJR_SMOKE_HF_REPO=your-user/projr-smoke \
+  Rscript --vanilla .github/scripts/smoke-remotes.R hf standard
+```
 
-1.  Create an account and personal access token (`deposit:write`,
-    `deposit:actions`) on <https://sandbox.zenodo.org>, and publish one
-    dummy record to get its **concept ID** (never use production
-    `zenodo.org` for smoke tests).
+Each invocation prints its unique `smoke-<id>` path before uploading.
+After reviewing the results, you can remove that prefix from your
+scratch dataset. In Actions, use `backend: hf` and
+`hf_repo: <owner/repo>` with a token provided as the repository secret
+`HF_TOKEN_TEST`.
 
-2.  Run:
+## Zenodo Sandbox
 
-    ``` sh
-    export ZENODO_TOKEN="<your-sandbox-token>"
-    export PROJR_ZENODO_API="https://sandbox.zenodo.org/api"
-    export PROJR_SMOKE_ZENODO_CONCEPT="<concept-id>"
-    Rscript .github/scripts/smoke-remotes.R zenodo
-    ```
+Create a token with `deposit:write` in your [Zenodo Sandbox
+account](https://sandbox.zenodo.org). With the token set in
+`ZENODO_SANDBOX_TOKEN`, run:
 
-3.  **Check:** output prints `PASS [zenodo]: uploaded draft ...`. Open
-    <https://sandbox.zenodo.org/me/uploads>, verify
-    `smoke-<id>-raw-data-v0.0.1.zip` and `smoke-<id>-projr.zip` appear
-    on the new draft, then discard the draft.
+``` sh
+Rscript --vanilla .github/scripts/smoke-remotes.R zenodo
+```
 
-In CI: save the token as repo secret `ZENODO_SANDBOX_TOKEN`, then
-dispatch **live-remotes** with `backend: zenodo` and
-`zenodo_concept: <concept-id>`.
+The smoke tier publishes projr artifacts into a new unpublished draft
+and restores the sample from that draft. It prints the draft URL and ID.
+Review and discard that specific draft in the Sandbox UI when finished.
+Pass `PROJR_SMOKE_ZENODO_CONCEPT=<id>` to also check that an existing
+published Sandbox concept resolves. Access to that concept is read-only.
+Zenodo runs the smoke tier for any selected tier.
 
-## 4. GitHub Releases
+In Actions, use `backend: zenodo` with the token provided as the
+repository secret `ZENODO_SANDBOX_TOKEN`. Set `zenodo_concept` for the
+optional read check.
 
-1.  In a dedicated scratch GitHub repo (never `SATVILab/projr`), create
-    a fresh folder with `_raw_data/sample.txt`, set `GITHUB_PAT`, and
-    run in R:
+## GitHub Releases
 
-    ``` r
-
-    library(projr)
-    projr_build_patch("gh smoke", archive_github = TRUE)
-    unlink("_raw_data", recursive = TRUE)
-    projr_restore()
-    readLines("_raw_data/sample.txt")
-    ```
-
-2.  **Check:** [`readLines()`](https://rdrr.io/r/base/readLines.html)
-    matches the original file, and the scratch repo’s `archive` release
-    contains `raw-data-v0.0.1.zip` and `projr.zip`. Delete the test
-    release and tag afterwards.
-
-For automated CI checks of GitHub Releases, see
-[live-release-fixture.md](https://satvilab.github.io/projr/live-release-fixture.md).
+The local tiers include GitHub Releases fixture coverage where
+applicable. To test the live API in a separate scratch repository, see
+the [GitHub Releases
+fixture](https://satvilab.github.io/projr/live-release-fixture.md).
