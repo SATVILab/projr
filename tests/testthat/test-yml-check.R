@@ -328,6 +328,51 @@ test_that(".yml_dir_check_label_path_restricted validates restricted paths", {
   )
 })
 
+test_that("raw paths are checked through symlinks to reserved directories", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  fs::dir_create(c("man", "manual-data"))
+  alias <- "raw-alias"
+  skip_if_not(
+    suppressWarnings(file.symlink(fs::path_abs("man"), alias)),
+    "Directory symlink unavailable"
+  )
+  withr::defer(unlink(alias))
+  writeLines("0.0.1", "VERSION")
+  yaml::write_yaml(
+    list(
+      directories = list(`raw-data` = list(path = "raw-alias/input")),
+      remotes = list(
+        project = list(producer = list(path = "missing-producer"))
+      ),
+      build = list(
+        git = FALSE,
+        renv = "never",
+        scripts = list(),
+        source = list(producer = list(content = list(`raw-data` = "output")))
+      )
+    ),
+    "_projr.yml"
+  )
+
+  message <- "directories\\.raw-data\\.path resolves to .*man/input"
+  expect_error(projr_yml_check(), message, class = "projr_config_error")
+  expect_error(
+    projr_build_patch(msg = "Reject reserved raw path", project = project),
+    message,
+    class = "projr_config_error"
+  )
+  expect_false(dir.exists(".projr/recovery"))
+  expect_false(file.exists(.source_record_path("raw-data")))
+
+  fs::link_delete(alias)
+  expect_true(file.symlink(fs::path_abs("manual-data"), alias))
+  expect_true(projr_yml_check())
+  fs::dir_delete("manual-data")
+  expect_true(projr_yml_check())
+})
+
 test_that(".yml_dir_check_label_ignore validates ignore settings", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
