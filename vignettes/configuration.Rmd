@@ -990,7 +990,7 @@ remote's name applies to that remote only.
 | `get` setting | Values and effect |
 |---|---|
 | `version` | `latest` (default), `x` for the latest build within major version `x`, `x.y` for the latest within that minor version, or an exact `x.y.z`. |
-| `cue` | `if-empty` (default in builds) fetches only into empty folders, without contacting the remote. `if-change` fetches when the remote's snapshot differs. `always` fetches every time. `never` skips the remote. |
+| `cue` | `if-empty` (default in builds) skips folders that already contain input files without contacting the remote. `if-change` fetches when the remote's snapshot differs. `always` fetches every time. `never` skips the remote. |
 | `inspect` | `manifest` (default) trusts the remote's recorded hashes. `file` downloads and hashes the files. `none` skips the comparison. |
 | `strategy` | `sync-diff` (default) and `sync-purge` mirror the remote and remove local files it lacks. `download-all` never deletes. `download-missing` never overwrites. |
 | `conflict` | `error` (default) stops the build. `local` keeps local edits and `remote` replaces them. |
@@ -1157,10 +1157,13 @@ build:
 ```
 
 For `structure: latest`, leave `path-append-label` enabled so each label has
-its own directory. Use `version: latest`. Each report build resolves the most
-recent completed publication and rechecks the archive before running hooks or
-scripts. Schedule any further publication to that archive after the report
-finishes.
+its own directory. Use `version: latest` to resolve the most recent completed
+publication. Schedule any further publication to a `latest` archive after
+the report finishes.
+
+Since 0.23.3, the build rechecks each local archive after resolving all
+direct inputs. If a publication changed an archive's generation during
+resolution, the build stops before running hooks or scripts.
 
 Start the report after the producer succeeds, for example through a Slurm
 `afterok` dependency or `projr_comp_run()`. Keep the producer files stable
@@ -1264,11 +1267,13 @@ comp:
 ```
 
 `projr_comp_clone()` clones them with the `repos` tool. `projr_comp_run()`
-builds each project in a fresh R session started in its directory, so its own
-renv library applies. projr must be installed there. `build` is `dev` (the
-default), `patch`, `minor` or `major`, and `profile` is that project's projr
-profile(s). The run stops at the first failure and names the projects that
-were completed and those not started. A compendium profile can replace
+builds each project in a fresh R session started in its directory. Since
+0.23.3 it loads that checkout's own `.Rprofile`, so the project's startup
+settings apply, including renv activation. Install projr in the library
+that startup selects. `build` is `dev` (the default), `patch`, `minor` or
+`major`, and `profile` selects that project's projr profiles. The run stops
+at the first failure and names the completed projects and those still to
+run. A compendium profile can replace
 `comp.projects`, so `projr_comp_run(profile = "report-only")` can run a
 shorter chain. Each project takes its inputs from its own `build.source`,
 for example a `project` remote with `stage: dev`.
