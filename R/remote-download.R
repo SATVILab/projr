@@ -238,7 +238,8 @@
   paths,
   labels,
   concurrency,
-  upload = FALSE
+  upload = FALSE,
+  content_md5 = NULL
 ) {
   # One request per connection keeps the limit independent of HTTP/2 streams.
   pool <- curl::new_pool(
@@ -270,6 +271,12 @@
         status[[index]] <<- 0L
         writer <- function(...) invisible(NULL)
         if (upload) {
+          if (!is.null(content_md5)) {
+            curl::handle_setheaders(
+              handle,
+              "Content-MD5" = content_md5[[index]]
+            )
+          }
           con <- NULL
           resources[[index]] <<- function() {
             if (!is.null(con)) close(con)

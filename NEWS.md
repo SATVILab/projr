@@ -9,6 +9,8 @@
   snapshot, including unchanged files missing from the cache (#1312).
 * Reject a local archive generation change between direct input resolutions
   before running consumer hooks or scripts (#1317).
+* Use the configured S3 client when signing and sending requests. Presigned
+  streaming uploads send the same `Content-MD5` value used by the signer.
 
 # projr 0.23.2
 
