@@ -837,11 +837,15 @@ their build folders. Use <code><a href="../reference/projr_build.html">projr_bui
 choose the component for a versioned build. <code>msg</code> records a
 build description. <code>clear_output</code> accepts <code>"pre"</code>,
 <code>"post"</code> or <code>"never"</code>. Production builds default
-to <code>build.clear-output</code>, or <code>"never"</code> when unset;
-development builds to <code>"never"</code>.
-<code>PROJR_CLEAR_OUTPUT</code> overrides the configured value. For
-console and file logging, profile environment files, and authentication,
-see <code><a href="../articles/environment.html">vignette("environment")</a></code>.</p>
+to <code>build.clear-output</code>, or <code>"never"</code> when unset.
+Development builds default to <code>"never"</code>.
+<code>PROJR_CLEAR_OUTPUT</code> overrides the configured value. Use
+<code>"pre"</code> to clear final <code>output</code> directories before
+scripts run. <code>"post"</code> removes pre-existing output files that
+are unchanged after scripts run. Ordinary <code>cache</code> directories
+persist in either mode. For console and file logging, profile
+environment files, and authentication, see
+<code><a href="../articles/environment.html">vignette("environment")</a></code>.</p>
 <p>If you add a package <code>DESCRIPTION</code> to an existing renv
 analysis, renv can choose a new library when the next R session starts.
 When that library is empty apart from renv, builds reuse the populated
@@ -1607,7 +1611,10 @@ network access.</p>
 <p>A conflict is a local file edited since the last fetch that the fetch
 would overwrite or delete. Fetch records are kept in the Git-ignored
 <code>.projr/source/&lt;label&gt;.json</code> and stay on that machine.
-A fresh clone has no record, so local files that differ from the remote
+Raw paths containing <code>@version</code> keep a record for each label
+and resolved path under <code>.projr/source/versioned/</code>, so a
+failed build leaves the previous version and its fetch record usable. A
+fresh clone has no record, so local files that differ from the remote
 count as conflicts until resolved. A <code>LICENSE</code> that projr
 writes into a licensed raw folder is not a local change. Production
 builds record each label’s remote, version and snapshot in

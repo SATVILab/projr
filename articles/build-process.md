@@ -79,11 +79,13 @@ package `data/` and `R/sysdata.rda`, and the records the build writes
 created, and restores their entries in the Git index if the post-build
 commit is rejected. It keeps a temporary copy in `.projr/recovery/`
 while the build runs, so a build needs free disk space for its final
-outputs; raw data is not copied. The pre-build commit is kept; it is
-made before the build sets its version. A failure from the post-build
-commit onwards, for example while publishing or in a post-build hook,
-keeps the new state, which that commit records. Scripts and hooks can
-write anywhere, and those other writes are not undone.
+outputs. Raw inputs stay in place with their fetch records during
+rollback, including raw inputs nested in a final output directory. Projr
+keeps the pre-build commit it made before setting the build version. A
+failure from the post-build commit onwards, for example while publishing
+or in a post-build hook, keeps the new state, which that commit records.
+Scripts and hooks can write anywhere, and those other writes are not
+undone.
 
 A build holds the Git-ignored `.projr/build.lock` in its checkout. A
 second independent build in that checkout stops with

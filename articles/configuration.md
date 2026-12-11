@@ -528,9 +528,12 @@ or
 to choose the component for a versioned build. `msg` records a build
 description. `clear_output` accepts `"pre"`, `"post"` or `"never"`.
 Production builds default to `build.clear-output`, or `"never"` when
-unset; development builds to `"never"`. `PROJR_CLEAR_OUTPUT` overrides
-the configured value. For console and file logging, profile environment
-files, and authentication, see
+unset. Development builds default to `"never"`. `PROJR_CLEAR_OUTPUT`
+overrides the configured value. Use `"pre"` to clear final `output`
+directories before scripts run. `"post"` removes pre-existing output
+files that are unchanged after scripts run. Ordinary `cache` directories
+persist in either mode. For console and file logging, profile
+environment files, and authentication, see
 [`vignette("environment")`](https://satvilab.github.io/projr/articles/environment.md).
 
 If you add a package `DESCRIPTION` to an existing renv analysis, renv
@@ -1084,10 +1087,13 @@ access.
 
 A conflict is a local file edited since the last fetch that the fetch
 would overwrite or delete. Fetch records are kept in the Git-ignored
-`.projr/source/<label>.json` and stay on that machine. A fresh clone has
-no record, so local files that differ from the remote count as conflicts
-until resolved. A `LICENSE` that projr writes into a licensed raw folder
-is not a local change. Production builds record each label’s remote,
+`.projr/source/<label>.json` and stay on that machine. Raw paths
+containing `@version` keep a record for each label and resolved path
+under `.projr/source/versioned/`, so a failed build leaves the previous
+version and its fetch record usable. A fresh clone has no record, so
+local files that differ from the remote count as conflicts until
+resolved. A `LICENSE` that projr writes into a licensed raw folder is
+not a local change. Production builds record each label’s remote,
 version and snapshot in `projr_buildlog()$raw_sources`, and the console
 reports each update.
 

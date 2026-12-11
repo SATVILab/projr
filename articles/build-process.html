@@ -136,12 +136,13 @@ record, <code>CHANGELOG.md</code>, the directory histories in
 files and directories the build created, and restores their entries in
 the Git index if the post-build commit is rejected. It keeps a temporary
 copy in <code>.projr/recovery/</code> while the build runs, so a build
-needs free disk space for its final outputs; raw data is not copied. The
-pre-build commit is kept; it is made before the build sets its version.
-A failure from the post-build commit onwards, for example while
-publishing or in a post-build hook, keeps the new state, which that
-commit records. Scripts and hooks can write anywhere, and those other
-writes are not undone.</p>
+needs free disk space for its final outputs. Raw inputs stay in place
+with their fetch records during rollback, including raw inputs nested in
+a final output directory. Projr keeps the pre-build commit it made
+before setting the build version. A failure from the post-build commit
+onwards, for example while publishing or in a post-build hook, keeps the
+new state, which that commit records. Scripts and hooks can write
+anywhere, and those other writes are not undone.</p>
 <p>A build holds the Git-ignored <code>.projr/build.lock</code> in its
 checkout. A second independent build in that checkout stops with
 <code>projr_build_locked</code>. A nested build started by a script or

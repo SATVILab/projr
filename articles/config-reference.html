@@ -681,9 +681,9 @@ selects none.</td>
 <code>pre</code>, <code>post</code>, <code>never</code>
 </td>
 <td><code>never</code></td>
-<td>When production builds clear final output directories.
-<code>post</code> removes only files that were there before the build
-and are unchanged, keeping files scripts wrote there directly.</td>
+<td>When production builds clear final <code>output</code> directories.
+<code>post</code> removes pre-existing files that are unchanged after
+scripts run. Ordinary <code>cache</code> directories persist.</td>
 </tr>
 <tr class="even">
 <td><code>build.renv</code></td>
