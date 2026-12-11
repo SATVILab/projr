@@ -286,7 +286,7 @@
   invisible(store)
 }
 
-.cas_gh_locator <- function(project, title, snapshot = NULL) {
+.cas_gh_locator_key <- function(title, snapshot = NULL) {
   hash <- .cas_derive(
     "projcli.remote-name.v1",
     .cas_portable_key(.cas_string(title))
@@ -301,26 +301,31 @@
       paste0(substring(snapshot, 3L), ".json")
     )
   }
-  .cas_local_path(
-    fs::path_real(project),
-    file.path(
-      ".projr",
-      "remotes",
-      substr(hash, 1L, 2L),
-      substring(hash, 3L),
-      "cas-github",
-      "v1",
-      key
-    )
+  file.path(
+    ".projr",
+    "remotes",
+    substr(hash, 1L, 2L),
+    substring(hash, 3L),
+    "cas-github",
+    "v1",
+    key
   )
 }
+
+.cas_gh_locator <- function(project, title, snapshot = NULL) {
+  .cas_local_path(fs::path_real(project), .cas_gh_locator_key(title, snapshot))
+}
+
+.cas_gh_locator_max_bytes <- 16 * 1024^2
 
 .cas_gh_locator_bytes <- function(path) {
   if (is.null(path) || !file.exists(path)) {
     return(NULL)
   }
   info <- fs::file_info(path, follow = FALSE)
-  if (as.character(info$type) != "file" || info$size > 16 * 1024^2) {
+  if (
+    as.character(info$type) != "file" || info$size > .cas_gh_locator_max_bytes
+  ) {
     stop("Invalid GitHub CAS project locator.", call. = FALSE)
   }
   readBin(path, "raw", n = file.size(path))
@@ -382,7 +387,8 @@
   workspace,
   project,
   write = FALSE,
-  snapshot = NULL
+  snapshot = NULL,
+  locator_bytes = NULL
 ) {
   if (
     !requireNamespace("zip", quietly = TRUE) ||
@@ -419,7 +425,14 @@
     stop("GitHub CAS publishing requires the current checkout.", call. = FALSE)
   }
   locator <- if (!is.null(project)) .cas_gh_locator(project, title, snapshot)
-  original <- .cas_gh_locator_bytes(locator)
+  original <- if (is.null(locator)) {
+    locator_bytes
+  } else {
+    .cas_gh_locator_bytes(locator)
+  }
+  if (length(original) > .cas_gh_locator_max_bytes) {
+    stop("Invalid GitHub CAS project locator.", call. = FALSE)
+  }
   key <- digest::digest(list(repo, api, tag, title), algo = "sha256")
   recovery <- if (!is.null(project)) {
     .cas_local_path(

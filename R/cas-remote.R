@@ -6,7 +6,8 @@
   workspace,
   project,
   write = FALSE,
-  snapshot = NULL
+  snapshot = NULL,
+  locator_bytes = NULL
 ) {
   if (type == "github") {
     archive <- .cas_github_store(
@@ -15,7 +16,8 @@
       workspace,
       project,
       write,
-      snapshot
+      snapshot,
+      locator_bytes
     )
     archive$store <- .cas_completion_store(
       archive$store,

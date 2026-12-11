@@ -132,15 +132,16 @@ projr_reproduce <- function(
   build <- .reproduce_checkout(repo, branch, commit, version, path)
   path <- build$path
   parent <- dirname(path)
+  # Leave room for the tracked CAS metadata paths on Windows.
   scratch <- .dir_create_private(
-    "projr-reproduce-stage-",
+    "repro-",
     tmpdir = if (file.access(parent, 2L) == 0L) parent else tempdir()
   )
   on.exit(unlink(scratch, recursive = TRUE, expand = FALSE), add = TRUE)
 
   baseline_path <- path
   if (build$code_commit != build$metadata_commit) {
-    baseline_path <- file.path(scratch, "baseline")
+    baseline_path <- file.path(scratch, "meta")
     worktree <- function(...) {
       .git_run_write(
         c("-C", path, "worktree", ...),
