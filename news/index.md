@@ -7,6 +7,11 @@
   project can select its library and other startup settings.
 - Close streamed upload files when GitHub and Zenodo requests finish or
   fail.
+- Stage and verify only changed files when fetching local project dev
+  outputs with `sync-diff`, `inspect: manifest` and `cue: if-change`.
+  When content caching is enabled, retain verified files needed to
+  restore the full snapshot, including unchanged files missing from the
+  cache ([\#1312](https://github.com/SATVILab/projr/issues/1312)).
 
 ## projr 0.23.2
 
