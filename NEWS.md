@@ -7,6 +7,12 @@
   with `sync-diff`, `inspect: manifest` and `cue: if-change`. When content
   caching is enabled, retain verified files needed to restore the full
   snapshot, including unchanged files missing from the cache (#1312).
+* Reject a local archive generation change between direct input resolutions
+  before running consumer hooks or scripts (#1317).
+* Use the configured S3 client when signing and sending requests. Presigned
+  streaming uploads send the same `Content-MD5` value used by the signer.
+* Read GitHub CAS locators without temporary filesystem paths and shorten the
+  private reproduction worktree paths on Windows.
 * Check local output, build cache and archive paths before they can overwrite
   versioned data or clear a checkout, raw inputs or a CAS store.
   Keep earlier build folders that contain declared raw inputs.

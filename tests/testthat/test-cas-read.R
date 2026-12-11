@@ -167,7 +167,7 @@ test_that("public GitHub CAS reads use the producer branch's exact locator", {
   root <- as.character(fs::path_real(withr::local_tempdir()))
   scratch <- as.character(fs::path_real(withr::local_tempdir()))
   inputs <- fs::dir_create(file.path(root, "inputs"))
-  writeLines("first", file.path(inputs, "file"))
+  writeBin(charToRaw("first\n"), file.path(inputs, "file"))
   dest <- .cas_github_store(
     list(id = "share", repo = "fixture/storage"),
     "published",
@@ -188,12 +188,19 @@ test_that("public GitHub CAS reads use the producer branch's exact locator", {
       )
     )
   ))
-  locator <- .cas_gh_locator(root, "published", id)
-  relative <- as.character(fs::path_rel(locator, root))
+  # The path written by the original locator format for this fixture.
+  relative <- paste0(
+    ".projr/remotes/f5/b67eab985fdb068cbfe43a8699c89b82bbb3f08fa5fdd45fd3a7f028db9a18/",
+    "cas-github/v1/snapshots/c9/6504e3265728db3ab4246305e84e5253627dac089382252990e25975205292.json"
+  )
+  locator <- file.path(root, relative)
   fixture <- stats::setNames(
     list(charToRaw(config), readBin(locator, "raw", n = file.size(locator))),
     c("_projr.yml", relative)
   )
+  local_mocked_bindings(.cas_gh_locator = function(...) {
+    stop("GitHub producer reads must use the repo-relative locator")
+  })
   sha <- strrep("6", 40L)
   previous <- .test_github_request(function(req) {
     base <- "/repos/fixture/producer/"
@@ -328,6 +335,20 @@ test_that("a fresh reproduction uses the build's published locator but keeps its
     git("commit", "-qam", msg)
     edited <- git("rev-parse", "HEAD")
 
+    metadata_paths <- git(
+      "ls-tree",
+      "-r",
+      "--name-only",
+      published,
+      "--",
+      ".projr/remotes"
+    )
+    read_baseline <- .reproduce_baseline
+    worktree_path <- NULL
+    local_mocked_bindings(.reproduce_baseline = function(...) {
+      worktree_path <<- as.character(fs::path_real(getwd()))
+      read_baseline(...)
+    })
     replay <- projr_reproduce(
       producer,
       branch = "analysis",
@@ -343,6 +364,13 @@ test_that("a fresh reproduction uses the build's published locator but keeps its
       readLines(file.path(replay$path, "result", "answer")),
       "replayed"
     )
+    parent <- fs::path_real(base)
+    expect_true(fs::path_has_parent(worktree_path, parent))
+    relative <- as.character(fs::path_rel(worktree_path, parent))
+    # The Windows check's fixture parent was about 60 characters long.
+    full_length <- 60L + nchar(relative) + max(nchar(metadata_paths)) + 2L
+    expect_lt(full_length, 260L)
+    expect_false(dir.exists(dirname(worktree_path)))
     earlier <- .reproduce_checkout(
       producer,
       commit = built,

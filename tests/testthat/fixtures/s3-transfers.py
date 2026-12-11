@@ -1,11 +1,13 @@
 """Local HTTP fixture for the S3 transfer pool."""
 
+from base64 import b64encode
 from collections import Counter
+from hashlib import md5
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from threading import Lock
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -25,7 +27,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def transfer(self):
-        key = urlsplit(self.path).path.rsplit("/", 1)[-1]
+        url = urlsplit(self.path)
+        key = url.path.rsplit("/", 1)[-1]
         method = self.command
         with self.lock:
             self.counts[method][key] += 1
@@ -36,6 +39,10 @@ class Handler(BaseHTTPRequestHandler):
             time.sleep(0.1)
             if method == "PUT":
                 body = self.rfile.read(int(self.headers["Content-Length"]))
+                checksum = b64encode(md5(body).digest()).decode("ascii")
+                signed = parse_qs(url.query).get("signature")
+                if signed != [checksum] or self.headers.get("Content-MD5") != checksum:
+                    return self.respond(400)
             status, payload = 200, b""
             if key == "forbidden":
                 status = 403
