@@ -1248,8 +1248,9 @@ build:
 
 For `structure: latest`, leave `path-append-label` enabled so each label
 has its own directory. Use `version: latest`. Each report build resolves
-the most recent completed publication. Keep those files stable until the
-report finishes.
+the most recent completed publication and rechecks the archive before
+running hooks or scripts. Schedule any further publication to that
+archive after the report finishes.
 
 Start the report after the producer succeeds, for example through a
 Slurm `afterok` dependency or

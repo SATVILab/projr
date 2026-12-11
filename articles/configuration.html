@@ -1762,8 +1762,9 @@ example pins the <code>tables</code> archive at <code>1.2.3</code>.</p>
 <p>For <code>structure: latest</code>, leave
 <code>path-append-label</code> enabled so each label has its own
 directory. Use <code>version: latest</code>. Each report build resolves
-the most recent completed publication. Keep those files stable until the
-report finishes.</p>
+the most recent completed publication and rechecks the archive before
+running hooks or scripts. Schedule any further publication to that
+archive after the report finishes.</p>
 <p>Start the report after the producer succeeds, for example through a
 Slurm <code>afterok</code> dependency or <code><a href="../reference/projr_comp_clone.html">projr_comp_run()</a></code>.
 Keep the producer files stable until the report finishes, and use the

@@ -12,6 +12,9 @@
   When content caching is enabled, retain verified files needed to
   restore the full snapshot, including unchanged files missing from the
   cache ([\#1312](https://github.com/SATVILab/projr/issues/1312)).
+- Reject a local archive generation change between direct input
+  resolutions before running consumer hooks or scripts
+  ([\#1317](https://github.com/SATVILab/projr/issues/1317)).
 
 ## projr 0.23.2
 
