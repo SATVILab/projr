@@ -394,5 +394,6 @@ over generic simplification guidance.
 
 For issue and Project administration, use the canonical
 [MiguelRodo/github-projects-skill](https://github.com/MiguelRodo/github-projects-skill/tree/main/skills/github-projects)
-skill and read `.projects/project.md` for this repository's routing contract.
-The central issue store owns planning; this repository is its implementation mirror.
+skill and read [the issue routing contract](.projects/project.md) before choosing
+a destination. Use `SATVILab/projr` for ordinary package work. The contract lists
+the private exceptions for Miguel Rodo's PhD thesis and exploratory roadmap work.

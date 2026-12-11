@@ -176,6 +176,12 @@ if (!file.exists(path)) {
 
 ---
 
+## GitHub issue routing
+
+Use the GitHub Projects skill and read `.projects/project.md` before filing an
+issue. Use `SATVILab/projr` for ordinary package work. Follow the contract's
+private routes for Miguel Rodo's PhD thesis and exploratory roadmap work.
+
 ## Maintaining Instructions
 
 Follow GitHub best practices:
