@@ -346,6 +346,7 @@ projr_yml_check <- function(profile = NULL) {
         path <- .path_resolve_root(.template_expand(yml_label[["path"]]))
       }
       resolved <- .path_resolve_links(path, allow_broken = TRUE)
+      .dir_get_label_check_not_root(resolved, label)
       inside <- vapply(
         reserved,
         function(dir) {

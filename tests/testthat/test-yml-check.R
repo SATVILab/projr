@@ -328,6 +328,50 @@ test_that(".yml_dir_check_label_path_restricted validates restricted paths", {
   )
 })
 
+test_that("YAML rejects raw paths that resolve to the project root", {
+  skip_if(.is_test_select())
+  scratch <- withr::local_tempdir()
+  project <- fs::dir_create(file.path(scratch, "project"))
+  withr::local_dir(project)
+  withr::local_envvar(PROJR_BUILD_VERSION = NA)
+  writeLines("0.0.1", "VERSION")
+  config <- list(
+    directories = list(`raw-data` = list(path = ".")),
+    build = list(git = FALSE, renv = "never", scripts = list())
+  )
+  yaml::write_yaml(config, "_projr.yml")
+
+  message <- "The path for label raw-data is the root directory of the project"
+  expect_error(projr_yml_check(), message, class = "projr_config_error")
+  expect_error(
+    projr_build_patch(
+      msg = "Reject project root as raw data",
+      project = project
+    ),
+    message
+  )
+  expect_false(dir.exists(".projr/recovery"))
+
+  config$directories[["raw-data"]]$path <- ".."
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_yml_check())
+
+  alias <- file.path(scratch, "v0.0.2")
+  if (suppressWarnings(file.symlink(project, alias))) {
+    withr::defer(unlink(alias))
+    config$directories[["raw-data"]]$path <- alias
+    yaml::write_yaml(config, "_projr.yml")
+    expect_error(projr_yml_check(), message, class = "projr_config_error")
+
+    config$directories[["raw-data"]]$path <- "../@version"
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_yml_check())
+    withr::with_envvar(c(PROJR_BUILD_VERSION = "v0.0.2"), {
+      expect_error(projr_yml_check(), message, class = "projr_config_error")
+    })
+  }
+})
+
 test_that("raw paths are checked through symlinks to reserved directories", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
