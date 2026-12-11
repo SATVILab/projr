@@ -1675,7 +1675,10 @@ projr_source <- function(
       if (.path_within(path, root)) {
         path <- as.character(fs::path_rel(path, start = root))
       }
-      name <- file.path(label, paste0(.stage_digest(path), ".json"))
+      name <- file.path(
+        "versioned",
+        paste0(.stage_digest(list(label, path)), ".json")
+      )
     }
   }
   .path_join_remote(root, file.path(".projr", "source", name))

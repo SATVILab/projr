@@ -121,6 +121,31 @@ test_that("a dev-stage project remote copies the producer's dev build", {
   })
 })
 
+test_that("a versioned raw label cannot shadow another fetch record", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  .test_project_producer(base)
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev"),
+    list(`raw-data` = "output", `raw-data.json` = "output")
+  )
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$directories[["raw-data.json"]] <- list(path = "versioned/@version")
+    .yml_set(config)
+
+    expect_true(projr_source())
+    expect_identical(readLines("inputs/x.txt"), "dev")
+    expect_identical(readLines("versioned/v0.0.1-1/x.txt"), "dev")
+    expect_identical(.source_record_read("raw-data")$label, "raw-data")
+    expect_identical(
+      .source_record_read("raw-data.json")$label,
+      "raw-data.json"
+    )
+  })
+})
+
 test_that("development builds read a producer's selected run directly", {
   skip_if(.is_test_select())
   base <- withr::local_tempdir()
