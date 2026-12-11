@@ -3,6 +3,10 @@
 * `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
   build so the project can select its library and other startup settings.
 * Close streamed upload files when GitHub and Zenodo requests finish or fail.
+* Stage and verify only changed files when fetching local project dev outputs
+  with `sync-diff`, `inspect: manifest` and `cue: if-change`. When content
+  caching is enabled, retain verified files needed to restore the full
+  snapshot, including unchanged files missing from the cache (#1312).
 * Read GitHub CAS locators without temporary filesystem paths and shorten the
   private reproduction worktree paths on Windows.
 
