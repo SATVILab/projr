@@ -1327,7 +1327,7 @@ projr_source <- function(
     )
   }
   .source_check_labels(active)
-  lapply(names(direct), function(ref) {
+  plans <- lapply(names(direct), function(ref) {
     source <- direct[[ref]]
     .yml_check_remote_fetch(source, paste0("build.source.", ref))
     plan <- if (source[["type"]] == "local") {
@@ -1350,6 +1350,9 @@ projr_source <- function(
     plan$remote <- ref
     plan
   })
+  # Each plan can observe a different generation of the same archive.
+  .pub_check_source_generations(lapply(plans, `[[`, "archive"))
+  plans
 }
 
 # url and zenodo: one download serves every selected label. A pinned URL or a
