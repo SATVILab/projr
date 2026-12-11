@@ -267,3 +267,334 @@ test_that("root-level docs may share a checkout with an archive when outside pub
     expect_identical(readLines("guide.md"), "docs at the root")
   })
 })
+
+test_that("a latest publication stops before deleting a nested CAS store", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    withr::local_options(projr.supervise = FALSE)
+    config <- list(
+      directories = list(`raw-data` = list(path = "inputs")),
+      remotes = list(
+        local = list(
+          archive = list(
+            path = "archive",
+            structure = "latest",
+            `path-append-label` = FALSE,
+            send = list(strategy = "sync-purge")
+          )
+        )
+      ),
+      build = list(
+        git = FALSE,
+        renv = "never",
+        scripts = list(),
+        dest = list(archive = list(content = "raw-data"))
+      )
+    )
+    yaml::write_yaml(config, "_projr.yml")
+    fs::dir_create("inputs")
+    writeLines("original", "inputs/source.txt")
+    expect_true(projr_build_patch(msg = "Publish latest", project = project))
+    before <- readLines("VERSION")
+
+    storage <- fs::path_abs("archive/nested/cas")
+    .cas_store_publish(storage, c(raw = fs::path_abs("inputs")), "v1.0.0")
+    objects <- fs::dir_ls(storage, all = TRUE, recurse = TRUE, type = "file")
+    expect_gt(length(objects), 0L)
+    hashes <- tools::md5sum(objects)
+    config$build$hooks <- list(pre = "pre.R")
+    config$build$scripts <- "run.R"
+    yaml::write_yaml(config, "_projr.yml")
+    writeLines('writeLines("ran", "hook-ran")', "pre.R")
+    writeLines('writeLines("ran", "script-ran")', "run.R")
+    writeLines("replacement", "inputs/source.txt")
+
+    expect_error(
+      projr_build_patch(msg = "Replace latest", project = project),
+      "overlaps a CAS store.*archive/nested/cas",
+      class = "projr_config_error"
+    )
+    expect_error(
+      .remote_final_empty_local(structure("archive", label_at_root = TRUE)),
+      "Cannot clear.*overlaps a CAS store.*archive/nested/cas",
+      class = "projr_config_error"
+    )
+    expect_false(file.exists("hook-ran"))
+    expect_false(file.exists("script-ran"))
+    expect_identical(readLines("VERSION"), before)
+    expect_identical(readLines("archive/source.txt"), "original")
+    expect_identical(tools::md5sum(objects), hashes)
+  })
+})
+
+test_that("local archive plans protect checkout state and existing CAS roots", {
+  skip_if(.is_test_select())
+  parent <- withr::local_tempdir()
+  project <- fs::dir_create(file.path(parent, "project"))
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- list(
+      directories = list(
+        output = list(path = "output"),
+        cache = list(path = "scratch", projr = TRUE)
+      ),
+      remotes = list(local = list(archive = list(path = "archive"))),
+      build = list(dest = list(archive = list(content = "output")))
+    )
+    plan <- function(path, structure = "archive", append = TRUE) {
+      config$remotes$local$archive <- list(
+        path = path,
+        structure = structure,
+        `path-append-label` = append
+      )
+      yaml::write_yaml(config, "_projr.yml")
+      .dest_send_plan("patch", FALSE, FALSE, FALSE)
+    }
+    expect_error(
+      plan("."),
+      "overlaps directories",
+      class = "projr_config_error"
+    )
+    for (path in c(
+      "..",
+      ".projr/archive",
+      "_projr/archive",
+      ".git/archive",
+      "scratch/projr/archive"
+    )) {
+      expect_error(plan(path), "project state", class = "projr_config_error")
+    }
+    expect_no_error(plan("scratch/archive"))
+
+    # Project-side tree manifests leave only the accounting directory and blobs
+    # on the publication destination.
+    storage <- fs::dir_create(file.path(parent, "object-store"))
+    fs::dir_create(file.path(storage, ".projr", "publication"))
+    for (structure in c("archive", "latest")) {
+      expect_error(
+        plan(storage, structure),
+        "a CAS store",
+        class = "projr_config_error"
+      )
+      expect_error(
+        plan(file.path(storage, "objects", "archive"), structure),
+        "a CAS store",
+        class = "projr_config_error"
+      )
+    }
+    expect_no_error(plan(file.path(parent, "ordinary")))
+    expect_no_error(plan(storage, "cas"))
+    expect_error(plan(file.path(storage, "other"), "cas"), "a CAS store")
+
+    checkout <- fs::dir_create(file.path(parent, "other-checkout"))
+    writeLines("gitdir: elsewhere", file.path(checkout, ".git"))
+    expect_error(
+      plan(checkout, "latest", FALSE),
+      "a checkout",
+      class = "projr_config_error"
+    )
+    expect_error(
+      .remote_final_empty_local(structure(checkout, label_at_root = TRUE)),
+      "Cannot clear.*a checkout",
+      class = "projr_config_error"
+    )
+    expect_no_error(plan(file.path(checkout, "archive"), "latest", FALSE))
+
+    latest <- fs::dir_create(file.path(parent, "latest"))
+    nested <- fs::dir_create(file.path(
+      latest,
+      "nested",
+      "checkout",
+      ".projr",
+      "config"
+    ))
+    writeLines("build: {}", file.path(nested, "_projr.yml"))
+    expect_error(
+      plan(latest, "latest", FALSE),
+      "a checkout.*nested/checkout",
+      class = "projr_config_error"
+    )
+    expect_no_error(plan(latest, "latest", TRUE))
+    writeLines("v1.0.0", file.path(latest, "VERSION"))
+    plan(latest, "cas")
+    expect_error(
+      .dest_check_overlap("patch", FALSE, FALSE, FALSE),
+      "Cannot publish a tree CAS into a directory containing other files or archive formats"
+    )
+    expect_identical(readLines(file.path(latest, "VERSION")), "v1.0.0")
+    expect_false(dir.exists(file.path(parent, "ordinary")))
+    expect_false(dir.exists("scratch/archive"))
+  })
+})
+
+test_that("simultaneous local destinations only share compatible archive paths", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- list(
+      directories = list(
+        output = list(path = "output"),
+        `raw-data` = list(path = "inputs")
+      ),
+      remotes = list(
+        local = list(
+          one = list(path = "archive", structure = "cas"),
+          two = list(path = "archive", structure = "archive")
+        )
+      ),
+      build = list(
+        dest = list(
+          one = list(content = "output"),
+          two = list(content = "raw-data")
+        )
+      )
+    )
+    check <- function() {
+      yaml::write_yaml(config, "_projr.yml")
+      .dest_check_overlap("patch", FALSE, FALSE, FALSE)
+    }
+    for (path in c("archive", "archive/nested")) {
+      config$remotes$local$two$path <- path
+      expect_error(check(), "CAS destination overlaps another selected archive")
+    }
+    config$remotes$local$two$path <- "other"
+    expect_true(check())
+    config$remotes$local$one$structure <- "archive"
+    config$remotes$local$two$path <- "archive"
+    expect_true(check())
+    expect_false(dir.exists("archive"))
+  })
+})
+
+test_that("a versioned diff protects CAS stores and checkouts in its destination", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    withr::local_options(projr.supervise = FALSE)
+    writeLines(
+      c(
+        "directories: {raw-data: {path: inputs}}",
+        "remotes:",
+        "  local:",
+        "    archive:",
+        "      path: archive",
+        "      structure: archive",
+        "      send: {strategy: sync-diff, inspect: file, cue: always}",
+        "build:",
+        "  git: false",
+        "  renv: never",
+        "  scripts: []",
+        "  dest: {archive: {content: [raw-data]}}"
+      ),
+      "_projr.yml"
+    )
+    fs::dir_create("inputs")
+    writeLines("original", "inputs/source.txt")
+    expect_true(projr_build_patch(
+      msg = "Publish first version",
+      project = project
+    ))
+
+    before <- readLines("VERSION")
+    retained <- file.path("archive/raw-data", .version_get_v())
+    proposed <- .version_run_onwards_get("patch", initial = "0.0.1")
+    version_path <- file.path(
+      "archive/raw-data",
+      .version_v_add(proposed$desc[["run"]])
+    )
+    storage <- fs::path_abs(file.path(version_path, "nested/cas"))
+    .cas_store_publish(storage, c(raw = fs::path_abs("inputs")), "v1.0.0")
+    objects <- fs::dir_ls(storage, all = TRUE, recurse = TRUE, type = "file")
+    expect_gt(length(objects), 0L)
+    hashes <- tools::md5sum(objects)
+    writeLines('writeLines("ran", "hook-ran")', "pre.R")
+    cat("  hooks: {pre: pre.R}\n", file = "_projr.yml", append = TRUE)
+    writeLines("payload", "inputs/source.txt")
+
+    expect_error(
+      projr_build_patch(msg = "Publish versioned diff", project = project),
+      "overlaps a CAS store.*archive/raw-data/.*/nested/cas",
+      class = "projr_config_error"
+    )
+    expect_identical(readLines("VERSION"), before)
+    expect_false(file.exists("hook-ran"))
+    expect_false(file.exists(file.path(version_path, "source.txt")))
+    expect_identical(tools::md5sum(objects), hashes)
+
+    fs::file_move(
+      file.path(version_path, "nested"),
+      file.path(retained, "nested")
+    )
+    checkout <- fs::path_abs(file.path(version_path, "nested-checkout"))
+    fs::dir_create(checkout)
+    gert::git_init(checkout)
+    writeLines("unfinished work", file.path(checkout, "notes.txt"))
+    checkout_files <- fs::dir_ls(
+      checkout,
+      all = TRUE,
+      recurse = TRUE,
+      type = "file"
+    )
+    checkout_hashes <- tools::md5sum(checkout_files)
+
+    expect_error(
+      projr_build_patch(msg = "Publish versioned diff", project = project),
+      "overlaps a checkout.*archive/raw-data/.*/nested-checkout",
+      class = "projr_config_error"
+    )
+    expect_identical(readLines("VERSION"), before)
+    expect_false(file.exists("hook-ran"))
+    expect_false(file.exists(file.path(version_path, "source.txt")))
+    expect_identical(tools::md5sum(checkout_files), checkout_hashes)
+
+    fs::file_move(checkout, file.path(retained, "nested-checkout"))
+    expect_true(projr_build_patch(
+      msg = "Publish versioned diff",
+      project = project
+    ))
+    expect_identical(
+      readLines(file.path(version_path, "source.txt")),
+      "payload"
+    )
+    retained_objects <- file.path(retained, fs::path_rel(objects, version_path))
+    expect_identical(unname(tools::md5sum(retained_objects)), unname(hashes))
+    checkout_relative <- fs::path_rel(checkout_files, checkout)
+    kept_checkout <- file.path(retained, "nested-checkout")
+    expect_identical(
+      unname(tools::md5sum(file.path(kept_checkout, checkout_relative))),
+      unname(checkout_hashes)
+    )
+
+    # A hook can introduce a checkout after destination preflight.
+    archive_version <- readLines("archive/VERSION")
+    proposed <- .version_run_onwards_get("patch", initial = "0.0.1")
+    next_path <- file.path(
+      "archive/raw-data",
+      .version_v_add(proposed$desc[["run"]])
+    )
+    next_checkout <- file.path(next_path, "nested-checkout")
+    quote_path <- function(path) encodeString(path, quote = '"')
+    writeLines(
+      c(
+        sprintf("dir.create(%s, recursive = TRUE)", quote_path(next_path)),
+        sprintf(
+          "stopifnot(file.rename(%s, %s))",
+          quote_path(kept_checkout),
+          quote_path(next_checkout)
+        )
+      ),
+      "pre.R"
+    )
+    expect_error(
+      projr_build_patch(msg = "Publish after hook", project = project),
+      "overlaps a checkout.*archive/raw-data/.*/nested-checkout",
+      class = "projr_config_error"
+    )
+    expect_identical(readLines("archive/VERSION"), archive_version)
+    expect_false(file.exists(file.path(next_path, "source.txt")))
+    expect_identical(
+      unname(tools::md5sum(file.path(next_checkout, checkout_relative))),
+      unname(checkout_hashes)
+    )
+  })
+})

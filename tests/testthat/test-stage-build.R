@@ -45,6 +45,32 @@
   root
 }
 
+test_that("stale stage files are cleared only when output clearing is requested", {
+  skip_if(.is_test_select())
+  root <- .test_stage_build_project("report.R", "output")
+  writeLines(
+    c(
+      'cat("report\\n", file = "report-runs", append = TRUE)',
+      'result <- readLines("fit/model.txt")',
+      'if (result == "analysis result") {',
+      '  writeLines(result, projr::projr_path_get("output", "report.txt", safe = FALSE))',
+      '}'
+    ),
+    "report.R"
+  )
+  expect_true(projr_build_dev(project = root))
+  expect_identical(readLines("out/report.txt"), "analysis result")
+
+  writeLines("no report", "raw/input.txt")
+  expect_true(projr_build_dev(project = root))
+  expect_identical(readLines("out/report.txt"), "analysis result")
+
+  expect_true(projr_build_dev(project = root, clear_output = "pre"))
+  expect_false(file.exists("out/report.txt"))
+  expect_identical(readLines("report-runs"), rep("report", 3L))
+  expect_identical(readLines("fit/model.txt"), "no report")
+})
+
 test_that("a report-only Quarto edit in a development build reuses the fitted model", {
   skip_if(.is_test_select())
   skip_if(.is_test_cran())

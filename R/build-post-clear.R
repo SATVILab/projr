@@ -35,7 +35,7 @@
   paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
 }
 
-# Each file's path, size and modification time.
+# Use metadata to select candidates and compare links by their targets.
 .build_clear_post_files <- function(path_dir) {
   if (!dir.exists(path_dir)) {
     return(character())
@@ -46,22 +46,41 @@
     recurse = TRUE,
     type = c("file", "symlink")
   )
+  if (!length(files)) {
+    return(character())
+  }
   info <- file.info(files, extra_cols = FALSE)
+  links <- fs::is_link(files)
+  # Millisecond precision: full-precision doubles of the same timestamp can
+  # differ between calls (x87 registers on 32-bit Windows).
+  metadata <- paste(info$size, sprintf("%.3f", as.numeric(info$mtime)))
+  stamp <- paste("file", metadata)
+  if (any(links)) {
+    stamp[links] <- paste("link", metadata[links], fs::link_path(files[links]))
+  }
   # Key by the path inside the directory: on Windows the same folder can be
   # spelled with a short (8.3) or long name before and after the build.
-  stats::setNames(
-    # Millisecond precision: full-precision doubles of the same timestamp can
-    # differ between calls (x87 registers on 32-bit Windows).
-    paste(info$size, sprintf("%.3f", as.numeric(info$mtime))),
-    as.character(fs::path_rel(files, path_dir))
-  )
+  stats::setNames(stamp, as.character(fs::path_rel(files, path_dir)))
+}
+
+.build_clear_post_hashes <- function(path_dir, files) {
+  regular <- names(files)[startsWith(files, "file ")]
+  paths <- stats::setNames(.hash_path_join(path_dir, regular), regular)
+  # Keep files whose contents we cannot read.
+  .hash_file(paths[file.access(paths, 4L) == 0L])
 }
 
 .build_clear_post_record <- function(label) {
   key <- .build_clear_post_key()
   path_dir <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+  .dir_clear_check(path_dir)
+  .build_check_clear_raw_overlap(path_dir, paste("output directory", label))
   state <- .build_clear_post_state[[key]] %||% list()
-  state[[label]] <- .build_clear_post_files(path_dir)
+  files <- .build_clear_post_files(path_dir)
+  state[[label]] <- list(
+    files = files,
+    hashes = .build_clear_post_hashes(path_dir, files)
+  )
   .build_clear_post_state[[key]] <- state
   invisible(TRUE)
 }
@@ -71,11 +90,12 @@
 # clear everything.
 .build_clear_post_dir <- function(label, path_dir) {
   before <- .build_clear_post_state[[.build_clear_post_key()]][[label]]
+  if (!dir.exists(path_dir) || (!is.null(before) && !length(before$files))) {
+    return(invisible(FALSE))
+  }
+  .build_check_clear_raw_overlap(path_dir, paste("output directory", label))
   if (is.null(before)) {
     return(.dir_clear_build(path_dir))
-  }
-  if (!dir.exists(path_dir) || !length(before)) {
-    return(invisible(FALSE))
   }
   if (!.path_write_allowed(path_dir, "clear")) {
     cli::cli_warn(
@@ -83,13 +103,19 @@
     )
     return(invisible(FALSE))
   }
+  .dir_clear_check(path_dir)
   now <- .build_clear_post_files(path_dir)
-  kept <- names(now) %in% names(before)
-  stale <- names(now)[kept][now[kept] == before[names(now)[kept]]]
+  common <- intersect(names(now), names(before$files))
+  candidates <- now[common][now[common] == before$files[common]]
+  hashes <- .build_clear_post_hashes(path_dir, candidates)
+  stale <- c(
+    names(candidates)[startsWith(candidates, "link ")],
+    names(hashes)[which(hashes == before$hashes[names(hashes)])]
+  )
   if (!length(stale)) {
     return(invisible(FALSE))
   }
-  stale <- file.path(path_dir, stale)
+  stale <- .hash_path_join(path_dir, stale)
   unlink(stale, force = TRUE, expand = FALSE)
   # Remove folders the stale files leave empty, deepest first.
   dirs <- unique(dirname(stale))
@@ -171,6 +197,43 @@
   invisible(clear_old_builds)
 }
 
+.build_clear_old_unprotected <- function(paths) {
+  protected <- vapply(
+    paths,
+    function(path) {
+      resolved <- .path_resolve_links(.path_resolve_root(path))
+      raw <- .build_clear_raw_conflict(resolved)
+      if (length(raw)) {
+        .cli_info(
+          "Keeping {path} because it overlaps raw input {names(raw)} at {raw}."
+        )
+        return(TRUE)
+      }
+      store <- tryCatch(
+        .path_find_cas_overlap(resolved),
+        EACCES = function(e) NA_character_,
+        EPERM = function(e) NA_character_
+      )
+      if (anyNA(store)) {
+        .cli_info(
+          "Keeping {path} because it could not be checked for a CAS store."
+        )
+        return(TRUE)
+      }
+      if (!length(store)) {
+        return(FALSE)
+      }
+      .cli_info(
+        "Keeping {path} because it overlaps the CAS store at {store}.",
+        "Move the store to a separate directory to clear this build folder."
+      )
+      TRUE
+    },
+    logical(1L)
+  )
+  paths[!protected]
+}
+
 .build_clear_old_dev <- function() {
   current <- .dir_get_cache_auto_version(profile = NULL)
   path_dir <- dirname(current)
@@ -186,7 +249,13 @@
     return(invisible(FALSE))
   }
   # Convert relative paths to full paths
-  path_dir_vec_full <- file.path(path_dir, path_dir_vec)
+  path_dir_vec_full <- .build_clear_old_unprotected(file.path(
+    path_dir,
+    path_dir_vec
+  ))
+  if (!length(path_dir_vec_full)) {
+    return(invisible(TRUE))
+  }
   .cli_debug(
     "Removing {length(path_dir_vec_full)} previous development build directories"
   )
@@ -204,12 +273,13 @@
   dir_vec <- path_dir |>
     .dir_ls(recursive = FALSE) |>
     .dir_build_version_dirs()
-  if (!length(dir_vec)) {
+  dirs <- .build_clear_old_unprotected(file.path(path_dir, dir_vec))
+  if (!length(dirs)) {
     return(invisible(TRUE))
   }
-  .cli_debug("Removing {length(dir_vec)} build cache directories")
+  .cli_debug("Removing {length(dirs)} build cache directories")
   unlink(
-    file.path(path_dir, dir_vec),
+    dirs,
     recursive = TRUE,
     force = TRUE,
     expand = FALSE

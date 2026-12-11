@@ -865,7 +865,7 @@ projr_source <- function(
   source_key = NULL
 ) {
   path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
-  record <- .source_record_read(label)
+  record <- .source_record_read(label, path)
   base <- record[["files"]]
   from <- .source_from(source, label)
   select <- .source_select_for(source, label)
@@ -1580,7 +1580,8 @@ projr_source <- function(
         .source_move(source, target)
       }
     }
-    record <- .source_record_path(plan[["label"]])
+    record <- .source_record_path(plan[["label"]], path)
+    plan[["record_path"]] <- record
     make_dir(dirname(record))
     backup <- .source_stage_dir(record)
     backups <- c(backups, backup)
@@ -1633,9 +1634,9 @@ projr_source <- function(
 }
 
 # Local file hashes, without the LICENSE projr writes into a licensed folder.
-.source_local_hashes <- function(label, expected = NULL) {
+.source_local_hashes <- function(label, expected = NULL, path = NULL) {
   hashes <- .restore_build_hashes(
-    projr_path_get_dir(label, create = FALSE, safe = FALSE),
+    path %||% projr_path_get_dir(label, create = FALSE, safe = FALSE),
     expected = expected,
     dir_exc = .source_stage_exclude
   )
@@ -1656,27 +1657,65 @@ projr_source <- function(
   if (!is.null(.yml_dir_get_license(label, NULL))) "LICENSE" else character()
 }
 
-# Fetch records live in the Git-ignored .projr/source/, one file per label.
-.source_record_path <- function(label) {
+# Versioned raw paths keep one fetch record per destination. The old per-label
+# record remains available when it still matches a versioned directory.
+.source_record_path <- function(label, path = NULL, legacy = FALSE) {
   .assert_directory_labels(label)
-  .path_join_remote(
-    .path_get(),
-    file.path(".projr", "source", paste0(label, ".json"))
-  )
+  root <- .path_get()
+  name <- paste0(label, ".json")
+  if (!legacy) {
+    template <- .yml_dir_get_path_raw(label, NULL) %||% ""
+    tokens <- regmatches(
+      template,
+      gregexpr(.template_token_pattern, template, perl = TRUE)
+    )[[1L]]
+    if ("@version" %in% tokens) {
+      path <- path %||% .path_resolve_root(.dir_get(label, safe = FALSE))
+      path <- .path_resolve_links(as.character(fs::path_abs(path)))
+      if (.path_within(path, root)) {
+        path <- as.character(fs::path_rel(path, start = root))
+      }
+      name <- file.path(
+        "versioned",
+        paste0(.stage_digest(list(label, path)), ".json")
+      )
+    }
+  }
+  .path_join_remote(root, file.path(".projr", "source", name))
 }
 
-.source_record_read <- function(label) {
-  path <- .source_record_path(label)
-  if (!file.exists(path)) {
-    return(NULL)
+.source_record_read <- function(label, path = NULL) {
+  record_path <- .source_record_path(label, path)
+  fallback <- !file.exists(record_path)
+  if (fallback) {
+    legacy <- .source_record_path(label, legacy = TRUE)
+    if (identical(record_path, legacy) || !file.exists(legacy)) {
+      return(NULL)
+    }
+    record_path <- legacy
   }
-  record <- jsonlite::read_json(path, simplifyVector = TRUE)
+  record <- jsonlite::read_json(record_path, simplifyVector = TRUE)
   record[["files"]] <- unlist(record[["files"]]) %||% character()
+  if (fallback) {
+    path <- path %||% .path_resolve_root(.dir_get(label, safe = FALSE))
+    if (
+      !dir.exists(path) ||
+        !identical(
+          .source_local_hashes(label, record$files, path),
+          record$files
+        ) ||
+        (isTRUE(record$cas) &&
+          !setequal(.cas_read_dirs(path), unlist(record$directories)))
+    ) {
+      return(NULL)
+    }
+  }
   record
 }
 
 .source_record_write <- function(plan) {
-  path <- .source_record_path(plan[["label"]])
+  path <- plan[["record_path"]] %||%
+    .source_record_path(plan[["label"]], plan[["path"]])
   fs::dir_create(dirname(path))
   jsonlite::write_json(
     list(

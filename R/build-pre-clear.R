@@ -1,7 +1,68 @@
 # clear
 # -----------------
 
+.build_check_writable_paths <- function(clear_output) {
+  stage <- .dir_get_cache_auto_version(profile = NULL)
+  .build_check_clear_raw_overlap(stage, "build staging directory")
+  .path_check_cas_write(
+    stage,
+    "the build staging directory"
+  )
+  for (label in .yml_dir_get_label_output(NULL)) {
+    path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    if (clear_output != "never") {
+      .build_check_clear_raw_overlap(path, paste("output directory", label))
+      if (.dir_clear_check(path)) {
+        next
+      }
+    }
+    .path_check_cas_write(
+      path,
+      paste("output directory", label),
+      fail = clear_output != "never"
+    )
+  }
+  invisible(NULL)
+}
+
+.build_clear_raw_conflict <- function(path) {
+  for (label in .yml_dir_get_label_raw(NULL)) {
+    input <- .path_resolve_links(
+      .path_resolve_root(.dir_get(label, safe = FALSE)),
+      allow_broken = TRUE
+    )
+    if (.path_resolved_overlap(input, path)) {
+      return(stats::setNames(input, label))
+    }
+  }
+  character()
+}
+
+.build_check_clear_raw_overlap <- function(path, description) {
+  path <- .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  raw <- .build_clear_raw_conflict(path)
+  if (length(raw)) {
+    stop(
+      "Cannot clear ",
+      description,
+      " (",
+      path,
+      "): it overlaps raw input ",
+      names(raw),
+      " (",
+      raw,
+      "). Configure a separate directory.",
+      call. = FALSE
+    )
+  }
+  .path_check_direct_inputs(path, "clear")
+  invisible(NULL)
+}
+
 .build_clear_pre <- function(output_run, clear_output) {
+  # Hooks may have redirected the staging folder.
+  stage <- .dir_get_cache_auto_version(profile = NULL)
+  .build_check_clear_raw_overlap(stage, "build staging directory")
   # output directories
   .build_clear_pre_output(clear_output)
   # never need to clear `docs` directories,
@@ -56,8 +117,9 @@
     # directly.
     # but we also clear the safe directories
     # because the user might be using them
-    projr_path_get_dir(label, safe = FALSE, create = FALSE) |>
-      .dir_clear_build()
+    path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    .build_check_clear_raw_overlap(path, paste("output directory", label))
+    .dir_clear_build(path)
   }
   invisible(TRUE)
 }

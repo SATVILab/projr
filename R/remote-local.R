@@ -179,6 +179,91 @@
   }
 }
 
+.remote_local_payload_paths <- function(remote) {
+  entries <- list.files(remote, all.files = TRUE, no.. = TRUE)
+  file.path(
+    remote,
+    .path_filter_spec(entries, .remote_local_metadata_pattern(remote))
+  )
+}
+
+# Even if full paths differ, two parent directories may alias one another.
+.remote_local_check_names <- function(remote, files, archive) {
+  files <- unique(files[!is.na(files) & nzchar(files)])
+  paths <- files
+  parents <- setdiff(dirname(files), ".")
+  while (length(parents)) {
+    paths <- c(paths, parents)
+    parents <- setdiff(dirname(parents), c(".", parents))
+  }
+  paths <- unique(paths)
+  keys <- enc2utf8(basename(paths))
+  valid <- validUTF8(keys)
+  keys[valid] <- .cas_portable_key(keys[valid])
+  keys <- file.path(dirname(paths), keys)
+  aliases <- duplicated(keys) | duplicated(keys, fromLast = TRUE)
+  if (!any(aliases)) {
+    return(invisible(TRUE))
+  }
+  candidates <- paths[aliases]
+  .path_join_remote(remote, candidates)
+  for (group in split(candidates, keys[aliases])) {
+    parent <- fs::path_norm(file.path(remote, dirname(group[[1L]])))
+    while (!dir.exists(parent) && !identical(parent, dirname(parent))) {
+      parent <- as.character(dirname(parent))
+    }
+    if (!.path_within(parent, archive)) {
+      stop(
+        "Cannot check filename aliases outside the local archive at ",
+        archive,
+        ".",
+        call. = FALSE
+      )
+    }
+    .path_check_no_links(archive, setdiff(fs::path_rel(parent, archive), "."))
+    if (.remote_local_names_alias(parent, basename(group))) {
+      stop(
+        "Local archive ",
+        archive,
+        " cannot keep these paths distinct: ",
+        paste(sQuote(group), collapse = ", "),
+        ". Rename the paths or choose a compatible archive location.",
+        call. = FALSE
+      )
+    }
+  }
+  invisible(TRUE)
+}
+
+# Only probe when we have candidate aliases, using their actual spellings on
+# the archive volume. Filesystems differ in how they fold case and Unicode.
+.remote_local_names_alias <- function(parent, names) {
+  probe <- tempfile(".case-", tmpdir = parent)
+  if (!dir.create(probe, mode = "0700", showWarnings = FALSE)) {
+    stop(
+      "Cannot check filename aliases in the local archive at ",
+      parent,
+      ".",
+      call. = FALSE
+    )
+  }
+  on.exit(unlink(probe, recursive = TRUE, expand = FALSE))
+  for (path in file.path(probe, names)) {
+    if (fs::file_exists(path)) {
+      return(TRUE)
+    }
+    if (!file.create(path, showWarnings = FALSE)) {
+      stop(
+        "Cannot check filename aliases in the local archive at ",
+        parent,
+        ".",
+        call. = FALSE
+      )
+    }
+  }
+  FALSE
+}
+
 .remote_local_check_payload <- function(source, root) {
   pattern <- .remote_local_metadata_pattern(root)
   top_level <- function(path) list.files(path, all.files = TRUE, no.. = TRUE)
@@ -355,12 +440,19 @@
     return(invisible(FALSE))
   }
   .path_check_no_links(remote)
+  if (.dest_local_checkout(remote)) {
+    .dest_local_layout_conflict(NULL, "a checkout", remote)
+  }
+  cas <- .cas_local_ancestor(.path_resolve_links(remote))
+  if (length(cas)) {
+    .dest_local_layout_conflict(NULL, "a CAS store", cas[[1L]])
+  }
+  payload <- .remote_local_payload_paths(remote)
+  .dest_local_protect_payload(payload)
   .cli_debug(
     "Local remote: Emptying directory '{remote}'"
   )
-  entries <- list.files(remote, all.files = TRUE, no.. = TRUE)
-  payload <- .path_filter_spec(entries, .remote_local_metadata_pattern(remote))
-  unlink(file.path(remote, payload), recursive = TRUE, expand = FALSE)
+  unlink(payload, recursive = TRUE, expand = FALSE)
   invisible(TRUE)
 }
 

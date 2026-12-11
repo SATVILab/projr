@@ -48,8 +48,29 @@
     .path_check_no_links(root, .build_recovery_generated_dirs)
     file.path(root, .build_recovery_generated_dirs)
   }
-  dirs <- c(dirs, state_dirs)
-  .project_write_path(c(files, dir, dirs), root)
+  raw <- vapply(
+    .yml_dir_get_label_raw(NULL),
+    function(label) {
+      .path_resolve_links(
+        .path_resolve_root(.dir_get(label, safe = FALSE)),
+        allow_broken = TRUE
+      )
+    },
+    character(1L)
+  )
+  # Raw inputs and their fetch records stay in place on build failure.
+  dirs <- Filter(
+    function(path) {
+      !any(vapply(
+        raw,
+        function(input) .path_within_resolved(path, input),
+        logical(1L)
+      ))
+    },
+    dirs
+  )
+  recovery_dirs <- c(dirs, state_dirs)
+  .project_write_path(c(files, dir, recovery_dirs), root)
   .path_check_no_links(root, fs::path_rel(dir, root))
   fs::dir_create(dirname(dir), mode = "0700")
   if (!dir.create(dir, mode = "0700", showWarnings = FALSE)) {
@@ -58,13 +79,26 @@
   ready <- FALSE
   on.exit(if (!ready) unlink(dir, recursive = TRUE, expand = FALSE))
   snapshot <- list()
-  for (i in seq_along(dirs)) {
-    path <- dirs[[i]]
+  for (i in seq_along(recovery_dirs)) {
+    path <- recovery_dirs[[i]]
     copy <- file.path(dir, i)
-    if (dir.exists(path)) {
-      .build_recovery_copy_dir(path, copy)
+    reserved <- if (i <= length(dirs)) {
+      inside <- raw[vapply(raw, .path_within_resolved, logical(1L), dir = path)]
+      .path_force_rel(inside, path)
     }
-    snapshot[[i]] <- list(path = path, copy = copy, existed = dir.exists(path))
+    if (length(reserved)) {
+      .path_join_remote(path, reserved)
+    }
+    existed <- dir.exists(path)
+    if (existed) {
+      .build_recovery_copy_dir(path, copy, reserved)
+    }
+    snapshot[[i]] <- list(
+      path = path,
+      copy = copy,
+      existed = existed,
+      reserved = reserved
+    )
   }
   contents <- lapply(
     stats::setNames(files, files),
@@ -80,7 +114,7 @@
     if (length(state_dirs)) .build_recovery_generated_dirs
   )
   index_paths <- unique(c(
-    as.character(fs::path_rel(c(files, dirs), root)),
+    as.character(fs::path_rel(c(files, recovery_dirs), root)),
     declaration
   ))
   state <- list(
@@ -181,21 +215,46 @@
   }
 }
 
+.build_recovery_restore_dir <- function(root, entry) {
+  .path_check_no_links(root, fs::path_rel(entry$path, root))
+  # An incomplete scan cannot rule out a store, so leave the directory alone.
+  store <- .path_find_cas_overlap(entry$path)
+  if (length(store)) {
+    return(paste0("CAS store at ", store))
+  }
+  if (dir.exists(entry$path)) {
+    targets <- if (length(entry$reserved)) {
+      file.path(entry$path, .content_cache_entries(entry$path, entry$reserved))
+    } else {
+      entry$path
+    }
+    if (unlink(targets, recursive = TRUE, expand = FALSE) != 0L) {
+      return("could not remove the failed build's output")
+    }
+  }
+  if (entry$existed) {
+    fs::dir_create(dirname(entry$path))
+    .build_recovery_copy_dir(entry$copy, entry$path, entry$reserved)
+  }
+  NULL
+}
+
 .build_recovery_restore <- function() {
-  state <- .recovery_state[[paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))]]
+  key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
+  state <- .recovery_state[[key]]
   if (is.null(state)) {
     return(invisible(FALSE))
   }
   .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
   .path_check_no_links(state$root, state$metadata)
+  blocked <- character()
   for (entry in state$dirs) {
-    .path_check_no_links(state$root, fs::path_rel(entry$path, state$root))
-    if (dir.exists(entry$path)) {
-      unlink(entry$path, recursive = TRUE, expand = FALSE)
-    }
-    if (entry$existed) {
-      fs::dir_create(dirname(entry$path))
-      .build_recovery_copy_dir(entry$copy, entry$path)
+    reason <- tryCatch(
+      .build_recovery_restore_dir(state$root, entry),
+      error = conditionMessage
+    )
+    if (!is.null(reason)) {
+      blocked <- c(blocked, paste0(entry$path, " (", reason, ")"))
     }
   }
   for (path in names(state$files)) {
@@ -214,6 +273,20 @@
       unlink(directory, recursive = TRUE, expand = FALSE)
     }
   }
+  if (length(blocked)) {
+    # Keep the snapshot on disk for the blocked paths. Later builds have
+    # their own snapshots and must never replay this one automatically.
+    rm(list = key, envir = .recovery_state)
+    message(
+      "Restored the version, build history and remaining output directories.\n",
+      "The following directories could not be restored.\n",
+      paste0("  ", blocked, collapse = "\n"),
+      "\nRecovery snapshot kept at ",
+      state$dir,
+      "."
+    )
+    return(invisible(FALSE))
+  }
   .cli_info(
     "Restored the version, build history and final outputs as they were before the build"
   )
@@ -224,9 +297,25 @@
 # Copy a directory tree like fs::dir_copy(), using copy-on-write reflinks or
 # in-kernel copies per regular file when available and falling back to
 # fs::file_copy() otherwise.
-.build_recovery_copy_dir <- function(from, to) {
+.build_recovery_copy_dir <- function(from, to, reserved = character()) {
   from <- fs::path_norm(from)
   to <- fs::path_norm(to)
+  if (length(reserved)) {
+    fs::dir_create(to)
+    for (entry in .content_cache_entries(from, reserved)) {
+      src <- file.path(from, entry)
+      dst <- file.path(to, entry)
+      fs::dir_create(dirname(dst))
+      if (fs::link_exists(src)) {
+        fs::link_copy(src, dst)
+      } else if (dir.exists(src)) {
+        .build_recovery_copy_dir(src, dst)
+      } else {
+        fs::file_copy(src, dst)
+      }
+    }
+    return(invisible(to))
+  }
   # Windows R < 4.2 cannot list long paths reliably; copy plainly there.
   if (.is_windows() && getRversion() < "4.2.0") {
     fs::dir_copy(from, to)

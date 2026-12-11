@@ -338,10 +338,42 @@ projr_yml_check <- function(profile = NULL) {
         .yml_dir_get_label_scripts(profile)
       )
   ) {
-    .assert_path_not_sub(
-      .path_resolve_root(yml_label[["path"]]),
-      .path_get(restricted)
-    )
+    path <- .path_resolve_root(yml_label[["path"]])
+    reserved <- .path_get(restricted)
+    .assert_path_not_sub(path, reserved)
+    if (.yml_dir_label_class_detect_raw(label)) {
+      # An unversioned dev build still has a run context.
+      if (
+        nzchar(.template_run_value("PROJR_BUILD_UUID")) ||
+          nzchar(.template_run_value("PROJR_BUILD_VERSION"))
+      ) {
+        path <- .path_resolve_root(.template_expand(yml_label[["path"]]))
+      }
+      resolved <- .path_resolve_links(path, allow_broken = TRUE)
+      .dir_get_label_check_not_root(resolved, label)
+      inside <- vapply(
+        reserved,
+        function(dir) {
+          .path_within_resolved(
+            resolved,
+            .path_resolve_links(dir, allow_broken = TRUE)
+          )
+        },
+        logical(1L)
+      )
+      if (any(inside)) {
+        stop(
+          "directories.",
+          label,
+          ".path resolves to ",
+          resolved,
+          " inside the reserved project directory ",
+          reserved[inside][[1L]],
+          call. = FALSE,
+          class = "projr_invalid_input"
+        )
+      }
+    }
   }
   invisible(TRUE)
 }

@@ -614,19 +614,29 @@
   }
   .path_check_no_links(path, reserved)
   child <- sub("/.*$", "", reserved)
-  for (entry in unique(child)) {
-    disk_child <- entry
-    if (!entry %in% top && file.exists(file.path(path, entry))) {
-      alternative <- top[tolower(top) == tolower(entry)]
-      if (length(alternative) == 1L) disk_child <- alternative
-    }
-    top <- top[top != disk_child]
-    if (!entry %in% reserved) {
+  # Resolve every spelling against the original entries before walking a child.
+  disk_child <- vapply(
+    unique(child),
+    function(entry) {
+      if (!entry %in% top && fs::file_exists(file.path(path, entry))) {
+        alternative <- top[tolower(top) == tolower(entry)]
+        if (length(alternative) == 1L) {
+          return(alternative)
+        }
+      }
+      entry
+    },
+    character(1L)
+  )[child]
+  top <- setdiff(top, disk_child)
+  for (entry in unique(disk_child)) {
+    selected <- disk_child == entry
+    if (!any(reserved[selected] == child[selected])) {
       nested <- .content_cache_entries(
-        file.path(path, disk_child),
-        substring(reserved[child == entry], nchar(entry) + 2L)
+        file.path(path, entry),
+        substring(reserved[selected], nchar(child[selected]) + 2L)
       )
-      top <- c(top, file.path(disk_child, nested))
+      top <- c(top, file.path(entry, nested))
     }
   }
   top

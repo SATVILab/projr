@@ -328,6 +328,171 @@ test_that(".yml_dir_check_label_path_restricted validates restricted paths", {
   )
 })
 
+test_that("YAML rejects raw paths that resolve to the project root", {
+  skip_if(.is_test_select())
+  scratch <- withr::local_tempdir()
+  project <- fs::dir_create(file.path(scratch, "project"))
+  withr::local_dir(project)
+  withr::local_envvar(PROJR_BUILD_VERSION = NA)
+  writeLines("0.0.1", "VERSION")
+  config <- list(
+    directories = list(`raw-data` = list(path = ".")),
+    build = list(git = FALSE, renv = "never", scripts = list())
+  )
+  yaml::write_yaml(config, "_projr.yml")
+
+  message <- "The path for label raw-data is the root directory of the project"
+  expect_error(projr_yml_check(), message, class = "projr_config_error")
+  expect_error(
+    projr_build_patch(
+      msg = "Reject project root as raw data",
+      project = project
+    ),
+    message
+  )
+  expect_false(dir.exists(".projr/recovery"))
+
+  config$directories[["raw-data"]]$path <- ".."
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_yml_check())
+
+  alias <- file.path(scratch, "v0.0.2")
+  if (suppressWarnings(file.symlink(project, alias))) {
+    withr::defer(unlink(alias))
+    config$directories[["raw-data"]]$path <- alias
+    yaml::write_yaml(config, "_projr.yml")
+    expect_error(projr_yml_check(), message, class = "projr_config_error")
+
+    config$directories[["raw-data"]]$path <- "../@version"
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_yml_check())
+    withr::with_envvar(c(PROJR_BUILD_VERSION = "v0.0.2"), {
+      expect_error(projr_yml_check(), message, class = "projr_config_error")
+    })
+  }
+})
+
+test_that("raw paths are checked through symlinks to reserved directories", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  fs::dir_create(c("man", "manual-data"))
+  alias <- "raw-alias"
+  skip_if_not(
+    suppressWarnings(file.symlink(fs::path_abs("man"), alias)),
+    "Directory symlink unavailable"
+  )
+  withr::defer(unlink(alias))
+  writeLines("0.0.1", "VERSION")
+  yaml::write_yaml(
+    list(
+      directories = list(`raw-data` = list(path = "raw-alias/input")),
+      remotes = list(
+        project = list(producer = list(path = "missing-producer"))
+      ),
+      build = list(
+        git = FALSE,
+        renv = "never",
+        scripts = list(),
+        source = list(producer = list(content = list(`raw-data` = "output")))
+      )
+    ),
+    "_projr.yml"
+  )
+
+  message <- "directories\\.raw-data\\.path resolves to .*man/input"
+  expect_error(projr_yml_check(), message, class = "projr_config_error")
+  expect_error(
+    projr_build_patch(msg = "Reject reserved raw path", project = project),
+    message,
+    class = "projr_config_error"
+  )
+  expect_false(dir.exists(".projr/recovery"))
+  expect_false(file.exists(.source_record_path("raw-data")))
+
+  fs::link_delete(alias)
+  expect_true(file.symlink(fs::path_abs("manual-data"), alias))
+  expect_true(projr_yml_check())
+  fs::dir_delete("manual-data")
+  expect_true(projr_yml_check())
+
+  proposed <- .version_run_onwards_get("patch", initial = "0.0.1")
+  version_alias <- .version_v_add(proposed$desc[["run"]])
+  expect_true(file.symlink(fs::path_abs("man"), version_alias))
+  withr::defer(unlink(version_alias))
+  config <- yaml::read_yaml("_projr.yml")
+  config$directories[["raw-data"]]$path <- "@version/input"
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    projr_build_patch(msg = "Reject reserved version path", project = project),
+    message,
+    class = "projr_config_error"
+  )
+  expect_false(dir.exists(".projr/recovery"))
+  expect_false(file.exists(.source_record_path("raw-data")))
+})
+
+test_that("unversioned dev builds check expanded raw paths before fetching", {
+  skip_if(.is_test_select())
+  scratch <- withr::local_tempdir()
+  project <- fs::dir_create(file.path(scratch, "report"))
+  withr::local_dir(project)
+  gert::git_init(project)
+  writeLines("ref: refs/heads/raw-alias", file.path(".git", "HEAD"))
+  fs::dir_create(c("man", "manual-data"))
+  alias <- "raw-alias"
+  skip_if_not(
+    suppressWarnings(file.symlink(fs::path_abs("man"), alias)),
+    "Directory symlink unavailable"
+  )
+  withr::defer(unlink(alias))
+
+  producer <- fs::dir_create(file.path(scratch, "producer"))
+  staged <- fs::dir_create(file.path(producer, ".projr", "dev", "output"))
+  yaml::write_yaml(
+    list(directories = list(output = list(path = "results"))),
+    file.path(producer, "_projr.yml")
+  )
+  writeLines("producer input", file.path(staged, "raw.txt"))
+  yaml::write_yaml(
+    list(
+      directories = list(`raw-data` = list(path = "@branch/input")),
+      remotes = list(
+        project = list(
+          producer = list(
+            path = producer,
+            stage = "dev"
+          )
+        )
+      ),
+      build = list(
+        git = FALSE,
+        renv = "never",
+        source = list(producer = list(content = list(`raw-data` = "output")))
+      ),
+      dev = list(hooks = list(pre = "before.R"), scripts = list())
+    ),
+    "_projr.yml"
+  )
+  writeLines('writeLines("ran", "pre-hook.txt")', "before.R")
+
+  expect_error(
+    projr_build_dev(project = project),
+    "directories\\.raw-data\\.path resolves to .*man/input",
+    class = "projr_config_error"
+  )
+  expect_false(dir.exists("man/input"))
+  expect_false(file.exists(.source_record_path("raw-data")))
+  expect_false(file.exists("pre-hook.txt"))
+
+  fs::link_delete(alias)
+  expect_true(file.symlink(fs::path_abs("manual-data"), alias))
+  expect_true(projr_build_dev(project = project))
+  expect_identical(readLines("manual-data/input/raw.txt"), "producer input")
+  expect_identical(readLines("pre-hook.txt"), "ran")
+  expect_false(file.exists("VERSION"))
+})
+
 test_that(".yml_dir_check_label_ignore validates ignore settings", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())

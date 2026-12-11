@@ -487,6 +487,7 @@ projr_build_dev <- function(
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
+  clear_output <- .build_get_clear_output(clear_output)
   sources <- .yml_build_source_get(NULL)
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
@@ -511,6 +512,7 @@ projr_build_dev <- function(
     }
   }
   stages <- .stage_plan(pipeline_plan, quarto_profile)
+  .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
   engines <- tryCatch(
@@ -584,7 +586,6 @@ projr_build_dev <- function(
     python_environment = python$environment
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
-  clear_output <- .build_get_clear_output(clear_output)
 
   build_type <- if (output_run) "output" else "dev"
 
@@ -844,7 +845,6 @@ projr_build_dev <- function(
     function(label) !is.null(.yml_dir_get_license(label, NULL)),
     licences
   )
-  clear_output <- .build_get_clear_output(clear_output)
   build_dir <- .dir_get_cache_auto_version(profile = NULL)
   working <- c(
     .path_get(".projr"),

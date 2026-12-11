@@ -1845,6 +1845,25 @@
   cue,
   replace = FALSE
 ) {
+  if (type == "local" && length(fn_add)) {
+    # A diff adds before removing. Include old names so a case-only rename
+    # cannot overwrite the old file and then remove the newly added file.
+    files <- c(manifest$fn, fn_add, if (!purge) fn_rm)
+    .remote_local_check_names(
+      .dsl_ip_a_get_remote_add(
+        remote_dest_full,
+        type,
+        id,
+        label,
+        structure,
+        path,
+        path_append_label,
+        projr_version_get()
+      ),
+      files,
+      remote_pre
+    )
+  }
   if (replace && (purge || length(fn_rm) || length(fn_add))) {
     # Sync plans have a complete local copy. Keep the old asset in place
     # until the replacement ZIP is ready, including a removal-only sync.
