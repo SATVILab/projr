@@ -75,19 +75,19 @@ projr_build_dev(project = dir)
 #> ── Development Build: Post-Build ───────────────────────────────────────────────
 #> ✔ Build completed successfully
 projr_log_view()
-#> Log file: /tmp/Rtmp3ZOrYc/projr-example-log-view/.projr/logs/dev/output/2026-Dec-11/05-28-48-637aee32-ab66-4e2f-93ba-05985f01a2d7.qmd
-#> Modified: 2026-12-11 05:28:48
+#> Log file: /tmp/Rtmp3hqIa6/projr-example-log-view/.projr/logs/dev/output/2026-Dec-11/05-32-53-40607294-2d4a-4cb8-bba6-82026535d44d.qmd
+#> Modified: 2026-12-11 05:32:53
 #> 
 #> ## Development Build: Post-Build
-#> [05:28:48] **DEBUG**: Development builds skip production metadata and publication 
+#> [05:32:53] **DEBUG**: Development builds skip production metadata and publication 
 #> 
 #> ---
 #> 
 #> # Build Summary
 #> 
 #> - **Status**: [OK] SUCCESS
-#> - **Duration**: 0.32 seconds
-#> - **Completed**: 2026-12-11 05:28:48 
+#> - **Duration**: 0.44 seconds
+#> - **Completed**: 2026-12-11 05:32:53 
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

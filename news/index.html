@@ -50,6 +50,8 @@
 <li>Close streamed upload files when GitHub and Zenodo requests finish or fail.</li>
 <li>Stage and verify only changed files when fetching local project dev outputs with <code>sync-diff</code>, <code>inspect: manifest</code> and <code>cue: if-change</code>. When content caching is enabled, retain verified files needed to restore the full snapshot, including unchanged files missing from the cache (<a href="https://github.com/SATVILab/projr/issues/1312" class="external-link">#1312</a>).</li>
 <li>Reject a local archive generation change between direct input resolutions before running consumer hooks or scripts (<a href="https://github.com/SATVILab/projr/issues/1317" class="external-link">#1317</a>).</li>
+<li>Use the configured S3 client when signing and sending requests. Presigned streaming uploads send the same <code>Content-MD5</code> value used by the signer.</li>
+<li>Read GitHub CAS locators without temporary filesystem paths and shorten the private reproduction worktree paths on Windows.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.23.2" id="projr-0232">projr 0.23.2<a class="anchor" aria-label="anchor" href="#projr-0232"></a></h2>
