@@ -1,6 +1,6 @@
 # Changelog
 
-## projr (development version)
+## projr 0.23.3
 
 - [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
   loads each checkout’s own `.Rprofile` before running its build so the

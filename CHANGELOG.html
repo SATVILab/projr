@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,15 @@
 
 <div id="technical-changelog" class="section level1">
 
+<div class="section level2">
+<h2 id="id_0233">0.23.3<a class="anchor" aria-label="anchor" href="#id_0233"></a></h2>
+<ul><li>Run compendium builds with each checkout’s own R startup settings and exercise local workflows through credential-free test tiers (#1312).</li>
+<li>Recheck local archive generations after resolving direct inputs and before running consumer hooks or scripts (#1317).</li>
+<li>Stage and verify only planned writes during local dev <code>sync-diff</code> fetches. Retain the complete verified input snapshot for offline restore when content caching is enabled (#1312).</li>
+<li>Preserve the configured S3 client for signing and requests. Send the signed <code>Content-MD5</code> header on streamed uploads and close upload files when GitHub or Zenodo requests finish.</li>
+<li>Read GitHub CAS locators from the producer commit and shorten private reproduction worktree paths on Windows.</li>
+<li>Protect checkouts, raw inputs and CAS stores during build cleanup and local publication. Preserve unreadable old stages and keep fetch records aligned with versioned raw paths across rollback and retry (#1312).</li>
+</ul></div>
 <div class="section level2">
 <h2 id="id_0232">0.23.2<a class="anchor" aria-label="anchor" href="#id_0232"></a></h2>
 <ul><li>Bind development input labels to a local project’s completed output paths for the lifetime of a build, including its renderer sessions (#1305).</li>

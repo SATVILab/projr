@@ -1,5 +1,24 @@
 # Technical changelog
 
+## 0.23.3
+
+- Run compendium builds with each checkout’s own R startup settings and
+  exercise local workflows through credential-free test tiers (#1312).
+- Recheck local archive generations after resolving direct inputs and
+  before running consumer hooks or scripts (#1317).
+- Stage and verify only planned writes during local dev `sync-diff`
+  fetches. Retain the complete verified input snapshot for offline
+  restore when content caching is enabled (#1312).
+- Preserve the configured S3 client for signing and requests. Send the
+  signed `Content-MD5` header on streamed uploads and close upload files
+  when GitHub or Zenodo requests finish.
+- Read GitHub CAS locators from the producer commit and shorten private
+  reproduction worktree paths on Windows.
+- Protect checkouts, raw inputs and CAS stores during build cleanup and
+  local publication. Preserve unreadable old stages and keep fetch
+  records aligned with versioned raw paths across rollback and retry
+  (#1312).
+
 ## 0.23.2
 
 - Bind development input labels to a local project’s completed output

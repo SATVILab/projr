@@ -114,10 +114,10 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/v0.0.2/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/Rtmpz6tCmr/projr-example-restore-check/_archive'
+#> ℹ Updating local destination '/tmp/Rtmp8g1V6G/projr-example-restore-check/_archive'
 #> ✔ Build completed successfully
 projr_restore_check(destination = "archive", verify = TRUE)
-#> ✔ raw-data [local:/tmp/Rtmpz6tCmr/projr-example-restore-check/_archive]: verified
+#> ✔ raw-data [local:/tmp/Rtmp8g1V6G/projr-example-restore-check/_archive]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -129,7 +129,7 @@ projr_restore_check(destination = "archive", verify = TRUE)
 #> 
 #> $directories
 #>      label                                                    archive version
-#> 1 raw-data local:/tmp/Rtmpz6tCmr/projr-example-restore-check/_archive  v0.0.2
+#> 1 raw-data local:/tmp/Rtmp8g1V6G/projr-example-restore-check/_archive  v0.0.2
 #>   manifest available verified   status detail
 #> 1     TRUE      TRUE     TRUE verified       
 #> 
