@@ -480,6 +480,11 @@ development build), even when the Quarto profile sets
 no render options. You can omit <code>args_engine</code> entirely for
 any build. If you pass ungrouped options to a mixed build, projr reports
 the selected engine names before starting the build.</p>
+<p>With older versions of the <code>quarto</code> R package, projr
+0.23.1 and later can pass Quarto CLI arguments through the wrapper’s
+<code>pandoc_args</code> parameter. If the wrapper cannot express a
+requested option, projr checks whether the installed CLI supports it and
+can render directly with that CLI.</p>
 </div>
 <div class="section level4">
 <h4 id="script-execution">Script execution<a class="anchor" aria-label="anchor" href="#script-execution"></a>
@@ -516,7 +521,9 @@ directories:</p>
 <p>If <code>clear_output = "post"</code>, the final directories are
 cleared before copying: projr removes the files that were there before
 the build and are unchanged. Files a script wrote or rewrote directly in
-a final directory during the build are kept.</p>
+a final directory during the build are kept. Since 0.23.3 projr checks
+file contents before deleting a candidate, so a file with changed bytes
+survives even if its size and modification time match the old file.</p>
 <p>An output directory can include other declared directories by label.
 For example, to publish a bundle of raw measurements, rendered reports
 and tables, configure the receiving output:</p>

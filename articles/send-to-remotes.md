@@ -217,6 +217,47 @@ with `version` and `out`. The [restore
 guide](https://satvilab.github.io/projr/articles/restore-artifacts.md)
 covers both workflows.
 
+### Retire builds from a local archive
+
+Since projr 0.23.0,
+[`projr_remote_prune()`](https://satvilab.github.io/projr/reference/projr_remote_prune.md)
+can retire older builds from a registered local archive with modern
+publication records, a fixed path, `structure: archive` and
+`path-append-label: true` (the default). Builds must have three-part
+versions such as `1.2.3`. From the project checkout, preview the effect
+of keeping the three newest published builds.
+
+``` r
+
+plan <- projr_remote_prune("local:local-backup", keep_last = 3L)
+plan$retiring
+plan$removals
+plan$protected
+plan$skipped
+```
+
+To keep specific versions, use `keep = c("1.2.3", "1.2.5")` in place of
+`keep_last` and include the archive’s current build in the list. Projr
+protects payloads that retained builds still need, including inherited
+directories. Review the plan before passing its token with the same
+selection. A confirmed prune records the retirement and deletes the
+listed, verified payloads.
+
+``` r
+
+projr_remote_prune("local:local-backup", keep_last = 3L, confirm = plan$token)
+```
+
+Use projr 0.23.0 or later for online reads and writes to a pruned
+archive. A verified offline cache or another archive can still supply a
+build it retained. If a confirmed prune is interrupted, keep the claim
+and journal together and run
+`projr_remote_prune("local:local-backup", resume = TRUE)` from the
+original host after the first process exits. See the
+[`projr_remote_prune()`
+reference](https://satvilab.github.io/projr/reference/projr_remote_prune.md)
+for recovery details.
+
 ## Zenodo destinations
 
 A Zenodo remote with `concept` or `draft` can receive builds. projr only
@@ -275,7 +316,10 @@ as a local destination: `<prefix>/<label>/v1.2.3/...` for an archive and
 `<prefix>/<label>/...` for latest, with `VERSION`, the directory
 histories and the publication records at the prefix root. Files are
 stored individually, not zipped. Install the optional `paws.storage`
-package.
+package. Publishing requires `paws.storage` 0.7.0 or later and an
+endpoint that supports conditional uploads so projr can claim the
+archive before writing. Projr uses AWS Signature Version 4 for presigned
+URLs.
 
 S3 file transfers use up to eight concurrent requests by default. Set
 `PROJR_S3_CONCURRENCY` to adjust this limit. Concurrent transfers retry

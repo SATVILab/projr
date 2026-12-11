@@ -403,6 +403,16 @@ leave the store empty until a verified fetch. Older last-fetch records
 without a concrete source identity still protect local edits. An exact
 version request checks the archive once to establish which producer
 supplied that version.</p>
+<p>A complete cached snapshot can still restore a retired build offline
+when the checkout has its manifest. See <a href="send-to-remotes.html#retire-builds-from-a-local-archive">local
+archive retention</a>.</p>
+<p>Since 0.23.3, copy-mode fetches from a local <code>project</code>
+remote with <code>stage: dev</code>, <code>cue: if-change</code>,
+<code>inspect: manifest</code> and <code>strategy: sync-diff</code>
+stage only the files they need to install. If the fetch installs files
+and content caching is enabled, it also verifies and retains any
+unchanged files missing from the cache so the complete snapshot can be
+restored.</p>
 <p>Projr verifies filenames and hashes in staging and applies the usual
 local-edit protections. If an object is missing or corrupt, projr tries
 the archive. The managed <code>.projr/cache/</code> subtree is excluded

@@ -512,6 +512,9 @@ An archive with `path-append-label: false` reserves its root for
 publication. With label prefixes, each payload directory and the
 reserved metadata paths must have their own locations.
 
+For an archive with a fixed path and label prefixes, see [retiring older
+builds](https://satvilab.github.io/projr/articles/send-to-remotes.html#retire-builds-from-a-local-archive).
+
 When `directories.docs.path` is `"."`, the final docs directory is the
 entire checkout. To use an ordinary local archive inside that checkout,
 set `directories.docs.hash: false` and omit `docs` from all selected

@@ -1576,10 +1576,11 @@ within that minor version, or an exact <code>x.y.z</code>.</td>
 <tr class="even">
 <td><code>cue</code></td>
 <td>
-<code>if-empty</code> (default in builds) fetches only into empty
-folders, without contacting the remote. <code>if-change</code> fetches
-when the remote’s snapshot differs. <code>always</code> fetches every
-time. <code>never</code> skips the remote.</td>
+<code>if-empty</code> (default in builds) skips folders that already
+contain input files without contacting the remote.
+<code>if-change</code> fetches when the remote’s snapshot differs.
+<code>always</code> fetches every time. <code>never</code> skips the
+remote.</td>
 </tr>
 <tr class="odd">
 <td><code>inspect</code></td>
@@ -1768,10 +1769,12 @@ example pins the <code>tables</code> archive at <code>1.2.3</code>.</p>
 <span id="cb28-11"><a href="#cb28-11" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> output</span><span class="kw">}</span></span></code></pre></div>
 <p>For <code>structure: latest</code>, leave
 <code>path-append-label</code> enabled so each label has its own
-directory. Use <code>version: latest</code>. Each report build resolves
-the most recent completed publication and rechecks the archive before
-running hooks or scripts. Schedule any further publication to that
-archive after the report finishes.</p>
+directory. Use <code>version: latest</code> to resolve the most recent
+completed publication. Schedule any further publication to a
+<code>latest</code> archive after the report finishes.</p>
+<p>Since 0.23.3, the build rechecks each local archive after resolving
+all direct inputs. If a publication changed an archive’s generation
+during resolution, the build stops before running hooks or scripts.</p>
 <p>Start the report after the producer succeeds, for example through a
 Slurm <code>afterok</code> dependency or <code><a href="../reference/projr_comp_clone.html">projr_comp_run()</a></code>.
 Keep the producer files stable until the report finishes, and use the
@@ -1874,12 +1877,14 @@ the projects to build, in order, under <code>comp.projects</code>:</p>
 <span id="cb31-9"><a href="#cb31-9" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
 <p><code><a href="../reference/projr_comp_clone.html">projr_comp_clone()</a></code> clones them with the
 <code>repos</code> tool. <code><a href="../reference/projr_comp_clone.html">projr_comp_run()</a></code> builds each
-project in a fresh R session started in its directory, so its own renv
-library applies. projr must be installed there. <code>build</code> is
-<code>dev</code> (the default), <code>patch</code>, <code>minor</code>
-or <code>major</code>, and <code>profile</code> is that project’s projr
-profile(s). The run stops at the first failure and names the projects
-that were completed and those not started. A compendium profile can
+project in a fresh R session started in its directory. Since 0.23.3 it
+loads that checkout’s own <code>.Rprofile</code>, so the project’s
+startup settings apply, including renv activation. Install projr in the
+library that startup selects. <code>build</code> is <code>dev</code>
+(the default), <code>patch</code>, <code>minor</code> or
+<code>major</code>, and <code>profile</code> selects that project’s
+projr profiles. The run stops at the first failure and names the
+completed projects and those still to run. A compendium profile can
 replace <code>comp.projects</code>, so
 <code>projr_comp_run(profile = "report-only")</code> can run a shorter
 chain. Each project takes its inputs from its own

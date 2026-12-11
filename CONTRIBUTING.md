@@ -47,7 +47,11 @@ Thank you for your interest in contributing to `projr`.
     devtools::test()
     ```
 
-6.  Add a bullet to `NEWS.md` for user-visible changes.
+6.  Add a bullet to `NEWS.md` for user-visible changes. Update the
+    affected guides in `vignettes/` and the homepage in
+    `pkgdown/index.md` in the same pull request when examples or
+    workflows change. The pkgdown check builds the site on documentation
+    pull requests. Changes publish on merge to `main`.
 
 See the [manual workflow
 tests](https://satvilab.github.io/projr/live-remotes.md) for

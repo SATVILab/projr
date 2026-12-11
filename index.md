@@ -34,10 +34,11 @@ remotes::install_github("SATVILab/projr@*release")
 library(projr)
 ```
 
-To install version 0.23.3 specifically, use `SATVILab/projr@v0.23.3`;
-for the development version, use `SATVILab/projr@main`. Source tarballs
-are also on [GitHub
-Releases](https://github.com/SATVILab/projr/releases).
+To install a specific version, replace `*release` with its tag, such as
+`v0.23.3`. To install the development version, use
+`SATVILab/projr@main`. Get the [latest stable release and its source
+tarball](https://github.com/SATVILab/projr/releases/latest) or read the
+[changes by version](https://satvilab.github.io/projr/news/index.md).
 
 ### Read an input and write a result
 
@@ -95,3 +96,6 @@ order.](https://satvilab.github.io/projr/articles/scripts-and-hooks.md)
 [Getting files ↗Download finished reports or restore the inputs for a
 specific
 build.](https://satvilab.github.io/projr/articles/restore-artifacts.md)
+
+For local archives, see how to [preview and retire older
+builds](https://satvilab.github.io/projr/articles/send-to-remotes.html#retire-builds-from-a-local-archive).
