@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.23.3
 
 * `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
   build so the project can select its library and other startup settings.
