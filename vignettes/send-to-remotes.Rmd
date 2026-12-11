@@ -171,6 +171,41 @@ In YAML, `path-append-label: false` omits the label directory. An archive then s
 
 Local destination names and paths and GitHub release names accept `@branch`, `@version`, and `@uuid`. For example, `archives/@branch/@version-@uuid` keeps a separate local archive for each build. Find the concrete title and destination in `projr_buildlog(version = "1.2.3")$destinations`. Use `projr_restore(version = "1.2.3")` in a checkout to restore the inputs from a build published with `archive_github = TRUE`. To copy published directories elsewhere, use `projr_get_local()` or `projr_get_github()` with `version` and `out`. The [restore guide](restore-artifacts.html) covers both workflows.
 
+### Retire builds from a local archive
+
+Since projr 0.23.0, `projr_remote_prune()` can retire older builds from a
+registered local archive with modern publication records, a fixed path,
+`structure: archive` and `path-append-label: true` (the default). Builds
+must have three-part versions such as `1.2.3`. From the project checkout,
+preview the effect of keeping the three newest published builds.
+
+```{r eval=FALSE}
+plan <- projr_remote_prune("local:local-backup", keep_last = 3L)
+plan$retiring
+plan$removals
+plan$protected
+plan$skipped
+```
+
+To keep specific versions, use `keep = c("1.2.3", "1.2.5")` in place of
+`keep_last`. The archive always keeps its current build and protects
+payloads that retained builds still need, including inherited directories.
+Review the plan before passing its token with the same selection. A
+confirmed prune records the retirement and deletes the listed, verified
+payloads.
+
+```{r eval=FALSE}
+projr_remote_prune("local:local-backup", keep_last = 3L, confirm = plan$token)
+```
+
+Use projr 0.23.0 or later for online reads and writes to a pruned archive.
+A verified offline cache or another archive can still supply a build it
+retained. If a confirmed prune is interrupted, keep the claim and journal
+together and run `projr_remote_prune("local:local-backup", resume = TRUE)`
+from the original host after the first process exits. See the
+[`projr_remote_prune()` reference](../reference/projr_remote_prune.html)
+for recovery details.
+
 ## Zenodo destinations
 
 A Zenodo remote with `concept` or `draft` can receive builds. projr only
@@ -223,7 +258,10 @@ An `s3` remote stores files as objects in a bucket, with the same layout as a
 local destination: `<prefix>/<label>/v1.2.3/...` for an archive and
 `<prefix>/<label>/...` for latest, with `VERSION`, the directory histories and
 the publication records at the prefix root. Files are stored individually, not
-zipped. Install the optional `paws.storage` package.
+zipped. Install the optional `paws.storage` package. Publishing requires
+`paws.storage` 0.7.0 or later and an endpoint that supports conditional
+uploads so projr can claim the archive before writing. Projr uses AWS
+Signature Version 4 for presigned URLs.
 
 S3 file transfers use up to eight concurrent requests by default. Set
 `PROJR_S3_CONCURRENCY` to adjust this limit. Concurrent transfers retry
