@@ -432,6 +432,67 @@ test_that("raw paths are checked through symlinks to reserved directories", {
   expect_false(file.exists(.source_record_path("raw-data")))
 })
 
+test_that("unversioned dev builds check expanded raw paths before fetching", {
+  skip_if(.is_test_select())
+  scratch <- withr::local_tempdir()
+  project <- fs::dir_create(file.path(scratch, "report"))
+  withr::local_dir(project)
+  gert::git_init(project)
+  writeLines("ref: refs/heads/raw-alias", file.path(".git", "HEAD"))
+  fs::dir_create(c("man", "manual-data"))
+  alias <- "raw-alias"
+  skip_if_not(
+    suppressWarnings(file.symlink(fs::path_abs("man"), alias)),
+    "Directory symlink unavailable"
+  )
+  withr::defer(unlink(alias))
+
+  producer <- fs::dir_create(file.path(scratch, "producer"))
+  staged <- fs::dir_create(file.path(producer, ".projr", "dev", "output"))
+  yaml::write_yaml(
+    list(directories = list(output = list(path = "results"))),
+    file.path(producer, "_projr.yml")
+  )
+  writeLines("producer input", file.path(staged, "raw.txt"))
+  yaml::write_yaml(
+    list(
+      directories = list(`raw-data` = list(path = "@branch/input")),
+      remotes = list(
+        project = list(
+          producer = list(
+            path = producer,
+            stage = "dev"
+          )
+        )
+      ),
+      build = list(
+        git = FALSE,
+        renv = "never",
+        source = list(producer = list(content = list(`raw-data` = "output")))
+      ),
+      dev = list(hooks = list(pre = "before.R"), scripts = list())
+    ),
+    "_projr.yml"
+  )
+  writeLines('writeLines("ran", "pre-hook.txt")', "before.R")
+
+  expect_error(
+    projr_build_dev(project = project),
+    "directories\\.raw-data\\.path resolves to .*man/input",
+    class = "projr_config_error"
+  )
+  expect_false(dir.exists("man/input"))
+  expect_false(file.exists(.source_record_path("raw-data")))
+  expect_false(file.exists("pre-hook.txt"))
+
+  fs::link_delete(alias)
+  expect_true(file.symlink(fs::path_abs("manual-data"), alias))
+  expect_true(projr_build_dev(project = project))
+  expect_identical(readLines("manual-data/input/raw.txt"), "producer input")
+  expect_identical(readLines("pre-hook.txt"), "ran")
+  expect_false(file.exists("VERSION"))
+})
+
 test_that(".yml_dir_check_label_ignore validates ignore settings", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())

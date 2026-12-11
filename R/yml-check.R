@@ -342,7 +342,11 @@ projr_yml_check <- function(profile = NULL) {
     reserved <- .path_get(restricted)
     .assert_path_not_sub(path, reserved)
     if (.yml_dir_label_class_detect_raw(label)) {
-      if (nzchar(.template_run_value("PROJR_BUILD_VERSION"))) {
+      # An unversioned dev build still has a run context.
+      if (
+        nzchar(.template_run_value("PROJR_BUILD_UUID")) ||
+          nzchar(.template_run_value("PROJR_BUILD_VERSION"))
+      ) {
         path <- .path_resolve_root(.template_expand(yml_label[["path"]]))
       }
       resolved <- .path_resolve_links(path, allow_broken = TRUE)
