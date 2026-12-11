@@ -53,5 +53,9 @@
     USE.NAMES = FALSE
   )
   .pub_check_source_generations(resolved$sources)
-  list(dirs = stats::setNames(dirs, source[["content"]]), version = version)
+  list(
+    dirs = stats::setNames(dirs, source[["content"]]),
+    version = version,
+    archive = store
+  )
 }

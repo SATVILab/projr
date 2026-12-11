@@ -185,13 +185,13 @@
 # Prefer a service-verified full-object SHA-256 for immutable payload reuse.
 # An endpoint without checksum support falls back to checking the object bytes.
 .s3_cas_head <- function(key) {
-  head <- .s3_client()$head_object
+  client <- .s3_client()
   args <- list(Bucket = .s3_bucket(), Key = key)
-  if ("ChecksumMode" %in% names(formals(head))) {
+  if ("ChecksumMode" %in% names(formals(client$head_object))) {
     args$ChecksumMode <- "ENABLED"
   }
   tryCatch(
-    do.call(head, args),
+    do.call(client$head_object, args),
     error = function(e) {
       if (.s3_is_not_found(e)) {
         return(NULL)
@@ -204,7 +204,7 @@
           )
       ) {
         return(tryCatch(
-          head(Bucket = .s3_bucket(), Key = key),
+          client$head_object(Bucket = .s3_bucket(), Key = key),
           error = function(e) if (.s3_is_not_found(e)) NULL else stop(e)
         ))
       }
@@ -231,18 +231,24 @@
   invisible(path)
 }
 
-.s3_presign <- function(method, key, client = .s3_client()) {
+.s3_presign <- function(
+  method,
+  key,
+  client = .s3_client(),
+  content_md5 = NULL
+) {
   bucket <- .s3_bucket()
-  presign <- client$generate_presigned_url
-  if (is.null(presign)) {
+  if (is.null(client$generate_presigned_url)) {
     stop(
       "Update paws.storage to 0.7.0 or later to sign S3 transfers.",
       call. = FALSE
     )
   }
-  url <- presign(
+  params <- list(Bucket = bucket, Key = .s3_key(key))
+  params$ContentMD5 <- content_md5
+  url <- client$generate_presigned_url(
     client_method = method,
-    params = list(Bucket = bucket, Key = .s3_key(key)),
+    params = params,
     expires_in = 900L
   )
   # The SDK can also resolve an endpoint from its own configuration.
@@ -330,17 +336,31 @@
   client <- .s3_client()
   for (start in seq.int(1L, length(small), by = 256L)) {
     batch <- small[start:min(length(small), start + 255L)]
+    batch_paths <- paths[batch]
+    batch_keys <- keys[batch]
+    # paws signs Content-MD5 for PUTs. Hash the actual file so the signer
+    # and streaming uploader both use the same header without buffering it.
+    md5 <- tools::md5sum(batch_paths)
+    if (anyNA(md5)) {
+      stop(
+        "Cannot hash S3 upload file: ",
+        batch_paths[which(is.na(md5))[1L]],
+        call. = FALSE
+      )
+    }
+    md5 <- vapply(md5, .hex_base64, character(1L), USE.NAMES = FALSE)
     urls <- vapply(
-      keys[batch],
-      function(key) .s3_presign("put_object", key, client),
+      seq_along(batch_keys),
+      function(i) .s3_presign("put_object", batch_keys[[i]], client, md5[[i]]),
       ""
     )
     .http_transfer_many(
       urls,
-      paths[batch],
-      keys[batch],
+      batch_paths,
+      batch_keys,
       .s3_concurrency(),
-      upload = TRUE
+      upload = TRUE,
+      content_md5 = md5
     )
   }
   invisible(NULL)
@@ -373,7 +393,8 @@
   if (file.size(path) > .s3_part_size()) {
     return(.s3_put_multipart(path, key, if_none_match))
   }
-  put <- .s3_client()$put_object
+  client <- .s3_client()
+  put <- client$put_object
   if (if_none_match) {
     .s3_check_conditional_put(put)
   }
@@ -400,7 +421,8 @@
   }
   tryCatch(
     {
-      do.call(put, args)
+      # paws obtains the endpoint and credentials from the call's client.
+      do.call(client$put_object, args)
       invisible(TRUE)
     },
     error = function(e) {
