@@ -1002,11 +1002,14 @@ pinned version that is already in place needs no network access.
 
 A conflict is a local file edited since the last fetch that the fetch would
 overwrite or delete. Fetch records are kept in the Git-ignored
-`.projr/source/<label>.json` and stay on that machine. A fresh clone has no
-record, so local files that differ from the remote count as conflicts until
-resolved. A `LICENSE` that projr writes into a licensed raw folder is not a
-local change. Production builds record each label's remote, version and
-snapshot in `projr_buildlog()$raw_sources`, and the console reports each update.
+`.projr/source/<label>.json` and stay on that machine. Raw paths containing
+`@version` keep a record for each resolved path under `.projr/source/<label>/`,
+so a failed build leaves the previous version and its fetch record usable.
+A fresh clone has no record, so local files that differ from the remote count
+as conflicts until resolved. A `LICENSE` that projr writes into a licensed raw
+folder is not a local change. Production builds record each label's remote,
+version and snapshot in `projr_buildlog()$raw_sources`, and the console reports
+each update.
 
 To store a label under a different name, map ours to theirs in `content`,
 under `build.source` or `remotes.<type>.<title>.get`. A mapping replaces a
