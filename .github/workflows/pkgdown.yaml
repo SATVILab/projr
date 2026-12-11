@@ -4,15 +4,20 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main        # or your default branch, e.g. master
-    paths:
+      - main
+    paths: &website-paths
       - 'DESCRIPTION'
       - 'NEWS.md'
+      - 'README.md'
       - '_pkgdown.yml'
       - 'man/**'
       - 'pkgdown/**'
       - 'vignettes/**'
-      - '.github/workflows/pkgdown.yaml'  # optional: rerun if you edit this workflow
+      - '.github/workflows/pkgdown.yaml'
+  pull_request:
+    branches:
+      - main
+    paths: *website-paths
 
 name: pkgdown.yaml
 

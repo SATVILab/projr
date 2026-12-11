@@ -32,7 +32,11 @@ Thank you for your interest in contributing to `projr`.
    .test_set_lite()
    devtools::test()
    ```
-6. Add a bullet to `NEWS.md` for user-visible changes.
+6. Add a bullet to `NEWS.md` for user-visible changes. Update the affected
+   guides in `vignettes/` and the homepage in `pkgdown/index.md` in the same
+   pull request when examples or workflows change. The pkgdown check builds
+   the site on documentation pull requests. Changes publish on merge to
+   `main`.
 
 See the [manual workflow tests](.github/live-remotes.md) for credential-free
 single-checkout and compendium runs, plus optional live backend checks.
