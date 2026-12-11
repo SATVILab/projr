@@ -188,8 +188,9 @@ plan$skipped
 ```
 
 To keep specific versions, use `keep = c("1.2.3", "1.2.5")` in place of
-`keep_last`. The archive always keeps its current build and protects
-payloads that retained builds still need, including inherited directories.
+`keep_last` and include the archive's current build in the list. Projr
+protects payloads that retained builds still need, including inherited
+directories.
 Review the plan before passing its token with the same selection. A
 confirmed prune records the retirement and deletes the listed, verified
 payloads.
