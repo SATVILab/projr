@@ -119,6 +119,35 @@ test_that("cleanup skips an old build directory containing a local CAS store", {
   .test_cas_build_expect_input(store, snapshot)
 })
 
+test_that("old-stage cleanup keeps unreadable directories and finishes the build", {
+  skip_if(.is_test_select())
+  skip_if(Sys.info()[["sysname"]] != "Linux")
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  blocked <- ".projr/v0.0.0/locked"
+  stale <- ".projr/v0.0.1"
+  fs::dir_create(c(blocked, stale))
+  writeLines("previous bytes", file.path(blocked, "data"))
+  withr::defer(if (dir.exists(blocked)) Sys.chmod(blocked, "0700"))
+  Sys.chmod(blocked, "0000")
+  skip_if(file.access(blocked, 5L) == 0L, "Cannot restrict directory access")
+
+  yaml::write_yaml(
+    list(
+      build = list(git = FALSE, scripts = list(), hooks = list(post = "post.R"))
+    ),
+    "_projr.yml"
+  )
+  writeLines("0.0.1", "VERSION")
+  writeLines("writeLines('ran', 'post-marker')", "post.R")
+  expect_true(projr_build_patch(project = project, clear_output = "never"))
+  expect_identical(projr_version_get(), "0.0.2")
+  expect_true(file.exists("post-marker"))
+  expect_false(dir.exists(stale))
+  Sys.chmod(blocked, "0700")
+  expect_identical(readLines(file.path(blocked, "data")), "previous bytes")
+})
+
 test_that("a moved CAS store blocks only its own output recovery", {
   skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")

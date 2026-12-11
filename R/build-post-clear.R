@@ -209,7 +209,17 @@
         )
         return(TRUE)
       }
-      store <- .path_find_cas_overlap(resolved)
+      store <- tryCatch(
+        .path_find_cas_overlap(resolved),
+        EACCES = function(e) NA_character_,
+        EPERM = function(e) NA_character_
+      )
+      if (anyNA(store)) {
+        .cli_info(
+          "Keeping {path} because it could not be checked for a CAS store."
+        )
+        return(TRUE)
+      }
       if (!length(store)) {
         return(FALSE)
       }
