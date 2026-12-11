@@ -341,6 +341,8 @@ test_that("dev sync-diff stages and verifies only the files it installs", {
   config$build$source$analysis$cue <- "if-change"
   config$build$source$analysis$inspect <- "manifest"
   config$build$source$analysis$strategy <- "sync-diff"
+  config$settings[["cache-content"]] <- TRUE
+  config$remotes$local$archive <- list(path = "../offline-archive")
   .yml_set(config)
 
   inputs <- fs::path_abs("inputs")
@@ -391,6 +393,13 @@ test_that("dev sync-diff stages and verifies only the files it installs", {
   expect_true(projr_source())
   expect_identical(counts, empty_counts)
 
+  cache <- .content_cache_root()
+  untouched_hash <- .source_record_read("raw-data")$files[["y.txt"]]
+  untouched_object <- .content_cache_object(cache, untouched_hash)
+  expect_true(file.exists(untouched_object))
+  unlink(untouched_object)
+  expect_false(file.exists(untouched_object))
+
   counts <- empty_counts
   writeLines("second version", changed)
   expect_true(projr_source())
@@ -405,6 +414,7 @@ test_that("dev sync-diff stages and verifies only the files it installs", {
   fetch_record <- .source_record_read("raw-data")
   expect_identical(fetch_record$files, snapshot$files)
   expect_identical(fetch_record$snapshot, snapshot$id)
+  expect_true(.content_cache_matches(untouched_object, untouched_hash))
 
   record_path <- .source_record_path("raw-data")
   record_before <- .pub_file_bytes(record_path)
@@ -422,4 +432,25 @@ test_that("dev sync-diff stages and verifies only the files it installs", {
   expect_identical(readLines(file.path(inputs, "x.txt")), "second version")
   expect_identical(file.mtime(untouched), original_mtime)
   expect_identical(.pub_file_bytes(record_path), record_before)
+
+  # The consumer's checked-out build records the second snapshot.
+  .manifest_store_write(
+    data.frame(
+      label = "raw-data",
+      version = "v0.0.1",
+      fn = names(fetch_record$files),
+      hash = unname(fetch_record$files)
+    ),
+    .manifest_project_dir(),
+    legacy_path = NULL
+  )
+  unlink(c(inputs, producer), recursive = TRUE)
+  archive_calls <- 0L
+  local_mocked_bindings(.get_resolve = function(...) {
+    archive_calls <<- archive_calls + 1L
+    stop("archive is offline")
+  })
+  expect_true(projr_restore(version = "0.0.1", destination = "local:archive"))
+  expect_identical(.restore_build_hashes(inputs), snapshot$files)
+  expect_identical(archive_calls, 0L)
 })

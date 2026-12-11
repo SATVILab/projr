@@ -1211,6 +1211,8 @@ projr_source <- function(
 # manifest, so the files are hashed as found.
 .source_plan_dev <- function(source, ref, stage, local) {
   producer <- .source_dev_outputs(source, ref)
+  cache <- .content_cache_enabled(source[["content"]])
+  cache_root <- if (any(cache)) .content_cache_root()
   plans <- list()
   conflicts <- character()
   for (label in source[["content"]]) {
@@ -1225,6 +1227,15 @@ projr_source <- function(
       local[[label]],
       stage
     )
+    if (cache[[label]] && !is.null(plan[["staging"]])) {
+      # The install staging area can omit unchanged files. Verify any missing
+      # objects against the snapshot while caching directly from the producer.
+      .content_cache_retain(
+        cache_root,
+        file.path(producer$dirs[[label]], plan[["root"]] %||% ""),
+        plan[["files"]]
+      )
+    }
     conflicts <- c(conflicts, plan[["conflict"]])
     plans[[label]] <- plan
   }
