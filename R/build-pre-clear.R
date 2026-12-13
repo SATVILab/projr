@@ -59,7 +59,7 @@
   invisible(NULL)
 }
 
-.build_clear_pre <- function(output_run, clear_output) {
+.build_clear_pre <- function(output_run, clear_output, clear_staging = TRUE) {
   # Hooks may have redirected the staging folder.
   stage <- .dir_get_cache_auto_version(profile = NULL)
   .build_check_clear_raw_overlap(stage, "build staging directory")
@@ -67,21 +67,29 @@
   if (output_run) {
     .build_clear_pre_output(clear_output)
   }
-  # never need to clear `docs` directories,
-  # as we control where they're saved to.
-  # entire projrect cache, except for `old` directory
-  # which is what the above are saving to if they're
-  # caching
-  .dir_clear_pre_cache_version()
+  # Production staging keeps the existing cleanup policy; only development
+  # builds can retain staging directories between invocations.
+  .dir_clear_pre_cache_version(if (output_run) TRUE else clear_staging)
   invisible(TRUE)
 }
 
-.dir_clear_pre_cache_version <- function() {
+.dir_clear_pre_cache_version <- function(clear_staging = TRUE) {
   dir <- .dir_get_cache_auto_version(profile = NULL)
   if (dir.exists(dir)) {
     .path_write_require(dir, "clear build folders in")
   }
-  .dir_clear_dir(dir, dir_exc = c("old", "docs"))
+  if (isTRUE(clear_staging)) {
+    return(.dir_clear_dir(dir, dir_exc = c("old", "docs")))
+  }
+  # Hooks may have moved or redirected the build directory. Recheck all
+  # protections even when retaining it for scripts to write to.
+  if (!.dir_clear_check(dir)) {
+    return(invisible(FALSE))
+  }
+  if (isFALSE(clear_staging) || !length(clear_staging)) {
+    return(invisible(FALSE))
+  }
+  .staging_clear_selected(dir, clear_staging)
 }
 
 .build_clear_pre_output <- function(clear_output) {

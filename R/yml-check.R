@@ -984,9 +984,13 @@ projr_yml_check <- function(profile = NULL) {
 
   nm_vec <- names(yml_dev)
   if (!is.null(nm_vec) && length(nm_vec) > 0) {
-    .assert_in(nm_vec, c("scripts", "hooks", "pipeline", "clear-old-builds"))
+    .assert_in(
+      nm_vec,
+      c("scripts", "hooks", "pipeline", "clear-old-builds", "clear-staging")
+    )
   }
   .assert_flag(yml_dev[["clear-old-builds"]], nm = "dev.clear-old-builds")
+  .staging_clear_value(yml_dev[["clear-staging"]], "dev.clear-staging")
 
   invisible(TRUE)
 }

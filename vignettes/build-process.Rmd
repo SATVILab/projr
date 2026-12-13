@@ -263,7 +263,41 @@ build:
 The argument takes precedence over `PROJR_CLEAR_OUTPUT`, which takes
 precedence over `build.clear-output`.
 
-Safe directories (in the build folder, e.g. `.projr/v0.0.2/output`) are always cleared. Unsafe directories (final locations, e.g. `_output`) follow the setting above only in production builds. Development builds do not clear final outputs.
+Production builds retain their existing staging cleanup. Unsafe directories
+(final locations, e.g. `_output`) follow the setting above only in production
+builds. Development builds do not clear final outputs.
+
+Development staging is cleared by default, once per build invocation, not
+between pipelines. Set `dev.clear-staging: false` to accumulate results in
+the current development folder, or override the setting for one build:
+
+```{r, eval=FALSE}
+projr_build_dev(pipeline = "semester-1")
+projr_build_dev(pipeline = "semester-2", clear_staging = FALSE)
+```
+
+To retain a particular subtree while clearing the rest of the default
+eligible staging directories:
+
+```yaml
+dev:
+  clear-staging:
+    - '!^output/semester-1$'
+```
+
+Regular expressions match directory paths relative to the current staging
+root (for example, `output/semester-1`), using forward slashes. A matching
+positive expression clears that subtree. A quoted expression starting
+with `!` protects it and its descendants, even if a parent is selected.
+When only exclusions are given, start with the default eligible directories.
+An invalid expression or a matching error, including a regex match-limit
+warning, stops selective cleanup before anything is removed.
+The default preserves root-level files and the top-level `old` and
+`docs` directories. Explicit positive expressions can select `docs`;
+`old` remains protected. Selective cleanup does not follow or remove
+symlinks or special entries. It does not clear earlier versions, ordinary
+cache directories, or final local output directories. Retained files may
+be stale; the project author is responsible for choosing which to refresh.
 
 ### Pre-build manifest
 
@@ -689,7 +723,8 @@ projr_build_dev(
   bump = FALSE,
   args_engine = list(),
   profile = NULL,
-  clear_output = "never"
+  clear_output = "never",
+  clear_staging = NULL
 )
 ```
 

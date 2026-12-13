@@ -12,7 +12,8 @@ projr_build_dev(
   pipeline = NULL,
   clear_output = "never",
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  clear_staging = NULL
 )
 }
 \arguments{
@@ -94,6 +95,18 @@ may also need approval through \code{\link[=projr_path_allow]{projr_path_allow()
 \item{force_stages}{Run all selected stages afresh with \code{TRUE}, or supply
 exact pipeline-qualified names such as \code{"primary:fit"}. The default
 \code{FALSE} reuses stages whose declared inputs and outputs still match.}
+
+\item{clear_staging}{\code{NULL}, a logical scalar, or a character vector of
+regular expressions matching directory paths relative to the current
+development staging directory, with forward slashes. \code{NULL} uses
+\code{dev.clear-staging}, defaulting to \code{TRUE} (the existing cleanup).
+\code{FALSE} retains staging. Positive patterns select directory subtrees;
+prefix a pattern with \code{!} to protect matching subtrees, even inside a
+selected parent. With only exclusions, start with the default eligible
+directories. An explicit empty vector clears nothing. The staging
+root, its root-level files and the reserved \code{old} directory are never
+selected. Explicit positive patterns can select \code{docs}. Production
+builds always use their existing staging cleanup.}
 }
 \value{
 Invisibly returns \code{TRUE} after a successful build.

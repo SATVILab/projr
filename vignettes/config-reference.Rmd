@@ -153,6 +153,7 @@ dev:
     pre: hooks/dev-setup.R
   pipeline: false                  # replaced whole; default build.pipeline's scripts
   clear-old-builds: false          # default false
+  clear-staging: true              # boolean or regex sequence; default true
 
 pipelines:
   primary:
@@ -441,6 +442,7 @@ takes precedence over the same setting for the whole of `build.source`, then
 | `dev.hooks.pre`, `dev.hooks.post-output`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
 | `dev.pipeline` | As `build.pipeline` | Scripts of `build.pipeline` | **Replaced whole.** When inherited, the pipeline's hooks do not run. |
 | `dev.clear-old-builds` | `true`, `false` | `false` | Deletes earlier build folders after a successful development build. |
+| `dev.clear-staging` | Boolean, regular expression string or sequence | `true` | Replaced whole by profiles. Selects directories in the current development staging folder to clear before running scripts. `false` or `[]` retains them. Positive expressions select subtrees; quoted `!` expressions protect subtrees, including nested exclusions. Only exclusions start with default eligible directories. |
 
 ## `remotes`
 
@@ -710,6 +712,7 @@ See `vignette("environment")` for the full list of environment variables.
 | `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |
 | `scripts` argument of `projr_build_dev()` | `dev.scripts`, `build.scripts` | With a pipeline, replaces the inline scripts. |
 | `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` | Production builds only. Development builds ignore this argument. |
+| `clear_staging` argument of `projr_build_dev()` | `dev.clear-staging` | `NULL` uses the active configuration, falling back to `true`. |
 | `PROJR_CLEAR_OUTPUT` | `build.clear-output` | `pre`, `post` or `never`; production builds only. |
 | `archive_github`, `archive_local` build arguments | `build.dest` | Add a one-off archive for one build. |
 | `force_stages` build argument | Stage reuse | `TRUE` or qualified stage names. |

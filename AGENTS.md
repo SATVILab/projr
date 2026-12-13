@@ -413,3 +413,5 @@ and analytical decisions transparent, independently testable and
 understandable to human researchers.
 
 Development builds never clear final local output directories via `clear_output`, `build.clear-output` or `PROJR_CLEAR_OUTPUT`. Keep the legacy development argument accepted; staging cleanup is independent of final-output clearing.
+
+Development builds accept `clear_staging = NULL` (resolve `dev.clear-staging`, default true). True uses the existing active staging cleanup, false or an empty sequence retains staging, positive regular expressions select relative directory subtrees, and quoted exclusions beginning with `!` protect subtrees, even inside selected parents. Preserve the staging root, root-level files and reserved `old`; default/exclusions-only preserve top-level `docs` as well. Never traverse links during selective cleanup. Profiles replace this setting whole. Production staging remains unchanged, as does `dev.clear-old-builds`.
