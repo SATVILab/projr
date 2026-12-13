@@ -112,8 +112,16 @@
         )),
         .build_native_document_path(script, engine)
       )
-      if (length(options$output_file)) {
-        outputs <- c(outputs, file.path(dirname(script), options$output_file))
+      if (.is_string(options$output_file)) {
+        output <- fs::path_abs(
+          options$output_file,
+          start = fs::path_abs(dirname(script), start = root)
+        )
+        outputs <- c(outputs, output)
+      }
+      if (.is_string(options$output_dir)) {
+        directory <- fs::path_abs(options$output_dir, start = root)
+        outputs <- c(outputs, file.path(directory, basename(outputs)))
       }
       .files_check_docs(fs::path_abs(outputs, start = root))
       if (!is_dev) {

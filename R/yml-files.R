@@ -123,7 +123,7 @@ projr_path_get_files <- function(
       "|^(_projr([-_].*)?[.]ya?ml|_quarto([-_].*)?[.]ya?ml|_bookdown[.]ya?ml",
       "|[.]gitignore|[.]rbuildignore|version|description|namespace|changelog[.]md",
       "|buildlog[.]md|manifest[.]csv|citation[.]cff|codemeta[.]json",
-      "|inst/citation|r/sysdata[.]rda|readme[.]md|readme_files|renv[.]lock",
+      "|inst/citation|r/sysdata[.]rda|readme[.](rmd|md)|readme_files|renv[.]lock",
       "|uv[.]lock|requirements[.]lock|[.]rprofile|[.]renviron|_environment([.]local)?)(/|$)"
     ),
     tolower(paths)
@@ -142,7 +142,7 @@ projr_path_get_files <- function(
   .files_check_relative(paths)
   .path_check_no_links(root, paths)
   targets <- file.path(root, paths)
-  .path_check_write_type(targets)
+  .project_write_path(targets, root)
   bad <- targets[dir.exists(targets)]
   if (length(bad)) {
     stop("Expected a file, found a directory: ", bad[[1L]], call. = FALSE)
@@ -234,7 +234,20 @@ projr_path_get_files <- function(
       }),
       use.names = FALSE
     )
+    automatic <- lapply(c("patch", "dev"), function(mode) {
+      selection <- .scripts_get_specified(NULL, mode, profile)
+      if (
+        is.null(selection) ||
+          (length(selection) && all(startsWith(selection, "!")))
+      ) {
+        .scripts_drop(
+          .scripts_get_inc_all(),
+          .scripts_get_exc(selection %||% character())
+        )
+      }
+    })
     scripts <- c(
+      unlist(automatic, use.names = FALSE),
       .scripts_expand_dir_ref(settings),
       .scripts_expand_patterns(settings, select = TRUE),
       hooks

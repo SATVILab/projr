@@ -13,10 +13,6 @@
   # Outputs are still where the scripts wrote them. Changes made here are
   # moved, included and hashed with the rest of the build.
   .build_post_output_hooks_run(!output_run)
-  .build_files_check_missing("output", output_run)
-  if (output_run) {
-    .build_files_stage("output")
-  }
 
   copy_output <- .build_copy_check(output_run)
   directories <- .yml_get(NULL)[["directories"]]
@@ -67,6 +63,11 @@
   .license_dir_create_all_post(output_run)
   if (length(plan)) {
     .build_copy_includes(plan, directories, output_run)
+  }
+
+  .build_files_check_missing("output", output_run)
+  if (output_run) {
+    .build_files_stage("output")
   }
 
   invisible(copy_output)

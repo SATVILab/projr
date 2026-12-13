@@ -54,6 +54,10 @@ test_that("file-group validation protects managed paths and physical directories
   expect_error(projr_yml_check(), "differ only in case")
   write_config(c("files:", "  raw: x.csv", "  output: x.csv"))
   expect_error(projr_yml_check(), "both raw and output")
+  writeLines("print(1)", "analysis.R")
+  write_config(c("files:", "  raw: analysis.R"))
+  expect_error(projr_yml_check(), "also a build script or hook")
+  unlink("analysis.R")
   write_config(c(
     "files:",
     "  raw: data/survey.csv",

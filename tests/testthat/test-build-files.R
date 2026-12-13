@@ -312,3 +312,30 @@ test_that("build.source installs a producer file group before hooks", {
   expect_identical(readLines("observed.txt"), "survey")
   expect_false(file.exists("data/notes.txt"))
 })
+
+test_that("a physical output and file group can publish the same collected file", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files: {output: results/table.csv}",
+      "directories: {output: {path: results}}",
+      "build: {git: false, renv: never, scripts: analysis.R}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    "writeLines('table', projr::projr_path_get('output', 'table.csv'))",
+    "analysis.R"
+  )
+  expect_true(projr_build_patch(project = root))
+  expect_identical(readLines("results/table.csv"), "table")
+  expect_identical(
+    projr_manifest_file_history(
+      "results/table.csv",
+      label = "files-output"
+    )$hash,
+    projr_manifest_file_history("table.csv", label = "output")$hash
+  )
+})
