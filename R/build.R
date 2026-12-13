@@ -493,10 +493,13 @@ projr_build_dev <- function(
     .version_run_onwards_get(bump_component, initial = .version_initial())
   }
   dev_successor <- if (!nested && !output_run) .build_pending_dev_version()
+  initial_dev <- if (!output_run && is.null(current_version)) {
+    .version_initial_dev()
+  }
   version <- if (output_run) {
     version_run_on_list$desc[["run"]]
   } else {
-    dev_successor %||% .version_get_v(required = FALSE)
+    dev_successor %||% current_version %||% initial_dev
   }
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
@@ -599,6 +602,11 @@ projr_build_dev <- function(
       "{.version_get_v()} is a completed build; setting development version to {dev_successor}"
     )
     projr_version_set(dev_successor)
+  } else if (!is.null(initial_dev)) {
+    .cli_step(
+      "No project version found; creating VERSION with initial version {initial_dev}"
+    )
+    projr_version_set(initial_dev)
   }
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
@@ -893,9 +901,10 @@ projr_build_dev <- function(
       rep("write output in", length(build_labels))
     ),
     if (clear_output != "never") {
+      clear_labels <- c(output, .yml_dir_get_label_docs(NULL))
       stats::setNames(
-        paths(output, FALSE),
-        rep("clear output in", length(output))
+        paths(clear_labels, FALSE),
+        rep("clear output in", length(clear_labels))
       )
     },
     stats::setNames(

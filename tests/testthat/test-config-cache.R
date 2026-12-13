@@ -69,7 +69,7 @@ test_that("the build snapshot is readable from a renderer directory and isolated
     expect_identical(projr_yml_get()$directories$output$path, "other")
     expect_identical(
       projr_path_get("output", create = FALSE),
-      ".projr/dev/output"
+      ".projr/v0.0.0-1/output"
     )
   })
   withr::with_envvar(c(PROJR_BUILD_UUID = "other-run"), {

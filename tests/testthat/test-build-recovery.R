@@ -56,7 +56,7 @@ for (layout in c("existing output", "new output", "raw directory as output")) {
     skip_if(.is_test_select())
     project <- .test_recovery_project()
     producer <- withr::local_tempdir()
-    dev <- file.path(producer, ".projr", "dev", "output")
+    dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
     fs::dir_create(dev)
     yaml::write_yaml(
       list(directories = list(output = list(path = "results"))),
@@ -148,7 +148,7 @@ test_that("rollback keeps fetch records for both versioned raw paths", {
   skip_if(.is_test_select())
   project <- .test_recovery_project()
   producer <- withr::local_tempdir()
-  dev <- file.path(producer, ".projr", "dev", "output")
+  dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
   fs::dir_create(dev)
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),

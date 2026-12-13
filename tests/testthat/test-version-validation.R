@@ -502,7 +502,10 @@ test_that("all version formats round-trip stable and development versions", {
             "_projr.yml"
           )
           dev <- paste0(stable, sep, if (suffix == "dev") "1" else suffix)
-          expect_identical(.version_initial(), c("0", "0.0", "0.0.1")[[i]])
+          init <- c("0", "0.0", "0.0.0")[[i]]
+          init_dev <- paste0(init, sep, if (suffix == "dev") "1" else suffix)
+          expect_identical(.version_initial(), init)
+          expect_identical(.version_initial_dev(), init_dev)
           projr_version_set(stable)
           expect_identical(projr_version_get(), stable)
           expect_identical(.version_completed_file(), paste0("v", stable))
@@ -607,4 +610,53 @@ test_that("version bumps keep decimal digits and reject integer overflow", {
   expect_error(.version_bump_major(), "Cannot bump major")
   expect_error(projr_version_set("2147483648"), "cannot exceed")
   expect_identical(projr_version_get(), "2147483647")
+})
+
+test_that("unversioned projects start at zero and stage under initial dev version", {
+  withr::local_dir(withr::local_tempdir())
+  cases <- list(
+    list(
+      format = "major.minor.patch-dev",
+      dev = "0.0.0-1",
+      bumps = c(patch = "0.0.1", minor = "0.1.0", major = "1.0.0")
+    ),
+    list(
+      format = "major.minor.patch.dev",
+      dev = "0.0.0.1",
+      bumps = c(patch = "0.0.1", minor = "0.1.0", major = "1.0.0")
+    ),
+    list(
+      format = "major.minor-dev",
+      dev = "0.0-1",
+      bumps = c(minor = "0.1", major = "1.0")
+    ),
+    list(
+      format = "major-dev",
+      dev = "0-1",
+      bumps = c(major = "1")
+    ),
+    list(
+      format = "major.minor.patch-9000",
+      dev = "0.0.0-9000",
+      bumps = c(patch = "0.0.1")
+    )
+  )
+  for (case in cases) {
+    writeLines(
+      paste0("settings:\n  version-format: ", case$format),
+      "_projr.yml"
+    )
+    expect_identical(.version_initial_dev(), case$dev)
+    expect_identical(
+      .version_run_onwards_get(NULL, initial = .version_initial())$desc[["run"]],
+      case$dev
+    )
+    expect_identical(.version_append(".projr"), file.path(".projr", paste0("v", case$dev)))
+    for (comp in names(case$bumps)) {
+      expect_identical(
+        .version_run_onwards_get(comp, initial = .version_initial())$desc[["run"]],
+        unname(case$bumps[[comp]])
+      )
+    }
+  }
 })

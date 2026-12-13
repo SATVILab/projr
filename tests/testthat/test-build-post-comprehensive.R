@@ -210,7 +210,7 @@ test_that(".build_copy_docs_bookdown collects the configured book directory", {
       # Create book directory in cache (where builds actually go in production mode)
       cache_book <- file.path(
         projr_path_get_cache_build_dir(profile = NULL),
-        "_book"
+        "docs"
       )
       dir.create(cache_book, recursive = TRUE, showWarnings = FALSE)
       file.create(file.path(cache_book, "index.html"))
@@ -310,7 +310,7 @@ test_that(".build_clear_post with clear_output = 'post' clears output dirs", {
   )
 })
 
-test_that(".build_clear_post_docs clears for quarto_document engine", {
+test_that(".build_clear_post_safe clears docs when clear_output = 'post' and preserves on 'never'", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
@@ -319,20 +319,17 @@ test_that(".build_clear_post_docs clears for quarto_document engine", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # Create a quarto file to set engine
-      writeLines(c("---", "title: Test", "---", "# Test"), "test.qmd")
-
-      # Create docs with content
       dir.create("docs", showWarnings = FALSE)
       file.create("docs/test.html")
 
-      # Clear docs in output mode
-      .build_clear_post_safe_docs(output_run = TRUE)
+      .build_clear_post_safe(output_run = TRUE, clear_output = "never")
+      expect_true(file.exists("docs/test.html"))
 
-      # For quarto_document, docs should be cleared
-      if (.engine_get_auto() == "quarto_document") {
-        expect_false(file.exists("docs/test.html"))
-      }
+      .build_clear_post_safe(output_run = FALSE, clear_output = "post")
+      expect_true(file.exists("docs/test.html"))
+
+      .build_clear_post_safe(output_run = TRUE, clear_output = "post")
+      expect_false(file.exists("docs/test.html"))
     },
     force = TRUE,
     quiet = TRUE
@@ -499,7 +496,7 @@ test_that(".build_copy_docs_bookdown handles missing _bookdown.yml gracefully", 
       # The configured docs path also works without _bookdown.yml.
       cache_book <- file.path(
         projr_path_get_cache_build_dir(profile = NULL),
-        "_book"
+        "docs"
       )
       dir.create(cache_book, recursive = TRUE, showWarnings = FALSE)
       file.create(file.path(cache_book, "index.html"))
@@ -547,7 +544,7 @@ test_that(".build_copy_docs_bookdown handles empty source directory", {
       # Create empty cache directory
       cache_book <- file.path(
         projr_path_get_cache_build_dir(profile = NULL),
-        "_book"
+        "docs"
       )
       dir.create(cache_book, recursive = TRUE, showWarnings = FALSE)
 
@@ -690,36 +687,7 @@ test_that(".build_copy_docs_quarto handles multiple qmd files", {
   )
 })
 
-test_that(".build_clear_post_docs clears docs for rmd engine", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_lite())
-  skip_if(.is_test_select())
-  dir_test <- .test_local_docs_project()
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create an Rmd file to set engine
-      writeLines(c("---", "title: Test", "---", "# Test"), "test.Rmd")
-
-      # Create docs with content
-      dir.create("docs", showWarnings = FALSE)
-      file.create("docs/test.html")
-      file.create("docs/old.html")
-
-      # Clear docs in output mode (should clear for rmd engine)
-      .build_clear_post_safe_docs(output_run = TRUE)
-
-      # Check that docs was cleared
-      expect_false(file.exists("docs/test.html"))
-      expect_false(file.exists("docs/old.html"))
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
-test_that(".build_clear_post_docs does not clear for bookdown engine", {
+test_that(".build_move_project_docs preserves existing files in destination", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
@@ -728,21 +696,16 @@ test_that(".build_clear_post_docs does not clear for bookdown engine", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # Create _bookdown.yml to set engine
-      writeLines(c("output_dir: '_book'"), "_bookdown.yml")
-      writeLines(c("---", "title: Test", "---", "# Test"), "index.Rmd")
+      cache_docs <- .dir_get_label_safe_path("docs")
+      dir.create(cache_docs, recursive = TRUE, showWarnings = FALSE)
+      writeLines("new", file.path(cache_docs, "index.html"))
 
-      # Create _book with content
       dir.create("_book", showWarnings = FALSE)
-      file.create("_book/index.html")
+      writeLines("manual", "_book/keep.html")
 
-      # Clear docs in output mode (should NOT clear for bookdown)
-      result <- .build_clear_post_safe_docs(output_run = TRUE)
-
-      # Should return FALSE (no clearing happened)
-      expect_false(result)
-      # Files should still exist
-      expect_true(file.exists("_book/index.html"))
+      .build_copy_docs_bookdown(output_run = TRUE)
+      expect_identical(readLines("_book/index.html"), "new")
+      expect_identical(readLines("_book/keep.html"), "manual")
     },
     force = TRUE,
     quiet = TRUE

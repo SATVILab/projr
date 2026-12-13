@@ -448,7 +448,7 @@ test_that("unversioned dev builds check expanded raw paths before fetching", {
   withr::defer(unlink(alias))
 
   producer <- fs::dir_create(file.path(scratch, "producer"))
-  staged <- fs::dir_create(file.path(producer, ".projr", "dev", "output"))
+  staged <- fs::dir_create(file.path(producer, ".projr", "v0.0.0-1", "output"))
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),
     file.path(producer, "_projr.yml")
@@ -484,13 +484,14 @@ test_that("unversioned dev builds check expanded raw paths before fetching", {
   expect_false(dir.exists("man/input"))
   expect_false(file.exists(.source_record_path("raw-data")))
   expect_false(file.exists("pre-hook.txt"))
+  expect_false(file.exists("VERSION"))
 
   fs::link_delete(alias)
   expect_true(file.symlink(fs::path_abs("manual-data"), alias))
   expect_true(projr_build_dev(project = project))
   expect_identical(readLines("manual-data/input/raw.txt"), "producer input")
   expect_identical(readLines("pre-hook.txt"), "ran")
-  expect_false(file.exists("VERSION"))
+  expect_identical(readLines("VERSION"), "v0.0.0-1")
 })
 
 test_that(".yml_dir_check_label_ignore validates ignore settings", {
@@ -859,4 +860,130 @@ test_that("script resolution and hook checks validate file existence", {
     force = TRUE,
     quiet = TRUE
   )
+})
+
+test_that("directory overlap checks protect sources, scripts, hooks, and managed dirs", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  fs::dir_create(c("analysis/reports", "analysis/results", "data", "_cache"))
+  writeLines("1 + 1", "analysis/run.R")
+  writeLines("1 + 1", "analysis/reports/inside.R")
+  writeLines("1 + 1", "analysis/results/hook.R")
+
+  # docs* and output* inside scripts* are allowed when disjoint from each other and scripts
+  writeLines(
+    c(
+      "directories:",
+      "  scripts: {path: analysis}",
+      "  docs: {path: analysis/reports}",
+      "  output: {path: analysis/results}",
+      "build: {scripts: analysis/run.R}"
+    ),
+    "_projr.yml"
+  )
+  expect_true(projr_yml_check())
+
+  # docs* and output* at project root are rejected
+  for (label in c("docs", "docs-extra", "output")) {
+    writeLines(
+      c("directories:", paste0("  ", label, ": {path: '.'}")),
+      "_projr.yml"
+    )
+    expect_error(
+      projr_yml_check(),
+      paste0("The path for label ", label, " is the root directory"),
+      class = "projr_config_error"
+    )
+  }
+
+  # docs* or output* equal to or containing scripts* is rejected
+  for (pair in list(
+    c("docs", "analysis", "analysis"),
+    c("output", "analysis", "analysis/sub")
+  )) {
+    writeLines(
+      c(
+        "directories:",
+        paste0("  ", pair[[1L]], ": {path: ", pair[[2L]], "}"),
+        paste0("  scripts: {path: ", pair[[3L]], "}")
+      ),
+      "_projr.yml"
+    )
+    expect_error(
+      projr_yml_check(),
+      paste0(pair[[2L]], ".*", pair[[3L]]),
+      class = "projr_config_error"
+    )
+  }
+
+  # docs* or output* containing a selected script or hook is rejected
+  writeLines(
+    c(
+      "directories: {docs: {path: analysis/reports}}",
+      "build: {scripts: analysis/reports/inside.R}"
+    ),
+    "_projr.yml"
+  )
+  expect_error(
+    projr_yml_check(),
+    "analysis/reports.*analysis/reports/inside[.]R",
+    class = "projr_config_error"
+  )
+  writeLines(
+    c(
+      "directories: {output: {path: analysis/results}}",
+      "build: {scripts: [], hooks: {pre: analysis/results/hook.R}}"
+    ),
+    "_projr.yml"
+  )
+  expect_error(
+    projr_yml_check(),
+    "analysis/results.*analysis/results/hook[.]R",
+    class = "projr_config_error"
+  )
+
+  # Overlap in either direction between docs*/output* and raw*/cache*/docs*/output*
+  cases <- list(
+    c("output", "data", "raw-data", "data"),
+    c("output", "data/sub", "raw-data", "data"),
+    c("output", "data", "raw-data", "data/sub"),
+    c("docs", "_cache/docs", "cache", "_cache"),
+    c("docs", "_cache", "cache", "_cache/sub"),
+    c("docs", "shared", "output", "shared/out"),
+    c("docs", "shared/docs", "docs-extra", "shared")
+  )
+  for (case in cases) {
+    writeLines(
+      c(
+        "directories:",
+        paste0("  ", case[[1L]], ": {path: ", case[[2L]], "}"),
+        paste0("  ", case[[3L]], ": {path: ", case[[4L]], "}")
+      ),
+      "_projr.yml"
+    )
+    expect_error(
+      projr_yml_check(),
+      paste0(case[[2L]], ".*", case[[4L]]),
+      class = "projr_config_error"
+    )
+  }
+
+  # Symlink overlap is detected through link resolution
+  if (suppressWarnings(file.symlink(fs::path_abs("data"), "linked-out"))) {
+    withr::defer(unlink("linked-out"))
+    writeLines(
+      c(
+        "directories:",
+        "  raw-data: {path: data}",
+        "  output: {path: linked-out}"
+      ),
+      "_projr.yml"
+    )
+    expect_error(
+      projr_yml_check(),
+      "overlaps directory raw-data",
+      class = "projr_config_error"
+    )
+  }
 })

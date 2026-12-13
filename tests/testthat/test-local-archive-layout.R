@@ -213,7 +213,7 @@ test_that("local archive payloads and metadata cannot overwrite analysis directo
   })
 })
 
-test_that("root-level docs may share a checkout with an archive when outside publication", {
+test_that("root-level docs is rejected and nested archive overlap is blocked", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
@@ -225,36 +225,39 @@ test_that("root-level docs may share a checkout with an archive when outside pub
       remotes = list(local = list(archive = list(path = "_archive"))),
       build = list(dest = list(archive = list(content = "output")))
     )
+    yaml::write_yaml(config, "_projr.yml")
+    expect_error(
+      projr_path_get_dir("docs", safe = FALSE, create = FALSE),
+      "root directory of the project"
+    )
+
+    config$directories$docs <- list(path = "docs")
+    config$remotes$local$archive$path <- "docs/_archive"
     plan <- function() {
       yaml::write_yaml(config, "_projr.yml")
       .dest_send_plan("patch", FALSE, FALSE, FALSE)
     }
 
-    fs::dir_create("_archive")
-    writeLines("earlier archive data", "_archive/CHANGELOG.md")
     expect_error(plan(), "directories[.]docs", class = "projr_config_error")
-    files <- .manifest_hash_label("docs", output_run = TRUE, version = "0.1.0")
-    expect_true("_archive/CHANGELOG.md" %in% files$fn)
-    unlink("_archive/CHANGELOG.md")
-    config$directories$docs$hash <- FALSE
-    expect_no_error(plan())
     config$build$dest$archive$content <- c("output", "docs")
     expect_error(plan(), "directories[.]docs", class = "projr_config_error")
     config$build$dest$archive$content <- "output"
-    config$remotes$local$archive$path <- "."
+    config$remotes$local$archive$path <- "docs"
     expect_error(plan(), "directories[.]docs", class = "projr_config_error")
+    config$remotes$local$archive$path <- "_archive"
+    expect_no_error(plan())
 
     config$remotes$local$archive$path <- "_archive"
     config$build$git <- FALSE
     config$build$renv <- "never"
     config$build$scripts <- list()
     yaml::write_yaml(config, "_projr.yml")
-    fs::dir_create("_output")
+    fs::dir_create(c("_output", "docs"))
     writeLines("result", "_output/result.txt")
-    writeLines("docs at the root", "guide.md")
+    writeLines("docs note", "docs/guide.md")
     withr::local_options(projr.supervise = FALSE)
     expect_true(projr_build_patch(
-      msg = "Publish alongside root docs",
+      msg = "Publish alongside docs",
       project = project
     ))
     published <- file.path(
@@ -264,7 +267,7 @@ test_that("root-level docs may share a checkout with an archive when outside pub
       "result.txt"
     )
     expect_identical(readLines(published), "result")
-    expect_identical(readLines("guide.md"), "docs at the root")
+    expect_identical(readLines("docs/guide.md"), "docs note")
   })
 })
 

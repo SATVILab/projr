@@ -30,8 +30,7 @@ Path to the cache (sub-)directory for \code{projr} builds.
 }
 \description{
 Get the folder where \code{projr} stages a build.
-It is \verb{.projr/v<version>/} (\verb{.projr/dev/} before the project has a
-version), or \verb{<cache>/projr/v<version>/} for the cache directory that sets
+It is \verb{.projr/v<version>/}, or \verb{<cache>/projr/v<version>/} for the cache directory that sets
 \code{projr: true} in \verb{_projr.yml}.
 For development builds, this is the final
 directory for \code{output} and \code{docs} items.

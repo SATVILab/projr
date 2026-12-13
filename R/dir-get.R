@@ -19,7 +19,7 @@
 }
 
 .dir_get_label_check_not_root <- function(path, label) {
-  if (label %in% c("code", "project", "docs")) {
+  if (label %in% c("code", "project")) {
     return(path)
   }
   absolute <- fs::path_norm(.path_resolve_root(path))
@@ -70,16 +70,8 @@
   label,
   configured = .yml_dir_get_path(label, NULL)
 ) {
-  if (label != "docs") {
-    .assert_directory_labels(label)
-    return(label)
-  }
-  docs <- .path_resolve_root(configured)
-  root <- .path_get()
-  if (fs::path_has_parent(docs, root) && docs != root) {
-    return(as.character(fs::path_rel(docs, root)))
-  }
-  "docs"
+  .assert_directory_labels(label)
+  label
 }
 
 .dir_get_label_unsafe <- function(label) {
@@ -148,9 +140,8 @@
 #' @rdname projr_path_get_cache_build
 #'
 #' @description Get the folder where `projr` stages a build.
-#' It is `.projr/v<version>/` (`.projr/dev/` before the project has a
-#' version), or `<cache>/projr/v<version>/` for the cache directory that sets
-#' `projr: true` in `_projr.yml`.
+#' It is `.projr/v<version>/`, or `<cache>/projr/v<version>/` for the cache
+#' directory that sets `projr: true` in `_projr.yml`.
 #' For development builds, this is the final
 #' directory for `output` and `docs` items.
 #' For production builds, this is the staging

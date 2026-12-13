@@ -8,7 +8,9 @@
     stage,
     "the build staging directory"
   )
-  for (label in .yml_dir_get_label_output(NULL)) {
+  for (
+    label in c(.yml_dir_get_label_output(NULL), .yml_dir_get_label_docs(NULL))
+  ) {
     path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
     if (clear_output != "never") {
       .build_check_clear_raw_overlap(path, paste("output directory", label))
@@ -66,6 +68,7 @@
 }
 
 .build_clear_pre <- function(output_run, clear_output, clear_staging = TRUE) {
+  .dir_check_overlaps()
   .files_check()
   # Hooks may have redirected the staging folder.
   stage <- .dir_get_cache_auto_version(profile = NULL)
@@ -96,7 +99,7 @@
     .path_write_require(dir, "clear build folders in")
   }
   if (isTRUE(clear_staging)) {
-    return(.dir_clear_dir(dir, dir_exc = c("old", "docs")))
+    return(.dir_clear_dir(dir, dir_exc = "old"))
   }
   # Hooks may have moved or redirected the build directory. Recheck all
   # protections even when retaining it for scripts to write to.
@@ -123,7 +126,7 @@
     return(invisible(FALSE))
   }
   # Package data can also contain source datasets maintained by hand.
-  label_vec <- .yml_dir_get_label_output(NULL)
+  label_vec <- c(.yml_dir_get_label_output(NULL), .yml_dir_get_label_docs(NULL))
   for (i in seq_along(label_vec)) {
     .build_clear_pre_output_label(label_vec[[i]], clear_output)
   }
@@ -149,44 +152,4 @@
     .dir_clear_build(path)
   }
   invisible(TRUE)
-}
-
-.build_clear_pre_docs <- function(clear_output) {
-  if (clear_output %in% "never") {
-    return(invisible(FALSE))
-  }
-  # clear docs folder
-  if (!.build_clear_pre_docs_check(clear_output)) {
-    return(invisible(FALSE))
-  }
-  switch(
-    clear_output,
-    # if we are clearing before building,
-    # then we always save docs directly to
-    # the final docs folder
-    "pre" = .build_clear_pre_docs_unsafe(),
-    # if we are clearing after building,
-    # then we initially save to a temporary
-    # location, and then copy
-    # to the final location
-    "post" = .build_clear_pre_docs_safe()
-  )
-  invisible(TRUE)
-}
-
-.build_clear_pre_docs_check <- function(clear_output) {
-  # use the temporary directory if clearing afterwards,
-  # and the final directory if clearing before
-  path_docs <- projr_path_get_dir("docs", safe = clear_output == "post") |>
-    normalizePath(winslash = "/")
-  path_proj_root <- .path_get() |> normalizePath(winslash = "/")
-  identical(path_docs, path_proj_root)
-}
-
-.build_clear_pre_docs_safe <- function() {
-  projr_path_get_dir("docs", safe = TRUE, create = FALSE) |> .dir_clear()
-}
-
-.build_clear_pre_docs_unsafe <- function() {
-  projr_path_get_dir("docs", safe = FALSE, create = FALSE) |> .dir_clear()
 }

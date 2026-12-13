@@ -23,8 +23,8 @@ test_that(".build_clear_pre and _post works", {
       # Clear should work without errors
       expect_silent(.build_clear_pre(output_run = TRUE, clear_output = "pre"))
 
-      # Docs and data directories should still exist (not output directories)
-      expect_true(dir.exists(path_docs))
+      # Docs are cleared like outputs; package data directory remains
+      expect_false(dir.exists(path_docs))
       expect_true(dir.exists(path_data))
 
       # post
@@ -35,12 +35,14 @@ test_that(".build_clear_pre and _post works", {
       expect_true(dir.exists(path_dir))
       .build_clear_post_safe(output_run = TRUE, clear_output = "never")
       expect_true(dir.exists(path_dir))
-      # cache
+      # output and docs
       path_safe <- projr_path_get_dir("output", "a", safe = TRUE)
       path_output_final <- projr_path_get_dir("output", "a", safe = FALSE)
+      path_docs_final <- projr_path_get_dir("docs", "b", safe = FALSE)
       .build_clear_post_safe(output_run = TRUE, clear_output = "post")
       expect_true(dir.exists(path_safe))
       expect_false(dir.exists(path_output_final))
+      expect_false(dir.exists(path_docs_final))
     },
     quiet = TRUE,
     force = TRUE

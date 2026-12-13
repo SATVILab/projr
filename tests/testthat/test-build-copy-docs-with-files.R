@@ -322,15 +322,20 @@ test_that("post-build clearing preserves a document rendered into its final dire
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(dir_test, {
+    withr::local_envvar(PROJR_BUILD_UUID = "clear-docs-in-place-test")
     docs <- projr_path_get_dir("docs", safe = FALSE)
+    stale <- file.path(docs, "stale.html")
+    writeLines("stale", stale)
+    .build_clear_post_record("docs")
     output <- file.path(docs, "rendered.html")
     writeLines("in place", output)
-    .build_clear_post_safe_docs(TRUE, "document_output", output)
+    .build_clear_post_safe(output_run = TRUE, clear_output = "post")
     withr::local_envvar(c(PROJR_OUTPUT_LEVEL = "std"))
     expect_message(
       .build_copy_docs(TRUE, list(document_output = output)),
       "Collected 1 rendered document in"
     )
+    expect_false(file.exists(stale))
     expect_identical(readLines(output), "in place")
   })
 })
@@ -400,7 +405,11 @@ test_that("standalone documents and their assets go to their configured docs lab
     for (label in labels) {
       writeLines("stale", projr_path_get(label, "old.html", safe = FALSE))
     }
-    projr_build_patch("Route rendered documents", project = root)
+    projr_build_patch(
+      "Route rendered documents",
+      project = root,
+      clear_output = "post"
+    )
     for (label in labels) {
       docs <- projr_path_get_dir(label, safe = FALSE)
       expect_setequal(list.files(docs), c("report.html", "report_files"))

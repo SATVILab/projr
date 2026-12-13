@@ -765,7 +765,7 @@ test_that("development builds preserve an existing version on success and failur
   )
 })
 
-test_that("a first development build and its log work without a project version", {
+test_that("a first development build initialises VERSION at zero and stages under it", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
@@ -783,22 +783,28 @@ test_that("a first development build and its log work without a project version"
         readLines(projr_path_get_cache_build("result")),
         "finished"
       )
-      expect_equal(basename(projr_path_get_cache_build_dir()), "dev")
-      history <- readLines(".projr/logs/dev/history/builds.md")
-      expect_false(any(grepl("**Version**", history, fixed = TRUE)))
+      expect_equal(basename(projr_path_get_cache_build_dir()), "v0.0.0-1")
+      expect_identical(readLines("VERSION"), "v0.0.0-1")
+      expect_true(file.exists(".projr/logs/dev/history/builds.md"))
       expect_true(file.exists("_projr.yml"))
       expect_false(any(file.exists(c(
-        "VERSION",
         ".projr/manifests",
         ".projr/builds",
         ".projr/legacy",
         "BUILDLOG.md",
         "CHANGELOG.md"
       ))))
-      expect_error(
-        .template_expand("output-@version"),
-        "@version requires a project version"
-      )
+      expect_identical(.template_expand("output-@version"), "output-v0.0.0-1")
+
+      # Repeat dev build keeps 0.0.0-1; first patch is 0.0.1; next dev is 0.0.1-1; next patch is 0.0.2
+      projr_build_dev(project = ".")
+      expect_identical(projr_version_get(), "0.0.0-1")
+      projr_build_patch(project = ".")
+      expect_identical(projr_version_get(), "0.0.1")
+      projr_build_dev(project = ".")
+      expect_identical(projr_version_get(), "0.0.1-1")
+      projr_build_patch(project = ".")
+      expect_identical(projr_version_get(), "0.0.2")
     },
     quiet = TRUE,
     force = TRUE
@@ -822,8 +828,8 @@ test_that("an analysis can list dependencies in DESCRIPTION without a Version fi
       )
 
       projr_build_dev(project = ".")
-      expect_identical(readLines("observed"), "none")
-      expect_false(file.exists("VERSION"))
+      expect_identical(readLines("observed"), "0.0.0-1")
+      expect_identical(readLines("VERSION"), "v0.0.0-1")
       expect_identical(readBin("DESCRIPTION", "raw", 100L), description)
 
       saved <- charToRaw("v2.3.4")
@@ -835,8 +841,8 @@ test_that("an analysis can list dependencies in DESCRIPTION without a Version fi
 
       unlink("VERSION")
       projr_build_patch(project = ".")
-      expect_identical(readLines("observed"), "0.0.2")
-      expect_identical(readLines("VERSION"), "v0.0.2")
+      expect_identical(readLines("observed"), "0.0.1")
+      expect_identical(readLines("VERSION"), "v0.0.1")
       expect_identical(readBin("DESCRIPTION", "raw", 100L), description)
     },
     quiet = TRUE,

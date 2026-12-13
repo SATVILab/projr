@@ -248,7 +248,7 @@ test_that("a local latest destination checks only its selected file payloads", {
   expect_identical(readLines("flat/result.csv"), "data")
 })
 
-test_that("root docs collection protects the actual declared paths", {
+test_that("docs collection protects declared paths and rejects root docs", {
   skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines(
@@ -258,6 +258,7 @@ test_that("root docs collection protects the actual declared paths", {
     ),
     "_projr.yml"
   )
+  expect_error(projr_yml_check(), "root directory")
   fs::dir_create(c("data", ".projr/docs/data"))
   writeLines("raw", "data/survey.csv")
   writeLines("rendered", ".projr/docs/data/survey.csv")
@@ -267,9 +268,10 @@ test_that("root docs collection protects the actual declared paths", {
     ignore.case = TRUE
   )
   expect_identical(readLines("data/survey.csv"), "raw")
-  file.rename(".projr/docs/data/survey.csv", ".projr/docs/data/report.html")
-  .build_move_project_docs(".projr/docs", ".")
-  expect_identical(readLines("data/report.html"), "rendered")
+  unlink(".projr/docs/data", recursive = TRUE)
+  writeLines("rendered", ".projr/docs/report.html")
+  .build_move_project_docs(".projr/docs", "docs")
+  expect_identical(readLines("docs/report.html"), "rendered")
   expect_identical(readLines("data/survey.csv"), "raw")
 })
 
@@ -463,4 +465,49 @@ test_that("restore checks verify file groups and report unavailable archives", {
   expect_true(file.rename("archive", "moved"))
   expect_false(projr_restore_check(verify = TRUE)$ok)
   expect_false(projr_restore_check("files-raw", verify = TRUE)$ok)
+})
+
+test_that("build preflight rejects unsafe directory overlaps even without files or clearing", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  fs::dir_create("analysis/results")
+  writeLines("writeLines('ran', 'hook.txt')", "pre.R")
+  writeLines("1 + 1", "analysis/results/run.R")
+  writeLines(
+    c(
+      "directories:",
+      "  output: {path: analysis/results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  clear-output: never",
+      "  hooks: {pre: pre.R}",
+      "  scripts: analysis/results/run.R"
+    ),
+    "_projr.yml"
+  )
+  expect_error(
+    projr_build_dev(project = root),
+    "analysis/results.*analysis/results/run[.]R"
+  )
+  expect_false(file.exists("hook.txt"))
+
+  # docs inside scripts* alongside output inside scripts* is allowed
+  writeLines("1 + 1", "analysis/run.R")
+  writeLines(
+    c(
+      "directories:",
+      "  scripts: {path: analysis}",
+      "  docs: {path: analysis/reports}",
+      "  output: {path: analysis/results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  clear-output: never",
+      "  scripts: analysis/run.R"
+    ),
+    "_projr.yml"
+  )
+  expect_true(projr_build_dev(project = root))
 })

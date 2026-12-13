@@ -86,5 +86,6 @@ test_that("Git ignores build folders in .projr", {
     .ignore_auto_dir_rbuild = function(x) invisible(NULL)
   )
   .ignore_project_state()
-  expect_true(all(c("/.projr/v*/", "/.projr/dev/") %in% rules))
+  expect_true("/.projr/v*/" %in% rules)
+  expect_false("/.projr/dev/" %in% rules)
 })

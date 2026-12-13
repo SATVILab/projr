@@ -177,42 +177,44 @@
   for (label in labels) {
     .yml_dir_get_path(label, NULL)
   }
-  routed <- setdiff(labels, "docs")
-  if (!length(routed)) {
+  .dir_check_overlaps(scripts = .build_document_sources(engines))
+  if (!length(labels)) {
     return(invisible(NULL))
   }
-  sources <- .build_document_sources(engines)
-  directories <- .yml_dir_get_label_artefact(NULL)
-  for (safe in c(FALSE, TRUE)) {
-    compare <- if (safe) {
-      union(labels, .yml_dir_get_label_docs(NULL))
-    } else {
-      directories
-    }
-    paths <- vapply(
+  compare <- union(labels, .yml_dir_get_label_docs(NULL))
+  paths <- stats::setNames(
+    vapply(
       compare,
       function(label) {
-        .path_resolve_links(projr_path_get_dir(
-          label,
-          safe = safe,
-          create = FALSE,
-          format = "absolute"
-        ))
+        .path_resolve_links(
+          projr_path_get_dir(
+            label,
+            safe = TRUE,
+            create = FALSE,
+            format = "absolute"
+          ),
+          allow_broken = TRUE
+        )
       },
-      character(1)
-    )
-    for (label in routed) {
-      path <- paths[[label]]
-      others <- paths[names(paths) != label]
-      if (
-        any(.path_within(others, path) | .path_within(path, others)) ||
-          any(.path_within(sources, path))
-      ) {
+      character(1L)
+    ),
+    compare
+  )
+  for (label in labels) {
+    path <- paths[[label]]
+    for (other in setdiff(compare, label)) {
+      other_path <- paths[[other]]
+      if (.path_resolved_overlap(path, other_path)) {
         stop(
-          "Documentation directory ",
+          "Documentation staging directory for ",
           label,
-          " overlaps another configured directory or document source: ",
+          " (",
           path,
+          ") overlaps ",
+          other,
+          " (",
+          other_path,
+          "). Configure a separate directory.",
           call. = FALSE
         )
       }

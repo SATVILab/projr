@@ -225,7 +225,7 @@ test_that("compendium reports read producer inputs across moves and retries", {
     ),
     file.path(report, "report.R")
   )
-  observed <- file.path(report, ".projr", "dev", "output", "report.txt")
+  observed <- file.path(report, ".projr", "v0.0.0-1", "output", "report.txt")
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     cwd <- getwd()
     store <- file.path(root, "Store")

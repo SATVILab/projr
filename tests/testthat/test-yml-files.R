@@ -65,6 +65,14 @@ test_that("file-group validation protects managed paths and physical directories
     "  raw-data: {path: data}",
     "  docs: {path: '.'}"
   ))
+  expect_error(projr_yml_check(), "root directory")
+  write_config(c(
+    "files:",
+    "  raw: data/survey.csv",
+    "directories:",
+    "  raw-data: {path: data}",
+    "  docs: {path: docs}"
+  ))
   expect_true(projr_yml_check())
 
   for (directory in c("output", "cache", "docs")) {
@@ -159,4 +167,40 @@ test_that("file-group shorthand merges paths and policies across profiles", {
   expect_identical(projr_path_get_files("files-raw"), "replacement.csv")
   expect_silent(.build_files_check_missing("raw", TRUE))
   expect_false("/replacement.csv" %in% .ignore_files_rules("git", TRUE))
+})
+
+test_that("file-group rules enforce directory classes including nested directories", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  base_dirs <- c(
+    "directories:",
+    "  scripts: {path: analysis}",
+    "  docs: {path: analysis/reports}",
+    "  output: {path: analysis/results}",
+    "  raw-data: {path: data}",
+    "  cache: {path: _cache}"
+  )
+  check_pair <- function(raw_path = NULL, output_path = NULL) {
+    lines <- c(
+      base_dirs,
+      "files:",
+      if (!is.null(raw_path)) paste0("  raw: ", raw_path),
+      if (!is.null(output_path)) paste0("  output: ", output_path)
+    )
+    writeLines(lines, "_projr.yml")
+    projr_yml_check()
+  }
+
+  # scripts*, raw* (raw only), output* (output only), and elsewhere in checkout
+  expect_true(check_pair(raw_path = "analysis/in.csv", output_path = "analysis/out.csv"))
+  expect_true(check_pair(raw_path = "data/in.csv", output_path = "analysis/results/out.csv"))
+  expect_true(check_pair(raw_path = "elsewhere/in.csv", output_path = "elsewhere/out.csv"))
+
+  # Rejected combinations, including docs/output nested inside scripts*
+  expect_error(check_pair(raw_path = "analysis/reports/in.csv"), "conflicts with directory docs")
+  expect_error(check_pair(output_path = "analysis/reports/out.csv"), "conflicts with directory docs")
+  expect_error(check_pair(raw_path = "analysis/results/in.csv"), "conflicts with directory output")
+  expect_error(check_pair(output_path = "data/out.csv"), "conflicts with directory raw-data")
+  expect_error(check_pair(raw_path = "_cache/in.csv"), "conflicts with directory cache")
+  expect_error(check_pair(output_path = "_cache/out.csv"), "conflicts with directory cache")
 })

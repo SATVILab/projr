@@ -20,11 +20,17 @@ test_that("build clears leave directories outside the project alone", {
       yml$directories$docs$path <- outside
       yaml::write_yaml(yml, "_projr.yml")
       expect_warning(
-        .build_clear_pre(output_run = TRUE, clear_output = "pre"),
+        expect_warning(
+          .build_clear_pre(output_run = TRUE, clear_output = "pre"),
+          "not approved"
+        ),
         "not approved"
       )
       expect_warning(
-        .build_clear_post_safe_docs(TRUE, engines = "rmd"),
+        expect_warning(
+          .build_clear_post_safe(output_run = TRUE, clear_output = "post"),
+          "not approved"
+        ),
         "not approved"
       )
       expect_true(file.exists(file.path(outside, "precious.txt")))

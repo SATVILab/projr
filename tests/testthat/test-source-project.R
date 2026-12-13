@@ -307,7 +307,7 @@ test_that("a compendium consumer can fetch a producer's first development build"
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
   unlink(file.path(producer, "VERSION"))
-  path <- file.path(producer, ".projr", "dev", "output")
+  path <- file.path(producer, ".projr", "v0.0.0-1", "output")
   fs::dir_create(path)
   writeLines("first dev output", file.path(path, "x.txt"))
   consumer <- .test_project_consumer(

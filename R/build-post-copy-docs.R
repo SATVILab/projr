@@ -622,30 +622,9 @@
 
 
 .build_move_project_docs <- function(from, to) {
-  if (
-    !length(.yml_files_get()) ||
-      !identical(
-        .path_resolve_links(.path_resolve_root(to)),
-        as.character(fs::path_real(.path_get()))
-      )
-  ) {
-    return(.dir_move_exact(from, to))
+  if (length(.yml_files_get())) {
+    entries <- .dir_move_entries(from)
+    .files_check_docs(file.path(to, c(entries$files, entries$dirs)))
   }
-  # The checkout root is shared. Merge the renderer's products, using the
-  # exact planned targets to protect declared files and their parents.
-  entries <- .dir_move_entries(from)
-  .files_check_docs(file.path(to, entries$files))
-  occupied <- tolower(.files_paths(.yml_files_get()))
-  dirs <- tolower(entries$dirs)
-  if (any(dirs %in% occupied)) {
-    stop("A rendered directory conflicts with a declared file.", call. = FALSE)
-  }
-  targets <- .dir_transfer_check(
-    from,
-    to,
-    entries$files,
-    entries$dirs,
-    disjoint = FALSE
-  )
-  .dir_move_selected(entries, targets, from, to)
+  .dir_move(from, to)
 }

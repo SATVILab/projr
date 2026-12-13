@@ -77,17 +77,22 @@
 }
 
 .build_files_preflight <- function(engines, stages, is_dev, args) {
-  if (inherits(engines, "error") || !length(.yml_files_get())) {
+  if (inherits(engines, "error")) {
     return(invisible(NULL))
   }
   scripts <- c(
     unlist(engines, use.names = FALSE),
+    .build_document_sources(engines),
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE
     ),
     unlist(lapply(.hook_phases, .build_hooks_paths, is_dev), use.names = FALSE)
   )
+  .dir_check_overlaps(scripts = scripts)
+  if (!length(.yml_files_get())) {
+    return(invisible(NULL))
+  }
   .files_check(scripts = scripts)
   root <- .path_get()
   for (i in which(names(engines) %in% .standalone_document_engines())) {

@@ -33,6 +33,7 @@ test_that(".build_clear_pre_output clears nothing when clear_output='never'", {
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -58,6 +59,7 @@ test_that(".build_clear_pre_output clears only safe when clear_output='post'", {
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -83,6 +85,7 @@ test_that(".build_clear_pre_output clears both safe and unsafe when clear_output
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -112,6 +115,7 @@ test_that(".build_clear_pre_output_label clears safe directory for all clear_out
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -148,6 +152,7 @@ test_that(".build_clear_pre clears output dirs based on clear_output parameter",
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -193,6 +198,7 @@ test_that(".dir_clear_pre_cache_version clears cache version directory except 'o
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -233,51 +239,29 @@ test_that(".dir_clear_pre_cache_version clears cache version directory except 'o
   )
 })
 
-test_that(".dir_clear_pre_cache_version preserves both 'old' and 'docs' directories", {
+test_that(".dir_clear_pre_cache_version preserves 'old' and clears staged docs", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
-      # Get cache version path
       cache_version_path <- .dir_get_cache_auto_version(profile = NULL)
 
-      # Create content in cache version directory - use recursive creation
-      dir.create(
-        file.path(cache_version_path, "temp"),
-        recursive = TRUE,
-        showWarnings = FALSE
-      )
-      file.create(file.path(cache_version_path, "temp", "file.txt"))
+      for (sub in c("temp", "old", "docs", "docs-extra")) {
+        path <- file.path(cache_version_path, sub)
+        dir.create(path, recursive = TRUE, showWarnings = FALSE)
+        file.create(file.path(path, "file.txt"))
+      }
 
-      # Create "old" directory with content (should be preserved)
-      old_dir <- file.path(cache_version_path, "old")
-      dir.create(old_dir, recursive = TRUE, showWarnings = FALSE)
-      file.create(file.path(old_dir, "preserved_old.txt"))
-
-      # Create "docs" directory with content (should also be preserved)
-      docs_dir <- file.path(cache_version_path, "docs")
-      dir.create(docs_dir, recursive = TRUE, showWarnings = FALSE)
-      file.create(file.path(docs_dir, "preserved_docs.html"))
-
-      # Verify setup
-      expect_true(dir.exists(file.path(cache_version_path, "temp")))
-      expect_true(dir.exists(old_dir))
-      expect_true(dir.exists(docs_dir))
-
-      # Clear
       .dir_clear_pre_cache_version()
 
-      # Both "old" and "docs" directories should be preserved
-      expect_true(dir.exists(old_dir))
-      expect_true(file.exists(file.path(old_dir, "preserved_old.txt")))
-      expect_true(dir.exists(docs_dir))
-      expect_true(file.exists(file.path(docs_dir, "preserved_docs.html")))
-
-      # Other directories should be cleared
+      expect_true(file.exists(file.path(cache_version_path, "old", "file.txt")))
       expect_false(dir.exists(file.path(cache_version_path, "temp")))
+      expect_false(dir.exists(file.path(cache_version_path, "docs")))
+      expect_false(dir.exists(file.path(cache_version_path, "docs-extra")))
     },
     quiet = TRUE,
     force = TRUE
@@ -293,6 +277,7 @@ test_that(".build_clear_pre clears all output labels", {
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -332,6 +317,7 @@ test_that(".build_clear_pre works with non-existent directories", {
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -351,6 +337,7 @@ test_that(".build_clear_pre preserves nested directory structure", {
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -393,6 +380,7 @@ test_that(".build_clear_pre respects clear_output parameter over env var", {
   Sys.setenv(PROJR_CLEAR_OUTPUT = "never")
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
@@ -412,178 +400,46 @@ test_that(".build_clear_pre respects clear_output parameter over env var", {
 })
 
 # =============================================================================
-# Test that docs are NOT cleared by .build_clear_pre
+# Test that docs and docs-* follow output clearing rules in .build_clear_pre
 # =============================================================================
 
-test_that(".build_clear_pre does not clear docs directory", {
+test_that(".build_clear_pre clears docs and docs-* according to clear_output", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
     path = dir_test,
     code = {
-      # Create content in docs (unsafe location)
-      docs_path <- projr_path_get_dir("docs", safe = FALSE)
-      file.create(file.path(docs_path, "index.html"))
-      file.create(file.path(docs_path, "styles.css"))
+      .yml_dir_add_label(
+        path = "docs-extra",
+        label = "docs-extra",
+        profile = "default"
+      )
+      labels <- c("docs", "docs-extra")
 
-      # Clear
+      .create_clear_test_content(labels, safe = TRUE)
+      .create_clear_test_content(labels, safe = FALSE)
       .build_clear_pre(output_run = TRUE, clear_output = "pre")
+      for (label in labels) {
+        expect_true(.check_dir_cleared(label, safe = TRUE))
+        expect_true(.check_dir_cleared(label, safe = FALSE))
+      }
 
-      # Docs should NOT be cleared
-      expect_true(file.exists(file.path(docs_path, "index.html")))
-      expect_true(file.exists(file.path(docs_path, "styles.css")))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
+      .create_clear_test_content(labels, safe = TRUE)
+      .create_clear_test_content(labels, safe = FALSE)
+      .build_clear_pre(output_run = TRUE, clear_output = "post")
+      for (label in labels) {
+        expect_true(.check_dir_cleared(label, safe = TRUE))
+        expect_false(.check_dir_cleared(label, safe = FALSE))
+      }
 
-# =============================================================================
-# Test .build_clear_pre_docs functions (even though not called by .build_clear_pre)
-# =============================================================================
-
-test_that(".build_clear_pre_docs_check returns correct value based on docs path", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_lite())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # With normal docs path, should return FALSE (not identical to project root)
-      expect_false(.build_clear_pre_docs_check(clear_output = "pre"))
-      expect_false(.build_clear_pre_docs_check(clear_output = "post"))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_clear_pre_docs clears appropriate docs directory", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_lite())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create content in both safe and unsafe docs
-      docs_safe <- projr_path_get_dir("docs", safe = TRUE)
-      docs_unsafe <- projr_path_get_dir("docs", safe = FALSE)
-
-      file.create(file.path(docs_safe, "safe_doc.html"))
-      file.create(file.path(docs_unsafe, "unsafe_doc.html"))
-
-      # This function checks if docs == project root, which is normally FALSE
-      # So it should return FALSE and not clear anything
-      result <- .build_clear_pre_docs(clear_output = "pre")
-
-      expect_false(result)
-      expect_true(file.exists(file.path(docs_safe, "safe_doc.html")))
-      expect_true(file.exists(file.path(docs_unsafe, "unsafe_doc.html")))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_clear_pre_docs returns FALSE when clear_output is 'never'", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_lite())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create content in docs
-      docs_unsafe <- projr_path_get_dir("docs", safe = FALSE)
-      file.create(file.path(docs_unsafe, "test_doc.html"))
-
-      # Call with "never" should return FALSE and not clear
-      result <- .build_clear_pre_docs(clear_output = "never")
-
-      expect_false(result)
-      expect_true(file.exists(file.path(docs_unsafe, "test_doc.html")))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
-# Test .build_clear_pre_docs_safe and .build_clear_pre_docs_unsafe directly
-# =============================================================================
-
-test_that(".build_clear_pre_docs_safe clears safe docs directory", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_lite())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create content in safe docs directory
-      docs_safe <- projr_path_get_dir("docs", safe = TRUE)
-      file.create(file.path(docs_safe, "test_safe.html"))
-      file.create(file.path(docs_safe, "test_safe2.html"))
-      dir.create(file.path(docs_safe, "subdir"), showWarnings = FALSE)
-      file.create(file.path(docs_safe, "subdir", "nested.html"))
-
-      # Verify files exist
-      expect_true(file.exists(file.path(docs_safe, "test_safe.html")))
-      expect_true(file.exists(file.path(docs_safe, "test_safe2.html")))
-      expect_true(file.exists(file.path(docs_safe, "subdir", "nested.html")))
-
-      # Call function to clear
-      .build_clear_pre_docs_safe()
-
-      # Verify directory is cleared
-      files <- list.files(
-        docs_safe,
-        recursive = TRUE,
-        all.files = TRUE,
-        no.. = TRUE
-      )
-      expect_length(files, 0)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_clear_pre_docs_unsafe clears unsafe docs directory", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_lite())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create content in unsafe docs directory
-      docs_unsafe <- projr_path_get_dir("docs", safe = FALSE)
-      file.create(file.path(docs_unsafe, "test_unsafe.html"))
-      file.create(file.path(docs_unsafe, "test_unsafe2.html"))
-      dir.create(file.path(docs_unsafe, "subdir"), showWarnings = FALSE)
-      file.create(file.path(docs_unsafe, "subdir", "nested.html"))
-
-      # Verify files exist
-      expect_true(file.exists(file.path(docs_unsafe, "test_unsafe.html")))
-      expect_true(file.exists(file.path(docs_unsafe, "test_unsafe2.html")))
-      expect_true(file.exists(file.path(docs_unsafe, "subdir", "nested.html")))
-
-      # Call function to clear
-      .build_clear_pre_docs_unsafe()
-
-      # Verify directory is cleared
-      files <- list.files(
-        docs_unsafe,
-        recursive = TRUE,
-        all.files = TRUE,
-        no.. = TRUE
-      )
-      expect_length(files, 0)
+      .create_clear_test_content(labels, safe = FALSE)
+      .build_clear_pre(output_run = TRUE, clear_output = "never")
+      for (label in labels) {
+        expect_false(.check_dir_cleared(label, safe = FALSE))
+      }
     },
     quiet = TRUE,
     force = TRUE
