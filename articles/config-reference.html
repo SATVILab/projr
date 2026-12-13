@@ -379,39 +379,43 @@ titles and pipeline names.</p>
 <td>Directory labels and their paths.</td>
 </tr>
 <tr class="even">
+<td><a href="#files"><code>files</code></a></td>
+<td>Individual raw and output files grouped under archive labels.</td>
+</tr>
+<tr class="odd">
 <td><a href="#build"><code>build</code></a></td>
 <td>Production build settings. Some also apply to development
 builds.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#dev"><code>dev</code></a></td>
 <td>Development build overrides.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#remotes"><code>remotes</code></a></td>
 <td>Named archives and input sources.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#pipelines"><code>pipelines</code></a></td>
 <td>Named script sequences and dependency-aware stages.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#settings"><code>settings</code></a></td>
 <td>Version format, hashing, parallel scripts and HTML output.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#parameters"><code>parameters</code></a></td>
 <td>Project-specific values for scripts.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#metadata"><code>metadata</code></a></td>
 <td>Project title, description and authors.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#comp"><code>comp</code></a></td>
 <td>Projects built together as a compendium.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#profile"><code>profile</code></a></td>
 <td>Profiles to activate. Only in the default and local files.</td>
 </tr>
@@ -588,6 +592,58 @@ objects.</td>
 </tr>
 </tbody>
 </table>
+</div>
+<div class="section level2">
+<h2 id="files">
+<code>files</code><a class="anchor" aria-label="anchor" href="#files"></a>
+</h2>
+<p>Declare individual raw inputs and outputs where scripts already use
+them. A project that only runs scripts can omit
+<code>directories</code>. Projects that render documents still configure
+a docs directory.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">files</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="at">  </span><span class="fu">raw</span><span class="kw">:</span></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="at">    </span><span class="fu">paths</span><span class="kw">:</span><span class="at"> </span><span class="kw">[{</span><span class="fu">survey</span><span class="kw">:</span><span class="at"> survey.csv</span><span class="kw">},</span><span class="at"> metadata/codebook.csv</span><span class="kw">]</span></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="at">  </span><span class="fu">output-model</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">results.csv</span><span class="kw">,</span><span class="at"> figures/model.png</span><span class="kw">]</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> analysis.R</span></span></code></pre></div>
+<p>Each group gets its own history and archive label, here
+<code>files-raw</code> and <code>files-output-model</code>. Use these
+labels in <code>build.dest</code>, <code>build.source</code>, manifest
+queries and <code><a href="../reference/projr_restore.html">projr_restore()</a></code>. Archive entries keep their
+project-relative paths. Raw groups can receive files through
+<code>build.source</code> at matching paths.</p>
+<p>A group accepts a literal path, a sequence of paths or a mapping with
+<code>paths</code> and settings. Inside <code>paths</code>, use a
+name-to-path mapping or a sequence mixing paths and single-entry
+mappings. <code>projr_path_get_files("files-raw")</code> returns the
+paths in order and retains their optional names, including paths that do
+not exist yet. From a nested working directory it returns paths relative
+to that directory. Use <code>format = "absolute"</code> for absolute
+paths.</p>
+<p>Production builds error on missing raw inputs after retrieval and
+before hooks, and on missing outputs after <code>post-output</code>
+hooks. Development builds warn and can overwrite shared outputs where
+scripts write them. A group can set <code>missing: error</code>,
+<code>missing: warn</code> or <code>missing: ignore</code> for both
+build modes. Production <code>clear-output</code> applies to the
+declared files. Development builds keep shared outputs when clearing
+staging.</p>
+<p>Declared paths must be literal paths inside the project. Keep project
+configuration, build records, scripts and hooks outside these groups. A
+file can belong to two groups with compatible roles. Use the applicable
+<code>docs</code> label for rendered documents. Document collection can
+move a renderer-generated file to its docs directory, so the paths used
+to render or collect it cannot also be declared in a file group. Missing
+files in partial dev builds still follow each group’s policy.</p>
+<p>The <code>ignore</code>, <code>ignore-git</code>,
+<code>ignore-rbuild</code> and <code>ignore-even-if-inactive</code>
+settings work as for directories. Both ignore types default to enabled
+and produce rules for the named paths. A generated rule leaves a
+committed file tracked in Git.</p>
+<p>Top-level <code>files</code> describes build artefacts. Stage
+<code>files</code> describes code and parameter dependencies. A source’s
+<code>files</code> selection filters a remote label.</p>
 </div>
 <div class="section level2">
 <h2 id="build">

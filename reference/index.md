@@ -70,6 +70,9 @@ Functions for getting project paths
 - [`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
   : Return path to profile-specific directory
 
+- [`projr_path_get_files()`](https://satvilab.github.io/projr/reference/projr_path_get_files.md)
+  : Look up the paths declared for a file group
+
 - [`projr_path_get_cache_build_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_cache_build.md)
   [`projr_path_get_cache_build()`](https://satvilab.github.io/projr/reference/projr_path_get_cache_build.md)
   :

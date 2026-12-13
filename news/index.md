@@ -1,5 +1,13 @@
 # Changelog
 
+## projr (development version)
+
+- Declare individual raw and output files in `_projr.yml`. File groups
+  retain their project-relative paths for builds, manifests, archives
+  and restores. Use
+  [`projr_path_get_files()`](https://satvilab.github.io/projr/reference/projr_path_get_files.md)
+  to read the active paths.
+
 ## projr 0.25.2
 
 - Builds and manual version changes protect the stable components of

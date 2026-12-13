@@ -270,6 +270,7 @@ rejects any other top-level key.
 | Key | Contents |
 |----|----|
 | [`directories`](#directories) | Directory labels and their paths. |
+| [`files`](#files) | Individual raw and output files grouped under archive labels. |
 | [`build`](#build) | Production build settings. Some also apply to development builds. |
 | [`dev`](#dev) | Development build overrides. |
 | [`remotes`](#remotes) | Named archives and input sources. |
@@ -315,6 +316,60 @@ declarations](https://satvilab.github.io/projr/articles/configuration.html#direc
 | `directories.<label>.projr` | `true`, `false` | `false` | Cache labels only, and at most one. Stages build folders in `<cache>/projr/`. |
 | `directories.<label>.cache` | `true`, `false` | `true` when a content cache is selected | Sets whether this label reads and writes verified cached objects. |
 | `directories.<label>.cache-store` | `true`, `false` | `false` | Cache labels only, and at most one. Relocates the store to `<path>/.projr/cache/`. |
+
+## `files`
+
+Declare individual raw inputs and outputs where scripts already use
+them. A project that only runs scripts can omit `directories`. Projects
+that render documents still configure a docs directory.
+
+``` yaml
+files:
+  raw:
+    paths: [{survey: survey.csv}, metadata/codebook.csv]
+  output-model: [results.csv, figures/model.png]
+build:
+  scripts: analysis.R
+```
+
+Each group gets its own history and archive label, here `files-raw` and
+`files-output-model`. Use these labels in `build.dest`, `build.source`,
+manifest queries and
+[`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md).
+Archive entries keep their project-relative paths. Raw groups can
+receive files through `build.source` at matching paths.
+
+A group accepts a literal path, a sequence of paths or a mapping with
+`paths` and settings. Inside `paths`, use a name-to-path mapping or a
+sequence mixing paths and single-entry mappings.
+`projr_path_get_files("files-raw")` returns the paths in order and
+retains their optional names, including paths that do not exist yet.
+From a nested working directory it returns paths relative to that
+directory. Use `format = "absolute"` for absolute paths.
+
+Production builds error on missing raw inputs after retrieval and before
+hooks, and on missing outputs after `post-output` hooks. Development
+builds warn and can overwrite shared outputs where scripts write them. A
+group can set `missing: error`, `missing: warn` or `missing: ignore` for
+both build modes. Production `clear-output` applies to the declared
+files. Development builds keep shared outputs when clearing staging.
+
+Declared paths must be literal paths inside the project. Keep project
+configuration, build records, scripts and hooks outside these groups. A
+file can belong to two groups with compatible roles. Use the applicable
+`docs` label for rendered documents. Document collection can move a
+renderer-generated file to its docs directory, so the paths used to
+render or collect it cannot also be declared in a file group. Missing
+files in partial dev builds still follow each group’s policy.
+
+The `ignore`, `ignore-git`, `ignore-rbuild` and
+`ignore-even-if-inactive` settings work as for directories. Both ignore
+types default to enabled and produce rules for the named paths. A
+generated rule leaves a committed file tracked in Git.
+
+Top-level `files` describes build artefacts. Stage `files` describes
+code and parameter dependencies. A source’s `files` selection filters a
+remote label.
 
 ## `build`
 
