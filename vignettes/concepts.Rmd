@@ -151,7 +151,7 @@ Both build types follow the same phases:
 1. Run pre-build hooks
 2. Commit to Git (if configured)
 3. Bump version (final builds only)
-4. Clear output directories, if `build.clear-output` or `PROJR_CLEAR_OUTPUT` asks for it
+4. In a production build, clear output directories if `build.clear-output` or `PROJR_CLEAR_OUTPUT` asks for it
 5. Hash input files for the manifest
 6. Execute build scripts / render documents
 7. Run post-output hooks

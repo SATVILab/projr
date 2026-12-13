@@ -709,8 +709,8 @@ See `vignette("environment")` for the full list of environment variables.
 | `RENV_PROFILE` | `profile.renv` | Single renv profile name (or `"default"`). |
 | `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |
 | `scripts` argument of `projr_build_dev()` | `dev.scripts`, `build.scripts` | With a pipeline, replaces the inline scripts. |
-| `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` | |
-| `PROJR_CLEAR_OUTPUT` | `build.clear-output` | `pre`, `post` or `never`. |
+| `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` | Production builds only. Development builds ignore this argument. |
+| `PROJR_CLEAR_OUTPUT` | `build.clear-output` | `pre`, `post` or `never`; production builds only. |
 | `archive_github`, `archive_local` build arguments | `build.dest` | Add a one-off archive for one build. |
 | `force_stages` build argument | Stage reuse | `TRUE` or qualified stage names. |
 | `GITHUB_PAT_<NAME>`, `HF_TOKEN_<NAME>`, `ZENODO_TOKEN_<NAME>` | Remote `token` names | Hold the tokens that `token: <name>` refers to. |

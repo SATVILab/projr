@@ -64,7 +64,9 @@
   stage <- .dir_get_cache_auto_version(profile = NULL)
   .build_check_clear_raw_overlap(stage, "build staging directory")
   # output directories
-  .build_clear_pre_output(clear_output)
+  if (output_run) {
+    .build_clear_pre_output(clear_output)
+  }
   # never need to clear `docs` directories,
   # as we control where they're saved to.
   # entire projrect cache, except for `old` directory

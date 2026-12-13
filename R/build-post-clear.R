@@ -12,7 +12,7 @@
 
   # clear final directories, in preparation
   # for the next build
-  if (!.build_clear_post_safe_check(clear_output)) {
+  if (!output_run || !.build_clear_post_safe_check(clear_output)) {
     return(invisible(FALSE))
   }
 

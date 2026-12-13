@@ -411,3 +411,5 @@ unless they are redundant, obsolete or better addressed by a simpler design.
 Keep scientific assumptions, statistical methods, data transformations
 and analytical decisions transparent, independently testable and
 understandable to human researchers.
+
+Development builds never clear final local output directories via `clear_output`, `build.clear-output` or `PROJR_CLEAR_OUTPUT`. Keep the legacy development argument accepted; staging cleanup is independent of final-output clearing.

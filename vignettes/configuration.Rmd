@@ -482,8 +482,10 @@ build folders.
 Use `projr_build_patch()`, `projr_build_minor()` or `projr_build_major()` to
 choose the component for a versioned build. `msg` records a build description.
 `clear_output` accepts `"pre"`, `"post"` or `"never"`. Production builds default to
-`build.clear-output`, or `"never"` when unset. Development builds default to
-`"never"`. `PROJR_CLEAR_OUTPUT` overrides the configured value. Use `"pre"` to
+`build.clear-output`, or `"never"` when unset. Development builds ignore
+this argument and the production clearing policy, leaving final output
+directories untouched. `PROJR_CLEAR_OUTPUT` overrides the configured value
+for production builds. Use `"pre"` to
 clear final `output` directories before scripts run. `"post"` removes
 pre-existing output files that are unchanged after scripts run. Ordinary
 `cache` directories persist in either mode.
