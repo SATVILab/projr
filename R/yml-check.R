@@ -390,11 +390,46 @@ projr_yml_check <- function(profile = NULL) {
   .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
 }
 
-.dir_check_overlaps <- function(profile = NULL, scripts = NULL) {
-  targets <- c(
-    .yml_dir_get_label_docs(profile),
-    .yml_dir_get_label_output(profile)
+.dir_configured_stage_files <- function(profile = NULL) {
+  pipelines <- .yml_get(profile)[["pipelines"]]
+  if (!is.list(pipelines) || !length(pipelines)) {
+    return(character())
+  }
+  entries <- unlist(
+    lapply(pipelines, function(pipeline) {
+      stages <- pipeline[["stages"]]
+      if (!is.list(stages) || !length(stages)) {
+        return(character())
+      }
+      unlist(
+        lapply(stages, function(stage) {
+          c(
+            as.character(unlist(stage[["files"]], use.names = FALSE)),
+            as.character(unlist(stage[["hooks"]], use.names = FALSE))
+          )
+        }),
+        use.names = FALSE
+      )
+    }),
+    use.names = FALSE
   )
+  entries <- unique(entries[!is.na(entries) & nzchar(entries)])
+  if (!length(entries)) {
+    return(character())
+  }
+  expanded <- .scripts_expand_dir_ref(entries)
+  unique(unlist(
+    lapply(expanded, function(entry) {
+      path <- as.character(.path_get(path.expand(entry)))
+      matches <- if (!file.exists(path)) Sys.glob(path) else path
+      if (length(matches)) matches else path
+    }),
+    use.names = FALSE
+  ))
+}
+
+.dir_check_overlaps <- function(profile = NULL, scripts = NULL) {
+  targets <- .yml_dir_get_label_clear(profile)
   if (!length(targets)) {
     return(invisible(TRUE))
   }
@@ -476,7 +511,10 @@ projr_yml_check <- function(profile = NULL) {
     }
   }
   if (is.null(scripts)) {
-    scripts <- .files_configured_scripts(profile)
+    scripts <- c(
+      .files_configured_scripts(profile),
+      .dir_configured_stage_files(profile)
+    )
   }
   scripts <- unique(scripts[!is.na(scripts) & nzchar(scripts)])
   if (length(scripts)) {

@@ -64,9 +64,14 @@ test_that("staging exclusions protect nested directories and their contents", {
   )
   root <- projr_path_get_cache_build_dir(create = TRUE)
   seed <- function() {
-    for (
-      path in c("output/keep", "output/drop", "other", "docs", "docs-extra", "old")
-    ) {
+    for (path in c(
+      "output/keep",
+      "output/drop",
+      "other",
+      "docs",
+      "docs-extra",
+      "old"
+    )) {
       fs::dir_create(file.path(root, path))
       writeLines("original", file.path(root, path, "data.txt"))
     }

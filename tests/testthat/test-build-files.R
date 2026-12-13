@@ -511,3 +511,75 @@ test_that("build preflight rejects unsafe directory overlaps even without files 
   )
   expect_true(projr_build_dev(project = root))
 })
+
+test_that("build preflight protects declared stage input files inside docs or output", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("docs")
+  writeLines("alpha", "docs/params.txt")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  writeLines(
+    'writeLines(readLines("docs/params.txt"), projr::projr_path_get("output", "out.txt"))',
+    "fit.R"
+  )
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: docs}",
+      "  output: {path: results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  pipeline: primary",
+      "  clear-output: post",
+      "  hooks: {pre: pre.R}",
+      "pipelines:",
+      "  primary:",
+      "    stages:",
+      "      fit:",
+      "        scripts: fit.R",
+      "        files: [docs/params.txt]",
+      "        outputs: [output]"
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(
+    projr_build_patch(project = root),
+    "docs.*params\\.txt"
+  )
+  expect_false(file.exists("hook-marker"))
+  expect_identical(readLines("docs/params.txt"), "alpha")
+})
+
+test_that("Quarto preflight ignores unselected markdown files inside docs", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("docs")
+  writeLines("# Home", "index.qmd")
+  writeLines("# Stale", "docs/old.md")
+  writeLines(
+    c(
+      "project:",
+      "  type: website",
+      "  render:",
+      "    - index.qmd"
+    ),
+    "_quarto.yml"
+  )
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: docs}",
+      "  output: {path: results}"
+    ),
+    "_projr.yml"
+  )
+
+  expect_true(is.null(.build_docs_check(list(quarto_project = NULL))))
+  sources <- .build_document_sources(list(quarto_project = NULL))
+  expect_true(any(basename(sources) == "index.qmd"))
+  expect_false(any(basename(sources) == "old.md"))
+})

@@ -192,15 +192,42 @@ test_that("file-group rules enforce directory classes including nested directori
   }
 
   # scripts*, raw* (raw only), output* (output only), and elsewhere in checkout
-  expect_true(check_pair(raw_path = "analysis/in.csv", output_path = "analysis/out.csv"))
-  expect_true(check_pair(raw_path = "data/in.csv", output_path = "analysis/results/out.csv"))
-  expect_true(check_pair(raw_path = "elsewhere/in.csv", output_path = "elsewhere/out.csv"))
+  expect_true(check_pair(
+    raw_path = "analysis/in.csv",
+    output_path = "analysis/out.csv"
+  ))
+  expect_true(check_pair(
+    raw_path = "data/in.csv",
+    output_path = "analysis/results/out.csv"
+  ))
+  expect_true(check_pair(
+    raw_path = "elsewhere/in.csv",
+    output_path = "elsewhere/out.csv"
+  ))
 
   # Rejected combinations, including docs/output nested inside scripts*
-  expect_error(check_pair(raw_path = "analysis/reports/in.csv"), "conflicts with directory docs")
-  expect_error(check_pair(output_path = "analysis/reports/out.csv"), "conflicts with directory docs")
-  expect_error(check_pair(raw_path = "analysis/results/in.csv"), "conflicts with directory output")
-  expect_error(check_pair(output_path = "data/out.csv"), "conflicts with directory raw-data")
-  expect_error(check_pair(raw_path = "_cache/in.csv"), "conflicts with directory cache")
-  expect_error(check_pair(output_path = "_cache/out.csv"), "conflicts with directory cache")
+  expect_error(
+    check_pair(raw_path = "analysis/reports/in.csv"),
+    "conflicts with directory docs"
+  )
+  expect_error(
+    check_pair(output_path = "analysis/reports/out.csv"),
+    "conflicts with directory docs"
+  )
+  expect_error(
+    check_pair(raw_path = "analysis/results/in.csv"),
+    "conflicts with directory output"
+  )
+  expect_error(
+    check_pair(output_path = "data/out.csv"),
+    "conflicts with directory raw-data"
+  )
+  expect_error(
+    check_pair(raw_path = "_cache/in.csv"),
+    "conflicts with directory cache"
+  )
+  expect_error(
+    check_pair(output_path = "_cache/out.csv"),
+    "conflicts with directory cache"
+  )
 })

@@ -1,10 +1,4 @@
-.build_clear_post_safe <- function(
-  output_run,
-  clear_output,
-  engines = NULL,
-  rendered = character(),
-  docs = "docs"
-) {
+.build_clear_post_safe <- function(output_run, clear_output) {
   .dir_check_overlaps()
   .files_check()
   # clear final directories, in preparation
@@ -13,7 +7,7 @@
     return(invisible(FALSE))
   }
 
-  label_vec <- c(.yml_dir_get_label_output(NULL), .yml_dir_get_label_docs(NULL))
+  label_vec <- .yml_dir_get_label_clear(NULL)
 
   for (x in label_vec) {
     path_to_clear <- projr_path_get_dir(x, safe = FALSE, create = FALSE)

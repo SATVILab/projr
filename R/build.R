@@ -602,11 +602,6 @@ projr_build_dev <- function(
       "{.version_get_v()} is a completed build; setting development version to {dev_successor}"
     )
     projr_version_set(dev_successor)
-  } else if (!is.null(initial_dev)) {
-    .cli_step(
-      "No project version found; creating VERSION with initial version {initial_dev}"
-    )
-    projr_version_set(initial_dev)
   }
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
@@ -901,7 +896,7 @@ projr_build_dev <- function(
       rep("write output in", length(build_labels))
     ),
     if (clear_output != "never") {
-      clear_labels <- c(output, .yml_dir_get_label_docs(NULL))
+      clear_labels <- .yml_dir_get_label_clear(NULL)
       stats::setNames(
         paths(clear_labels, FALSE),
         rep("clear output in", length(clear_labels))
@@ -1016,6 +1011,12 @@ projr_build_dev <- function(
 
   if (output_run) {
     .build_ensure_version()
+  } else if (!.version_exists()) {
+    initial_dev <- .version_initial_dev()
+    .cli_step(
+      "No project version found; creating VERSION with initial version {initial_dev}"
+    )
+    projr_version_set(initial_dev)
   }
 
   # renv pre snapshot, and Git and Git remote setup
@@ -1249,18 +1250,8 @@ projr_build_dev <- function(
   engines
 ) {
   output_run <- .build_get_output_run(bump_component)
-  documents <- engines[names(engines) == "document_output"]
   docs <- .build_copy_docs_targets(engines)
-  .build_clear_post_safe(
-    output_run,
-    clear_output,
-    names(engines),
-    docs$source,
-    unique(unlist(
-      lapply(documents, .build_doc_output_label),
-      use.names = FALSE
-    ))
-  )
+  .build_clear_post_safe(output_run, clear_output)
   .build_copy(
     output_run,
     bump_component,

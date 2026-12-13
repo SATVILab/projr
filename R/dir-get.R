@@ -47,7 +47,7 @@
     return(configured)
   }
 
-  .dir_get_label_safe_path(label, configured)
+  .dir_get_label_safe_path(label)
 }
 
 .dir_get_label_safe_check_unsafe <- function(label) {
@@ -56,20 +56,14 @@
     .yml_dir_label_class_detect_data(label)
 }
 
-.dir_get_label_safe_path <- function(
-  label,
-  configured = .yml_dir_get_path(label, NULL)
-) {
+.dir_get_label_safe_path <- function(label) {
   .dir_get_cache_auto_version(profile = NULL) |>
     file.path(
-      .dir_get_label_safe_path_get_label(label, configured)
+      .dir_get_label_safe_path_get_label(label)
     )
 }
 
-.dir_get_label_safe_path_get_label <- function(
-  label,
-  configured = .yml_dir_get_path(label, NULL)
-) {
+.dir_get_label_safe_path_get_label <- function(label) {
   .assert_directory_labels(label)
   label
 }

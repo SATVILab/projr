@@ -223,7 +223,70 @@
   invisible(NULL)
 }
 
-.build_document_sources <- function(engines) {
+.build_quarto_project_sources <- function(profile = NULL) {
+  inspected <- tryCatch(
+    .build_quarto_project_inspect(profile)$files$input,
+    error = function(e) NULL
+  )
+  if (!is.null(inspected)) {
+    return(as.character(inspected))
+  }
+  yml <- .yml_quarto_get()
+  render <- as.character(unlist(yml$project$render, use.names = FALSE))
+  if (length(render)) {
+    expand <- function(patterns) {
+      unique(unlist(
+        lapply(patterns, function(p) {
+          full <- .path_resolve_root(p)
+          if (file.exists(full)) full else Sys.glob(full)
+        }),
+        use.names = FALSE
+      ))
+    }
+    inc <- expand(render[!startsWith(render, "!")])
+    exc <- expand(sub("^!", "", render[startsWith(render, "!")]))
+    return(setdiff(inc, exc))
+  }
+  book <- c(
+    as.character(unlist(yml$book$chapters, use.names = FALSE)),
+    as.character(unlist(yml$book$appendices, use.names = FALSE))
+  )
+  book <- book[grepl("\\.(qmd|rmd|ipynb|md)$", book, ignore.case = TRUE)]
+  if (length(book)) {
+    return(as.character(.path_resolve_root(book)))
+  }
+  root <- .path_get()
+  directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
+  directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
+  output_dir <- yml$project[["output-dir"]]
+  if (.is_string(output_dir)) {
+    out_resolved <- .path_resolve_links(
+      .path_resolve_root(output_dir),
+      allow_broken = TRUE
+    )
+    directories <- directories[
+      !vapply(
+        directories,
+        function(d) {
+          .path_within_resolved(
+            .path_resolve_links(d, allow_broken = TRUE),
+            out_resolved
+          )
+        },
+        logical(1L)
+      )
+    ]
+  }
+  list.files(
+    directories,
+    pattern = "\\.(qmd|rmd|ipynb|md)$",
+    ignore.case = TRUE,
+    full.names = TRUE,
+    recursive = TRUE
+  )
+}
+
+.build_document_sources <- function(engines, quarto_profile = NULL) {
   documents <- as.character(unlist(
     engines[!names(engines) %in% c("r", "python")],
     use.names = FALSE
@@ -231,18 +294,9 @@
   if (
     "quarto_project" %in% names(engines) && is.null(engines[["quarto_project"]])
   ) {
-    root <- .path_get()
-    directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
-    directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
     documents <- c(
       documents,
-      list.files(
-        directories,
-        pattern = "\\.(qmd|rmd|ipynb|md)$",
-        ignore.case = TRUE,
-        full.names = TRUE,
-        recursive = TRUE
-      )
+      .build_quarto_project_sources(quarto_profile)
     )
   }
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {

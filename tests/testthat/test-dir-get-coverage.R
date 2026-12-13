@@ -210,16 +210,8 @@ test_that(".dir_get_label_safe_path constructs correct paths", {
       path_docs <- .dir_get_label_safe_path("docs")
       expect_true(grepl("projr", path_docs))
       expect_identical(basename(path_docs), "docs")
-      expect_identical(
-        basename(.dir_get_label_safe_path("docs", configured = "scripts")),
-        "docs"
-      )
-      expect_identical(
-        basename(
-          .dir_get_label_safe_path("docs", configured = "published/default")
-        ),
-        "docs"
-      )
+      projr_yml_dir_path_set("docs", "published/default")
+      expect_identical(basename(.dir_get_label_safe_path("docs")), "docs")
     },
     force = TRUE,
     quiet = TRUE

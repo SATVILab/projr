@@ -396,7 +396,7 @@ test_that("output clearing rechecks paths after a hook or script redirects them"
 
       expect_error(
         projr_build_patch(project = project, clear_output = mode),
-        "Cannot clear output directory output .*overlaps raw input raw-data"
+        "Directory output .*overlaps directory raw-data"
       )
       expect_identical(readLines(input), "input bytes")
     })
@@ -462,8 +462,7 @@ test_that("post clearing preserves redirected links without reading their target
   source("report.R")
   expect_true(.build_clear_post_safe(
     output_run = TRUE,
-    clear_output = "post",
-    engines = list()
+    clear_output = "post"
   ))
   expect_identical(Sys.readlink("results/report"), "../absent-after")
   expect_false(fs::link_exists("results/stale"))

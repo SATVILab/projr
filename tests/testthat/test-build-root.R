@@ -87,5 +87,20 @@ test_that("Git ignores build folders in .projr", {
   )
   .ignore_project_state()
   expect_true("/.projr/v*/" %in% rules)
-  expect_false("/.projr/dev/" %in% rules)
+  expect_true("/.projr/dev/" %in% rules)
+})
+
+test_that("refreshing Git ignores keeps legacy .projr/dev outputs ignored", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  gert::git_init(project)
+  yaml::write_yaml(list(directories = list()), "_projr.yml")
+  legacy <- ".projr/dev/output/private.csv"
+  fs::dir_create(dirname(legacy))
+  writeLines("secret", legacy)
+
+  projr_ignore_auto()
+  status <- gert::git_status()
+  expect_false(any(status$file == legacy))
 })

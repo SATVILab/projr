@@ -648,13 +648,20 @@ test_that("unversioned projects start at zero and stage under initial dev versio
     )
     expect_identical(.version_initial_dev(), case$dev)
     expect_identical(
-      .version_run_onwards_get(NULL, initial = .version_initial())$desc[["run"]],
+      .version_run_onwards_get(NULL, initial = .version_initial())$desc[[
+        "run"
+      ]],
       case$dev
     )
-    expect_identical(.version_append(".projr"), file.path(".projr", paste0("v", case$dev)))
+    expect_identical(
+      .version_append(".projr"),
+      file.path(".projr", paste0("v", case$dev))
+    )
     for (comp in names(case$bumps)) {
       expect_identical(
-        .version_run_onwards_get(comp, initial = .version_initial())$desc[["run"]],
+        .version_run_onwards_get(comp, initial = .version_initial())$desc[[
+          "run"
+        ]],
         unname(case$bumps[[comp]])
       )
     }

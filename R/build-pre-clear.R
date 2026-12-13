@@ -8,9 +8,7 @@
     stage,
     "the build staging directory"
   )
-  for (
-    label in c(.yml_dir_get_label_output(NULL), .yml_dir_get_label_docs(NULL))
-  ) {
+  for (label in .yml_dir_get_label_clear(NULL)) {
     path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
     if (clear_output != "never") {
       .build_check_clear_raw_overlap(path, paste("output directory", label))
@@ -126,7 +124,7 @@
     return(invisible(FALSE))
   }
   # Package data can also contain source datasets maintained by hand.
-  label_vec <- c(.yml_dir_get_label_output(NULL), .yml_dir_get_label_docs(NULL))
+  label_vec <- .yml_dir_get_label_clear(NULL)
   for (i in seq_along(label_vec)) {
     .build_clear_pre_output_label(label_vec[[i]], clear_output)
   }

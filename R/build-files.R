@@ -80,16 +80,23 @@
   if (inherits(engines, "error")) {
     return(invisible(NULL))
   }
+  quarto_profile <- if (is.list(args) && is.list(args[["quarto_project"]])) {
+    args[["quarto_project"]][["profile"]]
+  }
   scripts <- c(
     unlist(engines, use.names = FALSE),
-    .build_document_sources(engines),
+    .build_document_sources(engines, quarto_profile = quarto_profile),
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE
     ),
     unlist(lapply(.hook_phases, .build_hooks_paths, is_dev), use.names = FALSE)
   )
-  .dir_check_overlaps(scripts = scripts)
+  stage_files <- unlist(
+    lapply(stages, `[[`, "files"),
+    use.names = FALSE
+  )
+  .dir_check_overlaps(scripts = c(scripts, stage_files))
   if (!length(.yml_files_get())) {
     return(invisible(NULL))
   }
