@@ -592,4 +592,8 @@ test_that("major-only builds reuse unchanged local archive files", {
   }
   expect_identical(readLines("_archive/raw-data/v2/data"), "x")
   expect_false(dir.exists("_archive/raw-data/v3"))
+
+  projr_log_clear(before_version = "v3")
+  history <- readLines(.log_file_get_history("output"))
+  expect_identical(grep("Version", history, value = TRUE), "- **Version**: v3")
 })

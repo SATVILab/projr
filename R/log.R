@@ -487,7 +487,7 @@ projr_log_clear <- function(
       entry_ver_clean <- .version_v_rm(version_match)
       cutoff_ver_clean <- .version_v_rm(before_version)
       if (
-        package_version(entry_ver_clean) < package_version(cutoff_ver_clean)
+        numeric_version(entry_ver_clean) < numeric_version(cutoff_ver_clean)
       ) {
         keep <- FALSE
       }
@@ -561,7 +561,7 @@ projr_log_clear <- function(
 .log_clear_output_by_version <- function(output_dir, before_version) {
   # Parse the cutoff version
   cutoff_ver_clean <- .version_v_rm(before_version)
-  cutoff_ver <- package_version(cutoff_ver_clean)
+  cutoff_ver <- numeric_version(cutoff_ver_clean)
 
   # List all date directories
   date_dirs <- list.dirs(output_dir, full.names = TRUE, recursive = FALSE)
@@ -592,7 +592,7 @@ projr_log_clear <- function(
             version_str <- trimws(version_str) # Remove whitespace
 
             log_ver_clean <- .version_v_rm(version_str)
-            log_ver <- package_version(log_ver_clean)
+            log_ver <- numeric_version(log_ver_clean)
 
             # Delete if log version is before cutoff
             if (log_ver < cutoff_ver) {
