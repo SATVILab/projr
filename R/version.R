@@ -133,6 +133,13 @@ projr_name_get <- function() basename(.path_get())
       call. = FALSE
     )
   }
+  if (any(as.numeric(strsplit(version, "[.-]")[[1L]]) > .Machine$integer.max)) {
+    stop(
+      "Version components cannot exceed ",
+      .Machine$integer.max,
+      call. = FALSE
+    )
+  }
   invisible(TRUE)
 }
 
@@ -221,7 +228,11 @@ projr_name_get <- function() basename(.path_get())
     if (
       !is.null(bump_component) && version_format_list$component[last] == "dev"
     ) {
-      version_orig_vec[last] <- version_orig_vec[last] + 1L
+      version_orig_vec <- .version_run_onwards_get_bump_update_vec(
+        version_orig_vec,
+        version_format_list$component,
+        bump_component
+      )
     }
     return(
       .version_run_onwards_get_dev(
@@ -341,8 +352,17 @@ projr_name_get <- function() basename(.path_get())
       call. = FALSE
     )
   }
-  version_vec[i] <- version_vec[i] + 1
-  version_vec[seq_along(version_vec) > i] <- 0
+  if (version_vec[i] == .Machine$integer.max) {
+    stop(
+      "Cannot bump ",
+      bump_component,
+      " beyond ",
+      .Machine$integer.max,
+      call. = FALSE
+    )
+  }
+  version_vec[i] <- version_vec[i] + 1L
+  version_vec[seq_along(version_vec) > i] <- 0L
   version_vec
 }
 

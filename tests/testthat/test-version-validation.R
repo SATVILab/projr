@@ -597,3 +597,14 @@ test_that("major-only builds reuse unchanged local archive files", {
   history <- readLines(.log_file_get_history("output"))
   expect_identical(grep("Version", history, value = TRUE), "- **Version**: v3")
 })
+
+test_that("version bumps keep decimal digits and reject integer overflow", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("settings: {version-format: major-dev}", "_projr.yml")
+  writeLines("v99999", "VERSION")
+  expect_identical(.version_bump_major(), "100000")
+  projr_version_set("2147483647")
+  expect_error(.version_bump_major(), "Cannot bump major")
+  expect_error(projr_version_set("2147483648"), "cannot exceed")
+  expect_identical(projr_version_get(), "2147483647")
+})
