@@ -36,12 +36,12 @@ sets it:
 Mappings merge key by key, so a profile can change one setting and keep
 the rest. Scalars and lists, including lists of mappings, replace the
 lower value. The following keys always replace lower layers whole,
-including with an empty list (`[]`): `build.scripts`, `dev.scripts`,
-`build.pipeline`, `dev.pipeline`, `pipelines.<name>.scripts`,
-`pipelines.<name>.stages.<stage>.scripts`, `build.dest`, `build.source`,
-`build.restrictions.not_behind_remote`, `comp.repos` and
-`comp.projects`. In the tables below, these keys are marked **replaced
-whole**.
+including with an empty list (`[]`): `files.<group>.paths`,
+`build.scripts`, `dev.scripts`, `build.pipeline`, `dev.pipeline`,
+`pipelines.<name>.scripts`, `pipelines.<name>.stages.<stage>.scripts`,
+`build.dest`, `build.source`, `build.restrictions.not_behind_remote`,
+`comp.repos` and `comp.projects`. In the tables below, these keys are
+marked **replaced whole**.
 
 Profiles are selected by the build’s `profile` argument, then the
 `PROJR_PROFILE` environment variable (comma- or semicolon-separated),
@@ -89,6 +89,18 @@ directories:
     documents: ["reports/*.qmd"]   # docs labels only; paths or globs
   scripts:
     path: analysis                 # opt-in; reference files as "@scripts/fit.R"
+
+files:                             # raw* and output* groups of individual files
+  raw: survey.csv                  # shorthand for paths: survey.csv
+  output-model:                    # archive label files-output-model
+    paths:                         # replaced whole, including named mappings
+      results: results.csv
+      plot: figures/model.png
+    missing: error                 # error | warn | ignore (both build modes)
+    ignore: true                   # defaults to true for Git and R packages
+    ignore-git: true               # overrides ignore for Git
+    ignore-rbuild: true            # overrides ignore for .Rbuildignore
+    ignore-even-if-inactive: true  # default true
 
 parameters:                        # free-form values for projr_par_get()
   seed: 42
@@ -336,8 +348,10 @@ Each group gets its own history and archive label, here `files-raw` and
 `files-output-model`. Use these labels in `build.dest`, `build.source`,
 manifest queries and
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md).
-Archive entries keep their project-relative paths. Raw groups can
-receive files through `build.source` at matching paths.
+Archive entries keep their project-relative paths. For example,
+restoring `files-output-model` puts `figures/model.png` back in
+`figures/` alongside any unrelated files. Raw groups can receive files
+through `build.source` at matching paths.
 
 A group accepts a literal path, a sequence of paths or a mapping with
 `paths` and settings. Inside `paths`, use a name-to-path mapping or a
@@ -346,6 +360,13 @@ sequence mixing paths and single-entry mappings.
 retains their optional names, including paths that do not exist yet.
 From a nested working directory it returns paths relative to that
 directory. Use `format = "absolute"` for absolute paths.
+
+| Key | Values | Default | Notes |
+|----|----|----|----|
+| `files.<group>.paths` | Project-relative path, sequence or named mapping | Required in the merged configuration | **Replaced whole**. A profile that sets only `missing` inherits the paths. |
+| `files.<group>.missing` | `error`, `warn`, `ignore` | `error` in production, `warn` in development | An explicit value applies to both modes. |
+| `files.<group>.ignore`, `ignore-git`, `ignore-rbuild` | Same values as [directory ignores](#directories) | Both ignore types enabled | Git and R package settings override the shared setting. |
+| `files.<group>.ignore-even-if-inactive` | `true`, `false` | `true` | Include this group’s rules when its profile is inactive. |
 
 Production builds error on missing raw inputs after retrieval and before
 hooks, and on missing outputs after `post-output` hooks. Development
