@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.25.2
 
 * Builds and manual version changes protect the stable components of recorded
   releases. You can still change the development suffix or separator.
