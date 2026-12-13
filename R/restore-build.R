@@ -491,17 +491,22 @@ projr_restore <- function(
     return(versions[[1L]])
   }
   for (path in .buildlog_legacy_paths) {
-    text <- .buildlog_read_legacy(path)
-    if (is.null(text)) {
-      next
-    }
-    lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
-    header <- grep("^#{2,4} v[0-9]+([.-][0-9]+)*:", lines, value = TRUE)
-    if (length(header)) {
-      return(sub("^#{2,4} (v[0-9.-]+):.*$", "\\1", header[[1L]]))
+    versions <- .buildlog_legacy_versions(path)
+    if (length(versions)) {
+      return(versions[[1L]])
     }
   }
   NULL
+}
+
+.buildlog_legacy_versions <- function(path) {
+  text <- .buildlog_read_legacy(path)
+  if (is.null(text)) {
+    return(character())
+  }
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+  headers <- grep("^#{2,4} v[0-9]+([.-][0-9]+)*:", lines, value = TRUE)
+  sub("^#{2,4} (v[0-9.-]+):.*$", "\\1", headers)
 }
 
 .restore_build_snapshot <- function(store, csv, label, version) {

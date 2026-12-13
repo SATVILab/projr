@@ -75,3 +75,17 @@ test_that("profiles and mixed histories cannot reinterpret a recorded release", 
   expect_identical(projr_buildlog("v1.3")$version, "v1.3")
   expect_identical(readLines("DESCRIPTION")[2], "Version: 1.2.3")
 })
+
+test_that("newer records cannot hide an incompatible legacy release", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("settings: {version-format: major.minor.dev}", "_projr.yml")
+  writeLines(c("## v2.0: New", "### v1.2.3: Old"), "BUILDLOG.md")
+  expect_error(projr_version_set("2.0.1"), "different stable components")
+  dir.create(".projr/builds", recursive = TRUE)
+  writeLines('{"version":"v2.1"}', ".projr/builds/v2.1.json")
+  expect_error(projr_version_set("2.1.1"), "different stable components")
+  unlink("BUILDLOG.md")
+  writeLines(c("label,version,fn,hash", "output,v1.2.3,x,abc"), "manifest.csv")
+  expect_error(projr_version_set("2.1.1"), "different stable components")
+  expect_false(file.exists("VERSION"))
+})
