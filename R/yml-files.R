@@ -25,7 +25,7 @@ projr_path_get_files <- function(
   result <- if (format == "absolute") {
     absolute
   } else {
-    .path_force_rel(absolute, getwd())
+    .path_force_rel(absolute, normalizePath(".", winslash = "/"))
   }
   names(result) <- names(paths)
   result

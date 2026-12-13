@@ -1057,7 +1057,14 @@
 # Resolve existing ancestors even when the final directory does not exist yet.
 .path_resolve_links <- function(path, allow_broken = FALSE) {
   if (file.exists(path)) {
-    return(as.character(fs::path_real(path)))
+    # Windows can report a dangling directory link as existing.
+    real <- tryCatch(fs::path_real(path), ENOENT = function(e) {
+      if (!allow_broken || !fs::link_exists(path)) {
+        stop(e)
+      }
+      NULL
+    })
+    if (!is.null(real)) return(as.character(real))
   }
   if (!allow_broken && fs::link_exists(path)) {
     stop("Broken link: ", path, call. = FALSE)
