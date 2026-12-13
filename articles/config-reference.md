@@ -250,6 +250,8 @@ settings:
   parallel:
     enabled: false                 # default false
     workers: 2                     # positive whole number; default 2
+  git:
+    ignore-undeclared: true        # default true
 
 metadata:
   title: Field survey
@@ -712,6 +714,7 @@ after it run last.
 | `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |
 | `settings.parallel.enabled` | `true`, `false` | `false` | Runs `parallel` script branches concurrently. |
 | `settings.parallel.workers` | Positive whole number | `2` | Maximum concurrent branches. |
+| `settings.git.ignore-undeclared` | `true`, `false` | `true` | Adds extension-based `.gitignore` rules for undeclared root files. Declared directories and file groups with Git ignores disabled are always exempt. |
 
 ## `parameters`
 

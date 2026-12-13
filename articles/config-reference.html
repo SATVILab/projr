@@ -349,28 +349,30 @@ titles and pipeline names.</p>
 <span id="cb1-190"><a href="#cb1-190" tabindex="-1"></a><span class="at">  </span><span class="fu">parallel</span><span class="kw">:</span></span>
 <span id="cb1-191"><a href="#cb1-191" tabindex="-1"></a><span class="at">    </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">                 # default false</span></span>
 <span id="cb1-192"><a href="#cb1-192" tabindex="-1"></a><span class="at">    </span><span class="fu">workers</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="co">                     # positive whole number; default 2</span></span>
-<span id="cb1-193"><a href="#cb1-193" tabindex="-1"></a></span>
-<span id="cb1-194"><a href="#cb1-194" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
-<span id="cb1-195"><a href="#cb1-195" tabindex="-1"></a><span class="at">  </span><span class="fu">title</span><span class="kw">:</span><span class="at"> Field survey</span></span>
-<span id="cb1-196"><a href="#cb1-196" tabindex="-1"></a><span class="at">  </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Summarises field measurements.</span></span>
-<span id="cb1-197"><a href="#cb1-197" tabindex="-1"></a><span class="at">  </span><span class="fu">license</span><span class="kw">:</span><span class="at"> CC-BY-4.0</span></span>
-<span id="cb1-198"><a href="#cb1-198" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/survey</span></span>
-<span id="cb1-199"><a href="#cb1-199" tabindex="-1"></a><span class="at">  </span><span class="fu">authors</span><span class="kw">:</span></span>
-<span id="cb1-200"><a href="#cb1-200" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">given-name</span><span class="kw">:</span><span class="at"> Nandi</span></span>
-<span id="cb1-201"><a href="#cb1-201" tabindex="-1"></a><span class="at">      </span><span class="fu">family-name</span><span class="kw">:</span><span class="at"> Mokoena</span></span>
-<span id="cb1-202"><a href="#cb1-202" tabindex="-1"></a><span class="at">      </span><span class="fu">email</span><span class="kw">:</span><span class="at"> nandi@example.org</span></span>
-<span id="cb1-203"><a href="#cb1-203" tabindex="-1"></a><span class="at">      </span><span class="fu">role</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">aut</span><span class="kw">,</span><span class="at"> cre</span><span class="kw">]</span></span>
-<span id="cb1-204"><a href="#cb1-204" tabindex="-1"></a><span class="at">      </span><span class="fu">orcid</span><span class="kw">:</span><span class="at"> 0000-0000-0000-0000</span></span>
-<span id="cb1-205"><a href="#cb1-205" tabindex="-1"></a><span class="at">      </span><span class="fu">affiliation</span><span class="kw">:</span><span class="at"> Example University</span></span>
-<span id="cb1-206"><a href="#cb1-206" tabindex="-1"></a></span>
-<span id="cb1-207"><a href="#cb1-207" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
-<span id="cb1-208"><a href="#cb1-208" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span><span class="co">                           # replaced whole; repos.list lines</span></span>
-<span id="cb1-209"><a href="#cb1-209" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> owner/AnalysisPrimary</span></span>
-<span id="cb1-210"><a href="#cb1-210" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span><span class="co">                        # replaced whole; run in order</span></span>
-<span id="cb1-211"><a href="#cb1-211" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
-<span id="cb1-212"><a href="#cb1-212" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> site-a</span></span>
-<span id="cb1-213"><a href="#cb1-213" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span><span class="co">                   # dev | patch | minor | major; default dev</span></span>
-<span id="cb1-214"><a href="#cb1-214" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
+<span id="cb1-193"><a href="#cb1-193" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
+<span id="cb1-194"><a href="#cb1-194" tabindex="-1"></a><span class="at">    </span><span class="fu">ignore-undeclared</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">        # default true</span></span>
+<span id="cb1-195"><a href="#cb1-195" tabindex="-1"></a></span>
+<span id="cb1-196"><a href="#cb1-196" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
+<span id="cb1-197"><a href="#cb1-197" tabindex="-1"></a><span class="at">  </span><span class="fu">title</span><span class="kw">:</span><span class="at"> Field survey</span></span>
+<span id="cb1-198"><a href="#cb1-198" tabindex="-1"></a><span class="at">  </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Summarises field measurements.</span></span>
+<span id="cb1-199"><a href="#cb1-199" tabindex="-1"></a><span class="at">  </span><span class="fu">license</span><span class="kw">:</span><span class="at"> CC-BY-4.0</span></span>
+<span id="cb1-200"><a href="#cb1-200" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/survey</span></span>
+<span id="cb1-201"><a href="#cb1-201" tabindex="-1"></a><span class="at">  </span><span class="fu">authors</span><span class="kw">:</span></span>
+<span id="cb1-202"><a href="#cb1-202" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">given-name</span><span class="kw">:</span><span class="at"> Nandi</span></span>
+<span id="cb1-203"><a href="#cb1-203" tabindex="-1"></a><span class="at">      </span><span class="fu">family-name</span><span class="kw">:</span><span class="at"> Mokoena</span></span>
+<span id="cb1-204"><a href="#cb1-204" tabindex="-1"></a><span class="at">      </span><span class="fu">email</span><span class="kw">:</span><span class="at"> nandi@example.org</span></span>
+<span id="cb1-205"><a href="#cb1-205" tabindex="-1"></a><span class="at">      </span><span class="fu">role</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">aut</span><span class="kw">,</span><span class="at"> cre</span><span class="kw">]</span></span>
+<span id="cb1-206"><a href="#cb1-206" tabindex="-1"></a><span class="at">      </span><span class="fu">orcid</span><span class="kw">:</span><span class="at"> 0000-0000-0000-0000</span></span>
+<span id="cb1-207"><a href="#cb1-207" tabindex="-1"></a><span class="at">      </span><span class="fu">affiliation</span><span class="kw">:</span><span class="at"> Example University</span></span>
+<span id="cb1-208"><a href="#cb1-208" tabindex="-1"></a></span>
+<span id="cb1-209"><a href="#cb1-209" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
+<span id="cb1-210"><a href="#cb1-210" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span><span class="co">                           # replaced whole; repos.list lines</span></span>
+<span id="cb1-211"><a href="#cb1-211" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> owner/AnalysisPrimary</span></span>
+<span id="cb1-212"><a href="#cb1-212" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span><span class="co">                        # replaced whole; run in order</span></span>
+<span id="cb1-213"><a href="#cb1-213" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
+<span id="cb1-214"><a href="#cb1-214" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> site-a</span></span>
+<span id="cb1-215"><a href="#cb1-215" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span><span class="co">                   # dev | patch | minor | major; default dev</span></span>
+<span id="cb1-216"><a href="#cb1-216" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="top-level-keys">Top-level keys<a class="anchor" aria-label="anchor" href="#top-level-keys"></a>
@@ -2153,6 +2155,16 @@ readable.</td>
 <td>Positive whole number</td>
 <td><code>2</code></td>
 <td>Maximum concurrent branches.</td>
+</tr>
+<tr class="odd">
+<td><code>settings.git.ignore-undeclared</code></td>
+<td>
+<code>true</code>, <code>false</code>
+</td>
+<td><code>true</code></td>
+<td>Adds extension-based <code>.gitignore</code> rules for undeclared
+root files. Declared directories and file groups with Git ignores
+disabled are always exempt.</td>
 </tr>
 </tbody>
 </table>
