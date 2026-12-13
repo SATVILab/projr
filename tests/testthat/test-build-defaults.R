@@ -452,7 +452,16 @@ test_that("post clearing preserves redirected links without reading their target
     "_projr.yml"
   )
 
-  expect_true(projr_build_patch(project = project, clear_output = "post"))
+  # Exercise cleanup independently of production manifest hashing, which
+  # requires readable output bytes.
+  withr::local_envvar(PROJR_BUILD_UUID = "clear-links-test")
+  .build_clear_post_record("output")
+  source("report.R")
+  expect_true(.build_clear_post_safe(
+    output_run = TRUE,
+    clear_output = "post",
+    engines = list()
+  ))
   expect_identical(Sys.readlink("results/report"), "../absent-after")
   expect_false(fs::link_exists("results/stale"))
 })
