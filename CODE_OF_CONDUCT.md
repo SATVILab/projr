@@ -60,7 +60,7 @@ as an appointed representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may
-be reported to the package maintainer at <miguel.rodo@uct.ac.za>. All
+be reported to the package maintainer at <miguel.rodo@outlook.com>. All
 complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security

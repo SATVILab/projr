@@ -61,7 +61,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_changelog(), sep = "\n")
 #> # CHANGELOG
 #> 
-#> - Patch (v0.0.2): runner (2026-12-11 10:53:59)
+#> - Patch (v0.0.2): runner (2026-12-13 08:24:37)
 #>   - First build
 # }
 setwd(old_wd)

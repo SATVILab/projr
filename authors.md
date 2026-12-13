@@ -2,7 +2,7 @@
 
 ## Authors
 
-- **Miguel Rodo**. Author, maintainer.
+- **Miguel J. Rodo**. Author, maintainer.
   [](https://orcid.org/0000-0002-2036-4878)
 
 - **Alexander Peslyak**. Contributor.  

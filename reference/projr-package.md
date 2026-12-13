@@ -18,12 +18,12 @@ Useful links:
 
 ## Author
 
-**Maintainer**: Miguel Rodo <miguel.rodo@uct.ac.za>
+**Maintainer**: Miguel J. Rodo <miguel.rodo@outlook.com>
 ([ORCID](https://orcid.org/0000-0002-2036-4878))
 
 Authors:
 
-- Miguel Rodo <miguel.rodo@uct.ac.za>
+- Miguel J. Rodo <miguel.rodo@outlook.com>
   ([ORCID](https://orcid.org/0000-0002-2036-4878))
 
 Other contributors:
