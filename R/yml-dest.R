@@ -825,7 +825,7 @@
   }
   fetch <- .opt_remote_fetch_get()
   parsed <- .yml_build_source_parse(source)
-  labels <- names(yml[["directories"]])
+  raw <- .files_raw_labels(profile)
   out <- list()
   for (ref in names(parsed[["remotes"]])) {
     remote <- .yml_remote_ref_resolve(ref, yml[["remotes"]], "build.source")
@@ -857,7 +857,6 @@
     )
     # A content mapping replaces a lower one whole rather than merging.
     content <- Reduce(function(x, y) y[["content"]] %||% x, layers, NULL)
-    raw <- labels[.yml_dir_label_class_detect_raw(labels)]
     from <- .yml_source_content_map(
       content,
       raw,
@@ -879,7 +878,9 @@
           call. = FALSE
         )
       }
-      if (length(select)) {
+      if (
+        length(select) || any(names(from) %in% names(.yml_files_get(profile)))
+      ) {
         stop(
           key,
           " requires whole-directory mappings.",

@@ -17,6 +17,7 @@
     dirs[collected$label],
     collected$target
   ))
+  .files_check_docs(destination)
   .path_assert_length(destination)
   if (any(destination != source & destination %in% source)) {
     stop(
@@ -145,6 +146,40 @@
   path_vec <- .build_copy_docs_rmd_path_get(format, fn_output_prefix)
   .build_copy_docs_paths(path_vec, output_run)
   invisible(TRUE)
+}
+
+.build_standalone_document_paths <- function(
+  script,
+  engine,
+  frontmatter,
+  args_engine = NULL
+) {
+  switch(
+    engine,
+    quarto_document = ,
+    notebook = .build_copy_docs_quarto_paths_get(
+      frontmatter,
+      script,
+      args_engine
+    ),
+    rmd = {
+      formats <- if (is.null(args_engine)) {
+        .build_copy_docs_rmd_format_get(frontmatter)
+      } else {
+        .build_rmd_target_formats(
+          script,
+          args_engine$output_format,
+          frontmatter
+        )
+      }
+      stem <- .build_copy_docs_rmd_fn_prefix_get(script)
+      unlist(
+        lapply(formats, .build_copy_docs_rmd_path_get, fn_prefix = stem),
+        use.names = FALSE
+      )
+    },
+    .build_native_document_path(script, engine)
+  )
 }
 
 .build_copy_docs_rmd_path_get <- function(format, fn_prefix) {
@@ -382,7 +417,7 @@
   dest_dir <- projr_path_get_dir("docs", safe = !output_run)
 
   # Copy all contents from source to destination
-  .dir_move_exact(source_dir, dest_dir)
+  .build_move_project_docs(source_dir, dest_dir)
 
   # Copy the <book_filename>_files directory if it exists
   # This contains knitr cache files (figures, etc.) from the working directory
@@ -411,6 +446,7 @@
   dest_files_dir <- file.path(dest_dir, files_dir_name)
 
   # Copy the _files directory
+  .files_check_docs(dest_files_dir)
   .dir_move_exact(source_files_dir, dest_files_dir)
 
   invisible(TRUE)
@@ -439,7 +475,7 @@
   dest_dir <- projr_path_get_dir("docs", safe = !output_run)
 
   # Copy all contents from source to destination
-  .dir_move_exact(source_dir, dest_dir)
+  .build_move_project_docs(source_dir, dest_dir)
 
   .cli_info("Copied quarto project output from {source_dir} to {dest_dir}")
   invisible(TRUE)
@@ -582,4 +618,34 @@
     }
   }
   invisible(TRUE)
+}
+
+
+.build_move_project_docs <- function(from, to) {
+  if (
+    !length(.yml_files_get()) ||
+      !identical(
+        .path_resolve_links(.path_resolve_root(to)),
+        as.character(fs::path_real(.path_get()))
+      )
+  ) {
+    return(.dir_move_exact(from, to))
+  }
+  # The checkout root is shared. Merge the renderer's products, using the
+  # exact planned targets to protect declared files and their parents.
+  entries <- .dir_move_entries(from)
+  .files_check_docs(file.path(to, entries$files))
+  occupied <- tolower(.files_paths(.yml_files_get()))
+  dirs <- tolower(entries$dirs)
+  if (any(dirs %in% occupied)) {
+    stop("A rendered directory conflicts with a declared file.", call. = FALSE)
+  }
+  targets <- .dir_transfer_check(
+    from,
+    to,
+    entries$files,
+    entries$dirs,
+    disjoint = FALSE
+  )
+  .dir_move_selected(entries, targets, from, to)
 }

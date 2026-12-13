@@ -35,6 +35,12 @@
       return(stats::setNames(input, label))
     }
   }
+  files <- .yml_files_get()
+  for (label in names(files)[.files_class(names(files)) == "raw"]) {
+    inputs <- file.path(.path_get(), unname(files[[label]]$paths))
+    hits <- inputs[.path_within(tolower(inputs), tolower(path))]
+    if (length(hits)) return(stats::setNames(hits[[1L]], label))
+  }
   character()
 }
 
@@ -60,12 +66,23 @@
 }
 
 .build_clear_pre <- function(output_run, clear_output, clear_staging = TRUE) {
+  .files_check()
   # Hooks may have redirected the staging folder.
   stage <- .dir_get_cache_auto_version(profile = NULL)
   .build_check_clear_raw_overlap(stage, "build staging directory")
   # output directories
   if (output_run) {
     .build_clear_pre_output(clear_output)
+    if (clear_output == "pre") {
+      .build_files_clear(.build_files_outputs())
+    }
+    if (clear_output == "post") {
+      state <- .build_clear_post_state[[.build_clear_post_key()]] %||% list()
+      state[[
+        "files-output-stamps"
+      ]] <- .build_files_stamps(.build_files_outputs())
+      .build_clear_post_state[[.build_clear_post_key()]] <- state
+    }
   }
   # Production staging keeps the existing cleanup policy; only development
   # builds can retain staging directories between invocations.

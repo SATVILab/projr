@@ -374,7 +374,8 @@ projr_get_github <- function(
       store = producer$store,
       csv = file.path(root, "manifest.csv"),
       root = root,
-      dirs = (record$yml %||% producer$yml)$directories
+      dirs = (record$yml %||% producer$yml)$directories,
+      groups = (record$yml %||% producer$yml)$files
     ))
   }
   if (!is.null(producer$metadata)) {

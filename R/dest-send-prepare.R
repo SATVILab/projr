@@ -438,9 +438,42 @@
     c(published, hashed, .content_cache_label(directories)) |
     (!.yml_dir_label_class_detect_cache(labels) & !root_docs)
 
+  groups <- .yml_files_get()
+  declared <- tolower(file.path(project, .files_paths(groups)))
   for (entry in archives) {
     archive <- .path_resolve_links(entry$target$id)
     writable <- .dest_local_writable_paths(entry, archive)
+    for (dir in tolower(writable)) {
+      if (
+        length(declared) &&
+          any(
+            .path_within(declared, dir) |
+              startsWith(dir, paste0(declared, "/"))
+          )
+      ) {
+        .dest_local_layout_conflict(entry$title, "a declared file", dir)
+      }
+    }
+    if (
+      entry$target$structure == "latest" && !entry$target[["path-append-label"]]
+    ) {
+      files <- .files_paths(groups[entry$labels[
+        entry$labels %in% names(groups)
+      ]])
+      conflicts <- files[
+        tolower(sub("/.*", "", files)) %in%
+          tolower(.remote_local_metadata_names())
+      ]
+      if (length(conflicts)) {
+        stop(
+          "Local destination ",
+          entry$title,
+          " reserves these paths for release metadata: ",
+          paste(conflicts, collapse = ", "),
+          call. = FALSE
+        )
+      }
+    }
     for (i in seq_along(paths)) {
       directory <- paths[[i]]
       inside <- .path_within(archive, directory)

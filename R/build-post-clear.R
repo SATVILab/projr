@@ -5,6 +5,7 @@
   rendered = character(),
   docs = "docs"
 ) {
+  .files_check()
   # clear safe directories before moving new docs and outputs into them
   # move rmd and qmd's (not bookdown or quarto projects)
   # to the final docs directories
@@ -23,6 +24,13 @@
     .cli_debug("Clearing {path_to_clear}")
     .build_clear_post_dir(x, path_to_clear)
   }
+  before <- .build_clear_post_state[[.build_clear_post_key()]][[
+    "files-output-stamps"
+  ]]
+  now <- .build_files_stamps(names(before) %||% character())
+  .build_files_clear(
+    names(now)[which(now == before[names(now)])] %||% character()
+  )
   .build_clear_post_state[[.build_clear_post_key()]] <- NULL
 
   invisible(TRUE)

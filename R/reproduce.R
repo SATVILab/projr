@@ -186,7 +186,31 @@ projr_reproduce <- function(
   raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   .reproduce_cache_check(cache, dirs, "recorded build")
   cached <- .reproduce_cache_stage(cache, build$version, destination, scratch)
+  groups <- .yml_files_get()
+  raw_files <- groups[.files_class(names(groups)) == "raw"]
   inputs <- .reproduce_inputs(dirs[raw], build$version, destination, scratch)
+  if (length(raw_files)) {
+    original <- stats::setNames(
+      rep(.path_get(), length(raw_files)),
+      names(raw_files)
+    )
+    file_inputs <- .reproduce_inputs(
+      original,
+      build$version,
+      destination,
+      scratch
+    )
+    # The restore fallback verified files in the recorded checkout itself.
+    for (label in names(raw_files)[file_inputs == .path_get()]) {
+      stage <- file.path(scratch, "inputs", label)
+      fs::dir_create(stage)
+      files <- .build_files_present(unname(raw_files[[label]]$paths))
+      if (length(files)) {
+        .dir_copy_file(files, .path_get(), stage)
+      }
+      file_inputs[[label]] <- stage
+    }
+  }
 
   setwd(path)
   dirs <- check_dirs()
@@ -209,6 +233,31 @@ projr_reproduce <- function(
     fs::dir_create(dirname(target))
     if (!suppressWarnings(file.rename(inputs[[label]], target))) {
       fs::dir_copy(inputs[[label]], target)
+    }
+  }
+  if (length(raw_files)) {
+    groups <- .files_check()
+    code_files <- groups[.files_class(names(groups)) == "raw"]
+    if (!setequal(names(raw_files), names(code_files))) {
+      stop(
+        "The selected code and build declare different raw file groups.",
+        call. = FALSE
+      )
+    }
+    for (label in names(raw_files)) {
+      files <- .hash_dir_files(file_inputs[[label]], allow_links = FALSE)
+      if (!all(files %in% code_files[[label]]$paths)) {
+        stop(
+          "The selected code declares different raw files for ",
+          label,
+          ".",
+          call. = FALSE
+        )
+      }
+      if (length(files)) {
+        .files_targets(files)
+        .dir_copy_file(files, file_inputs[[label]], .path_get())
+      }
     }
   }
   renv_profile <- if (.is_string(record$renv_profile)) {

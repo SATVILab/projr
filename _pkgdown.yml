@@ -80,6 +80,7 @@ reference:
   contents:
   - projr_path_get
   - projr_path_get_dir
+  - projr_path_get_files
   - projr_path_get_cache_build
   - projr_path_get_cache_build_dir
   - projr_path_allow

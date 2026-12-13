@@ -377,12 +377,15 @@
   args
 }
 
-.build_rmd_target_formats <- function(path, output_format = NULL) {
+.build_rmd_target_formats <- function(
+  path,
+  output_format = NULL,
+  frontmatter = .build_frontmatter_get(path)
+) {
   if (is.character(output_format) && !identical(output_format, "all")) {
     return(output_format)
   }
-  front <- .build_frontmatter_get(path)
-  output <- front[["output"]]
+  output <- frontmatter[["output"]]
   if (is.null(output)) {
     return("html_document")
   }

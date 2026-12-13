@@ -38,6 +38,8 @@
     character()
   }
   .path_check_no_links(root, metadata)
+  output_files <- .build_files_outputs()
+  output_targets <- .files_targets(output_files, root)
   files <- c(files, file.path(root, metadata))
   metadata_dirs <- file.path(root, setdiff(dirname(metadata), c(".", ".projr")))
   new_dirs <- metadata_dirs[!dir.exists(metadata_dirs)]
@@ -100,6 +102,19 @@
       reserved = reserved
     )
   }
+  output_copies <- stats::setNames(
+    rep(NA_character_, length(output_files)),
+    output_files
+  )
+  for (i in which(file.exists(output_targets))) {
+    from <- .files_targets(output_files[[i]], root)
+    to <- file.path(dir, paste0("file-", i))
+    if (!file_clone_cpp(from, to) && !file.copy(from, to, copy.date = TRUE)) {
+      stop("Cannot back up output file ", from, ".", call. = FALSE)
+    }
+    Sys.setFileTime(to, file.mtime(from))
+    output_copies[[i]] <- to
+  }
   contents <- lapply(
     stats::setNames(files, files),
     function(path) if (file.exists(path)) .pub_file_bytes(path)
@@ -110,12 +125,14 @@
   declaration <- if (!is.null(version)) python$declaration
   index <- c(
     metadata,
+    output_files,
     declaration,
     if (length(state_dirs)) .build_recovery_generated_dirs
   )
   index_paths <- unique(c(
     as.character(fs::path_rel(c(files, recovery_dirs), root)),
-    declaration
+    declaration,
+    output_files
   ))
   state <- list(
     format = 1L,
@@ -128,6 +145,7 @@
     dirs = snapshot,
     files = contents,
     metadata = metadata,
+    output_files = output_copies,
     index = index,
     index_paths = index_paths,
     index_entries = if (
@@ -257,6 +275,38 @@
       blocked <- c(blocked, paste0(entry$path, " (", reason, ")"))
     }
   }
+  for (relative in names(state$output_files)) {
+    reason <- tryCatch(
+      {
+        path <- .files_targets(relative, state$root)
+        from <- state$output_files[[relative]]
+        if (is.na(from)) {
+          if (file.exists(path) && unlink(path, expand = FALSE) != 0L) {
+            stop("could not remove the failed build's output")
+          }
+        } else {
+          .path_check_no_links(state$dir, basename(from))
+          fs::dir_create(dirname(path))
+          if (
+            !file.copy(
+              from,
+              .files_targets(relative, state$root),
+              overwrite = TRUE,
+              copy.mode = TRUE,
+              copy.date = TRUE
+            )
+          ) {
+            stop("could not restore the saved output")
+          }
+        }
+        NULL
+      },
+      error = conditionMessage
+    )
+    if (!is.null(reason)) {
+      blocked <- c(blocked, paste0(relative, " (", reason, ")"))
+    }
+  }
   for (path in names(state$files)) {
     .project_write_path(path, state$root)
     bytes <- state$files[[path]]
@@ -278,8 +328,8 @@
     # their own snapshots and must never replay this one automatically.
     rm(list = key, envir = .recovery_state)
     message(
-      "Restored the version, build history and remaining output directories.\n",
-      "The following directories could not be restored.\n",
+      "Restored the version, build history and remaining outputs.\n",
+      "The following paths could not be restored.\n",
       paste0("  ", blocked, collapse = "\n"),
       "\nRecovery snapshot kept at ",
       state$dir,

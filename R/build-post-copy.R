@@ -65,6 +65,11 @@
     .build_copy_includes(plan, directories, output_run)
   }
 
+  .build_files_check_missing("output", output_run)
+  if (output_run) {
+    .build_files_stage("output")
+  }
+
   invisible(copy_output)
 }
 

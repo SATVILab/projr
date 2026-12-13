@@ -312,8 +312,7 @@ projr_source <- function(
   version = NULL,
   reads = new.env(parent = emptyenv())
 ) {
-  declared <- names(yml[["directories"]])
-  labels <- label %||% declared[.yml_dir_label_class_detect_raw(declared)]
+  labels <- label %||% .files_raw_labels()
   ids <- unlist(lapply(.opt_remote_get_type(), function(type) {
     if (length(names(yml[["remotes"]][[type]]))) {
       paste0(type, ":", names(yml[["remotes"]][[type]]))
@@ -449,7 +448,11 @@ projr_source <- function(
   stages <- character()
   complete <- FALSE
   on.exit(if (!complete) unlink(stages, recursive = TRUE, expand = FALSE))
+  root <- .path_get()
   stage <- function(path) {
+    if (identical(path, root)) {
+      path <- file.path(path, ".projr")
+    }
     dir <- .source_stage_dir(path)
     stages <<- c(stages, dir)
     dir
@@ -477,6 +480,7 @@ projr_source <- function(
       class = "projr_source_conflict"
     ))
   }
+  .source_check_file_collisions(plans)
   complete <- TRUE
   attr(plans, "stages") <- stages
   plans
@@ -518,6 +522,11 @@ projr_source <- function(
   if (!length(labels)) {
     return(invisible(TRUE))
   }
+  virtual <- intersect(labels, names(.yml_files_get()))
+  if (length(virtual)) {
+    .files_check()
+  }
+  labels <- setdiff(labels, virtual)
   .dir_require_writable_labels(labels)
   paths <- vapply(
     labels,
@@ -591,9 +600,11 @@ projr_source <- function(
       files <- record[["files"]]
       shape_ok <- !isTRUE(record$cas) ||
         {
-          path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
-          dir.exists(path) &&
-            all(unlist(record$directories) %in% .cas_read_dirs(path))
+          path <- .source_input_path(label)
+          label %in%
+            names(.yml_files_get()) ||
+            (dir.exists(path) &&
+              all(unlist(record$directories) %in% .cas_read_dirs(path)))
         }
       local_for_record <- .source_local_for(label, local[[label]], files)
       shape_ok &&
@@ -646,7 +657,7 @@ projr_source <- function(
         misses[[label]] <- "<directory tree>"
         next
       }
-      path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
+      path <- .source_input_path(label)
       record$staging <- file.path(stage(path), "cached")
       missing <- .content_cache_stage(
         root,
@@ -864,7 +875,8 @@ projr_source <- function(
   cache_record = NULL,
   source_key = NULL
 ) {
-  path <- projr_path_get_dir(label, create = FALSE, safe = FALSE)
+  path <- .source_input_path(label)
+  file_group <- .yml_files_get()[[label]]
   record <- .source_record_read(label, path)
   base <- record[["files"]]
   from <- .source_from(source, label)
@@ -957,7 +969,10 @@ projr_source <- function(
   if (isTRUE(cached$cas) || !is.null(store$cas)) {
     plan$cas <- TRUE
     if (is.null(cached)) {
-      .cas_store_preflight(store$cas, path)
+      .cas_store_preflight(
+        store$cas,
+        if (is.null(file_group)) path else workspace
+      )
       id <- .cas_get_reference(store, version, from)
       tree <- store$index$tree[
         store$index$reference == id & store$index$label == from
@@ -980,8 +995,9 @@ projr_source <- function(
           identical(record$snapshot, plan$snapshot) &&
           identical(record$selection, selection) &&
           identical(.source_local_for(label, local, base), base) &&
-          dir.exists(path) &&
-          all(unlist(record$directories) %in% .cas_read_dirs(path))
+          (!is.null(file_group) ||
+            (dir.exists(path) &&
+              all(unlist(record$directories) %in% .cas_read_dirs(path))))
       ) {
         plan$files <- base
         plan$directories <- unlist(record$directories, use.names = FALSE)
@@ -999,16 +1015,20 @@ projr_source <- function(
       plan$snapshot <- cached$snapshot
       plan$directories <- cached$directories
     }
-    plan$make_dirs <- if (!dir.exists(path)) {
-      c(".", plan$directories)
+    if (is.null(file_group)) {
+      plan$make_dirs <- if (!dir.exists(path)) {
+        c(".", plan$directories)
+      } else {
+        setdiff(plan$directories, .cas_read_dirs(path))
+      }
+      if (startsWith(source$strategy, "sync-")) {
+        plan$prune_dirs <- intersect(
+          setdiff(unlist(record$directories), plan$directories),
+          .cas_read_dirs(path)
+        )
+      }
     } else {
-      setdiff(plan$directories, .cas_read_dirs(path))
-    }
-    if (startsWith(source$strategy, "sync-")) {
-      plan$prune_dirs <- intersect(
-        setdiff(unlist(record$directories), plan$directories),
-        .cas_read_dirs(path)
-      )
+      plan$directories <- character()
     }
   }
   if (is.null(cached)) {
@@ -1060,6 +1080,12 @@ projr_source <- function(
     .source_stage_exclude
   )
   remote <- remote[setdiff(inputs, .source_managed_files(label))]
+  if (!is.null(file_group)) {
+    allowed <- unname(file_group$paths)
+    .files_targets(allowed, path)
+    remote <- remote[intersect(names(remote), allowed)]
+    plan$virtual <- TRUE
+  }
   plan[["files"]] <- remote
   retain <- function() {
     if (!is.null(cache_root) && is.null(cached) && !is.null(staging)) {
@@ -1210,7 +1236,8 @@ projr_source <- function(
 # stage: dev copies a local producer's latest dev build output. There is no
 # manifest, so the files are hashed as found.
 .source_plan_dev <- function(source, ref, stage, local) {
-  producer <- .source_dev_outputs(source, ref)
+  consumer <- .path_get()
+  producer <- .source_dev_outputs(source, ref, stage(consumer))
   cache <- .content_cache_enabled(source[["content"]])
   cache_root <- if (any(cache)) .content_cache_root()
   plans <- list()
@@ -1244,7 +1271,7 @@ projr_source <- function(
 
 # The caller orders the builds and keeps the producer output stable while the
 # report runs. Resolve each directory once without enumerating its files.
-.source_dev_outputs <- function(source, ref) {
+.source_dev_outputs <- function(source, ref, workspace = NULL) {
   .project_remote_with(.source_project_def(source), {
     root <- as.character(fs::path_real(.path_get()))
     version <- .version_get_v(required = FALSE)
@@ -1254,6 +1281,24 @@ projr_source <- function(
     dirs <- vapply(
       .source_from(source),
       function(label) {
+        group <- .yml_files_get()[[label]]
+        if (!is.null(group)) {
+          if (is.null(workspace)) {
+            stop(
+              "Use mode: copy for producer file group ",
+              label,
+              ".",
+              call. = FALSE
+            )
+          }
+          dest <- file.path(workspace, label)
+          files <- .build_files_present(unname(group$paths))
+          fs::dir_create(dest)
+          if (length(files) && !.dir_copy_file(files, root, dest)) {
+            stop("Cannot stage producer file group ", label, ".", call. = FALSE)
+          }
+          return(dest)
+        }
         dir <- projr_path_get_dir(
           label,
           create = FALSE,
@@ -1464,6 +1509,7 @@ projr_source <- function(
 }
 
 .source_install <- function(plans) {
+  .source_check_file_collisions(plans)
   # Record every rename, including fetch records, so a later label can fail
   # without leaving earlier labels partly updated.
   journal <- list()
@@ -1474,6 +1520,22 @@ projr_source <- function(
     if (!complete) {
       for (entry in rev(journal)) {
         path <- entry$path
+        if (isTRUE(entry$virtual)) {
+          safe <- tryCatch(
+            {
+              .files_targets(.path_force_rel(path, .path_get()))
+              TRUE
+            },
+            error = function(e) FALSE
+          )
+          if (!safe) {
+            if (!is.null(entry$original)) {
+              keep <- c(keep, dirname(entry$original))
+              warning("Original retained at ", entry$original, call. = FALSE)
+            }
+            next
+          }
+        }
         if (file.exists(path) || fs::link_exists(path)) {
           # The only directories installed here are empty after later writes
           # have been undone. Never recursively remove unexpected contents.
@@ -1499,8 +1561,12 @@ projr_source <- function(
     unlink(setdiff(backups, keep), recursive = TRUE, expand = FALSE)
     .source_stages_clear(plans)
   })
-  remember <- function(path, original = NULL) {
-    journal[[length(journal) + 1L]] <<- list(path = path, original = original)
+  remember <- function(path, original = NULL, virtual = FALSE) {
+    journal[[length(journal) + 1L]] <<- list(
+      path = path,
+      original = original,
+      virtual = virtual
+    )
   }
   make_dir <- function(path) {
     if (dir.exists(path)) {
@@ -1512,7 +1578,7 @@ projr_source <- function(
     }
     remember(path)
   }
-  save_path <- function(path, backup) {
+  save_path <- function(path, backup, virtual = FALSE) {
     original <- NULL
     if (file.exists(path) || fs::link_exists(path)) {
       if (
@@ -1524,7 +1590,7 @@ projr_source <- function(
       original <- tempfile(tmpdir = backup)
       .source_move(path, original)
     }
-    remember(path, original)
+    remember(path, original, virtual)
   }
   for (plan in plans) {
     if (!plan[["status"]] %in% c("present", "pinned")) {
@@ -1542,14 +1608,23 @@ projr_source <- function(
         length(plan$make_dirs) ||
         length(plan$prune_dirs)
     ) {
-      backup <- .source_stage_dir(path)
+      virtual <- isTRUE(plan$virtual)
+      backup <- .source_stage_dir(
+        if (virtual) file.path(path, ".projr") else path
+      )
       backups <- c(backups, backup)
+      target_for <- function(file) {
+        if (virtual) .files_targets(file, path) else file.path(path, file)
+      }
       for (file in plan[["delete"]]) {
-        target <- file.path(path, file)
+        target <- target_for(file)
         if (!file.exists(target)) {
           next
         }
-        save_path(target, backup)
+        save_path(target, backup, virtual)
+        if (virtual) {
+          next
+        }
         dir <- dirname(file)
         while (
           dir != "." &&
@@ -1573,11 +1648,11 @@ projr_source <- function(
         make_dir(if (dir == ".") path else file.path(path, dir))
       }
       for (file in plan[["write"]]) {
-        target <- file.path(path, file)
+        target <- target_for(file)
         make_dir(dirname(target))
-        save_path(target, backup)
+        save_path(target_for(file), backup, virtual)
         source <- file.path(plan[["staging"]], file)
-        .source_move(source, target)
+        .source_move(source, target_for(file))
       }
     }
     record <- .source_record_path(plan[["label"]], path)
@@ -1635,10 +1710,12 @@ projr_source <- function(
 
 # Local file hashes, without the LICENSE projr writes into a licensed folder.
 .source_local_hashes <- function(label, expected = NULL, path = NULL) {
+  group <- .yml_files_get()[[label]]
   hashes <- .restore_build_hashes(
-    path %||% projr_path_get_dir(label, create = FALSE, safe = FALSE),
+    path %||% .source_input_path(label),
     expected = expected,
-    dir_exc = .source_stage_exclude
+    dir_exc = .source_stage_exclude,
+    only = if (!is.null(group)) .build_files_present(unname(group$paths))
   )
   hashes[setdiff(names(hashes), .source_managed_files(label))]
 }
@@ -1777,4 +1854,38 @@ projr_source <- function(
   })
   names(entries) <- vapply(records, `[[`, character(1L), "label")
   entries
+}
+
+.source_input_path <- function(label) {
+  if (label %in% names(.yml_files_get())) {
+    return(.path_get())
+  }
+  projr_path_get_dir(label, create = FALSE, safe = FALSE)
+}
+
+.source_check_file_collisions <- function(plans) {
+  if (!any(vapply(plans, function(plan) isTRUE(plan$virtual), logical(1)))) {
+    return(invisible(NULL))
+  }
+  targets <- lapply(plans, function(plan) {
+    paths <- c(plan$write, plan$delete)
+    if (!length(paths)) {
+      return(character())
+    }
+    values <- c(
+      unname(.hash_file(file.path(plan$staging, plan$write))),
+      rep(NA_character_, length(plan$delete))
+    )
+    stats::setNames(values, tolower(fs::path_abs(paths, start = plan$path)))
+  })
+  paths <- names(unlist(unname(targets)))
+  for (path in unique(paths[duplicated(paths)])) {
+    values <- unique(unlist(lapply(targets, function(set) {
+      set[names(set) == path]
+    })))
+    if (length(values) > 1L) {
+      stop("Sources disagree at ", path, ".", call. = FALSE)
+    }
+  }
+  invisible(NULL)
 }

@@ -1,0 +1,384 @@
+test_that("files-only builds publish, restore and fetch exact project paths", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files:",
+      "  raw-sample: data/survey.csv",
+      "  output-model: data/results.csv",
+      "remotes:",
+      "  local:",
+      "    archive: {path: archive}",
+      "build:",
+      "  dest: archive",
+      "  git: false",
+      "  renv: never",
+      "  scripts: analysis.R"
+    ),
+    "_projr.yml"
+  )
+  fs::dir_create("data")
+  writeLines("survey", "data/survey.csv")
+  writeLines("keep", "data/notes.txt")
+  writeLines(
+    "writeLines(readLines('data/survey.csv'), 'data/results.csv')",
+    "analysis.R"
+  )
+  expect_true(projr_build_patch(project = root, clear_output = "pre"))
+  expect_identical(
+    projr_manifest_file_history(
+      "data/results.csv",
+      label = "files-output-model"
+    )$fn,
+    "data/results.csv"
+  )
+  writeLines("edit", "data/results.csv")
+  expect_error(projr_restore("files-output-model"), "clear = TRUE")
+  expect_identical(readLines("data/results.csv"), "edit")
+  projr_restore("files-output-model", clear = TRUE)
+  expect_identical(readLines("data/results.csv"), "survey")
+
+  unlink("data/survey.csv")
+  projr_source("files-raw-sample", strategy = "sync-purge")
+  expect_identical(readLines("data/survey.csv"), "survey")
+  expect_identical(readLines("data/notes.txt"), "keep")
+})
+
+test_that("file outputs follow missing and rollback policies in both build modes", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files:",
+      "  raw: survey.csv",
+      "  output: [results.csv, extra.csv]",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  scripts: analysis.R",
+      "  hooks: {pre: check.R}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("writeLines('ran', 'marker')", "check.R")
+  writeLines("writeLines('analysis', 'results.csv')", "analysis.R")
+  expect_error(projr_build_patch(project = root), "files-raw is missing")
+  expect_false(file.exists("marker"))
+  warnings <- character()
+  withCallingHandlers(projr_build_dev(project = root), warning = function(w) {
+    warnings <<- c(warnings, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  expect_match(warnings[[1L]], "files-raw is missing")
+  expect_match(warnings[[2L]], "files-output is missing")
+  expect_identical(readLines("results.csv"), "analysis")
+
+  writeLines("input", "survey.csv")
+  writeLines("new", "extra.csv")
+  writeLines("old", "results.csv")
+  writeLines("keep", "notes.txt")
+  writeLines("writeLines('replacement', 'results.csv')", "analysis.R")
+  expect_error(
+    projr_build_patch(project = root, clear_output = "post"),
+    "files-output is missing: extra.csv"
+  )
+  expect_identical(readLines("results.csv"), "old")
+  expect_identical(readLines("extra.csv"), "new")
+  expect_identical(readLines("notes.txt"), "keep")
+
+  unlink("extra.csv")
+  writeLines(
+    c(
+      "writeLines('replacement', 'results.csv')",
+      "writeLines('extra', 'extra.csv')",
+      "stop('analysis failed')"
+    ),
+    "analysis.R"
+  )
+  expect_error(
+    projr_build_patch(project = root, clear_output = "pre"),
+    "analysis failed"
+  )
+  expect_identical(readLines("results.csv"), "old")
+  expect_false(file.exists("extra.csv"))
+})
+
+test_that("virtual and physical output clearing respect virtual raw files", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files:",
+      "  raw: data/survey.csv",
+      "directories:",
+      "  output: {path: data}",
+      "build: {git: false, scripts: []}"
+    ),
+    "_projr.yml"
+  )
+  fs::dir_create("data")
+  writeLines("input", "data/survey.csv")
+  expect_error(
+    projr_build_patch(project = root, clear_output = "pre"),
+    "overlaps raw input"
+  )
+  expect_identical(readLines("data/survey.csv"), "input")
+})
+
+test_that("rechecking a declared file refuses a replaced parent symlink", {
+  skip_if(.is_test_select())
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  outside <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(c("files:", "  output: results/table.csv"), "_projr.yml")
+  fs::dir_create("results")
+  writeLines("outside file", file.path(outside, "table.csv"))
+  expect_true(projr_yml_check())
+  unlink("results", recursive = TRUE)
+  expect_true(file.symlink(outside, "results"))
+  expect_error(.build_files_clear("results/table.csv"), "through the link")
+  expect_identical(readLines(file.path(outside, "table.csv")), "outside file")
+})
+
+for (backend in c("github", "hf", "s3", "zenodo")) {
+  test_that(paste("file groups round-trip through", backend), {
+    skip_if(.is_test_select())
+    skip_if(.is_test_cran())
+    root <- withr::local_tempdir()
+    withr::local_dir(root)
+    remote <- switch(
+      backend,
+      github = {
+        .test_local_github_releases("archive")
+        list(repo = "fixture/project", tag = "archive")
+      },
+      hf = {
+        .test_hf_fake()
+        list(repo = "fixture/project")
+      },
+      s3 = {
+        target <- .test_s3_bucket()
+        c(
+          target[setdiff(names(target), "scope")],
+          list(prefix = .test_s3_k(target, "files"))
+        )
+      },
+      zenodo = {
+        zenodo <- .test_local_zenodo()
+        list(concept = 100L, prefix = "study")
+      }
+    )
+    yaml::write_yaml(
+      list(
+        files = list(raw = "data/input.txt", output = "data/output.txt"),
+        remotes = stats::setNames(list(list(archive = remote)), backend),
+        build = list(
+          dest = "archive",
+          git = FALSE,
+          renv = "never",
+          scripts = list()
+        )
+      ),
+      "_projr.yml"
+    )
+    dir.create("data")
+    writeLines("input", "data/input.txt")
+    writeLines("output", "data/output.txt")
+    writeLines("keep", "data/unrelated.txt")
+    expect_true(projr_build_patch(project = root))
+    if (backend == "zenodo") {
+      zenodo$record <- zenodo$draft
+      zenodo$draft <- NULL
+    }
+    unlink(c("data/input.txt", "data/output.txt"))
+    projr_restore(
+      c("files-raw", "files-output"),
+      destination = "archive",
+      clear = TRUE
+    )
+    expect_identical(readLines("data/input.txt"), "input")
+    expect_identical(readLines("data/output.txt"), "output")
+    expect_identical(readLines("data/unrelated.txt"), "keep")
+  })
+}
+
+test_that("a local latest destination checks only its selected file payloads", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  config <- list(
+    files = list(raw = "manifests/summary.csv", output = "result.csv"),
+    remotes = list(
+      local = list(
+        flat = list(
+          path = "flat",
+          structure = "latest",
+          `path-append-label` = FALSE
+        ),
+        archive = list(path = "archive")
+      )
+    ),
+    build = list(
+      git = FALSE,
+      scripts = list(),
+      dest = list(
+        flat = list(content = "files-raw"),
+        archive = list(content = "files-output")
+      )
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  dir.create("manifests")
+  writeLines("data", "manifests/summary.csv")
+  writeLines("data", "result.csv")
+  expect_error(projr_build_patch(project = root), "flat.*reserves these paths")
+  expect_false(dir.exists("flat"))
+  expect_false(dir.exists("archive"))
+
+  config$build$dest <- list(
+    archive = list(content = "files-raw"),
+    flat = list(content = "files-output")
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch(project = root))
+  expect_identical(readLines("flat/result.csv"), "data")
+})
+
+test_that("root docs collection protects the actual declared paths", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c(
+      "directories: {docs: {path: '.'}}",
+      "files: {raw: data/survey.csv}"
+    ),
+    "_projr.yml"
+  )
+  fs::dir_create(c("data", ".projr/docs/data"))
+  writeLines("raw", "data/survey.csv")
+  writeLines("rendered", ".projr/docs/data/survey.csv")
+  expect_error(
+    .build_move_project_docs(".projr/docs", "."),
+    "rendered output conflicts",
+    ignore.case = TRUE
+  )
+  expect_identical(readLines("data/survey.csv"), "raw")
+  file.rename(".projr/docs/data/survey.csv", ".projr/docs/data/report.html")
+  .build_move_project_docs(".projr/docs", ".")
+  expect_identical(readLines("data/report.html"), "rendered")
+  expect_identical(readLines("data/survey.csv"), "raw")
+})
+
+test_that("build.source installs a producer file group before hooks", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  producer <- file.path(base, "producer")
+  consumer <- file.path(base, "consumer")
+  fs::dir_create(c(producer, consumer))
+  writeLines(
+    "files: {output: data/survey.csv}",
+    file.path(producer, "_projr.yml")
+  )
+  dir.create(file.path(producer, "data"))
+  writeLines("survey", file.path(producer, "data/survey.csv"))
+  writeLines("producer notes", file.path(producer, "data/notes.txt"))
+
+  withr::local_dir(consumer)
+  writeLines(
+    c(
+      "files: {raw: data/survey.csv}",
+      "remotes:",
+      "  project:",
+      "    survey: {path: ../producer, stage: dev}",
+      "build:",
+      "  git: false",
+      "  source:",
+      "    survey: {content: {files-raw: files-output}}",
+      "dev:",
+      "  scripts: []",
+      "  hooks: {pre: hook.R}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    "writeLines(readLines('data/survey.csv'), 'observed.txt')",
+    "hook.R"
+  )
+  expect_true(projr_build_dev(project = consumer))
+  expect_identical(readLines("observed.txt"), "survey")
+  expect_false(file.exists("data/notes.txt"))
+})
+
+test_that("a physical output and file group can publish the same collected file", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files: {output: results/table.csv}",
+      "directories: {output: {path: results}}",
+      "build: {git: false, renv: never, scripts: analysis.R}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    "writeLines('table', projr::projr_path_get('output', 'table.csv'))",
+    "analysis.R"
+  )
+  expect_true(projr_build_patch(project = root))
+  expect_identical(readLines("results/table.csv"), "table")
+  expect_identical(
+    projr_manifest_file_history(
+      "results/table.csv",
+      label = "files-output"
+    )$hash,
+    projr_manifest_file_history("table.csv", label = "output")$hash
+  )
+})
+
+test_that("file groups leave script-selection errors in the build log", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c("files: {raw: survey.csv}", "build: {git: false, scripts: missing.R}"),
+    "_projr.yml"
+  )
+
+  expect_error(projr_build_dev(project = root), "missing[.]R")
+  logs <- list.files(
+    ".projr/logs/dev",
+    "\\.qmd$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
+  expect_length(logs, 1L)
+  expect_true(any(grepl("missing.R", readLines(logs), fixed = TRUE)))
+})
+
+test_that("standalone render paths are reserved for docs collection", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files: {output: report.pdf}",
+      "directories: {docs: {path: docs}}",
+      "build: {git: false, scripts: report.Rmd}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c("---", "output: pdf_document", "---", "", "Report"),
+    "report.Rmd"
+  )
+  expect_error(
+    projr_build_patch(project = root),
+    "Rendered output conflicts.*report[.]pdf"
+  )
+  expect_false(file.exists("VERSION"))
+})

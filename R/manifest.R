@@ -15,10 +15,13 @@
   version <- .version_v_add(version %||% projr_version_get())
   directories <- vapply(
     label,
-    projr_path_get_dir,
+    function(label) {
+      if (label %in% names(.yml_files_get())) {
+        return(.build_files_payload(label))
+      }
+      projr_path_get_dir(label, safe = !output_run, format = "absolute")
+    },
     character(1),
-    safe = !output_run,
-    format = "absolute",
     USE.NAMES = FALSE
   )
   files <- Map(
