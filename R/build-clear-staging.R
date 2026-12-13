@@ -29,7 +29,7 @@
       logical(1L)
     )
     if (anyNA(matched)) {
-      stop("Cannot determine staging cleanup selection for ", path, call. = FALSE)
+      stop("Unknown staging selection for ", path, call. = FALSE)
     }
     any(matched)
   }
