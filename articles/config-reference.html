@@ -1966,8 +1966,10 @@ last part or <code>1</code>/<code>9000</code> in place of
 <td><code>major.minor.patch-dev</code></td>
 <td>For a stable version such as <code>1.2</code>, use
 <code>major.minor-dev</code>. The default requires a patch component, as
-in <code>1.2.0</code>. <code>metadata.version-format</code> is the older
-location.</td>
+in <code>1.2.0</code>. The separator must match the format. A final
+<code>1</code> or <code>9000</code> fixes the development suffix and is
+omitted for stable versions. <code>metadata.version-format</code> is the
+older location.</td>
 </tr>
 <tr class="even">
 <td><code>settings.self-contained-html</code></td>

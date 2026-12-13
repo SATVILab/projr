@@ -44,6 +44,11 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="projr-development-version">projr (development version)<a class="anchor" aria-label="anchor" href="#projr-development-version"></a></h2>
+<ul><li>All 18 documented version formats now support stable and development versions, including major-only versions and fixed <code>1</code> or <code>9000</code> suffixes. Version reads reject misplaced separators instead of silently changing a development version such as <code>1.2-1</code> into the stable version <code>1.2.1</code>.</li>
+<li>Archive comparisons accept major-only versions. Requesting a bump absent from the configured format now names the missing component before the build.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.25.1" id="projr-0251">projr 0.25.1<a class="anchor" aria-label="anchor" href="#projr-0251"></a></h2>
 <ul><li>Version reads and development builds now report a component count mismatch before formatting or incrementing a version. For a stable version such as <code>1.2</code>, set <code>settings.version-format</code> to <code>major.minor-dev</code> (<a href="https://github.com/SATVILab/projr/issues/1336" class="external-link">#1336</a>).</li>
 </ul></div>
