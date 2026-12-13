@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.25.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.25.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -1964,8 +1964,10 @@ last part or <code>1</code>/<code>9000</code> in place of
 <code>dev</code>
 </td>
 <td><code>major.minor.patch-dev</code></td>
-<td>
-<code>metadata.version-format</code> is the older location.</td>
+<td>For a stable version such as <code>1.2</code>, use
+<code>major.minor-dev</code>. The default requires a patch component, as
+in <code>1.2.0</code>. <code>metadata.version-format</code> is the older
+location.</td>
 </tr>
 <tr class="even">
 <td><code>settings.self-contained-html</code></td>

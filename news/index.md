@@ -1,5 +1,13 @@
 # Changelog
 
+## projr 0.25.1
+
+- Version reads and development builds now report a component count
+  mismatch before formatting or incrementing a version. For a stable
+  version such as `1.2`, set `settings.version-format` to
+  `major.minor-dev`
+  ([\#1336](https://github.com/SATVILab/projr/issues/1336)).
+
 ## projr 0.25.0
 
 - Development builds accept `clear_staging` and `dev.clear-staging` to
