@@ -17,7 +17,7 @@ abstract: Run R scripts and render 'Quarto', 'R Markdown' and 'bookdown' documen
 authors:
 - family-names: Rodo
   given-names: Miguel
-  email: miguel.rodo@uct.ac.za
+  email: miguel.rodo@outlook.com
   orcid: https://orcid.org/0000-0002-2036-4878
 preferred-citation:
   type: manual
@@ -25,7 +25,7 @@ preferred-citation:
   authors:
   - family-names: Rodo
     given-names: Miguel
-    email: miguel.rodo@uct.ac.za
+    email: miguel.rodo@outlook.com
     orcid: https://orcid.org/0000-0002-2036-4878
   year: '2026'
   notes: R package version 0.23.3
@@ -36,7 +36,7 @@ url: https://satvilab.github.io/projr/
 contact:
 - family-names: Rodo
   given-names: Miguel
-  email: miguel.rodo@uct.ac.za
+  email: miguel.rodo@outlook.com
   orcid: https://orcid.org/0000-0002-2036-4878
 references:
 - type: software
