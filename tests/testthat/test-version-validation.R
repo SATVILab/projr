@@ -467,3 +467,19 @@ test_that(".version_is_earlier works with variable-length versions", {
   expect_true(.version_is_earlier("v1.2.3-1", "v1.2.3-2"))
   expect_true(.version_is_earlier("v1.2-1", "v1.2.3"))
 })
+
+test_that("version reads and development planning respect the configured format", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {renv: false}", "_projr.yml")
+  writeLines(c("Package: example", "Version: 1.2"), "DESCRIPTION")
+
+  expect_error(
+    projr_version_get(),
+    "1.2.*settings.version-format.*major.minor.patch-dev"
+  )
+  expect_error(.version_run_onwards_get(NULL), "settings.version-format")
+
+  writeLines("settings: {version-format: major.minor-dev}", "_projr.yml")
+  expect_identical(projr_version_get(), "1.2")
+  expect_identical(.version_run_onwards_get(NULL)$desc[["run"]], "1.2-1")
+})
