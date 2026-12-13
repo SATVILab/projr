@@ -8,7 +8,30 @@
   include <- patterns[!negative]
   exclude <- substring(patterns[negative], 2L)
   matches <- function(path, patterns) {
-    any(vapply(patterns, grepl, logical(1L), x = path, perl = TRUE))
+    matched <- vapply(
+      patterns,
+      function(pattern) {
+        withCallingHandlers(
+          grepl(pattern, path, perl = TRUE),
+          warning = function(w) {
+            stop(
+              "Cannot match staging cleanup regular expression ",
+              pattern,
+              " against ",
+              path,
+              ": ",
+              conditionMessage(w),
+              call. = FALSE
+            )
+          }
+        )
+      },
+      logical(1L)
+    )
+    if (anyNA(matched)) {
+      stop("Cannot determine staging cleanup selection for ", path, call. = FALSE)
+    }
+    any(matched)
   }
   keep <- list(whole = FALSE, paths = character())
   walk <- function(path, selected = FALSE) {

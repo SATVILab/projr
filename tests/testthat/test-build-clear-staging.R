@@ -165,3 +165,31 @@ test_that("production builds ignore the development staging policy", {
   expect_identical(readLines("results/new.txt"), "new")
   expect_false(file.exists("results/stale.txt"))
 })
+
+test_that("regex match errors abort staging cleanup before any deletion", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  yaml::write_yaml(list(directories = list()), "_projr.yml")
+  root <- projr_path_get_cache_build_dir(create = TRUE)
+  # Force a PCRE match-limit warning without relying on machine speed or
+  # the process's default match limit. A syntax check on "" still succeeds.
+  name <- paste0(strrep("a", 40), "b")
+  pattern <- "(*LIMIT_MATCH=10)(*NO_START_OPT)(*NO_AUTO_POSSESS)(a+)+$"
+  expect_false(grepl(pattern, "", perl = TRUE))
+  expect_warning(grepl(pattern, name, perl = TRUE), "match limit")
+  for (dir in c("000-first", name, "zzz-last")) {
+    fs::dir_create(file.path(root, dir))
+    writeLines("keep", file.path(root, dir, "data.txt"))
+  }
+  before <- tools::md5sum(fs::dir_ls(root, recurse = TRUE, type = "file"))
+  for (spec in c(pattern, paste0("!", pattern))) {
+    expect_error(
+      .dir_clear_pre_cache_version(spec),
+      "Cannot match staging cleanup regular expression"
+    )
+    expect_identical(
+      tools::md5sum(fs::dir_ls(root, recurse = TRUE, type = "file")),
+      before
+    )
+  }
+})
