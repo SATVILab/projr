@@ -19,7 +19,8 @@ projr_build_dev(
   pipeline = NULL,
   clear_output = "never",
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  clear_staging = NULL
 )
 ```
 
@@ -124,6 +125,20 @@ projr_build_dev(
   Run all selected stages afresh with `TRUE`, or supply exact
   pipeline-qualified names such as `"primary:fit"`. The default `FALSE`
   reuses stages whose declared inputs and outputs still match.
+
+- clear_staging:
+
+  `NULL`, a logical scalar, or a character vector of regular expressions
+  matching directory paths relative to the current development staging
+  directory, with forward slashes. `NULL` uses `dev.clear-staging`,
+  defaulting to `TRUE` (the existing cleanup). `FALSE` retains staging.
+  Positive patterns select directory subtrees; prefix a pattern with `!`
+  to protect matching subtrees, even inside a selected parent. With only
+  exclusions, start with the default eligible directories. An explicit
+  empty vector clears nothing. The staging root, its root-level files
+  and the reserved `old` directory are never selected. Explicit positive
+  patterns can select `docs`. Production builds always use their
+  existing staging cleanup.
 
 ## Value
 

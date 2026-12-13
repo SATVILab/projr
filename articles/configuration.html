@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.25.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -790,12 +790,22 @@ when production builds clear the final output directories. The
 precedence.</td>
 </tr>
 <tr class="even">
+<td><code>dev.clear-staging</code></td>
+<td>
+<code>true</code> (default), <code>false</code>, or a
+string/sequence of regular expressions for directories in the current
+development staging folder. A quoted <code>!</code> prefix protects
+matching subtrees. The <code>clear_staging</code> argument overrides the
+active configuration; <code>NULL</code> uses it. See <a href="build-process.html">Build process</a> for examples and protected
+paths.</td>
+</tr>
+<tr class="odd">
 <td><code>build.cite</code></td>
 <td>A boolean or a mapping of booleans <code>cff</code>,
 <code>inst-citation</code>, and <code>codemeta</code>. Selects citation
 files for production build updates.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.version-format</code></td>
 <td>Defaults to <code>major.minor.patch-dev</code>. Supported formats
 also allow <code>major.minor</code> or <code>major</code> before the
@@ -803,7 +813,7 @@ development component, a dot separator before it, and a final
 <code>1</code> or <code>9000</code> in place of <code>dev</code>. The
 older location <code>metadata.version-format</code> is still read.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.self-contained-html</code></td>
 <td>Defaults to <code>true</code>: standalone Quarto and R Markdown HTML
 documents embed their images and other resources so each file opens
@@ -815,7 +825,7 @@ alongside its HTML). A document’s own <code>embed-resources</code>,
 one passed through <code>args_engine</code>, takes precedence. Quarto
 and Bookdown projects are unaffected.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>parameters</code></td>
 <td>Project-specific values available inside scripts, for example
 <code>parameters: {seed: 42}</code> and

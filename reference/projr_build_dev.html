@@ -17,7 +17,7 @@ such as 0.0.2-1. Staged outputs are available in the build folder,
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.25.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -73,7 +73,8 @@ such as <code>0.0.2-1</code>. Staged outputs are available in the build folder,
 <span>  pipeline <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  clear_output <span class="op">=</span> <span class="st">"never"</span>,</span>
 <span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  clear_staging <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -173,6 +174,20 @@ may also need approval through <code><a href="projr_path_allow.html">projr_path_
 <dd><p>Run all selected stages afresh with <code>TRUE</code>, or supply
 exact pipeline-qualified names such as <code>"primary:fit"</code>. The default
 <code>FALSE</code> reuses stages whose declared inputs and outputs still match.</p></dd>
+
+
+<dt id="arg-clear-staging">clear_staging<a class="anchor" aria-label="anchor" href="#arg-clear-staging"></a></dt>
+<dd><p><code>NULL</code>, a logical scalar, or a character vector of
+regular expressions matching directory paths relative to the current
+development staging directory, with forward slashes. <code>NULL</code> uses
+<code>dev.clear-staging</code>, defaulting to <code>TRUE</code> (the existing cleanup).
+<code>FALSE</code> retains staging. Positive patterns select directory subtrees;
+prefix a pattern with <code>!</code> to protect matching subtrees, even inside a
+selected parent. With only exclusions, start with the default eligible
+directories. An explicit empty vector clears nothing. The staging
+root, its root-level files and the reserved <code>old</code> directory are never
+selected. Explicit positive patterns can select <code>docs</code>. Production
+builds always use their existing staging cleanup.</p></dd>
 
 </dl></div>
     <div class="section level2">

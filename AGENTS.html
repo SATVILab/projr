@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.25.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -483,6 +483,7 @@
 <p>Optimise for operational simplicity, reliability, reproducibility and recoverability. Assume capable coding agents will maintain the implementation. Additional implementation complexity is acceptable when it demonstrably improves these properties or reduces human intervention. Prefer the simplest design that achieves those outcomes. Avoid unnecessary coupling, dependencies and failure modes. Preserve deliberate safeguards unless they are redundant, obsolete or better addressed by a simpler design.</p>
 <p>Keep scientific assumptions, statistical methods, data transformations and analytical decisions transparent, independently testable and understandable to human researchers.</p>
 <p>Development builds never clear final local output directories via <code>clear_output</code>, <code>build.clear-output</code> or <code>PROJR_CLEAR_OUTPUT</code>. Keep the legacy development argument accepted; staging cleanup is independent of final-output clearing.</p>
+<p>Development builds accept <code>clear_staging = NULL</code> (resolve <code>dev.clear-staging</code>, default true). True uses the existing active staging cleanup, false or an empty sequence retains staging, positive regular expressions select relative directory subtrees, and quoted exclusions beginning with <code>!</code> protect subtrees, even inside selected parents. Preserve the staging root, root-level files and reserved <code>old</code>; default/exclusions-only preserve top-level <code>docs</code> as well. Never traverse links during selective cleanup. Profiles replace this setting whole. Production staging remains unchanged, as does <code>dev.clear-old-builds</code>.</p>
 </div>
 </div>
 

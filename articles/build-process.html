@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.25.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -335,11 +335,37 @@ files that were there before the build and are unchanged</li>
 <span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">clear-output</span><span class="kw">:</span><span class="at"> pre</span></span></code></pre></div>
 <p>The argument takes precedence over <code>PROJR_CLEAR_OUTPUT</code>,
 which takes precedence over <code>build.clear-output</code>.</p>
-<p>Safe directories (in the build folder,
-e.g. <code>.projr/v0.0.2/output</code>) are always cleared. Unsafe
+<p>Production builds retain their existing staging cleanup. Unsafe
 directories (final locations, e.g. <code>_output</code>) follow the
 setting above only in production builds. Development builds do not clear
 final outputs.</p>
+<p>Development staging is cleared by default, once per build invocation,
+not between pipelines. Set <code>dev.clear-staging: false</code> to
+accumulate results in the current development folder, or override the
+setting for one build:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>pipeline <span class="op">=</span> <span class="st">"semester-1"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>pipeline <span class="op">=</span> <span class="st">"semester-2"</span>, clear_staging <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<p>To retain a particular subtree while clearing the rest of the default
+eligible staging directories:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">clear-staging</span><span class="kw">:</span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="st">'!^output/semester-1$'</span></span></code></pre></div>
+<p>Regular expressions match directory paths relative to the current
+staging root (for example, <code>output/semester-1</code>), using
+forward slashes. A matching positive expression clears that subtree. A
+quoted expression starting with <code>!</code> protects it and its
+descendants, even if a parent is selected. When only exclusions are
+given, start with the default eligible directories. An invalid
+expression or a matching error, including a regex match-limit warning,
+stops selective cleanup before anything is removed. The default
+preserves root-level files and the top-level <code>old</code> and
+<code>docs</code> directories. Explicit positive expressions can select
+<code>docs</code>; <code>old</code> remains protected. Selective cleanup
+does not follow or remove symlinks or special entries. It does not clear
+earlier versions, ordinary cache directories, or final local output
+directories. Retained files may be stale; the project author is
+responsible for choosing which to refresh.</p>
 </div>
 <div class="section level4">
 <h4 id="pre-build-manifest">Pre-build manifest<a class="anchor" aria-label="anchor" href="#pre-build-manifest"></a>
@@ -456,7 +482,7 @@ top-level R and Python scripts.</p>
 <p>If the build uses one engine, pass its options directly in
 <code>args_engine</code>. For example, this renders two standalone R
 Markdown documents quietly.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span></span>
 <span>  scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"summary.Rmd"</span>, <span class="st">"appendix.Rmd"</span><span class="op">)</span>,</span>
 <span>  args_engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -465,7 +491,7 @@ Markdown documents quietly.</p>
 name. For example, this builds a Quarto project with its
 <code>print</code> profile and renders a standalone R Markdown appendix
 quietly.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span></span>
 <span>  scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"index.qmd"</span>, <span class="st">"appendix.Rmd"</span><span class="op">)</span>,</span>
 <span>  args_engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -498,7 +524,7 @@ hooks run in a separate Python process from the project root, using
 and inherit the build’s environment variables such as
 <code>PROJR_BUILD_VERSION</code>. See
 <code><a href="../articles/scripts-and-hooks.html">vignette("scripts-and-hooks")</a></code>.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span>, safe <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/write.table.html" class="external-link">write.csv</a></span><span class="op">(</span><span class="va">results</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out_dir</span>, <span class="st">"results.csv"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <hr>
@@ -528,18 +554,18 @@ survives even if its size and modification time match the old file.</p>
 <p>An output directory can include other declared directories by label.
 For example, to publish a bundle of raw measurements, rendered reports
 and tables, configure the receiving output:</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="at">  </span><span class="fu">cache</span><span class="kw">:</span></span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _tmp</span></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-measurements</span><span class="kw">:</span></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> inputs/measurements</span></span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="at">  </span><span class="fu">docs</span><span class="kw">:</span></span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> reports</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="at">  </span><span class="fu">output-tables</span><span class="kw">:</span></span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> tables</span></span>
-<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="at">  </span><span class="fu">output-bundle</span><span class="kw">:</span></span>
-<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> publication</span></span>
-<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a><span class="at">    </span><span class="fu">include</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-measurements</span><span class="kw">,</span><span class="at"> docs</span><span class="kw">,</span><span class="at"> output-tables</span><span class="kw">]</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="at">  </span><span class="fu">cache</span><span class="kw">:</span></span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> _tmp</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="at">  </span><span class="fu">raw-measurements</span><span class="kw">:</span></span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> inputs/measurements</span></span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="at">  </span><span class="fu">docs</span><span class="kw">:</span></span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> reports</span></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="at">  </span><span class="fu">output-tables</span><span class="kw">:</span></span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> tables</span></span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="at">  </span><span class="fu">output-bundle</span><span class="kw">:</span></span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> publication</span></span>
+<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a><span class="at">    </span><span class="fu">include</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-measurements</span><span class="kw">,</span><span class="at"> docs</span><span class="kw">,</span><span class="at"> output-tables</span><span class="kw">]</span></span></code></pre></div>
 <p>This creates <code>publication/raw-measurements/</code>,
 <code>publication/docs/</code> and
 <code>publication/output-tables/</code>. Development builds collect the
@@ -596,7 +622,7 @@ in a directory, the summary lists the affected files. Use
 <code><a href="../reference/projr_buildlog.html">projr_buildlog()</a></code> to read the latest record as an R list. To
 read a specific build, supply its version. Render one build as Markdown
 or omit the version to render the full history.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_buildlog.html">projr_buildlog</a></span><span class="op">(</span><span class="st">"0.0.2"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/projr_buildlog_render.html">projr_buildlog_render</a></span><span class="op">(</span><span class="st">"0.0.2"</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></code></pre></div>
 <p>projr writes the record and changelog before rendering the README. To
@@ -605,7 +631,7 @@ projr::projr_buildlog()$version`</code>. In an R chunk with
 <code>results = "asis"</code>, include the changelog or link to a
 configured GitHub archive. This example uses a destination named
 <code>archive</code> with its repository recorded.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_changelog.html">projr_changelog</a></span><span class="op">(</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">release</span> <span class="op">&lt;-</span> <span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_buildlog.html">projr_buildlog</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">destinations</span><span class="op">$</span><span class="va">github</span><span class="op">$</span><span class="va">archive</span></span>
@@ -631,13 +657,13 @@ commit before projr sends files to an archive. If another collaborator
 advances the branch during the build, the rejected push leaves the local
 commits available for recovery. See <a href="collaboration.html">Collaboration</a>.</p>
 <p>Configure git behavior in <code>_projr.yml</code>:</p>
-<div class="sourceCode" id="cb17"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
-<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a><span class="at">    </span><span class="fu">commit</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="at">    </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
-<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="at">    </span><span class="fu">add-untracked</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a><span class="at">    </span><span class="fu">commit</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a><span class="at">    </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a><span class="at">    </span><span class="fu">add-untracked</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
 <p>Or from R:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/yml-git.html">projr_yml_git_set</a></span><span class="op">(</span>commit <span class="op">=</span> <span class="cn">TRUE</span>, push <span class="op">=</span> <span class="cn">TRUE</span>, add_untracked <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
@@ -698,7 +724,7 @@ snapshots</td>
 <p>For quick archiving without editing <code>_projr.yml</code>, use the
 <code>archive_github</code> or <code>archive_local</code>
 parameters:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Archive declared raw, output and docs directories to a GitHub release</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"Release v0.0.2"</span>, archive_github <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
@@ -753,7 +779,7 @@ history and writes subsequent updates under
 <code>.projr/manifests/</code>.</p>
 <p>Use these functions in the analysis checkout to query its recorded
 history.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Changes between two versions</span></span>
 <span><span class="va">changes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span><span class="st">"0.0.1"</span>, <span class="st">"0.0.2"</span><span class="op">)</span></span>
 <span><span class="va">changes</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"label"</span>, <span class="st">"fn"</span>, <span class="st">"change_type"</span><span class="op">)</span><span class="op">]</span></span>
@@ -796,7 +822,7 @@ history.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_OUTPUT_LEVEL <span class="op">=</span> <span class="st">"debug"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"Debug run"</span><span class="op">)</span></span></code></pre></div>
 <p>Standard output follows the work selected for this build. For
@@ -830,10 +856,10 @@ same detail to its own log under <code>.projr/logs/source/</code> and
 prints the log’s path.</p>
 <p>History tracking (<code>builds.md</code>) is always maintained.
 Detailed per-build logs can be disabled:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_LOG_DETAILED <span class="op">=</span> <span class="st">"FALSE"</span><span class="op">)</span></span></code></pre></div>
 <p>View or clear logs:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_log_view.html">projr_log_view</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_log_clear.html">projr_log_clear</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -843,7 +869,7 @@ Detailed per-build logs can be disabled:</p>
 <ol style="list-style-type: decimal">
 <li>Enable debug output and re-run:</li>
 </ol>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>PROJR_OUTPUT_LEVEL <span class="op">=</span> <span class="st">"debug"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>msg <span class="op">=</span> <span class="st">"Debug run"</span><span class="op">)</span></span></code></pre></div>
 <ol start="2" style="list-style-type: decimal">
@@ -851,18 +877,18 @@ Detailed per-build logs can be disabled:</p>
 <code><a href="../reference/projr_log_view.html">projr_log_view()</a></code>.</p></li>
 <li><p>Check git status:</p></li>
 </ol>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/system.html" class="external-link">system</a></span><span class="op">(</span><span class="st">"git status"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/system.html" class="external-link">system</a></span><span class="op">(</span><span class="st">"git diff"</span><span class="op">)</span></span></code></pre></div>
 <ol start="4" style="list-style-type: decimal">
 <li>Verify package requirements:</li>
 </ol>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_check_packages.html">projr_build_check_packages</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <ol start="5" style="list-style-type: decimal">
 <li>If authentication is the issue:</li>
 </ol>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/instr_auth.html">projr_instr_auth_github</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>
@@ -873,7 +899,7 @@ Detailed per-build logs can be disabled:</p>
 <div class="section level4">
 <h4 id="projr_build_patch-projr_build_minor-projr_build_major">projr_build_patch / projr_build_minor / projr_build_major<a class="anchor" aria-label="anchor" href="#projr_build_patch-projr_build_minor-projr_build_major"></a>
 </h4>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span></span>
 <span>  msg <span class="op">=</span> <span class="st">"Build message"</span>,</span>
 <span>  args_engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
@@ -887,19 +913,20 @@ Detailed per-build logs can be disabled:</p>
 <div class="section level4">
 <h4 id="projr_build_dev">projr_build_dev<a class="anchor" aria-label="anchor" href="#projr_build_dev"></a>
 </h4>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span></span>
 <span>  scripts <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  bump <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  args_engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  profile <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  clear_output <span class="op">=</span> <span class="st">"never"</span></span>
+<span>  clear_output <span class="op">=</span> <span class="st">"never"</span>,</span>
+<span>  clear_staging <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
 <h4 id="configuration-helpers">Configuration helpers<a class="anchor" aria-label="anchor" href="#configuration-helpers"></a>
 </h4>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Validate configuration</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
@@ -916,7 +943,7 @@ Detailed per-build logs can be disabled:</p>
 <h3 id="complete-lifecycle-example">Complete Lifecycle Example<a class="anchor" aria-label="anchor" href="#complete-lifecycle-example"></a>
 </h3>
 <p>A typical workflow from setup through production build:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># 1. Check configuration is valid</span></span>
 <span><span class="fu"><a href="../reference/projr_yml_check.html">projr_yml_check</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>

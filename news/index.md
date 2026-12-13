@@ -1,5 +1,13 @@
 # Changelog
 
+## projr 0.25.0
+
+- Development builds accept `clear_staging` and `dev.clear-staging` to
+  retain or selectively clear directories in the current staging area.
+  Clean staging remains the default. Quoted `!` regular expressions
+  protect subtrees, including nested exclusions. Production builds keep
+  their existing staging and final-output policies.
+
 ## projr 0.24.0
 
 - Development builds never clear final local output directories, even
