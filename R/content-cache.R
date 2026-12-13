@@ -220,7 +220,7 @@
   paths <- as.character(fs::path_rel(inside, root))
   rules <- vapply(paths, .ignore_directory_pattern, "", type = "git")
   .ignore_auto_file_git(c("/.projr/source/content-cache/", rules))
-  if (length(paths) && file.exists(.path_get("DESCRIPTION"))) {
+  if (length(paths)) {
     rules <- vapply(paths, .ignore_directory_pattern, "", type = "rbuild")
     .ignore_auto_path_add(rules, .path_get(".Rbuildignore"))
   }

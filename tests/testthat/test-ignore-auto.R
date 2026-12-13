@@ -1503,3 +1503,59 @@ test_that(".ignore_auto_path_get_updated_content overrides when specified", {
     }
   )
 })
+
+test_that("builds skip .Rbuildignore without DESCRIPTION while explicit refresh works", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(
+    project,
+    {
+      yaml::write_yaml(
+        list(
+          directories = list(
+            output = list(path = "_output")
+          ),
+          files = list(
+            "raw-table" = list(paths = "data.csv")
+          ),
+          build = list(git = FALSE)
+        ),
+        "_projr.yml"
+      )
+      writeLines("x <- 1", "analysis.R")
+      writeLines("a,b\n1,2", "data.csv")
+      dir.create("_output")
+
+      projr_build_dev(project = project, scripts = "analysis.R")
+      expect_false(file.exists(".Rbuildignore"))
+      expect_true(file.exists(".gitignore"))
+
+      projr_ignore_auto()
+      expect_false(file.exists(".Rbuildignore"))
+
+      # Existing .Rbuildignore without DESCRIPTION: build leaves it alone,
+      # explicit projr_ignore_auto() refreshes it.
+      prior <- c(
+        "# Manual rule",
+        "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
+        "^stale_entry$",
+        "# End of projr section"
+      )
+      writeLines(prior, ".Rbuildignore")
+
+      projr_build_dev(project = project, scripts = "analysis.R")
+      expect_identical(readLines(".Rbuildignore"), prior)
+
+      projr_ignore_auto()
+      refreshed <- readLines(".Rbuildignore")
+      expect_true("# Manual rule" %in% refreshed)
+      expect_false("^stale_entry$" %in% refreshed)
+      expect_true(any(grepl("_output", refreshed, fixed = TRUE)))
+      expect_true("^data\\.csv$" %in% refreshed)
+      expect_true(any(grepl("analysis", refreshed, fixed = TRUE)))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})

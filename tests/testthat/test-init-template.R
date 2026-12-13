@@ -58,6 +58,10 @@
   usethis::with_project(dir_projr, projr_code, force = TRUE, quiet = TRUE)
   files_usethis <- .test_template_files(dir_usethis)
   files_projr <- .test_template_files(dir_projr)
+  if (!package) {
+    # projr intentionally skips .Rbuildignore without DESCRIPTION.
+    files_usethis[[".Rbuildignore"]] <- NULL
+  }
   expect_identical(names(files_projr), names(files_usethis))
   for (f in names(files_usethis)) {
     expect_identical(files_projr[[f]], files_usethis[[f]], label = f)
@@ -158,6 +162,16 @@ test_that("licence and README writers work without usethis", {
       expect_true(paste0("# ", basename(path)) %in% readme)
       expect_false(file.exists(".Rbuildignore"))
       expect_false(file.exists(".git/hooks/pre-commit"))
+
+      projr_init_license("cc0")
+      expect_true(file.exists("LICENSE.md"))
+      expect_false(file.exists(".Rbuildignore"))
+
+      writeLines("^manual$", ".Rbuildignore")
+      unlink("LICENSE.md")
+      projr_init_license("cc0")
+      expect_true(file.exists("LICENSE.md"))
+      expect_identical(readLines(".Rbuildignore"), "^manual$")
     },
     force = TRUE,
     quiet = TRUE

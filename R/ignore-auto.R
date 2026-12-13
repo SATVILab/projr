@@ -32,7 +32,14 @@
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_ignore_auto <- function() {
+  old <- options(projr.ignore_rbuild_existing = TRUE)
+  on.exit(options(old), add = TRUE)
   .ignore_auto(FALSE)
+}
+
+.ignore_rbuild_should_write <- function(path = .path_get(".Rbuildignore")) {
+  file.exists(.path_get("DESCRIPTION")) ||
+    (isTRUE(getOption("projr.ignore_rbuild_existing")) && file.exists(path))
 }
 
 .ignore_auto <- function(archive_local, documents = character()) {
@@ -244,21 +251,16 @@ projr_ignore_auto <- function() {
     if (python) "/.venv/",
     .ignore_secret_files
   ))
-  if (file.exists(.path_get("DESCRIPTION"))) {
-    .ignore_auto_dir_rbuild(c(".projr", if (python) ".venv"))
-    .ignore_auto_file_rbuild(.ignore_secret_files)
-  }
+  .ignore_auto_dir_rbuild(c(".projr", if (python) ".venv"))
+  .ignore_auto_file_rbuild(.ignore_secret_files)
 }
 
 .ignore_source_staging <- function() {
   .ignore_auto_file_git(".projr-source-*/")
-  path <- .path_get(".Rbuildignore")
-  if (file.exists(path) || file.exists(.path_get("DESCRIPTION"))) {
-    .ignore_auto_path_add(
-      paste0("^", .source_stage_exclude, "(/|$)"),
-      path
-    )
-  }
+  .ignore_auto_path_add(
+    paste0("^", .source_stage_exclude, "(/|$)"),
+    .path_get(".Rbuildignore")
+  )
 }
 
 # Files that conventionally hold credentials. Builds commit untracked files, so
@@ -696,6 +698,9 @@ projr_ignore_auto <- function() {
 # Record discoveries outside the regenerated block without moving manual rules.
 .ignore_record_intermediates <- function(name, rules) {
   path <- .path_get(name)
+  if (name == ".Rbuildignore" && !.ignore_rbuild_should_write(path)) {
+    return(invisible(FALSE))
+  }
   lines <- .ignore_path_read(path)
   top <- .ignore_path_get_ind(lines, path)[["top"]]
   after <- if (is.na(top)) length(lines) else top - 1L
@@ -817,6 +822,9 @@ projr_ignore_auto <- function() {
   # in the text file at the specified path
   # (e.g., .gitignore, .Rbuildignore)
 
+  if (basename(path) == ".Rbuildignore" && !.ignore_rbuild_should_write(path)) {
+    return(invisible(FALSE))
+  }
   ignore <- setdiff(ignore, "")
   if (!.is_chr(ignore)) {
     return(invisible(FALSE))
