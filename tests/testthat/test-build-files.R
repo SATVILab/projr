@@ -272,3 +272,43 @@ test_that("root docs collection protects the actual declared paths", {
   expect_identical(readLines("data/report.html"), "rendered")
   expect_identical(readLines("data/survey.csv"), "raw")
 })
+
+test_that("build.source installs a producer file group before hooks", {
+  skip_if(.is_test_select())
+  base <- withr::local_tempdir()
+  producer <- file.path(base, "producer")
+  consumer <- file.path(base, "consumer")
+  fs::dir_create(c(producer, consumer))
+  writeLines(
+    "files: {output: data/survey.csv}",
+    file.path(producer, "_projr.yml")
+  )
+  dir.create(file.path(producer, "data"))
+  writeLines("survey", file.path(producer, "data/survey.csv"))
+  writeLines("producer notes", file.path(producer, "data/notes.txt"))
+
+  withr::local_dir(consumer)
+  writeLines(
+    c(
+      "files: {raw: data/survey.csv}",
+      "remotes:",
+      "  project:",
+      "    survey: {path: ../producer, stage: dev}",
+      "build:",
+      "  git: false",
+      "  source:",
+      "    survey: {content: {files-raw: files-output}}",
+      "dev:",
+      "  scripts: []",
+      "  hooks: {pre: hook.R}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    "writeLines(readLines('data/survey.csv'), 'observed.txt')",
+    "hook.R"
+  )
+  expect_true(projr_build_dev(project = consumer))
+  expect_identical(readLines("observed.txt"), "survey")
+  expect_false(file.exists("data/notes.txt"))
+})

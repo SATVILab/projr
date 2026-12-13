@@ -590,7 +590,10 @@
 .build_move_project_docs <- function(from, to) {
   if (
     !length(.yml_files_get()) ||
-      !identical(.path_resolve_links(.path_resolve_root(to)), .path_get())
+      !identical(
+        .path_resolve_links(.path_resolve_root(to)),
+        as.character(fs::path_real(.path_get()))
+      )
   ) {
     return(.dir_move_exact(from, to))
   }

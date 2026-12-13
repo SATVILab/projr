@@ -1235,7 +1235,8 @@ projr_source <- function(
 # stage: dev copies a local producer's latest dev build output. There is no
 # manifest, so the files are hashed as found.
 .source_plan_dev <- function(source, ref, stage, local) {
-  producer <- .source_dev_outputs(source, ref)
+  consumer <- .path_get()
+  producer <- .source_dev_outputs(source, ref, stage(consumer))
   cache <- .content_cache_enabled(source[["content"]])
   cache_root <- if (any(cache)) .content_cache_root()
   plans <- list()
@@ -1269,7 +1270,7 @@ projr_source <- function(
 
 # The caller orders the builds and keeps the producer output stable while the
 # report runs. Resolve each directory once without enumerating its files.
-.source_dev_outputs <- function(source, ref) {
+.source_dev_outputs <- function(source, ref, workspace = NULL) {
   .project_remote_with(.source_project_def(source), {
     root <- as.character(fs::path_real(.path_get()))
     version <- .version_get_v(required = FALSE)
@@ -1279,6 +1280,24 @@ projr_source <- function(
     dirs <- vapply(
       .source_from(source),
       function(label) {
+        group <- .yml_files_get()[[label]]
+        if (!is.null(group)) {
+          if (is.null(workspace)) {
+            stop(
+              "Use mode: copy for producer file group ",
+              label,
+              ".",
+              call. = FALSE
+            )
+          }
+          dest <- file.path(workspace, label)
+          files <- .build_files_present(unname(group$paths))
+          fs::dir_create(dest)
+          if (length(files) && !.dir_copy_file(files, root, dest)) {
+            stop("Cannot stage producer file group ", label, ".", call. = FALSE)
+          }
+          return(dest)
+        }
         dir <- projr_path_get_dir(
           label,
           create = FALSE,

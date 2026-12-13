@@ -200,7 +200,7 @@ projr_path_get_files <- function(
       .ignore_get_setting(label, type, groups[[label]])
     }
   }
-  root <- .path_get()
+  root <- as.character(fs::path_real(.path_get()))
   paths <- .files_paths(groups)
   if (!length(paths)) {
     return(invisible(groups))
@@ -268,7 +268,11 @@ projr_path_get_files <- function(
         (class %in%
           c("output", "cache") ||
           (class == "docs" && directory != root))) |
-        (inside %in% output & class %in% c("raw", "cache", "docs"))
+        (inside %in%
+          output &
+          (class %in%
+            c("raw", "cache") ||
+            (class == "docs" && directory != root)))
     )
     if (
       case_mismatch || conflict || any(file.path(root, inside) == directory)

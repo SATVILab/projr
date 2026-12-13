@@ -133,7 +133,7 @@
     return(invisible(NULL))
   }
   paths <- tolower(file.path(.path_get(), paths))
-  for (target in tolower(targets)) {
+  for (target in tolower(fs::path_abs(targets, start = .path_get()))) {
     if (
       any(.path_within(paths, target) | startsWith(target, paste0(paths, "/")))
     ) {
