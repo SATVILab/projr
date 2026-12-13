@@ -507,6 +507,7 @@ test_that("all version formats round-trip stable and development versions", {
           expect_identical(projr_version_get(), stable)
           expect_identical(.version_completed_file(), paste0("v", stable))
           expect_identical(.version_dev_successor(), dev)
+          expect_identical(.version_run_onwards_get("dev")$desc[["run"]], dev)
           expect_identical(.version_run_onwards_get(NULL)$desc[["run"]], dev)
           assets <- paste0("output-v", c(stable, dev), ".zip")
           expect_identical(
@@ -552,4 +553,43 @@ test_that("a misplaced development separator cannot become a stable component", 
     projr_version_set("1.2.1")
     expect_identical(projr_version_get(), "1.2.1")
   }
+})
+
+test_that("unsupported bumps stop before changing a major-only project", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("settings: {version-format: major-dev}", "_projr.yml")
+  writeLines("v1", "VERSION")
+  expect_error(
+    projr_build_patch(project = getwd()),
+    "major-dev has no patch component"
+  )
+  expect_error(.version_bump_minor(), "major-dev has no minor component")
+  expect_identical(readLines("VERSION"), "v1")
+})
+
+test_that("major-only builds reuse unchanged local archive files", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c(
+      "build: {git: false, renv: false, scripts: []}",
+      "directories: {raw-data: {path: inputs}}",
+      "settings: {version-format: major-dev}"
+    ),
+    "_projr.yml"
+  )
+  dir.create("inputs")
+  writeLines("x", "inputs/data")
+  writeLines("v1", "VERSION")
+  for (version in c("2", "3")) {
+    projr_build_major(
+      project = getwd(),
+      archive_local = TRUE,
+      always_archive = FALSE
+    )
+    expect_identical(projr_version_get(), version)
+    expect_true(paste0("Project: ", version) %in% readLines("_archive/VERSION"))
+  }
+  expect_identical(readLines("_archive/raw-data/v2/data"), "x")
+  expect_false(dir.exists("_archive/raw-data/v3"))
 })

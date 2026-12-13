@@ -209,15 +209,18 @@ projr_name_get <- function() basename(.path_get())
 }
 
 .version_run_onwards_get <- function(bump_component, initial = NULL) {
+  development <- is.null(bump_component) || bump_component == "dev"
   version_orig_vec <- .version_current_vec_get(
-    dev_force = TRUE,
+    dev_force = !development,
     initial = initial
   )
   version_format_list <- .version_format_list_get(NULL)
 
-  if (is.null(bump_component) || bump_component == "dev") {
-    if (!is.null(bump_component) && "dev" %in% version_format_list$component) {
-      last <- length(version_orig_vec)
+  if (development) {
+    last <- length(version_orig_vec)
+    if (
+      !is.null(bump_component) && version_format_list$component[last] == "dev"
+    ) {
       version_orig_vec[last] <- version_orig_vec[last] + 1L
     }
     return(
@@ -325,18 +328,22 @@ projr_name_get <- function() basename(.path_get())
   version_format_comp,
   bump_component
 ) {
-  comp_to_update_ind <- which(version_format_comp == bump_component)
-  version_update_vec <- version_vec
-  version_update_vec[comp_to_update_ind] <- version_update_vec[
-    comp_to_update_ind
-  ] +
-    1
-  if (comp_to_update_ind < length(version_update_vec)) {
-    version_update_vec[
-      seq(comp_to_update_ind + 1, length(version_vec))
-    ] <- 0
+  i <- match(bump_component, version_format_comp)
+  if (is.na(i)) {
+    stop(
+      "Cannot bump ",
+      bump_component,
+      " because settings.version-format ",
+      .yml_metadata_get_version_format(NULL),
+      " has no ",
+      bump_component,
+      " component.",
+      call. = FALSE
+    )
   }
-  version_update_vec
+  version_vec[i] <- version_vec[i] + 1
+  version_vec[seq_along(version_vec) > i] <- 0
+  version_vec
 }
 
 #' @title Returns project version
@@ -394,22 +401,8 @@ projr_version_get <- function() {
 }
 
 .version_bump <- function(bump_component) {
-  version_current_vec <- .version_current_vec_get()
-  version_format_list <- .version_format_list_get(NULL)
-  if (bump_component == "dev" && !"dev" %in% version_format_list$component) {
-    version_new <- .version_get(dev_force = TRUE)
-    projr_version_set(version_new)
-    return(version_new)
-  }
-  ind_to_bump <- which(version_format_list$component == bump_component)
-  version_current_vec[ind_to_bump] <- version_current_vec[ind_to_bump] + 1
-  for (i in seq_along(version_current_vec)) {
-    if (i > ind_to_bump) {
-      version_current_vec[i] <- 0
-    }
-  }
-  version_new <- .version_chr_get(version_current_vec)
-  projr_version_set(version = version_new)
+  version_new <- .version_run_onwards_get(bump_component)$desc[["run"]]
+  projr_version_set(version_new)
   version_new
 }
 

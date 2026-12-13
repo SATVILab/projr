@@ -1300,13 +1300,7 @@ projr_build_dev <- function(
 # bump to dev
 # The development version that follows the current version, e.g. 0.0.2-1.
 .version_dev_successor <- function() {
-  version_current_vec <- .version_current_vec_get(dev_force = FALSE)
-  version_format_list <- .version_format_list_get(NULL)
-  version_dev_vec <- .version_run_onwards_get_dev_append_dev(
-    version_current_vec,
-    version_format_list$sep
-  )
-  .version_concat(version_dev_vec, version_format_list$sep)
+  .version_get(dev_force = TRUE)
 }
 
 # A development build that starts on a completed production build's version

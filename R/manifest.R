@@ -358,20 +358,20 @@
   # begin with latest version (most conservative)
   version_earliest_match <- projr_version_get() |>
     .version_v_rm() |>
-    package_version()
+    numeric_version()
   # get lowest version available, if version_comp not provided
   version_comp <-
     .manifest_get_version_earliest_match_get_version_comp(version_comp)
   store <- .manifest_project_dir()
   if (.manifest_store_ready(store)) {
     index <- .manifest_store_index(store, label)
-    versions <- package_version(sub("^v", "", index$version))
+    versions <- numeric_version(sub("^v", "", index$version))
     current <- match(.version_get_v(), index$version)
     if (is.na(current)) {
       return(version_earliest_match)
     }
     eligible <- which(
-      versions >= package_version(version_comp) &
+      versions >= numeric_version(version_comp) &
         versions <= version_earliest_match
     )
     if (!length(eligible)) {
@@ -401,9 +401,9 @@
 
   version_vec <- version_raw |>
     vapply(.version_v_rm, character(1), USE.NAMES = FALSE) |>
-    package_version() |>
+    numeric_version() |>
     sort()
-  version_vec <- version_vec[version_vec >= package_version(version_comp)]
+  version_vec <- version_vec[version_vec >= numeric_version(version_comp)]
   if (.is_len_0(version_vec)) {
     return(version_earliest_match)
   }
@@ -430,11 +430,6 @@
     if (!is.null(version_comp)) {
       return(version_comp)
     }
-    version_format <- .yml_metadata_get_version_format(NULL)
-    # remove dev
-    version_format <- gsub(".dev$", "", version_format)
-    # swop all but last component for 0, and last for 1,
-    # to get earliest possible valid version
-    version_format <- gsub("major|minor|patch", "0", version_format)
-    gsub("0$", "1", version_format)
+    components <- length(.version_format_list_get(NULL)$sep)
+    paste0(strrep("0.", components - 1L), "1")
   }
