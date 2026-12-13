@@ -283,7 +283,8 @@
 .build_pre_setup_for_output_run <- function(
   version_run_on_list,
   output_run,
-  clear_output
+  clear_output,
+  clear_staging = TRUE
 ) {
   if (output_run) {
     .cli_step("Setting build version to {version_run_on_list$desc[['run']]}")
@@ -293,7 +294,7 @@
   # empty output directories
   # (docs, output and data)
   .build_include_check_config()
-  .build_clear_pre(output_run, clear_output)
+  .build_clear_pre(output_run, clear_output, clear_staging)
   # Existing analysis scripts can write directly to their declared output paths.
   if (output_run) {
     .dir_create_by_label(.yml_dir_get_label_output(NULL), safe = FALSE)

@@ -313,6 +313,17 @@ projr_build_patch <- function(
 #' Retained for compatibility. Development builds never clear the final
 #' output directories, regardless of this argument, `PROJR_CLEAR_OUTPUT`
 #' or `build.clear-output`. Staging is cleared independently.
+#' @param clear_staging `NULL`, a logical scalar, or a character vector of
+#'   regular expressions matching directory paths relative to the current
+#'   development staging directory, with forward slashes. `NULL` uses
+#'   `dev.clear-staging`, defaulting to `TRUE` (the existing cleanup).
+#'   `FALSE` retains staging. Positive patterns select directory subtrees;
+#'   prefix a pattern with `!` to protect matching subtrees, even inside a
+#'   selected parent. With only exclusions, start with the default eligible
+#'   directories. An explicit empty vector clears nothing. The staging
+#'   root, its root-level files and the reserved `old` directory are never
+#'   selected. Explicit positive patterns can select `docs`. Production
+#'   builds always use their existing staging cleanup.
 #'
 #' @return Invisibly returns `TRUE` after a successful build.
 #' @export
@@ -353,7 +364,8 @@ projr_build_dev <- function(
   pipeline = NULL,
   clear_output = "never",
   project = NULL,
-  force_stages = FALSE
+  force_stages = FALSE,
+  clear_staging = NULL
 ) {
   .assert_flag(bump, TRUE)
   if (bump) {
@@ -372,7 +384,8 @@ projr_build_dev <- function(
     pipeline = pipeline,
     clear_output = clear_output,
     force_stages = force_stages,
-    caller_dir = old_wd
+    caller_dir = old_wd,
+    clear_staging = clear_staging
   )
 }
 
@@ -422,7 +435,8 @@ projr_build_dev <- function(
   always_archive = TRUE,
   clear_output = NULL,
   force_stages = FALSE,
-  caller_dir = getwd()
+  caller_dir = getwd(),
+  clear_staging = NULL
 ) {
   # One build writer per project, shared with projcli. Released last.
   # A build started from inside a build (README, hook, script) shares its
@@ -487,6 +501,7 @@ projr_build_dev <- function(
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
   clear_output <- .build_get_clear_output(clear_output, output_run)
+  clear_staging <- .build_get_clear_staging(clear_staging, output_run)
   sources <- .yml_build_source_get(NULL)
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
@@ -681,7 +696,8 @@ projr_build_dev <- function(
           engines,
           documents,
           version_run_on_list,
-          sources = sources
+          sources = sources,
+          clear_staging = clear_staging
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
           unique(c(.path_get(), dirname(documents)))
@@ -923,7 +939,8 @@ projr_build_dev <- function(
   engines,
   documents,
   version_run_on_list,
-  sources
+  sources,
+  clear_staging = TRUE
 ) {
   .cli_step("Checking project configuration")
 
@@ -1012,7 +1029,8 @@ projr_build_dev <- function(
   .build_pre_setup_for_output_run(
     version_run_on_list,
     output_run,
-    clear_output
+    clear_output,
+    clear_staging
   )
 
   # Output Git information for debug (after pre-build commit)

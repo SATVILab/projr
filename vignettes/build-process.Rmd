@@ -263,7 +263,528 @@ build:
 The argument takes precedence over `PROJR_CLEAR_OUTPUT`, which takes
 precedence over `build.clear-output`.
 
-Safe directories (in the build folder, e.g. `.projr/v0.0.2/output`) are always cleared. Unsafe directories (final locations, e.g. `_output`) follow the setting above only in production builds. Development builds do not clear final outputs.
+Production builds retain their existing staging cleanup. Unsafe directories
+(final locations, e.g. `_output`) follow the setting above only in production
+builds. Development builds do not clear final outputs.
+
+Development staging is cleared by default, once per build invocation, not
+between pipelines. Set `dev.clear-staging: false` to accumulate results in
+the current development folder, or override the setting for one build:
+
+```{r, eval=FALSE}
+projr_build_dev(pipeline = "semester-1")
+projr_build_dev(pipeline = "semester-2", clear_staging = FALSE)
+```
+
+To retain a particular subtree while clearing the rest of the default
+eligible staging directories:
+
+```yaml
+dev:
+  clear-staging:
+    - '!^output/semester-1
+
+### Pre-build manifest
+
+projr hashes the files in each selected input directory and writes a temporary
+`manifest.csv` in the versioned build folder. After the build, it merges those
+hashes with the output hashes. For cache labels, it excludes the
+managed `projr/` subtree. A symbolic link can refer to a file or directory
+inside the same input directory. A link that leads outside it, a directory
+link cycle, or a special file stops hashing. Dangling links are skipped.
+
+| label | fn | version | hash |
+|-------|----|---------| -----|
+| raw-data | dataset.csv | v0.0.2 | abc123... |
+| cache | processed.rds | v0.0.2 | def456... |
+
+---
+
+## Stage 2: Build
+
+### Script selection
+
+Scripts are selected in this priority order:
+
+1. `scripts` argument to `projr_build_dev()`
+2. `dev.scripts` in `_projr.yml` (dev builds only)
+3. `build.scripts` in `_projr.yml`
+4. Automatic detection from the project configuration and top-level scripts
+
+The `scripts` argument and YAML settings accept paths and glob patterns.
+In a YAML scripts list, add an item such as `- exclude: scratch.R` to skip
+matching files. In R, use a string such as `"!scratch.R"`. A selection
+containing only exclusions filters automatic discovery. An empty selection
+(`scripts: []` in YAML or `scripts = character()` in R) skips script execution
+and document rendering.
+
+### Document rendering
+
+projr chooses a build engine for each selected script or project.
+
+| Engine | What runs |
+|---|---|
+| `r` | A plain R script. |
+| `python` | A Python (`.py`) script, run with the system Python. |
+| `rmd` | R Markdown renders a standalone `.Rmd` file. |
+| `quarto_document` | Quarto renders a standalone `.qmd` file. |
+| `quarto_project` | Quarto renders the project defined by `_quarto.yml`. |
+| `bookdown` | Bookdown renders the book defined by `_bookdown.yml`. |
+
+Explicitly selected scripts run in order. A project renders its selected
+documents together at the position of its last selected document. For an
+automatic build, a project renders first, followed by top-level R and Python
+scripts.
+
+### Options for a build engine
+
+If the build uses one engine, pass its options directly in `args_engine`.
+For example, this renders two standalone R Markdown documents quietly.
+
+```{r, eval=FALSE}
+projr_build_dev(
+  scripts = c("summary.Rmd", "appendix.Rmd"),
+  args_engine = list(quiet = TRUE)
+)
+```
+
+When the build uses several engines, group the options by engine name.
+For example, this builds a Quarto project with its `print` profile and
+renders a standalone R Markdown appendix quietly.
+
+```{r, eval=FALSE}
+projr_build_dev(
+  scripts = c("index.qmd", "appendix.Rmd"),
+  args_engine = list(
+    quarto_project = list(profile = "print"),
+    rmd = list(quiet = TRUE)
+  )
+)
+```
+
+projr collects the site in the configured `docs` directory (in the build folder,
+`.projr/v<version>/`, for a development build), even when the Quarto profile sets `project.output-dir`.
+
+Omit an engine to use its defaults. Plain R and Python scripts take no render
+options.
+You can omit `args_engine` entirely for any build. If you pass ungrouped
+options to a mixed build, projr reports the selected engine names before
+starting the build.
+
+With older versions of the `quarto` R package, projr 0.23.1 and later can
+pass Quarto CLI arguments through the wrapper's `pandoc_args` parameter.
+If the wrapper cannot express a requested option, projr checks whether the
+installed CLI supports it and can render directly with that CLI.
+
+### Script execution
+
+R build scripts and hooks are sourced in the build's separate R session, not
+in your own. Use `projr_path_get_dir()`
+inside a script to write to the correct output directories. Python scripts and
+hooks run in a separate Python process from the project root, using
+`PROJR_PYTHON`, `python3` or `python`, and inherit the build's environment
+variables such as `PROJR_BUILD_VERSION`. See `vignette("scripts-and-hooks")`.
+
+```{r, eval=FALSE}
+out_dir <- projr_path_get_dir("output", safe = TRUE)
+write.csv(results, file.path(out_dir, "results.csv"))
+```
+
+---
+
+## Stage 3: Post-Build
+
+### Artifact finalization
+
+Copies files from safe (cache) directories to final (unsafe) directories:
+
+- `.projr/v0.0.2/output` → `_output`
+- Safe `docs` directory → `docs`
+
+If `clear_output = "post"`, the final directories are cleared before copying:
+projr removes the files that were there before the build and are unchanged.
+Files a script wrote or rewrote directly in a final directory during the
+build are kept. Since 0.23.3 projr checks file contents before deleting a
+candidate, so a file with changed bytes survives even if its size and
+modification time match the old file.
+
+An output directory can include other declared directories by label. For
+example, to publish a bundle of raw measurements, rendered reports and tables,
+configure the receiving output:
+
+```yaml
+directories:
+  cache:
+    path: _tmp
+  raw-measurements:
+    path: inputs/measurements
+  docs:
+    path: reports
+  output-tables:
+    path: tables
+  output-bundle:
+    path: publication
+    include: [raw-measurements, docs, output-tables]
+```
+
+This creates `publication/raw-measurements/`, `publication/docs/` and
+`publication/output-tables/`. Development builds collect the same layout in
+the build folder. The receiving output's manifest and archive include the copies.
+An included output may have its own includes. projr finishes those first and
+reports circular includes during configuration checks. Reserve each included
+label's subdirectory for projr. When you retain previous output, projr refreshes
+those subdirectories and preserves their siblings.
+
+### Post-build manifest
+
+1. Hashes files in `output` and `docs` directories
+2. Merges with the pre-build manifest
+3. Records the build version in each hashed directory’s manifest index
+
+See the Manifest System section below for query functions.
+
+### Documentation updates
+
+For production builds, projr updates roxygen2 `.Rd` files and `NAMESPACE` (if
+roxygen comments exist) and `CITATION.cff`, `codemeta.json` and
+`inst/CITATION` (version numbers) while collecting outputs. An output package
+(`directories.<label>.package`) is built after them, so it carries the same
+help and citation as the build commit. After hashing, projr updates:
+
+- `README.md`, rendered from the root `README.Rmd` when present and
+  `build.readme` is enabled. You can commit the Markdown and its figures in
+  `README_files/` together.
+- One build record in `.projr/builds/`, such as `v0.0.2.json`
+- `CHANGELOG.md`, generated from those records in descending version order
+
+To show readers how to run `projr_build()` or `projr_restore()` in `README.Rmd`, put the
+commands in a plain R code block or use an R chunk with `eval = FALSE` so
+rendering the README only displays them.
+
+Each record includes a change summary, the configuration used for the build,
+and its resolved archive destinations. For fewer than 10 changes in a
+directory, the summary lists the affected files. Use `projr_buildlog()` to read the
+latest record as an R list. To read a specific build, supply its version.
+Render one build as Markdown or omit the version to render the full history.
+
+```{r eval=FALSE}
+projr_buildlog("0.0.2")
+cat(projr_buildlog_render("0.0.2"), sep = "\n")
+```
+
+projr writes the record and changelog before rendering the README. To display
+the latest version in `README.Rmd`, use
+<code>&#96;r projr::projr_buildlog()$version&#96;</code>. In an R chunk with
+`results = "asis"`, include the changelog or link to a configured GitHub
+archive. This example uses a destination named `archive` with its repository
+recorded.
+
+```{r eval=FALSE, results="asis"}
+cat(projr::projr_changelog(), sep = "\n")
+
+release <- projr::projr_buildlog()$destinations$github$archive
+if (is.null(release$transport) && !is.null(release$repo)) {
+  cat(sprintf(
+    "\n[Build archive](https://github.com/%s/releases/tag/%s)\n",
+    release$repo,
+    utils::URLencode(release$destination, reserved = TRUE)
+  ))
+}
+```
+
+### Post-build git commit
+
+Records the build in Git with a commit message of the form `"Build v{version}: {message}"`.
+
+### Git push
+
+With `build.git.push: true`, Git must accept the build commit before projr sends files to an archive. If another collaborator advances the branch during the build, the rejected push leaves the local commits available for recovery. See [Collaboration](collaboration.html).
+
+Configure git behavior in `_projr.yml`:
+
+```yaml
+build:
+  git:
+    commit: true
+    push: true
+    add-untracked: true
+```
+
+Or from R:
+
+```{r, eval=FALSE}
+projr_yml_git_set(commit = TRUE, push = TRUE, add_untracked = TRUE)
+```
+
+### Remote distribution
+
+For a build that pushes to Git and sends files to archives, allow local
+space for a copy of the selected files. projr keeps these files under
+`.projr/pending-publications/` until publication succeeds. If an upload
+fails after Git accepts the build, `projr_publish_retry()` can finish
+the transfers from the publishing checkout.
+
+The following settings in `_projr.yml` control distribution.
+
+| Parameter | Options | Description |
+|-----------|---------|-------------|
+| `structure` | `archive`, `latest`, `cas` | Store versioned files, the current files, or content-addressed snapshots |
+| `send.cue` | `always`, `if-change` | When to send |
+| `send.strategy` | `sync-diff`, `sync-purge`, `upload-all`, `upload-missing` | How to update |
+| `send.inspect` | `manifest`, `file`, `none` | How to detect changes |
+
+For quick archiving without editing `_projr.yml`, use the `archive_github` or `archive_local` parameters:
+
+```{r, eval=FALSE}
+# Archive declared raw, output and docs directories to a GitHub release
+projr_build_patch(msg = "Release v0.0.2", archive_github = TRUE)
+
+# Archive specific directories
+projr_build_patch(msg = "Archive outputs", archive_github = c("output", "docs"))
+
+# Archive locally
+projr_build_patch(msg = "Local backup", archive_local = TRUE)
+```
+
+See `vignette("send-to-remotes")` for full configuration details.
+
+### Post-build hooks
+
+Post-build hooks run last, once the build is complete and published, with the
+project at the completed build version (for example, `0.0.2`). A failing
+post-build hook does not undo the build: projr records it as successful and
+then reports the error. If publication creates a CAS snapshot locator commit or
+a post-build hook creates a commit, projr pushes those additional commits when
+Git pushing is enabled. Hooks that change outputs belong under `post-output`,
+which runs before hashing. See `vignette("scripts-and-hooks")`.
+
+---
+
+## Manifest System
+
+Production builds record input directories before rendering and output directories afterward. Each hashed label has its own history under `.projr/manifests/`. In `raw-data/versions.csv`, each project build has one row in the `version` column. The `directory_version` column shows the earliest build with those exact files and can repeat. Here is an example with shortened snapshot IDs.
+
+```csv
+label,version,directory_version,snapshot
+raw-data,v1.0.0,v1.0.0,abcd…
+raw-data,v1.1.0,v1.0.0,abcd…
+raw-data,v1.2.0,v1.2.0,ef01…
+raw-data,v1.3.0,v1.0.0,abcd…
+```
+
+Here the data changed in v1.2.0 and returned to its original contents in v1.3.0. The four builds share two file lists. Open `raw-data/files-<snapshot>.csv` to see each relative filename (`fn`) and its hash (`hash`, such as `blake3:<hex>`). The full SHA-256 in the index identifies those exact CSV bytes. A change in `output/` updates that label’s history independently.
+
+An existing project can continue reading its root `manifest.csv`. Its next production build imports the old history and writes subsequent updates under `.projr/manifests/`.
+
+Use these functions in the analysis checkout to query its recorded history.
+
+```{r, eval=FALSE}
+# Changes between two versions
+changes <- projr_manifest_changes("0.0.1", "0.0.2")
+changes[, c("label", "fn", "change_type")]
+
+# Changes across multiple versions
+projr_manifest_range("0.0.1", "0.0.5")
+
+# Latest version that recorded files for each label
+projr_manifest_last_change()
+```
+
+---
+
+## Logging
+
+### Output levels
+
+Control console verbosity with `PROJR_OUTPUT_LEVEL`:
+
+| Level | Description |
+|-------|-------------|
+| `"none"` | Hide projr progress messages. Warnings and errors still appear. |
+| `"std"` | Major step progress (default) |
+| `"debug"` | Detailed operations, file counts, remote plans |
+
+```{r, eval=FALSE}
+Sys.setenv(PROJR_OUTPUT_LEVEL = "debug")
+projr_build_patch(msg = "Debug run")
+```
+
+Standard output follows the work selected for this build. For example, a
+development build that runs one R script shows the script it runs. A
+configured post-build hook appears when it starts. If the build fails,
+the detailed log keeps the steps leading up to the error.
+
+### Log files
+
+Each build keeps its log under `.projr/logs/` at the project root.
+
+```
+.projr/logs/
+├── output/                    # Production build logs
+│   ├── history/builds.md      # All build records
+│   └── output/YYYY-MMM-DD/
+│       └── HH-MM-SS-UUID.qmd  # Detailed log
+└── dev/                       # Development build logs
+    └── ...
+```
+
+The detailed log also follows each download and upload: when it starts, its
+progress every 30 seconds (size, percentage, rate and time left), and its size,
+duration and rate when it ends. Checksum checks and extraction of downloaded
+archives are timed too. None of this reaches the console unless
+`PROJR_OUTPUT_LEVEL` is `debug`. To follow a long download, run
+`tail -f` on the newest log file. Set `PROJR_LOG_PROGRESS_SECONDS` to change
+the interval. A failed transfer is logged with how far it got and why.
+
+Outside a build, `projr_source(log = TRUE)` writes the same detail to its own
+log under `.projr/logs/source/` and prints the log's path.
+
+History tracking (`builds.md`) is always maintained. Detailed per-build logs can be disabled:
+
+```{r, eval=FALSE}
+Sys.setenv(PROJR_LOG_DETAILED = "FALSE")
+```
+
+View or clear logs:
+
+```{r, eval=FALSE}
+projr_log_view()
+projr_log_clear()
+```
+
+### Debugging a failed build
+
+1. Enable debug output and re-run:
+
+```{r, eval=FALSE}
+Sys.setenv(PROJR_OUTPUT_LEVEL = "debug")
+projr_build_patch(msg = "Debug run")
+```
+
+2. Read the detailed log with `projr_log_view()`.
+
+3. Check git status:
+
+```{r, eval=FALSE}
+system("git status")
+system("git diff")
+```
+
+4. Verify package requirements:
+
+```{r, eval=FALSE}
+projr_build_check_packages()
+```
+
+5. If authentication is the issue:
+
+```{r, eval=FALSE}
+projr_instr_auth_github()
+```
+
+---
+
+## Build Function Quick Reference
+
+### projr_build_patch / projr_build_minor / projr_build_major
+
+```{r, eval=FALSE}
+projr_build_patch(
+  msg = "Build message",
+  args_engine = list(),
+  profile = NULL,
+  archive_github = FALSE,
+  archive_local = FALSE,
+  always_archive = TRUE,
+  clear_output = NULL
+)
+```
+
+### projr_build_dev
+
+```{r, eval=FALSE}
+projr_build_dev(
+  scripts = NULL,
+  bump = FALSE,
+  args_engine = list(),
+  profile = NULL,
+  clear_output = "never",
+  clear_staging = NULL
+)
+```
+
+### Configuration helpers
+
+```{r, eval=FALSE}
+# Validate configuration
+projr_yml_check()
+
+# Read configuration
+projr_yml_get()
+
+# Get project paths
+projr_path_get("output", "results.csv")
+projr_path_get_dir("output", safe = TRUE)
+```
+
+---
+
+## Complete Lifecycle Example
+
+A typical workflow from setup through production build:
+
+```{r, eval=FALSE}
+# 1. Check configuration is valid
+projr_yml_check()
+
+# 2. Check the current version
+projr_version_get()
+
+# 3. Run a dev build while iterating
+projr_build_dev()
+
+# 4. When ready, do a production build with archiving
+projr_build_patch(
+  msg = "Add regression analysis",
+  archive_github = TRUE
+)
+
+# 5. Check what changed
+projr_manifest_last_change()
+
+# 6. Review the build log
+projr_log_view()
+```
+
+In this example, the GitHub release holds the archived inputs and results.
+Git records the code and build history when commits are enabled, leaving the
+working copy clean at the completed build version (such as `0.0.2`). The next
+`projr_build_dev()` moves the checkout to its development successor (`0.0.2-1`).
+
+---
+
+## Further reading
+
+- `vignette("scripts-and-hooks")` -- build scripts and hooks
+- `vignette("send-to-remotes")` -- remote distribution
+- `vignette("dest-send-workflow")` -- destination send workflow diagrams
+- `vignette("environment")` -- environment variables reference
+- `vignette("how-to-guides")` -- task-focused guides
+- `vignette("concepts")` -- core concepts
+
+```
+
+Regular expressions match directory paths relative to the current staging
+root (for example, `output/semester-1`), using forward slashes. A matching
+positive expression clears that subtree. A quoted expression starting
+with `!` protects it and its descendants, even if a parent is selected.
+When only exclusions are given, start with the default eligible directories.
+The default preserves root-level files and the top-level `old` and
+`docs` directories. Explicit positive expressions can select `docs`;
+`old` remains protected. Selective cleanup does not follow or remove
+symlinks or special entries. It does not clear earlier versions, ordinary
+cache directories, or final local output directories. Retained files may
+be stale; the project author is responsible for choosing which to refresh.
 
 ### Pre-build manifest
 
