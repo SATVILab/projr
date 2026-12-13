@@ -9,7 +9,7 @@
   }
   version_format_vec_sep <- strsplit(
     version_format,
-    "major|minor|patch|dev"
+    "major|minor|patch|dev|9000|1"
   )[[1]][-1]
   if (any(!grepl("^[[:punct:]]$", version_format_vec_sep))) {
     stop(paste(

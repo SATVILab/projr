@@ -474,7 +474,7 @@ test_that(".version_current_vec_get_dev works correctly", {
 })
 
 
-test_that(".version_current_vec_get_init_desc works correctly", {
+test_that(".version_read_desc works correctly", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
@@ -484,18 +484,18 @@ test_that(".version_current_vec_get_init_desc works correctly", {
     code = {
       # Set version with dot separator
       projr_version_set("1.2.3")
-      result <- .version_current_vec_get_init_desc()
-      expect_identical(result, c("1", "2", "3"))
+      result <- .version_read_desc()
+      expect_identical(result, "1.2.3")
 
       # Set version with dash separator
       projr_version_set("4.5.6-7")
-      result <- .version_current_vec_get_init_desc()
-      expect_identical(result, c("4", "5", "6", "7"))
+      result <- .version_read_desc()
+      expect_identical(result, "4.5.6-7")
 
       # Set version with mixed separators
       projr_version_set("8.9.10-11")
-      result <- .version_current_vec_get_init_desc()
-      expect_identical(result, c("8", "9", "10", "11"))
+      result <- .version_read_desc()
+      expect_identical(result, "8.9.10-11")
     },
     force = TRUE,
     quiet = TRUE

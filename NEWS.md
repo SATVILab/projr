@@ -1,3 +1,12 @@
+# projr (development version)
+
+* All 18 documented version formats now support stable and development
+  versions, including major-only versions and fixed `1` or `9000` suffixes.
+  Version reads reject misplaced separators instead of silently changing
+  a development version such as `1.2-1` into the stable version `1.2.1`.
+* Archive comparisons accept major-only versions. Requesting a bump absent
+  from the configured format now names the missing component before the build.
+
 # projr 0.25.1
 
 * Version reads and development builds now report a component count mismatch

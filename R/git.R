@@ -330,7 +330,7 @@
       vapply(index$label, .path_encode_component, character(1L))
     )
   }
-  has_desc <- !is.null(.version_current_vec_get_init_desc())
+  has_desc <- !is.null(.version_read_desc())
   first_json_build <- !length(.buildlog_versions())
   legacy_expected <- c(
     .project_legacy_history[file.exists(.path_get(.project_legacy_history))],
@@ -405,7 +405,7 @@
   dirs <- file.path(store, vapply(index$label, .path_encode_component, ""))
   required <- unique(c(
     if (file.exists("VERSION")) "VERSION",
-    if (!is.null(.version_current_vec_get_init_desc())) "DESCRIPTION",
+    if (!is.null(.version_read_desc())) "DESCRIPTION",
     fs::path_rel(.buildlog_record_path(version), .path_get()),
     "CHANGELOG.md",
     .build_user_state$current$python_environment$declaration,

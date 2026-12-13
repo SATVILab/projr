@@ -794,7 +794,7 @@ test_that(".manifest_get_version_earliest_match finds earliest matching version"
 
       # Test: Should find v0.0.1 as earliest version with these files
       earliest <- .manifest_get_version_earliest_match("output", NULL)
-      expect_true(inherits(earliest, "package_version"))
+      expect_s3_class(earliest, "numeric_version")
       expect_identical(as.character(earliest), "0.0.1")
 
       # Now modify a file in v0.0.4
@@ -832,11 +832,10 @@ test_that(".manifest_get_version_earliest_match handles edge cases", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # Test: Empty manifest returns current version as package_version
+      # Test: Empty manifest returns current version as numeric_version
       current_version <- projr_version_get()
       earliest_empty <- .manifest_get_version_earliest_match("output", NULL)
-      # package_version converts "0.0.0-1" to "0.0.0.1" format
-      expect_true(inherits(earliest_empty, "package_version"))
+      expect_s3_class(earliest_empty, "numeric_version")
       # Just verify it's a valid version, format may differ
       expect_true(length(as.character(earliest_empty)) > 0)
 

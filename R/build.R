@@ -489,7 +489,7 @@ projr_build_dev <- function(
   current_version <- .version_get_v(required = FALSE)
   output_run <- .build_get_output_run(bump_component)
   version_run_on_list <- if (output_run) {
-    .version_run_onwards_get(bump_component, initial = "0.0.1")
+    .version_run_onwards_get(bump_component, initial = .version_initial())
   }
   dev_successor <- if (!nested && !output_run) .build_pending_dev_version()
   version <- if (output_run) {
@@ -809,7 +809,7 @@ projr_build_dev <- function(
 
 .build_ensure_version <- function() {
   if (!.version_exists()) {
-    projr_version_set("0.0.1")
+    projr_version_set(.version_initial())
   }
 }
 
@@ -1300,13 +1300,7 @@ projr_build_dev <- function(
 # bump to dev
 # The development version that follows the current version, e.g. 0.0.2-1.
 .version_dev_successor <- function() {
-  version_current_vec <- .version_current_vec_get(dev_force = FALSE)
-  version_format_list <- .version_format_list_get(NULL)
-  version_dev_vec <- .version_run_onwards_get_dev_append_dev(
-    version_current_vec,
-    version_format_list$sep
-  )
-  .version_concat(version_dev_vec, version_format_list$sep)
+  .version_get(dev_force = TRUE)
 }
 
 # A development build that starts on a completed production build's version
