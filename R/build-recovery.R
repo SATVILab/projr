@@ -125,6 +125,7 @@
   declaration <- if (!is.null(version)) python$declaration
   index <- c(
     metadata,
+    output_files,
     declaration,
     if (length(state_dirs)) .build_recovery_generated_dirs
   )
