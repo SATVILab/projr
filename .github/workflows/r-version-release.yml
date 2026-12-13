@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: MiguelRodo/actions
-          ref: bf850afe48d42ac221079cfede39021d0574c15a # v3.0.0
+          ref: c84c08fd2f70b83f1785ff2be43bee4e4627da9f # v4.0.0
           path: release-tools
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -109,13 +109,18 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           bash ../release-tools/scripts/ensure-release-tag.sh "$TAG"
+      - name: Check whether this version is newest
+        id: precedence
+        working-directory: project
+        run: bash ../release-tools/scripts/update-floating-release-tags.sh --check "$TAG" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           tag_name: ${{ env.TAG }}
           generate_release_notes: true
-          make_latest: true
+          make_latest: ${{ steps.precedence.outputs.latest }}
           files: ${{ runner.temp }}/source-package/projr_${{ needs.build.outputs.version }}.tar.gz
           fail_on_unmatched_files: true
       - name: Update floating release tags
         working-directory: project
         run: bash ../release-tools/scripts/update-floating-release-tags.sh "$TAG"
+
