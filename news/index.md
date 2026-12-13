@@ -1,12 +1,17 @@
 # Changelog
 
-## projr (development version)
+## projr 0.26.0
 
 - Declare individual raw and output files in `_projr.yml`. File groups
   retain their project-relative paths for builds, manifests, archives
   and restores. Use
   [`projr_path_get_files()`](https://satvilab.github.io/projr/reference/projr_path_get_files.md)
-  to read the active paths.
+  to read the active paths and
+  [`projr_restore_check()`](https://satvilab.github.io/projr/reference/projr_restore_check.md)
+  to verify that archived inputs are available.
+- Builds check declared files against predicted render intermediates.
+  Overlapping sources must agree even when one already matches the
+  checkout.
 
 ## projr 0.25.2
 

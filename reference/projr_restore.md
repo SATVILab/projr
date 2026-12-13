@@ -21,8 +21,9 @@ projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 
 - label:
 
-  character vector or NULL. Directory labels to restore. Default is
-  `NULL`, restoring every declared raw directory.
+  Character vector of directory or file group labels, such as
+  `"raw-data"` or `"files-raw"`. Defaults to all raw directories and raw
+  file groups.
 
 - version:
 
@@ -50,7 +51,7 @@ projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 ## Value
 
 Invisibly returns `TRUE` after restoring and verifying the selected
-directories, or `FALSE` if the checkout declares no raw directories.
+directories and file groups, or `FALSE` if no labels are selected.
 
 ## Details
 
@@ -104,7 +105,7 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/v0.0.2/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/Rtmp5LOnCL/projr-example-restore/_archive'
+#> ℹ Updating local destination '/tmp/RtmpDxYWfR/projr-example-restore/_archive'
 #> ✔ Build completed successfully
 # Delete the raw data, then restore it from the archive
 unlink("_raw_data", recursive = TRUE)
