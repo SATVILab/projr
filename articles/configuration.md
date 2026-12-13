@@ -510,6 +510,21 @@ nested source documents.
 | `settings.self-contained-html` | Defaults to `true`: standalone Quarto and R Markdown HTML documents embed their images and other resources so each file opens offline. Set `false` to leave Quarto’s default and pass `self_contained: false` to standalone R Markdown HTML formats (collecting each document’s `<name>_files/` folder alongside its HTML). A document’s own `embed-resources`, `self-contained`, or `self_contained` option, or one passed through `args_engine`, takes precedence. Quarto and Bookdown projects are unaffected. |
 | `parameters` | Project-specific values available inside scripts, for example `parameters: {seed: 42}` and `projr_par_get("seed")`. |
 
+Before the first production build you can choose any supported version
+format. Set the current version to match it with
+[`projr_version_set()`](https://satvilab.github.io/projr/reference/projr_version_set.md)
+if needed. After a release, keep the same stable components in every
+profile. For example, changing from `major.minor.patch-dev` to
+`major.minor.dev` would turn the release `1.2.3` into development build
+3 of `1.2`. Builds and manual version changes reject that switch based
+on local production history.
+
+You can still change the development separator or suffix. For example,
+after switching to `major.minor.patch.9000`, keep a stable `1.2.3` as it
+is. If the checkout is at `1.2.3-1`, run
+`projr_version_set("1.2.3.9000")` before building. Existing release
+names and archives stay unchanged.
+
 Use
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
 to iterate. It preserves the current project version and can run before
