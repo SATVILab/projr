@@ -138,3 +138,25 @@ test_that("file ignores follow the active and inactive profiles", {
   projr_ignore_auto()
   expect_false(any(grepl("final", readLines(".gitignore"), fixed = TRUE)))
 })
+
+test_that("file-group shorthand merges paths and policies across profiles", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(PROJR_PROFILE = "active")
+
+  writeLines("files: {raw: survey.csv}", "_projr.yml")
+  writeLines("files: {raw: {missing: warn}}", "_projr-active.yml")
+  expect_true(projr_yml_check())
+  expect_identical(projr_path_get_files("files-raw"), "survey.csv")
+  expect_warning(.build_files_check_missing("raw", TRUE), "survey[.]csv")
+
+  writeLines(
+    "files: {raw: {paths: survey.csv, missing: ignore, ignore-git: false}}",
+    "_projr.yml"
+  )
+  writeLines("files: {raw: replacement.csv}", "_projr-active.yml")
+  expect_true(projr_yml_check())
+  expect_identical(projr_path_get_files("files-raw"), "replacement.csv")
+  expect_silent(.build_files_check_missing("raw", TRUE))
+  expect_false("/replacement.csv" %in% .ignore_files_rules("git", TRUE))
+})

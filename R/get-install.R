@@ -177,6 +177,7 @@
           logical(1)
         )
         unlink(installed, recursive = TRUE, expand = FALSE)
+        # Directory backups can contain files installed earlier by a file group.
         restore(moved[!is_virtual])
         for (path in rev(unique(installed_files))) {
           try(

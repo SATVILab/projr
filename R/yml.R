@@ -266,6 +266,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
       yml[["build"]][["restrictions"]] <- restrictions
     }
   }
+  # A shorthand group supplies paths and inherits the other settings.
   if ("files" %in% names(yml)) {
     yml[["files"]] <- .yml_files_normalize(yml[["files"]])
   }

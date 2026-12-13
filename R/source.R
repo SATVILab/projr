@@ -448,8 +448,9 @@ projr_source <- function(
   stages <- character()
   complete <- FALSE
   on.exit(if (!complete) unlink(stages, recursive = TRUE, expand = FALSE))
+  root <- .path_get()
   stage <- function(path) {
-    if (identical(path, .path_get())) {
+    if (identical(path, root)) {
       path <- file.path(path, ".projr")
     }
     dir <- .source_stage_dir(path)

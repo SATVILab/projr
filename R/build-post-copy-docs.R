@@ -148,6 +148,40 @@
   invisible(TRUE)
 }
 
+.build_standalone_document_paths <- function(
+  script,
+  engine,
+  frontmatter,
+  args_engine = NULL
+) {
+  switch(
+    engine,
+    quarto_document = ,
+    notebook = .build_copy_docs_quarto_paths_get(
+      frontmatter,
+      script,
+      args_engine
+    ),
+    rmd = {
+      formats <- if (is.null(args_engine)) {
+        .build_copy_docs_rmd_format_get(frontmatter)
+      } else {
+        .build_rmd_target_formats(
+          script,
+          args_engine$output_format,
+          frontmatter
+        )
+      }
+      stem <- .build_copy_docs_rmd_fn_prefix_get(script)
+      unlist(
+        lapply(formats, .build_copy_docs_rmd_path_get, fn_prefix = stem),
+        use.names = FALSE
+      )
+    },
+    .build_native_document_path(script, engine)
+  )
+}
+
 .build_copy_docs_rmd_path_get <- function(format, fn_prefix) {
   fn_suffix <- .build_copy_docs_rmd_fn_suffix_get(format)
   fn <- paste0(fn_prefix, ".", fn_suffix)

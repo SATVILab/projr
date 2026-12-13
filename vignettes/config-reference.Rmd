@@ -315,7 +315,8 @@ See [directory declarations](configuration.html#directory-declarations).
 ## `files`
 
 Declare individual raw inputs and outputs where scripts already use them. A
-files-only project can omit `directories`.
+project that only runs scripts can omit `directories`. Projects that render
+documents still configure a docs directory.
 
 ```yaml
 files:
@@ -347,8 +348,11 @@ keep shared outputs when clearing staging.
 
 Declared paths must be literal paths inside the project. Keep project
 configuration, build records, scripts and hooks outside these groups. A file
-can belong to two groups with compatible roles. Missing files in partial dev
-builds still follow each group's policy.
+can belong to two groups with compatible roles. Use the applicable `docs` label
+for rendered documents. Document collection can move a renderer-generated file
+to its docs directory, so the paths used to render or collect it cannot also
+be declared in a file group. Missing files in partial dev builds still follow
+each group's policy.
 
 The `ignore`, `ignore-git`, `ignore-rbuild` and `ignore-even-if-inactive`
 settings work as for directories. Both ignore types default to enabled and

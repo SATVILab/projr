@@ -150,8 +150,10 @@ projr_path_get_files <- function(
   invisible(targets)
 }
 
-.yml_files_get <- function(profile = NULL) {
-  groups <- .yml_get(profile)[["files"]]
+.yml_files_get <- function(
+  profile = NULL,
+  groups = .yml_get(profile)[["files"]]
+) {
   if (!length(groups)) {
     return(list())
   }
@@ -272,8 +274,7 @@ projr_path_get_files <- function(
       next
     }
     inside <- paths[included]
-    prefix <- if (directory != root) .path_force_rel(directory, root)
-    case_mismatch <- length(prefix) &&
+    case_mismatch <- directory != root &&
       any(!startsWith(file.path(root, inside), paste0(directory, "/")))
     conflict <- any(
       (inside %in%
@@ -310,7 +311,25 @@ projr_path_get_files <- function(
   }
   profiles <- unique(profiles)
   selected <- c(TRUE, profiles %in% projr_profile_get())
-  groups <- c(list(active), lapply(profiles, .yml_files_get))
+  groups <- list(active)
+  if (length(profiles)) {
+    base <- .yml_get_default()[["files"]]
+    local <- Filter(
+      function(group) is.null(group$paths),
+      .yml_get_local()[["files"]]
+    )
+    groups <- c(
+      groups,
+      lapply(profiles, function(profile) {
+        profile_files <- if (profile != "default") {
+          .yml_get_profile_ind(profile)[["files"]]
+        }
+        .yml_files_get(
+          groups = .yml_merge(base, profile_files, local, parents = "files")
+        )
+      })
+    )
+  }
   rules <- character()
   for (i in seq_along(groups)) {
     for (label in names(groups[[i]])) {

@@ -339,3 +339,46 @@ test_that("a physical output and file group can publish the same collected file"
     projr_manifest_file_history("table.csv", label = "output")$hash
   )
 })
+
+test_that("file groups leave script-selection errors in the build log", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c("files: {raw: survey.csv}", "build: {git: false, scripts: missing.R}"),
+    "_projr.yml"
+  )
+
+  expect_error(projr_build_dev(project = root), "missing[.]R")
+  logs <- list.files(
+    ".projr/logs/dev",
+    "\\.qmd$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
+  expect_length(logs, 1L)
+  expect_true(any(grepl("missing.R", readLines(logs), fixed = TRUE)))
+})
+
+test_that("standalone render paths are reserved for docs collection", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files: {output: report.pdf}",
+      "directories: {docs: {path: docs}}",
+      "build: {git: false, scripts: report.Rmd}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c("---", "output: pdf_document", "---", "", "Report"),
+    "report.Rmd"
+  )
+  expect_error(
+    projr_build_patch(project = root),
+    "Rendered output conflicts.*report[.]pdf"
+  )
+  expect_false(file.exists("VERSION"))
+})

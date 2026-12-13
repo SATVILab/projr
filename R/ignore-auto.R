@@ -539,15 +539,7 @@ projr_ignore_auto <- function() {
         error = function(error) list()
       )
       engine <- unname(.document_engines[tolower(tools::file_ext(script))])
-      if (engine %in% c("quarto_document", "notebook")) {
-        .build_copy_docs_quarto_paths_get(frontmatter, script)
-      } else if (engine == "rmd") {
-        format <- .build_copy_docs_rmd_format_get(frontmatter)
-        prefix <- .build_copy_docs_rmd_fn_prefix_get(script)
-        .build_copy_docs_rmd_path_get(format, prefix)
-      } else {
-        .build_native_document_path(script, engine)
-      }
+      .build_standalone_document_paths(script, engine, frontmatter)
     }),
     use.names = FALSE
   ))

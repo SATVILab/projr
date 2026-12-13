@@ -77,11 +77,8 @@
 }
 
 .build_files_preflight <- function(engines, stages, is_dev, args) {
-  if (!length(.yml_files_get())) {
+  if (inherits(engines, "error") || !length(.yml_files_get())) {
     return(invisible(NULL))
-  }
-  if (inherits(engines, "error")) {
-    stop(engines)
   }
   scripts <- c(
     unlist(engines, use.names = FALSE),
@@ -92,25 +89,16 @@
     unlist(lapply(.hook_phases, .build_hooks_paths, is_dev), use.names = FALSE)
   )
   .files_check(scripts = scripts)
-  docs <- .build_docs_labels(engines)
   root <- .path_get()
   for (i in which(names(engines) %in% .standalone_document_engines())) {
     engine <- names(engines)[[i]]
     for (script in engines[[i]]) {
-      front <- .build_frontmatter_get(script)
       options <- args[[engine]] %||% list()
-      outputs <- switch(
+      outputs <- .build_standalone_document_paths(
+        script,
         engine,
-        quarto_document = ,
-        notebook = .build_copy_docs_quarto_paths_get(front, script, options),
-        rmd = unlist(lapply(
-          .build_rmd_target_formats(script, options$output_format),
-          function(format) {
-            stem <- .build_copy_docs_rmd_fn_prefix_get(script)
-            .build_copy_docs_rmd_path_get(format, stem)
-          }
-        )),
-        .build_native_document_path(script, engine)
+        .build_frontmatter_get(script),
+        options
       )
       if (.is_string(options$output_file)) {
         output <- fs::path_abs(
@@ -123,13 +111,7 @@
         directory <- fs::path_abs(options$output_dir, start = root)
         outputs <- c(outputs, file.path(directory, basename(outputs)))
       }
-      .files_check_docs(fs::path_abs(outputs, start = root))
-      if (!is_dev) {
-        for (label in docs[[i]]) {
-          dir <- .path_resolve_root(.yml_dir_get_path(label, NULL))
-          .files_check_docs(file.path(dir, basename(outputs)))
-        }
-      }
+      .files_check_docs(outputs)
     }
   }
   invisible(NULL)
