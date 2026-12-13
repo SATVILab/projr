@@ -12,8 +12,8 @@ projr_restore_check(
 )
 }
 \arguments{
-\item{label}{character vector or NULL. Directory labels to restore.
-Default is \code{NULL}, restoring every declared raw directory.}
+\item{label}{Character vector of directory or file group labels, such as
+\code{"raw-data"} or \code{"files-raw"}. Defaults to all raw directories and raw file groups.}
 
 \item{version}{Character. An exact production build version. By default projr
 reads the checkout's version. On the follow-up development commit it uses

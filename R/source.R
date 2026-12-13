@@ -623,7 +623,7 @@ projr_source <- function(
   status <- .source_offline_status(source, ref, local)
   if (!is.null(status)) {
     plans <- lapply(source[["content"]], function(label) {
-      list(label = label, remote = ref, status = status)
+      list(label = label, remote = ref, status = status, files = local[[label]])
     })
     return(list(plans = stats::setNames(plans, source[["content"]])))
   }
@@ -899,6 +899,7 @@ projr_source <- function(
     delete = character()
   )
   if (source[["cue"]] == "if-empty" && length(local)) {
+    plan[["files"]] <- local
     plan[["status"]] <- "present"
     return(plan)
   }
@@ -1437,7 +1438,12 @@ projr_source <- function(
     ))
   if (current) {
     plans <- lapply(source[["content"]], function(label) {
-      list(label = label, remote = ref, status = "pinned")
+      list(
+        label = label,
+        remote = ref,
+        status = "pinned",
+        files = local[[label]]
+      )
     })
     return(list(plans = stats::setNames(plans, source[["content"]])))
   }
@@ -1864,26 +1870,32 @@ projr_source <- function(
 }
 
 .source_check_file_collisions <- function(plans) {
-  if (!any(vapply(plans, function(plan) isTRUE(plan$virtual), logical(1)))) {
+  if (length(plans) < 2L || !any(names(plans) %in% names(.yml_files_get()))) {
     return(invisible(NULL))
   }
+  # A source that already matches the checkout still claims its files.
   targets <- lapply(plans, function(plan) {
-    paths <- c(plan$write, plan$delete)
+    path <- plan$path %||% .source_input_path(plan$label)
+    kept <- setdiff(names(plan[["files"]]), plan$write)
+    paths <- c(plan$write, plan$delete, kept)
     if (!length(paths)) {
       return(character())
     }
-    values <- c(
-      unname(.hash_file(file.path(plan$staging, plan$write))),
-      rep(NA_character_, length(plan$delete))
+    sources <- c(
+      file.path(plan$staging, plan$write),
+      rep(NA_character_, length(plan$delete)),
+      file.path(path, kept)
     )
-    stats::setNames(values, tolower(fs::path_abs(paths, start = plan$path)))
+    stats::setNames(sources, tolower(fs::path_abs(paths, start = path)))
   })
-  paths <- names(unlist(unname(targets)))
+  targets <- unlist(unname(targets), use.names = TRUE)
+  paths <- names(targets)
   for (path in unique(paths[duplicated(paths)])) {
-    values <- unique(unlist(lapply(targets, function(set) {
-      set[names(set) == path]
-    })))
-    if (length(values) > 1L) {
+    sources <- unique(targets[paths == path])
+    if (
+      length(sources) > 1L &&
+        (anyNA(sources) || length(unique(.hash_file(sources))) > 1L)
+    ) {
       stop("Sources disagree at ", path, ".", call. = FALSE)
     }
   }

@@ -7,8 +7,8 @@
 projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 }
 \arguments{
-\item{label}{character vector or NULL. Directory labels to restore.
-Default is \code{NULL}, restoring every declared raw directory.}
+\item{label}{Character vector of directory or file group labels, such as
+\code{"raw-data"} or \code{"files-raw"}. Defaults to all raw directories and raw file groups.}
 
 \item{version}{Character. An exact production build version. By default projr
 reads the checkout's version. On the follow-up development commit it uses
@@ -29,7 +29,7 @@ and stops if local changes would be lost.}
 }
 \value{
 Invisibly returns \code{TRUE} after restoring and verifying the selected
-directories, or \code{FALSE} if the checkout declares no raw directories.
+directories and file groups, or \code{FALSE} if no labels are selected.
 }
 \description{
 \code{projr_restore()} restores raw inputs from the GitHub release published by

@@ -127,17 +127,10 @@ projr_restore_check <- function(
   .assert_string(destination)
   .assert_flag(verify, TRUE)
 
-  directories <- .yml_get(NULL)[["directories"]]
-  declared <- names(directories)
-  if (is.null(label)) {
-    label <- declared[.yml_dir_label_class_detect_raw(declared)]
-  }
-  if (!length(label)) {
+  labels <- .restore_labels(label)
+  if (!length(labels)) {
     return(.check_result_build(list(), list(), NA_character_, verify))
   }
-  labels <- unique(label)
-  .assert_directory_labels(labels)
-  .assert_in(labels, declared, TRUE)
   version <- .restore_build_version(version)
   record <- .buildlog_record(version)
   recorded <- record$yml$remotes
