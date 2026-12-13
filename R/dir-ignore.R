@@ -40,7 +40,7 @@
 
 .ignore_diryml_rbuild <- function() {
   path <- .path_get(".Rbuildignore")
-  if (!file.exists(path) && !file.exists(.path_get("DESCRIPTION"))) {
+  if (!.ignore_rbuild_should_write(path)) {
     return(invisible(FALSE))
   }
   .ignore_path_write(.ignore_path_read(path), path, reset = TRUE)
