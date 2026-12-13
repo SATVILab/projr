@@ -148,12 +148,19 @@ projr_name_get <- function() basename(.path_get())
     .version_current_vec_get_init()
   }
 
-  # if not forcing there to be a dev version
-  if (!dev_force) {
-    return(version_vec_init |> as.integer())
-  }
   version_format <- .version_format_list_get(NULL)[["component"]]
-  if (length(version_format) == length(version_vec_init)) {
+  missing <- length(version_format) - length(version_vec_init)
+  if (!missing %in% 0:1) {
+    stop(
+      "Version ",
+      paste(version_vec_init, collapse = "."),
+      " does not match settings.version-format: ",
+      .yml_metadata_get_version_format(NULL),
+      ". Supply the stable components or change the format in _projr.yml.",
+      call. = FALSE
+    )
+  }
+  if (!dev_force || missing == 0L) {
     return(version_vec_init |> as.integer())
   }
   version_dev_append <- .version_current_vec_get_dev(version_format)
