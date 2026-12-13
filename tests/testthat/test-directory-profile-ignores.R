@@ -231,7 +231,7 @@ test_that("a manual addition refreshes an older projr-managed ignore block", {
     expect_false("old/**" %in% git)
     expect_false(any(c("^old/", "^old$") %in% rbuild))
     expect_true(all(
-      c("/current/**", "render.log", "new-manual", "before", "after") %in% git
+      c("/current/**", "/render.log", "new-manual", "before", "after") %in% git
     ))
     expect_true(all(
       c(

@@ -435,6 +435,11 @@ projr_ignore_auto <- function() {
         .ignore_auto_ext_exempt("git")
       )
     )
+  path_vec <- paste0(
+    "/",
+    gsub("([][?*\\\\ ])", "\\\\\\1", path_vec),
+    recycle0 = TRUE
+  )
   .ignore_auto_path_add(path_vec, .path_get(".gitignore"))
 }
 

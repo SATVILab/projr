@@ -648,8 +648,8 @@ test_that("extension ignores exempt directories and file groups with ignores dis
   expect_false(any(c("git-only.csv", "/git-only.csv") %in% gitignore))
   expect_false(any(c("inactive.csv", "/inactive.csv") %in% gitignore))
   expect_false(any(c("out.dir", "/out.dir/**") %in% gitignore))
-  expect_true("dormant.csv" %in% gitignore)
-  expect_true("notes.csv" %in% gitignore)
+  expect_true("/dormant.csv" %in% gitignore)
+  expect_true("/notes.csv" %in% gitignore)
   expect_true("/rbuild-only.csv" %in% gitignore)
 
   expect_false("^input\\.csv$" %in% rbuildignore)
@@ -684,7 +684,7 @@ test_that("settings.git.ignore-undeclared disables extension-based Git ignores",
   gitignore <- readLines(".gitignore")
   rbuildignore <- readLines(".Rbuildignore")
 
-  expect_false("notes.csv" %in% gitignore)
+  expect_false(any(c("notes.csv", "/notes.csv") %in% gitignore))
   expect_false(any(c("input.csv", "/input.csv") %in% gitignore))
   expect_true("/ignored.csv" %in% gitignore)
   expect_true("^notes\\.csv$" %in% rbuildignore)
@@ -693,6 +693,45 @@ test_that("settings.git.ignore-undeclared disables extension-based Git ignores",
   expect_error(projr_yml_check(), "settings\\.git\\.ignore-undeclared")
   writeLines("settings: {git: {unknown: true}}", "_projr.yml")
   expect_error(projr_yml_check(), "settings\\.git")
+})
+
+test_that("extension-based Git ignores are anchored to project root and escaped", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  skip_if_not(nzchar(Sys.which("git")))
+  withr::local_dir(withr::local_tempdir())
+  expect_equal(system2("git", c("init", "--quiet")), 0L)
+  writeLines(
+    c(
+      "files:",
+      "  raw: {paths: [analysis/input.csv], ignore: false}"
+    ),
+    "_projr.yml"
+  )
+  dir.create("analysis")
+  file.create(c("input.csv", "[draft].csv", "analysis/input.csv"))
+
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore")
+  expect_true("/input.csv" %in% gitignore)
+  expect_true("/\\[draft\\].csv" %in% gitignore)
+  expect_false("input.csv" %in% gitignore)
+
+  expect_equal(
+    system2("git", c("check-ignore", "--no-index", "--quiet", "input.csv")),
+    0L
+  )
+  expect_equal(
+    system2("git", c("check-ignore", "--no-index", "--quiet", "[draft].csv")),
+    0L
+  )
+  expect_equal(
+    system2(
+      "git",
+      c("check-ignore", "--no-index", "--quiet", "analysis/input.csv")
+    ),
+    1L
+  )
 })
 
 # ==============================================================================
