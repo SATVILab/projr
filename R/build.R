@@ -310,10 +310,9 @@ projr_build_patch <- function(
 #' overrides that variable and the `profile` key in `_projr-local.yml` and
 #' `_projr.yml`.
 #' @param clear_output character.
-#' When to clear output directories: "pre" (before build),
-#' "post" (after build), or "never". `NULL` uses the `PROJR_CLEAR_OUTPUT`
-#' environment variable, then `build.clear-output` in `_projr.yml`, then
-#' "never". Development builds pass "never" by default.
+#' Retained for compatibility. Development builds never clear the final
+#' output directories, regardless of this argument, `PROJR_CLEAR_OUTPUT`
+#' or `build.clear-output`. Staging is cleared independently.
 #'
 #' @return Invisibly returns `TRUE` after a successful build.
 #' @export
@@ -487,7 +486,7 @@ projr_build_dev <- function(
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
-  clear_output <- .build_get_clear_output(clear_output)
+  clear_output <- .build_get_clear_output(clear_output, output_run)
   sources <- .yml_build_source_get(NULL)
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
@@ -800,7 +799,13 @@ projr_build_dev <- function(
 
 # The `clear_output` argument, then `PROJR_CLEAR_OUTPUT`, then
 # `build.clear-output`, then "never".
-.build_get_clear_output <- function(clear_output) {
+.build_get_clear_output <- function(clear_output, output_run = TRUE) {
+  if (!output_run) {
+    # Retain the public argument for compatibility. No dev build clears
+    # final output directories, even when the production policy is "pre".
+    .assert_in_single(clear_output, c("pre", "post", "never"))
+    return("never")
+  }
   env <- Sys.getenv("PROJR_CLEAR_OUTPUT")
   clear_output <- clear_output %||%
     (if (nzchar(env)) env) %||%

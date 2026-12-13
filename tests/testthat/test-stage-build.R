@@ -45,7 +45,7 @@
   root
 }
 
-test_that("stale stage files are cleared only when output clearing is requested", {
+test_that("dev stages never clear final output files", {
   skip_if(.is_test_select())
   root <- .test_stage_build_project("report.R", "output")
   writeLines(
@@ -65,8 +65,12 @@ test_that("stale stage files are cleared only when output clearing is requested"
   expect_true(projr_build_dev(project = root))
   expect_identical(readLines("out/report.txt"), "analysis result")
 
-  expect_true(projr_build_dev(project = root, clear_output = "pre"))
-  expect_false(file.exists("out/report.txt"))
+  expect_true(projr_build_dev(
+    project = root,
+    clear_output = "pre",
+    force_stages = "primary:report"
+  ))
+  expect_identical(readLines("out/report.txt"), "analysis result")
   expect_identical(readLines("report-runs"), rep("report", 3L))
   expect_identical(readLines("fit/model.txt"), "no report")
 })

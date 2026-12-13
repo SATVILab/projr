@@ -78,10 +78,9 @@ still combine with it. Default is \code{NULL}, using the
 configured selection.}
 
 \item{clear_output}{character.
-When to clear output directories: "pre" (before build),
-"post" (after build), or "never". \code{NULL} uses the \code{PROJR_CLEAR_OUTPUT}
-environment variable, then \code{build.clear-output} in \verb{_projr.yml}, then
-"never". Development builds pass "never" by default.}
+Retained for compatibility. Development builds never clear the final
+output directories, regardless of this argument, \code{PROJR_CLEAR_OUTPUT}
+or \code{build.clear-output}. Staging is cleared independently.}
 
 \item{project}{Path to the project root. The default discovers the project
 from the working directory. The first interactive build asks permission to

@@ -1,3 +1,10 @@
+# projr 0.24.0
+
+* Development builds never clear final local output directories, even with
+  `clear_output = "pre"` or `"post"`, or a production clearing policy set
+  through the environment or configuration. Development staging is still
+  cleared separately.
+
 # projr 0.23.3
 
 * `projr_comp_run()` loads each checkout's own `.Rprofile` before running its
