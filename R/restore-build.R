@@ -17,7 +17,8 @@
 #' the registry, with R 4.2 or later, and `git config core.longpaths true`).
 #' Set `PROJR_CHECK_PATH_LENGTH=FALSE` to skip the check.
 #'
-#' @inheritParams projr_content_update
+#' @param label Character vector of directory or file group labels, such as
+#'   `"raw-data"` or `"files-raw"`. Defaults to all raw directories and raw file groups.
 #' @param version Character. An exact production build version. By default projr
 #'   reads the checkout's version. On the follow-up development commit it uses
 #'   the most recent completed build record in the checkout.
@@ -33,7 +34,7 @@
 #'   from the snapshot, including extra files. The default fills missing files
 #'   and stops if local changes would be lost.
 #' @return Invisibly returns `TRUE` after restoring and verifying the selected
-#'   directories, or `FALSE` if the checkout declares no raw directories.
+#'   directories and file groups, or `FALSE` if no labels are selected.
 #' @rdname projr_restore
 #' @export
 #' @examples
@@ -99,19 +100,28 @@ projr_restore <- function(
   .restore_checkout(label, version, destination, clear, check_only = FALSE)
 }
 
-.restore_checkout <- function(label, version, destination, clear, check_only) {
-  directories <- .yml_get(NULL)[["directories"]]
-  groups <- .yml_files_get()
-  declared <- c(names(directories), names(groups))
+.restore_labels <- function(label, groups = .yml_files_get()) {
   if (is.null(label)) {
-    label <- .files_raw_labels()
-  }
-  if (!length(label)) {
-    return(invisible(FALSE))
+    return(.files_raw_labels())
   }
   labels <- unique(label)
-  .assert_directory_labels(labels)
-  .assert_in(labels, declared, TRUE)
+  if (length(labels)) {
+    .assert_directory_labels(labels)
+    .assert_in(
+      labels,
+      c(names(.yml_get(NULL)[["directories"]]), names(groups)),
+      TRUE
+    )
+  }
+  labels
+}
+
+.restore_checkout <- function(label, version, destination, clear, check_only) {
+  groups <- .yml_files_get()
+  labels <- .restore_labels(label, groups)
+  if (!length(labels)) {
+    return(invisible(FALSE))
+  }
   virtual <- intersect(labels, names(groups))
   if (length(virtual)) {
     .files_check()

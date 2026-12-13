@@ -544,12 +544,7 @@ projr_ignore_auto <- function() {
     use.names = FALSE
   ))
   files <- outputs[!endsWith(outputs, "_files")]
-  stems <- unique(tools::file_path_sans_ext(c(scripts, files)))
-  intermediates <- as.vector(outer(
-    stems,
-    .ignore_auto_document_suffixes(),
-    paste0
-  ))
+  intermediates <- .document_intermediate_paths(c(scripts, files))
   source_stems <- tools::file_path_sans_ext(scripts)
   directories <- c(
     outputs[endsWith(outputs, "_files")],
@@ -597,6 +592,15 @@ projr_ignore_auto <- function() {
   # Tracked TeX and Markdown might share a stem with a renderer's input.
   protected <- tracked[tolower(tools::file_ext(tracked)) %in% c("tex", "md")]
   unique(c(as.character(sources), protected, "README.md", "README.Rmd"))
+}
+
+.document_intermediate_paths <- function(paths) {
+  stems <- unique(tools::file_path_sans_ext(paths))
+  as.vector(outer(
+    stems,
+    .ignore_auto_document_suffixes(),
+    paste0
+  ))
 }
 
 .ignore_auto_document_suffixes <- function() {

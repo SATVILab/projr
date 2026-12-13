@@ -382,3 +382,85 @@ test_that("standalone render paths are reserved for docs collection", {
   )
   expect_false(file.exists("VERSION"))
 })
+
+test_that("rendering protects raw R Markdown intermediates before scripts run", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "directories: {docs: {path: docs}}",
+      "files: {raw: report.knit.md}",
+      "build: {git: false, scripts: report.Rmd}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c("---", "output: html_document", "---", "", "Report"),
+    "report.Rmd"
+  )
+  writeLines("original", "report.knit.md")
+  expect_error(
+    projr_build_dev(project = root),
+    "Rendered output conflicts.*report[.]knit[.]md"
+  )
+  expect_identical(readLines("report.knit.md"), "original")
+})
+
+test_that("overlapping sources must agree even when only one producer changes", {
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  for (producer in c("a", "b")) {
+    dir.create(producer)
+    writeLines("files: {output: survey.csv}", file.path(producer, "_projr.yml"))
+    writeLines("original", file.path(producer, "survey.csv"))
+  }
+  dir.create("consumer")
+  withr::local_dir("consumer")
+  writeLines(
+    c(
+      "files: {raw-a: survey.csv, raw-b: survey.csv}",
+      "remotes:",
+      "  project:",
+      "    first: {path: ../a, stage: dev}",
+      "    second: {path: ../b, stage: dev}",
+      "build:",
+      "  scripts: []",
+      "  source:",
+      "    first: {content: {files-raw-a: files-output}}",
+      "    second: {content: {files-raw-b: files-output}}"
+    ),
+    "_projr.yml"
+  )
+  projr_source()
+  labels <- c("files-raw-a", "files-raw-b")
+  before <- lapply(labels, .source_record_read)
+  writeLines("changed", "../b/survey.csv")
+  expect_error(projr_source(), "Sources disagree.*survey[.]csv")
+  expect_identical(readLines("survey.csv"), "original")
+  expect_identical(lapply(labels, .source_record_read), before)
+})
+
+test_that("restore checks verify file groups and report unavailable archives", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files: {raw: survey.csv}",
+      "remotes: {local: {archive: {path: archive}}}",
+      "build: {git: false, dest: archive, scripts: []}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("original", "survey.csv")
+  projr_build_patch(project = root)
+  unlink("survey.csv")
+  verified <- projr_restore_check(verify = TRUE)
+  expect_identical(verified$directories$label, "files-raw")
+  expect_true(verified$ok)
+  expect_false(file.exists("survey.csv"))
+  expect_true(file.rename("archive", "moved"))
+  expect_false(projr_restore_check(verify = TRUE)$ok)
+  expect_false(projr_restore_check("files-raw", verify = TRUE)$ok)
+})

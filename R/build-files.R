@@ -111,7 +111,14 @@
         directory <- fs::path_abs(options$output_dir, start = root)
         outputs <- c(outputs, file.path(directory, basename(outputs)))
       }
-      .files_check_docs(outputs)
+      .files_check_docs(c(
+        outputs,
+        .document_intermediate_paths(c(
+          script,
+          outputs[!endsWith(outputs, "_files")]
+        )),
+        paste0(tools::file_path_sans_ext(script), "_cache")
+      ))
     }
   }
   invisible(NULL)
