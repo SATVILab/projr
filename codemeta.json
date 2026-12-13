@@ -20,7 +20,7 @@
       "@type": "Person",
       "givenName": "Miguel",
       "familyName": "Rodo",
-      "email": "miguel.rodo@uct.ac.za",
+      "email": "miguel.rodo@outlook.com",
       "@id": "https://orcid.org/0000-0002-2036-4878"
     }
   ],
@@ -36,7 +36,7 @@
       "@type": "Person",
       "givenName": "Miguel",
       "familyName": "Rodo",
-      "email": "miguel.rodo@uct.ac.za",
+      "email": "miguel.rodo@outlook.com",
       "@id": "https://orcid.org/0000-0002-2036-4878"
     }
   ],
@@ -557,7 +557,7 @@
           "@type": "Person",
           "givenName": "Miguel",
           "familyName": "Rodo",
-          "email": "miguel.rodo@uct.ac.za",
+          "email": "miguel.rodo@outlook.com",
           "@id": "https://orcid.org/0000-0002-2036-4878"
         }
       ],
