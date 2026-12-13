@@ -103,6 +103,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
         identical(parents, c("build", "restrictions"))) ||
         (nm %in% c("dest", "source") && identical(parents, "build")) ||
         (nm %in% c("repos", "projects") && identical(parents, "comp")) ||
+        (nm == "paths" && length(parents) == 2L && parents[[1L]] == "files") ||
         (nm == "clear-staging" && identical(parents, "dev")) ||
         (nm == "pipeline" &&
           length(parents) == 1L &&
@@ -265,6 +266,9 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
       yml[["build"]][["restrictions"]] <- restrictions
     }
   }
+  if ("files" %in% names(yml)) {
+    yml[["files"]] <- .yml_files_normalize(yml[["files"]])
+  }
   .yml_get_filter_top_level(yml)
 }
 
@@ -316,6 +320,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 .yml_top_level_names <- function() {
   list(
     "directories",
+    "files",
     "remotes",
     "build",
     "dev",

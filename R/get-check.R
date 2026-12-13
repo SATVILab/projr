@@ -968,8 +968,16 @@ projr_restore_check <- function(
   hashing,
   verify
 ) {
+  group_files <- NULL
   if (source$type == "project") {
-    path <- if (label == "data") "data" else source$dirs[[label]]$path
+    group_files <- .get_project_group_paths(source, label)
+    path <- if (!is.null(group_files)) {
+      "."
+    } else if (label == "data") {
+      "data"
+    } else {
+      source$dirs[[label]]$path
+    }
     if (is.null(path)) {
       return(list(
         ok = FALSE,
@@ -1032,7 +1040,9 @@ projr_restore_check <- function(
       .path_check_no_links(source$root, fs::path_rel(path, source$root))
     }
     path <- as.character(fs::path_real(path))
-    files <- if (
+    files <- if (!is.null(group_files)) {
+      group_files
+    } else if (
       source$type == "local" && !source$append && source$structure == "latest"
     ) {
       .remote_file_ls_local(structure(path, label_at_root = TRUE))

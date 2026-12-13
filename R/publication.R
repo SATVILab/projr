@@ -570,7 +570,7 @@
 # Labels a build could have published here, for "not published" rows.
 .pub_eligible_labels <- function() {
   setdiff(
-    .opt_dir_get_label(NULL),
+    c(.opt_dir_get_label(NULL), names(.yml_files_get())),
     c("project", .yml_dir_get_label_scripts(NULL))
   )
 }

@@ -80,6 +80,9 @@
   if (!is.null(.pub_state$frozen)) {
     return(file.path(.pub_state$frozen, .stage_digest(label)))
   }
+  if (label %in% names(.yml_files_get())) {
+    return(.build_files_payload(label))
+  }
   projr_path_get_dir(label, safe = safe, create = create)
 }
 
@@ -176,12 +179,11 @@
   artifacts <- .dest_generated_items(plan)
   labels <- setdiff(labels, artifacts)
   for (label in labels) {
-    source <- projr_path_get_dir(
+    source <- .path_resolve_root(.pub_payload_dir(
       label,
       safe = FALSE,
-      create = FALSE,
-      format = "absolute"
-    )
+      create = FALSE
+    ))
     dest <- file.path(payload, .stage_digest(label))
     fs::dir_create(dest)
     rows <- .dsl_get_manifest_source(label)

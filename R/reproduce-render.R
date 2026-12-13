@@ -189,6 +189,8 @@
   stages <- .stage_plan(.pipeline_plan("build"))
   engines <- .build_planned_engines(stages, NULL, "patch", NULL)
   .build_docs_check(engines)
+  .build_files_preflight(engines, stages, FALSE, list())
+  .build_files_check_missing("raw", TRUE)
   sources <- .reproduce_sources(engines, stages)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (
@@ -256,6 +258,7 @@
     for (path in clean) {
       .reproduce_clear_dir(path)
     }
+    .build_files_clear(.build_files_outputs())
     fs::dir_create(unname(dirs[outputs]))
     .build_include_check_config()
     # Restored directories already include any licenses recorded for this build.

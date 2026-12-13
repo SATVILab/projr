@@ -58,6 +58,7 @@ projr_yml_check <- function(profile = NULL) {
       .interpreter_warn_shared_paths(value)
       .parallel_settings(profile)
       .yml_dir_check(profile)
+      .files_check(profile)
       .yml_build_check(profile)
       .yml_dev_check(profile)
       .comp_check(.yml_get(profile)[["comp"]])
@@ -530,7 +531,7 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_build_check_dest <- function(profile) {
   yml <- .yml_get(profile)
-  labels <- names(yml[["directories"]])
+  labels <- c(names(yml[["directories"]]), names(.yml_files_get(profile)))
   if (!is.null(profile)) {
     # A single profile's file is read unresolved.
     .yml_build_legacy_stop(yml[["build"]])
@@ -856,7 +857,7 @@ projr_yml_check <- function(profile = NULL) {
 .yml_build_check_source <- function(profile) {
   yml <- .yml_get(profile)
   sources <- .yml_build_source_get(profile)
-  labels <- names(yml[["directories"]])
+  labels <- .files_raw_labels(profile)
   for (ref in names(sources)) {
     remote <- sources[[ref]]
     key <- paste0("build.source.", ref)
@@ -876,7 +877,7 @@ projr_yml_check <- function(profile = NULL) {
     if (length(remote[["content"]])) {
       .assert_in(
         remote[["content"]],
-        labels[.yml_dir_label_class_detect_raw(labels)],
+        labels,
         nm = paste0(key, ".content")
       )
     }

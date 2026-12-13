@@ -543,6 +543,17 @@ projr_build_dev <- function(
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
   }
+  .build_files_preflight(
+    engines,
+    stages,
+    !output_run,
+    if (!inherits(engines, "error")) args_by_engine
+  )
+  if (!output_run && length(.build_files_outputs())) {
+    .cli_info(
+      "This development build can overwrite declared output files in the checkout."
+    )
+  }
   if (length(direct_inputs)) {
     .build_check_direct_write_paths(
       direct_inputs,
@@ -1013,6 +1024,7 @@ projr_build_dev <- function(
   }
 
   .source_install(source_plan)
+  .build_files_check_missing("raw", output_run)
 
   # run any pre-build hooks (backward compatible with build.script)
   # For dev builds, use dev.hooks; for production builds, use build.hooks
@@ -1042,6 +1054,9 @@ projr_build_dev <- function(
   .license_dir_create_all_pre(output_run)
 
   # hash cache and raw directories
+  if (output_run) {
+    .build_files_stage("raw")
+  }
   .build_manifest_pre(output_run)
 
   # return version_run_on_list

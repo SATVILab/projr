@@ -29,13 +29,18 @@
     labels[startsWith(stripped, type)]
   })
   labels <- as.character(unlist(matches, use.names = FALSE))
-  labels[vapply(
-    labels,
-    function(label) {
-      .yml_dir_complete_hash(directories[[label]][["hash"]], label)
-    },
-    logical(1)
-  )]
+  virtual <- names(.yml_files_get())
+  virtual <- virtual[.files_class(virtual) %in% types]
+  c(
+    virtual,
+    labels[vapply(
+      labels,
+      function(label) {
+        .yml_dir_complete_hash(directories[[label]][["hash"]], label)
+      },
+      logical(1)
+    )]
+  )
 }
 
 # post

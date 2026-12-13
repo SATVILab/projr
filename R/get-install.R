@@ -18,7 +18,8 @@
   cache_root = NULL,
   cache_labels = character(),
   cache_records = list(),
-  preserve_source_stages = FALSE
+  preserve_source_stages = FALSE,
+  file_groups = list()
 ) {
   hashing <- producer$hashing %||%
     list(approach = "cpp", cores = 1L, algorithm = "blake3")
@@ -28,14 +29,26 @@
   paths <- stats::setNames(vapply(paths, .path_resolve_links, ""), labels)
   stores <- .content_cache_roots()
   reserved <- lapply(
-    paths,
+    paths[setdiff(labels, names(file_groups))],
     .content_cache_protect,
     allow_parent = TRUE,
     stores = stores
   )
+  file_paths <- lapply(file_groups, function(group) unname(group$paths))
+  physical <- paths[setdiff(labels, names(file_groups))]
+  targets <- c(
+    physical,
+    if (length(file_paths)) {
+      .files_targets(unlist(file_paths, use.names = FALSE))
+    }
+  )
+  stage_path <- function(label) {
+    path <- paths[[label]]
+    if (label %in% names(file_groups)) file.path(path, ".projr") else path
+  }
   protected_entries <- function(label, expected) {
     exclude <- reserved[[label]]
-    if (preserve_source_stages) {
+    if (preserve_source_stages && !label %in% names(file_groups)) {
       exclude <- c(
         exclude,
         .restore_source_stages(paths[[label]], expected, exclude)
@@ -55,7 +68,7 @@
       protected <- c(protected, source$root)
     }
     if (source$type == "project") {
-      if (any(fs::path_has_parent(source$root, paths))) {
+      if (any(fs::path_has_parent(source$root, targets))) {
         stop(
           "The download destination overlaps the source project.",
           call. = FALSE
@@ -92,7 +105,10 @@
     path <- .path_resolve_links(path)
     if (
       fs::path_has_parent(out, path) ||
-        any(fs::path_has_parent(path, paths) | fs::path_has_parent(paths, path))
+        any(
+          fs::path_has_parent(path, targets) |
+            fs::path_has_parent(targets, path)
+        )
     ) {
       stop(
         "The download destination overlaps the source: ",
@@ -102,6 +118,13 @@
     }
   }
   local_snapshot <- function(label) {
+    if (label %in% names(file_groups)) {
+      return(.restore_build_hashes(
+        paths[[label]],
+        hashing,
+        only = .build_files_present(file_paths[[label]])
+      ))
+    }
     .stage_directory(
       paths[[label]],
       algorithm = hashing$algorithm,
@@ -118,7 +141,7 @@
     .dir_create_private(".projr-get-", parent)
   }
   before <- stats::setNames(lapply(labels, local_snapshot), labels)
-  stages <- installed <- keep_existing <- character()
+  stages <- installed <- installed_files <- keep_existing <- character()
   moved <- list()
   snapshots <- if (require_archive) {
     stats::setNames(rep(NA_character_, length(labels)), labels)
@@ -128,13 +151,40 @@
     {
       kept <- character()
       if (!done) {
-        unlink(installed, recursive = TRUE, expand = FALSE)
-        for (entry in rev(moved)) {
-          if (!file.rename(entry$backup, entry$path)) {
-            warning("Original files retained in ", entry$backup, call. = FALSE)
-            kept <- c(kept, entry$label)
+        restore <- function(entries) {
+          for (entry in rev(entries)) {
+            safe <- !entry$label %in% names(file_groups) ||
+              tryCatch(
+                {
+                  .files_targets(.path_force_rel(entry$path, .path_get()))
+                  TRUE
+                },
+                error = function(e) FALSE
+              )
+            if (!safe || !file.rename(entry$backup, entry$path)) {
+              warning(
+                "Original files retained in ",
+                entry$backup,
+                call. = FALSE
+              )
+              kept <<- c(kept, entry$label)
+            }
           }
         }
+        is_virtual <- vapply(
+          moved,
+          function(x) x$label %in% names(file_groups),
+          logical(1)
+        )
+        unlink(installed, recursive = TRUE, expand = FALSE)
+        restore(moved[!is_virtual])
+        for (path in rev(unique(installed_files))) {
+          try(
+            .build_files_clear(.path_force_rel(path, .path_get())),
+            silent = TRUE
+          )
+        }
+        restore(moved[is_virtual])
       }
       unlink(
         stages[setdiff(names(stages), kept)],
@@ -151,6 +201,7 @@
     if (file.exists(path) && !dir.exists(path)) {
       stop("Destination is a file or link: ", path, call. = FALSE)
     }
+    group <- file_groups[[label]]
     existing_cached <- existing_hashes[[label]]
     existing_for <- function(target, directories = character()) {
       expected <- c(names(target), directories) %||% character()
@@ -175,7 +226,8 @@
         path,
         hashing,
         expected = target,
-        dir_exc = if (length(exclude)) .regex_escape(exclude)
+        dir_exc = if (length(exclude)) .regex_escape(exclude),
+        only = if (!is.null(group)) .build_files_present(file_paths[[label]])
       )
     }
     check_changes <- function(existing, expected, extra_dirs = character()) {
@@ -198,6 +250,9 @@
       }
     }
     read_dirs <- function(files, directories) {
+      if (!is.null(group)) {
+        return(directories)
+      }
       exclude <- protected_entries(label, c(names(files), directories))
       actual <- .cas_read_dirs(path, exclude)
       if (preserve_source_stages && length(exclude)) {
@@ -261,7 +316,7 @@
         )
       }
       source <- cas[[1L]]
-      stages[[label]] <- stage_for(path)
+      stages[[label]] <- stage_for(stage_path(label))
       dest <- file.path(stages[[label]], "new")
       project_sources <- Filter(
         function(s) s$type %in% c("metadata", "project"),
@@ -445,7 +500,7 @@
           file.path(path, files),
           file.path(dirname(path), ".projr-get-00000000", "new", files)
         ))
-        stages[[label]] <- stage_for(path)
+        stages[[label]] <- stage_for(stage_path(label))
       }
       dest <- file.path(stages[[label]], "new")
       fs::dir_create(dest)
@@ -597,6 +652,63 @@
       exclude
     }
   )
+  replacing_virtual <- intersect(replace, names(file_groups))
+  writes <- if (length(replacing_virtual)) {
+    lapply(stats::setNames(replace, replace), function(label) {
+      files <- .hash_dir_files(
+        file.path(stages[[label]], "new"),
+        allow_links = FALSE
+      )
+      if (
+        label %in% names(file_groups) && !all(files %in% file_paths[[label]])
+      ) {
+        stop(
+          "Archive contains undeclared paths for ",
+          label,
+          ".",
+          call. = FALSE
+        )
+      }
+      files
+    })
+  }
+  # Compare files that both a physical and a virtual label would replace.
+  for (label in replacing_virtual) {
+    for (file in file_paths[[label]]) {
+      target <- .files_targets(file)
+      overlaps <- replace[
+        replace != label &
+          vapply(
+            replace,
+            function(other) {
+              if (other %in% names(file_groups)) {
+                file %in% file_paths[[other]]
+              } else {
+                .path_within(target, paths[[other]])
+              }
+            },
+            logical(1)
+          )
+      ]
+      for (other in overlaps) {
+        other_file <- .path_force_rel(target, paths[[other]])
+        a <- if (file %in% writes[[label]]) {
+          file.path(stages[[label]], "new", file)
+        }
+        b <- if (other_file %in% writes[[other]]) {
+          file.path(stages[[other]], "new", other_file)
+        }
+        if (
+          !identical(
+            unname(.hash_file(a %||% character())),
+            unname(.hash_file(b %||% character()))
+          )
+        ) {
+          stop("Archives disagree at ", file, ".", call. = FALSE)
+        }
+      }
+    }
+  }
   backup <- function(path, to, label) {
     if (!file.rename(path, to)) {
       stop("Could not move existing ", path, call. = FALSE)
@@ -613,11 +725,33 @@
     }
     installed <<- c(installed, path)
   }
-  for (label in replace) {
+  handled <- character()
+  for (label in c(replacing_virtual, setdiff(replace, replacing_virtual))) {
     path <- paths[[label]]
     fs::dir_create(dirname(path))
     new <- file.path(stages[[label]], "new")
     original <- file.path(stages[[label]], "original")
+    if (label %in% names(file_groups)) {
+      for (file in setdiff(file_paths[[label]], handled)) {
+        target <- .files_targets(file, path)
+        handled <- c(handled, file)
+        from <- file.path(new, file)
+        if (file.exists(target)) {
+          save <- file.path(original, file)
+          fs::dir_create(dirname(save))
+          backup(.files_targets(file, path), save, label)
+        }
+        if (file %in% writes[[label]]) {
+          fs::dir_create(dirname(target))
+          target <- .files_targets(file, path)
+          if (!file.rename(from, target)) {
+            stop("Could not install ", target, call. = FALSE)
+          }
+          installed_files <- c(installed_files, target)
+        }
+      }
+      next
+    }
     exclude <- replacement_exclusions[[label]]
     if (dir.exists(path) && length(exclude)) {
       # Keep protected directories in place and journal the ordinary entries.
@@ -654,6 +788,20 @@
   paths
 }
 
+.get_project_group_paths <- function(source, label) {
+  if (!startsWith(label, "files-")) {
+    return(NULL)
+  }
+  key <- substring(label, 7L)
+  group <- source$groups[[key]]
+  if (is.null(group)) {
+    return(NULL)
+  }
+  paths <- unname(.yml_files_paths(group$paths, key))
+  targets <- .files_targets(paths, source$root)
+  paths[file.exists(targets)]
+}
+
 .get_local_label <- function(
   source,
   producer,
@@ -665,6 +813,20 @@
   archived_empty = FALSE
 ) {
   if (source$type == "project") {
+    files <- .get_project_group_paths(source, label)
+    if (!is.null(files)) {
+      if (!setequal(files, names(snap$files))) {
+        return(FALSE)
+      }
+      fs::dir_create(dest)
+      if (length(files) && !.dir_copy_file(files, source$root, dest)) {
+        return(FALSE)
+      }
+      return(identical(
+        .restore_build_hashes(dest, hashing, expected = snap$files),
+        snap$files
+      ))
+    }
     path <- if (label == "data") "data" else source$dirs[[label]]$path
     if (is.null(path)) {
       return(FALSE)

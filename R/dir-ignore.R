@@ -163,7 +163,7 @@
       rules <- c(rules, .ignore_directory_pattern(path, type))
     }
   }
-  sort(unique(rules))
+  sort(unique(c(rules, .ignore_files_rules(type, across_profiles))))
 }
 
 .ignore_directory_pattern <- function(path, type) {

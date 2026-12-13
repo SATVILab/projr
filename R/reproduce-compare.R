@@ -1,7 +1,9 @@
 .reproduce_output_labels <- function(labels) {
+  labels <- as.character(labels)
   labels[
     .yml_dir_label_class_detect_output(labels) |
-      .yml_dir_label_class_detect_docs(labels)
+      .yml_dir_label_class_detect_docs(labels) |
+      (startsWith(labels, "files-") & .files_class(labels) == "output")
   ]
 }
 
@@ -11,7 +13,10 @@
   yml <- record$yml %||% .yml_get(NULL)
   store <- .manifest_project_dir()
   csv <- .path_get("manifest.csv")
-  labels <- names(yml$directories)
+  labels <- c(
+    names(yml$directories),
+    if (length(yml$files)) paste0("files-", names(yml$files))
+  )
   if (is.null(record$yml$directories)) {
     # Older build logs can lack the merged configuration. Use any labels
     # actually recorded for this version as well as the checkout's declarations.
@@ -213,7 +218,11 @@
 }
 
 .reproduce_compare <- function(baseline) {
-  current <- .reproduce_output_labels(names(.yml_dir_get(NULL)))
+  groups <- .yml_files_get()
+  current <- .reproduce_output_labels(c(
+    names(.yml_dir_get(NULL)),
+    names(groups)
+  ))
   labels <- as.character(union(names(baseline), current))
   missing_count <- rep(NA_integer_, length(labels))
   dirs <- data.frame(
@@ -236,7 +245,10 @@
     if (label %in% names(baseline) && is.null(expected)) {
       next
     }
-    path <- if (label %in% current) {
+    file_group <- groups[[label]]
+    path <- if (!is.null(file_group)) {
+      .path_get()
+    } else if (label %in% current) {
       projr_path_get_dir(
         label,
         safe = FALSE,
@@ -246,7 +258,13 @@
     }
     exists <- !is.null(path) && dir.exists(path)
     actual <- if (exists) {
-      .restore_build_hashes(path, expected = expected)
+      .restore_build_hashes(
+        path,
+        expected = expected,
+        only = if (!is.null(file_group)) {
+          .build_files_present(unname(file_group$paths))
+        }
+      )
     } else {
       character()
     }

@@ -1,0 +1,327 @@
+#' Look up the paths declared for a file group
+#'
+#' A group such as `files.raw` is looked up as `"files-raw"`. The vector
+#' retains declaration order and optional names, even for paths that do not
+#' exist yet. Named and unnamed entries can be mixed.
+#'
+#' @param label File group label, including the `files-` prefix.
+#' @param format Use `"absolute"` for full paths. Both `"relative"` and
+#'   `"auto"` return paths relative to the current working directory.
+#' @return A character vector of file paths.
+#' @seealso [projr_path_get_dir()]
+#' @export
+projr_path_get_files <- function(
+  label,
+  format = c("auto", "relative", "absolute")
+) {
+  format <- match.arg(format)
+  .assert_string(label, TRUE)
+  groups <- .yml_files_get()
+  if (!label %in% names(groups)) {
+    stop("Unknown file group: ", label, call. = FALSE)
+  }
+  paths <- groups[[label]]$paths
+  absolute <- .files_targets(unname(paths))
+  result <- if (format == "absolute") {
+    absolute
+  } else {
+    .path_force_rel(absolute, getwd())
+  }
+  names(result) <- names(paths)
+  result
+}
+
+.yml_files_normalize <- function(groups) {
+  .yml_check_remote_mapping(groups, "files")
+  for (key in names(groups)) {
+    label <- paste0("files-", key)
+    .assert_directory_labels(label)
+    if (
+      !grepl("^(raw|output)", .dir_label_strip(key)) ||
+        grepl("-empty$", label, ignore.case = TRUE)
+    ) {
+      stop("Invalid file group: files.", key, call. = FALSE)
+    }
+    group <- groups[[key]]
+    if (!is.list(group) || is.null(names(group))) {
+      group <- list(paths = group)
+    }
+    unknown <- setdiff(
+      names(group),
+      c(
+        "paths",
+        "missing",
+        "ignore",
+        "ignore-git",
+        "ignore-rbuild",
+        "ignore-even-if-inactive"
+      )
+    )
+    if (length(unknown)) {
+      stop(
+        "Unknown key in files.",
+        key,
+        ": ",
+        paste(unknown, collapse = ", "),
+        ". Put named file paths under paths:.",
+        call. = FALSE
+      )
+    }
+    if ("paths" %in% names(group)) {
+      .yml_files_paths(group$paths, key)
+    }
+    .assert_in_single(
+      group$missing,
+      c("error", "warn", "ignore"),
+      nm = paste0("files.", key, ".missing")
+    )
+    .yml_dir_check_label_ignore(group)
+    groups[[key]] <- group
+  }
+  if (anyDuplicated(.dir_label_strip(names(groups)))) {
+    stop("File group names must resolve to distinct labels.", call. = FALSE)
+  }
+  groups
+}
+
+.yml_files_paths <- function(value, key) {
+  entries <- as.list(value)
+  paths <- character(length(entries))
+  aliases <- names(entries) %||% rep("", length(entries))
+  for (i in seq_along(entries)) {
+    entry <- entries[[i]]
+    if (
+      is.list(entry) &&
+        length(entry) == 1L &&
+        !is.null(names(entry)) &&
+        !nzchar(aliases[[i]])
+    ) {
+      aliases[[i]] <- names(entry)[[1L]]
+      entry <- entry[[1L]]
+    }
+    .assert_string(entry, TRUE, nm = paste0("files.", key, ".paths"))
+    paths[[i]] <- entry
+  }
+  if (anyDuplicated(aliases[nzchar(aliases)])) {
+    stop("Duplicate file name in files.", key, call. = FALSE)
+  }
+  .files_check_relative(paths)
+  if (anyDuplicated(tolower(paths))) {
+    stop("Duplicate file path in files.", key, call. = FALSE)
+  }
+  if (any(nzchar(aliases))) {
+    names(paths) <- aliases
+  }
+  paths
+}
+
+.files_check_relative <- function(paths) {
+  reserved <- grepl(
+    paste0(
+      "(^|/)([.]git|[.]projr|[.]projr-source-[^/]+|[.]projr-get-[^/]+)(/|$)",
+      "|^(_projr|renv|[.]venv|man)(/|$)",
+      "|^(_projr([-_].*)?[.]ya?ml|_quarto([-_].*)?[.]ya?ml|_bookdown[.]ya?ml",
+      "|[.]gitignore|[.]rbuildignore|version|description|namespace|changelog[.]md",
+      "|buildlog[.]md|manifest[.]csv|citation[.]cff|codemeta[.]json",
+      "|inst/citation|r/sysdata[.]rda|readme[.]md|readme_files|renv[.]lock",
+      "|uv[.]lock|requirements[.]lock|[.]rprofile|[.]renviron|_environment([.]local)?)(/|$)"
+    ),
+    tolower(paths)
+  )
+  bad <- paths[!.path_rel_is_safe(paths, windows = TRUE) | reserved]
+  if (length(bad)) {
+    stop("Unsafe or reserved file path: ", bad[[1L]], call. = FALSE)
+  }
+  invisible(paths)
+}
+
+.files_targets <- function(paths, root = .path_get()) {
+  if (!length(paths)) {
+    return(character())
+  }
+  .files_check_relative(paths)
+  .path_check_no_links(root, paths)
+  targets <- file.path(root, paths)
+  .path_check_write_type(targets)
+  bad <- targets[dir.exists(targets)]
+  if (length(bad)) {
+    stop("Expected a file, found a directory: ", bad[[1L]], call. = FALSE)
+  }
+  invisible(targets)
+}
+
+.yml_files_get <- function(profile = NULL) {
+  groups <- .yml_get(profile)[["files"]]
+  if (!length(groups)) {
+    return(list())
+  }
+  for (key in names(groups)) {
+    if ("paths" %in% names(groups[[key]])) {
+      groups[[key]]$paths <- .yml_files_paths(groups[[key]]$paths, key)
+    }
+  }
+  stats::setNames(groups, paste0("files-", names(groups)))
+}
+
+.files_class <- function(labels) {
+  ifelse(
+    startsWith(.dir_label_strip(sub("^files-", "", labels)), "raw"),
+    "raw",
+    "output"
+  )
+}
+
+.files_paths <- function(groups) {
+  as.character(unlist(lapply(groups, `[[`, "paths"), use.names = FALSE))
+}
+
+.files_check <- function(profile = NULL, scripts = NULL) {
+  groups <- .yml_files_get(profile)
+  if (!length(groups)) {
+    return(invisible(NULL))
+  }
+
+  labels <- names(groups)
+  dirs <- .yml_dir_get(profile)
+  if (
+    anyDuplicated(.dir_label_strip(labels)) ||
+      any(.dir_label_strip(labels) %in% .dir_label_strip(names(dirs)))
+  ) {
+    stop(
+      "File and directory labels must resolve to distinct names.",
+      call. = FALSE
+    )
+  }
+  for (label in labels) {
+    if (is.null(groups[[label]]$paths)) {
+      stop("Declare paths for file group ", label, ".", call. = FALSE)
+    }
+    for (type in c("git", "rbuild")) {
+      .ignore_get_setting(label, type, groups[[label]])
+    }
+  }
+  root <- .path_get()
+  paths <- .files_paths(groups)
+  if (!length(paths)) {
+    return(invisible(groups))
+  }
+  .files_targets(paths, root)
+  lower <- tolower(paths)
+  if (anyDuplicated(lower[!duplicated(paths)])) {
+    stop("Declared file paths differ only in case.", call. = FALSE)
+  }
+  parents <- unique(dirname(lower))
+  while (length(parents <- setdiff(parents, "."))) {
+    if (any(parents %in% lower)) {
+      stop(
+        "A declared file is the parent of another declared file.",
+        call. = FALSE
+      )
+    }
+    parents <- unique(dirname(parents))
+  }
+
+  raw <- .files_paths(groups[.files_class(labels) == "raw"])
+  output <- .files_paths(groups[.files_class(labels) == "output"])
+  if (any(raw %in% output)) {
+    stop("A file is declared as both raw and output.", call. = FALSE)
+  }
+  if (is.null(scripts)) {
+    settings <- .ignore_auto_configured_scripts()
+    hooks <- unlist(
+      lapply(.hook_phases, function(phase) {
+        c(.build_hooks_paths(phase), .build_hooks_paths(phase, TRUE))
+      }),
+      use.names = FALSE
+    )
+    scripts <- c(
+      .scripts_expand_dir_ref(settings),
+      .scripts_expand_patterns(settings, select = TRUE),
+      hooks
+    )
+  }
+  code <- as.character(fs::path_abs(scripts, start = root))
+  code <- vapply(code, .path_resolve_links, "", allow_broken = TRUE)
+  if (any(tolower(file.path(root, paths)) %in% tolower(code))) {
+    stop("A declared file is also a build script or hook.", call. = FALSE)
+  }
+  for (label in names(dirs)) {
+    class <- .yml_dir_label_class_get(label)
+    directory <- .path_resolve_links(
+      .path_resolve_root(.yml_dir_get_path(label, profile)),
+      allow_broken = TRUE
+    )
+    included <- .path_within(
+      tolower(file.path(root, paths)),
+      tolower(directory)
+    )
+    if (!any(included)) {
+      next
+    }
+    inside <- paths[included]
+    prefix <- if (directory != root) .path_force_rel(directory, root)
+    case_mismatch <- length(prefix) &&
+      any(!startsWith(file.path(root, inside), paste0(directory, "/")))
+    conflict <- any(
+      (inside %in%
+        raw &
+        (class %in%
+          c("output", "cache") ||
+          (class == "docs" && directory != root))) |
+        (inside %in% output & class %in% c("raw", "cache", "docs"))
+    )
+    if (
+      case_mismatch || conflict || any(file.path(root, inside) == directory)
+    ) {
+      stop(
+        "Declared file conflicts with directory ",
+        label,
+        ": ",
+        inside[[1L]],
+        call. = FALSE
+      )
+    }
+  }
+  invisible(groups)
+}
+
+.ignore_files_rules <- function(type, across_profiles) {
+  active <- .yml_files_get()
+  profiles <- if (across_profiles) {
+    files <- .yml_config_file_profile(.yml_config_files())
+    setdiff(c("default", files), "local")
+  }
+  profiles <- unique(profiles)
+  selected <- c(TRUE, profiles %in% projr_profile_get())
+  groups <- c(list(active), lapply(profiles, .yml_files_get))
+  rules <- character()
+  for (i in seq_along(groups)) {
+    for (label in names(groups[[i]])) {
+      group <- groups[[i]][[label]]
+      if (
+        (selected[[i]] ||
+          isTRUE(group[["ignore-even-if-inactive"]] %||% TRUE)) &&
+          .ignore_get_setting(label, type, group)
+      ) {
+        paths <- group$paths
+        if (!length(paths)) {
+          next
+        }
+        rules <- c(
+          rules,
+          if (type == "git") {
+            paste0("/", gsub("([][?*\\\\ ])", "\\\\\\1", paths))
+          } else {
+            paste0("^", .regex_escape(paths), "$")
+          }
+        )
+      }
+    }
+  }
+  rules
+}
+
+.files_raw_labels <- function(profile = NULL) {
+  virtual <- names(.yml_files_get(profile))
+  c(.yml_dir_get_label_raw(profile), virtual[.files_class(virtual) == "raw"])
+}

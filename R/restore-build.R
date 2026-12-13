@@ -101,9 +101,10 @@ projr_restore <- function(
 
 .restore_checkout <- function(label, version, destination, clear, check_only) {
   directories <- .yml_get(NULL)[["directories"]]
-  declared <- names(directories)
+  groups <- .yml_files_get()
+  declared <- c(names(directories), names(groups))
   if (is.null(label)) {
-    label <- declared[.yml_dir_label_class_detect_raw(declared)]
+    label <- .files_raw_labels()
   }
   if (!length(label)) {
     return(invisible(FALSE))
@@ -111,7 +112,11 @@ projr_restore <- function(
   labels <- unique(label)
   .assert_directory_labels(labels)
   .assert_in(labels, declared, TRUE)
-  .dir_require_writable_labels(labels, "restore")
+  virtual <- intersect(labels, names(groups))
+  if (length(virtual)) {
+    .files_check()
+  }
+  .dir_require_writable_labels(setdiff(labels, virtual), "restore")
   version <- .restore_build_version(version)
   record <- .buildlog_record(version)
   recorded <- record$yml$remotes
@@ -145,23 +150,50 @@ projr_restore <- function(
   })
   paths <- vapply(
     labels,
-    projr_path_get_dir,
-    character(1),
-    safe = FALSE,
-    format = "absolute",
-    create = FALSE
+    function(label) {
+      if (label %in% virtual) {
+        .path_get()
+      } else {
+        projr_path_get_dir(
+          label,
+          safe = FALSE,
+          format = "absolute",
+          create = FALSE
+        )
+      }
+    },
+    character(1)
   )
   .restore_build_check_paths(
-    paths,
+    paths[setdiff(labels, virtual)],
     cache_parents = .yml_dir_get_label_cache(NULL)
   )
   stores <- .content_cache_roots()
   reserved <- lapply(
-    paths,
-    .content_cache_protect,
-    allow_parent = TRUE,
-    stores = stores
+    labels,
+    function(label) {
+      if (!label %in% virtual) {
+        .content_cache_protect(
+          paths[[label]],
+          allow_parent = TRUE,
+          stores = stores
+        )
+      }
+    }
   )
+  local_hashes <- function(i) {
+    label <- labels[[i]]
+    files <- snapshots[[i]]$files
+    if (label %in% virtual) {
+      .restore_build_hashes(
+        paths[[i]],
+        expected = files,
+        only = .build_files_present(unname(groups[[label]]$paths))
+      )
+    } else {
+      .restore_checkout_hashes(paths[[i]], files, reserved[[i]])
+    }
+  }
   if (check_only) {
     if (cas || missing_version || !all(dir.exists(paths))) {
       return(NULL)
@@ -173,11 +205,7 @@ projr_restore <- function(
           (length(files) &&
             !all(file.exists(file.path(paths[[i]], names(files))))) ||
           !identical(
-            .restore_checkout_hashes(
-              paths[[i]],
-              files,
-              reserved[[i]]
-            ),
+            local_hashes(i),
             files
           )
       ) {
@@ -197,14 +225,7 @@ projr_restore <- function(
   on.exit(unlink(workspace, recursive = TRUE, expand = FALSE), add = TRUE)
   .cli_info("Checking {paste(labels, collapse = ', ')} against build {version}")
   existing <- stats::setNames(
-    Map(
-      function(path, snap, exclude) {
-        .restore_checkout_hashes(path, snap$files, exclude)
-      },
-      paths,
-      snapshots,
-      reserved
-    ),
+    lapply(seq_along(labels), local_hashes),
     labels
   )
   todo <- cas |
@@ -274,8 +295,9 @@ projr_restore <- function(
       }
       path <- paths[[i]]
       # Stage on the destination filesystem for the install's final rename.
-      fs::dir_create(dirname(path))
-      stage <- .dir_create_private(".projr-get-", dirname(path))
+      parent <- if (label %in% virtual) path else dirname(path)
+      fs::dir_create(parent)
+      stage <- .dir_create_private(".projr-get-", parent)
       cache_stages <- c(cache_stages, stage)
       dest <- file.path(stage, "new")
       missing <- .content_cache_stage(
@@ -366,7 +388,8 @@ projr_restore <- function(
           cache_root = cache_root,
           cache_labels = labels[cache_enabled],
           cache_records = cache_records,
-          preserve_source_stages = TRUE
+          preserve_source_stages = TRUE,
+          file_groups = groups[intersect(virtual, labels[todo])]
         )
       }
     },
@@ -637,12 +660,13 @@ projr_restore <- function(
   path,
   hashing = .yml_settings_hashing(),
   expected = NULL,
-  dir_exc = NULL
+  dir_exc = NULL,
+  only = NULL
 ) {
   if (!dir.exists(path)) {
     return(character())
   }
-  files <- .hash_dir_files(path, dir_exc, allow_links = FALSE)
+  files <- only %||% .hash_dir_files(path, dir_exc, allow_links = FALSE)
   if (!length(files)) {
     return(character())
   }
