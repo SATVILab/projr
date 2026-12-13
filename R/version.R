@@ -33,6 +33,7 @@
 #' @export
 projr_version_set <- function(version, only_if_exists = TRUE) {
   .assert_flag(only_if_exists, TRUE)
+  .version_history_check()
   .project_write_path(.path_get(c("DESCRIPTION", "VERSION")))
   .config_state$description <- NULL
   if (!is.null(.version_read_desc())) {
@@ -68,7 +69,7 @@ projr_version_set <- function(version, only_if_exists = TRUE) {
   write.dcf(desc_file, file = .path_get("DESCRIPTION"))
 }
 
-.version_check <- function(version) {
+.version_check <- function(version, current = FALSE) {
   if (missing(version)) {
     stop("version must be supplied")
   }
@@ -76,7 +77,7 @@ projr_version_set <- function(version, only_if_exists = TRUE) {
   if (grepl("^v", version)) {
     version <- gsub("^v", "", version)
   }
-  .version_format_check(version)
+  .version_format_check(version, current = current)
 }
 
 .version_check_error_free <- function(version) {
@@ -116,7 +117,57 @@ projr_version_set <- function(version, only_if_exists = TRUE) {
 
 projr_name_get <- function() basename(.path_get())
 
-.version_format_check <- function(version, profile = NULL) {
+# A stable release can parse as a development version under a shorter format.
+# Compare the recorded release names before interpreting the current version.
+.version_history_check <- function() {
+  store <- .manifest_project_dir()
+  rows <- if (.manifest_store_ready(store)) {
+    .manifest_store_index(store)
+  } else {
+    .manifest_read(.path_get("manifest.csv"))
+  }
+  legacy <- lapply(.buildlog_legacy_paths, .buildlog_legacy_versions)
+  versions <- unique(c(.buildlog_versions(), unlist(legacy), rows$version))
+  versions <- grep("^v?[0-9]+([.][0-9]+)*$", versions, value = TRUE)
+  if (!length(versions)) {
+    return(invisible(NULL))
+  }
+  format <- .yml_metadata_get_version_format(NULL)
+  .yml_version_format_set_check(format)
+  count <- lengths(strsplit(versions, ".", fixed = TRUE))
+  if (length(unique(count)) > 1L) {
+    stop(
+      "Recorded releases use different stable components (",
+      paste(versions[!duplicated(count)], collapse = ", "),
+      "). No single version format fits this history. Check the build records ",
+      "and use the corresponding checkout for each release.",
+      call. = FALSE
+    )
+  }
+  if (count[[1L]] != length(.version_format_list_get(NULL)$sep)) {
+    stable <- c("major", "major.minor", "major.minor.patch")[count[[1L]]]
+    if (is.na(stable)) {
+      stop("Unsupported recorded release ", versions[[1L]], call. = FALSE)
+    }
+    stop(
+      "Recorded release ",
+      versions[[1L]],
+      " uses ",
+      stable,
+      ". Set settings.version-format to ",
+      stable,
+      "-dev or keep ",
+      "the same stable components with another development suffix. ",
+      "The active format ",
+      format,
+      " would reinterpret this history.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+.version_format_check <- function(version, profile = NULL, current = FALSE) {
   version_format <- .yml_metadata_get_version_format(profile)
   .yml_version_format_set_check(version_format)
   # Only the last separator and development component are optional.
@@ -124,12 +175,37 @@ projr_name_get <- function() basename(.path_get())
   pattern <- gsub(".", "[.]", pattern, fixed = TRUE)
   pattern <- gsub("major|minor|patch|dev", "[0-9]+", pattern)
   if (!grepl(paste0("^", pattern, "$"), version)) {
+    hint <- "Supply the stable components or change the format in _projr.yml."
+    if (current && grepl("^[0-9]+([.][0-9]+)*[.-][0-9]+$", version)) {
+      parts <- strsplit(version, "[.-]")[[1L]]
+      format <- .version_format_list_get(profile)
+      if (length(parts) == length(format$component)) {
+        last <- length(parts)
+        if (format$component[last] != "dev") {
+          parts[last] <- format$component[last]
+        }
+        selected <- Sys.getenv("PROJR_PROFILE")
+        hint <- paste0(
+          "In this project",
+          if (nzchar(selected)) {
+            paste0(
+              ", with PROJR_PROFILE set to ",
+              encodeString(selected, quote = '"')
+            )
+          },
+          ', run projr::projr_version_set("',
+          .version_concat(parts, format$sep),
+          '").'
+        )
+      }
+    }
     stop(
       "Version ",
       version,
       " does not match settings.version-format: ",
       version_format,
-      ". Supply the stable components or change the format in _projr.yml.",
+      ". ",
+      hint,
       call. = FALSE
     )
   }
@@ -153,7 +229,7 @@ projr_name_get <- function() basename(.path_get())
   } else {
     .version_read_desc() %||% .version_read_file()
   }
-  .version_check(version)
+  .version_check(version, current = TRUE)
   version_vec_init <- strsplit(.version_v_rm(version), "[.-]")[[1L]]
   if (dev_force) {
     version_vec_init <- .version_run_onwards_get_dev_append_dev(

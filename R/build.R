@@ -486,6 +486,7 @@ projr_build_dev <- function(
   .interpreter_check(r_version, r_settings, "Calling R")
   child_r <- .r_interpreter(r_settings)
   .interpreter_check(child_r$version, r_settings, "Child R")
+  .version_history_check()
   current_version <- .version_get_v(required = FALSE)
   output_run <- .build_get_output_run(bump_component)
   version_run_on_list <- if (output_run) {
@@ -558,6 +559,7 @@ projr_build_dev <- function(
   # Claim and verify the state used for the read-only plan before changing files.
   release_lock <- .build_lock_acquire()
   on.exit(release_lock(), add = TRUE, after = TRUE)
+  .version_history_check()
   if (
     !identical(current_version, .version_get_v(required = FALSE)) ||
       !identical(config$layers, .config_live(root, starter)$layers) ||

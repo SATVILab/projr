@@ -1,4 +1,7 @@
-# projr (development version)
+# projr 0.25.2
+
+* Builds and manual version changes protect the stable components of recorded
+  releases. You can still change the development suffix or separator.
 
 * All 18 documented version formats now support stable and development
   versions, including major-only versions and fixed `1` or `9000` suffixes.

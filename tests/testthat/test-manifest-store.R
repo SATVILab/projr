@@ -386,6 +386,13 @@ test_that("old checkouts can be read and built with the hidden project directory
       expect_equal(.manifest_read_project("raw-data")$hash, "0011")
       expect_false(dir.exists(file.path(project, ".projr/manifests")))
     })
+    expect_error(
+      projr_build_dev(scripts = character()),
+      "Recorded release v1.0 uses major.minor"
+    )
+    expect_true(file.exists("_projr/config/_projr.yml"))
+    .yml_metadata_set_version_format("major.minor-dev", NULL)
+    projr_version_set("1.0")
     projr_build_dev(scripts = character())
     expect_false(file.exists("_projr.yml"))
     expect_true(file.exists(".projr/config/_projr.yml"))
