@@ -89,3 +89,21 @@ test_that("newer records cannot hide an incompatible legacy release", {
   expect_error(projr_version_set("2.1.1"), "different stable components")
   expect_false(file.exists("VERSION"))
 })
+
+test_that("the repair hint identifies the profile needed for the setter", {
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(PROJR_PROFILE = NA_character_))
+  writeLines("build: {git: false, renv: false, scripts: []}", "_projr.yml")
+  writeLines(
+    "settings: {version-format: major.minor.patch.9000}",
+    "_projr-dot.yml"
+  )
+  writeLines("v1.2.3-1", "VERSION")
+  expect_error(
+    projr_build_dev(project = getwd(), profile = "dot"),
+    'PROJR_PROFILE set to "dot".*projr_version_set\\("1.2.3.9000"\\)'
+  )
+  expect_identical(Sys.getenv("PROJR_PROFILE"), "")
+  withr::with_envvar(c(PROJR_PROFILE = "dot"), projr_version_set("1.2.3.9000"))
+  expect_identical(readLines("VERSION"), "v1.2.3.9000")
+})

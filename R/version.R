@@ -184,8 +184,16 @@ projr_name_get <- function() basename(.path_get())
         if (format$component[last] != "dev") {
           parts[last] <- format$component[last]
         }
+        selected <- Sys.getenv("PROJR_PROFILE")
         hint <- paste0(
-          'To update the development version, run projr::projr_version_set("',
+          "In this project",
+          if (nzchar(selected)) {
+            paste0(
+              ", with PROJR_PROFILE set to ",
+              encodeString(selected, quote = '"')
+            )
+          },
+          ', run projr::projr_version_set("',
           .version_concat(parts, format$sep),
           '").'
         )
