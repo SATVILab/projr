@@ -17,7 +17,7 @@ such as 0.0.2-1. Staged outputs are available in the build folder,
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -153,10 +153,9 @@ configured selection.</p></dd>
 
 <dt id="arg-clear-output">clear_output<a class="anchor" aria-label="anchor" href="#arg-clear-output"></a></dt>
 <dd><p>character.
-When to clear output directories: "pre" (before build),
-"post" (after build), or "never". <code>NULL</code> uses the <code>PROJR_CLEAR_OUTPUT</code>
-environment variable, then <code>build.clear-output</code> in <code>_projr.yml</code>, then
-"never". Development builds pass "never" by default.</p></dd>
+Retained for compatibility. Development builds never clear the final
+output directories, regardless of this argument, <code>PROJR_CLEAR_OUTPUT</code>
+or <code>build.clear-output</code>. Staging is cleared independently.</p></dd>
 
 
 <dt id="arg-project">project<a class="anchor" aria-label="anchor" href="#arg-project"></a></dt>

@@ -102,10 +102,10 @@ projr_build_dev(
 
 - clear_output:
 
-  character. When to clear output directories: "pre" (before build),
-  "post" (after build), or "never". `NULL` uses the `PROJR_CLEAR_OUTPUT`
-  environment variable, then `build.clear-output` in `_projr.yml`, then
-  "never". Development builds pass "never" by default.
+  character. Retained for compatibility. Development builds never clear
+  the final output directories, regardless of this argument,
+  `PROJR_CLEAR_OUTPUT` or `build.clear-output`. Staging is cleared
+  independently.
 
 - project:
 

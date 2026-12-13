@@ -294,7 +294,8 @@ precedence over `build.clear-output`.
 
 Safe directories (in the build folder, e.g. `.projr/v0.0.2/output`) are
 always cleared. Unsafe directories (final locations, e.g. `_output`)
-follow the setting above.
+follow the setting above only in production builds. Development builds
+do not clear final outputs.
 
 #### Pre-build manifest
 

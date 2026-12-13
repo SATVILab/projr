@@ -59,7 +59,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.2: runner (2026-12-13 08:24:37)
+#> #### v0.0.2: runner (2026-12-13 10:30:46)
 #> 
 #> **Description**
 #> 
@@ -67,7 +67,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #> 
 #> **Metadata**
 #> 
-#> - Total time: 0s
+#> - Total time: 1s
 #> - `projr` profile: default
 #> 
 #> **Pipeline**
@@ -134,7 +134,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #> - methods
 #> - base
 #> otherPkgs:
-#>   projr: 0.23.3
+#>   projr: 0.24.0
 #> loadedOnly:
 #>   sass: 0.5.0
 #>   renv: 1.3.1

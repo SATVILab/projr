@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -2328,13 +2328,15 @@ inspecting via the CLI fallback.</td>
 <code>PROJR_CLEAR_OUTPUT</code>,
 <code>build.clear-output</code>
 </td>
-<td></td>
+<td>Production builds only. Development builds ignore this
+argument.</td>
 </tr>
 <tr class="even">
 <td><code>PROJR_CLEAR_OUTPUT</code></td>
 <td><code>build.clear-output</code></td>
 <td>
-<code>pre</code>, <code>post</code> or <code>never</code>.</td>
+<code>pre</code>, <code>post</code> or <code>never</code>;
+production builds only.</td>
 </tr>
 <tr class="odd">
 <td>

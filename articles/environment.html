@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -316,11 +316,12 @@ own pinned release against checksums it records</td>
 <p><code>PROJR_OUTPUT_LEVEL</code> controls console verbosity.
 <code>debug</code> shows detailed messages including remote operations.
 Warnings and errors remain visible at every level.</p>
-<p><code>PROJR_CLEAR_OUTPUT</code> controls when output directories are
-cleared: <code>pre</code> clears before build, <code>post</code> after
-(keeping files that scripts wrote there during the build),
-<code>never</code> (the default) skips clearing. It takes precedence
-over <code>build.clear-output</code> in <code>_projr.yml</code>.</p>
+<p><code>PROJR_CLEAR_OUTPUT</code> controls when final output
+directories are cleared in production builds: <code>pre</code> clears
+before build, <code>post</code> after (keeping files that scripts wrote
+there during the build), <code>never</code> (the default) skips
+clearing. It takes precedence over <code>build.clear-output</code> in
+<code>_projr.yml</code>.</p>
 <p><code>PROJR_LOG_DETAILED</code> controls detailed <code>.qmd</code>
 log files under <code>.projr/logs/</code> at the project root. Build
 history (<code>builds.md</code>) is always maintained.</p>
@@ -356,10 +357,9 @@ projr offers to download uv (see <code><a href="../reference/projr_uv_install.ht
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>An explicit <code>clear_output</code> overrides
 <code>PROJR_CLEAR_OUTPUT</code>, which overrides
-<code>build.clear-output</code>. Development builds pass
-<code>"never"</code>; pass <code>clear_output = NULL</code> to use the
-environment or configuration setting. Set console verbosity with
-<code>PROJR_OUTPUT_LEVEL</code>.</p>
+<code>build.clear-output</code>. Development builds ignore all
+production clearing policies and leave the final output directories
+alone. Set console verbosity with <code>PROJR_OUTPUT_LEVEL</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="profiles-1">Profiles<a class="anchor" aria-label="anchor" href="#profiles-1"></a>

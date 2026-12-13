@@ -133,10 +133,11 @@ automatically.
 messages including remote operations. Warnings and errors remain visible
 at every level.
 
-`PROJR_CLEAR_OUTPUT` controls when output directories are cleared: `pre`
-clears before build, `post` after (keeping files that scripts wrote
-there during the build), `never` (the default) skips clearing. It takes
-precedence over `build.clear-output` in `_projr.yml`.
+`PROJR_CLEAR_OUTPUT` controls when final output directories are cleared
+in production builds: `pre` clears before build, `post` after (keeping
+files that scripts wrote there during the build), `never` (the default)
+skips clearing. It takes precedence over `build.clear-output` in
+`_projr.yml`.
 
 `PROJR_LOG_DETAILED` controls detailed `.qmd` log files under
 `.projr/logs/` at the project root. Build history (`builds.md`) is
@@ -177,9 +178,9 @@ projr_build_dev()
 ```
 
 An explicit `clear_output` overrides `PROJR_CLEAR_OUTPUT`, which
-overrides `build.clear-output`. Development builds pass `"never"`; pass
-`clear_output = NULL` to use the environment or configuration setting.
-Set console verbosity with `PROJR_OUTPUT_LEVEL`.
+overrides `build.clear-output`. Development builds ignore all production
+clearing policies and leave the final output directories alone. Set
+console verbosity with `PROJR_OUTPUT_LEVEL`.
 
 ### Profiles
 

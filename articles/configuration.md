@@ -528,12 +528,14 @@ or
 to choose the component for a versioned build. `msg` records a build
 description. `clear_output` accepts `"pre"`, `"post"` or `"never"`.
 Production builds default to `build.clear-output`, or `"never"` when
-unset. Development builds default to `"never"`. `PROJR_CLEAR_OUTPUT`
-overrides the configured value. Use `"pre"` to clear final `output`
-directories before scripts run. `"post"` removes pre-existing output
-files that are unchanged after scripts run. Ordinary `cache` directories
-persist in either mode. For console and file logging, profile
-environment files, and authentication, see
+unset. Development builds ignore this argument and the production
+clearing policy, leaving final output directories untouched.
+`PROJR_CLEAR_OUTPUT` overrides the configured value for production
+builds. Use `"pre"` to clear final `output` directories before scripts
+run. `"post"` removes pre-existing output files that are unchanged after
+scripts run. Ordinary `cache` directories persist in either mode. For
+console and file logging, profile environment files, and authentication,
+see
 [`vignette("environment")`](https://satvilab.github.io/projr/articles/environment.md).
 
 If you add a package `DESCRIPTION` to an existing renv analysis, renv

@@ -20,7 +20,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.23.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.24.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -338,7 +338,8 @@ which takes precedence over <code>build.clear-output</code>.</p>
 <p>Safe directories (in the build folder,
 e.g. <code>.projr/v0.0.2/output</code>) are always cleared. Unsafe
 directories (final locations, e.g. <code>_output</code>) follow the
-setting above.</p>
+setting above only in production builds. Development builds do not clear
+final outputs.</p>
 </div>
 <div class="section level4">
 <h4 id="pre-build-manifest">Pre-build manifest<a class="anchor" aria-label="anchor" href="#pre-build-manifest"></a>
