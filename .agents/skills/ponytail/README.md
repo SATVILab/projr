@@ -3,8 +3,8 @@
 This directory vendors the `ponytail` coding skill from
 `DietrichGebert/ponytail`.
 
-- Upstream commit: `e3ba2aa6f1e6f0bc4d69eb09c9f0d0a93af56156`
-- Upstream release at that commit: v4.10.0
+- Upstream commit: `4b36f09c2754e7663f93afe1ee8b79b684e59356`
+- Upstream release at that commit: v5.4.0
 - Vendored file: `skills/ponytail/SKILL.md`
 - Licence: MIT; see `LICENSE`
 
