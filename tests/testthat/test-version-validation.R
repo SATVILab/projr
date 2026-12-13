@@ -121,7 +121,7 @@ test_that(".version_append validates input", {
   )
 })
 
-test_that(".version_current_vec_get_init_file validates VERSION file", {
+test_that(".version_read_file validates VERSION file", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
@@ -139,33 +139,33 @@ test_that(".version_current_vec_get_init_file validates VERSION file", {
         file.remove("VERSION")
       }
       expect_error(
-        .version_current_vec_get_init_file(),
+        .version_read_file(),
         "VERSION file not found"
       )
 
       # Empty VERSION file (writeLines with empty string creates a file with empty line)
       writeLines("", "VERSION")
       expect_error(
-        .version_current_vec_get_init_file(),
+        .version_read_file(),
         "VERSION file contains invalid content"
       )
 
       # VERSION file with only whitespace (should be treated as invalid)
       writeLines("   ", "VERSION")
       expect_error(
-        .version_current_vec_get_init_file(),
+        .version_read_file(),
         "VERSION file contains invalid content"
       )
 
       # Valid VERSION file
       writeLines("v1.2.3-4", "VERSION")
-      result <- .version_current_vec_get_init_file()
-      expect_identical(result, c("1", "2", "3", "4"))
+      result <- .version_read_file()
+      expect_identical(result, "1.2.3-4")
 
       # Valid VERSION file without 'v'
       writeLines("2.3.4", "VERSION")
-      result <- .version_current_vec_get_init_file()
-      expect_identical(result, c("2", "3", "4"))
+      result <- .version_read_file()
+      expect_identical(result, "2.3.4")
     },
     force = TRUE,
     quiet = TRUE
@@ -482,4 +482,74 @@ test_that("version reads and development planning respect the configured format"
   writeLines("settings: {version-format: major.minor-dev}", "_projr.yml")
   expect_identical(projr_version_get(), "1.2")
   expect_identical(.version_run_onwards_get(NULL)$desc[["run"]], "1.2-1")
+})
+
+test_that("all version formats round-trip stable and development versions", {
+  withr::local_dir(withr::local_tempdir())
+  for (file in c("VERSION", "DESCRIPTION")) {
+    if (file == "DESCRIPTION") {
+      writeLines(c("Package: example", "Version: 1.2.3"), file)
+    }
+    bases <- c("major", "major.minor", "major.minor.patch")
+    for (i in seq_along(bases)) {
+      stable <- c("1", "1.2", "1.2.3")[[i]]
+      next_major <- c("2", "2.0", "2.0.0")[[i]]
+      for (sep in c("-", ".")) {
+        for (suffix in c("dev", "1", "9000")) {
+          format <- paste0(bases[[i]], sep, suffix)
+          writeLines(
+            paste0("settings:\n  version-format: ", format),
+            "_projr.yml"
+          )
+          dev <- paste0(stable, sep, if (suffix == "dev") "1" else suffix)
+          expect_identical(.version_initial(), c("0", "0.0", "0.0.1")[[i]])
+          projr_version_set(stable)
+          expect_identical(projr_version_get(), stable)
+          expect_identical(.version_completed_file(), paste0("v", stable))
+          expect_identical(.version_dev_successor(), dev)
+          expect_identical(.version_run_onwards_get(NULL)$desc[["run"]], dev)
+          assets <- paste0("output-v", c(stable, dev), ".zip")
+          expect_identical(
+            as.character(.remote_version_latest_get(
+              assets,
+              "github",
+              "output"
+            )),
+            stable
+          )
+          projr_version_set(dev)
+          expect_identical(projr_version_get(), dev)
+          expect_null(.version_completed_file())
+          expect_identical(
+            .version_run_onwards_get("major")$desc[["run"]],
+            next_major
+          )
+          if (suffix != "dev") {
+            expect_identical(.version_run_onwards_get("dev")$desc[["run"]], dev)
+            expect_identical(.version_bump_dev(), dev)
+            expect_error(
+              projr_version_set(paste0(stable, sep, "2")),
+              "settings.version-format"
+            )
+          }
+        }
+      }
+    }
+    unlink(file)
+  }
+})
+
+test_that("a misplaced development separator cannot become a stable component", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {renv: false}", "_projr.yml")
+  writeLines("v1.2-1", "VERSION")
+  for (file in c("VERSION", "DESCRIPTION")) {
+    if (file == "DESCRIPTION") {
+      writeLines(c("Package: example", "Version: 1.2-1"), file)
+    }
+    expect_error(projr_version_get(), "1.2-1.*settings.version-format")
+    expect_error(.version_run_onwards_get(NULL), "settings.version-format")
+    projr_version_set("1.2.1")
+    expect_identical(projr_version_get(), "1.2.1")
+  }
 })

@@ -489,7 +489,7 @@ projr_build_dev <- function(
   current_version <- .version_get_v(required = FALSE)
   output_run <- .build_get_output_run(bump_component)
   version_run_on_list <- if (output_run) {
-    .version_run_onwards_get(bump_component, initial = "0.0.1")
+    .version_run_onwards_get(bump_component, initial = .version_initial())
   }
   dev_successor <- if (!nested && !output_run) .build_pending_dev_version()
   version <- if (output_run) {
@@ -809,7 +809,7 @@ projr_build_dev <- function(
 
 .build_ensure_version <- function() {
   if (!.version_exists()) {
-    projr_version_set("0.0.1")
+    projr_version_set(.version_initial())
   }
 }
 

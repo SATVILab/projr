@@ -478,10 +478,7 @@ projr_restore <- function(
 .version_completed_file <- function() {
   if (.version_exists()) {
     components <- .version_format_list_get(NULL)$component
-    if (
-      !"dev" %in% components ||
-        length(.version_current_vec_get()) != length(components)
-    ) {
+    if (length(.version_current_vec_get()) != length(components)) {
       return(.version_get_v())
     }
   }

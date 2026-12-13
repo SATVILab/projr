@@ -35,7 +35,7 @@ projr_version_set <- function(version, only_if_exists = TRUE) {
   .assert_flag(only_if_exists, TRUE)
   .project_write_path(.path_get(c("DESCRIPTION", "VERSION")))
   .config_state$description <- NULL
-  if (!is.null(.version_current_vec_get_init_desc())) {
+  if (!is.null(.version_read_desc())) {
     .version_set_desc(version)
     .version_set_file(version, only_if_exists = only_if_exists)
   } else {
@@ -118,54 +118,43 @@ projr_name_get <- function() basename(.path_get())
 
 .version_format_check <- function(version, profile = NULL) {
   version_format <- .yml_metadata_get_version_format(profile)
-  version_format_regex <- gsub("major", "\\\\d\\+", version_format)
-  version_format_regex <- gsub("minor", "\\\\d\\+", version_format_regex)
-  version_format_regex <- gsub("patch", "\\\\d\\+", version_format_regex)
-  version_format_regex_dev_n <- gsub("\\.dev$|\\-dev", "", version_format_regex)
-  version_format_regex_dev <- gsub("dev", "\\\\d\\+", version_format_regex)
-  version_format_regex_dev <- gsub("\\.", "\\\\.", version_format_regex_dev)
-  version_format_regex_dev <- gsub("\\-", "\\\\-", version_format_regex_dev)
-  version_format_regex_dev <- paste0("^", version_format_regex_dev, "$")
-  version_format_regex_dev_n <- gsub("\\.", "\\\\.", version_format_regex_dev_n)
-  version_format_regex_dev_n <- gsub("\\-", "\\\\-", version_format_regex_dev_n)
-  version_format_regex_dev_n <- paste0("^", version_format_regex_dev_n, "$")
-  version_format_regex <- paste0(
-    version_format_regex_dev_n,
-    "|",
-    version_format_regex_dev
-  )
-  if (!grepl(version_format_regex, version)) {
-    stop("version does not match version format in _projr.yml")
-  }
-  invisible(TRUE)
-}
-
-.version_current_vec_get <- function(dev_force = FALSE, initial = NULL) {
-  version_vec_init <- if (!is.null(initial) && !.version_exists()) {
-    .version_check(initial)
-    strsplit(initial, "[.-]")[[1L]]
-  } else {
-    .version_current_vec_get_init()
-  }
-
-  version_format <- .version_format_list_get(NULL)[["component"]]
-  missing <- length(version_format) - length(version_vec_init)
-  if (!missing %in% 0:1) {
+  .yml_version_format_set_check(version_format)
+  # Only the last separator and development component are optional.
+  pattern <- sub("([.-])(dev|1|9000)$", "(\\1\\2)?", version_format)
+  pattern <- gsub(".", "[.]", pattern, fixed = TRUE)
+  pattern <- gsub("major|minor|patch|dev", "[0-9]+", pattern)
+  if (!grepl(paste0("^", pattern, "$"), version)) {
     stop(
       "Version ",
-      paste(version_vec_init, collapse = "."),
+      version,
       " does not match settings.version-format: ",
-      .yml_metadata_get_version_format(NULL),
+      version_format,
       ". Supply the stable components or change the format in _projr.yml.",
       call. = FALSE
     )
   }
-  if (!dev_force || missing == 0L) {
-    return(version_vec_init |> as.integer())
+  invisible(TRUE)
+}
+
+.version_initial <- function() {
+  switch(length(.version_format_list_get(NULL)$sep), "0", "0.0", "0.0.1")
+}
+
+.version_current_vec_get <- function(dev_force = FALSE, initial = NULL) {
+  version <- if (!is.null(initial) && !.version_exists()) {
+    initial
+  } else {
+    .version_read_desc() %||% .version_read_file()
   }
-  version_dev_append <- .version_current_vec_get_dev(version_format)
-  version_vec_init <- c(version_vec_init, version_dev_append)
-  version_vec_init |> as.integer()
+  .version_check(version)
+  version_vec_init <- strsplit(.version_v_rm(version), "[.-]")[[1L]]
+  if (dev_force) {
+    version_vec_init <- .version_run_onwards_get_dev_append_dev(
+      version_vec_init,
+      .version_format_list_get(NULL)$sep
+    )
+  }
+  as.integer(version_vec_init)
 }
 
 .version_current_vec_get_dev <- function(version_format) {
@@ -175,14 +164,7 @@ projr_name_get <- function() basename(.path_get())
   version_format[length(version_format)]
 }
 
-.version_current_vec_get_init <- function() {
-  version_vec_init <- .version_current_vec_get_init_desc() %||%
-    .version_current_vec_get_init_file()
-  .assert_chr_mid(version_vec_init)
-  version_vec_init
-}
-
-.version_current_vec_get_init_desc <- function() {
+.version_read_desc <- function() {
   path <- .path_get("DESCRIPTION")
   bytes <- .config_file_bytes(path)
   if (is.null(bytes)) {
@@ -198,7 +180,7 @@ projr_name_get <- function() basename(.path_get())
   on.exit(close(input))
   field <- read.dcf(input, fields = "Version")[, "Version"]
   version <- if (length(field) && !is.na(field[[1L]]) && nzchar(field[[1L]])) {
-    strsplit(field[[1L]], "[.-]")[[1L]]
+    field[[1L]]
   }
   if (isTRUE(getOption("projr.cache", TRUE))) {
     .config_state$description <- list(
@@ -210,7 +192,7 @@ projr_name_get <- function() basename(.path_get())
   version
 }
 
-.version_current_vec_get_init_file <- function() {
+.version_read_file <- function() {
   path <- .path_get("VERSION")
   if (!file.exists(path)) {
     stop("VERSION file not found")
@@ -223,8 +205,7 @@ projr_name_get <- function() basename(.path_get())
   if (is.na(version_file) || version_file == "") {
     stop("VERSION file contains invalid content")
   }
-  version_file <- .version_v_rm(version_file)
-  strsplit(version_file, split = "\\-|\\.")[[1]]
+  .version_v_rm(version_file)
 }
 
 .version_run_onwards_get <- function(bump_component, initial = NULL) {
@@ -234,19 +215,11 @@ projr_name_get <- function() basename(.path_get())
   )
   version_format_list <- .version_format_list_get(NULL)
 
-  if (is.null(bump_component)) {
-    return(
-      .version_run_onwards_get_dev(
-        version_orig_vec,
-        version_format_list$sep
-      )
-    )
-  }
-  if (bump_component == "dev") {
-    version_orig_vec[length(version_orig_vec)] <- version_orig_vec[
-      length(version_orig_vec)
-    ] +
-      1
+  if (is.null(bump_component) || bump_component == "dev") {
+    if (!is.null(bump_component) && "dev" %in% version_format_list$component) {
+      last <- length(version_orig_vec)
+      version_orig_vec[last] <- version_orig_vec[last] + 1L
+    }
     return(
       .version_run_onwards_get_dev(
         version_orig_vec,
@@ -317,20 +290,10 @@ projr_name_get <- function() basename(.path_get())
   }
   .assert_chr(split_vec, required = TRUE)
 
-  version <- paste0(
-    version_vec[seq_along(split_vec)],
-    collapse = split_vec[-length(split_vec)]
-  )
-  if (length(version_vec) == length(split_vec)) {
-    # major-version-<dev> format
-    # output build
-    return(version)
-  }
-  # dev build
   paste0(
-    version,
-    split_vec[length(split_vec)],
-    version_vec[length(split_vec) + 1]
+    c("", split_vec[seq_len(length(version_vec) - 1L)]),
+    version_vec,
+    collapse = ""
   )
 }
 
@@ -412,21 +375,7 @@ projr_version_get <- function() {
 }
 
 .version_chr_get <- function(version) {
-  version_str <- version[[1]]
-  version_format_sep_vec <- .version_format_list_get(NULL)[["sep"]]
-  if (length(version) == length(version_format_sep_vec)) {
-    version_format_sep_vec <- version_format_sep_vec[
-      -length(version_format_sep_vec)
-    ]
-  }
-  for (i in seq_along(version_format_sep_vec)) {
-    version_str <- paste0(
-      version_str,
-      version_format_sep_vec[[i]],
-      version[[i + 1]]
-    )
-  }
-  version_str
+  .version_concat(version, .version_format_list_get(NULL)$sep)
 }
 
 
@@ -447,6 +396,11 @@ projr_version_get <- function() {
 .version_bump <- function(bump_component) {
   version_current_vec <- .version_current_vec_get()
   version_format_list <- .version_format_list_get(NULL)
+  if (bump_component == "dev" && !"dev" %in% version_format_list$component) {
+    version_new <- .version_get(dev_force = TRUE)
+    projr_version_set(version_new)
+    return(version_new)
+  }
   ind_to_bump <- which(version_format_list$component == bump_component)
   version_current_vec[ind_to_bump] <- version_current_vec[ind_to_bump] + 1
   for (i in seq_along(version_current_vec)) {
@@ -539,7 +493,7 @@ projr_version_get <- function() {
 
 .version_exists <- function() {
   file.exists(.path_get("VERSION")) ||
-    !is.null(.version_current_vec_get_init_desc())
+    !is.null(.version_read_desc())
 }
 
 .version_get_v <- function(required = TRUE) {

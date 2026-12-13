@@ -666,20 +666,16 @@
 #' @keywords internal
 #' @noRd
 .remote_version_latest_filter_get_regex <- function(type, label) {
-  version_format <- .yml_metadata_get_version_format(NULL)
-  version_format_regex <- gsub("major", "\\\\d\\+", version_format)
-  version_format_regex <- gsub("minor", "\\\\d\\+", version_format_regex)
-  version_format_regex <- gsub("patch", "\\\\d\\+", version_format_regex)
-  version_format_regex <- gsub("\\.dev$|\\-dev", "", version_format_regex)
-  version_format_regex <- paste0(label, "-v", version_format_regex)
-  if (type == "github") {
-    version_format_regex <- paste0(
-      paste0(version_format_regex, ".zip"),
-      "|",
-      paste0(version_format_regex, "-empty.zip")
-    )
-  }
-  utils::glob2rx(version_format_regex)
+  # Published versions omit the final development component, even when fixed.
+  components <- length(.version_format_list_get(NULL)$sep)
+  paste0(
+    "^",
+    .regex_escape(label),
+    "-v[0-9]+",
+    strrep("[.][0-9]+", components - 1L),
+    if (type == "github") "(-empty)?[.]zip",
+    "$"
+  )
 }
 
 #' @title Extract semantic versions from filenames
@@ -711,6 +707,10 @@
   )
   if (inherits(version_format_correct, "try-error")) {
     return(character(0L))
+  }
+  # package_version() would pad a major-only asset name with ".0".
+  if (all(grepl("^[0-9]+$", version_vec))) {
+    return(as.character(max(numeric_version(version_vec))))
   }
   .version_get_latest(version_vec)
 }
