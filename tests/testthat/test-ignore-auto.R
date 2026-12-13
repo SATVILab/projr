@@ -606,6 +606,95 @@ test_that(".ignore_auto_ext_git ignores build artifacts but preserves important 
   )
 })
 
+test_that("extension ignores exempt directories and file groups with ignores disabled", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("Package: pkg\nVersion: 0.0.1", "DESCRIPTION")
+  writeLines(
+    c(
+      "directories:",
+      "  output: {path: out.dir, ignore: false}",
+      "files:",
+      "  raw: {paths: [input.csv], ignore: false}",
+      "  output-git: {paths: [git-only.csv], ignore-git: false}",
+      "  output-rbuild: {paths: [rbuild-only.csv], ignore-rbuild: false}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c(
+      "files:",
+      "  output-inactive: {paths: [inactive.csv], ignore: false}",
+      "  output-dormant: {paths: [dormant.csv], ignore: false, ignore-even-if-inactive: false}"
+    ),
+    "_projr-extra.yml"
+  )
+  dir.create("out.dir")
+  file.create(c(
+    "input.csv",
+    "git-only.csv",
+    "rbuild-only.csv",
+    "inactive.csv",
+    "dormant.csv",
+    "notes.csv"
+  ))
+
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore")
+  rbuildignore <- readLines(".Rbuildignore")
+
+  expect_false(any(c("input.csv", "/input.csv") %in% gitignore))
+  expect_false(any(c("git-only.csv", "/git-only.csv") %in% gitignore))
+  expect_false(any(c("inactive.csv", "/inactive.csv") %in% gitignore))
+  expect_false(any(c("out.dir", "/out.dir/**") %in% gitignore))
+  expect_true("dormant.csv" %in% gitignore)
+  expect_true("notes.csv" %in% gitignore)
+  expect_true("/rbuild-only.csv" %in% gitignore)
+
+  expect_false("^input\\.csv$" %in% rbuildignore)
+  expect_false("^rbuild-only\\.csv$" %in% rbuildignore)
+  expect_false("^inactive\\.csv$" %in% rbuildignore)
+  expect_false("^out\\.dir$" %in% rbuildignore)
+  expect_true("^dormant\\.csv$" %in% rbuildignore)
+  expect_true("^notes\\.csv$" %in% rbuildignore)
+  expect_true("^git-only\\.csv$" %in% rbuildignore)
+})
+
+test_that("settings.git.ignore-undeclared disables extension-based Git ignores", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("Package: pkg\nVersion: 0.0.1", "DESCRIPTION")
+  writeLines(
+    c(
+      "files:",
+      "  raw: {paths: [input.csv], ignore: false}",
+      "  output: {paths: [ignored.csv]}",
+      "settings:",
+      "  git:",
+      "    ignore-undeclared: false"
+    ),
+    "_projr.yml"
+  )
+  file.create(c("input.csv", "ignored.csv", "notes.csv"))
+
+  expect_true(projr_yml_check())
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore")
+  rbuildignore <- readLines(".Rbuildignore")
+
+  expect_false("notes.csv" %in% gitignore)
+  expect_false(any(c("input.csv", "/input.csv") %in% gitignore))
+  expect_true("/ignored.csv" %in% gitignore)
+  expect_true("^notes\\.csv$" %in% rbuildignore)
+
+  writeLines("settings: {git: {ignore-undeclared: 'yes'}}", "_projr.yml")
+  expect_error(projr_yml_check(), "settings\\.git\\.ignore-undeclared")
+  writeLines("settings: {git: {unknown: true}}", "_projr.yml")
+  expect_error(projr_yml_check(), "settings\\.git")
+})
+
 # ==============================================================================
 # TeX file handling
 # ==============================================================================

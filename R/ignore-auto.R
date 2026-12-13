@@ -302,6 +302,22 @@ projr_ignore_auto <- function() {
   c("README.md", if (file.exists(.path_get("README.Rmd"))) "README.html")
 }
 
+.ignore_auto_ext_exempt <- function(type) {
+  across_profiles <- type == "git" ||
+    file.exists(file.path(.path_get(), "DESCRIPTION"))
+  dir_paths <- .ignore_diryml_paths(type, across_profiles, ignored = FALSE)
+  dir_paths <- vapply(
+    dir_paths,
+    function(path) tryCatch(.template_expand(path), error = function(e) path),
+    character(1L),
+    USE.NAMES = FALSE
+  )
+  unique(c(
+    dir_paths,
+    .ignore_files_paths(type, across_profiles, ignored = FALSE)
+  ))
+}
+
 .ignore_auto_ext_rbuild <- function() {
   pattern <- c(
     "\\.log",
@@ -351,7 +367,7 @@ projr_ignore_auto <- function() {
     path = .path_get(),
     pattern = pattern
   ) |>
-    setdiff(.ignore_auto_readme_keep())
+    setdiff(c(.ignore_auto_readme_keep(), .ignore_auto_ext_exempt("rbuild")))
   path_vec <- path_vec[
     !tolower(tools::file_ext(path_vec)) %in% names(.document_engines) |
       grepl("[.](knit|utf8)[.]md$", path_vec)
@@ -360,6 +376,9 @@ projr_ignore_auto <- function() {
 }
 
 .ignore_auto_ext_git <- function() {
+  if (!.yml_settings_git_ignore_undeclared()) {
+    return(invisible(FALSE))
+  }
   pattern <- c(
     "\\.log",
     "\\.aux",
@@ -412,7 +431,8 @@ projr_ignore_auto <- function() {
         "LICENSE.md",
         .ignore_auto_readme_keep(),
         "codemeta.json",
-        "CITATION.cff"
+        "CITATION.cff",
+        .ignore_auto_ext_exempt("git")
       )
     )
   .ignore_auto_path_add(path_vec, .path_get(".gitignore"))

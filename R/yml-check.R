@@ -52,6 +52,7 @@ projr_yml_check <- function(profile = NULL) {
       on.exit(restore_config(), add = TRUE)
       .yml_check_top_level(value)
       .yml_settings_hashing(profile)
+      .yml_settings_git(profile)
       .content_cache_default(profile)
       .interpreter_settings("r")
       .interpreter_settings("python")
@@ -87,6 +88,7 @@ projr_yml_check <- function(profile = NULL) {
         "version-format",
         "self-contained-html",
         "cache-content",
+        "git",
         "r",
         "python"
       ),
@@ -144,6 +146,24 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_settings_hash_algorithm <- function(profile = NULL) {
   .yml_settings_hashing(profile)$algorithm
+}
+
+.yml_settings_git <- function(profile = NULL) {
+  settings <- .yml_get(profile)[["settings"]] %||% list()
+  git <- settings[["git"]] %||% list()
+  if (!is.list(git) || (length(git) && is.null(names(git)))) {
+    stop("settings.git must be a YAML mapping.", call. = FALSE)
+  }
+  if (length(git)) {
+    .assert_in(names(git), "ignore-undeclared", nm = "settings.git")
+  }
+  ignore_undeclared <- git[["ignore-undeclared"]] %||% TRUE
+  .assert_flag(ignore_undeclared, TRUE, nm = "settings.git.ignore-undeclared")
+  list(ignore_undeclared = ignore_undeclared)
+}
+
+.yml_settings_git_ignore_undeclared <- function(profile = NULL) {
+  .yml_settings_git(profile)$ignore_undeclared
 }
 
 # directory
