@@ -9,7 +9,7 @@
 
 .scripts_argument <- function(scripts) {
   if (is.list(scripts)) {
-    return(.yml_scripts_normalize(scripts, "scripts"))
+    return(.yml_scripts_normalize(scripts, "steps"))
   }
   if (!is.null(scripts) && !identical(unname(scripts), character())) {
     .assert_chr_mid(scripts)
@@ -18,18 +18,16 @@
 }
 
 .scripts_get_specified <- function(scripts, bump_component, profile) {
-  # The scripts argument adds to a selected pipeline like inline scripts.
   plan <- .pipeline_plan(.pipeline_mode(bump_component), scripts)
   if (!is.null(plan)) {
     return(plan[["scripts"]])
   }
-  if (!is.null(scripts)) {
-    return(.scripts_argument(scripts))
-  }
-  if (.is_dev_build(bump_component)) {
-    return(.yml_dev_get_scripts(profile) %||% .yml_scripts_get(profile))
-  }
-  .yml_scripts_get(profile)
+  selection <- .steps_selection(
+    .pipeline_mode(bump_component),
+    scripts,
+    .yml_get(profile)
+  )
+  .scripts_argument(selection)
 }
 
 .scripts_get_final <- function(scripts, required = TRUE) {

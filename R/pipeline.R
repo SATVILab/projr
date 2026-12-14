@@ -1,47 +1,44 @@
-# Named pipelines: ordered scripts and hooks under top-level `pipelines`,
-# selected by `build.pipeline`, `dev.pipeline` or the `pipeline` argument of
-# the build functions (passed to the run as PROJR_PIPELINE).
-#
-# Inline `scripts` and `hooks` under `build`/`dev` combine with the pipeline.
-# Whether they run before or after its entries follows their key position
-# relative to `pipeline` in the highest-precedence file that sets `pipeline`.
-# A pipeline selected only by argument runs after the inline entries.
-# `pipeline: false` or `[]` (or `pipeline = FALSE`) selects no pipeline.
-
+# A step list is one selection. Lifecycle hooks are independent of its position
+# in the YAML mapping. Only the outer list may refer to named pipelines.
 .pipeline_mode <- function(bump_component) {
   if (.is_dev_build(bump_component)) "dev" else "build"
 }
 
-# PROJR_PIPELINE value for `pipeline = FALSE`. The argument passes several
-# entries comma-separated, so pipeline names cannot hold ":" or ",".
-.pipeline_none <- ":none"
-
-# The selected pipeline entries (names or globs), or NULL when none.
-.pipeline_selection <- function(mode, yml = .yml_get(NULL)) {
-  argument <- Sys.getenv("PROJR_PIPELINE")
-  if (identical(argument, .pipeline_none)) {
-    return(NULL)
-  }
-  if (nzchar(argument)) {
-    return(strsplit(argument, ",", fixed = TRUE)[[1L]])
-  }
-  selection <- yml[[mode]][["pipeline"]]
-  if (is.null(selection) && mode == "dev") {
-    selection <- yml[["build"]][["pipeline"]]
-  }
-  if (isFALSE(selection) || !length(selection)) NULL else unlist(selection)
+.steps_pipeline <- function(entry) {
+  is.list(entry) && identical(names(entry), "pipeline")
 }
 
-# Pipeline names for the selected entries: entries in the order given, a glob's
-# matches in their order under `pipelines`, each pipeline once.
+.steps_inline <- function(steps, key) {
+  if (is.list(steps) && is.null(names(steps))) {
+    steps <- Filter(Negate(.steps_pipeline), steps)
+  }
+  .yml_scripts_normalize(steps, key)
+}
+
+.steps_selection <- function(mode, steps = NULL, yml = .yml_get(NULL)) {
+  steps <- steps %||% .config_current(required = FALSE)$steps[[mode]]
+  if (!is.null(steps)) {
+    return(steps)
+  }
+  replay <- Sys.getenv("PROJR_REPRODUCE_PIPELINE")
+  if (mode == "build" && nzchar(replay)) {
+    return(jsonlite::fromJSON(replay, simplifyVector = FALSE))
+  }
+  yml[[mode]][["steps"]] %||% yml[["build"]][["steps"]]
+}
+
 .pipeline_resolve <- function(
   selection,
   yml = .yml_get(NULL),
   key = "pipeline",
   exact = FALSE
 ) {
+  if (is.list(selection) && is.null(names(selection))) {
+    selection <- unlist(selection, use.names = FALSE)
+  }
+  .assert_chr(selection, TRUE, nm = key)
   defined <- names(yml[["pipelines"]])
-  names <- unlist(lapply(selection, function(entry) {
+  matches <- lapply(selection, function(entry) {
     matched <- if (exact) {
       intersect(entry, defined)
     } else {
@@ -57,103 +54,92 @@
       )
     }
     matched
-  }))
-  unique(names)
+  })
+  unique(unlist(matches, use.names = FALSE))
 }
 
-# The resolved scripts and hooks for a build mode, or NULL without a pipeline.
-# `scripts`, the build functions' argument, takes the place of the inline
-# scripts and combines with the pipelines in their position.
-.pipeline_plan <- function(mode, scripts = NULL) {
+.pipeline_plan <- function(mode, steps = NULL) {
   yml <- .yml_get(NULL)
-  selection <- .pipeline_selection(mode, yml)
-  if (is.null(selection)) {
+  override <- steps %||% .config_current(required = FALSE)$steps[[mode]]
+  steps <- .steps_selection(mode, override, yml)
+  if (!is.list(steps)) {
     return(NULL)
   }
-  # New code may add pipelines that match a glob in the original invocation.
-  # Replay the recorded names literally, including metacharacters in names.
-  recorded <- Sys.getenv("PROJR_REPRODUCE_PIPELINE")
-  exact <- nzchar(recorded) && identical(recorded, Sys.getenv("PROJR_PIPELINE"))
-  names <- .pipeline_resolve(selection, yml, exact = exact)
-  pipelines <- yml[["pipelines"]][names]
-  inherit_scripts <- mode == "dev" &&
-    !nzchar(Sys.getenv("PROJR_PIPELINE")) &&
-    is.null(yml[["dev"]][["pipeline"]])
-  inline_scripts <- .scripts_argument(scripts) %||%
-    if (mode == "dev") {
-      .yml_dev_get_scripts(NULL) %||% .yml_scripts_get(NULL)
-    } else {
-      .yml_scripts_get(NULL)
-    }
-  inline_hooks <- if (mode == "dev") {
-    .yml_dev_get_hooks(NULL)
-  } else {
-    .yml_build_get_hooks(NULL)
+  refs <- which(vapply(steps, .steps_pipeline, logical(1)))
+  if (!length(refs)) {
+    return(NULL)
   }
-  nodes <- do.call(c, unname(Map(.pipeline_nodes, names, pipelines)))
-  if (inherit_scripts) {
+  key <- paste0(mode, ".steps")
+  inline <- .steps_inline(steps, key)
+  exclusions <- inline[startsWith(inline, "!")]
+  inherited <- mode == "dev" && is.null(override) && is.null(yml$dev[["steps"]])
+  replay <- mode == "build" && nzchar(Sys.getenv("PROJR_REPRODUCE_PIPELINE"))
+  selected <- character()
+  nodes <- list()
+  recorded <- list()
+  start <- 1L
+  segment <- 0L
+  for (i in c(refs, length(steps) + 1L)) {
+    if (i > start) {
+      chunk <- steps[start:(i - 1L)]
+      recorded <- c(recorded, chunk)
+      entries <- .yml_scripts_normalize(chunk, paste0(key, ":", start))
+      included <- entries[!startsWith(entries, "!")]
+      # An exclusion beside a pipeline never triggers automatic discovery.
+      if (length(included)) {
+        segment <- segment + 1L
+        id <- if (segment == 1L) ":inline" else paste0(":inline", segment)
+        nodes[[length(nodes) + 1L]] <- .stage_barrier(
+          id,
+          c(included, exclusions)
+        )
+      }
+    }
+    if (i > length(steps)) {
+      break
+    }
+    matches <- .pipeline_resolve(
+      steps[[i]][["pipeline"]],
+      yml,
+      key,
+      exact = replay
+    )
+    for (name in setdiff(matches, selected)) {
+      selected <- c(selected, name)
+      recorded <- c(recorded, list(list(pipeline = name)))
+      nodes <- c(nodes, .pipeline_nodes(name, yml$pipelines[[name]]))
+    }
+    start <- i + 1L
+  }
+  if (inherited) {
     nodes <- lapply(nodes, function(node) {
       node[c("pre", "post")] <- NULL
       node
     })
   }
-  if (length(inline_scripts)) {
-    inline <- list(.stage_barrier(":inline", inline_scripts))
-    nodes <- if (.pipeline_inline_first("scripts", mode)) {
-      c(inline, nodes)
-    } else {
-      c(nodes, inline)
-    }
-  }
-  scripts <- unlist(lapply(nodes, `[[`, "scripts"), use.names = TRUE)
-  hooks_first <- .pipeline_inline_first("hooks", mode)
-  hooks <- lapply(stats::setNames(.hook_phases, .hook_phases), function(stage) {
-    own <- if (!inherit_scripts) {
-      unlist(lapply(pipelines, function(pipeline) {
-        .pipeline_hooks_stage(pipeline[["hooks"]], stage)
-      }))
-    }
-    inline <- .pipeline_hooks_stage(inline_hooks, stage)
-    # A hook named more than once runs once, at its first position.
-    unique(as.character(if (hooks_first) c(inline, own) else c(own, inline)))
+  pipelines <- if (!inherited) yml[["pipelines"]][selected]
+  hooks <- lapply(stats::setNames(.hook_phases, .hook_phases), function(phase) {
+    outer <- .hook_phase_hooks(yml[[mode]][["hooks"]], phase)
+    own <- unlist(
+      lapply(pipelines, function(pipeline) {
+        .hook_phase_hooks(pipeline[["hooks"]], phase)
+      }),
+      use.names = FALSE
+    )
+    unique(as.character(c(outer, own)))
   })
   list(
-    name = names,
-    scripts = scripts %||% character(),
+    name = selected,
+    scripts = unlist(lapply(nodes, `[[`, "scripts"), use.names = TRUE) %||%
+      character(),
+    steps = recorded,
     pre = hooks[["pre"]],
     `post-output` = hooks[["post-output"]],
     post = hooks[["post"]],
-    stages = if (any(!vapply(nodes, `[[`, logical(1), "barrier"))) nodes
+    stages = nodes
   )
 }
 
-.pipeline_hooks_stage <- function(hooks, stage) {
-  .hook_phase_hooks(hooks, stage)
-}
-
-# Inline entries run first unless the highest-precedence file that sets
-# `pipeline` places `key` after it.
-.pipeline_inline_first <- function(key, mode) {
-  config <- .config_current()
-  layers <- config$layers[c("local", config$profiles, "default")]
-  for (block in unique(c(mode, "build"))) {
-    for (layer in layers) {
-      keys <- names(layer[[block]])
-      if ("pipeline" %in% keys) {
-        return(!key %in% keys || match(key, keys) < match("pipeline", keys))
-      }
-    }
-  }
-  TRUE
-}
-
-.pipeline_check_name <- function(selection, yml = .yml_get(NULL)) {
-  .assert_chr(selection, TRUE, nm = "pipeline")
-  .pipeline_resolve(selection, yml)
-  invisible(TRUE)
-}
-
-# Validate `pipelines` and the `build.pipeline`/`dev.pipeline` selections.
 .yml_pipelines_check <- function(profile) {
   yml <- .yml_get(profile)
   pipelines <- yml[["pipelines"]]
@@ -164,7 +150,7 @@
       stop(key, ": pipeline names cannot contain ':' or ','.", call. = FALSE)
     }
     pipeline <- pipelines[[name]]
-    .yml_check_remote_mapping(pipeline, key, c("scripts", "hooks", "stages"))
+    .yml_check_remote_mapping(pipeline, key, c("steps", "hooks", "stages"))
     .pipeline_nodes(name, pipeline)
     hooks <- pipeline[["hooks"]]
     .yml_check_remote_mapping(
@@ -180,14 +166,10 @@
     }
   }
   for (mode in c("build", "dev")) {
-    selection <- yml[[mode]][["pipeline"]]
-    if (isFALSE(selection) || !length(selection)) {
-      next
+    entries <- yml[[mode]][["steps"]]
+    for (entry in Filter(.steps_pipeline, entries)) {
+      .pipeline_resolve(entry[["pipeline"]], yml, paste0(mode, ".steps"))
     }
-    key <- paste0(mode, ".pipeline")
-    selection <- unlist(selection)
-    .assert_chr(selection, TRUE, nm = key)
-    .pipeline_resolve(selection, yml, key)
   }
   invisible(TRUE)
 }
@@ -221,10 +203,11 @@
   plan = tryCatch(.pipeline_plan("build"), error = function(e) NULL)
 ) {
   if (is.null(plan)) {
-    return(list(name = character()))
+    return(list(name = character(), steps = .steps_selection("build")))
   }
   entry <- list(
     name = plan[["name"]],
+    steps = plan[["steps"]],
     scripts = unname(plan[["scripts"]]),
     hooks = list(
       pre = plan[["pre"]],

@@ -34,22 +34,14 @@
 #' `projr` profile to use. Sets `PROJR_PROFILE` for the build, so it
 #' overrides that variable and the `profile` key in `_projr-local.yml` and
 #' `_projr.yml`.
-#' @param pipeline character.
-#' Names of pipelines under `pipelines` to run in order, or `FALSE` to run
-#' none. Entries can be globs; a glob's matches run in their order under
-#' `pipelines`, and each pipeline runs once.
-#' Overrides `build.pipeline` (or `dev.pipeline` for development builds) for
-#' this build. Inline `scripts` and `hooks`, and the `scripts` argument,
-#' still combine with it. Default is `NULL`, using the
-#' configured selection.
-#' @param scripts Character vector of paths or a list of script selections.
-#' Overrides `build.scripts` for this build (for `projr_build_dev()`, see its
-#' own `scripts` details). Use an empty character vector (`character()`) or
-#' `""` to skip running scripts and rendering documents—useful for recording
-#' and archiving raw-data snapshots without running the analysis. With a
-#' pipeline selected, these scripts take the place of `build.scripts` and
-#' combine with the pipeline's; add `pipeline = FALSE` to run only them.
-#' Default is `NULL`, using `build.scripts` (or automatic discovery).
+#' @param pipeline Character vector. Run only the named pipelines, in order.
+#'   Globs match definitions in declaration order. Each pipeline runs once.
+#'   Use either `pipeline` or `steps` for a one-off selection.
+#' @param steps Character vector or list. Replace the entire configured sequence
+#'   for this build. For example, `list("prepare.R", list(pipeline = "fit"),
+#'   "report.qmd")`. Use `character()` to record a build without running steps.
+#'   Lifecycle hooks remain independent. The default `NULL` uses `build.steps`
+#'   or automatic discovery.
 #' @param force_stages Run all selected stages afresh with `TRUE`, or supply
 #'   exact pipeline-qualified names such as `"primary:fit"`. The default
 #'   `FALSE` reuses stages whose declared inputs and outputs still match.
@@ -148,14 +140,14 @@ projr_build <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 ) {
   old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
   on.exit(setwd(old_wd), add = TRUE)
   msg <- .build_output_get_msg(msg)
 
   .build(
-    scripts = scripts,
+    steps = steps,
     bump_component = bump_component,
     msg = msg,
     args_engine = args_engine,
@@ -183,7 +175,7 @@ projr_build_major <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 ) {
   projr_build(
     bump_component = "major",
@@ -197,7 +189,7 @@ projr_build_major <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    scripts = scripts
+    steps = steps
   )
 }
 
@@ -214,7 +206,7 @@ projr_build_minor <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 ) {
   projr_build(
     bump_component = "minor",
@@ -228,7 +220,7 @@ projr_build_minor <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    scripts = scripts
+    steps = steps
   )
 }
 
@@ -245,7 +237,7 @@ projr_build_patch <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 ) {
   projr_build(
     bump_component = "patch",
@@ -259,7 +251,7 @@ projr_build_patch <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    scripts = scripts
+    steps = steps
   )
 }
 
@@ -273,7 +265,7 @@ projr_build_patch <- function(
 #' such as `0.0.2-1`. Use [projr_path_get_staging_dir()] to locate the
 #' staged outputs for this checkout and branch.
 #'
-#' @param scripts Character vector of paths or a list of script selections.
+#' @param steps Character vector of paths or a list of script selections.
 #' Paths or glob patterns for scripts to build, relative to the project root
 #' or absolute. Supported types are `.R` and `.py` scripts and `.Rmd`, `.qmd`,
 #' `.ipynb`, `.typ`, `.tex` and `.md` documents. Select `.typ`, `.tex` and
@@ -283,15 +275,15 @@ projr_build_patch <- function(
 #' selects an environment. Otherwise they use `PROJR_PYTHON`,
 #' `settings.python.path`, `python3` or `python`, in that order.
 #' Prefix a pattern with `!` to exclude matches. Use an empty
-#' character vector or `""` to skip running scripts. With a pipeline
-#' selected, these scripts take the place of `dev.scripts` and combine with
-#' the pipeline's; add `pipeline = FALSE` to run only them. The default, `NULL`,
-#' checks `dev.scripts` and then `build.scripts`. If neither is set, a
+#' character vector to skip all steps, including pipelines. A one-off selection
+#' replaces the entire configured list. With `NULL`, use `dev.steps`, then
+#' `build.steps`. Inherited pipelines skip their hooks in development. Explicitly
+#' selected pipelines run theirs. If neither sequence is set, a
 #' Quarto or Bookdown project renders before automatically detected R and
 #' Python scripts.
 #' Without a project, scripts are detected in the project root and run
 #' alphabetically. When every entry is an exclusion, use these automatic rules
-#' and skip the matching files. In a YAML scripts list, use an entry such
+#' and skip the matching files. In a YAML steps list, use an entry such
 #' as `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`.
 #' A `parallel` list entry groups independent branches of R or Python scripts.
 #' Each branch runs its scripts in order. Enable concurrent branches with
@@ -357,7 +349,7 @@ projr_build_patch <- function(
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_build_dev <- function(
-  scripts = NULL,
+  steps = NULL,
   bump = FALSE,
   args_engine = list(),
   profile = NULL,
@@ -377,7 +369,7 @@ projr_build_dev <- function(
   old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
   on.exit(setwd(old_wd), add = TRUE)
   .build(
-    scripts = scripts,
+    steps = steps,
     bump_component = NULL,
     args_engine = args_engine,
     profile = profile,
@@ -424,7 +416,7 @@ projr_build_dev <- function(
 }
 
 .build <- function(
-  scripts = NULL,
+  steps = NULL,
   bump_component,
   msg = "",
   args_engine,
@@ -451,23 +443,11 @@ projr_build_dev <- function(
     on.exit(.set_envvar(old_profile), add = TRUE, after = FALSE)
   }
   if (!is.null(pipeline)) {
-    if (isFALSE(pipeline)) {
-      pipeline <- .pipeline_none
-    } else {
-      .pipeline_check_name(pipeline)
-      pipeline <- paste(pipeline, collapse = ",")
+    if (!is.null(steps)) {
+      stop("Use either steps or pipeline.", call. = FALSE)
     }
-    old_pipeline <- Sys.getenv("PROJR_PIPELINE", unset = NA_character_)
-    Sys.setenv(PROJR_PIPELINE = pipeline)
-    on.exit(
-      if (is.na(old_pipeline)) {
-        Sys.unsetenv("PROJR_PIPELINE")
-      } else {
-        Sys.setenv(PROJR_PIPELINE = old_pipeline)
-      },
-      add = TRUE,
-      after = FALSE
-    )
+    .assert_chr(pipeline, TRUE, nm = "pipeline")
+    steps <- list(list(pipeline = pipeline))
   }
   root <- getwd()
   starter <- if (is.null(.path_project_root(FALSE))) .build_starter_config(root)
@@ -477,6 +457,10 @@ projr_build_dev <- function(
   restore_environment <- .build_env_start(ignore = FALSE)
   on.exit(restore_environment(), add = TRUE, after = FALSE)
   config <- .config_live(root, starter)
+  mode <- .pipeline_mode(bump_component)
+  if (!is.null(steps)) {
+    config$steps[[mode]] <- steps
+  }
   restore_planning()
   restore_planning <- .config_scope(config)
   r_settings <- .interpreter_settings("r")
@@ -521,8 +505,7 @@ projr_build_dev <- function(
   }
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
-  mode <- .pipeline_mode(bump_component)
-  pipeline_plan <- .pipeline_plan(mode, scripts)
+  pipeline_plan <- .pipeline_plan(mode)
   quarto_profile <- if (is.list(args_engine)) {
     if (is.list(args_engine[["quarto_project"]])) {
       args_engine[["quarto_project"]][["profile"]]
@@ -537,7 +520,7 @@ projr_build_dev <- function(
   engines <- tryCatch(
     .build_planned_engines(
       stages,
-      scripts,
+      steps,
       bump_component,
       profile = NULL,
       quarto_profile = quarto_profile
@@ -597,7 +580,7 @@ projr_build_dev <- function(
     .build_init_config(root, starter)
   }
   .project_state_upgrade(root, preserve = caller_dir)
-  restore_config <- .config_start_run(direct_inputs)
+  restore_config <- .config_start_run(direct_inputs, config$steps)
   on.exit(restore_config(), add = TRUE, after = FALSE)
   if (file.exists("_environment.local")) {
     .env_file_activate_ind_ignore("_environment.local")

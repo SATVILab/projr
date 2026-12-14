@@ -1,4 +1,4 @@
-# Functions for managing build.scripts configuration
+# Functions for managing build.steps configuration
 # This specifies which documents/scripts to build explicitly
 
 #' Get build scripts from YAML configuration
@@ -7,7 +7,7 @@
 #' @return Vector of script paths or NULL
 #' @keywords internal
 .yml_scripts_get <- function(profile) {
-  .yml_scripts_normalize(.yml_build_get_nm("scripts", profile), "build.scripts")
+  .steps_inline(.yml_build_get_nm("steps", profile), "build.steps")
 }
 
 .yml_scripts_normalize <- function(scripts, field, stage_outputs = NULL) {
@@ -38,7 +38,7 @@
           "Empty YAML script entry in ",
           field,
           '. Quote exclusions such as "!skip.R", ',
-          "use '- exclude: skip.R', or use scripts: [] to run nothing.",
+          "use '- exclude: skip.R', or use steps: [] to run nothing.",
           call. = FALSE
         )
       }
@@ -87,17 +87,17 @@
 
 #' Get list of scripts to build for dev builds
 #'
-#' Checks dev.scripts first, falls back to build.scripts if not set
+#' Checks dev.steps first, falls back to build.steps if not set
 #'
 #' @param profile Profile name
 #' @return Vector of script paths to build or NULL
 #' @keywords internal
 .yml_scripts_get_dev <- function(profile) {
-  # Check top-level dev.scripts first, fall back to build.scripts
+  # Check top-level dev.steps first, fall back to build.steps
   dev_scripts <- .yml_dev_get_scripts(profile)
   if (!is.null(dev_scripts)) {
     return(dev_scripts)
   }
-  # Fall back to build.scripts when dev.scripts is not set
+  # Fall back to build.steps when dev.steps is not set
   .yml_scripts_get_build(profile)
 }

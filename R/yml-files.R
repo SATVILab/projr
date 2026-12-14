@@ -185,8 +185,7 @@ projr_path_get_files <- function(
     }),
     use.names = FALSE
   )
-  selected <- lapply(c("patch", "dev"), function(mode) {
-    selection <- .scripts_get_specified(NULL, mode, profile)
+  expand <- function(selection) {
     resolved <- .scripts_get_final(selection, required = FALSE)
     if (
       is.null(resolved) ||
@@ -215,6 +214,13 @@ projr_path_get_files <- function(
       start = root
     ))
     unique(c(resolved, .scripts_drop(literals, c(exc, exc_literals))))
+  }
+  selected <- lapply(c("patch", "dev"), function(mode) {
+    plan <- .pipeline_plan(.pipeline_mode(mode))
+    if (is.null(plan)) {
+      return(expand(.scripts_get_specified(NULL, mode, profile)))
+    }
+    lapply(plan$stages, function(node) expand(node$scripts))
   })
   unique(c(unlist(selected, use.names = FALSE), hooks))
 }

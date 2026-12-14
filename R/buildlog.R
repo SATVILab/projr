@@ -152,6 +152,7 @@
 
 .buildlog_for_consumer <- function(record) {
   if (is.list(record$pipeline)) {
+    record$steps <- record$pipeline[["steps"]]
     record$pipeline <- as.character(unlist(
       record$pipeline$name,
       use.names = FALSE

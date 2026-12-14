@@ -165,13 +165,16 @@ projr_reproduce <- function(
   Sys.setenv(PROJR_BUILD_HEAD = paste0("ref: refs/heads/", build$branch))
   record <- .buildlog_record(build$version)
   selection <- c(PROJR_PROFILE = paste(record$profile, collapse = ","))
-  if (!is.null(record$pipeline)) {
-    selection["PROJR_PIPELINE"] <- if (length(record$pipeline)) {
-      paste(record$pipeline, collapse = ",")
-    } else {
-      .pipeline_none
-    }
-    selection["PROJR_REPRODUCE_PIPELINE"] <- selection["PROJR_PIPELINE"]
+  # Preserve step order, including one-off selections. Replay glob matches
+  # by their recorded names so a later pipeline cannot join the build.
+  steps <- record[["steps"]]
+  if (is.null(steps) && length(record$pipeline)) {
+    steps <- list(list(pipeline = record$pipeline))
+  }
+  selection["PROJR_REPRODUCE_PIPELINE"] <- if (is.null(steps)) {
+    NA_character_
+  } else {
+    as.character(jsonlite::toJSON(as.list(steps), auto_unbox = TRUE))
   }
   old_selection <- .set_envvar(selection)
   on.exit(.set_envvar(old_selection), add = TRUE)

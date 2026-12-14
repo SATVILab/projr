@@ -7,13 +7,13 @@
   key <- paste0("pipelines.", name)
   if (!"stages" %in% names(pipeline)) {
     scripts <- .yml_scripts_normalize(
-      pipeline[["scripts"]],
-      paste0(key, ".scripts")
+      pipeline[["steps"]],
+      paste0(key, ".steps")
     )
     return(list(.stage_barrier(name, scripts)))
   }
-  if ("scripts" %in% names(pipeline)) {
-    stop(key, " must choose either scripts or stages.", call. = FALSE)
+  if ("steps" %in% names(pipeline)) {
+    stop(key, " must choose either steps or stages.", call. = FALSE)
   }
   stages <- pipeline[["stages"]]
   key <- paste0(key, ".stages")
@@ -27,10 +27,10 @@
     .yml_check_remote_mapping(
       stage,
       field,
-      c("scripts", "hooks", "inputs", "outputs", "files", "always-run")
+      c("steps", "hooks", "inputs", "outputs", "files", "always-run")
     )
-    if (is.null(stage[["scripts"]])) {
-      stop(field, ".scripts must declare the stage's scripts.", call. = FALSE)
+    if (is.null(stage[["steps"]])) {
+      stop(field, ".steps must declare the stage's scripts.", call. = FALSE)
     }
     hooks <- stage[["hooks"]]
     .yml_check_remote_mapping(
@@ -51,15 +51,15 @@
       id = paste(name, nm, sep = ":"),
       barrier = FALSE,
       scripts = .yml_scripts_normalize(
-        stage[["scripts"]],
-        paste0(field, ".scripts"),
+        stage[["steps"]],
+        paste0(field, ".steps"),
         stage_outputs = outputs
       ),
       inputs = .stage_strings(stage[["inputs"]], paste0(field, ".inputs")),
       outputs = outputs,
       files = .stage_strings(stage[["files"]], paste0(field, ".files")),
-      pre = unique(.pipeline_hooks_stage(hooks, "pre")),
-      post = unique(.pipeline_hooks_stage(hooks, "post")),
+      pre = unique(.hook_phase_hooks(hooks, "pre")),
+      post = unique(.hook_phase_hooks(hooks, "post")),
       always_run = always_run
     )
   })
