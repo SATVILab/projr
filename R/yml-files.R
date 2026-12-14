@@ -317,7 +317,11 @@ projr_path_get_files <- function(
   if (!length(paths)) {
     return(invisible(groups))
   }
-  .files_targets(paths, root)
+  targets <- .files_targets(paths, root)
+  study <- .analysis_library(validate = FALSE)
+  if (!is.null(study) && any(.path_within(tolower(targets), tolower(study)))) {
+    stop("Declared file overlaps settings.r.library.", call. = FALSE)
+  }
   lower <- tolower(paths)
   if (anyDuplicated(lower[!duplicated(paths)])) {
     stop("Declared file paths differ only in case.", call. = FALSE)

@@ -302,6 +302,21 @@
   if (check) {
     return(.build_quarto_run_cli(quarto, cli$args))
   }
+  if (.analysis_separate()) {
+    return(launch(
+      function(quarto, args) {
+        # Use the native CLI without requiring processx in the study.
+        Sys.setenv(QUARTO_R = R.home("bin"))
+        status <- system2(quarto, shQuote(args))
+        if (status != 0L) {
+          stop("Quarto exited with status ", status)
+        }
+        invisible(NULL)
+      },
+      list(quarto, cli$args),
+      cleanup = cli$temp_files
+    ))
+  }
   launch(
     .build_quarto_run_cli,
     list(quarto, cli$args),

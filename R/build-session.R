@@ -19,6 +19,9 @@
     r[c("session", "startup")],
     list(inventories = list(), changes = list(), steps = list())
   )
+  if (!is.null(r$library)) {
+    run$analysis$separate_library <- TRUE
+  }
   .build_user_state$current <- run
   function() {
     .build_user_state$current <- previous
@@ -27,6 +30,10 @@
     .analysis_close(session)
     invisible(NULL)
   }
+}
+
+.analysis_separate <- function() {
+  !is.null(.build_user_state$current$r$library)
 }
 
 .build_user_call <- function(
@@ -178,14 +185,18 @@
     environment(runner) <- baseenv()
     launcher <- file.path(session$folder, "runner")
     saveRDS(runner, launcher)
-    path <- getNamespaceInfo(asNamespace("projr"), "path")
-    task$source <- if (!file.exists(file.path(path, "Meta", "package.rds"))) {
-      path
+    task$separate <- .analysis_separate()
+    if (task$separate) {
+      # Let the child supply its own R system library.
+      context$libraries <- setdiff(context$libraries, .Library)
+    } else {
+      path <- getNamespaceInfo(asNamespace("projr"), "path")
+      if (!file.exists(file.path(path, "Meta", "package.rds"))) {
+        task$source <- path
+        task$driver <- .libPaths()
+      }
     }
     task$libraries <- context$libraries
-    if (!is.null(task$source)) {
-      task$driver <- .libPaths()
-    }
     task$vars <- context$changes
   } else {
     task$vars <- .analysis_changes(session$parent_env, context$env)
@@ -209,6 +220,11 @@
   if (is.null(session$process)) {
     r <- .r_child()
     env <- .analysis_env(context, r)
+    # The library is already selected. An autoloader could bootstrap or
+    # switch renv before the worker gets control.
+    if (task$separate) {
+      env["RENV_CONFIG_AUTOLOADER_ENABLED"] <- "FALSE"
+    }
     exclude <- identical(r$startup, "exclude-user")
     if (exclude) {
       startup <- file.path(session$folder, "Rprofile.site")
@@ -302,6 +318,24 @@
   if (
     inherits(response$failure, "packageNotFoundError") && !is.null(session$step)
   ) {
+    if (.analysis_separate()) {
+      package <- response$failure$package
+      stop(
+        "Missing R analysis package ",
+        package,
+        " in ",
+        session$step$type,
+        " ",
+        session$step$path,
+        ". ",
+        if (identical(package, "projr")) {
+          "For code that calls projr directly, remove settings.r.library."
+        } else {
+          "Restore or install it in the selected analysis library (settings.r.library)."
+        },
+        call. = FALSE
+      )
+    }
     stop(
       "Missing R package in ",
       session$step$type,
@@ -390,6 +424,27 @@
         )
       }
       .libPaths(task$libraries, include.site = FALSE)
+      if (task$separate) {
+        # Startup may have loaded a package from a different library.
+        for (pkg in setdiff(loadedNamespaces(), "base")) {
+          path <- getNamespaceInfo(asNamespace(pkg), "path")
+          selected <- find.package(pkg, lib.loc = .libPaths(), quiet = TRUE)
+          if (
+            !length(selected) || normalizePath(path) != normalizePath(selected)
+          ) {
+            stop(
+              "R startup loaded ",
+              pkg,
+              " outside the selected analysis library."
+            )
+          }
+        }
+        if (!all(dir.exists(task$libraries))) {
+          stop("Missing R analysis library.")
+        }
+        libs <- paste(.libPaths(), collapse = .Platform$path.sep)
+        Sys.setenv(R_LIBS = libs, R_LIBS_USER = libs, R_LIBS_SITE = "NULL")
+      }
       first <- FALSE
     }
     if (length(task$vars)) {

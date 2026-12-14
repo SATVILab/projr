@@ -273,6 +273,15 @@ projr_ignore_auto <- function() {
     if (python) "/.venv/",
     .ignore_secret_files
   ))
+  study <- .analysis_library()
+  if (!is.null(study) && .path_within(study, .path_get())) {
+    relative <- as.character(fs::path_rel(study, .path_get()))
+    .ignore_auto_file_git(.ignore_directory_pattern(relative, "git"))
+    .ignore_auto_path_add(
+      .ignore_directory_pattern(relative, "rbuild"),
+      .path_get(".Rbuildignore")
+    )
+  }
   .ignore_auto_dir_rbuild(c(".projr", if (python) ".venv"))
   .ignore_auto_file_rbuild(.ignore_secret_files)
 }

@@ -61,8 +61,20 @@
 }
 
 .build_engine_bookdown <- function(args_engine) {
-  .dep_install("bookdown")
   .cli_step("Rendering Bookdown project")
+  if (.analysis_separate()) {
+    # A private worker needs neither callr nor projr in the study library.
+    .build_user_call(
+      function(args) {
+        do.call(bookdown::render_book, args)
+        invisible(NULL)
+      },
+      list(args_engine),
+      private = TRUE
+    )
+    return(NULL)
+  }
+  .dep_install("bookdown")
   # Bookdown can cache a different project's YAML after a standalone R Markdown render.
   x_return <- try(.build_user_call(
     function(args, arch) {
@@ -85,7 +97,10 @@
 }
 
 .build_quarto_render <- function(args, launch = .build_user_call) {
-  if (!.build_quarto_pkg_available()) {
+  if (
+    .analysis_separate() ||
+      !.build_quarto_pkg_available()
+  ) {
     return(.build_quarto_render_cli(args, launch = launch))
   }
   launch(
@@ -198,7 +213,9 @@
 }
 
 .build_engine_rmd <- function(scripts, args_engine, collect_paths = FALSE) {
-  .dep_install("rmarkdown")
+  if (!.analysis_separate()) {
+    .dep_install("rmarkdown")
+  }
   fn_vec <- .build_engine_doc_fn_get(scripts = scripts, type = "rmd")
   outputs <- character()
   for (x in fn_vec) {

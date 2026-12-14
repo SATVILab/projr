@@ -436,6 +436,7 @@
   state <- vapply(
     c(
       file.path(project, c(".projr", "_projr", ".git")),
+      .analysis_library(),
       .path_resolve_root(.dir_get_build_root(NULL))
     ),
     .path_resolve_links,

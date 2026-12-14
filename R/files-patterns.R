@@ -194,6 +194,7 @@
   paths <- fs::path_abs(
     c(
       protected,
+      .analysis_library(validate = FALSE),
       archives,
       renderer,
       scripts,

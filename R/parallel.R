@@ -243,7 +243,7 @@
   root <- as.character(.path_get())
   labels <- as.character(fs::path_rel(scripts, start = root))
   python <- if ("python" %in% engine_names) .python_get()
-  if ("rmd" %in% engine_names) {
+  if ("rmd" %in% engine_names && !.analysis_separate()) {
     .dep_install("rmarkdown")
   }
   if ("quarto_document" %in% engine_names) {

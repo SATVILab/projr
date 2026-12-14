@@ -461,6 +461,7 @@ projr_build_dev <- function(
   .interpreter_check(r_version, r_settings, "Calling R")
   child_r <- .r_interpreter(r_settings)
   .interpreter_check(child_r$version, r_settings, "Child R")
+  child_r$library <- .analysis_library(r_settings$library)
   versions <- .build_versions(bump_component)
   current_version <- versions$current
   output_run <- versions$output_run
@@ -587,6 +588,11 @@ projr_build_dev <- function(
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
   restore_session <- .build_user_start(
+    libraries = if (is.null(child_r$library)) {
+      .libPaths()
+    } else {
+      c(child_r$library, .Library)
+    },
     r = child_r,
     python = python$path,
     versions = list(

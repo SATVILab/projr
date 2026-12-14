@@ -30,6 +30,10 @@ A list with the following elements:
 Check the selected build steps without installing software, fetching inputs
 or contacting publication destinations. The check uses the active project
 library, including the selected renv profile and any locked tool versions.
+With \code{settings.r.library} set to an existing study library path or \code{renv},
+renderer and project dependencies use that library and R's system library.
+Build tools use the calling session's libraries. Missing study packages
+appear in \code{missing} and \code{message}. Only tools receive installation commands.
 Inspection uses the calling R version and looks for Python and uv on disk.
 Only an approved build runs configured executables to check the child R
 version, Python modules and uv. During development, missing production-only
