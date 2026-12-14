@@ -182,7 +182,7 @@
 <div class="section level3">
 <h3 id="directory-ignores-across-profiles">Directory ignores across profiles<a class="anchor" aria-label="anchor" href="#directory-ignores-across-profiles"></a></h3>
 <ul><li><p>Keep user rules outside the managed block intact, including their ordering, duplicates and line endings. Seed editable <code>.vdoc.*</code> ignores during initialization and respect their removal on refresh.</p></li>
-<li><p>Match complete file suffixes at the project root. Keep exempt inputs visible under directories such as <code>surveys.csv</code>. During builds, report newly ignored, untracked, undeclared root files once and include all their names in the detailed log. Honour <code>settings.git.ignore-undeclared: false</code>. Generate each complete ignore file before replacing it and skip unchanged bytes.</p></li>
+<li><p>Match complete file suffixes at the project root. Keep exempt inputs visible under directories such as <code>surveys.csv</code>. Recheck root files before each build commit that stages untracked files, including files created by hooks and analysis steps. During builds, report newly ignored, untracked, undeclared root files once and include all their names in the detailed log. Honour <code>settings.git.ignore-undeclared: false</code>. Generate each complete ignore file before replacing it and skip unchanged bytes.</p></li>
 <li><p>When updating <code>.gitignore</code>, combine directory rules from active and inactive profiles per literal project-relative path. Apply the same logic to <code>.Rbuildignore</code> when the project root contains <code>DESCRIPTION</code>. Include a path for each ignore type enabled by any contributing profile.</p></li>
 <li><p><code>directories.&lt;label&gt;.ignore-even-if-inactive</code> defaults to <code>true</code> and extends the directory’s existing <code>ignore</code>, <code>ignore-git</code>, and <code>ignore-rbuild</code> settings. With <code>false</code>, that profile contributes the directory’s rules only while active.</p></li>
 <li><p>Generate rules only for paths inside the checkout. Skip foreign absolute paths in inactive profiles without accessing or validating their directories.</p></li>
@@ -440,6 +440,7 @@
 <li>Give each top-level <code>test_that()</code> a unique literal description within its file. Share repeated work in functions called inside named tests.</li>
 <li>Add <code>skip_if(.is_test_lite())</code> to comprehensive / exhaustive-parameter tests.</li>
 <li>Add <code>skip_if(.is_test_cran())</code> to any test that is slow or hits the network.</li>
+<li>Keep the installed CRAN check offline and under one minute. Its file selection lives in <code>tests/testthat.R</code>. LITE and Full discover all test files.</li>
 <li>Keep Git test identities in temporary fixture repositories and scope author and committer environment variables to the test session. When project initialization needs a Git identity, write it to the project repository.</li>
 <li>Wrap tests that need a temporary project in <code><a href="https://usethis.r-lib.org/reference/proj_utils.html" class="external-link">usethis::with_project()</a></code>.</li>
 </ul></div>

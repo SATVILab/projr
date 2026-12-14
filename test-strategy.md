@@ -7,15 +7,30 @@ versions, and why (issue \#1212).
 
 | Mode | Activation | Scope | Target runtime (Ubuntu) |
 |----|----|----|----|
-| **CRAN** | `R_PKG_TEST_CRAN=true` (auto-set by `tests/testthat/setup.R` under `R CMD check` when `NOT_CRAN` is not true) | Fast, offline unit tests (~535 of 2,100 tests; skips slow renderers, builds, and comprehensive matrices) | \< 2 min |
-| **LITE** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=true` (`.test_set_lite()`) | Core suite including mocked remotes and document renders (~2,010 of 2,100 tests; skips exhaustive parameter matrices) | ~3–5 min |
+| **CRAN** | Default under `R CMD check` or explicit `R_PKG_TEST_CRAN=true` | Selected offline files including a local build and restore | \< 1 min |
+| **LITE** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=true` (`.test_set_lite()`) | All files with per-case skips for exhaustive parameter matrices | ~3–5 min |
 | **Full** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=false` | All available tests, including comprehensive cleanup cases | ~6–8 min (Ubuntu), ~30 min (Windows) |
 
-CRAN mode intentionally skips ~1,565 slow/integration tests to stay well
-within CRAN’s check-time budget. Because CRAN mode is not representative
-of full package behaviour, CI runs **LITE** or **Full**
-(`NOT_CRAN=true`) rather than CRAN mode, reserving CRAN mode for
-explicit `--as-cran` validation via manual dispatch.
+[`tests/testthat.R`](https://satvilab.github.io/tests/testthat.R)
+selects files before testthat loads setup or evaluates top-level code.
+An explicit `R_PKG_TEST_CRAN` takes precedence over `NOT_CRAN`. Both
+LITE and Full leave file selection open. Direct calls to `test_local()`
+and `test_file()` keep their own selection in every mode. Individual
+tests may still skip based on mode or platform.
+
+The installed-package CRAN check runs `workflow-single` through a
+development build, two production versions, local retrieval and a cold
+restore. It checks that a corrupt archive leaves local edits intact.
+Other selected files cover configuration, consent, cleanup, hashing,
+manifests and offline safeguards. Keep this set fast and independent of
+renderers, credentials and network access. Time the installed tests when
+adding a file.
+
+PR checks run LITE for broader integration and rendering coverage,
+including the Bookdown fixtures in `workflow-cran` and the dedicated
+package lockfile tests in `packages-snapshot`. Weekly and release checks
+run Full for the exhaustive cases. The offline workflow also runs Full
+without networking.
 
 ## Rerun specific tests
 

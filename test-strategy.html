@@ -53,14 +53,14 @@
 <th>Scope</th>
 <th>Target runtime (Ubuntu)</th>
 </tr></thead><tbody><tr><td><strong>CRAN</strong></td>
-<td>
-<code>R_PKG_TEST_CRAN=true</code> (auto-set by <code>tests/testthat/setup.R</code> under <code>R CMD check</code> when <code>NOT_CRAN</code> is not true)</td>
-<td>Fast, offline unit tests (~535 of 2,100 tests; skips slow renderers, builds, and comprehensive matrices)</td>
-<td>&lt; 2 min</td>
+<td>Default under <code>R CMD check</code> or explicit <code>R_PKG_TEST_CRAN=true</code>
+</td>
+<td>Selected offline files including a local build and restore</td>
+<td>&lt; 1 min</td>
 </tr><tr><td><strong>LITE</strong></td>
 <td>
 <code>NOT_CRAN=true</code>, <code>R_PKG_TEST_LITE=true</code> (<code>.test_set_lite()</code>)</td>
-<td>Core suite including mocked remotes and document renders (~2,010 of 2,100 tests; skips exhaustive parameter matrices)</td>
+<td>All files with per-case skips for exhaustive parameter matrices</td>
 <td>~3–5 min</td>
 </tr><tr><td><strong>Full</strong></td>
 <td>
@@ -68,7 +68,9 @@
 </td>
 <td>All available tests, including comprehensive cleanup cases</td>
 <td>~6–8 min (Ubuntu), ~30 min (Windows)</td>
-</tr></tbody></table><p>CRAN mode intentionally skips ~1,565 slow/integration tests to stay well within CRAN’s check-time budget. Because CRAN mode is not representative of full package behaviour, CI runs <strong>LITE</strong> or <strong>Full</strong> (<code>NOT_CRAN=true</code>) rather than CRAN mode, reserving CRAN mode for explicit <code>--as-cran</code> validation via manual dispatch.</p>
+</tr></tbody></table><p><a href="../tests/testthat.R"><code>tests/testthat.R</code></a> selects files before testthat loads setup or evaluates top-level code. An explicit <code>R_PKG_TEST_CRAN</code> takes precedence over <code>NOT_CRAN</code>. Both LITE and Full leave file selection open. Direct calls to <code>test_local()</code> and <code>test_file()</code> keep their own selection in every mode. Individual tests may still skip based on mode or platform.</p>
+<p>The installed-package CRAN check runs <code>workflow-single</code> through a development build, two production versions, local retrieval and a cold restore. It checks that a corrupt archive leaves local edits intact. Other selected files cover configuration, consent, cleanup, hashing, manifests and offline safeguards. Keep this set fast and independent of renderers, credentials and network access. Time the installed tests when adding a file.</p>
+<p>PR checks run LITE for broader integration and rendering coverage, including the Bookdown fixtures in <code>workflow-cran</code> and the dedicated package lockfile tests in <code>packages-snapshot</code>. Weekly and release checks run Full for the exhaustive cases. The offline workflow also runs Full without networking.</p>
 </div>
 <div class="section level2">
 <h2 id="rerun-specific-tests">Rerun specific tests<a class="anchor" aria-label="anchor" href="#rerun-specific-tests"></a></h2>

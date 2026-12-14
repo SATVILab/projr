@@ -781,9 +781,11 @@ protected from cleanup and replay.
   during initialization and respect their removal on refresh.
 
 - Match complete file suffixes at the project root. Keep exempt inputs
-  visible under directories such as `surveys.csv`. During builds, report
-  newly ignored, untracked, undeclared root files once and include all
-  their names in the detailed log. Honour
+  visible under directories such as `surveys.csv`. Recheck root files
+  before each build commit that stages untracked files, including files
+  created by hooks and analysis steps. During builds, report newly
+  ignored, untracked, undeclared root files once and include all their
+  names in the detailed log. Honour
   `settings.git.ignore-undeclared: false`. Generate each complete ignore
   file before replacing it and skip unchanged bytes.
 
@@ -1332,6 +1334,9 @@ Internal functions (`.` prefix) must **not** have `@export`.
   tests.
 - Add `skip_if(.is_test_cran())` to any test that is slow or hits the
   network.
+- Keep the installed CRAN check offline and under one minute. Its file
+  selection lives in `tests/testthat.R`. LITE and Full discover all test
+  files.
 - Keep Git test identities in temporary fixture repositories and scope
   author and committer environment variables to the test session. When
   project initialization needs a Git identity, write it to the project
