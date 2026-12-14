@@ -37,9 +37,11 @@ the original scripts, documents, data paths and working directories intact.
    `projr::projr_build_dev(project = ".")` there. This authorises that
    invocation only. Add sourcing if needed. Publish only when authorised.
 5. **Verify the result.** Compare inputs, analytical outputs and documents
-   separately against the original run. Report differences, skipped work,
-   lockfile changes and what remains unverified. Check Git status and ignore
-   rules for files a collaborator would miss. Tracked files stay tracked.
+   separately. Distinguish agreement with a direct run from agreement with
+   published results. Check what a fresh checkout can restore and rerun.
+   Record skipped work, failed snapshots and any reliance on an existing
+   library. Check Git status and ignore rules for files a collaborator
+   would miss. Tracked files stay tracked.
    Where supported, keep `settings.git.ignore-undeclared` enabled and exempt
    specific directories or file groups with `ignore-git: false` when needed.
 
