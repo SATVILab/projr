@@ -642,3 +642,45 @@ test_that("project preflight ignores documents excluded by script selection", {
   expect_true(any(basename(sources) == "index.Rmd"))
   expect_false(any(basename(sources) == "old.Rmd"))
 })
+
+test_that("symlinked document exclusions match consistently across preflight, Bookdown and Quarto", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("chapters")
+  if (!suppressWarnings(file.symlink(fs::path_abs("chapters"), "alias"))) {
+    skip("symlinks unavailable")
+  }
+  writeLines("# Book", "index.Rmd")
+  writeLines("# Old", "chapters/old.Rmd")
+  writeLines("rmd_subdir: [chapters]", "_bookdown.yml")
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: chapters}",
+      "  output: {path: results}",
+      "build:",
+      "  scripts:",
+      '    - "!alias/old.Rmd"'
+    ),
+    "_projr.yml"
+  )
+
+  engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
+  expect_true(is.null(.build_docs_check(engines)))
+  expect_false(any(basename(.build_document_sources(engines)) == "old.Rmd"))
+
+  restore <- .build_engines_backup_project(engines)
+  withr::defer(restore())
+  .build_engines_override_project(engines, restore)
+  bd <- .yml_bd_get()
+  expect_identical(unlist(bd$rmd_files, use.names = FALSE), "index.Rmd")
+  expect_false(isTRUE(bd$rmd_subdir))
+
+  # Quarto chapter filtering also matches symlinked exclusions canonically
+  filtered <- .build_quarto_filter_chapters(
+    list("index.qmd", "chapters/old.Rmd"),
+    "alias/old.Rmd"
+  )
+  expect_identical(unlist(filtered, use.names = FALSE), "index.qmd")
+})

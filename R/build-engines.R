@@ -286,6 +286,20 @@
   )
 }
 
+.build_path_excluded <- function(paths, excluded, root = .path_get()) {
+  if (!length(paths) || !length(excluded)) {
+    return(rep(FALSE, length(paths)))
+  }
+  canonical <- function(x) {
+    normalizePath(
+      as.character(fs::path_abs(x, start = root)),
+      winslash = "/",
+      mustWork = FALSE
+    )
+  }
+  canonical(paths) %in% canonical(excluded)
+}
+
 .build_document_sources <- function(engines, quarto_profile = NULL) {
   documents <- as.character(unlist(
     engines[!names(engines) %in% c("r", "python")],
@@ -311,10 +325,9 @@
     project_docs <- as.character(fs::path_abs(project_docs, start = root))
     excluded <- attr(engines, "excluded_documents", exact = TRUE)
     if (length(excluded)) {
-      project_docs <- .scripts_drop(
-        project_docs,
-        as.character(fs::path_abs(excluded, start = root))
-      )
+      project_docs <- project_docs[
+        !.build_path_excluded(project_docs, excluded, root)
+      ]
     }
     documents <- c(documents, project_docs)
   }
@@ -397,10 +410,10 @@
     as.character(unlist(inputs, use.names = FALSE)),
     start = root
   ))
-  if (!any(inputs %in% excluded)) {
+  if (!any(.build_path_excluded(inputs, excluded, root))) {
     return(TRUE)
   }
-  inputs <- setdiff(inputs, excluded)
+  inputs <- inputs[!.build_path_excluded(inputs, excluded, root)]
   if (!length(inputs)) {
     return(FALSE)
   }
@@ -480,7 +493,7 @@
           if (
             !is.null(chapter$part) &&
               file.exists(chapter$part) &&
-              !fs::path_norm(chapter$part) %in% excluded
+              !.build_path_excluded(chapter$part, excluded)
           ) {
             result <- c(result, list(chapter$part))
           }
@@ -488,14 +501,18 @@
         }
       }
       # A part may have its own introductory document. Keep its remaining children.
-      if (!is.null(chapter$part) && fs::path_norm(chapter$part) %in% excluded) {
+      if (
+        !is.null(chapter$part) && .build_path_excluded(chapter$part, excluded)
+      ) {
         result <- c(result, chapter$chapters)
         next
       }
-      if (!is.null(chapter$href) && fs::path_norm(chapter$href) %in% excluded) {
+      if (
+        !is.null(chapter$href) && .build_path_excluded(chapter$href, excluded)
+      ) {
         next
       }
-    } else if (fs::path_norm(chapter) %in% excluded) {
+    } else if (.build_path_excluded(chapter, excluded)) {
       next
     }
     result <- c(result, list(chapter))
@@ -536,10 +553,12 @@
 .build_bookdown_exclude <- function(excluded) {
   config <- .yml_bd_get()
   groups <- .build_bookdown_sources(config)
-  if (!any(unlist(groups, use.names = FALSE) %in% excluded)) {
+  if (!any(.build_path_excluded(unlist(groups, use.names = FALSE), excluded))) {
     return(TRUE)
   }
-  groups <- lapply(groups, function(group) as.list(setdiff(group, excluded)))
+  groups <- lapply(groups, function(group) {
+    as.list(group[!.build_path_excluded(group, excluded)])
+  })
   if (!any(lengths(groups))) {
     return(FALSE)
   }
