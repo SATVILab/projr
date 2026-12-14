@@ -2,6 +2,9 @@
 
 ## projr (development version)
 
+- First builds and previews now work with rprojroot 2.0.2
+  ([\#1406](https://github.com/SATVILab/projr/issues/1406)).
+
 - Inspect a development or production build offline before approving it
   with
   [`projr_build_plan()`](https://satvilab.github.io/projr/reference/projr_build_plan.md)
