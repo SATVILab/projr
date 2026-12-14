@@ -5,13 +5,8 @@
   Sys.setenv("R_PKG_TEST_IN_PROGRESS" = "TRUE")
 }
 
-# CRAN test mode: runs only fast, essential tests
-# without remote dependencies. Target: <1 minute
-# if you add skip_if(.is_test_cran())
-# to comprehensive/integration/remote tests,
-# they will be skipped when running in CRAN mode.
-# Set with .test_set_cran()
-# Undo with .test_unset_cran()
+# tests/testthat.R selects the fast, offline files for installed-package
+# checks. Individual tests can still skip expensive cases in those files.
 .test_set_cran <- function() {
   Sys.setenv("R_PKG_TEST_CRAN" = "TRUE")
 }
@@ -73,16 +68,12 @@
 }
 
 
-# Check if running in CRAN test mode
-# CRAN mode skips:
-# - Comprehensive tests (exhaustive parameter combinations)
-# - Integration tests
-# - Remote-dependent tests (GitHub, S3, Hugging Face, Zenodo)
-# Automatically enabled by tests/testthat/setup.R during R CMD check when
-# NOT_CRAN is not true.
+# File selection runs before testthat sources setup.R.
 .is_test_cran <- function() {
-  # Explicitly set via R_PKG_TEST_CRAN
-  .is_env_var_true("R_PKG_TEST_CRAN")
+  if (nzchar(Sys.getenv("R_PKG_TEST_CRAN"))) {
+    return(.is_env_var_true("R_PKG_TEST_CRAN"))
+  }
+  nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_")) && !.is_env_var_true("NOT_CRAN")
 }
 
 # Check if running in lite test mode

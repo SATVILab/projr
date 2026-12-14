@@ -67,6 +67,7 @@ test_that("loading the installed package and running a first build confine their
     c(
       "project <- commandArgs(TRUE)[[1L]]",
       "setwd(project)",
+      "options(repos = character())",
       "library(projr)",
       "stopifnot(!length(list.files(all.files = TRUE, no.. = TRUE)))",
       "projr_build_patch('First build', project = project)",
@@ -87,4 +88,25 @@ test_that("loading the installed package and running a first build confine their
     list.files(scratch, all.files = TRUE, no.. = TRUE),
     character()
   )
+})
+
+test_that("package checks default to CRAN mode and respect explicit overrides", {
+  withr::local_envvar(c(
+    "_R_CHECK_PACKAGE_NAME_" = NA,
+    NOT_CRAN = NA,
+    R_PKG_TEST_CRAN = NA,
+    R_PKG_TEST_LITE = NA
+  ))
+  expect_false(.is_test_cran())
+  Sys.setenv("_R_CHECK_PACKAGE_NAME_" = "projr")
+  expect_true(.is_test_cran())
+  Sys.setenv(R_PKG_TEST_CRAN = "false")
+  expect_false(.is_test_cran())
+  Sys.unsetenv("R_PKG_TEST_CRAN")
+  Sys.setenv(NOT_CRAN = "true")
+  expect_false(.is_test_cran())
+  Sys.setenv(R_PKG_TEST_LITE = "true")
+  expect_false(.is_test_cran())
+  Sys.setenv(R_PKG_TEST_CRAN = "true")
+  expect_true(.is_test_cran())
 })

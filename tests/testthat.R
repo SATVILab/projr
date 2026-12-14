@@ -1,12 +1,30 @@
-# This file is part of the standard setup for testthat.
-# It is recommended that you do not modify it.
-#
-# Where should you do additional test configuration?
-# Learn more about the roles of various files in:
-# * https://r-pkgs.org/tests.html
-# * https://testthat.r-lib.org/reference/test_package.html#special-files
-
 library(testthat)
 library(projr)
 
-test_check("projr")
+# Only installed-package checks in CRAN mode restrict file discovery.
+filter <- NULL
+if (projr:::.is_test_cran()) {
+  suites <- c(
+    "assert-public",
+    "build-consent",
+    "build-recovery-copy",
+    "cas-codec",
+    "config-cache",
+    "config-trust",
+    "dir-clear-safety",
+    "errors",
+    "get-check",
+    "hash-dir-walk",
+    "manifest-store",
+    "network-hardening",
+    "safety-offline",
+    "stage-plan",
+    "version-validation",
+    "workflow-single"
+  )
+  paths <- file.path("testthat", paste0("test-", suites, ".R"))
+  stopifnot(all(file.exists(paths)))
+  filter <- paste0("^(", paste(suites, collapse = "|"), ")$")
+}
+
+test_check("projr", filter = filter)
