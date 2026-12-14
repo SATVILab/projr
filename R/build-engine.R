@@ -236,6 +236,80 @@
   paste0("Error rendering RMarkdown document ", x, ": ", err_msg)
 }
 
+# GitBook otherwise writes dependencies into a shared libs/ directory.
+# A NULL lib_dir lets R Markdown use the rendered document's _files folder.
+.build_rmd_gitbook_args <- function(path, args) {
+  gitbook <- "bookdown::gitbook"
+  requested <- args[["output_format"]]
+  if (
+    (!is.null(requested) &&
+      !identical(requested, gitbook) &&
+      !identical(requested, "all")) ||
+      any(!nzchar(names(args))) ||
+      any(file.exists(file.path(dirname(path), c("_site.yml", "_site.yaml"))))
+  ) {
+    return(args)
+  }
+  front <- .build_frontmatter_get(path)
+  files <- c(
+    args[["output_yaml"]],
+    front[["output_yaml"]],
+    "_output.yml",
+    "_output.yaml"
+  )
+  files <- fs::path_abs(files, start = dirname(path))
+  files <- files[file.exists(files)]
+  shared <- if (length(files)) {
+    yaml::read_yaml(files[[1L]], eval.expr = FALSE, readLines.warn = FALSE)
+  }
+  document <- front[["output"]]
+  formats <- function(output) {
+    if (is.character(output)) output else names(output)
+  }
+  if (identical(requested, "all")) {
+    requested <- unique(c(formats(shared), formats(document)))
+  } else if (is.null(requested)) {
+    requested <- c(formats(shared), formats(document))[1L]
+    # Overwriting a scalar option can change the order of shared formats.
+    if (
+      length(shared) > 1L &&
+        gitbook %in% formats(document) &&
+        (!is.list(shared) ||
+          !is.list(shared[[gitbook]]) ||
+          (is.list(document) && !is.list(document[[gitbook]])))
+    ) {
+      return(args)
+    }
+  }
+  if (!identical(requested, gitbook)) {
+    return(args)
+  }
+  supplied <- args[["output_options"]]
+  for (options in list(document, shared)) {
+    if (is.list(options) && is.list(options[[gitbook]])) {
+      supplied <- c(supplied, options[[gitbook]])
+    }
+  }
+  # Split chapters can have the same stem as an unrelated _files directory.
+  split <- supplied[["split_by"]]
+  if (length(split) && !isTRUE(split %in% c("none", "0", "0+number"))) {
+    stop(
+      "Cannot collect a split standalone GitBook report (",
+      path,
+      "). ",
+      "Set split_by to none, disable collection with build.docs-collect: false, ",
+      "or render a Bookdown project.",
+      call. = FALSE
+    )
+  }
+  defaults <- list(lib_dir = NULL, split_by = "none")
+  defaults[names(supplied)] <- NULL
+  if (length(defaults)) {
+    args[["output_options"]] <- c(args[["output_options"]], defaults)
+  }
+  args
+}
+
 .build_rmd_render <- function(
   path,
   args_engine,
@@ -243,6 +317,9 @@
   launch = .build_user_call
 ) {
   args <- .build_rmd_embed_args(path, c(list(input = path), args_engine))
+  if (collect_paths && .build_docs_collect()) {
+    args <- .build_rmd_gitbook_args(path, args)
+  }
   launch(
     function(args, suffix) {
       if (!"envir" %in% names(args)) {
@@ -252,8 +329,19 @@
       if (is.null(suffix)) {
         return(output)
       }
+      stem <- function(path) {
+        tools::file_path_sans_ext(sub("[.]nb[.]html$", ".html", path))
+      }
+      # A format can rename its HTML after rendering. Its new basename does
+      # not establish ownership of an existing companion directory.
+      requested <- args[["output_file"]]
+      if (is.null(requested) || anyNA(requested)) {
+        input <- gsub("[ <>()|:&;#?*']", "-", basename(args[["input"]]))
+        requested <- c(requested, input)
+      }
+      outputs <- stem(output)
       assets <- paste0(
-        tools::file_path_sans_ext(sub("[.]nb[.]html$", ".html", output)),
+        outputs[basename(outputs) %in% stem(basename(requested))],
         getOption("rmarkdown.files.suffix", suffix),
         recycle0 = TRUE
       )
