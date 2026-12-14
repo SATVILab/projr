@@ -28,9 +28,8 @@
     }
   }
 
-  copy_output <- .build_copy_check(output_run)
   directories <- .yml_get(NULL)[["directories"]]
-  plan <- .yml_dir_include_plan(directories, NULL, legacy = copy_output)
+  plan <- .yml_dir_include_plan(directories, NULL)
   for (target in names(plan)) {
     sources <- .build_active_labels(directories[[target]][["include"]])
     if (!length(sources)) {
@@ -61,18 +60,16 @@
     }
   }
 
-  if (copy_output) {
-    # Without receiver-side includes, preserve the existing copy order.
-    if (!length(plan)) {
-      .build_copy_dir(output_run)
-    }
-    .build_copy_to_final(output_run)
-    # Generate help, NAMESPACE and citation files first, so the output
-    # package matches the build commit.
-    .build_roxygenise(output_run)
-    .build_cite(output_run)
-    .build_copy_pkg(output_run)
+  # Without receiver-side includes, preserve the existing copy order.
+  if (!length(plan)) {
+    .build_copy_dir(output_run)
   }
+  .build_copy_to_final(output_run)
+  # Generate help, NAMESPACE and citation files first, so the output
+  # package matches the build commit.
+  .build_roxygenise(output_run)
+  .build_cite(output_run)
+  .build_copy_pkg(output_run)
   # Include the source directories' licenses in every published copy.
   .license_dir_create_all_post(output_run)
   if (length(plan)) {
@@ -85,11 +82,7 @@
     .build_files_stage("output")
   }
 
-  invisible(copy_output)
-}
-
-.build_copy_check <- function(output_run) {
-  output_run || .yml_build_get_dev_output_complete(NULL)
+  invisible(TRUE)
 }
 
 .build_copy_to_final <- function(output_run) {

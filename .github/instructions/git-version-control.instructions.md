@@ -184,7 +184,7 @@ The package includes comprehensive version management:
 
 ### Version Format
 
-- Defined in `_projr.yml` under `metadata.version-format`
+- Defined in `_projr.yml` under `settings.version-format`
 - Default: `"major.minor.patch-dev"`
 - Valid formats: `major.minor.patch-dev`, `major.minor.patch.dev`, etc.
 - Can use numeric suffixes like `9000` or `1` instead of `dev`

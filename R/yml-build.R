@@ -13,18 +13,6 @@
   labels[!.yml_dir_label_class_detect_docs(labels)]
 }
 
-.yml_build_get_dev_output_complete <- function(profile) {
-  .yml_build_get_dev_output(profile) %||% TRUE
-}
-
-.yml_build_get_dev_output <- function(profile) {
-  .yml_build_get_nm("dev-output", profile)
-}
-
-.yml_build_get_script <- function(profile) {
-  .yml_build_get_nm("script", profile)
-}
-
 .yml_build_get_hooks <- function(profile) {
   .yml_build_get_nm("hooks", profile)
 }

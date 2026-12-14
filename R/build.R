@@ -296,17 +296,10 @@ projr_build_patch <- function(
 #' If a selection includes Quarto or Bookdown project documents, those
 #' documents render together at the position of the last selected project
 #' document. The project YAML is restored after rendering and post-build hooks.
-#' @param bump logical.
-#' Retained for compatibility. Supplying `TRUE` warns and runs a development
-#' build with the project's existing version, if any.
 #' @param profile character.
 #' `projr` profile to use. Sets `PROJR_PROFILE` for the build, so it
 #' overrides that variable and the `profile` key in `_projr-local.yml` and
 #' `_projr.yml`.
-#' @param clear_output character.
-#' Retained for compatibility. Development builds never clear the final
-#' output directories, regardless of this argument, `PROJR_CLEAR_OUTPUT`
-#' or `build.clear-output`. Staging is cleared independently.
 #' @param clear_staging `NULL`, a logical scalar, or a character vector of
 #'   regular expressions matching directory paths relative to the current
 #'   development staging directory, with forward slashes. `NULL` uses
@@ -358,27 +351,18 @@ projr_build_patch <- function(
 #' unlink(dir, recursive = TRUE)
 projr_build_dev <- function(
   steps = NULL,
-  bump = FALSE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
-  clear_output = "never",
   project = NULL,
   force_stages = FALSE,
   clear_staging = NULL,
   fetch = TRUE
 ) {
-  .assert_flag(bump, TRUE)
   if (is.logical(fetch)) {
     .assert_flag(fetch, TRUE)
   } else {
     .assert_in_single(fetch, c("if-empty", "if-change", "always"), TRUE)
-  }
-  if (bump) {
-    warning(
-      "Development builds do not change the project version. Remove bump = TRUE.",
-      call. = FALSE
-    )
   }
   old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
   on.exit(setwd(old_wd), add = TRUE)
@@ -388,7 +372,6 @@ projr_build_dev <- function(
     args_engine = args_engine,
     profile = profile,
     pipeline = pipeline,
-    clear_output = clear_output,
     force_stages = force_stages,
     caller_dir = old_wd,
     clear_staging = clear_staging,
@@ -567,6 +550,7 @@ projr_build_dev <- function(
       if (!inherits(engines, "error")) engines
     )
   }
+  projr_yml_check(NULL)
   python <- .build_python_check(
     if (!inherits(engines, "error")) engines,
     .is_dev_build(bump_component),
@@ -877,9 +861,6 @@ projr_build_dev <- function(
 # `build.clear-output`, then "never".
 .build_get_clear_output <- function(clear_output, output_run = TRUE) {
   if (!output_run) {
-    # Retain the public argument for compatibility. No dev build clears
-    # final output directories, even when the production policy is "pre".
-    .assert_in_single(clear_output, c("pre", "post", "never"))
     return("never")
   }
   env <- Sys.getenv("PROJR_CLEAR_OUTPUT")
@@ -1007,7 +988,6 @@ projr_build_dev <- function(
 ) {
   .cli_step("Checking project configuration")
 
-  projr_yml_check(NULL)
   .build_docs_check(engines)
   .yml_hooks_check_exist(NULL, .pipeline_mode(bump_component))
   # whether it's an output run  or not

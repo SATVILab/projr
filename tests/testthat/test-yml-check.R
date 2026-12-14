@@ -9,12 +9,12 @@ test_that(".yml_metadata_check validates version-format", {
 
       # Valid version format should pass
       yml <- .yml_get("default")
-      yml[["metadata"]] <- list("version-format" = "major.minor.patch-dev")
+      yml[["settings"]] <- list("version-format" = "major.minor.patch-dev")
       .yml_set(yml, "default")
       expect_true(projr_yml_check())
 
       # Invalid version format should fail
-      yml[["metadata"]] <- list("version-format" = "invalid.format")
+      yml[["settings"]] <- list("version-format" = "invalid.format")
       .yml_set(yml, "default")
       expect_error(projr_yml_check(), "version_format must be one of")
     },
@@ -29,10 +29,9 @@ test_that("projr_yml_check rejects unknown top-level keys", {
   writeLines("0.0.1", "VERSION")
   config <- list(
     directories = list(output = list(path = "_output")),
-    params = list(seed = 1)
+    parameters = list(seed = 1)
   )
   yaml::write_yaml(config, "_projr.yml")
-  # Parameter aliases and the other known keys are accepted.
   expect_true(projr_yml_check())
 
   yaml::write_yaml(c(config, list(buid = list(git = FALSE))), "_projr.yml")
@@ -184,7 +183,7 @@ test_that("projr_yml_check runs all validations", {
 
       # Add various yml configurations
       yml <- .yml_get("default")
-      yml[["metadata"]] <- list("version-format" = "major.minor.patch-dev")
+      yml[["settings"]] <- list("version-format" = "major.minor.patch-dev")
       yml[["build"]][["steps"]] <- c("script.R")
       yml[["build"]][["hooks"]] <- list(pre = c("hook.R"))
       yml[["build"]][["cite"]] <- TRUE
@@ -999,4 +998,36 @@ test_that("projr_yml_check ignores scripts excluded from globs", {
   )
 
   expect_true(projr_yml_check())
+})
+
+test_that("unsupported profile settings fail before development hooks", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "build: {git: false, steps: [], r-packages: {snapshot: false}}",
+      "dev: {steps: [], hooks: {pre: hook.R}}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("file.create('ran')", "hook.R")
+  invalid <- c(
+    package = "build: {package: false}",
+    `dev-output` = "build: {dev-output: false}",
+    script = "build: {script: hook.R}",
+    not_behind = "build: {restrictions: {not_behind: false}}",
+    `hash-engine` = "settings: {hash-engine: legacy}",
+    `version-format` = "metadata: {version-format: major.minor-dev}",
+    params = "params: {seed: 10}"
+  )
+  for (key in names(invalid)) {
+    writeLines(invalid[[key]], "_projr-invalid.yml")
+    expect_error(projr_yml_check("invalid"), key, class = "projr_config_error")
+    expect_error(projr_build_dev(project = root, profile = "invalid"), key)
+    expect_false(any(file.exists(c("ran", "VERSION"))))
+  }
+  expect_true(projr_build_patch(project = root))
+  version <- readLines("VERSION")
+  expect_error(projr_build_dev(project = root, profile = "invalid"), "params")
+  expect_identical(readLines("VERSION"), version)
 })

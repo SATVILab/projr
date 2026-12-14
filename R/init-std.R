@@ -140,28 +140,6 @@ projr_init_full <- function(..., interactive = base::interactive()) {
 
 #' @rdname projr_init
 #' @export
-projr_init_all <- function(
-  github = TRUE,
-  github_org = NULL,
-  license = NULL,
-  lit_doc = NULL
-) {
-  .Deprecated("projr_init_full")
-  projr_init(
-    git = TRUE,
-    git_commit = TRUE,
-    github = github,
-    github_public = FALSE,
-    github_org = github_org,
-    desc = TRUE,
-    license = license,
-    projr_yml = TRUE,
-    lit_doc = lit_doc
-  )
-}
-
-#' @rdname projr_init
-#' @export
 projr_init_renv <- function(bioc = TRUE) {
   .init_renv_std(TRUE, bioc)
 }

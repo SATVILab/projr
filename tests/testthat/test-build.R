@@ -728,10 +728,7 @@ test_that("development builds preserve an existing version on success and failur
       local_mocked_bindings(projr_version_set = function(...) {
         stop("unexpected version write")
       })
-      expect_warning(
-        projr_build_dev(bump = TRUE, project = "."),
-        "Remove bump = TRUE"
-      )
+      expect_true(projr_build_dev(project = "."))
       expect_identical(readLines("result"), "output-v1.2.3")
       writeLines('stop("script failure")', "analysis.R")
       expect_error(projr_build_dev(project = "."), "script failure")
@@ -844,33 +841,6 @@ test_that("projr_build_dev profile parameter works", {
 
       # Profile should be reset after build
       expect_identical(current_profile, old_profile)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# Test clear_output parameter with projr_build_dev
-test_that("projr_build_dev respects clear_output parameter", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Test that clear_output="never" doesn't error and completes build
-      expect_no_error({
-        projr_build_dev(clear_output = "never")
-      })
-
-      # Test that clear_output="pre" works
-      expect_no_error({
-        projr_build_dev(clear_output = "pre")
-      })
-
-      # Test that clear_output="post" works
-      expect_no_error({
-        projr_build_dev(clear_output = "post")
-      })
     },
     quiet = TRUE,
     force = TRUE

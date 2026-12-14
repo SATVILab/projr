@@ -1,5 +1,5 @@
 # Resolve includes in dependency order so each included output is complete.
-.yml_dir_include_plan <- function(directories, profile, legacy = TRUE) {
+.yml_dir_include_plan <- function(directories, profile) {
   has_include <- vapply(
     directories,
     function(x) "include" %in% names(x),
@@ -50,17 +50,15 @@
     return(list())
   }
 
-  # Existing source-side requests participate in the same ordering when enabled.
-  if (legacy) {
-    for (source in labels) {
-      output <- directories[[source]][["output"]]
-      if (is.null(output)) {
-        next
-      }
-      targets <- .yml_dir_complete_output(output, source, profile)
-      for (target in targets) {
-        plan[[target]] <- union(plan[[target]], source)
-      }
+  # Order source-side requests with the receiving directories' includes.
+  for (source in labels) {
+    output <- directories[[source]][["output"]]
+    if (is.null(output)) {
+      next
+    }
+    targets <- .yml_dir_complete_output(output, source, profile)
+    for (target in targets) {
+      plan[[target]] <- union(plan[[target]], source)
     }
   }
 

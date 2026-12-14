@@ -312,7 +312,7 @@ right place before calling it.
 Fetches artifacts into an existing local project (no cloning) from the
 remotes registered under `remotes` in `_projr.yml`. Without `remote`, it uses
 `build.source`, or else the single registered remote that published each
-label. `projr_content_update()` is deprecated and now calls `projr_source()`.
+label.
 
 ```{r eval=FALSE}
 projr_source(

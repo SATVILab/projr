@@ -6,11 +6,9 @@
 \usage{
 projr_build_dev(
   steps = NULL,
-  bump = FALSE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
-  clear_output = "never",
   project = NULL,
   force_stages = FALSE,
   clear_staging = NULL,
@@ -49,10 +47,6 @@ If a selection includes Quarto or Bookdown project documents, those
 documents render together at the position of the last selected project
 document. The project YAML is restored after rendering and post-build hooks.}
 
-\item{bump}{logical.
-Retained for compatibility. Supplying \code{TRUE} warns and runs a development
-build with the project's existing version, if any.}
-
 \item{args_engine}{List of options for the selected build engines. For one
 engine, use its native arguments directly, e.g. \code{list(quiet = TRUE)} for
 one or more standalone R Markdown documents. When multiple engines run,
@@ -74,11 +68,6 @@ overrides that variable and the \code{profile} key in \verb{_projr-local.yml} an
 \item{pipeline}{Character vector. Run only the named pipelines, in order.
 Globs match definitions in declaration order. Each pipeline runs once.
 Use either \code{pipeline} or \code{steps} for a one-off selection.}
-
-\item{clear_output}{character.
-Retained for compatibility. Development builds never clear the final
-output directories, regardless of this argument, \code{PROJR_CLEAR_OUTPUT}
-or \code{build.clear-output}. Staging is cleared independently.}
 
 \item{project}{Path to the project root. The default discovers the project
 from the working directory. The first interactive build asks permission to

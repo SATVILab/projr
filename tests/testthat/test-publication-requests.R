@@ -145,7 +145,6 @@ test_that("a versioned GitHub release can publish package and archive labels tog
 
       config$build$dest$release$content <- "package"
       config$remotes$github$release$tag <- "archive"
-      config$build$package <- FALSE
       yaml::write_yaml(config, "_projr.yml")
       expect_false("package" %in% names(projr_yml_get()$build))
       expect_true(projr_build_patch(project = project, msg = "Package release"))

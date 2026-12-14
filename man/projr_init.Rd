@@ -4,7 +4,6 @@
 \alias{projr_init_github}
 \alias{projr_init}
 \alias{projr_init_full}
-\alias{projr_init_all}
 \alias{projr_init_renv}
 \alias{projr_init_cite}
 \alias{projr_init_git}
@@ -46,13 +45,6 @@ projr_init(
 )
 
 projr_init_full(..., interactive = base::interactive())
-
-projr_init_all(
-  github = TRUE,
-  github_org = NULL,
-  license = NULL,
-  lit_doc = NULL
-)
 
 projr_init_renv(bioc = TRUE)
 

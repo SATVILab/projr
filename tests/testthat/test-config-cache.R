@@ -157,7 +157,7 @@ test_that("configuration files without a final newline read silently", {
   withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
   dir.create(".projr/config", recursive = TRUE)
   writeChar(
-    "metadata:\n  version-format: major.minor.patch-dev",
+    "settings:\n  version-format: major.minor.patch-dev",
     "_projr.yml",
     eos = NULL
   )
