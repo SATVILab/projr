@@ -8,13 +8,6 @@ test_that("public YAML setters validate before writing to disk", {
       for (add in list(projr_yml_hooks_add_pre, projr_yml_hooks_add_post)) {
         expect_error(add(123))
       }
-      for (add in list(projr_yml_script_add_pre, projr_yml_script_add_post)) {
-        expect_error(suppressWarnings(add(
-          "prepare.R",
-          title = "prepare",
-          cue = "bad"
-        )))
-      }
       expect_error(projr_yml_dest_add_local(
         "test",
         "output",

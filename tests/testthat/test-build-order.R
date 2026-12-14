@@ -293,42 +293,6 @@ test_that("post hooks run on the completed build with the released version", {
   expect_identical(readLines("seen.txt"), c("0.0.2", "v0.0.2"))
 })
 
-test_that("deprecated script helpers use production hook timing for any bump", {
-  project <- .test_order_project()
-  projr_yml_remote_add_local(
-    "archive",
-    path = "_archive",
-    content = "output",
-    dest = TRUE
-  )
-  writeLines(
-    'writeLines(projr::projr_version_get(), "pre-version.txt")',
-    "legacy-pre.R"
-  )
-  writeLines(
-    'writeLines(readLines("_archive/VERSION"), "published-version.txt")',
-    "legacy-post.R"
-  )
-  expect_warning(
-    projr_yml_script_add_pre("legacy-pre.R", "prepare"),
-    "before the pre-build commit and version bump",
-    class = "deprecatedWarning"
-  )
-  expect_warning(
-    projr_yml_script_add_post("legacy-post.R", "publish", cue = "major"),
-    "Post hooks run after publication",
-    class = "deprecatedWarning"
-  )
-  projr_yml_script_rm("publish")
-
-  expect_true(projr_build_patch(msg = "Deprecated hooks", project = project))
-  expect_identical(readLines("pre-version.txt"), "0.0.1")
-  expect_identical(
-    readLines("published-version.txt"),
-    readLines("_archive/VERSION")
-  )
-})
-
 test_that("a failing post hook keeps the completed build", {
   project <- .test_order_project()
   writeLines('stop("notification failed")', "hook-post.R")
@@ -391,4 +355,67 @@ test_that("post clearing runs once after hooks see staged and previous outputs",
   expect_identical(list.files("_output"), "new.txt")
   expect_identical(list.files("docs"), "hook.txt")
   expect_identical(readLines("docs/hook.txt"), "hook")
+})
+
+test_that("lifecycle hooks run once per phase, even when the step list is empty", {
+  project <- .test_order_project()
+  entries <- c("before", "both", "script", "collect", "after", "pipeline")
+  for (name in entries) {
+    writeLines(
+      sprintf("cat('%s\\n', file='trace', append=TRUE)", name),
+      paste0(name, ".R")
+    )
+  }
+  config <- yaml::read_yaml("_projr.yml")
+  hooks <- list(
+    pre = c("before.R", "both.R", "before.R"),
+    both = "both.R",
+    `post-output` = "collect.R",
+    post = "after.R"
+  )
+  config$build$hooks <- hooks
+  config$build$steps <- list(list(pipeline = "study"))
+  config$dev <- list(hooks = hooks)
+  config$pipelines <- list(
+    study = list(
+      steps = "script.R",
+      hooks = list(pre = c("pipeline.R", "both.R"))
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  run <- function(build, middle, ...) {
+    unlink("trace")
+    expect_true(build(project = project, ...))
+    expect_identical(
+      readLines("trace"),
+      c("before", "both", middle, "collect", "after", "both")
+    )
+  }
+  run(projr_build_dev, "script")
+  run(projr_build_dev, c("pipeline", "script"), pipeline = "study")
+  run(projr_build_patch, character(), steps = character())
+  run(projr_build_patch, c("pipeline", "script"))
+  writeLines("stop('hook failed')", "before.R")
+  unlink("trace")
+  expect_error(projr_build_dev(project = project), "hook failed")
+  expect_false(file.exists("trace"))
+})
+
+test_that("unsupported hook structures are rejected without executing their paths", {
+  project <- .test_order_project()
+  writeLines('file.create("unexpected")', "unwanted.R")
+  for (key in c("script", "hooks")) {
+    config <- list(
+      directories = list(output = list(path = "results")),
+      build = list(git = FALSE, steps = list())
+    )
+    config$build[[key]] <- list(
+      action = list(stage = "pre", path = "unwanted.R")
+    )
+    yaml::write_yaml(config, "_projr.yml")
+    expect_error(projr_yml_check())
+    expect_error(projr_build_patch(project = project))
+    expect_false(file.exists("unexpected"))
+    expect_identical(readLines("VERSION"), "0.0.1")
+  }
 })

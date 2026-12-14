@@ -124,8 +124,7 @@
         c(pipeline[["hooks"]], lapply(pipeline[["stages"]], `[[`, "hooks"))
       }),
       use.names = FALSE
-    ),
-    unlist(lapply(.yml_script_get(NULL), `[[`, "path"), use.names = FALSE)
+    )
   )
   hooks <- .scripts_expand_dir_ref(as.character(hooks))
   setdiff(
