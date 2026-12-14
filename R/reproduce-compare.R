@@ -159,7 +159,7 @@
 .reproduce_compare <- function(baseline) {
   groups <- .yml_files_get()
   current <- .reproduce_output_labels(c(
-    names(.yml_dir_get(NULL)),
+    .build_active_labels(names(.yml_dir_get(NULL))),
     names(groups)
   ))
   labels <- as.character(union(names(baseline), current))

@@ -12,6 +12,9 @@
       "Please create either a .qmd or .Rmd file, or specify the file path explicitly."
     )
   } else {
+    if (engine %in% c("bookdown", "quarto_project")) {
+      .build_native_project_check(engine, args_engine, scripts)
+    }
     if (engine %in% c("bookdown", "quarto_project") && length(scripts)) {
       .cli_debug(
         "Selected project documents: {paste(scripts, collapse = ', ')}"

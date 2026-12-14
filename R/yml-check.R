@@ -490,7 +490,11 @@ projr_yml_check <- function(profile = NULL) {
 
 .dir_check_overlaps <- function(profile = NULL, scripts = NULL) {
   .staging_check_caches(profile)
-  targets <- .yml_dir_get_label_clear(profile)
+  # Disabled collection must still protect docs from overlapping outputs.
+  targets <- c(
+    .yml_dir_get_label_nm("docs", profile),
+    .yml_dir_get_label_output(profile)
+  )
   if (!length(targets)) {
     return(invisible(TRUE))
   }

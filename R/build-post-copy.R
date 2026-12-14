@@ -6,6 +6,7 @@
   clear_output = "never",
   docs = .build_copy_docs_targets(engines)
 ) {
+  force(docs) # Detect conflicting renderer outputs even without collection.
   if (.build_docs_collect()) {
     .build_copy_docs(FALSE, engines, docs)
     if (output_run && "bookdown" %in% names(engines)) {

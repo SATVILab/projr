@@ -125,6 +125,55 @@
   invisible(NULL)
 }
 
+# A native site or book renderer can replace its entire output directory.
+# Validate that target before hooks and again just before handing it over.
+.build_native_project_check <- function(engine, options, inputs = character()) {
+  if (.build_docs_collect()) {
+    return(invisible(NULL))
+  }
+  if (engine == "bookdown") {
+    path <- options$output_dir %||% .yml_bd_get_output_dir() %||% "_book"
+  } else {
+    project <- .build_quarto_project_config(options$profile)$project
+    path <- project[["output-dir"]] %||%
+      switch(
+        project$type %||% "default",
+        website = "_site",
+        book = "_book",
+        manuscript = "_manuscript"
+      )
+    extra <- c(options$quarto_args, options$pandoc_args)
+    for (i in grep("^--output-dir(=|$)", extra)) {
+      path <- if (extra[[i]] == "--output-dir") {
+        extra[i + 1L]
+      } else {
+        sub("^--output-dir=", "", extra[[i]])
+      }
+    }
+  }
+  if (is.null(path)) {
+    return(invisible(NULL))
+  }
+  .assert_string(path, TRUE)
+  target <- .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  .build_check_clear_raw_overlap(target, "native document output")
+  .files_check_docs(target, "Native document output", resolve = TRUE)
+  protected <- c(
+    .path_get(c(".git", ".projr", "renv", "R", "man", "tests")),
+    vapply(.yml_dir_get_label_scripts(NULL), .dir_resolve_check_path, ""),
+    as.character(fs::path_abs(as.character(inputs), start = .path_get()))
+  )
+  if (any(vapply(protected, .path_resolved_overlap, TRUE, other = target))) {
+    stop(
+      "Native document output overlaps protected project files: ",
+      target,
+      call. = FALSE
+    )
+  }
+  .dir_clear_check(target)
+  invisible(NULL)
+}
+
 .build_files_preflight <- function(
   engines,
   stages,
@@ -152,6 +201,9 @@
     use.names = FALSE
   )
   .dir_check_overlaps(scripts = c(scripts, stage_files))
+  for (engine in intersect(names(engines), c("quarto_project", "bookdown"))) {
+    .build_native_project_check(engine, args[[engine]], c(scripts, stage_files))
+  }
   if (readme) {
     .build_readme_render_path(stage_files)
   }

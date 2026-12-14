@@ -260,6 +260,9 @@
       eval.expr = FALSE,
       readLines.warn = FALSE
     )
+    config$project[["output-dir"]] <- layer$project[["output-dir"]] %||%
+      config$project[["output-dir"]]
+    config$project$type <- layer$project$type %||% config$project$type
     config$project$render <- c(config$project$render, layer$project$render)
     config$book$chapters <- c(config$book$chapters, layer$book$chapters)
     config$book$appendices <- c(config$book$appendices, layer$book$appendices)
