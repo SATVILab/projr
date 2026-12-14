@@ -73,3 +73,75 @@ test_that("ignore failures leave no local profile", {
   expect_error(projr_profile_create_local(), "ignore failed")
   expect_false(file.exists("_projr-local.yml"))
 })
+
+test_that("a tracked local profile missing from disk stays deleted", {
+  skip_if_not_installed("gert")
+  withr::local_dir(withr::local_tempdir())
+  gert::git_init()
+  writeLines("build: {git: false}", "_projr.yml")
+  writeLines("profile: original", "_projr-local.yml")
+  gert::git_add("_projr-local.yml", force = TRUE)
+  unlink("_projr-local.yml")
+  expect_error(projr_profile_create_local(), "_projr-local.yml.*tracked")
+  expect_false(file.exists("_projr-local.yml"))
+  expect_true("_projr-local.yml" %in% gert::git_ls()$path)
+  expect_false(file.exists(".gitignore"))
+})
+
+test_that("local profile creation respects a manual Git ignore exception", {
+  skip_if_not_installed("gert")
+  withr::local_dir(withr::local_tempdir())
+  gert::git_init()
+  writeLines("build: {git: false}", "_projr.yml")
+  writeLines("!*.yml", ".gitignore")
+  expect_error(projr_profile_create_local(), "_projr-local.yml.*ignored")
+  expect_false(file.exists("_projr-local.yml"))
+  expect_true("!*.yml" %in% readLines(".gitignore"))
+  writeLines(character(), ".gitignore")
+  expect_true(projr_profile_create_local())
+  expect_true(gert::git_ignore_path_is_ignored("_projr-local.yml"))
+})
+
+test_that("a failed template write leaves the local path available for retry", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
+  create <- .profile_create_local
+  environment(create) <- environment()
+  writeLines <- function(text, con) {
+    base::writeLines(text[1L], con)
+    stop("partial write")
+  }
+  expect_error(create(), "partial write")
+  expect_false(file.exists("_projr-local.yml"))
+  expect_true(projr_profile_create_local())
+})
+
+test_that("failed close leaves no partial template", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
+  create <- .profile_create_local
+  environment(create) <- environment()
+  close <- function(con) {
+    base::close(con)
+    -1L
+  }
+  expect_error(create(), "finish writing")
+  expect_false(file.exists("_projr-local.yml"))
+  expect_true(projr_profile_create_local())
+})
+
+test_that("cleanup after a failed close preserves a replacement profile", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
+  writeLines("profile: replacement", "replacement.yml")
+  create <- .profile_create_local
+  environment(create) <- environment()
+  close <- function(con) {
+    base::close(con)
+    unlink("_projr-local.yml")
+    file.rename("replacement.yml", "_projr-local.yml")
+    stop("failed close")
+  }
+  expect_error(create(), "failed close")
+  expect_identical(readLines("_projr-local.yml"), "profile: replacement")
+})

@@ -12,7 +12,8 @@ Invisibly returns \code{TRUE} if \verb{_projr-local.yml} was created.
 \description{
 Create a Git-ignored \verb{_projr-local.yml} with commented examples
 for directory and cache paths, R and Python executables and profile selection.
-An existing local file is left untouched and raises an error.
+Creation stops if the file exists, Git tracks the path, or an ignore
+exception would expose the local file.
 }
 \details{
 The template leaves the active settings unchanged. Remove the leading

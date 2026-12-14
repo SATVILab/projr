@@ -68,7 +68,8 @@ projr_profile_create <- function(profile) {
 #'
 #' @description Create a Git-ignored `_projr-local.yml` with commented examples
 #' for directory and cache paths, R and Python executables and profile selection.
-#' An existing local file is left untouched and raises an error.
+#' Creation stops if the file exists, Git tracks the path, or an ignore
+#' exception would expose the local file.
 #'
 #' @details
 #' The template leaves the active settings unchanged. Remove the leading
@@ -180,10 +181,45 @@ projr_profile_create_local <- function() {
   )
 
   .project_write_path(path_file)
-  projr_ignore_file(as.character(fs::path_rel(path_file, .path_get())))
+  relative <- as.character(fs::path_rel(path_file, .path_get()))
+  repo <- .git_repo_check_exists()
+  if (repo && relative %in% .git_tracked_paths(relative)) {
+    stop(
+      relative,
+      " is tracked by Git. Check the index before creating local settings.",
+      call. = FALSE
+    )
+  }
+  projr_ignore_file(relative)
+  if (repo && !relative %in% .git_check_ignored(relative)$path) {
+    stop(
+      relative,
+      " is not ignored by Git. Check exceptions in .gitignore.",
+      call. = FALSE
+    )
+  }
+
   con <- file(path_file, open = "wx", encoding = "UTF-8")
-  on.exit(close(con))
-  writeLines(template, con)
+  # A concurrent replacement belongs to its writer, even on failure.
+  identity <- function() {
+    fs::file_info(path_file, follow = FALSE, fail = FALSE)[c(
+      "device_id",
+      "inode"
+    )]
+  }
+  created <- identity()
+  on.exit(if (identical(created, identity())) unlink(path_file, expand = FALSE))
+  tryCatch(
+    withCallingHandlers(
+      writeLines(template, con),
+      warning = function(w) stop(conditionMessage(w), call. = FALSE)
+    ),
+    finally = status <- close(con)
+  )
+  if (isTRUE(status != 0L)) {
+    stop("Could not finish writing ", relative, call. = FALSE)
+  }
+  on.exit(NULL)
   .config_state$live <- NULL
   invisible(TRUE)
 }
