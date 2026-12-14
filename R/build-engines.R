@@ -269,14 +269,29 @@
 .build_quarto_project_files <- function(yml) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
   if (length(render)) {
+    defaults <- yml
+    defaults$project$render <- NULL
+    candidates <- if (any(grepl("**", render, fixed = TRUE))) {
+      .build_quarto_project_files(defaults)
+    }
     expand <- function(patterns) {
-      unique(unlist(
+      if (!length(patterns)) {
+        return(character())
+      }
+      as.character(unique(unlist(
         lapply(patterns, function(p) {
           full <- .path_resolve_root(p)
-          if (file.exists(full)) full else Sys.glob(full)
+          if (file.exists(full)) {
+            return(full)
+          }
+          if (grepl("**", p, fixed = TRUE)) {
+            rel <- fs::path_rel(candidates, start = .path_get())
+            return(candidates[grepl(.source_glob_regex(p), rel)])
+          }
+          Sys.glob(full)
         }),
         use.names = FALSE
-      ))
+      )))
     }
     inc <- expand(render[!startsWith(render, "!")])
     exc <- expand(sub("^!", "", render[startsWith(render, "!")]))

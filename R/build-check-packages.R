@@ -42,6 +42,8 @@ projr_build_check_packages <- function(profile = NULL) {
     previous <- .set_envvar(c(PROJR_PROFILE = paste(profile, collapse = ",")))
     on.exit(.set_envvar(previous), add = TRUE)
   }
+  restore_environment <- .build_env_start(ignore = FALSE)
+  on.exit(restore_environment(), add = TRUE, after = FALSE)
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
   stages <- .stage_plan(.pipeline_plan("build"), inspect_quarto = FALSE)

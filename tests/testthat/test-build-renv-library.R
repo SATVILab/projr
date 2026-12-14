@@ -127,3 +127,21 @@ test_that("Quarto checks use the profiles that select the project inputs", {
     quiet = TRUE
   )
 })
+
+test_that("read-only Quarto input checks understand recursive and negative render lists", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
+  fs::dir_create("reports/deep")
+  writeLines("A", "index.qmd")
+  writeLines("B", "reports/deep/script.qmd")
+  files <- function(patterns) {
+    paths <- .build_quarto_project_files(list(
+      project = list(render = patterns)
+    ))
+    basename(paths)
+  }
+  expect_setequal(files("**/*.qmd"), c("index.qmd", "script.qmd"))
+  expect_identical(files(c("**/*.qmd", "!reports/**/*.qmd")), "index.qmd")
+  expect_identical(files("!index.qmd"), character())
+  expect_false(dir.exists(".quarto"))
+})

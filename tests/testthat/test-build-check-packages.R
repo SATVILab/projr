@@ -557,6 +557,11 @@ test_that("package checks apply the selected profile before choosing the renv li
       writeLines("build: {scripts: [absent.R]}", "_projr-small.yml")
       expect_true(projr_build_check_packages("small")$available)
       expect_identical(Sys.getenv("PROJR_PROFILE"), "")
+      fs::dir_create("renv/profiles/publication")
+      writeLines("{}", "renv/profiles/publication/renv.lock")
+      writeLines("RENV_PROFILE=publication", "_environment")
+      expect_true(projr_build_check_packages()$available)
+      expect_identical(Sys.getenv("RENV_PROFILE"), "")
     },
     force = TRUE,
     quiet = TRUE
