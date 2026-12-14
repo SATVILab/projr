@@ -496,6 +496,53 @@ test_that("exclusive pipeline writes cannot overlap a sibling file group", {
   }
 })
 
+test_that("stage outputs cannot create the first match for a sibling file group", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("file.create('hooked')", "hook.R")
+  for (name in c("a", "b")) {
+    writeLines(
+      c(
+        "dir.create('results', showWarnings = FALSE)",
+        sprintf("writeLines('%s', 'results/table.csv')", name)
+      ),
+      paste0(name, ".R")
+    )
+  }
+  config <- yaml::yaml.load(
+    "
+files: {output-table: ['results/*.csv']}
+dev:
+  hooks: {pre: hook.R}
+  steps: [{parallel: [{pipeline: one}, {pipeline: two}]}]
+pipelines:
+  one: {stages: {make: {steps: a.R, output: output}}}
+  two: {stages: {fit: {steps: b.R, output: {files: output-table}}}}
+"
+  )
+  for (literal in c(FALSE, TRUE)) {
+    if (literal) {
+      config$directories <- NULL
+      config$files[["output-a"]] <- "results/table.csv"
+      config$pipelines$one$stages$make$output <- list(files = "output-a")
+    } else {
+      config$directories <- list(output = list(path = "results"))
+    }
+    for (workers in 1:2) {
+      config$settings$parallel <- list(enabled = TRUE, workers = workers)
+      config$dev$steps[[1]]$parallel <- rev(config$dev$steps[[1]]$parallel)
+      yaml::write_yaml(config, "_projr.yml")
+      expect_error(projr_build_dev(project = getwd()), "one:make.*two:fit")
+      expect_false(file.exists("hooked"))
+      expect_false(file.exists("results/table.csv"))
+    }
+  }
+  for (other in c("results/table.txt", "results/.hidden.csv")) {
+    config$files[["output-a"]] <- other
+    yaml::write_yaml(config, "_projr.yml")
+    expect_length(.stage_plan(.pipeline_plan("dev")), 2L)
+  }
+})
+
 test_that("exclusive writes respect the depth of a file group wildcard", {
   withr::local_dir(withr::local_tempdir())
   writeLines("directories: {output: {path: results}}", "_projr.yml")
