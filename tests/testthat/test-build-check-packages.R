@@ -151,15 +151,8 @@ test_that("projr_build_check_packages handles GitHub remote packages", {
 
       result <- projr_build_check_packages()
 
-      # Check the packages used by the GitHub API backend.
-      # They might be installed or missing depending on environment
       expect_type(result$available, "logical")
-
-      if (!result$available) {
-        expect_true(
-          "gh" %in% result$missing
-        )
-      }
+      expect_false("gh" %in% result$missing)
     }
   )
 })
@@ -226,7 +219,7 @@ test_that(".build_check_packages_available uses new function", {
       result <- .build_check_packages_available(output_run = TRUE)
       expect_true(result)
 
-      # For non-output run, should return FALSE immediately
+      # The return value distinguishes the build mode.
       result <- .build_check_packages_available(output_run = FALSE)
       expect_false(result)
     }
@@ -237,18 +230,16 @@ test_that(".build_check_packages_available respects PROJR_AUTO_INSTALL", {
   skip_if(.is_test_cran())
   withr::local_envvar(c(PROJR_AUTO_INSTALL = NA_character_))
 
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false, steps: []}", "_projr.yml")
   install_calls <- list()
-  pkg_status_missing <- list(
-    available = FALSE,
-    missing = "_not_a_real_pkg_xyz_",
-    install_cmds = 'install.packages("_not_a_real_pkg_xyz_")',
-    message = "Required package '_not_a_real_pkg_xyz_' is not installed."
-  )
   local_mocked_bindings(
     .is_interactive_and_not_test = function() FALSE,
-    projr_build_check_packages = function(...) pkg_status_missing,
-    .dep_install_only = function(dep) {
-      install_calls[[length(install_calls) + 1L]] <<- dep
+    .build_package_plan = function(...) {
+      list(missing = "example", missing_uv = FALSE)
+    },
+    .build_install_tools = function(packages, uv) {
+      install_calls[[length(install_calls) + 1L]] <<- packages
       stop("fixture install failure")
     },
     .package = "projr"
@@ -266,7 +257,7 @@ test_that(".build_check_packages_available respects PROJR_AUTO_INSTALL", {
       "fixture install failure"
     )
   })
-  expect_identical(install_calls, list(pkg_status_missing$missing))
+  expect_identical(install_calls, list("example"))
 })
 
 test_that("projr_build_check_packages works with profile parameter", {
@@ -410,7 +401,7 @@ test_that(".build_check_packages_engine returns empty for no engine", {
 
 # Tests for .build_check_packages_remote
 
-test_that(".build_check_packages_remote detects GitHub remote", {
+test_that("the optional gh client is available on request", {
   skip_if(.is_test_cran())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
@@ -426,8 +417,10 @@ test_that(".build_check_packages_remote detects GitHub remote", {
         send_cue = "if-change"
       )
 
-      pkg_needed <- .build_check_packages_remote()
-      expect_true("gh" %in% pkg_needed)
+      expect_false("gh" %in% .build_check_packages_remote()$packages)
+      expect_true(
+        "gh" %in% .build_check_packages_remote(all_remotes = TRUE)$packages
+      )
     }
   )
 })
@@ -441,8 +434,9 @@ test_that(".build_check_packages_remote returns empty for no remotes", {
     path = dir_test,
     code = {
       # No remotes configured
-      pkg_needed <- .build_check_packages_remote()
-      expect_identical(pkg_needed, character(0))
+      requirements <- .build_check_packages_remote()
+      expect_identical(requirements$packages, character(0))
+      expect_false(requirements$uv)
     }
   )
 })
@@ -457,6 +451,7 @@ test_that(".build_check_packages_citations detects cff requirement", {
   usethis::with_project(
     path = dir_test,
     code = {
+      file.create("CITATION.cff")
       # Enable cff citation
       projr::projr_yml_cite_set(cff = TRUE)
 
@@ -474,6 +469,7 @@ test_that(".build_check_packages_citations detects codemeta requirement", {
   usethis::with_project(
     path = dir_test,
     code = {
+      file.create("codemeta.json")
       # Enable codemeta citation
       projr::projr_yml_cite_set(codemeta = TRUE)
 
@@ -492,6 +488,7 @@ test_that(".build_check_packages_citations detects both cff and codemeta", {
   usethis::with_project(
     path = dir_test,
     code = {
+      file.create("CITATION.cff", "codemeta.json")
       # Enable both citation types
       projr::projr_yml_cite_set(cff = TRUE, codemeta = TRUE)
 

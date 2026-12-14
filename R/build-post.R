@@ -13,19 +13,11 @@
 }
 
 .build_roxygenise_check <- function(output_run) {
-  if (!output_run) {
+  if (!output_run || is.null(.build_package_name())) {
     return(invisible(FALSE))
   }
-  if (!dir.exists("R")) {
-    return(invisible(FALSE))
-  }
-  fn_vec <- list.files("R", full.names = TRUE)
-  for (i in seq_along(fn_vec)) {
-    if (.build_roxygen_check_fn(fn_vec[[i]])) {
-      return(invisible(TRUE))
-    }
-  }
-  invisible(FALSE)
+  sources <- .build_package_files("R", "[.][Rr]$")
+  any(vapply(sources, .build_roxygen_check_fn, logical(1)))
 }
 
 .build_roxygen_check_fn <- function(fn) {
@@ -36,7 +28,7 @@
   if (length(txt) == 0) {
     return(invisible(FALSE))
   }
-  any(grepl("^#'\\s+@", txt))
+  any(grepl("^[[:space:]]*#'[[:space:]]*@", txt))
 }
 
 # citation
@@ -264,12 +256,8 @@
 }
 
 .build_readme_rmd_render_detect_pkg_use <- function() {
-  description <- .path_get("DESCRIPTION")
-  if (!file.exists(description)) {
-    return(FALSE)
-  }
-  package <- read.dcf(description, fields = "Package")[[1L]]
-  if (is.na(package) || !nzchar(package)) {
+  package <- .build_package_name()
+  if (is.null(package)) {
     return(FALSE)
   }
   package <- gsub(".", "[.]", package, fixed = TRUE)

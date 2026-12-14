@@ -240,7 +240,11 @@ writing the record. Git requirements, source and include paths, and overlapping
 destinations are checked before package installation and raw-input downloads.
 When projr creates a starter configuration outside Git, it disables automatic commits.
 
-Run `projr_build_check_packages()` at any time to check package requirements.
+Run `projr_build_check_packages()` to inspect the configured production build.
+Use `dev = TRUE` to check development requirements and preview production
+tools separately. Installations follow the
+[build requirements policy](configuration.html#build-requirements).
+A build verifies required installations before the first hook.
 Production builds also check for `rmarkdown` when the project contains
 `README.Rmd`, even if the selected scripts are all R files or the list is empty.
 A README that uses the project package also requires `pkgbuild`. Set

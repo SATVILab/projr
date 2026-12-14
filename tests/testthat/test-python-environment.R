@@ -303,3 +303,26 @@ test_that("uv checks and snapshots an existing environment and replays in a fres
     logical(1)
   )))
 })
+
+test_that("a missing uv can be prepared without synchronising the project", {
+  root <- .test_python_environment_project("uv", "never")
+  .test_python_environment_venv()
+  withr::local_envvar(c(PROJR_AUTO_INSTALL = "true"))
+  commands <- character()
+  local_mocked_bindings(
+    .python_version = function(...) "3.12.3",
+    .uv_find = function() if ("install uv" %in% commands) "uv",
+    .uv_install = function() commands <<- c(commands, "install uv"),
+    .python_environment_command = function(exe, args, ...) {
+      commands <<- c(commands, args[[1L]])
+      if (args[[1L]] == "workspace") {
+        return(root)
+      }
+      expect_true("--check" %in% args)
+      expect_true("--offline" %in% args)
+      ""
+    }
+  )
+  expect_true(projr_build_dev(project = root))
+  expect_identical(commands, c("install uv", "workspace", "sync"))
+})

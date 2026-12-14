@@ -61,6 +61,7 @@
     interpreter_versions = .build_user_state$current$versions,
     r_analysis = .build_user_state$current$analysis,
     python_environment = .python_environment_record(),
+    build_tools = .build_user_state$current$build_tools,
     pipeline = pipeline_log,
     destinations = destinations,
     raw_sources = .build_user_state$current$raw_sources %||%

@@ -122,11 +122,11 @@
 }
 
 .cite_cff_set <- function(create = TRUE) {
-  .dep_install("cffr")
   path <- .project_write_path(.path_get("CITATION.cff"))
   if (!file.exists(path) && !create) {
     return(invisible(FALSE))
   }
+  .dep_install("cffr")
   .cli_info("Creating CITATION.cff file")
   .project_write_path(.path_get(".Rbuildignore"))
   try(.with_citation_source(function() cffr::cff_write(outfile = path)))

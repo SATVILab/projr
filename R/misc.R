@@ -37,7 +37,9 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
     return(invisible(NULL))
   }
   for (x in dep) {
-    .dep_add(x)
+    if (is.null(.build_user_state$current)) {
+      .dep_add(x)
+    }
     if (!requireNamespace(x, quietly = TRUE)) {
       .cli_debug("Dependency {x} not available, installing")
       .dep_install_only(dep)
@@ -92,6 +94,20 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
     return(invisible(TRUE))
   }
 
+  # Late discoveries cannot grant permission to change a running build.
+  if (
+    !is.null(.build_user_state$current) ||
+      !is.null(getOption("projr.reproduce.session"))
+  ) {
+    stop(
+      "Missing build package: ",
+      toString(dep_required),
+      ". Install with ",
+      toString(.dep_get_install_cmds(dep_required)),
+      ".",
+      call. = FALSE
+    )
+  }
   # If PROJR_AUTO_INSTALL is set, install automatically without prompting
   if (.is_env_var_true("PROJR_AUTO_INSTALL")) {
     return(.dep_install_only_auto(dep_required))

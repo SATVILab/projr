@@ -395,15 +395,15 @@ Python for this. projr uses the first of:
 1. a Python that already has `huggingface_hub` (1.0 or later) and `hf_xet`
    (`PROJR_PYTHON`, else `python3`, else `python`);
 2. [uv](https://docs.astral.sh/uv/), which downloads a suitable Python and the
-   packages into projr's cache directory the first time (a few seconds; projr
-   asks first in an interactive session) and reuses them after that, without
+   packages into projr's cache directory the first time and reuses them after
+   that without
    touching any other Python on the computer. `projr_cache_clear("uv")`
    removes them.
 
-If neither is available, projr offers to download uv into its own cache
-directory (see `projr_uv_install()`), or does so unattended when
-`PROJR_AUTO_INSTALL=TRUE`. A build that publishes to an `hf` remote checks
-this before it runs.
+If neither is available, a build offers to download uv into its own cache
+directory during interactive preparation. The
+[build requirements policy](configuration.html#build-requirements) controls
+installation in both build modes. You can also run `projr_uv_install()`.
 
 ### Tokens
 

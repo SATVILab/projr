@@ -7,27 +7,21 @@
 .build_pre_check_prerequisites <- function(
   output_run,
   engines = NULL,
-  quarto_profiles = .build_quarto_profiles(names(engines), list())
+  quarto_profiles = .build_quarto_profiles(names(engines), list()),
+  ...
 ) {
-  missing <- .build_renv_missing_renderers(
-    engines,
+  if (output_run) {
+    if (.yml_git_get_tag(NULL) && !.git_system_check_git()) {
+      stop("build.git.tag requires the Git executable.", call. = FALSE)
+    }
+    .build_env_check(output_run)
+  }
+  .build_check_packages_available(
     output_run,
-    quarto_profiles = quarto_profiles
+    engines,
+    quarto_profiles = quarto_profiles,
+    ...
   )
-  if (length(missing)) {
-    stop(.build_renv_render_status(missing)$message, call. = FALSE)
-  }
-  if (!output_run) {
-    return(invisible(FALSE))
-  }
-
-  if (.yml_git_get_tag(NULL) && !.git_system_check_git()) {
-    stop("build.git.tag requires the Git executable.", call. = FALSE)
-  }
-  .cli_debug("Checking production build prerequisites")
-  .build_env_check(output_run)
-  .build_check_packages_available(output_run, engines)
-  invisible(TRUE)
 }
 
 # Steps that may write: dependency snapshots and Git setup.
@@ -414,43 +408,6 @@
 .build_version_set_pre <- function(version_run_on_list) {
   projr_version_set(version_run_on_list$desc[["run"]])
   invisible(TRUE)
-}
-
-# Package availability checking
-# ==============================
-
-.build_check_packages_available <- function(output_run, engines = NULL) {
-  if (!output_run) {
-    return(invisible(FALSE))
-  }
-
-  pkg_status <- if (is.null(engines)) {
-    projr_build_check_packages()
-  } else {
-    .build_check_packages(NULL, names(engines))
-  }
-
-  if (pkg_status$available) {
-    return(invisible(TRUE))
-  }
-
-  # Auto-install if PROJR_AUTO_INSTALL=TRUE, or prompt user in interactive mode
-  if (
-    .is_env_var_true("PROJR_AUTO_INSTALL") || .is_interactive_and_not_test()
-  ) {
-    .dep_install_only(pkg_status$missing)
-    return(invisible(TRUE))
-  }
-
-  # Non-interactive without PROJR_AUTO_INSTALL: error with build-specific message
-  msg <- paste0(
-    pkg_status$message,
-    "\n\nFor programmatic access to installation commands, use:\n",
-    "  pkg_status <- projr::projr_build_check_packages()\n",
-    "  pkg_status$install_cmds"
-  )
-
-  stop(msg, call. = FALSE)
 }
 
 # Build restrictions checking

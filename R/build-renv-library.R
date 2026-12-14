@@ -150,70 +150,53 @@
   }
 }
 
-.build_renv_missing_renderers <- function(
+.build_renderer_packages <- function(
   engines,
   output_run = TRUE,
   inspect = TRUE,
   quarto_profiles = .build_quarto_profiles(names(engines), list())
 ) {
-  quarto <- engines[
-    names(engines) %in% c("quarto_project", "quarto_document", "notebook")
-  ]
-  readme <- .build_readme_rmd_render_check(output_run)
-  rmd <- readme || any(names(engines) %in% c("rmd", "bookdown"))
-  if (!length(quarto) && !rmd) {
-    return(character())
-  }
-  project <- as.character(.path_get())
-  active <- renv::project()
-  if (
-    is.null(active) &&
-      !file.exists(file.path(project, "renv", "activate.R")) &&
-      !file.exists(.renv_lockfile_path_get())
-  ) {
-    return(character())
-  }
-  if (!is.null(active) && fs::path_real(active) != fs::path_real(project)) {
-    return(character())
-  }
-
-  required <- c(
-    if (length(quarto) && !nzchar(.build_quarto_path())) "quarto",
-    if ("bookdown" %in% names(engines)) "bookdown",
-    if (readme && .build_readme_rmd_render_detect_pkg_use()) "pkgbuild"
+  required <- .build_check_packages_engine(
+    engines = names(engines),
+    output_run = output_run
   )
-  missing <- function(packages) {
-    setdiff(
-      packages,
-      basename(find.package(packages, lib.loc = .libPaths(), quiet = TRUE))
-    )
+  runtime <- c("rmarkdown", "knitr")
+  if (any(required %in% c("bookdown", "rmarkdown"))) {
+    required <- union(required, runtime)
   }
-  absent <- missing(required)
-  runtime <- missing(c("rmarkdown", "knitr"))
-  if (length(runtime) && !rmd && length(quarto) && !"quarto" %in% absent) {
-    # Let Quarto identify the engine, including project metadata and markdown-
-    # only or Jupyter documents that can render without an R runtime.
-    if (!.build_quarto_available()) {
-      # Some versions of the R wrapper import rmarkdown themselves.
-      absent <- c(absent, runtime)
-    } else {
-      excluded <- attr(engines, "excluded_documents", exact = TRUE)
-      for (engine in unique(names(quarto))) {
-        rmd <- .build_renv_quarto_needs_r(
-          quarto[names(quarto) == engine],
-          quarto_profiles[[engine]],
-          project,
-          excluded,
-          inspect
-        )
-        if (rmd) break
-      }
+  if (!"quarto" %in% required) {
+    return(required)
+  }
+  if (!.build_quarto_pkg_available() && .build_quarto_available()) {
+    required <- setdiff(required, "quarto")
+  }
+  # Skip Quarto inspection when the R runtime is already covered. Markdown
+  # and Jupyter documents can run without either R package.
+  if (
+    "rmarkdown" %in%
+      required ||
+      length(find.package(runtime, lib.loc = .libPaths(), quiet = TRUE)) == 2L
+  ) {
+    return(required)
+  }
+  quarto <- intersect(
+    names(engines),
+    c("quarto_project", "quarto_document", "notebook")
+  )
+  for (engine in quarto) {
+    if (
+      .build_renv_quarto_needs_r(
+        engines[names(engines) == engine],
+        quarto_profiles[[engine]],
+        as.character(.path_get()),
+        attr(engines, "excluded_documents", exact = TRUE),
+        inspect && .build_quarto_available()
+      )
+    ) {
+      return(union(required, runtime))
     }
   }
-  if (rmd) {
-    absent <- unique(c(absent, runtime))
-  }
-  absent
+  required
 }
 
 .build_renv_quarto_needs_r <- function(
@@ -267,34 +250,4 @@
         progress = FALSE,
         errors = "ignored"
       )$Package
-}
-
-.build_renv_render_status <- function(missing) {
-  project <- as.character(.path_get())
-  library <- renv::paths$library(project = project)
-  pkgs <- paste(encodeString(missing, quote = '"'), collapse = ", ")
-  install <- paste0(
-    "renv::install(c(",
-    pkgs,
-    "), project = ",
-    encodeString(project, quote = '"'),
-    ", library = ",
-    encodeString(library, quote = '"'),
-    ")"
-  )
-  list(
-    available = FALSE,
-    missing = missing,
-    install_cmds = install,
-    message = paste0(
-      "Missing renv render packages: ",
-      paste(missing, collapse = ", "),
-      ".\nProject: ",
-      project,
-      "\nLibrary: ",
-      library,
-      "\nInstall them before building with ",
-      install
-    )
-  )
 }

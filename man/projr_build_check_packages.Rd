@@ -4,27 +4,39 @@
 \alias{projr_build_check_packages}
 \title{Check if required packages for build are available}
 \usage{
-projr_build_check_packages(profile = NULL)
+projr_build_check_packages(profile = NULL, dev = FALSE, all_remotes = FALSE)
 }
 \arguments{
 \item{profile}{character.
 \code{projr} profile to use. Default is NULL (use current profile).}
+
+\item{dev}{logical. Check development steps and include a separate production
+preview. The default checks the configured production build.}
+
+\item{all_remotes}{logical. Include clients for unused registered remotes
+and the optional GitHub client in this check.}
 }
 \value{
 A list with the following elements:
 \describe{
-\item{available}{Logical. TRUE if all required packages are installed, FALSE otherwise.}
-\item{missing}{Character vector of missing package names. Empty if all packages are available.}
+\item{available}{Logical. TRUE when selected requirements are satisfied.}
+\item{missing}{Character vector of missing or incompatible R packages.}
 \item{install_cmds}{Character vector of R commands to install missing packages. Empty if all packages are available.}
-\item{message}{Character. Human-readable message about package status.}
+\item{message}{Character. Package status and any missing external tools.}
+\item{production}{With \code{dev = TRUE}, the corresponding result for production.}
 }
 }
 \description{
-Checks if all packages required for the current project build are installed.
-Returns structured information about missing packages and installation commands.
-
-This is particularly useful in CI/CD environments where the installation
-commands need to be captured and executed programmatically.
+Check the selected build steps without installing software, fetching inputs
+or contacting publication destinations. The check uses the active project
+library, including the selected renv profile and any locked tool versions.
+Inspection uses the calling R version and looks for Python and uv on disk.
+Only an approved build runs configured executables to check the child R
+version, Python modules and uv. During development, missing production-only
+requirements are optional.
+Actual builds use \code{settings.build-dependencies.install} to ask interactively
+(the default), always install or never install missing build tools.
+\code{PROJR_AUTO_INSTALL=TRUE} or \code{FALSE} overrides that policy in both modes.
 }
 \examples{
 # A minimal project in the temporary directory

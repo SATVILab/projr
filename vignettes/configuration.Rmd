@@ -552,8 +552,72 @@ choose a new library when the next R session starts. When that library is
 empty apart from renv, builds reuse the populated analysis library for this
 checkout. The build and its renderers use the same packages. A populated new
 library takes precedence, and explicit renv library settings are respected.
-A missing renderer dependency stops the build with the package names and the
-installation command for the project library.
+
+### Build requirements
+
+Use `projr_build_check_packages()` to check production dependencies without
+installing anything or contacting an archive. With `dev = TRUE`, the result
+covers the development steps. Its `production` element reports the configured
+production build separately. Use `all_remotes = TRUE` to check clients for
+registered but unused archives, including the optional `gh` client. The GitHub
+transport can use curl and gitcreds directly.
+
+```{r eval=FALSE}
+# Inspect a checkout from its project directory
+status <- projr_build_check_packages(dev = TRUE)
+status$missing
+status$production$install_cmds
+```
+
+A build checks the packages in the library its steps will use. This includes
+the selected renderers, source and destination clients, existing citation
+files, documentation, output packages and the README. It skips clients for
+disabled copies and locally satisfied sources. Direct inputs use local paths.
+During development, projr offers missing production tools in the same prompt.
+Declining those extras or failing to install them leaves a runnable
+development build usable.
+
+The default `settings.build-dependencies.install` is `ask`. Projr shows the
+target library or uv location and asks once during interactive preparation.
+An unattended build gives installation instructions if required tools are
+missing. Use `never` to report only, or `always` to install missing requirements
+after checkout approval. The latter includes production tools during
+development. `PROJR_AUTO_INSTALL=TRUE` selects `always` and
+`PROJR_AUTO_INSTALL=FALSE` selects `never`, overriding the YAML setting.
+
+```yaml
+settings:
+  build-dependencies:
+    install: never
+```
+
+When a tool is missing or its installed version differs from the selected
+renv lockfile, projr offers to restore the pinned version in the project
+library. It checks the result on disk before continuing.
+
+This policy does not enable a scan or restore of the whole
+analysis library, synchronise a Python environment, or install build tools
+during reproduction. Production records include tool versions in
+`projr_buildlog()$build_tools`. Builds leave `_dependencies.R` alone.
+
+### Package documentation and vignettes
+
+Production builds update documentation with roxygen2 when the root
+`DESCRIPTION` names a package and an R source under `R/` has a roxygen tag.
+A dependency-only `DESCRIPTION` or an ordinary analysis helper by itself
+does not trigger documentation.
+
+Set `package: true` on an output directory to include a source package.
+The build checks pkgbuild, required package dependencies and R version
+constraints before running hooks. A package with vignettes also needs its
+`VignetteBuilder` packages and engines. For example, `knitr::rmarkdown`
+uses knitr, rmarkdown and the Pandoc executable. Declare any extra packages
+those documents use in `Suggests`. Other suggestions stay optional.
+Use `BuildVignettes: false` in `DESCRIPTION` to skip vignette builds.
+
+When the root `README.Rmd` uses the project package, projr also needs
+pkgbuild to prepare a temporary installation. That installation always
+skips vignettes. Use `build.readme: false` to skip rendering the README.
 
 ### Project metadata
 

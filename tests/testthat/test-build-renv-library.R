@@ -110,9 +110,9 @@ test_that("Quarto checks use the profiles that select the project inputs", {
       expect_setequal(list.files(all.files = TRUE), files)
       writeLines("project: {type: default, render: [index.qmd]}", "_quarto.yml")
 
-      expect_setequal(.build_renv_missing_renderers(engines), runtime)
+      expect_setequal(.build_renderer_packages(engines), runtime)
       excluded <- .engines_get("!script.qmd")
-      expect_length(.build_renv_missing_renderers(excluded), 0L)
+      expect_length(.build_renderer_packages(excluded), 0L)
       withr::with_envvar(c(QUARTO_PROFILE = "plain"), {
         expect_error(
           projr_build_dev(

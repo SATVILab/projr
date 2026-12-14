@@ -568,7 +568,8 @@ projr_build_dev <- function(
   python <- .build_python_check(
     if (!inherits(engines, "error")) engines,
     .is_dev_build(bump_component),
-    stages
+    stages,
+    prepare = TRUE
   )
   # Claim and verify the state used for the read-only plan before changing files.
   release_lock <- .build_lock_acquire(reuse = FALSE)
@@ -616,6 +617,12 @@ projr_build_dev <- function(
     )
     projr_version_set(dev_successor)
   }
+  original_libraries <- .libPaths()
+  on.exit(
+    .libPaths(original_libraries, include.site = FALSE),
+    add = TRUE,
+    after = FALSE
+  )
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
   restore_session <- .build_user_start(
@@ -631,6 +638,7 @@ projr_build_dev <- function(
   on.exit(restore_session(), add = TRUE, after = FALSE)
   run <- .build_user_state$current
   run$quarto_environment <- attr(restore_environment, "quarto")
+  run$check_uv <- python$check_uv
 
   build_type <- if (output_run) "output" else "dev"
 
@@ -993,7 +1001,7 @@ projr_build_dev <- function(
 
   projr_yml_check(NULL)
   .build_docs_check(engines)
-  .yml_hooks_check_exist(NULL)
+  .yml_hooks_check_exist(NULL, .pipeline_mode(bump_component))
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
   .build_git_preflight(output_run)
@@ -1030,7 +1038,18 @@ projr_build_dev <- function(
     archive_local = archive_local,
     always_archive = always_archive
   )
-  .build_pre_check_prerequisites(output_run, engines, quarto_profiles)
+  .build_pre_check_prerequisites(
+    output_run,
+    engines,
+    quarto_profiles,
+    sources = sources,
+    bump_component = bump_component,
+    always_archive = always_archive
+  )
+  run <- .build_user_state$current
+  if (isTRUE(run$check_uv)) {
+    .python_environment_check(run$python_environment, run$python)
+  }
   if (output_run) {
     .build_preflight_destinations(
       version_run_on_list$desc[["run"]],
