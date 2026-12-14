@@ -183,10 +183,21 @@
   paths[paths %in% selected]
 }
 
-.source_receiver <- function(source, label) {
-  group <- .yml_files_get()[[label]]
+.source_receiver <- function(
+  source,
+  label,
+  candidates = NULL,
+  request = FALSE
+) {
+  group <- .yml_files_get(candidates = candidates, expand = !request)[[label]]
   if (!is.null(group)) {
-    .source_scope(source, label, unname(group$paths))
+    paths <- unname(group$paths)
+    # A changed declaration must invalidate a pin even when the files on
+    # disk still match. Remote filters apply to names, not glob expressions.
+    if (request && any(grepl("[*?]", paths))) {
+      return(paths)
+    }
+    .source_scope(source, label, paths)
   }
 }
 
@@ -195,14 +206,30 @@
     identical(record$selection, .source_selection_digest(source, label)) &&
     identical(
       unlist(record$receiver, use.names = FALSE),
-      .source_receiver(source, label)
+      .source_receiver(source, label, request = TRUE)
     )
 }
 
-.source_present <- function(source, label, local) {
-  paths <- .source_receiver(source, label)
+.source_present <- function(source, ref, label, local) {
+  paths <- .source_receiver(source, label, request = TRUE)
   if (is.null(paths)) {
     return(length(local) > 0L)
+  }
+  if (any(grepl("[*?]", paths))) {
+    # Local matches alone cannot tell us which remote names are missing.
+    if (!grepl("^[0-9]+[.][0-9]+[.][0-9]+$", source$version)) {
+      return(FALSE)
+    }
+    record <- .source_pinned_record(
+      source,
+      ref,
+      label,
+      .version_v_add(source$version)
+    )
+    if (is.null(record)) {
+      return(FALSE)
+    }
+    paths <- names(record$files)
   }
   all(paths %in% (names(local) %||% local))
 }

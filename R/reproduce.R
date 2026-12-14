@@ -197,7 +197,7 @@ projr_reproduce <- function(
   raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
   .reproduce_cache_check(cache, dirs, "recorded build")
   cached <- .reproduce_cache_stage(cache, build$version, destination, scratch)
-  groups <- .yml_files_get()
+  groups <- .yml_files_get(expand = FALSE)
   raw_files <- groups[.files_class(names(groups)) == "raw"]
   inputs <- .reproduce_inputs(dirs[raw], build$version, destination, scratch)
   if (length(raw_files)) {
@@ -215,7 +215,13 @@ projr_reproduce <- function(
     for (label in names(raw_files)[file_inputs == .path_get()]) {
       stage <- file.path(scratch, "inputs", label)
       fs::dir_create(stage)
-      files <- .build_files_present(unname(raw_files[[label]]$paths))
+      snapshot <- .restore_build_snapshot(
+        .manifest_project_dir(),
+        .path_get("manifest.csv"),
+        label,
+        build$version
+      )
+      files <- .restore_group_paths(label, snapshot$files)
       if (length(files)) {
         .dir_copy_file(files, .path_get(), stage)
       }
@@ -257,7 +263,7 @@ projr_reproduce <- function(
     }
     for (label in names(raw_files)) {
       files <- .hash_dir_files(file_inputs[[label]], allow_links = FALSE)
-      if (!all(files %in% code_files[[label]]$paths)) {
+      if (!all(files %in% .files_check(candidates = files)[[label]]$paths)) {
         stop(
           "The selected code declares different raw files for ",
           label,

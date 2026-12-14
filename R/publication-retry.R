@@ -80,7 +80,7 @@
   if (!is.null(.pub_state$frozen)) {
     return(file.path(.pub_state$frozen, .stage_digest(label)))
   }
-  if (label %in% names(.yml_files_get())) {
+  if (label %in% .files_labels()) {
     return(.build_files_payload(label))
   }
   projr_path_get_dir(label, staged = staged, create = create)

@@ -1,8 +1,11 @@
 #' Look up the paths declared for a file group
 #'
 #' A group such as `files.raw` is looked up as `"files-raw"`. The vector
-#' retains declaration order and optional names, even for paths that do not
-#' exist yet. Named and unnamed entries can be mixed.
+#' retains literal paths and their optional names, even if the files do not
+#' exist yet. Unnamed wildcards expand in place to current matches in byte
+#' order, once per path. Use `*.csv` for root files and `data/**/*.csv` for
+#' files in `data/` and its subdirectories. See `vignette("config-reference")`
+#' for exclusions and missing-file policies.
 #'
 #' @param label File group label, including the `files-` prefix.
 #' @param format Use `"absolute"` for full paths. Both `"relative"` and
@@ -105,8 +108,12 @@ projr_path_get_files <- function(
   if (anyDuplicated(aliases[nzchar(aliases)])) {
     stop("Duplicate file name in files.", key, call. = FALSE)
   }
-  .files_check_relative(paths)
-  if (anyDuplicated(tolower(paths))) {
+  patterns <- grepl("[*?]", paths)
+  if (any(patterns & nzchar(aliases))) {
+    stop("Wildcards must be unnamed in files.", key, call. = FALSE)
+  }
+  .files_check_relative(paths, patterns = patterns)
+  if (anyDuplicated(tolower(paths[!patterns]))) {
     stop("Duplicate file path in files.", key, call. = FALSE)
   }
   if (any(nzchar(aliases))) {
@@ -115,8 +122,8 @@ projr_path_get_files <- function(
   paths
 }
 
-.files_check_relative <- function(paths) {
-  reserved <- grepl(
+.files_reserved <- function(paths) {
+  grepl(
     paste0(
       "(^|/)([.]git|[.]projr|[.]projr-source-[^/]+|[.]projr-get-[^/]+)(/|$)",
       "|^(_projr|renv|[.]venv|man)(/|$)",
@@ -128,7 +135,17 @@ projr_path_get_files <- function(
     ),
     tolower(paths)
   )
-  bad <- paths[!.path_rel_is_safe(paths, windows = TRUE) | reserved]
+}
+
+.files_check_relative <- function(paths, patterns = FALSE) {
+  checked <- paths
+  if (any(patterns)) {
+    checked[patterns] <- gsub("[*?]", "x", paths[patterns])
+  }
+  bad <- paths[
+    !.path_rel_is_safe(checked, windows = TRUE) |
+      (!patterns & .files_reserved(paths))
+  ]
   if (length(bad)) {
     stop("Unsafe or reserved file path: ", bad[[1L]], call. = FALSE)
   }
@@ -150,9 +167,16 @@ projr_path_get_files <- function(
   invisible(targets)
 }
 
+# Looking up labels must not walk the checkout or change historical scope.
+.files_labels <- function(profile = NULL) {
+  paste0("files-", names(.yml_get(profile)[["files"]]), recycle0 = TRUE)
+}
+
 .yml_files_get <- function(
   profile = NULL,
-  groups = .yml_get(profile)[["files"]]
+  groups = .yml_get(profile)[["files"]],
+  candidates = NULL,
+  expand = TRUE
 ) {
   if (!length(groups)) {
     return(list())
@@ -160,6 +184,19 @@ projr_path_get_files <- function(
   for (key in names(groups)) {
     if ("paths" %in% names(groups[[key]])) {
       groups[[key]]$paths <- .yml_files_paths(groups[[key]]$paths, key)
+    }
+  }
+  if (expand) {
+    paths <- .files_paths(groups)
+    patterns <- paths[grepl("[*?]", paths)]
+    if (length(patterns)) {
+      protected <- .files_protected(profile)
+      if (is.null(candidates)) {
+        candidates <- .files_list(patterns, protected)
+      } else {
+        candidates <- candidates[!.files_excluded(candidates, protected)]
+      }
+      groups <- lapply(groups, .files_expand, candidates = candidates)
     }
   }
   stats::setNames(groups, paste0("files-", names(groups)))
@@ -245,8 +282,13 @@ projr_path_get_files <- function(
   invisible(NULL)
 }
 
-.files_check <- function(profile = NULL, scripts = NULL, stage_files = NULL) {
-  groups <- .yml_files_get(profile)
+.files_check <- function(
+  profile = NULL,
+  scripts = NULL,
+  stage_files = NULL,
+  candidates = NULL
+) {
+  groups <- .yml_files_get(profile, candidates = candidates)
   if (!length(groups)) {
     return(invisible(NULL))
   }
@@ -400,6 +442,6 @@ projr_path_get_files <- function(
 }
 
 .files_raw_labels <- function(profile = NULL) {
-  virtual <- names(.yml_files_get(profile))
+  virtual <- .files_labels(profile)
   c(.yml_dir_get_label_raw(profile), virtual[.files_class(virtual) == "raw"])
 }
