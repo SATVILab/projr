@@ -19,6 +19,7 @@ test_that("only complete file suffixes generate root ignore rules", {
       dir.create("surveys.csv.old")
       scripts <- c(
         "parse.csv.R",
+        "parse.csv.gz.R",
         "study.pdf.qmd",
         "archive.json.R",
         "analysis.logbook.R",
@@ -36,17 +37,37 @@ test_that("only complete file suffixes generate root ignore rules", {
         "study.csv.old",
         "analysis.R.old"
       )
-      ignored <- c("data.csv", "result.knit.md", "private")
+      automatic <- c(
+        "data.csv",
+        "result.knit.md",
+        "private.csv.gz",
+        "patients.tsv.xz",
+        "input.json.bz2",
+        "model.rds.gz",
+        "survey.RData.xz"
+      )
+      ignored <- c(automatic, "private")
       file.create(c(visible, ignored))
       writeLines(
         c(
           "private",
           "# Start of projr section",
+          "/private.csv.gz",
           "/parse.csv.R",
+          "/study.csv.old",
           "/surveys.csv.old",
           "# End of projr section"
         ),
         ".gitignore"
+      )
+      writeLines(
+        c(
+          "# Start of projr section",
+          "^private\\.csv\\.gz$",
+          "^study\\.csv\\.old$",
+          "# End of projr section"
+        ),
+        ".Rbuildignore"
       )
       check <- function(paths) {
         processx::run(
@@ -64,7 +85,7 @@ test_that("only complete file suffixes generate root ignore rules", {
       rbuild <- function(path) {
         any(vapply(rules[nzchar(rules)], grepl, logical(1), x = path))
       }
-      expect_true(all(vapply(c(ignored[1:2], scripts[1]), rbuild, logical(1))))
+      expect_true(all(vapply(c(automatic, scripts[1]), rbuild, logical(1))))
       expect_false(any(vapply(
         c(
           inputs,
@@ -78,7 +99,7 @@ test_that("only complete file suffixes generate root ignore rules", {
       )))
       writeLines("settings: {git: {ignore-undeclared: false}}", "_projr.yml")
       projr_ignore_auto()
-      expect_identical(check(c(visible, ignored[1:2]))$status, 1L)
+      expect_identical(check(c(visible, automatic))$status, 1L)
       expect_identical(check("private")$status, 0L)
     },
     force = TRUE,
