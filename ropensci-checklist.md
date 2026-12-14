@@ -8,7 +8,7 @@ Guide](https://devguide.ropensci.org/) (issue \#1213).
 | Area | Status | Action / Rationale |
 |----|----|----|
 | **Function naming (`projr_*`)** | Pass | All 133 exported functions use the `projr_` `snake_case` prefix. |
-| **Argument naming consistency** | Pass (minor legacy aliases) | Shared arguments are consistent across the API (`profile`, `overwrite`, `label`, `title`, `path`, `project`, `version`). [`projr_par_get()`](https://satvilab.github.io/projr/reference/projr_par_get.md) / [`projr_param_get()`](https://satvilab.github.io/projr/reference/projr_par_get.md) and `projr_init(dir = ...)` are retained for backward compatibility. |
+| **Argument naming consistency** | Pass | Shared arguments are consistent across the API (`profile`, `overwrite`, `label`, `title`, `path`, `project`, `version`). |
 | **Package-level help page** | Pass | `R/projr-package.R` and `man/projr-package.Rd` present. |
 | **Vignettes & pkgdown site** | Pass | 15 vignettes in `vignettes/` and `_pkgdown.yml` reference index. |
 | **README badges & install** | Pass | R-CMD-check, Codecov, repostatus (`active`), and Zenodo DOI badges present. Added Contributing and Code of Conduct sections. |

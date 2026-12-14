@@ -1,22 +1,24 @@
 # Rebuild an analysis and compare its files with a completed build
 
-Clone a trusted analysis, restore its recorded inputs and run its
-production scripts from empty output folders. projr compares the
-resulting files with the build's recorded filenames and hashes. The
-scripts and hooks run with your usual R permissions. The replay itself
-creates no version or release.
+Run every selected production stage and compare raw inputs, analytical
+outputs and documents with one completed build. By default use the
+current working files, including uncommitted edits. Supply `repo`,
+`path` or `commit` for a fresh clone with restored inputs and
+dependencies. Use only trusted analyses. Scripts and hooks run with your
+usual permissions. The replay creates no version, commit or release.
 
 ## Usage
 
 ``` r
 projr_reproduce(
-  repo,
+  repo = NULL,
   branch = NULL,
   version = NULL,
   commit = NULL,
-  path = tempfile("projr-reproduce-"),
+  path = NULL,
   destination = NULL,
-  cache = "none"
+  cache = "none",
+  project = NULL
 )
 ```
 
@@ -25,15 +27,19 @@ projr_reproduce(
 - repo:
 
   A GitHub repository in `owner/repo` form, optionally followed by
-  `@branch`, or a local Git repository.
+  `@branch`, or a local Git repository. Previously required. Even
+  `repo = "."` makes a fresh clone.
 
 - branch:
 
-  Branch to search. Defaults to the repository's default branch.
+  Branch to search in a clone. Defaults to the repository's default
+  branch. A local replay uses the current branch.
 
 - version:
 
-  Exact completed build version, with or without a leading v.
+  Exact completed build version, with or without a leading v. Defaults
+  to the latest completed production build. On its own this changes only
+  the reference for the current working files.
 
 - commit:
 
@@ -44,13 +50,14 @@ projr_reproduce(
 
 - path:
 
-  New or empty directory for the clone. By default it is created in the
-  R session's temporary directory. Supply a path to keep the results.
+  New or empty directory for the clone. With `path` or `commit` alone,
+  clone the current repository. Omit `path` to make any requested clone
+  in the R session's temporary directory.
 
 - destination:
 
-  Registered archive title for missing output manifests, raw inputs and
-  requested caches. As in
+  Registered archive title for missing reference manifests, a clone's
+  raw inputs and requested caches. As in
   [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md),
   the title must be unique across the checkout and selected build's
   configurations or qualified by type, for example `"local:reports"`.
@@ -68,28 +75,53 @@ projr_reproduce(
   reuse results from earlier steps. An exact output match in this mode
   establishes agreement with those cached results available.
 
+- project:
+
+  Explicit checkout root for one unattended local run without saved
+  build approval, as in
+  [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md).
+  Omit for clones.
+
 ## Value
 
-A list with `exact` for the whole comparison, a `directories` data frame
-with one row per output or documentation directory and counts of
-identical, changed, missing and extra files, and a `files` data frame
-with each label, relative path and status. The result also identifies
-the checkout path, version, code commit, build record commit, archive
-metadata commit and dependency method. `dependencies$packages` lists
-package names and versions, `dependencies$pinned` indicates whether the
-R dependencies used a lockfile, and `dependencies$renv_profile` records
-any renv profile used. `dependencies$python_environment` identifies any
-verified Python lockfile. A missing baseline cannot produce an exact
-match. `replay_mode` is `"cold"` or `"cache-assisted"`. `restored_cache`
-has one row per restored cache, with columns `label` and `snapshot` (the
+A list with overall `exact` and separate `inputs`, `outputs` and
+`documents` comparisons. Each has `exact` (`NA` when no labels apply),
+`directories` with counts per label and `files` with statuses
+`identical`, `changed`, `missing` or `extra` per path. An `unrecorded`
+label lacks reference evidence. Differences return a result. Failures to
+restore required files or run the analysis raise errors. Top-level
+`directories` and `files` cover outputs and documents together.
+`checkout` is `"current"` or `"clone"`. `path` identifies that checkout,
+`version` the reference, and `code_commit` the code revision (the base
+HEAD for working files when available). A clone also reports the build
+and metadata commits. `dependencies$method` identifies the environment,
+`dependencies$interpreter_versions` the runtimes and
+`dependencies$r_analysis` the packages observed in R steps.
+`dependencies$packages` lists available versions, `dependencies$pinned`
+indicates whether the R dependencies used a lockfile, and
+`dependencies$renv_profile` records any renv profile used.
+`dependencies$python_environment` identifies any verified Python
+lockfile. A missing baseline cannot produce an exact match.
+`replay_mode` is `"cold"` or `"cache-assisted"`. `restored_cache` has
+one row per restored cache, with columns `label` and `snapshot` (the
 verified manifest snapshot ID or CAS tree ID, or `NA` if unavailable).
-Cold results have zero rows. `exact` describes the output comparison in
-either mode.
+Cold results have zero rows. Overall `exact` requires recorded results
+and matching inputs and results.
 
 ## Details
 
-With neither selector, reproduce the latest completed build on the
-branch. A version on its own selects that build and its code. Replay
+A local replay reads the active project configuration, uses the
+installed R libraries and any managed Python environment, and leaves the
+current version in place. It runs on a private temporary copy of the
+working files and local inputs. The copy excludes Git history,
+production outputs, caches, archive directories and installed project
+libraries. The working copy size is subject to
+`PROJR_MAX_DOWNLOAD_SIZE`. Use project-relative directories and regular
+files. A replay cannot protect you from code that explicitly writes
+outside its working directory.
+
+A fresh clone runs the reference build's code unless both `commit` and
+`version` select different code. It restores the recorded inputs,
 verifies the recorded R snapshot and restores it with renv or pak. A
 failed snapshot cannot select a stale lockfile. For older builds projr
 checks the active renv lockfile, including a recorded profile under
@@ -98,13 +130,24 @@ its dependencies and their versions are unpinned. With neither file, the
 analysis uses the available R libraries. When the build recorded a
 Python environment, replay verifies the lockfile and restores its
 dependencies into the clone's `.venv` before running hooks or scripts.
-The input, output and cache paths used during replay must be inside the
-clone. Archives can be stored elsewhere.
+Input, output and cache paths must stay inside the replay directory.
+Archives can be stored elsewhere. When cloning a local repository,
+resolve relative local archive paths from that repository.
+
+For a comparison of recorded files without running scripts, use
+[`projr_manifest_changes()`](https://satvilab.github.io/projr/reference/projr_manifest_query.md)
+or
+[`projr_manifest_file_changed()`](https://satvilab.github.io/projr/reference/projr_manifest_file_query.md).
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
+edited <- projr_reproduce()
+subset(edited$inputs$files, status != "identical")
+edited$outputs$exact
+edited$documents$exact
+clean <- projr_reproduce(repo = ".")
 # Needs Git and network access to GitHub
 result <- projr_reproduce("owner/study", branch = "analysis", version = "1.2.3")
 result$exact

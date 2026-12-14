@@ -13,11 +13,9 @@ to locate the staged outputs for this checkout and branch.
 ``` r
 projr_build_dev(
   steps = NULL,
-  bump = FALSE,
   args_engine = list(),
   profile = NULL,
   pipeline = NULL,
-  clear_output = "never",
   project = NULL,
   force_stages = FALSE,
   clear_staging = NULL,
@@ -62,11 +60,6 @@ projr_build_dev(
   document. The project YAML is restored after rendering and post-build
   hooks.
 
-- bump:
-
-  logical. Retained for compatibility. Supplying `TRUE` warns and runs a
-  development build with the project's existing version, if any.
-
 - args_engine:
 
   List of options for the selected build engines. For one engine, use
@@ -98,13 +91,6 @@ projr_build_dev(
   Character vector. Run only the named pipelines, in order. Globs match
   definitions in declaration order. Each pipeline runs once. Use either
   `pipeline` or `steps` for a one-off selection.
-
-- clear_output:
-
-  character. Retained for compatibility. Development builds never clear
-  the final output directories, regardless of this argument,
-  `PROJR_CLEAR_OUTPUT` or `build.clear-output`. Staging is cleared
-  independently.
 
 - project:
 

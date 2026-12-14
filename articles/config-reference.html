@@ -568,7 +568,7 @@ same name.</td>
 <td>
 <code>true</code>, <code>false</code>, or output label(s)</td>
 <td>None</td>
-<td>Older source-side form of <code>include</code>. Not for
+<td>Selects receiving outputs from the source directory. Not for
 <code>scripts</code> labels.</td>
 </tr>
 <tr class="even">
@@ -1048,8 +1048,7 @@ checks</a>.</p>
 <code>true</code>, <code>false</code>
 </td>
 <td><code>true</code></td>
-<td>Stops when the branch is behind its upstream.
-<code>not_behind</code> is the older spelling.</td>
+<td>Stops when the branch is behind its upstream.</td>
 </tr>
 <tr class="odd">
 <td><code>build.restrictions.not_behind_remote</code></td>
@@ -2177,6 +2176,16 @@ mapping</td>
 analysis packages</a>.</td>
 </tr>
 <tr class="odd">
+<td><code>settings.r.library</code></td>
+<td>Existing library path or <code>renv</code>
+</td>
+<td>Unset</td>
+<td>Keep the calling session for projr tools. Use the specified <a href="scripts-and-hooks.html#separate-analysis-library">separate
+analysis library</a> or the active renv profile’s library for study
+code, checks, preparation and snapshots. Keep local paths in Git-ignored
+<code>_projr-local.yml</code>.</td>
+</tr>
+<tr class="even">
 <td><code>settings.r.session</code></td>
 <td>
 <code>isolated</code> or <code>shared</code>
@@ -2187,7 +2196,7 @@ document. Sharing keeps one process per sequence and disables stage
 reuse. See <a href="scripts-and-hooks.html#r-sessions">R
 sessions</a>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.r.startup</code></td>
 <td>
 <code>normal</code> or <code>exclude-user</code>
@@ -2196,7 +2205,7 @@ sessions</a>.</td>
 <td>Use ordinary site, project and home startup files. To keep only site
 and project files, choose <code>exclude-user</code>. See <a href="scripts-and-hooks.html#startup-files">startup files</a>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.r.version</code></td>
 <td>Quoted, comma-separated numeric version comparisons</td>
 <td>Unset</td>
@@ -2204,7 +2213,7 @@ and project files, choose <code>exclude-user</code>. See <a href="scripts-and-ho
 <code>"4.4"</code> includes all 4.4 patches. <code>"4.4.0"</code> pins
 one patch.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.r.path</code></td>
 <td>Path to Rscript</td>
 <td>Calling R installation</td>
@@ -2212,14 +2221,14 @@ one patch.</td>
 installation for child R sessions, including Bookdown and
 reproduction.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.python.version</code></td>
 <td>Quoted, comma-separated numeric version comparisons</td>
 <td>Unset</td>
 <td>Checked for every build when set. Quote <code>"3.10"</code> to
 select any 3.10 patch.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.python.path</code></td>
 <td>Path to Python</td>
 <td>First working <code>python3</code> or <code>python</code>
@@ -2229,7 +2238,7 @@ select any 3.10 patch.</td>
 builds use <code>.venv</code> and replay uses this setting to select its
 base Python.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.version-format</code></td>
 <td>
 <code>major.minor.patch-dev</code>, <code>major.minor-dev</code>,
@@ -2242,10 +2251,9 @@ last part or <code>1</code>/<code>9000</code> in place of
 <code>major.minor-dev</code>. The default requires a patch component, as
 in <code>1.2.0</code>. The separator must match the format. A final
 <code>1</code> or <code>9000</code> fixes the development suffix and is
-omitted for stable versions. <code>metadata.version-format</code> is the
-older location.</td>
+omitted for stable versions.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.self-contained-html</code></td>
 <td>
 <code>true</code>, <code>false</code>
@@ -2257,7 +2265,7 @@ older location.</td>
 and leaves Quarto’s default); document YAML and <code>args_engine</code>
 take precedence, and Quarto/Bookdown projects are unaffected.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.cache-content</code></td>
 <td>
 <code>true</code>, <code>false</code>
@@ -2266,23 +2274,22 @@ take precedence, and Quarto/Bookdown projects are unaffected.</td>
 <td>Enables verified file caching. Without a <code>cache-store</code>
 label, the store is <code>.projr/cache/</code> in the checkout.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.hashing.approach</code></td>
 <td>
 <code>cpp</code>, <code>legacy</code>
 </td>
 <td><code>cpp</code></td>
-<td>
-<code>settings.hash-engine</code> is the older spelling.</td>
+<td>Selects the file hashing implementation.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.hashing.cores</code></td>
 <td>Positive whole number</td>
 <td><code>1</code></td>
 <td>Files hashed at once: C++ threads with <code>cpp</code>, R worker
 processes with <code>legacy</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.hashing.algorithm</code></td>
 <td>
 <code>blake3</code>, <code>sha256</code>
@@ -2292,7 +2299,7 @@ processes with <code>legacy</code>.</td>
 <code>&lt;algorithm&gt;:&lt;hex&gt;</code>. Older bare MD5 hashes stay
 readable.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.parallel.enabled</code></td>
 <td>
 <code>true</code>, <code>false</code>
@@ -2300,7 +2307,7 @@ readable.</td>
 <td><code>false</code></td>
 <td>Runs explicit script or pipeline branches concurrently.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>settings.parallel.workers</code></td>
 <td>Positive whole number</td>
 <td><code>2</code></td>
@@ -2308,7 +2315,7 @@ readable.</td>
 See <a href="scripts-and-hooks.html#choosing-worker-and-thread-limits">CPU
 limits</a>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>settings.git.ignore-undeclared</code></td>
 <td>
 <code>true</code>, <code>false</code>
@@ -2331,9 +2338,7 @@ the detailed log.</td>
 <code>parameters</code><a class="anchor" aria-label="anchor" href="#parameters"></a>
 </h2>
 <p><code>parameters</code> holds any values your scripts read with
-<code><a href="../reference/projr_par_get.html">projr_par_get()</a></code>. The aliases <code>parameter</code>,
-<code>param</code>, <code>params</code>, <code>par</code> and
-<code>pars</code> are also read; use only one.</p>
+<code><a href="../reference/projr_par_get.html">projr_par_get()</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="metadata">
@@ -2637,8 +2642,7 @@ scripts, documents and pipelines.</td>
 <code>PROJR_CLEAR_OUTPUT</code>,
 <code>build.clear-output</code>
 </td>
-<td>Production builds only. Development builds ignore this
-argument.</td>
+<td>Production builds only.</td>
 </tr>
 <tr class="even">
 <td>
@@ -2680,79 +2684,6 @@ arguments</td>
 <td>Remote <code>token</code> names</td>
 <td>Hold the tokens that <code>token: &lt;name&gt;</code> refers
 to.</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level2">
-<h2 id="removed-or-rejected-keys">Removed or rejected keys<a class="anchor" aria-label="anchor" href="#removed-or-rejected-keys"></a>
-</h2>
-<table class="table">
-<colgroup>
-<col width="50%">
-<col width="50%">
-</colgroup>
-<thead><tr class="header">
-<th>Key</th>
-<th>Status</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>
-<code>build.local</code>, <code>build.github</code>,
-<code>build.s3</code>, <code>build.hf</code>
-</td>
-<td>Error. Define the remote under
-<code>remotes.&lt;type&gt;.&lt;title&gt;</code> and select it with
-<code>build.dest</code>.</td>
-</tr>
-<tr class="even">
-<td><code>directories.&lt;label&gt;.source</code></td>
-<td>Error. Select sources with <code>build.source</code>.</td>
-</tr>
-<tr class="odd">
-<td><code>remotes.&lt;type&gt;.&lt;title&gt;.source</code></td>
-<td>Error. Select sources with <code>build.source</code>.</td>
-</tr>
-<tr class="even">
-<td>
-<code>build.dest: false</code>,
-<code>build.source: false</code>
-</td>
-<td>Error. Use <code>[]</code> to select no remotes.</td>
-</tr>
-<tr class="odd">
-<td>
-<code>directories.project</code>,
-<code>directories.projr</code>
-</td>
-<td>Error. <code>project</code> always means the project root;
-<code>projr</code> is reserved.</td>
-</tr>
-<tr class="even">
-<td>Named profile selecting another projr profile</td>
-<td>Error. Only the default and local files can select projr
-profiles.</td>
-</tr>
-<tr class="odd">
-<td>Unknown top-level keys</td>
-<td>Error from <code><a href="../reference/projr_yml_check.html">projr_yml_check()</a></code>.</td>
-</tr>
-<tr class="even">
-<td><code>build.package</code></td>
-<td>Ignored. Delete it.</td>
-</tr>
-<tr class="odd">
-<td><code>build.restrictions.not_behind</code></td>
-<td>Still read as <code>not_behind_git</code>.</td>
-</tr>
-<tr class="even">
-<td><code>settings.hash-engine</code></td>
-<td>Still read as <code>settings.hashing.approach</code>.</td>
-</tr>
-<tr class="odd">
-<td><code>metadata.version-format</code></td>
-<td>Still read. Use <code>settings.version-format</code>.</td>
 </tr>
 </tbody>
 </table>

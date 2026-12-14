@@ -9,9 +9,9 @@ leave its current value in place.
 ``` r
 projr_yml_restrictions_set(
   branch = NULL,
-  not_behind = NULL,
-  profile = "default",
+  ...,
   not_behind_git = NULL,
+  profile = "default",
   not_behind_remote = NULL,
   rule = NULL
 )
@@ -24,18 +24,18 @@ projr_yml_restrictions_set(
   `TRUE` allows any branch (default), a character vector allows the
   named branches, and `FALSE` prevents production builds on any branch.
 
-- not_behind:
+- ...:
 
-  Earlier spelling of `not_behind_git`.
-
-- profile:
-
-  Name of the profile to update. The default is `"default"`.
+  Must be empty. Supply the remaining arguments by their full names.
 
 - not_behind_git:
 
   Whether to check if the local branch is behind its Git upstream.
   Defaults to `TRUE`.
+
+- profile:
+
+  Name of the profile to update. The default is `"default"`.
 
 - not_behind_remote:
 

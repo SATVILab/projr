@@ -334,7 +334,7 @@ declarations](https://satvilab.github.io/projr/articles/configuration.html#direc
 | `directories.<label>.hash` | `true`, `false` | `true`; `false` for cache labels | Records the directory in the version history. Not for `scripts` labels. |
 | `directories.<label>.license` | License name, or a mapping of `type`, `authors`, `year` | None | `CC-BY`, `CC0`, `Apache-2.0`, `MIT` or `Proprietary`, plus lower-case variants such as `mit`. Not for `scripts` labels. See [`vignette("directory-licenses")`](https://satvilab.github.io/projr/articles/directory-licenses.md). |
 | `directories.<label>.include` | List of raw, docs or output labels | None | Output labels only. Copies each label under a subdirectory of the same name. |
-| `directories.<label>.output` | `true`, `false`, or output label(s) | None | Older source-side form of `include`. Not for `scripts` labels. |
+| `directories.<label>.output` | `true`, `false`, or output label(s) | None | Selects receiving outputs from the source directory. Not for `scripts` labels. |
 | `directories.<label>.package` | `true`, `false` | `false` | Output labels only. Also builds the R source package into `pkg/`. |
 | `directories.<label>.documents` | List of paths or globs | None | Docs labels only. Standalone documents to collect in this label. |
 | `directories.<label>.projr` | `true`, `false` | `false` | Cache labels only, and at most one. Stages build folders in `<cache>/.projr/staging/<branch>-<checkout-id>/`. |
@@ -515,7 +515,7 @@ checks](https://satvilab.github.io/projr/articles/configuration.html#archive-ver
 | Key | Values | Default | Notes |
 |----|----|----|----|
 | `build.restrictions.branch` | `true`, `false`, a branch name or list, `[]` | `true` | `true` allows any branch; `false` and `[]` allow none. |
-| `build.restrictions.not_behind_git` | `true`, `false` | `true` | Stops when the branch is behind its upstream. `not_behind` is the older spelling. |
+| `build.restrictions.not_behind_git` | `true`, `false` | `true` | Stops when the branch is behind its upstream. |
 | `build.restrictions.not_behind_remote` | `true`, `false`, or a list of remote names | `true` | **Replaced whole.** `true` checks the remotes the build publishes to. A list checks those remotes, including read-only ones. |
 | `build.restrictions.rule` | `base_version_not_behind` (`base`), `target_version_not_behind` (`target`) | `base` | `base` also requires the last completed local build to be at least the archive’s version. |
 
@@ -771,16 +771,17 @@ pipeline hooks in selection order. Each hook runs once per phase.
 | `settings.r.packages.restore` | `missing`, `exact` | `missing` | Keep installed versions and report differences, or also replace mismatched versions. |
 | `settings.r.packages.install` | `missing` | `missing` | Only request packages absent from the analysis libraries. |
 | `settings.r.packages.must-work` | `auto`, `true`, `false` or a mapping | `auto` | Apply one policy to all operations or set `restore`, `install` and `snapshot` individually. See [Preparing R analysis packages](https://satvilab.github.io/projr/articles/configuration.html#preparing-r-analysis-packages). |
+| `settings.r.library` | Existing library path or `renv` | Unset | Keep the calling session for projr tools. Use the specified [separate analysis library](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#separate-analysis-library) or the active renv profile’s library for study code, checks, preparation and snapshots. Keep local paths in Git-ignored `_projr-local.yml`. |
 | `settings.r.session` | `isolated` or `shared` | `isolated` | Start a process for each R script, hook and standalone R Markdown document. Sharing keeps one process per sequence and disables stage reuse. See [R sessions](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#r-sessions). |
 | `settings.r.startup` | `normal` or `exclude-user` | `normal` | Use ordinary site, project and home startup files. To keep only site and project files, choose `exclude-user`. See [startup files](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#startup-files). |
 | `settings.r.version` | Quoted, comma-separated numeric version comparisons | Unset | Both the calling and child R must satisfy every comparison. `"4.4"` includes all 4.4 patches. `"4.4.0"` pins one patch. |
 | `settings.r.path` | Path to Rscript | Calling R installation | Put in your Git-ignored `_projr-local.yml`. Selects the installation for child R sessions, including Bookdown and reproduction. |
 | `settings.python.version` | Quoted, comma-separated numeric version comparisons | Unset | Checked for every build when set. Quote `"3.10"` to select any 3.10 patch. |
 | `settings.python.path` | Path to Python | First working `python3` or `python` | Put in your Git-ignored `_projr-local.yml`. `PROJR_PYTHON` takes precedence. For a managed project, builds use `.venv` and replay uses this setting to select its base Python. |
-| `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | For a stable version such as `1.2`, use `major.minor-dev`. The default requires a patch component, as in `1.2.0`. The separator must match the format. A final `1` or `9000` fixes the development suffix and is omitted for stable versions. `metadata.version-format` is the older location. |
+| `settings.version-format` | `major.minor.patch-dev`, `major.minor-dev`, `major-dev`, and the forms with `.` before the last part or `1`/`9000` in place of `dev` | `major.minor.patch-dev` | For a stable version such as `1.2`, use `major.minor-dev`. The default requires a patch component, as in `1.2.0`. The separator must match the format. A final `1` or `9000` fixes the development suffix and is omitted for stable versions. |
 | `settings.self-contained-html` | `true`, `false` | `true` | Embeds resources in standalone Quarto and R Markdown HTML. Set `false` to disable embedding (passes `self_contained: false` to standalone R Markdown HTML formats and leaves Quarto’s default); document YAML and `args_engine` take precedence, and Quarto/Bookdown projects are unaffected. |
 | `settings.cache-content` | `true`, `false` | `false` | Enables verified file caching. Without a `cache-store` label, the store is `.projr/cache/` in the checkout. |
-| `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
+| `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | Selects the file hashing implementation. |
 | `settings.hashing.cores` | Positive whole number | `1` | Files hashed at once: C++ threads with `cpp`, R worker processes with `legacy`. |
 | `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |
 | `settings.parallel.enabled` | `true`, `false` | `false` | Runs explicit script or pipeline branches concurrently. |
@@ -791,8 +792,6 @@ pipeline hooks in selection order. Each hook runs once per phase.
 
 `parameters` holds any values your scripts read with
 [`projr_par_get()`](https://satvilab.github.io/projr/reference/projr_par_get.md).
-The aliases `parameter`, `param`, `params`, `par` and `pars` are also
-read; use only one.
 
 ## `metadata`
 
@@ -887,25 +886,9 @@ for the full list of environment variables.
 | `RENV_PROFILE` | `profile.renv` | Single renv profile name (or `"default"`). |
 | `pipeline` build argument | `dev.steps`, `build.steps` | Runs only the supplied pipeline names or globs. Cannot be combined with `steps`. |
 | `steps` build argument | `dev.steps`, `build.steps` | Replaces the entire selection. [`character()`](https://rdrr.io/r/base/character.html) skips scripts, documents and pipelines. |
-| `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` | Production builds only. Development builds ignore this argument. |
+| `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` | Production builds only. |
 | `clear_staging` argument of [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) | `dev.clear-staging` | `NULL` uses the active configuration, falling back to `true`. |
 | `PROJR_CLEAR_OUTPUT` | `build.clear-output` | `pre`, `post` or `never`; production builds only. |
 | `archive_github`, `archive_local` build arguments | `build.dest` | Add a one-off archive for one build. |
 | `force_stages` build argument | Stage reuse | `TRUE` or qualified stage names. |
 | `GITHUB_PAT_<NAME>`, `HF_TOKEN_<NAME>`, `ZENODO_TOKEN_<NAME>` | Remote `token` names | Hold the tokens that `token: <name>` refers to. |
-
-## Removed or rejected keys
-
-| Key | Status |
-|----|----|
-| `build.local`, `build.github`, `build.s3`, `build.hf` | Error. Define the remote under `remotes.<type>.<title>` and select it with `build.dest`. |
-| `directories.<label>.source` | Error. Select sources with `build.source`. |
-| `remotes.<type>.<title>.source` | Error. Select sources with `build.source`. |
-| `build.dest: false`, `build.source: false` | Error. Use `[]` to select no remotes. |
-| `directories.project`, `directories.projr` | Error. `project` always means the project root; `projr` is reserved. |
-| Named profile selecting another projr profile | Error. Only the default and local files can select projr profiles. |
-| Unknown top-level keys | Error from [`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md). |
-| `build.package` | Ignored. Delete it. |
-| `build.restrictions.not_behind` | Still read as `not_behind_git`. |
-| `settings.hash-engine` | Still read as `settings.hashing.approach`. |
-| `metadata.version-format` | Still read. Use `settings.version-format`. |

@@ -265,10 +265,11 @@ exit.</li>
 <strong>Build record and reproduction:</strong> production builds
 record <code>renv_profile</code> in
 <code>.projr/builds/v&lt;version&gt;.json</code>.
-<code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code> reads that recorded profile (or falls
-back to <code>profile.renv</code> in the checkout), restores packages
-from <code>renv/profiles/&lt;name&gt;/renv.lock</code> into an isolated
-library, and runs the replay with <code>RENV_PROFILE</code> set.</li>
+<code>projr_reproduce(repo = ".")</code> reads that recorded profile (or
+falls back to <code>profile.renv</code> in the checkout), restores
+packages from <code>renv/profiles/&lt;name&gt;/renv.lock</code> into an
+isolated library, and runs the replay with <code>RENV_PROFILE</code>
+set.</li>
 </ul>
 <div class="section level4">
 <h4 id="worked-example">Worked example<a class="anchor" aria-label="anchor" href="#worked-example"></a>
@@ -438,9 +439,9 @@ under their label names. An empty list requests no includes.</td>
 </tr>
 <tr class="odd">
 <td><code>output</code></td>
-<td>Older source-side form. Use an output label or list to copy into
-those outputs, <code>true</code> for all other outputs, or
-<code>false</code> to skip.</td>
+<td>Selects receiving outputs from the source directory. Use an output
+label or list to copy into those outputs, <code>true</code> for all
+other outputs, or <code>false</code> to skip.</td>
 </tr>
 <tr class="even">
 <td><code>package</code></td>
@@ -819,8 +820,7 @@ none.</td>
 <tr class="even">
 <td><code>build.restrictions.not_behind_git</code></td>
 <td>Defaults to <code>true</code>. Checks whether the local Git branch
-is behind its upstream. Existing configurations can use
-<code>not_behind</code>.</td>
+is behind its upstream.</td>
 </tr>
 <tr class="odd">
 <td><code>build.restrictions.not_behind_remote</code></td>
@@ -867,8 +867,7 @@ files for production build updates.</td>
 <td>Defaults to <code>major.minor.patch-dev</code>. Supported formats
 also allow <code>major.minor</code> or <code>major</code> before the
 development component, a dot separator before it, and a final
-<code>1</code> or <code>9000</code> in place of <code>dev</code>. The
-older location <code>metadata.version-format</code> is still read.</td>
+<code>1</code> or <code>9000</code> in place of <code>dev</code>.</td>
 </tr>
 <tr class="odd">
 <td><code>settings.self-contained-html</code></td>
@@ -922,8 +921,7 @@ build. <code>msg</code> records a build description.
 <code>clear_output</code> accepts <code>"pre"</code>,
 <code>"post"</code> or <code>"never"</code>. Production builds default
 to <code>build.clear-output</code>, or <code>"never"</code> when unset.
-Development builds ignore this argument and the production clearing
-policy, leaving final output directories untouched.
+Development builds leave final output directories untouched.
 <code>PROJR_CLEAR_OUTPUT</code> overrides the configured value for
 production builds. Use <code>"pre"</code> to clear final
 <code>output</code> directories before scripts run. <code>"post"</code>
@@ -1064,9 +1062,16 @@ overriding the YAML setting.</p>
 <div class="sourceCode" id="cb13"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
 <span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="at">  </span><span class="fu">build-dependencies</span><span class="kw">:</span></span>
 <span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="at">    </span><span class="fu">install</span><span class="kw">:</span><span class="at"> never</span></span></code></pre></div>
-<p>When a tool is missing or its installed version differs from the
-selected renv lockfile, projr offers to restore the pinned version in
-the project library. It checks the result on disk before continuing.</p>
+<p>With <a href="scripts-and-hooks.html#separate-analysis-library">a
+separate study library</a>, the first library in the calling session
+receives approved tool installations. The study’s lockfile applies only
+to study dependencies. Check the report’s <code>message</code> for
+missing analysis packages. Prepare them separately with the selected
+study environment.</p>
+<p>By default, when a tool is missing or its installed version differs
+from the selected renv lockfile, projr offers to restore the pinned
+version in the project library. It checks the result on disk before
+continuing.</p>
 <p>This policy does not enable a scan or restore of the whole analysis
 library, synchronise a Python environment, or install build tools during
 reproduction. Production records include tool versions in
@@ -1204,10 +1209,10 @@ snapshots. A post snapshot describes the environment at the end of the
 build. Keep dependencies fixed throughout the analysis for reproducible
 builds.</p>
 <p>A production record stores the lockfile’s name and SHA-256 (with
-normalized line endings). <code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code> verifies that
-lock in its checkout and creates a fresh <code>.venv</code> before
-running the analysis. For requirements projects, replay uses uv to
-create the virtual environment when available, or Python’s built-in
+normalized line endings). <code>projr_reproduce(repo = ".")</code>
+verifies that lock in the clone and creates a fresh <code>.venv</code>
+before running the analysis. For requirements projects, replay uses uv
+to create the virtual environment when available, or Python’s built-in
 <code>venv</code> otherwise. The replay base interpreter follows
 <code>PROJR_PYTHON</code>, <code>settings.python.path</code>, then the
 system Python discovery order. Projects can set
@@ -1277,9 +1282,7 @@ processes with <code>legacy</code>. The default uses a single worker.
 <code>algorithm</code> is <code>blake3</code> (the default) or
 <code>sha256</code>. New hashes are stored as
 <code>&lt;algorithm&gt;:&lt;hex&gt;</code>; bare MD5 hashes recorded by
-earlier versions of projr stay readable and verifiable. The earlier
-<code>settings.hash-engine</code> spelling is accepted for
-compatibility.</p>
+earlier versions of projr stay readable and verifiable.</p>
 <p>Each production build records its selected inputs before rendering
 and its outputs afterward. Each directory has its own history. For
 example, a change in <code>output</code> adds a new file list for that
@@ -1651,11 +1654,9 @@ package tarball under its stable release tag. Select the same
 <code>package</code> content on a local, S3, Hugging Face or Zenodo
 destination to publish this tarball under the <code>package</code>
 label. Select <code>code</code> on those destinations to publish a
-tarball of the build commit under the <code>code</code> label. The
-obsolete <code>build.package</code> key can be deleted from existing
-configurations. A GitHub CAS destination archives these files under
-their content labels inside the CAS store, using the store’s stable
-release tag.</p>
+tarball of the build commit under the <code>code</code> label. A GitHub
+CAS destination archives these files under their content labels inside
+the CAS store, using the store’s stable release tag.</p>
 </div>
 <div class="section level3">
 <h3 id="naming-a-destination-for-a-branch-or-build">Naming a destination for a branch or build<a class="anchor" aria-label="anchor" href="#naming-a-destination-for-a-branch-or-build"></a>
@@ -1752,9 +1753,7 @@ single registered archive that published each label.
 <code>project</code>, <code>url</code> and <code>zenodo</code> remotes
 are used only when <code>build.source</code> or <code>remote</code>
 names them. <code>conflict = "remote"</code> replaces local changes,
-including when the archive records an empty version.
-<code><a href="../reference/projr_content_update.html">projr_content_update()</a></code> is deprecated and now calls
-<code><a href="../reference/projr_source.html">projr_source()</a></code>.</p>
+including when the archive records an empty version.</p>
 <p>If a destination contained <code>@uuid</code>, find its concrete path
 or release tag in
 <code>projr_buildlog(version = "1.2.3")$destinations</code>.</p>

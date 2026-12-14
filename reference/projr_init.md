@@ -44,13 +44,6 @@ projr_init(
 
 projr_init_full(..., interactive = base::interactive())
 
-projr_init_all(
-  github = TRUE,
-  github_org = NULL,
-  license = NULL,
-  lit_doc = NULL
-)
-
 projr_init_renv(bioc = TRUE)
 
 projr_init_cite()

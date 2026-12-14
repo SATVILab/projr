@@ -7,7 +7,6 @@ Main functions for project workflow
 - [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)
-  [`projr_init_all()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_renv()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_cite()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_git()`](https://satvilab.github.io/projr/reference/projr_init.md)
@@ -59,8 +58,6 @@ Main functions for project workflow
 - [`projr_restore_repo()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)
   [`projr_restore_repo_wd()`](https://satvilab.github.io/projr/reference/projr_restore_repo.md)
   : Clone a project and fetch its directories
-- [`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md)
-  : Restore project artefact directories
 
 ## Path helpers
 
@@ -102,7 +99,6 @@ Helper functions for project initialisation
 - [`projr_init_github()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)
-  [`projr_init_all()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_renv()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_cite()`](https://satvilab.github.io/projr/reference/projr_init.md)
   [`projr_init_git()`](https://satvilab.github.io/projr/reference/projr_init.md)
@@ -231,7 +227,6 @@ Functions for managing project profiles
 Functions for managing project parameters
 
 - [`projr_par_get()`](https://satvilab.github.io/projr/reference/projr_par_get.md)
-  [`projr_param_get()`](https://satvilab.github.io/projr/reference/projr_par_get.md)
   : Get project parameters
 
 ## Environment management

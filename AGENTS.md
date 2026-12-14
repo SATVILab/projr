@@ -294,9 +294,6 @@ earlier matching assets first. When they are unavailable, a later upload
 may supply the files only if the release index records the same
 directory snapshot and its downloaded file list and hashes match the
 requested build. Preserve user changes unless `clear = TRUE`.
-[`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md)
-is a deprecated wrapper for
-[`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md).
 
 `build.source` selects registered remotes (same forms as `build.dest`)
 to supply raw inputs, defaulting to every declared raw label. Fetch
@@ -381,7 +378,6 @@ existing manifests, archives and fetch records remain readable and
 verifiable. A positive whole-number core count can parallelize file
 hashing with either the C++ or historical `legacy` approach. Both
 preserve file ordering, identical hashes and per-directory histories.
-Existing `settings.hash-engine` configurations remain readable.
 
 Production builds default to `build.r-packages.snapshot: true`. Set the
 timing with `settings.r.packages.snapshot` (`pre`, `post`, or
@@ -449,6 +445,13 @@ the calling session on exit.
   retaining site files and project renv. Record deduplicated package
   inventories and changes under `r_analysis`, and use the detailed log
   for steps after recording.
+- Opt into separate libraries with `settings.r.library` naming an
+  existing study library or `renv` for the selected project library.
+  Keep the caller and build tool installation on the tooling libraries.
+  Use the study and R system libraries for user code, renderer checks,
+  package preparation and snapshots. Preserve the selected profile and
+  keep machine paths out of build records. Never use the tool
+  installation policy to supply missing study packages.
 - Keep `args_engine` as the public build argument. Count distinct
   selected build engines. One engine accepts flat options even across
   repeated documents. With several engines, require named option lists
@@ -809,8 +812,7 @@ protected from cleanup and replay.
   (`base`), requiring local base \>= remote and proposed \> remote.
   `target_version_not_behind` (`target`) requires only proposed \>
   remote. Empty archives pass. Keep Git’s upstream check separate under
-  `not_behind_git`, accepting the historical `not_behind` spelling.
-  Development builds skip both checks.
+  `not_behind_git`. Development builds skip both checks.
 - Allow only one build per resolved checkout. Reject nested development
   and production builds before approval or planning, even with an
   inherited `PROJR_BUILD_LOCK`. Restore and source helpers can still
@@ -963,22 +965,29 @@ default ordinary archive layout and its existing histories readable.
 ### Reproducing a completed build
 
 - [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
-  clones into a new or empty directory. Use the latest completed build
-  on the selected branch, an exact version, or the last completed build
-  reachable as of a commit. When both a commit and version are
-  specified, use that commit’s code with the named version’s inputs and
-  expected outputs.
-- Restore dependencies from the code checkout’s lockfile (using
-  `renv/profiles/<name>/renv.lock` and setting `RENV_PROFILE` when the
-  build record or configuration names a renv profile). With only a
-  DESCRIPTION, use pak and report the unpinned versions. Restore
-  verified raw inputs, clear the clone’s outputs and run its production
-  scripts and hooks. Run the analysis without bumping its version,
-  committing, pushing or publishing artifacts.
-- Compare the complete file sets and hashes for output and documentation
-  directories. Return overall and per-directory matches plus per-file
-  statuses. A recorded empty directory can match. Missing hashes prevent
-  a successful comparison.
+  compares current working files, inputs and environments with the
+  latest completed build or an explicit `version`. Require checkout
+  approval or an explicit `project` for unattended local runs. Isolate
+  direct and staged writes in a bounded private copy. Preserve Git
+  state, production results and local inputs even on failure.
+- Supplying `repo` (including `"."`), `path` or `commit` always clones
+  into a new or empty directory. Use the selected build’s code,
+  including for the latest build at or before a commit. When both commit
+  and version are specified, run that commit’s code against the named
+  version.
+- In fresh clones restore dependencies from the selected build’s
+  lockfile (using `renv/profiles/<name>/renv.lock` and setting
+  `RENV_PROFILE` when the build record or configuration names a renv
+  profile). With only a DESCRIPTION, use pak and report the unpinned
+  versions. Restore verified raw inputs, clear the clone’s outputs and
+  run its production scripts and hooks. Run the analysis without bumping
+  its version, committing, pushing or publishing artifacts.
+- Compare raw inputs before execution and outputs and documents after
+  collection. Use recorded membership for historical file groups and
+  resolved selections for the new run. Report each category separately.
+  Return overall and per-directory matches plus per-file statuses. A
+  recorded empty directory can match. Missing hashes prevent a
+  successful comparison.
 - The `projr_init_gha("reproduce")` workflow uses its host repository’s
   read-only permissions. Stage checkout metadata, verified inputs and
   dependency downloads before starting the offline Bubblewrap sandbox.
@@ -1430,10 +1439,8 @@ Keep scientific assumptions, statistical methods, data transformations
 and analytical decisions transparent, independently testable and
 understandable to human researchers.
 
-Development builds never clear final local output directories via
-`clear_output`, `build.clear-output` or `PROJR_CLEAR_OUTPUT`. Keep the
-legacy development argument accepted; staging cleanup is independent of
-final-output clearing.
+Development builds never clear final local output directories.
+Development staging cleanup is independent of final-output clearing.
 
 Development builds accept `clear_staging = NULL` (resolve
 `dev.clear-staging`, default true). True uses the existing active

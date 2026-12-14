@@ -200,8 +200,6 @@ projr_get_local(remote = "backup", label = "raw-data", version = "1.2.3", out = 
 To update configured directories in place from their latest available
 files, use
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md).
-It replaces the deprecated
-[`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md).
 
 ``` r
 

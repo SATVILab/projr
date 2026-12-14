@@ -519,9 +519,7 @@
   [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
   and
   [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md).
-  Deprecate
-  [`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md)
-  and delete its internals.
+  Deprecate `projr_content_update()` and delete its internals.
 - Add `build.dest` with `<type>:<title>` remote names and reserved
   option words. Remove inline `build.local`/`build.github`,
   `directories.<label>.source` and the remote `source:` field.

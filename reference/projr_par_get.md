@@ -1,13 +1,11 @@
 # Get project parameters
 
-Get project parameters from `param` key in `projr` configuration.
+Get project parameters from `parameters` key in `projr` configuration.
 
 ## Usage
 
 ``` r
 projr_par_get(..., profile = NULL)
-
-projr_param_get(..., profile = NULL)
 ```
 
 ## Arguments
@@ -15,7 +13,7 @@ projr_param_get(..., profile = NULL)
 - ...:
 
   character. Sequential names to specify path in list. For example,
-  `projr_param_get("a", "b")` returns the value of `projr$param$a$b`.
+  `projr_par_get("a", "b")` returns the value of `projr$parameters$a$b`.
 
 - profile:
 

@@ -76,6 +76,66 @@ environment changes from earlier R steps in the same sequence, including
 changes made before entering a parallel group. It cannot see R objects
 or options. Changes in Python do not propagate to later steps.
 
+### Separate analysis library
+
+A fresh R process can still find packages installed for projr. For a
+study that runs without projr, install projr and its tools in a separate
+library and start R from there. Keep the existing study library intact.
+Both libraries should be built for the same R installation.
+
+From the project root, put the path to the **existing** study library in
+the Git-ignored `_projr-local.yml`. Relative paths start at the project
+root. Projr warns about machine-specific paths in shared or tracked
+files.
+
+``` yaml
+settings:
+  r:
+    library: ../study-library
+```
+
+For an existing renv project use `library: renv` instead. This selects
+the library for the active renv profile, including a profile chosen in
+projr configuration. The selected library must already exist. Run the
+build from a fresh tooling session. For example, if your normal user
+library contains projr, run this command in the project root.
+
+``` sh
+Rscript --vanilla -e 'projr::projr_build_dev(project = ".")'
+```
+
+The study library must be separate from the calling session’s libraries,
+build inputs, outputs and staging. Projr adds ignore rules for a study
+library inside the project. Check that its files are untracked before
+building. R always searches its system library too, so use an R
+installation with only base and recommended packages there.
+
+- R scripts, hooks and documents use the study and system libraries.
+  Projr disables renv’s automatic loader in those processes because the
+  library is already selected. Other startup code still runs. Check
+  startup files for explicit library changes. A package loaded at
+  startup from outside the selected libraries stops the worker.
+- Keep `knitr` and `rmarkdown` in the study library for R Markdown and
+  Quarto documents using knitr. Quarto uses the CLI. Bookdown also needs
+  `bookdown`. Documentation and package builds run in private study
+  sessions and need `roxygen2` or `pkgbuild` there when selected. The
+  package checks report missing study requirements separately. Automatic
+  build tool installation never supplies them.
+- Explicit [analysis package
+  preparation](https://satvilab.github.io/projr/articles/configuration.html#preparing-r-analysis-packages)
+  can change the study library. Production snapshots still run by
+  default. For a comparison that keeps an existing lockfile unchanged,
+  set `build.r-packages.snapshot: false`. Compare the output with a
+  direct run and check the observed versions in
+  `projr_buildlog()$r_analysis` after a production build. The record
+  omits the local library path.
+
+Omit `settings.r.library` for ordinary builds. Use that mode for code
+that calls projr helpers unless the study itself already provides a
+compatible projr. Isolation keeps the tooling session out of the study
+process. It cannot prevent a script from deliberately selecting a
+different library.
+
 ### Startup files
 
 `settings.r.startup: normal` uses R’s usual site files and chooses a

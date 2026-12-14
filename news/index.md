@@ -2,6 +2,30 @@
 
 ## projr (development version)
 
+- Set `settings.r.library` to an existing path or `renv` to run analysis
+  code with its own packages. Build tools use the calling R session’s
+  libraries. Leave the setting out for the usual behaviour
+  ([\#1353](https://github.com/SATVILab/projr/issues/1353)).
+
+- Breaking change
+  ([\#1401](https://github.com/SATVILab/projr/issues/1401)). Use
+  [`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md),
+  [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
+  and
+  [`projr_par_get()`](https://satvilab.github.io/projr/reference/projr_par_get.md)
+  for initialisation, fetching inputs and reading parameters. Use
+  `parameters`, `settings.version-format`, `settings.hashing.approach`
+  and `build.restrictions.not_behind_git` in YAML. Development builds
+  manage their own version and leave final outputs in place. Use
+  `clear_staging` to control development cleanup.
+
+- [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
+  now runs the edited analysis with local inputs and the current project
+  environment. Supply `repo = "."`, `path` or `commit` for a fresh
+  clone. Compare inputs, outputs and documents separately. An input
+  change now prevents an overall exact match even if outputs agree
+  ([\#1376](https://github.com/SATVILab/projr/issues/1376)).
+
 - Run independent pipelines together with a `parallel` group of
   `pipeline` entries in `build.steps` or `dev.steps`. Nested script
   groups share the worker limit. Builds warn if worker or hashing limits
@@ -819,9 +843,8 @@
   can collect project metadata for the README and citation files.
   [`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)
   also offers renv, licensing, package metadata and literate
-  documentation. It replaces the deprecated
-  [`projr_init_all()`](https://satvilab.github.io/projr/reference/projr_init.md)
-  and `projr_init_prompt()`.
+  documentation. It replaces the deprecated `projr_init_all()` and
+  `projr_init_prompt()`.
 
 - [`projr_init_compendium()`](https://satvilab.github.io/projr/reference/projr_init_compendium.md)
   configures a compendium and
@@ -1244,9 +1267,7 @@
   `directories.<label>.source` and a remote’s `source:` field are also
   removed; use `build.source` instead.
 
-- Breaking:
-  [`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md)
-  is deprecated in favour of
+- Breaking: `projr_content_update()` is deprecated in favour of
   [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md).
   Its `destination` argument now errors, and `clear = FALSE` stops when
   local files differ instead of overwriting them.

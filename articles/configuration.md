@@ -174,10 +174,10 @@ entire build:
   on exit.
 - **Build record and reproduction:** production builds record
   `renv_profile` in `.projr/builds/v<version>.json`.
-  [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
-  reads that recorded profile (or falls back to `profile.renv` in the
-  checkout), restores packages from `renv/profiles/<name>/renv.lock`
-  into an isolated library, and runs the replay with `RENV_PROFILE` set.
+  `projr_reproduce(repo = ".")` reads that recorded profile (or falls
+  back to `profile.renv` in the checkout), restores packages from
+  `renv/profiles/<name>/renv.lock` into an isolated library, and runs
+  the replay with `RENV_PROFILE` set.
 
 #### Worked example
 
@@ -329,7 +329,7 @@ and look up those paths.
 | `documents` | On a docs label, list standalone document source paths or globs to collect there. |
 | `hash` | Include the directory in the version history. Defaults to true for raw data, outputs and docs, and false for cache. |
 | `include` | On an output label, list declared raw, docs or output labels to copy under their label names. An empty list requests no includes. |
-| `output` | Older source-side form. Use an output label or list to copy into those outputs, `true` for all other outputs, or `false` to skip. |
+| `output` | Selects receiving outputs from the source directory. Use an output label or list to copy into those outputs, `true` for all other outputs, or `false` to skip. |
 | `package` | On an output label, `true` also builds the R source package and copies it under `pkg/`. |
 | `projr` | On one cache label, `true` stages build files in `<cache>/.projr/staging/<branch>-<checkout-id>/v<version>/` instead of `.projr/staging/v<version>/`. Defaults to false. |
 | `license` | A license identifier such as `CC-BY`, or a mapping containing `type`, `authors` and `year`. See [`vignette("directory-licenses")`](https://satvilab.github.io/projr/articles/directory-licenses.md). |
@@ -552,13 +552,13 @@ nested source documents.
 | `build.r-packages.snapshot` | Production builds snapshot R dependencies by default. Use `false` to skip both phases. |
 | `build.git` | A boolean, or a mapping with booleans `commit`, `add-untracked`, and `push`, plus `tag` (boolean or template string). The first build writes `false` when there is no Git checkout, or disables push when the branch has no upstream. Production defaults enable commits, adding untracked files, and pushing. Automatic Git tags are opt-in: `tag: true` uses `@version` on `main` and `@version-@branch` on other branches, and an explicit template string such as `"@version-@branch"` always applies that template. |
 | `build.restrictions.branch` | `true` allows any branch (default), a name or list allows those branches, and `false` or `[]` allows none. |
-| `build.restrictions.not_behind_git` | Defaults to `true`. Checks whether the local Git branch is behind its upstream. Existing configurations can use `not_behind`. |
+| `build.restrictions.not_behind_git` | Defaults to `true`. Checks whether the local Git branch is behind its upstream. |
 | `build.restrictions.not_behind_remote` | Defaults to `true`. Checks the archives selected for publication, including one-off archives. Set `false` to skip archive version checks or supply the titles of the archives to check. |
 | `build.restrictions.rule` | `base_version_not_behind` (or `base`, the default) checks the last completed local version and the proposed version. `target_version_not_behind` (or `target`) checks just the proposed version. |
 | `build.clear-output` | `never` (default), `pre` or `post`: when production builds clear the final output directories. The `clear_output` argument and the `PROJR_CLEAR_OUTPUT` environment variable take precedence. |
 | `dev.clear-staging` | `true` (default), `false`, or a string/sequence of regular expressions for directories in the current development staging folder. A quoted `!` prefix protects matching subtrees. The `clear_staging` argument overrides the active configuration; `NULL` uses it. See [Build process](https://satvilab.github.io/projr/articles/build-process.md) for examples and protected paths. |
 | `build.cite` | A boolean or a mapping of booleans `cff`, `inst-citation`, and `codemeta`. Selects citation files for production build updates. |
-| `settings.version-format` | Defaults to `major.minor.patch-dev`. Supported formats also allow `major.minor` or `major` before the development component, a dot separator before it, and a final `1` or `9000` in place of `dev`. The older location `metadata.version-format` is still read. |
+| `settings.version-format` | Defaults to `major.minor.patch-dev`. Supported formats also allow `major.minor` or `major` before the development component, a dot separator before it, and a final `1` or `9000` in place of `dev`. |
 | `settings.self-contained-html` | Defaults to `true`: standalone Quarto and R Markdown HTML documents embed their images and other resources so each file opens offline. Set `false` to leave Quarto’s default and pass `self_contained: false` to standalone R Markdown HTML formats (collecting each document’s `<name>_files/` folder alongside its HTML). A document’s own `embed-resources`, `self-contained`, or `self_contained` option, or one passed through `args_engine`, takes precedence. Quarto and Bookdown projects are unaffected. |
 | `parameters` | Project-specific values available inside scripts, for example `parameters: {seed: 42}` and `projr_par_get("seed")`. |
 
@@ -596,8 +596,7 @@ or
 to choose the component for a versioned build. `msg` records a build
 description. `clear_output` accepts `"pre"`, `"post"` or `"never"`.
 Production builds default to `build.clear-output`, or `"never"` when
-unset. Development builds ignore this argument and the production
-clearing policy, leaving final output directories untouched.
+unset. Development builds leave final output directories untouched.
 `PROJR_CLEAR_OUTPUT` overrides the configured value for production
 builds. Use `"pre"` to clear final `output` directories before scripts
 run. `"post"` removes pre-existing output files that are unchanged after
@@ -742,9 +741,16 @@ settings:
     install: never
 ```
 
-When a tool is missing or its installed version differs from the
-selected renv lockfile, projr offers to restore the pinned version in
-the project library. It checks the result on disk before continuing.
+With [a separate study
+library](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#separate-analysis-library),
+the first library in the calling session receives approved tool
+installations. The study’s lockfile applies only to study dependencies.
+Check the report’s `message` for missing analysis packages. Prepare them
+separately with the selected study environment.
+
+By default, when a tool is missing or its installed version differs from
+the selected renv lockfile, projr offers to restore the pinned version
+in the project library. It checks the result on disk before continuing.
 
 This policy does not enable a scan or restore of the whole analysis
 library, synchronise a Python environment, or install build tools during
@@ -896,12 +902,11 @@ build. Keep dependencies fixed throughout the analysis for reproducible
 builds.
 
 A production record stores the lockfile’s name and SHA-256 (with
-normalized line endings).
-[`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md)
-verifies that lock in its checkout and creates a fresh `.venv` before
-running the analysis. For requirements projects, replay uses uv to
-create the virtual environment when available, or Python’s built-in
-`venv` otherwise. The replay base interpreter follows `PROJR_PYTHON`,
+normalized line endings). `projr_reproduce(repo = ".")` verifies that
+lock in the clone and creates a fresh `.venv` before running the
+analysis. For requirements projects, replay uses uv to create the
+virtual environment when available, or Python’s built-in `venv`
+otherwise. The replay base interpreter follows `PROJR_PYTHON`,
 `settings.python.path`, then the system Python discovery order. Projects
 can set `build.python: false` to disable this behavior in a profile. The
 requirements lock checksum verifies the list of versions. Package
@@ -972,8 +977,7 @@ to hash several files at once: on C++ threads with `cpp`, or in R worker
 processes with `legacy`. The default uses a single worker. `algorithm`
 is `blake3` (the default) or `sha256`. New hashes are stored as
 `<algorithm>:<hex>`; bare MD5 hashes recorded by earlier versions of
-projr stay readable and verifiable. The earlier `settings.hash-engine`
-spelling is accepted for compatibility.
+projr stay readable and verifiable.
 
 Each production build records its selected inputs before rendering and
 its outputs afterward. Each directory has its own history. For example,
@@ -1180,11 +1184,9 @@ existing ordinary GitHub archive can also attach a versioned package
 tarball under its stable release tag. Select the same `package` content
 on a local, S3, Hugging Face or Zenodo destination to publish this
 tarball under the `package` label. Select `code` on those destinations
-to publish a tarball of the build commit under the `code` label. The
-obsolete `build.package` key can be deleted from existing
-configurations. A GitHub CAS destination archives these files under
-their content labels inside the CAS store, using the store’s stable
-release tag.
+to publish a tarball of the build commit under the `code` label. A
+GitHub CAS destination archives these files under their content labels
+inside the CAS store, using the store’s stable release tag.
 
 ### Naming a destination for a branch or build
 
@@ -1250,9 +1252,6 @@ registered archive that published each label. `project`, `url` and
 `zenodo` remotes are used only when `build.source` or `remote` names
 them. `conflict = "remote"` replaces local changes, including when the
 archive records an empty version.
-[`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md)
-is deprecated and now calls
-[`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md).
 
 If a destination contained `@uuid`, find its concrete path or release
 tag in `projr_buildlog(version = "1.2.3")$destinations`.
