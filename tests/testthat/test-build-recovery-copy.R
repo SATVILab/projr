@@ -56,6 +56,23 @@
   list(rel = rel, type = type, bytes = bytes, links = links, perms = perms)
 }
 
+test_that("recovery signatures retain the original relative names on a mixed tree", {
+  withr::local_dir(withr::local_tempdir())
+  src <- .test_recovery_copy_tree("my outputs")
+  if (.Platform$OS.type != "windows") {
+    file.create(file.path(src, "C:"))
+  }
+  local_mocked_bindings(.stage_digest = function(x) x$names)
+  for (path in c(src, file.path(getwd(), src), paste0(src, "/"))) {
+    entries <- fs::dir_ls(path, all = TRUE, recurse = TRUE)
+    entries <- sort(as.character(entries), method = "radix")
+    expect_identical(
+      .stage_directory(path, "blake3", "cpp", 1L, recovery = TRUE),
+      as.character(fs::path_rel(entries, path))
+    )
+  }
+})
+
 test_that(".build_recovery_copy_dir matches fs::dir_copy on a mixed tree", {
   tmp <- withr::local_tempdir()
   src <- .test_recovery_copy_tree(file.path(tmp, "src"))
