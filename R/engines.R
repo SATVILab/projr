@@ -61,56 +61,12 @@
   grouped <- which(nzchar(groups))
   for (group in unique(groups[grouped])) {
     members <- which(groups == group)
-    if (
-      any(!engines[members] %in% c("r", "python", "rmd", "quarto_document"))
-    ) {
-      stop(
-        "Parallel group ",
-        group,
-        " accepts only R scripts, Python scripts, and standalone R Markdown or Quarto documents.",
-        call. = FALSE
-      )
-    }
-    files <- normalizePath(
-      unname(scripts[members]),
-      winslash = "/",
-      mustWork = TRUE
+    .parallel_validate(
+      group,
+      scripts[members],
+      engines[members],
+      branches[members]
     )
-    # Repetition inside one ordered branch is valid.
-    owners <- unique(data.frame(file = files, branch = branches[members]))
-    if (anyDuplicated(owners$file)) {
-      stop(
-        "Parallel group ",
-        group,
-        " repeats script ",
-        owners$file[[anyDuplicated(owners$file)]],
-        ".",
-        call. = FALSE
-      )
-    }
-    doc_members <- members[engines[members] %in% c("rmd", "quarto_document")]
-    if (length(doc_members) > 1L) {
-      doc_files <- normalizePath(
-        unname(scripts[doc_members]),
-        winslash = "/",
-        mustWork = TRUE
-      )
-      doc_owners <- unique(data.frame(
-        stem = tools::file_path_sans_ext(doc_files),
-        branch = branches[doc_members],
-        stringsAsFactors = FALSE
-      ))
-      if (anyDuplicated(doc_owners$stem)) {
-        stop(
-          "Parallel group ",
-          group,
-          " renders documents with colliding intermediate paths: ",
-          doc_owners$stem[[anyDuplicated(doc_owners$stem)]],
-          ".",
-          call. = FALSE
-        )
-      }
-    }
     for (i in members) {
       attr(steps[[i]], "parallel_group") <- group
       attr(steps[[i]], "parallel_branch") <- branches[[i]]
@@ -201,4 +157,55 @@
     }
   }
   steps
+}
+
+.parallel_validate <- function(group, scripts, engines, branches) {
+  if (any(!engines %in% c("r", "python", "rmd", "quarto_document"))) {
+    stop(
+      "Parallel group ",
+      group,
+      " accepts only R scripts, Python scripts, and standalone R Markdown or Quarto documents.",
+      call. = FALSE
+    )
+  }
+  files <- normalizePath(
+    unname(scripts),
+    winslash = "/",
+    mustWork = TRUE
+  )
+  # Repetition inside one ordered branch is valid.
+  owners <- unique(data.frame(file = files, branch = branches))
+  if (anyDuplicated(owners$file)) {
+    stop(
+      "Parallel group ",
+      group,
+      " repeats script ",
+      owners$file[[anyDuplicated(owners$file)]],
+      ".",
+      call. = FALSE
+    )
+  }
+  doc_members <- which(engines %in% c("rmd", "quarto_document"))
+  if (length(doc_members) > 1L) {
+    doc_files <- normalizePath(
+      unname(scripts[doc_members]),
+      winslash = "/",
+      mustWork = TRUE
+    )
+    doc_owners <- unique(data.frame(
+      stem = tools::file_path_sans_ext(doc_files),
+      branch = branches[doc_members],
+      stringsAsFactors = FALSE
+    ))
+    if (anyDuplicated(doc_owners$stem)) {
+      stop(
+        "Parallel group ",
+        group,
+        " renders documents with colliding intermediate paths: ",
+        doc_owners$stem[[anyDuplicated(doc_owners$stem)]],
+        ".",
+        call. = FALSE
+      )
+    }
+  }
 }

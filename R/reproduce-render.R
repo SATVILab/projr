@@ -202,6 +202,7 @@
   quarto_profile <- quarto$profiles[["quarto_project"]]
   stages <- .stage_plan(.pipeline_plan("build"), quarto_profile)
   engines <- .build_planned_engines(stages, NULL, "patch", NULL, quarto_profile)
+  .build_cpu_check(engines, stages)
   # A recorded empty profile selection also overrides the clone's defaults.
   args <- lapply(quarto$profiles, function(profile) list(profile = profile))
   args <- .build_args_quarto_profile(args, setdiff(names(engines), names(args)))

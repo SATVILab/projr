@@ -1,5 +1,9 @@
 # projr (development version)
 
+* Run independent pipelines together with a `parallel` group of `pipeline`
+  entries in `build.steps` or `dev.steps`. Nested script groups share the worker
+  limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).
+
 - Set `build.docs-collect: false` to leave rendered reports where their renderers write them and select what to archive with a `post-output` hook.
 
 * Top-level `files` groups accept patterns such as `"survey-*.csv"` and

@@ -392,48 +392,56 @@
     reason <- "signature and outputs match"
   }
   .cli_info("Stage {id}: {action} ({reason})")
-  result <- NULL
-  if (!skip) {
-    result <- run()
-    outputs <- .stage_outputs(stage)
-    # The ordinary build collector installs rendered documents after the stage.
-    missing <- if (render) {
-      setdiff(outputs$missing, stage$docs %||% "docs")
-    } else {
-      outputs$missing
+  # A parallel pipeline yields control while its scripts run. Keep all
+  # signature and output checks here in the parent, as for a serial stage.
+  finish <- function() {
+    if (!skip) {
+      outputs <- .stage_outputs(stage)
+      # The ordinary build collector installs rendered documents after the stage.
+      missing <- if (render) {
+        setdiff(outputs$missing, stage$docs %||% "docs")
+      } else {
+        outputs$missing
+      }
+      if (length(missing)) {
+        stop(
+          "Stage ",
+          id,
+          " did not produce: ",
+          paste(missing, collapse = ", "),
+          ".",
+          call. = FALSE
+        )
+      }
+      record <- if (
+        reuse &&
+          outputs$complete &&
+          inputs$complete &&
+          software$pinned &&
+          !render
+      ) {
+        list(signature = signature, outputs = outputs$signature)
+      }
+      state$records[[id]] <- record
+      state$changed <- state$changed || !identical(prior, record)
     }
-    if (length(missing)) {
-      stop(
-        "Stage ",
-        id,
-        " did not produce: ",
-        paste(missing, collapse = ", "),
-        ".",
-        call. = FALSE
-      )
-    }
-    record <- if (
-      reuse &&
-        outputs$complete &&
-        inputs$complete &&
-        software$pinned &&
-        !render
-    ) {
-      list(signature = signature, outputs = outputs$signature)
-    }
-    state$records[[id]] <- record
-    state$changed <- state$changed || !identical(prior, record)
+    state$decisions[[id]] <- list(
+      action = action,
+      reason = reason,
+      signature = signature,
+      inputs = inputs$signature,
+      outputs = outputs$signature
+    )
+    .cli_debug(
+      "Stage {id}: signature {signature}, inputs {inputs$signature}, outputs {outputs$signature}"
+    )
   }
-  state$decisions[[id]] <- list(
-    action = action,
-    reason = reason,
-    signature = signature,
-    inputs = inputs$signature,
-    outputs = outputs$signature
-  )
-  .cli_debug(
-    "Stage {id}: signature {signature}, inputs {inputs$signature}, outputs {outputs$signature}"
-  )
+  if (!skip && is.null(run)) {
+    completed <- TRUE
+    return(finish)
+  }
+  result <- if (!skip) run()
+  finish()
   completed <- TRUE
   invisible(result)
 }

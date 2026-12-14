@@ -5,7 +5,39 @@
 }
 
 .steps_pipeline <- function(entry) {
-  is.list(entry) && identical(names(entry), "pipeline")
+  if (!is.list(entry)) {
+    return(FALSE)
+  }
+  branches <- entry[["parallel"]]
+  if (
+    identical(names(entry), "parallel") && is.list(branches) && length(branches)
+  ) {
+    refs <- vapply(
+      branches,
+      function(branch) {
+        is.list(branch) && identical(names(branch), "pipeline")
+      },
+      logical(1)
+    )
+    if (any(refs) && (!all(refs) || !is.null(names(branches)))) {
+      stop(
+        "Use a sequence of pipeline entries in a parallel pipeline group.",
+        call. = FALSE
+      )
+    }
+    return(all(refs))
+  }
+  identical(names(entry), "pipeline")
+}
+
+.steps_pipeline_names <- function(entry, yml, key, exact = FALSE) {
+  branches <- entry[["parallel"]] %||% list(entry)
+  unique(unlist(
+    lapply(branches, function(branch) {
+      .pipeline_resolve(branch[["pipeline"]], yml, key, exact)
+    }),
+    use.names = FALSE
+  ))
 }
 
 .steps_inline <- function(steps, key) {
@@ -102,16 +134,29 @@
     if (i > length(steps)) {
       break
     }
-    matches <- .pipeline_resolve(
-      steps[[i]][["pipeline"]],
-      yml,
-      key,
-      exact = replay
-    )
-    for (name in setdiff(matches, selected)) {
-      selected <- c(selected, name)
-      recorded <- c(recorded, list(list(pipeline = name)))
-      nodes <- c(nodes, .pipeline_nodes(name, yml$pipelines[[name]]))
+    entry <- steps[[i]]
+    matches <- setdiff(.steps_pipeline_names(entry, yml, key, replay), selected)
+    selected <- c(selected, matches)
+    resolved <- lapply(matches, function(name) list(pipeline = name))
+    parallel <- !is.null(entry[["parallel"]])
+    if (parallel && length(matches)) {
+      resolved <- list(list(parallel = resolved))
+    }
+    recorded <- c(recorded, resolved)
+    for (name in matches) {
+      branch <- .pipeline_nodes(name, yml$pipelines[[name]])
+      if (parallel) {
+        branch <- lapply(branch, function(node) {
+          node$parallel_group <- paste(key, i, sep = ":")
+          node$parallel_branch <- name
+          if (node$barrier) {
+            # Nested script groups can declare writes even in an unstaged pipeline.
+            node$writes <- .pipeline_writes(yml$pipelines[[name]]$steps)
+          }
+          node
+        })
+      }
+      nodes <- c(nodes, branch)
     }
     start <- i + 1L
   }
@@ -161,10 +206,20 @@
   for (mode in c("build", "dev")) {
     entries <- yml[[mode]][["steps"]]
     for (entry in Filter(.steps_pipeline, entries)) {
-      .pipeline_resolve(entry[["pipeline"]], yml, paste0(mode, ".steps"))
+      .steps_pipeline_names(entry, yml, paste0(mode, ".steps"))
     }
   }
   invisible(TRUE)
+}
+
+.pipeline_writes <- function(steps) {
+  groups <- lapply(Filter(is.list, steps), `[[`, "parallel")
+  branches <- Filter(is.list, unlist(groups, recursive = FALSE))
+  unique(unlist(lapply(branches, `[[`, "writes"), use.names = FALSE))
+}
+
+.pipeline_groups <- function(nodes) {
+  vapply(nodes, function(node) node$parallel_group %||% "", character(1))
 }
 
 # Report the resolved plan in the console and detailed log.

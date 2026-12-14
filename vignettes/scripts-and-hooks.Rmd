@@ -148,6 +148,42 @@ before build recovery starts. Each script must wait for any external job it
 launches. A detached job that discards its inherited process environment can
 outlive its originating script and escape process-tree cleanup.
 
+### Choosing worker and thread limits
+
+On a laptop with four available CPUs, try two projr workers and allow each
+worker up to two computation threads. Account for memory as well. If each
+model already uses four threads, start with one projr worker. Configure
+`settings.hashing.cores` separately. Hashing can overlap another pipeline's
+analysis during stage checks.
+
+When an active worker limit or hashing limit exceeds the detected CPU budget,
+projr warns and names the limiting source. It keeps your settings. Detection
+uses the tightest available limit from the logical CPU count, process
+affinity, Linux cgroup quotas and `SLURM_CPUS_PER_TASK`. Fractional quotas
+round down to at least one CPU. Without a usable measurement, projr assumes
+one CPU. A container may have a smaller quota than the host.
+
+For a single Slurm process requesting `--ntasks=1 --cpus-per-task=8`, budget
+for eight CPUs unless affinity or the container restricts it further.
+`SLURM_NTASKS` counts tasks, which can span several nodes. For example, with
+four projr workers, set thread limits in the launcher before starting R.
+
+```sh
+export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
+Rscript -e 'projr::projr_build_dev(project = ".")'
+```
+
+For Apptainer, pass the limits into the image explicitly.
+
+```sh
+apptainer exec --env OMP_NUM_THREADS=2,OPENBLAS_NUM_THREADS=2,MKL_NUM_THREADS=2 \
+  analysis.sif Rscript -e 'projr::projr_build_dev(project = ".")'
+```
+
+Projr leaves these variables alone. Check each package's thread and process
+settings too. Some packages create their own worker pools independently of
+BLAS or OpenMP.
+
 ### Priority
 
 Production builds use `build.steps`. Development builds use `dev.steps` when
@@ -490,6 +526,50 @@ Exclusions apply only to the list containing them. Adding
 `- exclude: fit.R` beside `- pipeline: analysis` leaves the pipeline's
 `fit.R` in place. To skip it, put the exclusion inside `pipelines.analysis.steps`.
 A list with a pipeline and exclusions never triggers automatic discovery.
+
+### Parallel pipelines
+
+After preparing shared inputs, you can run independent pipelines together.
+List the pipeline names inside a single `parallel` entry in `build.steps` or
+`dev.steps`. Keep script branches in separate groups.
+
+```yaml
+settings:
+  parallel: {enabled: true, workers: 2}
+pipelines:
+  preparation: {steps: prepare.R}
+  immunogenicity: {steps: [antibodies.R, titres.R]}
+  safety: {steps: safety.R}
+  demographics: {steps: demographics.R}
+  reporting: {steps: report.R}
+build:
+  steps:
+    - pipeline: preparation
+    - parallel:
+        - pipeline: immunogenicity
+        - pipeline: safety
+        - pipeline: demographics
+    - pipeline: reporting
+```
+
+Here preparation finishes first. At most two analyses run at a time, and
+`titres.R` always follows `antibodies.R`. Reporting waits for all three
+analyses to finish successfully. The build collects documents and publishes
+results once. A failure stops the group before reporting or publication.
+
+A pipeline can also contain stages. Put shared producers before the group
+and consumers of the results after it. Each branch can use the results of
+its own earlier stages. Before running hooks, projr rejects dependencies
+between sibling branches, conflicting declared writes and the same script
+or document in different branches. Quarto and Bookdown project documents
+stay outside parallel groups. Stage hooks run with their stage. Pipeline
+hooks retain their build-wide phases and development inheritance rules.
+
+With scheduling disabled or one worker, branches run in declaration order.
+They keep the same isolation and validation rules. Even with a shared R
+session, give each branch its inputs through files and write distinct results.
+An explicit script group inside a pipeline uses the same worker limit as
+the surrounding pipeline group.
 
 ### Switching pipelines for one build
 

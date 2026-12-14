@@ -41,7 +41,8 @@
 #'   for this build. For example, `list("prepare.R", list(pipeline = "fit"),
 #'   "report.qmd")`. Use `character()` to record a build without running steps.
 #'   Lifecycle hooks remain independent. The default `NULL` uses `build.steps`
-#'   or automatic discovery.
+#'   or automatic discovery. To group independent pipelines, use a step such
+#'   as `list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))`.
 #' @param force_stages Run all selected stages afresh with `TRUE`, or supply
 #'   exact pipeline-qualified names such as `"primary:fit"`. The default
 #'   `FALSE` permits reuse only for stages with `reuse: true` and matching inputs and outputs.
@@ -285,9 +286,10 @@ projr_build_patch <- function(
 #' alphabetically. When every entry is an exclusion, use these automatic rules
 #' and skip the matching files. In a YAML steps list, use an entry such
 #' as `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`.
-#' A `parallel` list entry groups independent branches of R or Python scripts.
-#' Each branch runs its scripts in order. Enable concurrent branches with
-#' `settings.parallel.enabled` and set their limit with `settings.parallel.workers`.
+#' A `parallel` entry groups independent script branches or named pipelines.
+#' Each branch retains its order. Enable concurrent branches with
+#' `settings.parallel.enabled`. Pipelines and any script groups inside them
+#' share one `settings.parallel.workers` limit.
 #'
 #' Explicit selections run in order, with each glob expanded alphabetically. Listing an R or Python
 #' script or standalone document twice runs it twice. A repeated project document is an error.
@@ -717,6 +719,7 @@ projr_build_dev <- function(
         if (inherits(engines, "error")) {
           stop(engines)
         }
+        .build_cpu_check(engines, stages)
         restore_project <- .build_engines_backup_project(engines)
         on.exit(restore_project(), add = TRUE, after = FALSE)
         quarto_profiles <- .build_quarto_profiles(

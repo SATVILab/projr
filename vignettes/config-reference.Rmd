@@ -456,6 +456,10 @@ A step can be any of the following.
   a mapping with `steps` and optional `writes` (output or cache labels the
   branch writes exclusively). Quarto and Bookdown project documents stay
   outside parallel groups.
+- In build or dev lists, a `parallel` group can instead contain only
+  `pipeline` entries. Each matched pipeline is an independent branch.
+  Put shared producers before the group. All branches must finish before
+  the next step. See [parallel pipelines](scripts-and-hooks.html#parallel-pipelines).
 
 Exclusions apply within their own list before pipeline expansion.
 An exclusion-only list filters automatic discovery. A pipeline reference
@@ -739,8 +743,8 @@ in selection order. Each hook runs once per phase.
 | `settings.hashing.approach` | `cpp`, `legacy` | `cpp` | `settings.hash-engine` is the older spelling. |
 | `settings.hashing.cores` | Positive whole number | `1` | Files hashed at once: C++ threads with `cpp`, R worker processes with `legacy`. |
 | `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |
-| `settings.parallel.enabled` | `true`, `false` | `false` | Runs `parallel` script branches concurrently. |
-| `settings.parallel.workers` | Positive whole number | `2` | Maximum concurrent branches. |
+| `settings.parallel.enabled` | `true`, `false` | `false` | Runs explicit script or pipeline branches concurrently. |
+| `settings.parallel.workers` | Positive whole number | `2` | Maximum concurrent steps across pipelines and nested script groups. See [CPU limits](scripts-and-hooks.html#choosing-worker-and-thread-limits). |
 | `settings.git.ignore-undeclared` | `true`, `false` | `true` | Matches complete suffixes without regard to case on undeclared root files, so `data.csv` and `private.csv.gz` stay out of Git and `parse.csv.R` stays visible. Includes `.gz`, `.bz2`, `.xz`, `.zip` and `.zst` compression for CSV, TSV, JSON, JSON Lines, RDS and RData files. Exempts directories and file groups with Git ignores disabled. Builds report newly ignored, untracked files and list them in the detailed log. |
 
 ## `parameters`

@@ -163,7 +163,8 @@ exact pipeline-qualified names such as \code{"primary:fit"}. The default
 \item{steps}{Character vector or list. Replace the entire configured sequence
 for this build. For example, \code{list("prepare.R", list(pipeline = "fit"), "report.qmd")}. Use \code{character()} to record a build without running steps.
 Lifecycle hooks remain independent. The default \code{NULL} uses \code{build.steps}
-or automatic discovery.}
+or automatic discovery. To group independent pipelines, use a step such
+as \code{list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))}.}
 }
 \value{
 Invisibly returns \code{TRUE} when the build completes.

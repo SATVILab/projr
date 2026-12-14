@@ -71,7 +71,69 @@
   rendered <- list()
   outputs <- unlist(lapply(stages, `[[`, "output_files"), use.names = FALSE)
   directories <- unlist(lapply(stages, `[[`, "outputs"), use.names = FALSE)
-  for (stage in stages) {
+  run_stage <- function(stage, run = NULL) {
+    context <- list(
+      profile = .profile_get(),
+      options = args_by_engine[intersect(
+        names(stage$engines),
+        names(args_by_engine)
+      )],
+      directories = .yml_dir_get(NULL)[union(stage$inputs, stage$outputs)]
+    )
+    context$parallel_branch <- stage$parallel_branch
+    if (
+      !is.null(stage$parallel_group) ||
+        any(nzchar(.parallel_groups(stage$engines)))
+    ) {
+      context$parallel_workers <- .parallel_settings()
+    }
+    .stage_run(
+      stage,
+      state,
+      run,
+      context = context,
+      force = stage$id %in% forced,
+      clear_output = clear_output
+    )
+  }
+  groups <- .pipeline_groups(stages)
+  writes <- unique(groups[
+    lengths(lapply(stages, `[[`, "writes")) > 0L & nzchar(groups)
+  ])
+  check_owners <- function() {
+    for (group in writes) {
+      .parallel_pipeline_writes(stages[groups == group])
+    }
+    # Different patterns can begin matching the same file after a producer runs.
+    if (length(outputs) && length(outputs) + length(directories) > 1L) {
+      .stage_check_owners(
+        paste0("files-", outputs),
+        .yml_files_get(),
+        .stage_directory_paths(directories)
+      )
+    }
+  }
+  for (index in seq_along(stages)) {
+    group <- groups[[index]]
+    if (nzchar(group)) {
+      members <- which(groups == group)
+      if (index == members[[1L]]) {
+        check_owners()
+        result <- .parallel_run(
+          engines = NULL,
+          workers = .parallel_settings(),
+          args_by_engine = args_by_engine,
+          collected = collected,
+          stages = stages[members],
+          run_stage = run_stage,
+          check_owners = check_owners
+        )
+        check_owners()
+        rendered <- c(rendered, result)
+      }
+      next
+    }
+    stage <- stages[[index]]
     run <- function() {
       for (path in stage$pre) {
         .hook_run(path, "pre-stage")
@@ -87,34 +149,12 @@
       }
       result
     }
-    context <- list(
-      profile = .profile_get(),
-      options = args_by_engine[intersect(
-        names(stage$engines),
-        names(args_by_engine)
-      )],
-      directories = .yml_dir_get(NULL)[union(stage$inputs, stage$outputs)]
-    )
-    if (any(nzchar(.parallel_groups(stage$engines)))) {
-      context$parallel_workers <- .parallel_settings()
-    }
-    result <- .stage_run(
-      stage,
-      state,
-      run,
-      context = context,
-      force = stage$id %in% forced,
-      clear_output = clear_output
-    )
-    # Different patterns can begin matching the same file after a producer runs.
-    if (length(outputs) && length(outputs) + length(directories) > 1L) {
-      .stage_check_owners(
-        paste0("files-", outputs),
-        .yml_files_get(),
-        .stage_directory_paths(directories)
-      )
-    }
+    result <- run_stage(stage, run)
+    check_owners()
     rendered <- c(rendered, result)
   }
+  # Workers finish in varying order. Keep the build record in plan order.
+  ids <- vapply(stages, `[[`, character(1), "id")
+  state$decisions <- state$decisions[intersect(ids, names(state$decisions))]
   rendered
 }

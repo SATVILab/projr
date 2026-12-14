@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'R/parallel.R'
+      - 'R/cpu.R'
+      - 'R/pipeline.R'
+      - 'R/stage-run.R'
       - 'R/engines.R'
       - 'R/build-engines.R'
       - 'R/build-engine.R'
@@ -47,8 +50,8 @@ jobs:
         with:
           extra-packages: any::devtools, any::decor, any::quarto, any::rmarkdown
           needs: check
-      - name: Test script groups
+      - name: Test script and pipeline groups
         shell: Rscript {0}
         run: |
           stopifnot(rmarkdown::pandoc_available(), requireNamespace("quarto"), nzchar(Sys.which("quarto")))
-          devtools::test(filter = "^parallel(-stages|-docs)?$", reporter = "summary", stop_on_failure = TRUE)
+          devtools::test(filter = "^parallel(-stages|-docs|-pipelines|-cpu)?$", reporter = "summary", stop_on_failure = TRUE)
