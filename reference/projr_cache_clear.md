@@ -49,7 +49,7 @@ dir.create(
 )
 
 projr_cache_clear()
-#> ℹ Removed /tmp/Rtmp9Xvo4z/projr-example-cache/R/projr
+#> ℹ Removed /tmp/Rtmp6STX25/projr-example-cache/R/projr
 dir.exists(tools::R_user_dir("projr", "cache"))
 #> [1] FALSE
 

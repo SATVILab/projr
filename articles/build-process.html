@@ -144,13 +144,20 @@ onwards, for example while publishing or in a post-build hook, keeps the
 new state, which that commit records. Scripts and hooks can write
 anywhere, and those other writes are not undone.</p>
 <p>A build holds the Git-ignored <code>.projr/build.lock</code> in its
-checkout. A second independent build in that checkout stops with
-<code>projr_build_locked</code>. A nested build started by a script or
-hook shares the outer build’s lock. On success or error, the outer build
-removes the lock if it still holds its original contents. If a killed or
-crashed process leaves the lock behind, preview it from the checkout
-root and confirm that the build and its child processes have stopped
-before using the returned token.</p>
+checkout. A second development or production build in the same checkout
+stops with <code>projr_build_locked</code>, even from a script, hook,
+README or parallel worker. Changing the profile or pipeline does not
+create a separate checkout. For example, if <code>analysis.R</code>
+calls <code>projr_build_dev(scripts = "summary.R")</code>, remove that
+call and set <code>scripts: [analysis.R, summary.R]</code> under
+<code>build</code> in <code>_projr.yml</code> (or put both steps in a
+named pipeline). Separate worktrees can build independently, but a
+shared archive still allows only one publisher at a time.</p>
+<p>On success or error, the outer build removes the lock if it still
+holds its original contents. If a killed or crashed process leaves the
+lock behind, preview it from the checkout root and confirm that the
+build and its child processes have stopped before using the returned
+token.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">token</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_build_unlock.html">projr_build_unlock</a></span><span class="op">(</span>project <span class="op">=</span> <span class="st">"."</span><span class="op">)</span></span>
 <span><span class="co"># After checking the writer and any checkout recovery snapshots:</span></span>

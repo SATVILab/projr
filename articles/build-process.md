@@ -88,13 +88,20 @@ Scripts and hooks can write anywhere, and those other writes are not
 undone.
 
 A build holds the Git-ignored `.projr/build.lock` in its checkout. A
-second independent build in that checkout stops with
-`projr_build_locked`. A nested build started by a script or hook shares
-the outer build’s lock. On success or error, the outer build removes the
-lock if it still holds its original contents. If a killed or crashed
-process leaves the lock behind, preview it from the checkout root and
-confirm that the build and its child processes have stopped before using
-the returned token.
+second development or production build in the same checkout stops with
+`projr_build_locked`, even from a script, hook, README or parallel
+worker. Changing the profile or pipeline does not create a separate
+checkout. For example, if `analysis.R` calls
+`projr_build_dev(scripts = "summary.R")`, remove that call and set
+`scripts: [analysis.R, summary.R]` under `build` in `_projr.yml` (or put
+both steps in a named pipeline). Separate worktrees can build
+independently, but a shared archive still allows only one publisher at a
+time.
+
+On success or error, the outer build removes the lock if it still holds
+its original contents. If a killed or crashed process leaves the lock
+behind, preview it from the checkout root and confirm that the build and
+its child processes have stopped before using the returned token.
 
 ``` r
 
