@@ -319,13 +319,22 @@
   branches = vapply(nodes, `[[`, character(1), "parallel_branch")
 ) {
   groups <- .yml_files_get()
-  # Stage ownership is checked in .stage_order(). Include exclusive writes
-  # from ordinary pipelines when comparing those to their siblings.
   for (node in nodes) {
-    if (!length(node$writes)) {
+    directories <- c(
+      .parallel_write_paths(node$writes, node$id),
+      .stage_directory_paths(node$outputs)
+    )
+    # Existing stage members are checked by .stage_check_owners(). A literal
+    # can also create the first match for a sibling's wildcard.
+    files <- if (length(node$output_files)) {
+      outputs <- groups[paste0("files-", node$output_files)]
+      targets <- .files_targets(.files_paths(outputs))
+      targets[!file.exists(targets)]
+    }
+    writes <- c(directories, files)
+    if (!length(writes)) {
       next
     }
-    writes <- .parallel_write_paths(node$writes, node$id)
     for (peer in nodes[branches != node$parallel_branch]) {
       paths <- .stage_directory_paths(c(peer$inputs, peer$outputs, peer$writes))
       labels <- c(peer$input_files, peer$output_files)
@@ -337,7 +346,8 @@
         )
         c(
           .files_targets(.files_paths(selected)),
-          .pipeline_write_matches(writes, patterns)
+          .pipeline_write_matches(directories, patterns),
+          .pipeline_write_matches(files, patterns, directory = FALSE)
         )
       }
       for (path in c(
@@ -370,19 +380,22 @@
 
 # A writer can create the first match. Check directory components, so
 # res*/*.csv can reach results/ but *.csv alone cannot.
-.pipeline_write_matches <- function(writes, patterns) {
-  if (!length(patterns)) {
+.pipeline_write_matches <- function(writes, patterns, directory = TRUE) {
+  if (!length(writes) || !length(patterns)) {
     return(character())
   }
   relative <- .path_force_rel(writes, .path_get())
   eligible <- !.files_excluded(
     relative,
     .files_protected(NULL),
-    directory = TRUE
+    directory = directory
   )
-  for (directory in .files_parent_patterns(patterns)) {
+  if (directory) {
+    patterns <- .files_parent_patterns(patterns)
+  }
+  for (pattern in patterns) {
     hit <- eligible &
-      grepl(.source_glob_regex(directory), relative, perl = TRUE)
+      grepl(.source_glob_regex(pattern), relative, perl = TRUE)
     if (any(hit)) return(writes[hit])
   }
   character()
