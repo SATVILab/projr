@@ -1,0 +1,38 @@
+name: Build and verification benchmarks
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '27 2 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        with:
+          packages: deps::., any::testthat, any::withr
+          dependencies: 'NA'
+      - name: Compare with the latest release on this runner
+        run: |
+          bash .github/scripts/benchmark.sh full
+          cat _tmp/benchmarks/full/comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-and-verification-benchmarks
+          path: _tmp/benchmarks/full/
+          if-no-files-found: error
