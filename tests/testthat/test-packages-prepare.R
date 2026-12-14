@@ -11,6 +11,21 @@
   usethis::with_project(root, code, force = TRUE, quiet = TRUE)
 }
 
+.write_package_fixture <- function(library, name, version) {
+  fs::dir_create(file.path(library, name))
+  writeLines(
+    c(paste("Package:", name), paste("Version:", version)),
+    file.path(library, name, "DESCRIPTION")
+  )
+}
+
+.local_pinned_fixture <- function() {
+  env <- parent.frame()
+  library <- withr::local_tempdir(.local_envir = env)
+  .write_package_fixture(library, "pinnedFixture", "0.2")
+  withr::local_libpaths(library, action = "prefix", .local_envir = env)
+}
+
 test_that("analysis package operations default independently of settings and profiles", {
   .package_fixture({
     expect_true(.packages_enabled("snapshot", TRUE))
@@ -123,7 +138,7 @@ test_that("renv profile restore checks the installed pin and retries only unreso
     path <- "renv/profiles/study/renv.lock"
     fs::dir_create(dirname(path))
     writeLines(
-      '{"Packages":{"MASS":{"Package":"MASS","Version":"0.1"},"unavailableFixture":{"Package":"unavailableFixture","Version":"1.0"}}}',
+      '{"Packages":{"pinnedFixture":{"Package":"pinnedFixture","Version":"0.1"},"unavailableFixture":{"Package":"unavailableFixture","Version":"1.0"}}}',
       path
     )
     writeLines('{"Packages":{}}', "renv.lock")
@@ -145,31 +160,26 @@ test_that("renv profile restore checks the installed pin and retries only unreso
           return(TRUE)
         }
         for (name in packages) {
-          fs::dir_create(file.path(library, name))
-          writeLines(
-            c(
-              paste("Package:", name),
-              if (name == "MASS") "Version: 0.1" else "Version: 1.0"
-            ),
-            file.path(library, name, "DESCRIPTION")
-          )
+          version <- if (name == "pinnedFixture") "0.1" else "1.0"
+          .write_package_fixture(library, name, version)
         }
       }
     )
+    .local_pinned_fixture()
     library <- .libPaths()
     expect_warning(
       report <- projr_packages_restore("study"),
-      "MASS .*locked 0.1"
+      "pinnedFixture 0\\.2 installed, locked 0\\.1"
     )
     expect_identical(report$status, "partial")
-    expect_setequal(report$packages, c("MASS", "unavailableFixture"))
+    expect_setequal(report$packages, c("pinnedFixture", "unavailableFixture"))
     expect_identical(calls[[1]], "unavailableFixture")
     writeLines(
       "settings: {r: {packages: {restore: exact}}}",
       "_projr-local.yml"
     )
     expect_identical(projr_packages_restore("study")$status, "complete")
-    expect_setequal(calls[[2]], c("MASS", "unavailableFixture"))
+    expect_setequal(calls[[2]], c("pinnedFixture", "unavailableFixture"))
     expect_identical(projr_packages_restore("study")$status, "complete")
     expect_length(calls, 2)
     expect_identical(.libPaths(), library)
@@ -275,8 +285,12 @@ test_that("a partial restore and a subsequent install preserve existing locks fo
       ),
       "_projr.yml"
     )
+    .local_pinned_fixture()
     file <- "renv.lock"
-    writeLines('{"Packages":{"MASS":{"Package":"MASS","Version":"0.1"}}}', file)
+    writeLines(
+      '{"Packages":{"pinnedFixture":{"Package":"pinnedFixture","Version":"0.1"}}}',
+      file
+    )
     before <- .pub_file_bytes(file)
     local_mocked_bindings(
       .packages_provision = function(...) stop("Unexpected install"),
