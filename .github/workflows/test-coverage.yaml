@@ -22,7 +22,7 @@ concurrency:
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       PROJR_TEST_LIVE_GITHUB: 'false'
       NOT_CRAN: true

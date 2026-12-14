@@ -51,6 +51,9 @@ jobs:
           extra-packages: any::devtools, any::decor, any::quarto, any::rmarkdown
           needs: check
       - name: Test script and pipeline groups
+        env:
+          # Keep parallel test sessions from rebuilding the same renv shared library.
+          RENV_EXT_ENABLED: "FALSE"
         shell: Rscript {0}
         run: |
           stopifnot(rmarkdown::pandoc_available(), requireNamespace("quarto"), nzchar(Sys.which("quarto")))

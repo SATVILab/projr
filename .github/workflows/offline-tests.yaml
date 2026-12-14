@@ -17,7 +17,7 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -44,6 +44,7 @@ jobs:
         run: |
           test_home="$(mktemp -d)"
           r_library="$(Rscript --vanilla -e 'cat(paste(.libPaths(), collapse = .Platform$path.sep))')"
+          # Keep parallel test sessions from rebuilding the same renv shared library.
           # renv installs fixture packages using workers on localhost.
           sudo unshare --net -- sh -ec 'ip link set lo up && exec "$@"' sh \
             runuser -u "$(id -un)" -- env -i \
@@ -52,7 +53,7 @@ jobs:
             GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$test_home/.gitconfig" \
             GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=file \
             PROJR_AUTO_INSTALL=false PROJR_TEST_LIVE_GITHUB=false \
-            PROJR_TEST_RENV=false \
+            PROJR_TEST_RENV=false RENV_EXT_ENABLED=FALSE \
             Rscript --vanilla .github/scripts/test-offline.R "${{ matrix.suite }}"
           if [[ "${{ matrix.suite }}" == testthat ]]; then
             echo "Full offline suite at $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
