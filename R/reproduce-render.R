@@ -81,7 +81,8 @@
 
 .reproduce_sources <- function(
   engines = .build_planned_engines(stages, NULL, "patch", NULL),
-  stages = .stage_plan(.pipeline_plan("build"))
+  stages = .stage_plan(.pipeline_plan("build")),
+  quarto_profile = NULL
 ) {
   plan <- .pipeline_plan("build")
   hooks <- if (is.null(plan)) {
@@ -92,7 +93,7 @@
   hooks <- .scripts_expand_dir_ref(as.character(hooks))
   sources <- unique(c(
     unlist(engines, use.names = FALSE),
-    .build_document_sources(engines),
+    .build_document_sources(engines, quarto_profile),
     hooks,
     unlist(
       lapply(stages, function(x) c(x$pre, x$post, x$files)),
@@ -167,11 +168,18 @@
   profile = NULL,
   cached = character(),
   interpreter_versions = NULL,
-  python_environment = NULL
+  python_environment = NULL,
+  quarto_profiles = NULL
 ) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
     on.exit(.set_envvar(previous), add = TRUE)
+  }
+  # A fresh replay uses the build's per-engine selection, including one-off
+  # overrides. Leave old records without Quarto evidence on the usual path.
+  if (length(quarto_profiles)) {
+    caller_quarto <- .set_envvar(c(QUARTO_PROFILE = NA_character_))
+    on.exit(.set_envvar(caller_quarto), add = TRUE)
   }
   restore_environment <- .build_env_start()
   on.exit(restore_environment(), add = TRUE, after = FALSE)
@@ -186,12 +194,15 @@
   }
   projr_yml_check()
   .yml_hooks_check_exist(NULL)
-  stages <- .stage_plan(.pipeline_plan("build"))
-  engines <- .build_planned_engines(stages, NULL, "patch", NULL)
+  quarto_profile <- quarto_profiles[["quarto_project"]]
+  stages <- .stage_plan(.pipeline_plan("build"), quarto_profile)
+  engines <- .build_planned_engines(stages, NULL, "patch", NULL, quarto_profile)
+  args <- lapply(quarto_profiles, function(profile) list(profile = profile))
+  args <- .build_args_quarto_profile(args, names(engines))
   .build_docs_check(engines)
-  .build_files_preflight(engines, stages, FALSE, list())
+  .build_files_preflight(engines, stages, FALSE, args)
   .build_files_check_missing("raw", TRUE)
-  sources <- .reproduce_sources(engines, stages)
+  sources <- .reproduce_sources(engines, stages, quarto_profile)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (
     any(names(engines) %in% c("quarto_project", "bookdown")) &&
@@ -273,7 +284,7 @@
       .stage_forced(stages, TRUE),
       restore_project,
       version_run_on_list = NULL,
-      args_by_engine = .build_args_quarto_profile(list(), names(engines))
+      args_by_engine = args
     )
     # Validate again before collecting files from native renderer output paths.
     dirs <- .reproduce_check_dirs(sources, native_cache)

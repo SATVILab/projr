@@ -533,8 +533,18 @@ test_that("invalid profile keys are rejected", {
       expect_error(projr_yml_check(), "profile.renv")
       writeLines("profile: {renv: '../bad'}", "_projr-local.yml")
       expect_error(projr_yml_check(), "profile.renv")
-      writeLines("profile: {renv: a}", "_projr-b.yml")
-      expect_error(.yml_get("b"), "default and local files")
+      for (invalid in c(
+        "[a, b]",
+        "{default: a}",
+        "{always: a}",
+        "{projr: a}",
+        "{projr: a, quarto: b}"
+      )) {
+        writeLines(paste("profile:", invalid), "_projr-b.yml")
+        expect_error(.yml_get("b"), "default and local files")
+      }
+      writeLines("profile: {renv: [a, b]}", "_projr-b.yml")
+      expect_error(.yml_get("b"), "profile.renv")
       unlink("_projr-b.yml")
       writeLines("profile: {projr: {other: a}}", "_projr-local.yml")
       expect_error(projr_yml_check(), "profile.projr")
@@ -700,9 +710,81 @@ test_that("profile.projr.always merges alongside default and selected profiles",
       expect_identical(projr_profile_get(), "remotes")
       expect_match(.profile_get_source(), "_projr.yml")
 
-      # A profile file listed in always still cannot contain a profile key.
+      # Always-loaded profiles cannot select further projr profiles.
       writeLines("profile: shared", ".projr/config/remotes.yml")
       expect_error(projr_yml_check(), "default and local files")
     }
   )
+})
+
+test_that("named profiles select Quarto and renv independently without recursion", {
+  withr::local_envvar(c(
+    PROJR_PROFILE = NA,
+    PROJR_RUN_CONFIG = NA,
+    RENV_PROFILE = NA,
+    QUARTO_PROFILE = NA
+  ))
+  for (nested in c(FALSE, TRUE)) {
+    root <- withr::local_tempdir()
+    withr::with_dir(root, {
+      if (nested) {
+        fs::dir_create(".projr/config")
+      }
+      file <- function(name) {
+        if (nested) {
+          file.path(".projr/config", paste0(name, ".yml"))
+        } else if (name == "default") {
+          "_projr.yml"
+        } else {
+          paste0("_projr-", name, ".yml")
+        }
+      }
+      writeLines(
+        c(
+          "profile:",
+          "  projr: {default: [analysis, site], always: common}",
+          "  quarto: base",
+          "  renv: base",
+          "build: {git: false, scripts: []}"
+        ),
+        file("default")
+      )
+      writeLines("profile: {quarto: shared, renv: shared}", file("common"))
+      writeLines("profile: {quarto: [draft, display]}", file("analysis"))
+      writeLines("profile: {quarto: print, renv: site}", file("site"))
+      expect_true(projr_yml_check())
+      expect_identical(.env_profile_get_quarto(), c("draft", "display"))
+      expect_identical(.profile_renv_resolve()$profile, "site")
+      expect_match(.profile_renv_resolve()$source, "site.yml", fixed = TRUE)
+      expect_identical(
+        .build_args_quarto_profile(
+          list(),
+          "quarto_document"
+        )$quarto_document$profile,
+        c("draft", "display")
+      )
+      withr::with_envvar(c(PROJR_PROFILE = "analysis"), {
+        expect_identical(.profile_renv_resolve()$profile, "shared")
+      })
+      expect_true(projr_profile_create_local())
+      expect_identical(.profile_renv_resolve()$profile, "site")
+      writeLines("profile: {renv: changed}", file("site"))
+      expect_identical(.profile_renv_resolve()$profile, "changed")
+      writeLines("profile: {quarto: local}", .yml_get_path("local"))
+      expect_identical(.env_profile_get_quarto(), "local")
+      expect_identical(.profile_renv_resolve()$profile, "changed")
+      withr::with_envvar(
+        c(RENV_PROFILE = "env", QUARTO_PROFILE = "preview, copy"),
+        {
+          expect_identical(.profile_renv_resolve()$profile, "env")
+          expect_identical(.env_profile_get_quarto(), c("preview", "copy"))
+          args <- list(quarto_document = list(profile = "argument"))
+          expect_identical(
+            .build_args_quarto_profile(args, "quarto_document"),
+            args
+          )
+        }
+      )
+    })
+  }
 })

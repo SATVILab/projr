@@ -100,13 +100,23 @@ its key. To select nothing, use `[]`.
 projr uses the first of these that names projr default profiles: the build's
 `profile` argument, `PROJR_PROFILE`, `profile` in `_projr-local.yml`, then
 `profile` in `_projr.yml`, and merges `profile.projr.always` after them so
-selected profiles override `always` profiles. For Quarto, the order is the
-`profile` option in `args_engine`, `QUARTO_PROFILE`, then the two files. For
-renv, the order is `RENV_PROFILE`, `profile.renv` in `_projr-local.yml`, then
-`profile.renv` in `_projr.yml`. Environment variables outrank the files, so a
-single run can select profiles without editing a tracked file, and
-`projr_reproduce()` can restore a build's recorded profiles. A named profile
-file cannot contain `profile`.
+selected profiles override `always` profiles.
+
+A named profile can select Quarto content and an renv library together.
+For example, put the following in `_projr-development.yml` and run
+`projr_build_dev(profile = "development")`.
+
+```yaml
+profile:
+  quarto: draft
+  renv: development
+```
+
+Each tool uses the first file that sets its own profile, starting with the
+local file, then the selected profiles, always-loaded profiles and the base
+file. An environment variable (`QUARTO_PROFILE` or `RENV_PROFILE`) overrides
+the files. Quarto's `profile` option in `args_engine` takes priority over
+`QUARTO_PROFILE`. A named file cannot select another projr profile.
 
 Builds freeze the merged settings for their checkout. Scripts, hooks and child
 renderers see those settings throughout the run, including after a script edits
@@ -125,16 +135,16 @@ one repository needs separate dependency sets—for example, a lightweight
 `report` profile for rendering figures and manuscripts alongside a heavier
 `analysis` profile for modelling or HPC runs.
 
-Set `profile.renv` in `_projr.yml` or `_projr-local.yml` to a single profile
+Set `profile.renv` in a configuration file to a single profile
 name (or set `RENV_PROFILE` in your environment). Precedence is:
 
 1. `RENV_PROFILE` environment variable (if non-empty)
 2. `profile.renv` in `_projr-local.yml`
-3. `profile.renv` in `_projr.yml`
+3. `profile.renv` in selected profiles, then always-loaded profiles
+4. `profile.renv` in `_projr.yml`
 
 Use `"default"` to explicitly select the root `renv.lock` (for example in
-`_projr-local.yml` to override a named profile in `_projr.yml`). As with other
-`profile` keys, named `_projr-<profile>.yml` files cannot set `profile.renv`.
+`_projr-local.yml` to override the active profile).
 
 When a renv profile is active, projr uses it consistently across the entire
 build:

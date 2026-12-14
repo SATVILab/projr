@@ -195,13 +195,21 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 
 .yml_normalize_profile <- function(yml, profile) {
   if ("profile" %in% names(yml) && !profile %in% c("default", "local")) {
-    stop(
-      "The profile key is read only from the default and local files, ",
-      "not from ",
-      basename(.yml_get_path(profile)),
-      ".",
-      call. = FALSE
-    )
+    value <- yml[["profile"]]
+    if (
+      !is.list(value) ||
+        is.null(names(value)) ||
+        !all(names(value) %in% c("quarto", "renv"))
+    ) {
+      stop(
+        "Only the default and local files can select projr profiles. ",
+        "Use profile.quarto or profile.renv in ",
+        basename(.yml_get_path(profile)),
+        ".",
+        call. = FALSE
+      )
+    }
+    .profile_config_value(value)
   }
   # Normalize the original spelling before merging profiles so their precedence holds.
   settings <- yml[["settings"]]

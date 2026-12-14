@@ -48,11 +48,22 @@
   settings <- lapply(layers, function(layer) {
     .profile_config_value(layer[["profile"]])
   })
-  profile_settings <- .profile_config_resolve(settings, base$paths, root)
-  profiles <- .profile_resolve_projr(env_profile, profile_settings$projr)
+  projr <- .profile_config_projr_resolve(settings, base$paths, root)
+  profiles <- .profile_resolve_projr(env_profile, projr)
   named <- .config_inputs(profiles, root)
   layers <- c(layers, .config_parse(named))
   merged <- .config_merge_layers(layers, profiles)
+  # Tool profiles can vary independently across the selected layers.
+  settings[profiles] <- lapply(layers[profiles], function(layer) {
+    .profile_config_value(layer[["profile"]])
+  })
+  settings <- settings[c("local", profiles, "default")]
+  paths <- c(base$paths, named$paths)
+  profile_settings <- list(
+    projr = projr,
+    quarto = .profile_tool_resolve("quarto", settings, paths, root),
+    renv = .profile_tool_resolve("renv", settings, paths, root)
+  )
   value <- list(
     root = root,
     env_profile = env_profile,

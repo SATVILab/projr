@@ -13,7 +13,8 @@
   cached = character(),
   interpreter_versions = NULL,
   python_environment = NULL,
-  cellar = NULL
+  cellar = NULL,
+  quarto_profiles = NULL
 ) {
   child_r <- .r_interpreter()
   root <- getwd()
@@ -168,7 +169,8 @@
       renv_profile,
       cached,
       interpreter_versions,
-      python_environment
+      python_environment,
+      quarto_profiles
     )
   )
 }
@@ -248,7 +250,8 @@
   renv_profile = NULL,
   cached = character(),
   interpreter_versions = NULL,
-  python_environment = NULL
+  python_environment = NULL,
+  quarto_profiles = NULL
 ) {
   if (method == "session") {
     message(
@@ -269,7 +272,8 @@
     version,
     cached = cached,
     interpreter_versions = interpreter_versions,
-    python_environment = python_environment
+    python_environment = python_environment,
+    quarto_profiles = quarto_profiles
   )
   available <- utils::installed.packages(
     lib.loc = unique(c(analysis_libs, .Library)),

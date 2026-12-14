@@ -81,7 +81,8 @@ projr_reproduce <- function(
       renv_profile,
       cached,
       interpreter_versions,
-      python_environment
+      python_environment,
+      quarto_profiles
     ) {
       dependencies <- .reproduce_run(
         build$version,
@@ -89,7 +90,8 @@ projr_reproduce <- function(
         renv_profile = renv_profile,
         cached = cached,
         interpreter_versions = interpreter_versions,
-        python_environment = python_environment
+        python_environment = python_environment,
+        quarto_profiles = quarto_profiles
       )
       c(
         .reproduce_compare(baseline),
@@ -281,7 +283,8 @@ projr_reproduce <- function(
     renv_profile = renv_profile,
     cached = cached,
     interpreter_versions = record$interpreter_versions,
-    python_environment = record$python_environment
+    python_environment = record$python_environment,
+    quarto_profiles = record[["quarto_profiles"]]
   )
 }
 

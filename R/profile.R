@@ -343,13 +343,16 @@ projr_profile_get <- function() {
       source = "default"
     ))
   }
+  if (kind != "projr") {
+    return(.config_current()$profile_settings[[kind]])
+  }
   files <- c(default = "default", local = "local")
   paths <- vapply(files, .yml_get_path, character(1), root = root)
   settings <- lapply(files, .profile_config_read)
-  .profile_config_resolve(settings, paths, root)[[kind]]
+  .profile_config_projr_resolve(settings, paths, root)
 }
 
-.profile_config_resolve <- function(settings, paths, root) {
+.profile_config_projr_resolve <- function(settings, paths, root) {
   pick_projr <- function(field) {
     for (file in c("local", "default")) {
       val <- settings[[file]]$projr[[field]]
@@ -365,39 +368,24 @@ projr_profile_get <- function() {
   default <- pick_projr("default")
   always <- pick_projr("always")
 
-  quarto <- list(profile = character(), source = "default")
-  for (file in c("local", "default")) {
-    val <- settings[[file]]$quarto
-    if (!is.null(val)) {
-      quarto <- list(
-        profile = val,
-        source = paste0("profile in ", fs::path_rel(paths[[file]], root))
-      )
-      break
-    }
-  }
-
-  renv <- list(profile = character(), source = "default")
-  for (file in c("local", "default")) {
-    val <- settings[[file]]$renv
-    if (!is.null(val)) {
-      renv <- list(
-        profile = val,
-        source = paste0("profile in ", fs::path_rel(paths[[file]], root))
-      )
-      break
-    }
-  }
-
   list(
-    projr = list(
-      profile = default$value,
-      always = always$value,
-      source = default$source %||% always$source %||% "default"
-    ),
-    quarto = quarto,
-    renv = renv
+    profile = default$value,
+    always = always$value,
+    source = default$source %||% always$source %||% "default"
   )
+}
+
+.profile_tool_resolve <- function(kind, settings, paths, root) {
+  for (file in names(settings)) {
+    val <- settings[[file]][[kind]]
+    if (!is.null(val)) {
+      return(list(
+        profile = val,
+        source = paste0("profile in ", fs::path_rel(paths[[file]], root))
+      ))
+    }
+  }
+  list(profile = character(), source = "default")
 }
 
 .profile_renv_resolve <- function() {
