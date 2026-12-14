@@ -66,6 +66,10 @@ measure <- function(
 }
 
 project <- function(config) {
+  # The same harness also runs against releases before ordered steps.
+  if ("scripts" %in% names(formals(projr_build_dev))) {
+    config <- sub("steps:", "scripts:", config, fixed = TRUE)
+  }
   path <- withr::local_tempdir(.local_envir = parent.frame())
   withr::local_dir(path, .local_envir = parent.frame())
   writeLines(c(config, "settings: {hashing: {cores: 1}}"), "_projr.yml")
