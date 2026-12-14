@@ -442,8 +442,7 @@ projr_init_git <- function(commit = TRUE) {
     .cli_debug("_output.yml already exists, so skipping.")
     return(invisible(FALSE))
   }
-  init_engine_bookdown_contents_output() |>
-    yaml::write_yaml(path_yml)
+  yaml::write_yaml(list(`bookdown::gitbook` = "default"), path_yml)
   .newline_append(path_yml)
   .cli_info("Created _output.yml.")
   invisible(TRUE)
