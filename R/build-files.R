@@ -33,14 +33,27 @@
   }
 }
 
-.build_files_check_missing <- function(class, output_run) {
+.build_files_preflight_raw <- function(sources, output_run) {
+  pending <- names(.source_by_label(Filter(
+    function(source) source$cue != "never",
+    sources
+  )))
+  # Defer warnings until the final check after fetching.
+  suppressWarnings(.build_files_check_missing("raw", output_run, pending))
+}
+
+.build_files_check_missing <- function(
+  class,
+  output_run,
+  pending = character()
+) {
   # A replay reports an absent output as a difference after collection.
   if (class == "output" && isTRUE(.build_user_state$current$replay)) {
     return(invisible(NULL))
   }
   groups <- .build_file_groups(class)
   labels <- names(groups)
-  for (label in labels[.files_class(labels) == class]) {
+  for (label in setdiff(labels[.files_class(labels) == class], pending)) {
     group <- groups[[label]]
     present <- .build_files_present(unname(group$paths))
     missing <- setdiff(group$paths, present)
@@ -129,12 +142,7 @@
   invisible(NULL)
 }
 
-# A native site or book renderer can replace its entire output directory.
-# Validate that target before hooks and again just before handing it over.
-.build_native_project_check <- function(engine, options, inputs = character()) {
-  if (.build_docs_collect()) {
-    return(invisible(NULL))
-  }
+.build_native_project_output <- function(engine, options) {
   if (engine == "bookdown") {
     path <- options$output_dir %||% .yml_bd_get_output_dir() %||% "_book"
   } else {
@@ -155,6 +163,16 @@
       }
     }
   }
+  path
+}
+
+# A native site or book renderer can replace its entire output directory.
+# Validate that target before hooks and again just before handing it over.
+.build_native_project_check <- function(engine, options, inputs = character()) {
+  if (.build_docs_collect()) {
+    return(invisible(NULL))
+  }
+  path <- .build_native_project_output(engine, options)
   if (is.null(path)) {
     return(invisible(NULL))
   }
@@ -186,7 +204,8 @@
   stages,
   is_dev,
   args,
-  readme = FALSE
+  readme = FALSE,
+  inspect_quarto = TRUE
 ) {
   if (inherits(engines, "error")) {
     return(invisible(NULL))
@@ -196,7 +215,7 @@
   }
   scripts <- c(
     unlist(engines, use.names = FALSE),
-    .build_document_sources(engines, quarto_profile = quarto_profile),
+    .build_document_sources(engines, quarto_profile, inspect_quarto),
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE

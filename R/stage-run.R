@@ -358,14 +358,9 @@
   post <- identical(clear_output, "post")
   staged_only <- if (post) .yml_dir_get_label_clear(NULL)
   outputs <- NULL
-  reason <- if (force) {
-    "forced"
-  } else if (shared) {
-    "shared R session"
-  } else if (!reuse) {
-    "reuse not requested"
-  } else if (post && length(stage$output_files)) {
-    "output files are cleared after the build"
+  reason <- .stage_run_reason(stage, force, shared, post)
+  reason <- if (!is.null(reason)) {
+    reason
   } else if (!software$pinned) {
     "software environment is unpinned"
   } else if (!inputs$complete) {
@@ -444,4 +439,16 @@
   finish()
   completed <- TRUE
   invisible(result)
+}
+
+.stage_run_reason <- function(stage, force, shared, post) {
+  if (force) {
+    "forced"
+  } else if (shared) {
+    "shared R session"
+  } else if (!isTRUE(stage$reuse)) {
+    "reuse not requested"
+  } else if (post && length(stage$output_files)) {
+    "output files are cleared after the build"
+  }
 }

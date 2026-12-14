@@ -259,3 +259,20 @@
   }
   invisible(NULL)
 }
+
+.packages_tool <- function(
+  operation,
+  tool = .packages_settings()$tool,
+  managed = .packages_managed()
+) {
+  if (tool != "auto") {
+    return(tool)
+  }
+  if (operation == "restore") {
+    return(.packages_restore_tool(managed))
+  }
+  if (operation == "snapshot" && .packages_renvvv_available()) {
+    return("renvvv")
+  }
+  .packages_snapshot_fallback()
+}

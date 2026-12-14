@@ -59,6 +59,7 @@ reference:
   - projr_remote_prune
   - projr_reconcile
   - projr_build_check_packages
+  - projr_build_plan
   - projr_comp_clone
   - projr_uv_install
   - projr_cache_clear

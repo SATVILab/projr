@@ -359,11 +359,7 @@ projr_build_dev <- function(
   clear_staging = NULL,
   fetch = TRUE
 ) {
-  if (is.logical(fetch)) {
-    .assert_flag(fetch, TRUE)
-  } else {
-    .assert_in_single(fetch, c("if-empty", "if-change", "always"), TRUE)
-  }
+  .build_fetch_check(fetch)
   old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
   on.exit(setwd(old_wd), add = TRUE)
   .build(
@@ -441,13 +437,7 @@ projr_build_dev <- function(
     old_profile <- .set_envvar(c(PROJR_PROFILE = unname(profile)))
     on.exit(.set_envvar(old_profile), add = TRUE, after = FALSE)
   }
-  if (!is.null(pipeline)) {
-    if (!is.null(steps)) {
-      stop("Use either steps or pipeline.", call. = FALSE)
-    }
-    .assert_chr(pipeline, TRUE, nm = "pipeline")
-    steps <- list(list(pipeline = pipeline))
-  }
+  steps <- .build_steps(steps, pipeline)
   root <- getwd()
   recovery <- .build_recovery_guard(
     root,
@@ -472,21 +462,12 @@ projr_build_dev <- function(
   child_r <- .r_interpreter(r_settings)
   .interpreter_check(child_r$version, r_settings, "Child R")
   child_r$library <- .analysis_library(r_settings$library)
-  .version_history_check()
-  current_version <- .version_get_v(required = FALSE)
-  output_run <- .build_get_output_run(bump_component)
-  version_run_on_list <- if (output_run) {
-    .version_run_onwards_get(bump_component, initial = .version_initial())
-  }
-  dev_successor <- if (!output_run) .build_pending_dev_version()
-  initial_dev <- if (!output_run && is.null(current_version)) {
-    .version_initial_dev()
-  }
-  version <- if (output_run) {
-    version_run_on_list$desc[["run"]]
-  } else {
-    dev_successor %||% current_version %||% initial_dev
-  }
+  versions <- .build_versions(bump_component)
+  current_version <- versions$current
+  output_run <- versions$output_run
+  version_run_on_list <- versions$release
+  dev_successor <- versions$successor
+  version <- versions$proposed
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
   }
@@ -507,13 +488,7 @@ projr_build_dev <- function(
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   pipeline_plan <- .pipeline_plan(mode)
-  quarto_profile <- if (is.list(args_engine)) {
-    if (is.list(args_engine[["quarto_project"]])) {
-      args_engine[["quarto_project"]][["profile"]]
-    } else {
-      args_engine[["profile"]]
-    }
-  }
+  quarto_profile <- .build_quarto_override(args_engine)
   stages <- .stage_plan(pipeline_plan, quarto_profile, sources = sources)
   .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
@@ -994,7 +969,7 @@ projr_build_dev <- function(
 ) {
   .cli_step("Checking project configuration")
 
-  .build_docs_check(engines)
+  .build_docs_check(engines, documents)
   .yml_hooks_check_exist(NULL, .pipeline_mode(bump_component))
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
@@ -1025,6 +1000,7 @@ projr_build_dev <- function(
   if (output_run) {
     .build_exit_if_behind_upstream(output_run)
   }
+  .build_files_preflight_raw(sources, output_run)
   .source_check_download_tokens(sources)
   .build_pre_remotes_prepare(
     bump_component = bump_component,
@@ -1406,5 +1382,60 @@ projr_build_dev <- function(
   released <- .version_completed_file()
   if (!is.null(released) && identical(.buildlog_last_version(), released)) {
     .version_dev_successor()
+  }
+}
+
+
+.build_steps <- function(steps, pipeline) {
+  if (!is.null(pipeline)) {
+    if (!is.null(steps)) {
+      stop("Use either steps or pipeline.", call. = FALSE)
+    }
+    .assert_chr(pipeline, TRUE, nm = "pipeline")
+    steps <- list(list(pipeline = pipeline))
+  }
+  steps
+}
+
+.build_quarto_override <- function(args_engine) {
+  if (is.list(args_engine)) {
+    if (is.list(args_engine[["quarto_project"]])) {
+      args_engine[["quarto_project"]][["profile"]]
+    } else {
+      args_engine[["profile"]]
+    }
+  }
+}
+
+.build_versions <- function(bump_component) {
+  .version_history_check()
+  current_version <- .version_get_v(required = FALSE)
+  output_run <- .build_get_output_run(bump_component)
+  version_run_on_list <- if (output_run) {
+    .version_run_onwards_get(bump_component, initial = .version_initial())
+  }
+  dev_successor <- if (!output_run) .build_pending_dev_version()
+  initial_dev <- if (!output_run && is.null(current_version)) {
+    .version_initial_dev()
+  }
+  version <- if (output_run) {
+    version_run_on_list$desc[["run"]]
+  } else {
+    dev_successor %||% current_version %||% initial_dev
+  }
+  list(
+    current = current_version,
+    proposed = version,
+    output_run = output_run,
+    release = version_run_on_list,
+    successor = dev_successor
+  )
+}
+
+.build_fetch_check <- function(fetch) {
+  if (is.logical(fetch)) {
+    .assert_flag(fetch, TRUE)
+  } else {
+    .assert_in_single(fetch, c("if-empty", "if-change", "always"), TRUE)
   }
 }

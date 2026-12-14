@@ -17,7 +17,10 @@ the original scripts, documents, data paths and working directories intact.
    each `pipeline` entry in place. An explicit `dev.steps` replaces that list,
    even when empty. Inherited pipelines skip their pipeline and stage hooks
    in development. Record the active projr, Quarto and renv profiles. They
-   can change inputs, rendered content and libraries.
+   can change inputs, rendered content and libraries. Run
+   `projr::projr_build_plan("dev")` and `projr::projr_build_plan()` to
+   check both modes offline. Read the selected scripts and hooks before
+   approving execution. The preview cannot predict everything they do.
 3. **Map the original workflow.** Record execution order, renderer working
    directories, downloads and writes. Use directory labels for whole trees
    and `files.raw` or `files.output` for individual files in place. Declare
