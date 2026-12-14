@@ -247,8 +247,11 @@ Credentials are never written to <code>_projr.yml</code>.</p></dd>
 
 
 <dt id="arg-path-style">path_style<a class="anchor" aria-label="anchor" href="#arg-path-style"></a></dt>
-<dd><p>logical or NULL. Path-style requests; on by default when
-<code>endpoint</code> is set.</p></dd>
+<dd><p>logical or NULL. TRUE puts the bucket in the URL path.
+NULL uses path style with an explicit <code>endpoint</code> and the SDK default
+otherwise. FALSE requests a bucket hostname where supported. Custom
+endpoints require HTTPS, a compatible bucket name and a version of
+<code>paws.storage</code> that supports <code>s3_virtual_address</code> for bucket hostnames.</p></dd>
 
 
 <dt id="arg-repo-type">repo_type<a class="anchor" aria-label="anchor" href="#arg-repo-type"></a></dt>

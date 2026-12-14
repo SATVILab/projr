@@ -2,6 +2,11 @@
 
 ## projr (development version)
 
+- Inspect a development or production build offline before approving it
+  with
+  [`projr_build_plan()`](https://satvilab.github.io/projr/reference/projr_build_plan.md)
+  ([\#1359](https://github.com/SATVILab/projr/issues/1359)).
+
 - Set `settings.r.library` to an existing path or `renv` to run analysis
   code with its own packages. Build tools use the calling R session’s
   libraries. Leave the setting out for the usual behaviour
@@ -60,6 +65,12 @@
   `remotes.github` or download directly with
   `projr_get_github(repo = ..., tag = ...)`
   ([\#1384](https://github.com/SATVILab/projr/issues/1384)).
+
+- Projr signs S3 transfers when a connection becomes available and signs
+  each retry again. Set `path-style: false` to request bucket hostnames
+  on custom HTTPS endpoints with a compatible SDK. Custom endpoints
+  still use path style by default
+  ([\#1312](https://github.com/SATVILab/projr/issues/1312)).
 
 - Use
   [`projr_packages_restore()`](https://satvilab.github.io/projr/reference/projr_packages_restore.md)

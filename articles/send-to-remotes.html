@@ -373,10 +373,11 @@ supports conditional uploads so projr can claim the archive before
 writing. Projr uses AWS Signature Version 4 for presigned URLs.</p>
 <p>S3 file transfers use up to eight concurrent requests by default. Set
 <code>PROJR_S3_CONCURRENCY</code> to adjust this limit. Concurrent
-transfers retry individual requests on HTTP 429 and 5xx responses. Large
-uploads still use multipart transfers. With libcurl older than 8.4.0 and
-a download size limit enabled, downloads run sequentially to enforce
-that limit.</p>
+transfers retry individual requests on HTTP 429 and 5xx responses. Projr
+signs each request when a connection is available and signs it again on
+retry. Large uploads use multipart transfers. With libcurl older than
+8.4.0 and a download size limit enabled, downloads run sequentially to
+enforce that limit.</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
 <span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">s3</span><span class="kw">:</span></span>
 <span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
@@ -424,11 +425,21 @@ profile).</td>
 </tr>
 <tr class="even">
 <td><code>path-style</code></td>
-<td>Path-style requests; on by default when <code>endpoint</code> is
-set.</td>
+<td>Use <code>true</code> to put the bucket in the URL path. By default
+projr uses path style with an explicit <code>endpoint</code> and the SDK
+default otherwise.</td>
 </tr>
 </tbody>
 </table>
+<p>If your provider uses
+<code>https://my-analysis.objects.example.org/file</code>, set
+<code>endpoint: https://objects.example.org</code> and
+<code>path-style: false</code>. This asks the SDK to put the bucket in
+the hostname. Custom endpoints retain path style on HTTP loopback
+servers, with incompatible bucket names such as names containing a
+period, or when <code><a href="https://rdrr.io/pkg/paws.common/man/set_service_parameter.html" class="external-link">paws.storage::config()</a></code> lacks the
+<code>s3_virtual_address</code> option. For path style the same file
+lives at <code>https://objects.example.org/my-analysis/file</code>.</p>
 <p>Register it from R with <code><a href="../reference/projr_yml_remote_add.html">projr_yml_remote_add_s3()</a></code>, then
 select it with <code><a href="../reference/projr_yml_select_remote.html">projr_yml_dest_add()</a></code>, or do both at once
 with <code><a href="../reference/projr_yml_dest_add_s3.html">projr_yml_dest_add_s3()</a></code>:</p>

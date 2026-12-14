@@ -323,9 +323,11 @@ URLs.
 
 S3 file transfers use up to eight concurrent requests by default. Set
 `PROJR_S3_CONCURRENCY` to adjust this limit. Concurrent transfers retry
-individual requests on HTTP 429 and 5xx responses. Large uploads still
-use multipart transfers. With libcurl older than 8.4.0 and a download
-size limit enabled, downloads run sequentially to enforce that limit.
+individual requests on HTTP 429 and 5xx responses. Projr signs each
+request when a connection is available and signs it again on retry.
+Large uploads use multipart transfers. With libcurl older than 8.4.0 and
+a download size limit enabled, downloads run sequentially to enforce
+that limit.
 
 ``` yaml
 remotes:
@@ -347,7 +349,16 @@ build:
 | `endpoint` | HTTPS service URL for an S3-compatible provider. Omit for AWS. Local emulators can use HTTP on `localhost`, `127.0.0.1` or `[::1]`. |
 | `region` | Defaults to `us-east-1`. |
 | `aws-profile` | A named profile in your AWS credentials file (not a projr profile). |
-| `path-style` | Path-style requests; on by default when `endpoint` is set. |
+| `path-style` | Use `true` to put the bucket in the URL path. By default projr uses path style with an explicit `endpoint` and the SDK default otherwise. |
+
+If your provider uses `https://my-analysis.objects.example.org/file`,
+set `endpoint: https://objects.example.org` and `path-style: false`.
+This asks the SDK to put the bucket in the hostname. Custom endpoints
+retain path style on HTTP loopback servers, with incompatible bucket
+names such as names containing a period, or when
+[`paws.storage::config()`](https://rdrr.io/pkg/paws.common/man/set_service_parameter.html)
+lacks the `s3_virtual_address` option. For path style the same file
+lives at `https://objects.example.org/my-analysis/file`.
 
 Register it from R with
 [`projr_yml_remote_add_s3()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md),

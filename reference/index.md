@@ -32,6 +32,8 @@ Main functions for project workflow
   : Reconcile projr bookkeeping after a Git merge
 - [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
   : Check if required packages for build are available
+- [`projr_build_plan()`](https://satvilab.github.io/projr/reference/projr_build_plan.md)
+  : Preview a development or production build
 - [`projr_comp_clone()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
   [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
   : Clone and build the projects of a compendium

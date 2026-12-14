@@ -403,6 +403,17 @@ may reuse the same checkout’s populated analysis library. Keep parent
 checks and render processes on the chosen project library and restore
 the calling session on exit.
 
+### Build preview
+
+Keep
+[`projr_build_plan()`](https://satvilab.github.io/projr/reference/projr_build_plan.md)
+and the actual build on the same decision helpers. Include one-off
+arguments, empty selections and the starter in memory. Inspection must
+work in an unapproved checkout. Never activate a project, execute a
+configured interpreter or filter, install packages, contact a remote or
+write project files during inspection. Label conditional decisions,
+including stage reuse, package preparation and remote deletion.
+
 ### Build script selection and rendering
 
 - Use ordered `build.steps` and `dev.steps`. Omitted development steps
@@ -870,6 +881,11 @@ protected from cleanup and replay.
   credentials in `_projr.yml`. Reuse S3 clients only within one build or
   standalone remote operation, keyed by endpoint, region, profile and
   effective addressing mode. Release them on success and failure.
+  Default to path style with an explicit endpoint and the SDK default
+  otherwise. On custom HTTPS endpoints request virtual hosting for
+  explicit `path-style: false` when the SDK supports it. Keep HTTP on
+  loopback. Sign each queued transfer and retry as a connection becomes
+  available.
 - `remotes.hf.<title>` (`repo` required; `repo-type`, `revision`,
   `prefix`, `token`) uses the same layout in a Hugging Face Hub
   repository (`R/remote-hf.R`, transport in `R/remote-hf-client.R`).

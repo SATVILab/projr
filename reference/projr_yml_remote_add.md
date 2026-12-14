@@ -199,8 +199,11 @@ projr_yml_remote_add_hf(
 
 - path_style:
 
-  logical or NULL. Path-style requests; on by default when `endpoint` is
-  set.
+  logical or NULL. TRUE puts the bucket in the URL path. NULL uses path
+  style with an explicit `endpoint` and the SDK default otherwise. FALSE
+  requests a bucket hostname where supported. Custom endpoints require
+  HTTPS, a compatible bucket name and a version of `paws.storage` that
+  supports `s3_virtual_address` for bucket hostnames.
 
 - repo_type:
 
