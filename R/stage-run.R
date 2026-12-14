@@ -48,6 +48,26 @@
   invisible(TRUE)
 }
 
+.stage_directory_entries <- function(path, exclude = NULL, recovery = FALSE) {
+  tree <- function(roots) {
+    if (!recovery || .is_windows()) {
+      return(fs::dir_ls(roots, recurse = TRUE, all = TRUE))
+    }
+    # Inspect original names before dir_ls() converts backslashes to slashes.
+    entries <- fs::dir_map(roots, identity, recurse = TRUE, all = TRUE)
+    fs::path_tidy(.build_recovery_names(as.character(entries)))
+  }
+  if (is.null(exclude) || (recovery && !length(exclude))) {
+    return(tree(path))
+  }
+  top <- file.path(path, .content_cache_entries(path, exclude))
+  if (recovery) {
+    .build_recovery_names(top)
+  }
+  dirs <- top[fs::is_dir(top, follow = FALSE)]
+  c(top, if (length(dirs)) tree(dirs))
+}
+
 # Include empty directories, hidden files and the distinction between an empty
 # and a missing root. Links and special files have no portable byte snapshot.
 .stage_directory <- function(
@@ -67,13 +87,7 @@
   if (fs::is_link(path)) {
     return(NA_character_)
   }
-  entries <- if (is.null(exclude)) {
-    fs::dir_ls(path, recurse = TRUE, all = TRUE)
-  } else {
-    top <- file.path(path, .content_cache_entries(path, exclude))
-    dirs <- top[fs::is_dir(top, follow = FALSE)]
-    c(top, if (length(dirs)) fs::dir_ls(dirs, recurse = TRUE, all = TRUE))
-  }
+  entries <- .stage_directory_entries(path, exclude, recovery)
   entries <- sort(as.character(entries), method = "radix")
   info <- fs::file_info(entries, follow = FALSE)
   types <- as.character(info$type)

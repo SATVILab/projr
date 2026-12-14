@@ -332,6 +332,41 @@ test_that("continuing once leaves the backup and blocks rollback over a newer bu
   Sys.getenv("PROJR_BUILD_LOCK")
 }
 
+test_that("recovery preserves late edits to ambiguous Unix filenames", {
+  skip_on_os("windows")
+  project <- .recover_fixture()
+  .recover_save(changes = {
+    writeLines("new", "reports/data")
+    writeLines("second", "reports/.\\data")
+  })
+  writeLines("later edit", "reports/.\\data")
+  preview <- suppressMessages(projr_build_recover())
+  expect_match(preview$blocked$reports, "backslash")
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = preview$confirm
+  )))
+  expect_identical(readLines("reports/.\\data"), "later edit")
+  expect_identical(readLines("reports/data"), "new")
+})
+
+test_that("backslashes block snapshots and automatic rollback before replacing files", {
+  skip_on_os("windows")
+  project <- .recover_fixture()
+  dir.create("reports/sub")
+  writeLines("one", "reports/sub/data")
+  writeLines("two", "reports/sub\\data")
+  expect_error(.build_recovery_start(project, "0.0.2"), "backslash")
+  expect_error(.build_recovery_signature("reports", "raw"), "backslash")
+  expect_identical(readLines("reports/sub\\data"), "two")
+  unlink("reports/sub\\data")
+  .build_recovery_start(project, "0.0.2")
+  writeLines("later", "reports/sub\\data")
+  expect_message(expect_false(.build_recovery_restore()), "backslash")
+  expect_identical(readLines("reports/sub\\data"), "later")
+  expect_identical(readLines("reports/sub/data"), "one")
+})
+
 test_that("choosing and acknowledging one attempt leaves the other unresolved", {
   project <- .recover_fixture()
   first <- .recover_save()

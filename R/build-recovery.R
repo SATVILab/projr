@@ -322,6 +322,21 @@
   }
 }
 
+# A literal Unix backslash can make fs read a different file after path tidying.
+.build_recovery_names <- function(paths) {
+  if (!.is_windows()) {
+    unsafe <- grepl("\\", paths, fixed = TRUE, useBytes = TRUE)
+    if (any(unsafe)) {
+      stop(
+        "Cannot verify a filename with a literal backslash during recovery: ",
+        encodeString(paths[unsafe][[1L]]),
+        call. = FALSE
+      )
+    }
+  }
+  paths
+}
+
 .build_recovery_signature <- function(path, reserved) {
   signature <- .stage_directory(
     path,
@@ -360,6 +375,9 @@
     }
   }
   if (dir.exists(path)) {
+    if (!.is_windows()) {
+      .stage_directory_entries(path, entry$reserved, recovery = TRUE)
+    }
     targets <- if (length(entry$reserved)) {
       file.path(path, .content_cache_entries(path, entry$reserved))
     } else {
@@ -620,7 +638,8 @@
   to <- fs::path_norm(to)
   if (length(reserved)) {
     fs::dir_create(to, mode = "0700")
-    for (entry in .content_cache_entries(from, reserved)) {
+    entries <- .build_recovery_names(.content_cache_entries(from, reserved))
+    for (entry in entries) {
       src <- file.path(from, entry)
       dst <- file.path(to, entry)
       fs::dir_create(dirname(dst), mode = "0700")
@@ -642,7 +661,10 @@
     return(invisible(to))
   }
   fs::dir_create(to, mode = "0700")
-  entries <- fs::dir_info(from, all = TRUE, recurse = TRUE)
+  entries <- fs::file_info(
+    .stage_directory_entries(from, recovery = TRUE),
+    follow = FALSE
+  )
   if (anyNA(entries$type)) {
     fs::dir_copy(from, to)
     return(invisible(to))
