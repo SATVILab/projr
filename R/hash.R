@@ -223,21 +223,16 @@
 
 .hash_spec_detect <- function(hashes) {
   values <- unname(as.character(hashes))
-  values <- values[!is.na(values) & nzchar(values)]
+  values <- values[.hash_is_valid(values)]
   if (!length(values)) {
     return(NULL)
   }
-  specs <- Filter(Negate(is.null), lapply(values, .hash_spec_one))
-  if (!length(specs)) {
-    return(NULL)
-  }
-  first <- specs[[1L]]
-  if (length(specs) > 1L) {
-    for (other in specs[-1L]) {
-      if (!identical(other, first)) {
-        return(list(mixed = TRUE, default = first))
-      }
-    }
+  first <- .hash_spec_one(values[[1L]])
+  # A bare MD5 has the empty prefix. Compare formats in one pass without
+  # allocating a separate metadata list for every file in the snapshot.
+  formats <- sub("[0-9a-f]+$", "", values)
+  if (any(formats != formats[[1L]])) {
+    return(list(mixed = TRUE, default = first))
   }
   first
 }

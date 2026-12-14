@@ -118,7 +118,7 @@ projr_restore <- function(
   restore(check_only = FALSE)
 }
 
-.restore_labels <- function(label, groups = .yml_files_get()) {
+.restore_labels <- function(label, groups = .yml_files_get(expand = FALSE)) {
   if (is.null(label)) {
     return(.files_raw_labels())
   }
@@ -134,6 +134,17 @@ projr_restore <- function(
   labels
 }
 
+# An in-place restore may touch only names recorded for this version. Extra
+# matches in the checkout are independent even when clear = TRUE.
+.restore_group_paths <- function(label, files) {
+  paths <- names(files) %||% character()
+  allowed <- .files_check(candidates = paths)[[label]]$paths
+  if (!all(paths %in% allowed)) {
+    stop("Archive contains undeclared paths for ", label, ".", call. = FALSE)
+  }
+  paths
+}
+
 .restore_checkout <- function(
   label,
   version,
@@ -143,7 +154,7 @@ projr_restore <- function(
   patterns,
   if_empty
 ) {
-  groups <- .yml_files_get()
+  groups <- .yml_files_get(expand = FALSE)
   labels <- .restore_labels(label, groups)
   if (!length(labels)) {
     return(invisible(FALSE))
@@ -154,9 +165,6 @@ projr_restore <- function(
       'version = "current" supports files only for a file group.',
       call. = FALSE
     )
-  }
-  if (length(virtual)) {
-    .files_check()
   }
   .dir_require_writable_labels(setdiff(labels, virtual), "restore")
   version <- .restore_build_version(version)
@@ -182,6 +190,12 @@ projr_restore <- function(
   snapshots <- lapply(labels, function(label) {
     .restore_build_snapshot(project$store, project$csv, label, version)
   })
+  if (is.null(patterns) && !if_empty) {
+    for (i in which(labels %in% virtual)) {
+      name <- labels[[i]]
+      groups[[name]]$paths <- .restore_group_paths(name, snapshots[[i]]$files)
+    }
+  }
   paths <- vapply(
     labels,
     function(label) {
@@ -225,9 +239,7 @@ projr_restore <- function(
         files = patterns,
         context = name
       ))
-      if (!all(picked %in% groups[[name]]$paths)) {
-        stop("Archive contains undeclared paths for ", name, ".", call. = FALSE)
-      }
+      picked <- .restore_group_paths(name, files[picked])
       if (if_empty) {
         picked <- setdiff(picked, .build_files_present(picked))
       }
@@ -460,6 +472,25 @@ projr_restore <- function(
         }
         sources <- c(resolved_sources[!unavailable], unname(origins))
         producer <- resolved$producer %||% producer
+      }
+      # A missing checkout snapshot can be supplied by the archive.
+      for (i in which(release & labels %in% virtual)) {
+        if (!is.null(snapshots[[i]]$files)) {
+          next
+        }
+        label <- labels[[i]]
+        archive <- utils::tail(
+          Filter(function(s) s$type != "zenodo", sources),
+          1L
+        )[[1L]]
+        recovered <- .restore_build_snapshot(
+          archive$store,
+          archive$csv,
+          label,
+          version
+        )
+        groups[[label]]$paths <- .restore_group_paths(label, recovered$files)
+        existing[[label]] <- NULL
       }
       producer$hashing <- .yml_settings_hashing()
       if (any(todo)) {
@@ -773,8 +804,8 @@ projr_restore <- function(
   } else if (isTRUE(spec$mixed) && !is.null(names(expected))) {
     out <- character(length(files))
     names(out) <- files
-    specs <- lapply(files, function(f) {
-      if (f %in% names(expected)) .hash_spec_one(expected[[f]]) else NULL
+    specs <- lapply(match(files, names(expected)), function(i) {
+      if (!is.na(i)) .hash_spec_one(expected[[i]]) else NULL
     })
     keys <- vapply(
       specs,

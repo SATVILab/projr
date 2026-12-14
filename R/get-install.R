@@ -806,7 +806,7 @@
   paths
 }
 
-.get_project_group_paths <- function(source, label) {
+.get_project_group_paths <- function(source, label, recorded) {
   if (!startsWith(label, "files-")) {
     return(NULL)
   }
@@ -816,6 +816,10 @@
     return(NULL)
   }
   paths <- unname(.yml_files_paths(group$paths, key))
+  recorded <- recorded %||% character()
+  candidates <- recorded[!.files_excluded(recorded)]
+  paths <- .files_expand(list(paths = paths), candidates)$paths
+  paths <- intersect(recorded, paths)
   targets <- .files_targets(paths, source$root)
   paths[file.exists(targets)]
 }
@@ -831,9 +835,10 @@
   archived_empty = FALSE
 ) {
   if (source$type == "project") {
-    files <- .get_project_group_paths(source, label)
+    expected <- .get_expected(snap)
+    files <- .get_project_group_paths(source, label, names(expected))
     if (!is.null(files)) {
-      if (!setequal(files, names(snap$files))) {
+      if (!setequal(files, names(expected))) {
         return(FALSE)
       }
       fs::dir_create(dest)
@@ -841,8 +846,8 @@
         return(FALSE)
       }
       return(identical(
-        .restore_build_hashes(dest, hashing, expected = snap$files),
-        snap$files
+        .restore_build_hashes(dest, hashing, expected = expected),
+        expected
       ))
     }
     path <- if (label == "data") "data" else source$dirs[[label]]$path
@@ -1057,6 +1062,16 @@
   snap$files[names(snap$files) %in% snap$fetch]
 }
 
+# Only the listing uses "." for the empty prefix. Mark that exact string
+# when the label shares the root with metadata. Keep download keys unchanged.
+.get_listing_root <- function(key, source) {
+  root <- if (nzchar(key)) key else "."
+  if (!source$append && source$structure == "latest") {
+    attr(root, "label_at_root") <- TRUE
+  }
+  root
+}
+
 # Read a label's files for `version` (or an earlier matching snapshot) from an
 # S3 source, then verify names and hashes against the snapshot.
 .get_s3_label <- function(source, label, version, snap, dest, hashing) {
@@ -1074,10 +1089,7 @@
       pre = FALSE,
       empty = FALSE
     ))
-    if (!source$append && source$structure == "latest") {
-      attr(key, "label_at_root") <- TRUE
-    }
-    files <- .remote_file_ls_s3(if (nzchar(key)) key else ".")
+    files <- .remote_file_ls_s3(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next
     }
@@ -1116,10 +1128,7 @@
       pre = FALSE,
       empty = FALSE
     ))
-    if (!source$append && source$structure == "latest") {
-      attr(key, "label_at_root") <- TRUE
-    }
-    files <- .remote_file_ls_hf(if (nzchar(key)) key else ".")
+    files <- .remote_file_ls_hf(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next
     }

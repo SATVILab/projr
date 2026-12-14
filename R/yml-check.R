@@ -766,7 +766,7 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_build_check_dest <- function(profile) {
   yml <- .yml_get(profile)
-  labels <- c(names(yml[["directories"]]), names(.yml_files_get(profile)))
+  labels <- c(names(yml[["directories"]]), .files_labels(profile))
   if (!is.null(profile)) {
     # A single profile's file is read unresolved.
     .yml_build_legacy_stop(yml[["build"]])

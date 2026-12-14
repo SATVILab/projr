@@ -878,9 +878,7 @@
           call. = FALSE
         )
       }
-      if (
-        length(select) || any(names(from) %in% names(.yml_files_get(profile)))
-      ) {
+      if (length(select) || any(names(from) %in% .files_labels(profile))) {
         stop(
           key,
           " requires whole-directory mappings.",

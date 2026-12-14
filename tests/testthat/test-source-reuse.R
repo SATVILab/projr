@@ -513,3 +513,67 @@ test_that("a failed journal rename leaves the public input untouched", {
   expect_identical(readLines("input.csv"), "original")
   expect_false(file.exists("missing/backup"))
 })
+
+.test_pattern_pin <- function(cache) {
+  config <- .test_reuse_project(cache)
+  config$files$raw <- "a*.csv"
+  .yml_set(config)
+  projr_source()
+  expect_identical(readLines("a.csv"), "first a")
+  expect_false(file.exists("b.csv"))
+  writeLines("local edit", "a.csv")
+  config$files$raw <- "*.csv"
+  .yml_set(config)
+  if (cache) {
+    expect_true(file.rename("first", "offline"))
+  }
+  projr_source(cue = "if-empty")
+  expect_identical(readLines("a.csv"), "local edit")
+  expect_identical(readLines("b.csv"), "first b")
+  record <- .source_record_read("files-raw")
+  expect_identical(unlist(record$receiver), "*.csv")
+  expect_identical(unlist(record$written), "b.csv")
+  expect_setequal(names(record$files), c("a.csv", "b.csv"))
+  if (!cache) {
+    expect_true(file.rename("first", "offline"))
+  }
+  expect_true(projr_source(cue = "if-empty"))
+  if (!cache) {
+    expect_true(file.rename("offline", "first"))
+  }
+  config$files$raw <- "b*.csv"
+  config$build$source$sample$cue <- "if-change"
+  .yml_set(config)
+  expect_true(projr_build_patch(project = getwd()))
+  expect_identical(readLines("a.csv"), "local edit")
+  expect_identical(list.files("published/files-raw/v0.0.1"), "b.csv")
+  expect_identical(names(.source_record_read("files-raw")$files), "b.csv")
+}
+
+test_that("receiving patterns resolve against mapped pins with and without a cache", {
+  .test_pattern_pin(FALSE)
+  .test_pattern_pin(TRUE)
+})
+
+test_that("incoming wildcard matches cannot overwrite protected paths", {
+  config <- .test_reuse_project()
+  config$files <- list(raw = "*.csv", output = "b*.csv")
+  .yml_set(config)
+  expect_error(projr_source(), "both raw and output")
+  expect_false(any(file.exists(c("a.csv", "b.csv"))))
+})
+
+test_that("a pinned wildcard can reuse a complete listing without claiming local files", {
+  config <- .test_reuse_project()
+  config$files$raw <- "*.csv"
+  .yml_set(config)
+  writeLines("manual a", "a.csv")
+  writeLines("manual b", "b.csv")
+  expect_true(projr_source(cue = "if-empty"))
+  expect_true(file.rename("first", "offline"))
+  expect_true(projr_source(cue = "if-empty"))
+  record <- .source_record_read("files-raw")
+  expect_length(.source_origins(record, c("a.csv", "b.csv")), 0)
+  expect_identical(readLines("a.csv"), "manual a")
+  expect_identical(readLines("b.csv"), "manual b")
+})
