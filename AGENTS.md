@@ -199,6 +199,12 @@ Key architectural patterns:
   directory when rendering documents. Resolve configured paths, staged
   build paths and ignore rules from the project root, including when
   called from a nested renderer working directory.
+- Save Git staging immediately before each commit attempt. On rejection,
+  undo the changes made by staging and preserve partially staged edits.
+  Verify each managed path independently, report blockers and keep the
+  snapshot after incomplete recovery. Once the final commit succeeds or
+  the equivalent step finishes with commits disabled, keep the completed
+  build even if publication fails.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and

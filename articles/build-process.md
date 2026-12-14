@@ -76,16 +76,25 @@ package `data/` and `R/sysdata.rda`, and the records the build writes
 (the build record, `CHANGELOG.md`, the directory histories in
 `.projr/manifests/`, citation files, `renv.lock`, `NAMESPACE` and
 `man/`). It removes any of those files and directories the build
-created, and restores their entries in the Git index if the post-build
-commit is rejected. It keeps a temporary copy in `.projr/recovery/`
-while the build runs, so a build needs free disk space for its final
-outputs. Raw inputs stay in place with their fetch records during
-rollback, including raw inputs nested in a final output directory. Projr
-keeps the pre-build commit it made before setting the build version. A
-failure from the post-build commit onwards, for example while publishing
-or in a post-build hook, keeps the new state, which that commit records.
-Scripts and hooks can write anywhere, and those other writes are not
-undone.
+created. If Git rejects a commit, projr restores staging to its state
+just before that attempt, including partially staged edits. If you used
+`git add -N`, stage or unstage those files before building. Projr cannot
+restore their intent-to-add flag from the saved index entries.
+
+Projr checks each managed path separately. If a link, an unexpected
+directory or a later edit to the index prevents recovery, projr reports
+the affected paths and keeps the backup. Inspect those paths and run
+`git diff --cached` before committing again.
+
+Projr keeps a temporary copy in `.projr/recovery/` while the build runs,
+so a build needs free disk space for its final outputs. Raw inputs stay
+in place with their fetch records during rollback, including raw inputs
+nested in a final output directory. Projr keeps the pre-build commit it
+made before setting the build version. Once the final commit succeeds, a
+failure during publication or a post hook leaves the completed build in
+place. The same applies when commits are disabled and the build reaches
+that step. Scripts and hooks can write anywhere, and those other writes
+are not undone.
 
 A build holds the Git-ignored `.projr/build.lock` in its checkout. A
 second development or production build in the same checkout stops with
