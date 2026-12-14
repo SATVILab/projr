@@ -271,6 +271,9 @@ projr_packages_install <- function(profile = NULL) {
   lockfile,
   exclude
 ) {
+  if (tool != "pak") {
+    .packages_renv_paths(project)
+  }
   # pak installs an entire plan. Retain the original records and URLs of
   # missing packages without replacing already available versions.
   if (tool == "pak" && !is.null(lockfile) && length(exclude)) {
@@ -299,8 +302,11 @@ projr_packages_install <- function(profile = NULL) {
       renv.config.auto.snapshot = FALSE,
       renv.config.activate.prompt = FALSE
     )
+    Sys.unsetenv("RENV_PYTHON")
     Sys.setenv(PKG_SYSREQS = "false")
     if (tool == "pak") {
+      # pak starts its own worker with the current project profile.
+      setwd(tempdir())
       if (!is.null(lockfile)) {
         pak::lockfile_install(lockfile, lib = library, update = FALSE)
       } else {

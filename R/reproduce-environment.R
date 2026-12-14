@@ -81,6 +81,9 @@
   } else {
     "session"
   }
+  if (method == "renv") {
+    .packages_renv_paths(root)
+  }
   libs <- .libPaths()
   driver <- getNamespaceInfo(asNamespace("projr"), "path")
   library <- file.path(scratch, "library")
@@ -94,6 +97,7 @@
     R_DEFAULT_PACKAGES = NA_character_,
     R_TESTS = NA_character_,
     RENV_PROJECT = root,
+    RENV_PYTHON = NA_character_,
     RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE",
     RENV_CONFIG_USER_PROFILE = "FALSE",
     RENV_PATHS_ROOT = file.path(scratch, "renv"),
@@ -133,6 +137,7 @@
     stats::setNames(rep(NA_character_, length(clear)), clear)
   ))
   on.exit(.set_envvar(old))
+  if (method == "renv") .packages_renv_paths(root)
 
   # Development checkouts have no installed namespace for child renderers.
   if (!file.exists(file.path(driver, "Meta", "package.rds"))) {
@@ -266,6 +271,12 @@
     # which installed packages count.
     .libPaths(c(library, dirname(find.package("pak"))), include.site = FALSE)
     options(repos = repos)
+    project <- getwd()
+    if (method == "pak-lock") {
+      lockfile <- normalizePath(lockfile, mustWork = TRUE)
+    }
+    setwd(tempdir())
+    on.exit(setwd(project), add = TRUE)
     if (method == "pak-lock") {
       message("Restoring packages from ", lockfile)
       pak::lockfile_install(lockfile = lockfile, lib = library, update = FALSE)
@@ -274,7 +285,7 @@
         "Installing DESCRIPTION dependencies with pak. Package versions are unpinned."
       )
       pak::local_install_deps(
-        root = getwd(),
+        root = project,
         lib = library,
         dependencies = TRUE,
         ask = FALSE

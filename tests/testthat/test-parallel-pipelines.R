@@ -104,7 +104,7 @@ directories:
   cache-seed: {path: seed}
   cache-a: {path: a}
   cache-b: {path: b}
-build: {git: false, renv: never}
+build: {git: false, r-packages: {snapshot: false}}
 dev:
   steps:
     - pipeline: preparation
@@ -273,7 +273,7 @@ test_that("failed pipeline workers stop siblings before production recovery", {
       "settings: {parallel: {enabled: true, workers: 2}}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: [{parallel: [{pipeline: bad}, {pipeline: slow}]}, report.R]",
       "  hooks: {post-output: report.R, post: report.R}",
       "pipelines:",
@@ -394,7 +394,7 @@ test_that("isolated pipeline stages can reuse completed outputs and supply a lat
       "settings: {parallel: {enabled: true, workers: 2}}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: [{parallel: [{pipeline: fit}, {pipeline: diagnostics}]}]",
       "pipelines:",
       "  fit:",

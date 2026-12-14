@@ -208,15 +208,16 @@
     packages <- filter(project)
   } else {
     path <- if (type == "explicit") description else project
-    packages <- if (file.exists(path)) {
-      renv::dependencies(
-        path = path,
-        root = project,
-        dev = managed && renv::settings$snapshot.dev(project = project),
-        progress = FALSE,
-        errors = "fatal"
-      )$Package
+    if (!file.exists(path)) {
+      stop("Explicit dependency discovery requires DESCRIPTION.", call. = FALSE)
     }
+    packages <- renv::dependencies(
+      path = path,
+      root = project,
+      dev = managed && renv::settings$snapshot.dev(project = project),
+      progress = FALSE,
+      errors = "fatal"
+    )$Package
   }
   ignored <- c(
     "R",
@@ -235,4 +236,26 @@
     }
   }
   setdiff(c(as.character(packages), if (managed) "renv"), ignored)
+}
+
+# Native renv and renvvv may update existing activation code on restore and
+# snapshot, and the project's build ignores on snapshot. These are in-place writes.
+.packages_renv_paths <- function(project, snapshot = FALSE) {
+  folder <- Sys.getenv("RENV_PATHS_RENV", "renv")
+  activation <- as.character(fs::path_abs(
+    file.path(folder, "activate.R"),
+    start = project
+  ))
+  if (file.exists(activation) || fs::link_exists(activation)) {
+    .project_write_path(activation, project)
+    .path_check_no_links(
+      project,
+      as.character(fs::path_rel(activation, project))
+    )
+  }
+  if (snapshot) {
+    .project_write_path(file.path(project, ".Rbuildignore"), project)
+    .path_check_no_links(project, ".Rbuildignore")
+  }
+  invisible(NULL)
 }

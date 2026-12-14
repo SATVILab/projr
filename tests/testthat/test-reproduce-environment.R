@@ -180,7 +180,15 @@ test_that("renv and pak install the selected analysis packages before rendering"
             "settings: {r: {packages: {tool: pak}}}",
             "_projr-package.yml"
           )
+          writeLines("file.create('started-during-preparation')", ".Rprofile")
           plan <- projr_packages_snapshot(profile = "package")
+          unlink(".Rprofile")
+          expect_false(file.exists("started-during-preparation"))
+          expect_false(any(grepl(
+            getwd(),
+            readLines(plan$lockfile, warn = FALSE),
+            fixed = TRUE
+          )))
           expect_identical(plan$lockfile, ".projr/pkg.lock")
           expect_identical(plan$kind, "installation-plan")
           mirror <- file.path(scratch, "mirror")

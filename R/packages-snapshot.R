@@ -240,6 +240,7 @@ projr_packages_snapshot <- function(profile = NULL) {
   if (tool == "pak") {
     .packages_snapshot_pak(project, managed, packages, candidate)
   } else {
+    .packages_renv_paths(project, snapshot = TRUE)
     # Both renv implementations retain platform-specific pins from an existing file.
     if (
       file.exists(target) &&
@@ -317,15 +318,16 @@ projr_packages_snapshot <- function(profile = NULL) {
     stop("Invalid package name.")
   }
   refs <- if (!managed && !is.null(.build_package_name())) {
-    "deps::."
+    paste0("deps::", fs::path_rel(project, dirname(candidate)))
   } else {
     packages
   }
   # A populated target library can omit already-installed dependencies.
   empty <- file.path(dirname(candidate), "library")
   fs::dir_create(empty)
+  # A fresh pak worker reads the working directory's .Rprofile.
   with_dir(
-    project,
+    dirname(candidate),
     pak::lockfile_create(refs, lockfile = candidate, lib = empty)
   )
 }
@@ -352,6 +354,8 @@ projr_packages_snapshot <- function(profile = NULL) {
     .libPaths(tools, include.site = FALSE)
     options(opts)
     options(renv.config.snapshot.validate = TRUE)
+    # The Python manager owns requirements.txt, independently of R snapshots.
+    Sys.unsetenv("RENV_PYTHON")
     Sys.setenv(RENV_PATHS_LOCKFILE = candidate)
     if (!managed) {
       Sys.unsetenv(c("RENV_PROJECT", "RENV_PROFILE"))
@@ -414,4 +418,38 @@ projr_packages_snapshot <- function(profile = NULL) {
     }
   }
   NULL
+}
+
+# Scripts can edit a pre-build snapshot, and the post-build attempt can
+# fail. Only offer replay of the exact lockfile validated by the writer.
+.packages_snapshot_verify <- function() {
+  snapshot <- .packages_results()$snapshot
+  for (phase in c("post", "pre")) {
+    record <- snapshot[[phase]]
+    if (!identical(record$status, "complete")) {
+      next
+    }
+    path <- .path_get(record$lockfile)
+    valid <- tryCatch(
+      {
+        .path_check_no_links(.path_get(), record$lockfile)
+        fs::is_file(path) &&
+          identical(.environment_lock_hash(path), record$sha256)
+      },
+      error = function(e) FALSE
+    )
+    if (valid) {
+      break
+    }
+    .packages_record(
+      "snapshot",
+      list(
+        tool = record$tool,
+        status = "failed",
+        reason = "The lockfile changed after snapshotting."
+      ),
+      phase
+    )
+  }
+  invisible(NULL)
 }

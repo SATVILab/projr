@@ -160,6 +160,10 @@ test_that("native renv prechecks, standalone timing and partial preparation prot
   )
   renv::settings$snapshot.type("explicit", project = root)
   expect_true("digest" %in% .packages_dependencies(root, TRUE))
+  unlink("DESCRIPTION")
+  expect_error(projr_packages_snapshot(), "requires DESCRIPTION")
+  expect_error(projr_packages_install(), "requires DESCRIPTION")
+  expect_identical(.pub_file_bytes("renv.lock"), before)
   renv::settings$snapshot.type("custom", project = root)
   withr::local_options(list(renv.snapshot.filter = function(project) {
     "projrAbsentSnapshotFixture"
@@ -331,4 +335,78 @@ test_that("a successful pre snapshot survives a failed post snapshot in the buil
     .reproduce_lockfile(NULL, snapshot),
     file.path(root, ".projr/renv.lock")
   )
+})
+
+test_that("renv cannot rewrite linked project metadata during package preparation", {
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(c(RENV_PATHS_RENV = NA))
+  writeLines("settings: {r: {packages: {tool: renv}}}", "_projr.yml")
+  writeLines(
+    c("Package: fixture", "Version: 1.0", "Imports: digest"),
+    "DESCRIPTION"
+  )
+  dir.create("renv")
+  target <- withr::local_tempfile()
+  writeLines("original", target)
+  for (path in c(".Rbuildignore", "renv/activate.R")) {
+    expect_true(file.symlink(target, path))
+    expect_error(projr_packages_snapshot(), "outside the project|link")
+    if (path == "renv/activate.R") {
+      expect_error(.packages_renv_paths(root), "outside the project|link")
+    }
+    expect_identical(readLines(target), "original")
+    unlink(path)
+  }
+})
+
+test_that("a modified pre-build lock cannot be recorded as reproducible", {
+  root <- .snapshot_project()
+  writeLines(
+    c(
+      "build: {steps: [edit.R], git: false}",
+      "settings: {r: {packages: {tool: renv, snapshot: pre}}}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c(
+      "digest::digest(1)",
+      "cat('\\n', file = '.projr/renv.lock', append = TRUE)"
+    ),
+    "edit.R"
+  )
+  expect_warning(projr_build_patch(project = root), "lockfile changed")
+  snapshot <- projr_buildlog()$r_packages$snapshot
+  expect_identical(snapshot$pre$status, "failed")
+  expect_null(.packages_snapshot_success(snapshot))
+})
+
+test_that("an R snapshot leaves the configured Python environment alone", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  skip_if_not(nzchar(Sys.which("python3")))
+  root <- .snapshot_project()
+  env <- withr::local_tempdir()
+  made <- processx::run(
+    "python3",
+    c("-m", "venv", "--without-pip", env),
+    error_on_status = FALSE
+  )
+  skip_if(made$status != 0L, "Python venv is unavailable")
+  python <- file.path(env, "bin", "python3")
+  withr::local_envvar(c(
+    RENV_PYTHON = python,
+    PIP_NO_INDEX = "1",
+    PIP_DISABLE_PIP_VERSION_CHECK = "1"
+  ))
+  writeLines("settings: {r: {packages: {tool: renv}}}", "_projr.yml")
+  dir.create("renv")
+  file.create("renv/activate.R")
+  writeLines("library(digest)", "analysis.R")
+  writeLines("example==1.0", "requirements.txt")
+  expect_identical(projr_packages_snapshot()$status, "complete")
+  expect_identical(readLines("requirements.txt"), "example==1.0")
+  expect_identical(Sys.getenv("RENV_PYTHON"), python)
 })

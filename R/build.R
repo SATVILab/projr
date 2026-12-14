@@ -1323,6 +1323,7 @@ projr_build_dev <- function(
 
   .project_archive_build_history()
   .cli_debug("Writing build record")
+  .packages_snapshot_verify()
   .build_buildlog_add(
     msg = msg,
     bump_component = bump_component,
