@@ -17,9 +17,9 @@ if [[ -n "$newest" && "$(printf '%s\n' "$newest" "$tag" | sort -V | tail -1)" !=
   exit 0
 fi
 
-asset=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq \
-  ".[] | select(.draft == false and .tag_name == \"$tag\") | .assets[] |
-  select(.name == \"projr_$version.tar.gz\" and .state == \"uploaded\" and .size > 0) | .id")
+state=$(python3 .github/scripts/release-state.py "$tag")
+release=${state%:*}
+asset=${state#*:}
 commit=$(git rev-parse HEAD)
 if git show-ref --verify --quiet "refs/tags/$tag"; then
   # A fresh manual dispatch can be several commits ahead of the release.
@@ -30,7 +30,7 @@ if git show-ref --verify --quiet "refs/tags/$tag"; then
     echo "Check $tag ancestry and tagged DESCRIPTION before retrying." >&2
     exit 1
   fi
-elif [[ -n "$asset" || "$GITHUB_REF_TYPE" == tag ]]; then
+elif [[ -n "$release" || "$GITHUB_REF_TYPE" == tag ]]; then
   echo "Cannot verify stable tag $tag. Inspect the release before retrying." >&2
   exit 1
 fi
@@ -40,7 +40,5 @@ if [[ -z "$asset" ]]; then
   checker=$(cat .github/scripts/release-citations.py)
   git checkout --detach "$commit"
   python3 - <<< "$checker"
-else
-  [[ "$asset" =~ ^[0-9]+$ ]] || { echo "Ambiguous release asset for $tag." >&2; exit 1; }
 fi
-printf 'version=%s\ncommit=%s\nasset=%s\n' "$version" "$commit" "$asset" >> "$GITHUB_OUTPUT"
+printf 'version=%s\ncommit=%s\nrelease=%s\nasset=%s\n' "$version" "$commit" "$release" "$asset" >> "$GITHUB_OUTPUT"

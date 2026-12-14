@@ -7,34 +7,37 @@ from pathlib import Path
 
 write = sys.argv[1:] == ["--write"]
 version = re.search(r"^Version: (\S+)$", Path("DESCRIPTION").read_text(), re.M)[1]
-note = f"R package version {version}"
 
 
-def check(field, actual, expected):
-    if actual != expected:
-        sys.exit(f"{field} must be {expected!r}, found {actual!r}")
+def update(field, value):
+    if not write and value != version:
+        sys.exit(f"{field} must be {version!r}, found {value!r}")
+    return version
+
+
+def replace(field, text, pattern, edit=update):
+    matches = list(re.finditer(pattern, text, re.M))
+    if len(matches) != 1:
+        sys.exit(f"{field} must contain one package version {version}")
+    match = matches[0]
+    return text[:match.start(1)] + edit(field, match[1]) + text[match.end(1):]
+
+
+def note(field, text):
+    return replace(field, text or "", r"\bR package version (\d+(?:\.\d+)+)(?![\w-]|\.\w)")
 
 
 cff = Path("CITATION.cff")
-text = cff.read_text()
-for field, prefix, expected in (
-    ("version", r"^version: ", version),
-    ("preferred-citation.notes", r"^preferred-citation:\n(?: .+\n)*?  notes: ", note),
-):
-    match = re.search(prefix + r"(.+)$", text, re.M)
-    if write and match:
-        text = text[:match.start(1)] + expected + text[match.end(1):]
-    else:
-        check(f"{cff} {field}", match and match[1], expected)
+text = replace(f"{cff} version", cff.read_text(), r"^version: (\S+)")
+field = f"{cff} preferred-citation.notes"
+text = replace(field, text, r"^preferred-citation:\n((?: .+\n)+)",
+               lambda name, block: replace(name, block, r"^  notes: (.+)$", note))
 
 meta = Path("codemeta.json")
 data = json.loads(meta.read_text())
 citation = data["citation"][0]
+data["version"] = update(f"{meta} version", data.get("version"))
+citation["description"] = note(f"{meta} citation[0].description", citation.get("description"))
 if write:
-    data["version"] = version
-    citation["description"] = note
     cff.write_text(text)
     meta.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-else:
-    check(f"{meta} version", data.get("version"), version)
-    check(f"{meta} citation[0].description", citation.get("description"), note)
