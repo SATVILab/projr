@@ -773,8 +773,8 @@ projr_restore <- function(
   } else if (isTRUE(spec$mixed) && !is.null(names(expected))) {
     out <- character(length(files))
     names(out) <- files
-    specs <- lapply(files, function(f) {
-      if (f %in% names(expected)) .hash_spec_one(expected[[f]]) else NULL
+    specs <- lapply(match(files, names(expected)), function(i) {
+      if (!is.na(i)) .hash_spec_one(expected[[i]]) else NULL
     })
     keys <- vapply(
       specs,
