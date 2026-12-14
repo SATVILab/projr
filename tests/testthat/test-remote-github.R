@@ -88,7 +88,7 @@ test_that("a failed second upload preserves the previous completed release versi
         `raw-two` = list(path = "second"),
         cache = list(path = "_cache")
       ),
-      build = list(git = FALSE, scripts = list())
+      build = list(git = FALSE, steps = list())
     )
     .yml_set(config, "default")
     first <- projr_path_get("raw-one", "input.txt")

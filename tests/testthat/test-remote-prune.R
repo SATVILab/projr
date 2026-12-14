@@ -11,7 +11,7 @@ test_that("local retention previews protect shared and inherited payloads", {
       "output-blank" = list(path = "empty")
     ),
     remotes = list(local = list(store = list(path = archive))),
-    build = list(git = FALSE, scripts = list("analysis.R"), dest = "store")
+    build = list(git = FALSE, steps = list("analysis.R"), dest = "store")
   )
   yaml::write_yaml(config, "_projr.yml")
   writeLines("1.9.8", "VERSION")

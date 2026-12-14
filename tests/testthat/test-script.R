@@ -280,7 +280,7 @@ test_that("deprecated script helpers write current hooks to the selected profile
     {
       dir.create(".projr/config", recursive = TRUE, showWarnings = FALSE)
       config <- ".projr/config/study.yml"
-      writeLines("dev: {scripts: []}", config)
+      writeLines("dev: {steps: []}", config)
       writeLines('cat("existing\\n", file = "order")', "existing.R")
       writeLines('cat("pre\\n", file = "order", append = TRUE)', "pre.R")
       writeLines('cat("post\\n", file = "order", append = TRUE)', "post.R")

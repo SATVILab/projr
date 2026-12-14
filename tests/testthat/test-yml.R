@@ -610,7 +610,7 @@ test_that("configuration can be split between the root and .projr/config", {
     fs::dir_create(".projr/config")
     fs::file_move("_projr.yml", ".projr/config/_projr.yml")
     yaml::write_yaml(
-      list(dev = list(scripts = "scripts/nested.R")),
+      list(dev = list(steps = "scripts/nested.R")),
       ".projr/config/_projr-lab.yml"
     )
     yaml::write_yaml(
@@ -633,12 +633,12 @@ test_that("configuration can be split between the root and .projr/config", {
       readLines(".gitignore"),
       fixed = TRUE
     )))
-    .yml_set(list(dev = list(scripts = "updated.R")), "lab")
+    .yml_set(list(dev = list(steps = "updated.R")), "lab")
     expect_identical(
-      yaml::read_yaml(".projr/config/_projr-lab.yml")$dev$scripts,
+      yaml::read_yaml(".projr/config/_projr-lab.yml")$dev$steps,
       "updated.R"
     )
-    yaml::write_yaml(list(dev = list(scripts = "root.R")), "_projr-lab.yml")
+    yaml::write_yaml(list(dev = list(steps = "root.R")), "_projr-lab.yml")
     expect_identical(.yml_dev_get_scripts(NULL), "root.R")
     expect_true(projr_profile_delete("lab"))
     expect_identical(.yml_dev_get_scripts(NULL), "updated.R")

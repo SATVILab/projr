@@ -191,7 +191,7 @@ test_that("a production build archives the script output under the same invocati
       projr_version_set("1.2.2")
       config <- .yml_get("default")
       config$directories$output$path <- "results-@uuid"
-      config$build$scripts <- "analysis.R"
+      config$build$steps <- "analysis.R"
       .yml_set(config)
       projr_yml_dest_add_local(
         "backup",
@@ -381,7 +381,7 @@ test_that("projr_build_dev runs and collects only scripts selected by the caller
     path = dir_test,
     code = {
       config <- .yml_get("default")
-      config[["dev"]] <- list(scripts = "unused-config.Rmd")
+      config[["dev"]] <- list(steps = "unused-config.Rmd")
       .yml_set(config, "default")
 
       dir.create("reports")
@@ -426,7 +426,7 @@ test_that("projr_build_dev runs and collects only scripts selected by the caller
       withr::with_dir("reports", {
         original_wd <- getwd()
         projr_build_dev(
-          scripts = c(
+          steps = c(
             "reports/figure.qmd",
             "reports/*.Rmd",
             paste0("!", file.path(dir_test, "reports", "excluded.Rmd"))
@@ -477,7 +477,7 @@ test_that("repeated standalone documents accept flat renderer arguments", {
       )
 
       projr_build_dev(
-        scripts = c("params.Rmd", "params.Rmd"),
+        steps = c("params.Rmd", "params.Rmd"),
         args_engine = list(params = list(message = "Custom message"))
       )
       expect_identical(readLines("messages.txt"), rep("Custom message", 2L))
@@ -664,33 +664,33 @@ test_that("production builds leave working tree clean at the released version an
       .yml_git_set_commit(TRUE, TRUE, NULL)
       .yml_git_set_push(FALSE, TRUE, NULL)
 
-      projr_build_patch(msg = "First patch", scripts = character())
+      projr_build_patch(msg = "First patch", steps = character())
       expect_identical(projr_version_get(), "0.0.1")
       expect_identical(nrow(gert::git_status()), 0L)
 
       # Next patch, minor and major builds advance cleanly from release versions
       # without creating a spurious pre-build snapshot commit.
       n_commits_1 <- nrow(gert::git_log())
-      projr_build_patch(msg = "Second patch", scripts = character())
+      projr_build_patch(msg = "Second patch", steps = character())
       expect_identical(projr_version_get(), "0.0.2")
       expect_identical(nrow(gert::git_status()), 0L)
       expect_identical(nrow(gert::git_log()), n_commits_1 + 1L)
 
-      projr_build_minor(msg = "First minor", scripts = character())
+      projr_build_minor(msg = "First minor", steps = character())
       expect_identical(projr_version_get(), "0.1.0")
       expect_identical(nrow(gert::git_status()), 0L)
 
-      projr_build_major(msg = "First major", scripts = character())
+      projr_build_major(msg = "First major", steps = character())
       expect_identical(projr_version_get(), "1.0.0")
       expect_identical(nrow(gert::git_status()), 0L)
 
       # A development build after a production build moves to the dev successor.
-      projr_build_dev(scripts = character())
+      projr_build_dev(steps = character())
       expect_identical(projr_version_get(), "1.0.0-1")
 
       # Next production build from the dev version advances cleanly and leaves
       # the working tree clean at the released version.
-      projr_build_patch(msg = "After dev", scripts = character())
+      projr_build_patch(msg = "After dev", steps = character())
       expect_identical(projr_version_get(), "1.0.1")
       expect_identical(nrow(gert::git_status()), 0L)
     },
@@ -707,7 +707,7 @@ test_that("development builds preserve an existing version on success and failur
       writeLines(
         c(
           "directories: {cache: {path: cache}, output: {path: output-@version}}",
-          "dev: {scripts: [analysis.R]}"
+          "dev: {steps: [analysis.R]}"
         ),
         "_projr.yml"
       )

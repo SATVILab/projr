@@ -31,7 +31,7 @@ test_that("projr_build_check_packages returns correct structure when all package
 
 test_that("projr_build_check_packages detects missing quarto package", {
   skip_if(.is_test_cran())
-  skip_if(requireNamespace("quarto", quietly = TRUE))
+  skip_if(.build_quarto_available())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -52,7 +52,7 @@ test_that("projr_build_check_packages detects missing quarto package", {
       )
 
       # Set build scripts to include the quarto file
-      projr::projr_yml_scripts_set_build("test.qmd")
+      writeLines("build: {steps: [test.qmd]}", "_projr.yml")
 
       result <- projr_build_check_packages()
 
@@ -68,9 +68,8 @@ test_that("projr_build_check_packages detects missing quarto package", {
 test_that("projr_build_check_packages detects missing rmarkdown package", {
   skip_if(.is_test_cran())
   skip_if(requireNamespace("rmarkdown", quietly = TRUE))
-  skip_if(file.exists(.path_get("_bookdown.yml")))
 
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  dir_test <- .test_setup_project(git = FALSE, rm_engine = TRUE)
 
   usethis::with_project(
     path = dir_test,
@@ -89,15 +88,12 @@ test_that("projr_build_check_packages detects missing rmarkdown package", {
       )
 
       # Set build scripts
-      projr::projr_yml_scripts_set_build("test.Rmd")
+      writeLines("build: {steps: [test.Rmd]}", "_projr.yml")
 
       result <- projr_build_check_packages()
 
-      # Should detect missing rmarkdown (unless bookdown is present)
-      if (!requireNamespace("bookdown", quietly = TRUE)) {
-        expect_false(result$available)
-        expect_true("rmarkdown" %in% result$missing)
-      }
+      expect_false(result$available)
+      expect_true("rmarkdown" %in% result$missing)
     }
   )
 })
@@ -107,7 +103,7 @@ test_that("production preflight includes the separate README render", {
   usethis::with_project(
     project,
     {
-      writeLines("build: {scripts: []}", "_projr.yml")
+      writeLines("build: {steps: []}", "_projr.yml")
       writeLines("# Static README", "README.md")
       expect_length(.build_check_packages_engine(engines = "r"), 0L)
 

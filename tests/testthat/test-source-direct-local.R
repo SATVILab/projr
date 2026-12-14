@@ -34,7 +34,7 @@
           )
         )
       ),
-      dev = list(scripts = "report.R", hooks = list(pre = "hook.R"))
+      dev = list(steps = "report.R", hooks = list(pre = "hook.R"))
     ),
     file.path(root, "_projr.yml")
   )

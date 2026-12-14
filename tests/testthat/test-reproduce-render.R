@@ -14,14 +14,14 @@ test_that("replay renders production scripts between its hooks using empty outpu
         "  cache: {path: scratch}",
         "  output: {path: artifacts, include: raw-data}",
         "build:",
-        "  scripts: fail.R",
+        "  steps: fail.R",
         "  hooks: {pre: pre.R, post-output: post.R, post: notify.R}",
         "  dest: shared",
-        "dev: {scripts: fail.R}",
+        "dev: {steps: fail.R}",
         "remotes: {local: {shared: {path: elsewhere}}}"
       )
       writeLines(config, "_projr.yml")
-      writeLines("build: {scripts: [run.R, run.R]}", "_projr-production.yml")
+      writeLines("build: {steps: [run.R, run.R]}", "_projr-production.yml")
       writeLines("stop('wrong scripts')", "fail.R")
       writeLines(
         c(
@@ -101,7 +101,7 @@ test_that("replay refuses directories that escape the clone or contain its input
             "  raw-data: {path: working/inputs}",
             "  cache: {path: scratch}",
             paste0("  output: {path: '", path, "'}"),
-            "build: {scripts: script.R}"
+            "build: {steps: script.R}"
           ),
           "_projr.yml"
         )
@@ -116,7 +116,7 @@ test_that("replay refuses directories that escape the clone or contain its input
         c(
           "directories:",
           "  raw-data: {path: working}",
-          "build: {scripts: working/inputs/analysis.R}"
+          "build: {steps: working/inputs/analysis.R}"
         ),
         "_projr.yml"
       )
@@ -173,7 +173,7 @@ test_that("the isolated analysis session shares hook state, renders nested docum
           "directories:",
           "  cache: {path: scratch}",
           "  docs: {path: _docs}",
-          "build: {scripts: [analysis.R, analysis/report.Rmd], hooks: {pre: pre.R, post-output: post.R}}"
+          "build: {steps: [analysis.R, analysis/report.Rmd], hooks: {pre: pre.R, post-output: post.R}}"
         ),
         "_projr.yml"
       )
@@ -206,7 +206,7 @@ test_that("the isolated analysis session shares hook state, renders nested docum
         c(
           "directories:",
           "  cache: {path: scratch}",
-          "build: {scripts: fail.R}"
+          "build: {steps: fail.R}"
         ),
         "_projr.yml"
       )
@@ -233,7 +233,7 @@ test_that("replay recomputes frozen Quarto projects and restores their YAML byte
           "directories:",
           "  cache: {path: cache}",
           "  docs: {path: site}",
-          "build: {scripts: report.qmd}"
+          "build: {steps: report.qmd}"
         ),
         "_projr.yml"
       )
@@ -308,7 +308,7 @@ test_that("replay protects a managed store inside an analysis cache", {
         "  cache: {path: scratch, cache-store: true}",
         "  output: {path: results}",
         "settings: {cache-content: true}",
-        "build: {scripts: []}"
+        "build: {steps: []}"
       ),
       "_projr.yml"
     )

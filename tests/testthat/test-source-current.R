@@ -10,7 +10,7 @@
         structure
       ),
       "settings: {cache-content: true}",
-      "build: {git: false, dest: archive, scripts: []}"
+      "build: {git: false, dest: archive, steps: []}"
     ),
     "_projr.yml"
   )
@@ -169,7 +169,7 @@ test_that("current if-empty chooses the archive after skipping populated inputs"
       "  local:",
       "    groups: {path: groups, content: [files-raw]}",
       "    others: {path: others, content: [raw-more]}",
-      "build: {git: false, dest: [groups, others], scripts: []}"
+      "build: {git: false, dest: [groups, others], steps: []}"
     ),
     "_projr.yml"
   )

@@ -89,7 +89,7 @@ test_that("flat local destinations preserve history through an empty build", {
   usethis::with_project(project, {
     config <- .yml_get("default")
     label <- "raw-data"
-    config$build$scripts <- character()
+    config$build$steps <- character()
     .yml_set(config)
     projr_version_set("1.0.0-1")
     parent <- withr::local_tempdir()

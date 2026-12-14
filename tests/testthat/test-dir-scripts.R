@@ -119,7 +119,7 @@ test_that("projr_ignore_auto covers documents declared only in pipelines", {
             docs = list(path = "docs")
           ),
           pipelines = list(
-            report = list(scripts = list("reports/pipe.qmd"))
+            report = list(steps = list("reports/pipe.qmd"))
           )
         ),
         "_projr.yml"
@@ -172,7 +172,7 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
             "scripts-eda" = list(path = "eda")
           ),
           build = list(
-            scripts = list(
+            steps = list(
               "@scripts/*.R",
               list(exclude = "@scripts/scratch.R"),
               "!@scripts/pre.R",
@@ -188,7 +188,7 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
             staged = list(
               stages = list(
                 run = list(
-                  scripts = list("@scripts/01-main.R"),
+                  steps = list("@scripts/01-main.R"),
                   hooks = list(pre = "@scripts/pre.R"),
                   files = list("@scripts/helper.R"),
                   outputs = list("output")
@@ -230,7 +230,6 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
       unlink(file.path(out_dir, c("main.txt", "eda.txt")))
       projr_build_dev(
         pipeline = "staged",
-        scripts = character(),
         project = dir_test
       )
       expect_true(file.exists(file.path(cache_dir, "pre.txt")))
@@ -315,12 +314,12 @@ test_that("scripts* directories reject unsupported directory keys and build role
       yaml::write_yaml(
         list(
           directories = dirs,
-          build = list(pipeline = "p"),
+          build = list(steps = list(list(pipeline = "p"))),
           pipelines = list(
             p = list(
               stages = list(
                 s = list(
-                  scripts = list("@scripts/a.R"),
+                  steps = list("@scripts/a.R"),
                   inputs = list("scripts"),
                   outputs = list("output")
                 )
@@ -331,7 +330,7 @@ test_that("scripts* directories reject unsupported directory keys and build role
         "_projr.yml"
       )
       expect_error(
-        .stage_plan(.pipeline_plan("build", scripts = character())),
+        .stage_plan(.pipeline_plan("build")),
         "Scripts directories cannot be stage inputs or outputs"
       )
 

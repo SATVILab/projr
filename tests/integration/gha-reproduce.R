@@ -86,7 +86,7 @@ local({
       "  raw-data: {path: incoming}",
       "  output: {path: results}",
       "remotes: {local: {archive: {path: history}}}",
-      "build: {scripts: analyze.R, hooks: {pre: hook.R}, git: false}"
+      "build: {steps: analyze.R, hooks: {pre: hook.R}, git: false}"
     ),
     "_projr.yml"
   )

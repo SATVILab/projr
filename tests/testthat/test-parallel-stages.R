@@ -11,22 +11,23 @@ test_that("parallel groups survive stage, flat pipeline, inline and argument sel
       "settings: {parallel: {enabled: true, workers: 2}}",
       "build: {git: false, renv: never}",
       "dev:",
-      "  scripts:",
+      "  steps:",
       "    - parallel: [inline-left.R, inline-right.R]",
-      "  pipeline: [plain, model]",
+      "    - pipeline: plain",
+      "    - pipeline: model",
       "pipelines:",
       "  plain:",
-      "    scripts:",
+      "    steps:",
       "      - parallel: [plain-left.R, plain-right.R]",
       "  model:",
       "    stages:",
       "      fit:",
       "        files: probe.R",
       "        outputs: [cache-left, cache-right]",
-      "        scripts:",
+      "        steps:",
       "          - parallel:",
-      "            - {scripts: stage-left.R, writes: cache-left}",
-      "            - {scripts: stage-right.R, writes: cache-right}"
+      "            - {steps: stage-left.R, writes: cache-left}",
+      "            - {steps: stage-right.R, writes: cache-right}"
     ),
     "_projr.yml"
   )
@@ -78,7 +79,11 @@ test_that("parallel groups survive stage, flat pipeline, inline and argument sel
 
   expect_true(projr_build_dev(
     project = root,
-    scripts = list(list(parallel = c("argument-left.R", "argument-right.R")))
+    steps = list(
+      list(parallel = c("argument-left.R", "argument-right.R")),
+      list(pipeline = "plain"),
+      list(pipeline = "model")
+    )
   ))
   expect_identical(completed(), markers(c("argument", "plain")))
   expect_identical(readLines("left/fit.txt"), "left")

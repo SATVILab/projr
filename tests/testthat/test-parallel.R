@@ -6,13 +6,13 @@ test_that("groups preserve selection order, exclusions and sequential barriers",
     directories = list(cache = list(path = "cache")),
     pipelines = list(
       fit = list(
-        scripts = list(
+        steps = list(
           list(parallel = c("a.R", "a.py", "tail.R")),
           list(exclude = "tail.R")
         )
       )
     ),
-    build = list(scripts = "init.R", pipeline = "fit")
+    build = list(steps = list("init.R", list(pipeline = "fit")))
   )
   yaml::write_yaml(config, "_projr.yml")
   engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
@@ -27,7 +27,7 @@ test_that("groups preserve selection order, exclusions and sequential barriers",
   ))
   expect_identical(.parallel_settings(), 1L)
   file.create("draft.typ")
-  config$pipelines$fit$scripts <- list(list(
+  config$pipelines$fit$steps <- list(list(
     parallel = c("draft.typ", "init.R")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -35,36 +35,36 @@ test_that("groups preserve selection order, exclusions and sequential barriers",
     .engines_get(.scripts_get(NULL, "patch", NULL)),
     "standalone R Markdown or Quarto documents"
   )
-  config$pipelines$fit$scripts <- list(list(parallel = c("a.R", "./a.R")))
+  config$pipelines$fit$steps <- list(list(parallel = c("a.R", "./a.R")))
   yaml::write_yaml(config, "_projr.yml")
   expect_error(
     .engines_get(.scripts_get(NULL, "patch", NULL)),
     "repeats script"
   )
   expect_error(
-    .yml_scripts_normalize(list(list(parallel = list())), "scripts"),
+    .yml_scripts_normalize(list(list(parallel = list())), "steps"),
     "parallel"
   )
   expect_error(
     .yml_scripts_normalize(
       list(list(parallel = list("a.R", character()))),
-      "scripts"
+      "steps"
     ),
     "branch"
   )
   expect_error(
     .yml_scripts_normalize(
       list(list(parallel = list(list(c("a.R", "a.py"))))),
-      "scripts"
+      "steps"
     ),
     "branch"
   )
   config$directories[["output-a"]] <- list(path = "_out")
   config$directories[["cache-b"]] <- list(path = "_out/nested")
-  config$pipelines$fit$scripts <- list(list(
+  config$pipelines$fit$steps <- list(list(
     parallel = list(
-      list(scripts = "a.R", writes = "output-a"),
-      list(scripts = "a.py", writes = "cache-b")
+      list(steps = "a.R", writes = "output-a"),
+      list(steps = "a.py", writes = "cache-b")
     )
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -73,7 +73,7 @@ test_that("groups preserve selection order, exclusions and sequential barriers",
   yaml::write_yaml(config, "_projr.yml")
   expect_length(.engines_get(.scripts_get(NULL, "patch", NULL)), 3)
   file.create("_quarto.yml", "intro.qmd")
-  config$pipelines$fit$scripts <- list(
+  config$pipelines$fit$steps <- list(
     "intro.qmd",
     list(parallel = c("a.R", "a.py")),
     "report.qmd"
@@ -96,7 +96,7 @@ test_that("explicit groups run serially or with bounded R and Python children", 
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   withr::local_dir(project)
   config <- .yml_get("default")
-  config$build$scripts <- list(
+  config$build$steps <- list(
     "prepare.R",
     list(
       parallel = list(
@@ -212,7 +212,7 @@ test_that("failed workers stop the group and terminate siblings before returning
   config <- .yml_get("default")
   config$directories$output$path <- "managed"
   fs::dir_create("managed")
-  config$dev$scripts <- list(
+  config$dev$steps <- list(
     list(parallel = list(c("fail.R", "later.R"), "waiting.R")),
     "after.R"
   )
@@ -275,7 +275,7 @@ test_that("failed workers stop the group and terminate siblings before returning
       }
     }
   }
-  config$build$scripts <- config$dev$scripts
+  config$build$steps <- config$dev$steps
   .yml_set(config)
   unlink("grandchild.ready")
   writeLines("original", "managed/stable.txt")

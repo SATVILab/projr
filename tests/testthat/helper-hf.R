@@ -192,7 +192,7 @@
       remotes = list(hf = list(hub = remote)),
       build = list(
         git = FALSE,
-        scripts = list(),
+        steps = list(),
         dest = list(hub = list(content = list("raw-data", "output")))
       )
     ),

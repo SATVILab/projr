@@ -288,7 +288,7 @@ test_that("a fresh reproduction uses the build's published locator but keeps its
             )
           )
         ),
-        build = list(scripts = "calculate.R", git = FALSE)
+        build = list(steps = "calculate.R", git = FALSE)
       ),
       "_projr.yml"
     )

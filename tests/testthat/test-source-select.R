@@ -383,7 +383,7 @@ test_that("a GitHub source extracts only the selected files", {
   .test_local_github_releases("published", repo = "fixture/destination")
   usethis::with_project(producer, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$remotes <- list(
       github = list(
         share = list(repo = "fixture/destination", tag = "published")

@@ -51,7 +51,7 @@ test_that("Quarto dependency checks accept either R package or CLI and error whe
       writeLines(
         c(
           "directories: {cache: {path: _tmp}, docs: {path: docs}}",
-          "build: {scripts: [report.qmd], readme: false, git: false}"
+          "build: {steps: [report.qmd], readme: false, git: false}"
         ),
         "_projr.yml"
       )
@@ -109,7 +109,7 @@ test_that("Quarto CLI fallback renders standalone qmd, notebook, and project wit
       writeLines(
         c(
           "directories: {cache: {path: _tmp}, docs: {path: docs}}",
-          "build: {scripts: [report.qmd], readme: false, git: false}"
+          "build: {steps: [report.qmd], readme: false, git: false}"
         ),
         "_projr.yml"
       )
@@ -158,7 +158,7 @@ test_that("Quarto CLI fallback renders standalone qmd, notebook, and project wit
       writeLines(
         c(
           "directories: {cache: {path: _tmp}, docs: {path: docs}}",
-          "build: {scripts: [analysis.ipynb], execute-notebooks: false, readme: false, git: false}"
+          "build: {steps: [analysis.ipynb], execute-notebooks: false, readme: false, git: false}"
         ),
         "_projr.yml"
       )

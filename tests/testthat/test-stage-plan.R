@@ -16,7 +16,7 @@
   config <- list(
     directories = directories,
     pipelines = pipelines,
-    build = list(pipeline = selected)
+    build = list(steps = lapply(selected, function(p) list(pipeline = p)))
   )
   yaml::write_yaml(config, "_projr.yml")
   config
@@ -25,22 +25,22 @@
 test_that("the stage planner orders a fork and join and keeps plain pipelines in place", {
   stages <- list(
     join = list(
-      scripts = "report.qmd",
+      steps = "report.qmd",
       inputs = c("cache-c", "cache-b"),
       outputs = "docs"
     ),
     prepare = list(
-      scripts = "prepare.R",
+      steps = "prepare.R",
       inputs = "raw-data",
       outputs = "cache-a"
     ),
     second = list(
-      scripts = "second.py",
+      steps = "second.py",
       inputs = "cache-a",
       outputs = "cache-c"
     ),
     first = list(
-      scripts = list("*.R", list(exclude = "prepare.R")),
+      steps = list("*.R", list(exclude = "prepare.R")),
       inputs = "cache-a",
       outputs = "cache-b",
       files = "parameters.*",
@@ -48,11 +48,11 @@ test_that("the stage planner orders a fork and join and keeps plain pipelines in
     )
   )
   config <- .test_stage_config(list(
-    before = list(scripts = "old.py"),
+    before = list(steps = "old.py"),
     analysis = list(stages = stages),
-    after = list(scripts = "last.py")
+    after = list(steps = "last.py")
   ))
-  config$build$scripts <- "inline.py"
+  config$build$steps <- c(config$build$steps, list("inline.py"))
   yaml::write_yaml(config, "_projr.yml")
   file.create(
     "report.qmd",
@@ -93,7 +93,7 @@ test_that("the stage planner orders a fork and join and keeps plain pipelines in
 
 test_that("invalid stage graphs fail read-only preflight", {
   stage <- function(inputs, output, files = NULL) {
-    list(scripts = "run.R", inputs = inputs, outputs = output, files = files)
+    list(steps = "run.R", inputs = inputs, outputs = output, files = files)
   }
   config <- .test_stage_config(list(
     p = list(stages = list(x = stage("raw-data", "cache-a")))
@@ -134,10 +134,10 @@ test_that("invalid stage graphs fail read-only preflight", {
     )),
     "Overlapping stage directory paths"
   )
-  config$pipelines$p$scripts <- "run.R"
+  config$pipelines$p$steps <- "run.R"
   expect_error(
     check(list(x = stage("raw-data", "cache-a"))),
-    "either scripts or stages"
+    "either steps or stages"
   )
   expect_false(dir.exists(".projr"))
 })
@@ -146,7 +146,7 @@ test_that("stages retain whole project renders and ordered barriers", {
   stage <- function(script, inputs, output) {
     list(
       stages = list(
-        s = list(scripts = script, inputs = inputs, outputs = output)
+        s = list(steps = script, inputs = inputs, outputs = output)
       )
     )
   }
@@ -160,19 +160,26 @@ test_that("stages retain whole project renders and ordered barriers", {
     .stage_plan(.pipeline_plan("build")),
     "cannot be split.*earlier:s, later:s"
   )
-  config$pipelines$middle <- list(scripts = "barrier.R")
-  config$build$pipeline <- c("later", "middle", "earlier")
+  config$pipelines$middle <- list(steps = "barrier.R")
+  config$build$steps <- list(
+    list(pipeline = "later"),
+    list(pipeline = "middle"),
+    list(pipeline = "earlier")
+  )
   yaml::write_yaml(config, "_projr.yml")
   expect_error(.stage_plan(.pipeline_plan("build")), "ordered barrier")
   config$pipelines$consumer <- stage("barrier.R", "docs", "cache-b")
-  config$build$pipeline <- c("later", "consumer")
+  config$build$steps <- list(
+    list(pipeline = "later"),
+    list(pipeline = "consumer")
+  )
   yaml::write_yaml(config, "_projr.yml")
   expect_error(
     .stage_plan(.pipeline_plan("build")),
     "later:s produces rendered docs"
   )
-  config$pipelines$later$stages$s$scripts <- c("first.qmd", "second.qmd")
-  config$build$pipeline <- "later"
+  config$pipelines$later$stages$s$steps <- c("first.qmd", "second.qmd")
+  config$build$steps <- list(list(pipeline = "later"))
   yaml::write_yaml(config, "_projr.yml")
   node <- .stage_plan(.pipeline_plan("build"))[[1L]]
   expect_identical(
@@ -182,15 +189,15 @@ test_that("stages retain whole project renders and ordered barriers", {
 })
 
 test_that("a renderer also owns docs when selected from a plain pipeline", {
-  stage <- list(scripts = "run.R", outputs = "docs")
+  stage <- list(steps = "run.R", outputs = "docs")
   config <- .test_stage_config(list(
     p = list(stages = list(generate = stage)),
-    render = list(scripts = "report.qmd")
+    render = list(steps = "report.qmd")
   ))
   file.create("run.R", "report.qmd")
   expect_error(.stage_plan(.pipeline_plan("build")), "both write docs")
   config$pipelines$p$stages$generate <- list(
-    scripts = "run.R",
+    steps = "run.R",
     inputs = "docs",
     outputs = "cache-a"
   )
@@ -207,7 +214,7 @@ test_that("a renderer also owns docs when selected from a plain pipeline", {
     "produces rendered docs-report"
   )
   config$pipelines$p$stages$generate <- list(
-    scripts = "run.R",
+    steps = "run.R",
     outputs = "raw-data"
   )
   yaml::write_yaml(config, "_projr.yml")
@@ -215,10 +222,10 @@ test_that("a renderer also owns docs when selected from a plain pipeline", {
 })
 
 test_that("profile stage script selections replace the base sequence", {
-  stage <- list(scripts = c("one.R", "two.R"), outputs = "cache-a")
+  stage <- list(steps = c("one.R", "two.R"), outputs = "cache-a")
   .test_stage_config(list(p = list(stages = list(s = stage))))
   writeLines(
-    "pipelines: {p: {stages: {s: {scripts: [three.R, {exclude: one.R}]}}}}",
+    "pipelines: {p: {stages: {s: {steps: [three.R, {exclude: one.R}]}}}}",
     "_projr-fast.yml"
   )
   file.create("one.R", "two.R", "three.R")

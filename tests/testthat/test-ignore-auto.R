@@ -8,7 +8,7 @@ test_that("builds preserve manual ignore bytes around a regenerated block", {
     for (path in paths) {
       writeBin(charToRaw(paste0(prefix, ".vdoc.*\n", suffix)), path)
     }
-    projr_build_dev(project = project, scripts = character())
+    projr_build_dev(project = project, steps = character())
     # Initialization of an existing project must also retain a repeated manual
     # rule after a negation, even if a legacy managed block used the same rule.
     projr_init_ignore()
@@ -89,7 +89,7 @@ test_that("a first build seeds removable editor ignores outside the managed bloc
         "DESCRIPTION"
       )
       writeLines(c("# my rules", "!.vdoc.keep"), ".gitignore")
-      projr_build_dev(project = project, scripts = character())
+      projr_build_dev(project = project, steps = character())
       rules <- c(.gitignore = ".vdoc.*", .Rbuildignore = "(^|/)\\.vdoc\\.")
       if (nzchar(Sys.which("git"))) {
         repo <- withr::local_tempdir()
@@ -120,7 +120,7 @@ test_that("a first build seeds removable editor ignores outside the managed bloc
       }
       projr_ignore_auto()
       projr_init_ignore()
-      projr_build_dev(project = project, scripts = character())
+      projr_build_dev(project = project, steps = character())
       for (path in names(rules)) {
         expect_false(rules[[path]] %in% readLines(path))
       }
@@ -902,7 +902,7 @@ test_that("a rendered root README and its linked figures can be committed", {
       dir.create("reports")
       file.copy("README.Rmd", "reports/README.Rmd")
       config <- .yml_get("default")
-      config$build$scripts <- "reports/README.Rmd"
+      config$build$steps <- "reports/README.Rmd"
       .yml_set(config, "default")
 
       # These README rules came from an earlier automatic refresh.
@@ -1012,7 +1012,7 @@ test_that("automatic document ignores are anchored to nested paths", {
       )
       file.create("reports/README.md", "reports/source.tex")
       config <- .yml_get("default")
-      config[["build"]][["scripts"]] <- "reports/*"
+      config[["build"]][["steps"]] <- "reports/*"
       .yml_set(config, "default")
 
       withr::with_dir("reports", projr_ignore_auto())
@@ -1471,7 +1471,7 @@ test_that("builds skip .Rbuildignore without DESCRIPTION while explicit refresh 
       writeLines("a,b\n1,2", "data.csv")
       dir.create("_output")
 
-      projr_build_dev(project = project, scripts = "analysis.R")
+      projr_build_dev(project = project, steps = "analysis.R")
       expect_false(file.exists(".Rbuildignore"))
       expect_true(file.exists(".gitignore"))
 
@@ -1488,7 +1488,7 @@ test_that("builds skip .Rbuildignore without DESCRIPTION while explicit refresh 
       )
       writeLines(prior, ".Rbuildignore")
 
-      projr_build_dev(project = project, scripts = "analysis.R")
+      projr_build_dev(project = project, steps = "analysis.R")
       expect_identical(readLines(".Rbuildignore"), prior)
 
       projr_ignore_auto()

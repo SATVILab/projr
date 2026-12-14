@@ -69,7 +69,7 @@ test_that("profile directories, staged outputs, and ignores are rooted at _projr
         output = list(path = "results"),
         "raw-data" = list(path = "data/site-a")
       ),
-      build = list(git = FALSE, scripts = list())
+      build = list(git = FALSE, steps = list())
     ),
     file.path(config, "_projr.yml")
   )
@@ -194,14 +194,14 @@ test_that("both first-build entry points write a root starter and retain existin
     nested <- file.path(project, "analyses", "report")
     fs::dir_create(c(config, nested))
     yaml::write_yaml(
-      list(build = list(scripts = list())),
+      list(build = list(steps = list())),
       file.path(config, "_projr-offline.yml")
     )
     writeLines("1.0.0-1", file.path(project, "VERSION"))
     withr::with_dir(nested, {
       if (development) {
         expect_no_error(projr_build_dev(
-          scripts = character(),
+          steps = character(),
           profile = "offline",
           project = project
         ))
@@ -226,7 +226,7 @@ test_that("both first-build entry points write a root starter and retain existin
         file.path(config, "_projr.yml")
       )
       expect_no_error(projr_build_dev(
-        scripts = character(),
+        steps = character(),
         profile = "offline",
         project = project
       ))

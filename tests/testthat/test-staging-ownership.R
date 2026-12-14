@@ -10,7 +10,7 @@ test_that("an ordinary cache cannot be nested in disposable staging", {
     c(
       "directories:",
       "  cache-data: {path: .projr/staging/v1.0.0/my-data}",
-      "build: {git: false, scripts: []}"
+      "build: {git: false, steps: []}"
     ),
     "_projr.yml"
   )
@@ -28,7 +28,7 @@ test_that("staging nested deeper under an archived cache blocks publication and 
       "directories:",
       "  cache-shared: {path: scratch, hash: true}",
       "remotes: {local: {archive: {path: archive}}}",
-      "build: {git: false, scripts: [], dest: {archive: {content: [cache-shared]}}}"
+      "build: {git: false, steps: [], dest: {archive: {content: [cache-shared]}}}"
     ),
     "_projr.yml"
   )
@@ -74,7 +74,7 @@ test_that("direct CAS publication excludes all checkouts' staging from a cache",
       "remotes:",
       "  local:",
       "    archive: {path: archive, structure: cas, manifest-style: tree}",
-      "build: {git: false, scripts: [], dest: {archive: {content: [cache]}}}"
+      "build: {git: false, steps: [], dest: {archive: {content: [cache]}}}"
     ),
     "_projr.yml"
   )

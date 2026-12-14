@@ -100,7 +100,7 @@ test_that("a split archive is published in parts and restored whole", {
   )
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$local <- NULL
     config$build$dest <- list(
       share = list(content = "raw-data", split = list(`max-files` = 2L))

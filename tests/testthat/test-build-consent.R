@@ -61,15 +61,15 @@ test_that("interactive approval covers one canonical checkout and can be decline
   ))
 
   answer <- TRUE
-  expect_true(projr_build_dev(scripts = character()))
+  expect_true(projr_build_dev(steps = character()))
   expect_true(file.exists("_projr.yml"))
   expect_length(list.files(user, recursive = TRUE), 1L)
   dir.create("nested")
   withr::with_dir("nested", {
-    expect_true(projr_build_dev(scripts = character()))
+    expect_true(projr_build_dev(steps = character()))
     expect_identical(basename(getwd()), "nested")
     interactive_run <- FALSE
-    expect_true(projr_build_dev(scripts = character()))
+    expect_true(projr_build_dev(steps = character()))
   })
   expect_length(prompts, 2L)
   file.copy("_projr.yml", other)
@@ -103,7 +103,7 @@ test_that("all build entry points accept an unattended project without saving pe
   }
   writeLines("stop('configured script failed')", file.path(project, "broken.R"))
   expect_error(
-    projr_build_dev(scripts = "broken.R", project = project),
+    projr_build_dev(steps = "broken.R", project = project),
     "configured script failed"
   )
   expect_identical(normalizePath(getwd()), normalizePath(caller))
@@ -144,7 +144,7 @@ test_that("running from an approved legacy config directory restores the origina
   )
   .build_project_approve(project)
   withr::with_dir(old, {
-    expect_true(projr_build_dev(scripts = character()))
+    expect_true(projr_build_dev(steps = character()))
     expect_identical(normalizePath(getwd()), normalizePath(old))
   })
   expect_true(file.exists(file.path(project, ".projr", "config", "_projr.yml")))
@@ -184,7 +184,7 @@ test_that("interactive projr_init prompts for build approval and respects the an
   local_mocked_bindings(.build_is_interactive = function() TRUE)
   withr::with_dir(fresh, {
     expect_true(projr_init(git = FALSE, readme = FALSE, interactive = TRUE))
-    expect_true(projr_build_dev(scripts = character()))
+    expect_true(projr_build_dev(steps = character()))
     # Re-running init in an already-approved checkout does not prompt again.
     expect_true(projr_init(git = FALSE, readme = FALSE, interactive = TRUE))
   })
@@ -205,7 +205,7 @@ test_that("interactive projr_init prompts for build approval and respects the an
   withr::with_dir(batch, {
     expect_true(projr_init(git = FALSE, readme = FALSE, interactive = TRUE))
     expect_error(
-      projr_build_dev(scripts = character()),
+      projr_build_dev(steps = character()),
       "no saved build approval"
     )
   })

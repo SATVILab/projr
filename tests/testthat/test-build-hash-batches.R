@@ -10,7 +10,7 @@ test_that("a build shares each file hash batch across its eligible directory lab
     config$directories[["raw-unused"]] <- list(path = "_empty")
     config$directories[["output-second"]] <- list(path = "_other_output")
     config$directories$cache$hash <- TRUE
-    config$build$scripts <- "analysis.R"
+    config$build$steps <- "analysis.R"
     .yml_set(config)
     projr_version_set("1.0.0")
 

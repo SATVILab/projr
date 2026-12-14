@@ -7,7 +7,7 @@ test_that("a build shares R state across its steps and keeps it out of the calle
   writeLines(
     c(
       "directories: {cache: {path: cache/@uuid}}",
-      "build: {git: false, renv: never, scripts: analysis.R}",
+      "build: {git: false, renv: never, steps: analysis.R}",
       "dev: {hooks: {pre: pre.R, post: post.R}}"
     ),
     file.path(project, "_projr.yml")
@@ -63,13 +63,13 @@ test_that("a build shares R state across its steps and keeps it out of the calle
   expect_true(projr_build_dev(
     project = project,
     profile = "audit",
-    scripts = scripts
+    steps = scripts
   ))
   expect_false(
     as.integer(readLines(file.path(project, "analysis-pid"))) == Sys.getpid()
   )
   expect_error(
-    projr_build_dev(project = project, profile = "audit", scripts = "fail.R"),
+    projr_build_dev(project = project, profile = "audit", steps = "fail.R"),
     "script failed"
   )
   expect_identical(getwd(), wd)

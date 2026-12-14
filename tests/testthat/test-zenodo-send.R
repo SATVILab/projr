@@ -4,7 +4,7 @@ test_that("a build sends its labels and metadata to a Zenodo draft", {
   zenodo <- .test_local_zenodo()
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$local <- NULL
     config$build$dest <- list(deposit = list(content = "raw-data"))
     config$remotes$zenodo <- list(
@@ -49,7 +49,7 @@ test_that("a checkout restores its inputs from the published Zenodo record", {
   zenodo <- .test_local_zenodo()
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$local <- NULL
     config$build$dest <- list(deposit = list(content = "raw-data"))
     config$remotes$zenodo <- list(
@@ -76,7 +76,7 @@ test_that("a Zenodo destination's version and quota are checked", {
   zenodo <- .test_local_zenodo()
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$local <- NULL
     config$build$dest <- list(deposit = list(content = "raw-data"))
     config$remotes$zenodo <- list(
@@ -158,7 +158,7 @@ test_that("a build after publishing continues the record's history", {
   zenodo <- .test_local_zenodo()
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$local <- NULL
     config$build$dest <- list(deposit = list(content = "raw-data"))
     config$remotes$zenodo <- list(
@@ -216,7 +216,7 @@ test_that("Zenodo requests wait and retry after HTTP 429", {
   zenodo$draft <- "102"
   zenodo$files[["102"]] <- list(other.dat = as.raw(seq_len(foreign) %% 256))
   config <- .yml_get("default")
-  config$build$scripts <- character()
+  config$build$steps <- character()
   config$build$local <- NULL
   config$build$dest <- list(deposit = list(content = "raw-data"))
   config$remotes$zenodo <- list(
@@ -320,7 +320,7 @@ test_that("a Zenodo draft receives the build's code and package as files", {
         ),
         build = list(
           git = TRUE,
-          scripts = "analysis.R",
+          steps = "analysis.R",
           renv = "never",
           dest = list(deposit = list(content = c("code", "package")))
         )

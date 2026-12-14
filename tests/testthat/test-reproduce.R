@@ -24,8 +24,8 @@ test_that("reproduction restores the selected inputs and compares an independent
           "  output: {path: old-results}",
           "  cache: {path: scratch}",
           "remotes: {local: {storage: {path: history}}}",
-          "build: {scripts: calculate.R, git: false}",
-          "dev: {scripts: skip.R}"
+          "build: {steps: calculate.R, git: false}",
+          "dev: {steps: skip.R}"
         ),
         "_projr.yml"
       )

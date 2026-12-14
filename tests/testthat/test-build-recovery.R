@@ -13,7 +13,7 @@
       build = list(
         git = FALSE,
         "clear-output" = "pre",
-        scripts = list("analysis.R")
+        steps = list("analysis.R")
       )
     ),
     "_projr.yml"
@@ -861,7 +861,7 @@ test_that("an output cannot replace a separately managed file during recovery", 
     yaml::write_yaml(
       list(
         directories = list(output = list(path = path)),
-        build = list(git = FALSE, scripts = "analysis.R")
+        build = list(git = FALSE, steps = "analysis.R")
       ),
       "_projr.yml"
     )

@@ -141,7 +141,7 @@ test_that("engine steps keep explicit order and put the automatic project first"
       config <- .yml_get("default")
       config[["directories"]][["docs"]][["path"]] <- "published/site"
       selection <- list(
-        scripts = c(
+        steps = c(
           "first.R",
           chapters[[1L]],
           "middle.R",
@@ -156,7 +156,7 @@ test_that("engine steps keep explicit order and put the automatic project first"
       if (is_dev) {
         config[["dev"]] <- selection
       } else {
-        config[["build"]][["scripts"]] <- selection[["scripts"]]
+        config[["build"]][["steps"]] <- selection[["steps"]]
         config[["build"]][["hooks"]] <- selection[["hooks"]]
         config[["build"]][["git"]] <- FALSE
       }
@@ -251,7 +251,7 @@ test_that("unscoped arguments for multiple engines fail before a production buil
       writeLines(
         c(
           "directories: {cache: {path: cache}, docs: {path: docs}}",
-          "build: {git: false, scripts: [analysis.R, report.Rmd]}"
+          "build: {git: false, steps: [analysis.R, report.Rmd]}"
         ),
         "_projr.yml"
       )
@@ -299,7 +299,7 @@ test_that("a failed render restores project selection and ignores new TeX files"
       )
       for (scripts in list(c("index.Rmd", "reports/chapter.Rmd"), NULL)) {
         expect_error(
-          projr_build_dev(scripts = scripts),
+          projr_build_dev(steps = scripts),
           "expected build failure"
         )
         expect_identical(
@@ -334,16 +334,16 @@ test_that("explicit empty selections skip all documents and scripts", {
       )
       config <- .yml_get("default")
       config[["build"]][["git"]] <- FALSE
-      config[["build"]][["scripts"]] <- "unexpected.R"
-      config[["dev"]] <- list(scripts = "unexpected.R")
+      config[["build"]][["steps"]] <- "unexpected.R"
+      config[["dev"]] <- list(steps = "unexpected.R")
       .yml_set(config, "default")
-      expect_no_error(projr_build_dev(scripts = character()))
+      expect_no_error(projr_build_dev(steps = character()))
 
-      config[["dev"]][["scripts"]] <- character()
+      config[["dev"]][["steps"]] <- character()
       .yml_set(config, "default")
       expect_no_error(projr_build_dev())
 
-      config[["build"]][["scripts"]] <- character()
+      config[["build"]][["steps"]] <- character()
       .yml_set(config, "default")
       expect_no_error(projr_build_patch(msg = "Build without scripts"))
     },
@@ -361,7 +361,7 @@ test_that("a named profile inherits default development scripts", {
       writeLines("stop('Unexpected automatic selection')", "other.R")
       writeLines("file.create('selected.txt')", "selected.R")
       config <- .yml_get("default")
-      config[["dev"]] <- list(scripts = "selected.R")
+      config[["dev"]] <- list(steps = "selected.R")
       .yml_set(config, "default")
       .yml_set(list(build = list(git = FALSE)), "analysis")
 
@@ -395,7 +395,7 @@ test_that("a failure during pre-build restores the original project YAML", {
       writeLines("stop('pre-build failed')", "before.R")
       config <- .yml_get("default")
       config[["dev"]] <- list(
-        scripts = "index.Rmd",
+        steps = "index.Rmd",
         hooks = list(pre = "before.R")
       )
       .yml_set(config, "default")
@@ -440,7 +440,7 @@ test_that("docs path lookups and R-only builds leave the renderer configuration 
           readBin(config, "raw", n = file.size(config)),
           original
         )
-        projr_build_dev(scripts = "analysis.R", project = project)
+        projr_build_dev(steps = "analysis.R", project = project)
         expect_identical(readLines("result"), "script ran")
         expect_identical(
           readBin(config, "raw", n = file.size(config)),
@@ -454,7 +454,7 @@ test_that("docs path lookups and R-only builds leave the renderer configuration 
   )
 })
 
-test_that("exclusions alone filter the automatic plan from YAML and the scripts argument", {
+test_that("exclusions alone filter the automatic plan from YAML and the steps argument", {
   project <- .test_setup_project(rm_engine = TRUE, git = FALSE)
   usethis::with_project(
     project,
@@ -468,7 +468,7 @@ test_that("exclusions alone filter the automatic plan from YAML and the scripts 
         "post-hook.R"
       )
       config <- .yml_get("default")
-      config$build$scripts <- "!scratch.R"
+      config$build$steps <- "!scratch.R"
       config$build$hooks <- list(post = "post-hook.R")
       .yml_set(config)
       steps <- .engines_get(.scripts_get(NULL, "patch", NULL))
@@ -488,7 +488,7 @@ test_that("exclusions alone filter the automatic plan from YAML and the scripts 
 
       steps <- .engines_get(.scripts_get("!*.R", NULL, NULL))
       expect_identical(steps, list(quarto_project = NULL))
-      writeLines(c("build:", "  scripts:", "    - !scratch.R"), "_projr.yml")
+      writeLines(c("build:", "  steps:", "    - !scratch.R"), "_projr.yml")
       expect_error(.scripts_get(NULL, "patch", NULL), "Quote exclusions")
     },
     force = TRUE,
@@ -576,7 +576,7 @@ test_that("exclusions alone filter the automatic plan from YAML and the scripts 
       }
       original <- config_bytes()
       config <- .yml_get("default")
-      config$build$scripts <- c("!scratch.R", "!nested/draft*")
+      config$build$steps <- c("!scratch.R", "!nested/draft*")
       hook_file <- if (quarto) "chapters.yml" else config_file
       writeLines(
         sprintf(
@@ -604,14 +604,14 @@ test_that("exclusions alone filter the automatic plan from YAML and the scripts 
       expect_identical(config_bytes(), original)
       unlink("order.txt")
       projr_build_dev(
-        scripts = c("!index.*", "!nested/*", "!scratch.R"),
+        steps = c("!index.*", "!nested/*", "!scratch.R"),
         args_engine = args
       )
       expect_identical(readLines("order.txt"), "R")
       expect_identical(config_bytes(), original)
       if (quarto) {
         expect_error(
-          projr_build_dev(scripts = "!index.qmd", args_engine = args),
+          projr_build_dev(steps = "!index.qmd", args_engine = args),
           "Quarto books require an index page"
         )
         expect_identical(config_bytes(), original)

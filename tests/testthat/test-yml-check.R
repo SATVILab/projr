@@ -68,19 +68,19 @@ test_that("YAML script exclusion entries require one named pattern", {
         writeLines(
           c(
             paste0(section, ":"),
-            "  scripts:",
+            "  steps:",
             "    - a.R",
             paste0("    - ", entry)
           ),
           "_projr-local.yml"
         )
-        expect_error(projr_yml_check(), paste0(section, "[.]scripts.*exclude"))
+        expect_error(projr_yml_check(), paste0(section, "[.]steps.*exclude"))
       }
       writeLines(
-        c(paste0(section, ":"), "  scripts: {exclude: a.R}"),
+        c(paste0(section, ":"), "  steps: {exclude: a.R}"),
         "_projr-local.yml"
       )
-      expect_error(projr_yml_check(), paste0(section, "[.]scripts.*exclude"))
+      expect_error(projr_yml_check(), paste0(section, "[.]steps.*exclude"))
     }
   })
 })
@@ -182,7 +182,7 @@ test_that("projr_yml_check runs all validations", {
       # Add various yml configurations
       yml <- .yml_get("default")
       yml[["metadata"]] <- list("version-format" = "major.minor.patch-dev")
-      yml[["build"]][["scripts"]] <- c("script.R")
+      yml[["build"]][["steps"]] <- c("script.R")
       yml[["build"]][["hooks"]] <- list(pre = c("hook.R"))
       yml[["build"]][["cite"]] <- TRUE
       .yml_set(yml, "default")
@@ -326,7 +326,7 @@ test_that("YAML rejects raw paths that resolve to the project root", {
   writeLines("0.0.1", "VERSION")
   config <- list(
     directories = list(`raw-data` = list(path = ".")),
-    build = list(git = FALSE, renv = "never", scripts = list())
+    build = list(git = FALSE, renv = "never", steps = list())
   )
   yaml::write_yaml(config, "_projr.yml")
 
@@ -381,7 +381,7 @@ test_that("raw paths are checked through symlinks to reserved directories", {
       build = list(
         git = FALSE,
         renv = "never",
-        scripts = list(),
+        steps = list(),
         source = list(producer = list(content = list(`raw-data` = "output")))
       )
     ),
@@ -462,7 +462,7 @@ test_that("unversioned dev builds check expanded raw paths before fetching", {
         renv = "never",
         source = list(producer = list(content = list(`raw-data` = "output")))
       ),
-      dev = list(hooks = list(pre = "before.R"), scripts = list())
+      dev = list(hooks = list(pre = "before.R"), steps = list())
     ),
     "_projr.yml"
   )
@@ -595,7 +595,7 @@ test_that(".yml_build_check_label validates build keys", {
 
       # Valid build keys should pass
       yml <- .yml_get("default")
-      yml[["build"]][["scripts"]] <- c("test.R")
+      yml[["build"]][["steps"]] <- c("test.R")
       .yml_set(yml, "default")
       expect_true(projr_yml_check())
 
@@ -754,7 +754,7 @@ test_that(".yml_dev_check validates dev structure", {
 
       # Valid dev with scripts should pass
       yml <- .yml_get("default")
-      yml[["dev"]] <- list(scripts = c("dev-script.R"))
+      yml[["dev"]] <- list(steps = c("dev-script.R"))
       .yml_set(yml, "default")
       expect_true(projr_yml_check())
 
@@ -765,7 +765,7 @@ test_that(".yml_dev_check validates dev structure", {
 
       # Valid dev with both should pass
       yml[["dev"]] <- list(
-        scripts = c("dev-script.R"),
+        steps = c("dev-script.R"),
         hooks = list(pre = c("dev-hook.R"))
       )
       .yml_set(yml, "default")
@@ -777,7 +777,7 @@ test_that(".yml_dev_check validates dev structure", {
       expect_error(projr_yml_check(), "invalid_key")
 
       # Invalid dev with git key should fail
-      yml[["dev"]] <- list(git = TRUE, scripts = c("test.R"))
+      yml[["dev"]] <- list(git = TRUE, steps = c("test.R"))
       .yml_set(yml, "default")
       expect_error(projr_yml_check(), "git")
     },
@@ -803,10 +803,10 @@ test_that("script resolution and hook checks validate file existence", {
 
       # All files exist - should pass
       yml <- .yml_get("default")
-      yml[["build"]][["scripts"]] <- c("build-script.R")
+      yml[["build"]][["steps"]] <- c("build-script.R")
       yml[["build"]][["hooks"]] <- list(pre = c("build-hook.R"))
       yml[["dev"]] <- list(
-        scripts = c("dev-script.R"),
+        steps = c("dev-script.R"),
         hooks = list(pre = c("dev-hook.R"))
       )
       .yml_set(yml, "default")
@@ -814,28 +814,28 @@ test_that("script resolution and hook checks validate file existence", {
 
       # Missing build script should fail
       yml <- .yml_get("default")
-      yml[["build"]][["scripts"]] <- c("missing-script.R")
+      yml[["build"]][["steps"]] <- c("missing-script.R")
       .yml_set(yml, "default")
       expect_error(.scripts_get(NULL, "patch", NULL), "missing-script.R")
 
       # Missing build hook should fail
       yml <- .yml_get("default")
-      yml[["build"]][["scripts"]] <- NULL # Clear previous scripts
+      yml[["build"]][["steps"]] <- NULL # Clear previous scripts
       yml[["build"]][["hooks"]] <- list(pre = c("missing-hook.R"))
       .yml_set(yml, "default")
       expect_error(.yml_hooks_check_exist(), "missing-hook.R")
 
       # Missing dev script should fail
       yml <- .yml_get("default")
-      yml[["build"]][["scripts"]] <- NULL # Clear build scripts
+      yml[["build"]][["steps"]] <- NULL # Clear build scripts
       yml[["build"]][["hooks"]] <- NULL # Clear build hooks
-      yml[["dev"]] <- list(scripts = c("missing-dev-script.R"))
+      yml[["dev"]] <- list(steps = c("missing-dev-script.R"))
       .yml_set(yml, "default")
       expect_error(.scripts_get(NULL, NULL, NULL), "missing-dev-script.R")
 
       # Missing dev hook should fail
       yml <- .yml_get("default")
-      yml[["build"]][["scripts"]] <- NULL # Clear build scripts
+      yml[["build"]][["steps"]] <- NULL # Clear build scripts
       yml[["build"]][["hooks"]] <- NULL # Clear build hooks
       yml[["dev"]] <- list(hooks = list(both = c("missing-dev-hook.R")))
       .yml_set(yml, "default")
@@ -861,7 +861,7 @@ test_that("directory overlap checks protect sources, scripts, hooks, and managed
       "  scripts: {path: analysis}",
       "  docs: {path: analysis/reports}",
       "  output: {path: analysis/results}",
-      "build: {scripts: analysis/run.R}"
+      "build: {steps: analysis/run.R}"
     ),
     "_projr.yml"
   )
@@ -904,7 +904,7 @@ test_that("directory overlap checks protect sources, scripts, hooks, and managed
   writeLines(
     c(
       "directories: {docs: {path: analysis/reports}}",
-      "build: {scripts: analysis/reports/inside.R}"
+      "build: {steps: analysis/reports/inside.R}"
     ),
     "_projr.yml"
   )
@@ -916,7 +916,7 @@ test_that("directory overlap checks protect sources, scripts, hooks, and managed
   writeLines(
     c(
       "directories: {output: {path: analysis/results}}",
-      "build: {scripts: [], hooks: {pre: analysis/results/hook.R}}"
+      "build: {steps: [], hooks: {pre: analysis/results/hook.R}}"
     ),
     "_projr.yml"
   )
@@ -983,7 +983,7 @@ test_that("projr_yml_check ignores scripts excluded from globs", {
       "  docs: {path: docs}",
       "  output: {path: results}",
       "build:",
-      "  scripts:",
+      "  steps:",
       '    - "*.R"',
       '    - "docs/*.R"',
       "    - exclude: docs/ignored.R"

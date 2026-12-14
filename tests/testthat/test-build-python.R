@@ -45,7 +45,7 @@
 
 test_that("a production build runs a Python script with the build environment", {
   skip_if_not(.test_python_available(), "Python is not available")
-  project <- .test_python_project(build = list(scripts = list("analysis.py")))
+  project <- .test_python_project(build = list(steps = list("analysis.py")))
   writeLines(
     c(
       "import os",
@@ -90,7 +90,7 @@ test_that("Python and R scripts keep the selection order", {
       scripts <- c("z.R", "b.py", "a.R", "*.py")
       steps <- .engines_get(.scripts_get_final(scripts))
       expect_identical(names(steps), c("r", "python", "r", "python"))
-      projr_build_dev(scripts = scripts, project = project)
+      projr_build_dev(steps = scripts, project = project)
       expect_identical(
         readLines("order.txt"),
         c("z.R", "b.py", "a.R", "a.py")
@@ -98,7 +98,7 @@ test_that("Python and R scripts keep the selection order", {
 
       # Exclusions apply to Python scripts too.
       unlink("order.txt")
-      projr_build_dev(scripts = c("*.py", "*.R", "!a.py"), project = project)
+      projr_build_dev(steps = c("*.py", "*.R", "!a.py"), project = project)
       expect_identical(readLines("order.txt"), c("b.py", "a.R", "z.R"))
     },
     quiet = TRUE,
@@ -106,9 +106,9 @@ test_that("Python and R scripts keep the selection order", {
   )
 })
 
-test_that("dev.scripts and pipelines select Python scripts", {
+test_that("dev.steps and pipelines select Python scripts", {
   skip_if_not(.test_python_available(), "Python is not available")
-  project <- .test_python_project(dev = list(scripts = list("b.py", "a.R")))
+  project <- .test_python_project(dev = list(steps = list("b.py", "a.R")))
   for (filename in c("a.R", "b.py", "c.py")) {
     .test_python_log_script(project, filename)
   }
@@ -122,9 +122,9 @@ test_that("dev.scripts and pipelines select Python scripts", {
       config <- yaml::read_yaml("_projr.yml")
       config[["dev"]] <- NULL
       config[["pipelines"]] <- list(
-        py = list(scripts = list("c.py"), hooks = list(pre = list("b.py")))
+        py = list(steps = list("c.py"), hooks = list(pre = list("b.py")))
       )
-      config[["build"]][["pipeline"]] <- "py"
+      config[["build"]][["steps"]] <- list(list(pipeline = "py"))
       yaml::write_yaml(config, "_projr.yml")
       projr_build_dev(project = project)
       expect_identical(readLines("order.txt"), "c.py")
@@ -154,7 +154,7 @@ test_that("a failing Python script stops the build with its stderr", {
     project,
     {
       expect_error(
-        projr_build_dev(scripts = c("fail.py", "after.R"), project = project),
+        projr_build_dev(steps = c("fail.py", "after.R"), project = project),
         "fail\\.py.*exit status 3.*python went wrong"
       )
       expect_false(file.exists("order.txt"))
@@ -168,7 +168,7 @@ test_that("Python pre- and post-build hooks run", {
   skip_if_not(.test_python_available(), "Python is not available")
   project <- .test_python_project(
     dev = list(
-      scripts = list("main.R"),
+      steps = list("main.R"),
       hooks = list(pre = list("pre.py"), post = list("post.py"))
     )
   )
@@ -235,7 +235,7 @@ test_that("a build stops before running anything without Python", {
       withr::local_envvar(PROJR_PYTHON = NA)
       expect_error(
         projr_build_dev(
-          scripts = c("first.R", "analysis.py"),
+          steps = c("first.R", "analysis.py"),
           project = project
         ),
         "neither python3 nor python"
@@ -247,7 +247,7 @@ test_that("a build stops before running anything without Python", {
       config[["dev"]] <- list(hooks = list(post = list("analysis.py")))
       yaml::write_yaml(config, "_projr.yml")
       expect_error(
-        projr_build_dev(scripts = "first.R", project = project),
+        projr_build_dev(steps = "first.R", project = project),
         "neither python3 nor python"
       )
       expect_false(file.exists("order.txt"))
@@ -255,7 +255,7 @@ test_that("a build stops before running anything without Python", {
       # Builds without Python scripts or hooks do not look for it.
       config[["dev"]] <- NULL
       yaml::write_yaml(config, "_projr.yml")
-      projr_build_dev(scripts = "first.R", project = project)
+      projr_build_dev(steps = "first.R", project = project)
       expect_identical(readLines("order.txt"), "first.R")
     },
     quiet = TRUE,

@@ -601,7 +601,7 @@ test_that("a production build checks upstream Git before preparation", {
   )
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     .yml_set(config)
     expect_error(
       projr_build_patch("x", project = project),

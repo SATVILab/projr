@@ -129,7 +129,7 @@ test_that("release preparation and rendering use the same bumped version and UUI
     dir_test,
     {
       config <- .yml_get("default")
-      config$build$scripts <- "render.R"
+      config$build$steps <- "render.R"
       .yml_set(config)
       writeLines(
         'writeLines(projr:::.template_expand("@version/@uuid"), "render.txt")',

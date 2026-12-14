@@ -27,7 +27,7 @@
         not_behind_git = FALSE,
         not_behind_remote = FALSE
       ),
-      scripts = list()
+      steps = list()
     )
   )
   yaml::write_yaml(yml, "_projr.yml")

@@ -8,7 +8,7 @@ test_that("post clearing releases each directory, then individual file stamps", 
       "  output-spare: {path: empty}",
       "  output-two: {path: second}",
       "files: {output: summary.txt}",
-      "build: {git: false, scripts: analysis.R, clear-output: post}"
+      "build: {git: false, steps: analysis.R, clear-output: post}"
     ),
     "_projr.yml"
   )
@@ -55,7 +55,7 @@ test_that("post clearing leaves no run bindings across failures and retries", {
   writeLines(
     c(
       "directories: {output: {path: results}}",
-      "build: {git: false, scripts: analysis.R, clear-output: post}"
+      "build: {git: false, steps: analysis.R, clear-output: post}"
     ),
     "_projr.yml"
   )
@@ -92,7 +92,7 @@ test_that("an interruption during baseline capture releases partial records", {
   writeLines(
     c(
       "directories: {output: {path: results}}",
-      "build: {git: false, scripts: [], clear-output: post}"
+      "build: {git: false, steps: [], clear-output: post}"
     ),
     "_projr.yml"
   )

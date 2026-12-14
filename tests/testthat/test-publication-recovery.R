@@ -41,7 +41,7 @@
       ),
       build = list(
         git = TRUE,
-        scripts = list(),
+        steps = list(),
         dest = list(
           share = list(content = "raw-one"),
           alias = list(content = "raw-two")
@@ -254,7 +254,7 @@ test_that("a reader staging data before a local publication leaves existing outp
     ),
     build = list(
       git = FALSE,
-      scripts = list(),
+      steps = list(),
       dest = list(share = list(content = "raw-data"))
     )
   ))
