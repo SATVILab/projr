@@ -232,7 +232,8 @@ projr_get_github <- function(
   metadata = NULL,
   all_versions = FALSE,
   reads = new.env(parent = emptyenv()),
-  snapshot = NULL
+  snapshot = NULL,
+  all_snapshots = FALSE
 ) {
   if (type == "project") {
     return(.get_resolve_project(
@@ -580,7 +581,7 @@ projr_get_github <- function(
           target,
           source$store,
           label,
-          if (!all_versions) version,
+          if (!all_versions && !all_snapshots) version,
           archive = .get_github_metadata(source, "manifest.zip", metadata),
           all_indexes = all_versions
         )

@@ -243,9 +243,6 @@
   grepl("README\\.Rmd", list.files(.path_get())) |>
     any()
 }
-.readme_write <- function(readme) {
-  readme |> writeLines(.project_write_path(.readme_get_path()))
-}
 
 # ============================
 # convenience environment variables
@@ -516,29 +513,6 @@ projr_init_renviron <- function() {
   )
 }
 
-
-.init_cite_citation_readme_add_rmd <- function() {
-  .dep_add("cffr")
-  path_readme <- .project_write_path(.path_get("README.Rmd"))
-  readme_vec <- readLines(path_readme, warn = FALSE)
-  writeLines(
-    c(
-      readme_vec,
-      .init_cite_citation_readme_add_rmd_get_txt()
-    ),
-    path_readme
-  )
-}
-
-.init_cite_citation_readme_add_rmd_get_txt <- function() {
-  c(
-    "",
-    "## Citation",
-    "```{r, warning = FALSE}",
-    paste0("citation(", encodeString(.pkg_nm_get(), quote = '"'), ")"),
-    "```"
-  )
-}
 
 .init_cite_citation_readme_add_file <- function(path_readme) {
   .project_write_path(path_readme)

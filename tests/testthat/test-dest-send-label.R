@@ -167,14 +167,14 @@ test_that(".dsl_get_fn_dest returns empty for NULL remote_comp", {
 # Plan action tests
 # =============================================================================
 
-test_that(".dsl_gpa_ua_ensure_exists returns TRUE when adding files", {
+test_that(".dsl_gpa_upload_ensure_exists returns TRUE when adding files", {
   skip_if(.is_test_cran())
 
   usethis::with_project(
     path = dir_test,
     code = {
       # When adding files
-      result <- .dsl_gpa_ua_ensure_exists(
+      result <- .dsl_gpa_upload_ensure_exists(
         fn_add = c("file1.txt", "file2.txt"),
         version_comp = "0.0.1",
         cue = "if-change"
@@ -182,7 +182,7 @@ test_that(".dsl_gpa_ua_ensure_exists returns TRUE when adding files", {
       expect_true(result)
 
       # When version_comp is NULL
-      result <- .dsl_gpa_ua_ensure_exists(
+      result <- .dsl_gpa_upload_ensure_exists(
         fn_add = character(0),
         version_comp = NULL,
         cue = "if-change"
@@ -190,7 +190,7 @@ test_that(".dsl_gpa_ua_ensure_exists returns TRUE when adding files", {
       expect_true(result)
 
       # When cue is "always"
-      result <- .dsl_gpa_ua_ensure_exists(
+      result <- .dsl_gpa_upload_ensure_exists(
         fn_add = character(0),
         version_comp = "0.0.1",
         cue = "always"
@@ -198,7 +198,7 @@ test_that(".dsl_gpa_ua_ensure_exists returns TRUE when adding files", {
       expect_true(result)
 
       # When none of the conditions apply
-      result <- .dsl_gpa_ua_ensure_exists(
+      result <- .dsl_gpa_upload_ensure_exists(
         fn_add = character(0),
         version_comp = "0.0.1",
         cue = "if-change"

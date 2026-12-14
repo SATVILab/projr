@@ -752,22 +752,6 @@
   invisible(dest_file)
 }
 
-.gh_httr_get_assetid <- function(
-  repo,
-  tag,
-  asset_name,
-  api_url = NULL,
-  token = NULL
-) {
-  # about all assets in the release
-  .remote_final_get_info_github_httr(
-    repo = repo,
-    tag = tag,
-    asset_name = asset_name,
-    api_url = api_url,
-    token = token
-  )$id
-}
 
 #' Upload an asset to a GitHub release
 #'

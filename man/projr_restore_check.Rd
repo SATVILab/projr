@@ -19,14 +19,15 @@ projr_restore_check(
 reads the checkout's version. On the follow-up development commit it uses
 the most recent completed build record in the checkout.}
 
-\item{destination}{Character. A registered remote title (\verb{<type>:<title>}
-when the title is used by both types) or a concrete release tag in the
-checkout's repository. Defaults to the one registered remote whose
-\code{content} lists the labels, or else \code{"archive"} (GitHub unless only
-\code{remotes.local.archive} is registered). For a registered GitHub title, use
-the repository and release tag for the selected build. A local archive is
-read from the path recorded for that build, so it must be reachable from
-this machine.}
+\item{destination}{Character. A unique archive title registered in the
+checkout or the selected build's configuration. Use \code{"local:reports"} or
+\code{"github:reports"} when more than one backend registers \code{reports}. The
+recorded path or release tag for that build takes precedence. Omit this
+argument to use the one remote whose \code{content} lists the labels, or else
+the GitHub release \code{archive} (the local \code{archive} if registered without a
+GitHub \code{archive}). To migrate a bare GitHub tag, register the tag with
+\code{\link[=projr_yml_remote_add_github]{projr_yml_remote_add_github()}} and supply its title. For a direct
+download, use \code{\link[=projr_get_github]{projr_get_github()}} with \code{repo} and \code{tag}.}
 
 \item{verify}{Logical. If \code{FALSE} (default), report archive, manifest and
 file/asset availability without verifying downloaded bytes. If \code{TRUE},

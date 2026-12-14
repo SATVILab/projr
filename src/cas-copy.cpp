@@ -1,4 +1,5 @@
 #include <cpp11.hpp>
+#include "digest-hex.h"
 #include <cerrno>
 #include <cstdio>
 #include <memory>
@@ -62,16 +63,6 @@ long write_some(int fd, const unsigned char* buffer, unsigned size) { return wri
 int close_fd(int fd) { return close(fd); }
 void remove_path(const native_path& path) { unlink(path.c_str()); }
 #endif
-
-std::string hex(const unsigned char* digest, size_t len) {
-  const char digits[] = "0123456789abcdef";
-  std::string out(len * 2, '0');
-  for (size_t j = 0; j < len; ++j) {
-    out[j * 2] = digits[digest[j] >> 4];
-    out[j * 2 + 1] = digits[digest[j] & 15];
-  }
-  return out;
-}
 
 // Closes both files on every exit and removes the destination unless the
 // copy completed, including when an interrupt unwinds through the loop.
@@ -153,10 +144,10 @@ cpp11::strings copy_hash_cpp(cpp11::strings from_path, cpp11::strings to_path, b
   unsigned char digest[32];
   projr_blake3_final(&blake3, digest);
   cpp11::writable::strings out(2);
-  out[0] = hex(digest, sizeof(digest));
+  out[0] = projr_digest_hex(digest, sizeof(digest));
   if (sha256) {
     projr_sha256_final(digest, &context);
-    out[1] = hex(digest, sizeof(digest));
+    out[1] = projr_digest_hex(digest, sizeof(digest));
   } else {
     out[1] = NA_STRING;
   }

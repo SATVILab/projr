@@ -110,7 +110,19 @@ version from its build records. You can also supply `version = "1.2.3"`.
 
 A partially populated input directory is filled when its existing files match.
 To replace local edits or remove extra files, supply `clear = TRUE`.
-For a templated release, pass its recorded concrete tag with `destination`.
+
+For `projr_restore()`, `projr_restore_check()` and `projr_reproduce()`, use a
+registered archive title such as `destination = "reports"`. If the checkout
+and the selected build's configuration together identify more than one
+archive with that title, choose `"local:reports"` or `"github:reports"`.
+projr uses the recorded release tag or path for that build. Reproduction uses
+the same archive for missing output file lists, inputs and requested caches.
+
+If you previously passed a GitHub release tag directly, register it with
+`projr_yml_remote_add_github("reports", tag = "published-results")` and use
+`destination = "github:reports"`. For direct downloads use
+`projr_get_github(repo = "owner/study", tag = "published-results")`.
+
 Without `destination`, `projr_restore()` uses the one registered remote
 whose `content` lists the labels, or else the release named `archive`. If a
 named destination's `content` leaves out a label, it stops before contacting

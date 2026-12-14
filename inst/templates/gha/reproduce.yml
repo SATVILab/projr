@@ -16,9 +16,8 @@ name: Projr reproduction
         description: Optional commit SHA
         type: string
       destination:
-        description: Archive name or GitHub release tag
+        description: Registered archive name (blank for automatic selection)
         type: string
-        default: archive
 
 permissions:
   contents: read
