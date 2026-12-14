@@ -63,13 +63,14 @@
 #' subset(result$files, status != "identical")
 #' }
 projr_reproduce <- function(
-  repo,
+  repo = NULL,
   branch = NULL,
   version = NULL,
   commit = NULL,
-  path = tempfile("projr-reproduce-"),
+  path = NULL,
   destination = NULL,
-  cache = "none"
+  cache = "none",
+  project = NULL
 ) {
   .reproduce(
     repo,
@@ -79,6 +80,7 @@ projr_reproduce <- function(
     path,
     destination,
     cache,
+    project = project,
     finish = function(
       build,
       baseline,
@@ -96,16 +98,12 @@ projr_reproduce <- function(
         renv_profile = renv_profile,
         lockfile = lockfile,
         cached = cached,
+        input_baseline = baseline[.reproduce_raw(names(baseline))],
         interpreter_versions = interpreter_versions,
         python_environment = python_environment,
         quarto = quarto
       )
-      c(
-        .reproduce_compare(baseline),
-        build,
-        list(dependencies = dependencies),
-        .reproduce_cache_report(cached)
-      )
+      .reproduce_result(build, baseline, dependencies, cached)
     }
   )
 }
@@ -119,7 +117,8 @@ projr_reproduce <- function(
   destination,
   cache = "none",
   finish,
-  inspect_sources = TRUE
+  inspect_sources = TRUE,
+  project = NULL
 ) {
   restore_clients <- .s3_client_scope()
   on.exit(restore_clients(), add = TRUE)
@@ -138,9 +137,25 @@ projr_reproduce <- function(
     )
   }
   cache <- unique(cache)
-  git_environment <- .reproduce_git_environment()
-  on.exit(.set_envvar(git_environment), add = TRUE)
-  build <- .reproduce_checkout(repo, branch, commit, version, path)
+  current <- is.null(repo) && is.null(path) && is.null(commit)
+  if (!current || nzchar(Sys.which("git"))) {
+    git_environment <- .reproduce_git_environment()
+    on.exit(.set_envvar(git_environment), add = TRUE)
+  }
+  if (current) {
+    return(.reproduce_current(project, branch, version, destination, cache))
+  }
+  if (!is.null(project)) {
+    stop("Use project only for the current checkout.", call. = FALSE)
+  }
+  build <- .reproduce_checkout(
+    repo %||% .path_get(),
+    branch,
+    commit,
+    version,
+    path %||% tempfile("projr-reproduce-")
+  )
+  build$checkout <- "clone"
   path <- build$path
   parent <- dirname(path)
   # Leave room for the tracked CAS metadata paths on Windows.
@@ -190,7 +205,11 @@ projr_reproduce <- function(
   old_selection <- .set_envvar(selection)
   on.exit(.set_envvar(old_selection), add = TRUE)
 
-  baseline <- .reproduce_baseline(build$version, destination)
+  baseline <- .reproduce_baseline(
+    build$version,
+    destination,
+    include_raw = TRUE
+  )
   check_dirs <- function() {
     if (inspect_sources) {
       .reproduce_check_dirs(.reproduce_sources(
@@ -240,13 +259,9 @@ projr_reproduce <- function(
   dirs <- check_dirs()
   .reproduce_cache_check(cache, dirs, "selected code")
   code_raw <- names(dirs)[.yml_dir_label_class_detect_raw(names(dirs))]
-  if (!setequal(code_raw, raw)) {
-    stop(
-      "The selected code and build declare different raw input labels.",
-      call. = FALSE
-    )
-  }
-  for (label in raw) {
+  # Restore only into declared targets. Added and dropped selections are
+  # reported by comparing the selected code's members with the recorded list.
+  for (label in intersect(raw, code_raw)) {
     target <- dirs[[label]]
     if (dir.exists(target)) {
       if (identical(fs::path_real(inputs[[label]]), fs::path_real(target))) {
@@ -262,22 +277,9 @@ projr_reproduce <- function(
   if (length(raw_files)) {
     groups <- .files_check()
     code_files <- groups[.files_class(names(groups)) == "raw"]
-    if (!setequal(names(raw_files), names(code_files))) {
-      stop(
-        "The selected code and build declare different raw file groups.",
-        call. = FALSE
-      )
-    }
-    for (label in names(raw_files)) {
+    for (label in intersect(names(raw_files), names(code_files))) {
       files <- .hash_dir_files(file_inputs[[label]], allow_links = FALSE)
-      if (!all(files %in% .files_check(candidates = files)[[label]]$paths)) {
-        stop(
-          "The selected code declares different raw files for ",
-          label,
-          ".",
-          call. = FALSE
-        )
-      }
+      files <- intersect(files, .files_check(candidates = files)[[label]]$paths)
       if (length(files)) {
         .files_targets(files)
         .dir_copy_file(files, file_inputs[[label]], .path_get())

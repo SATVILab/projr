@@ -110,6 +110,9 @@
 
 # Keep the checkout's byte-level formatting when temporarily changing its version.
 .reproduce_at_version <- function(version, code) {
+  if (is.null(version)) {
+    return(force(code))
+  }
   read_text <- function(path) rawToChar(readBin(path, "raw", file.size(path)))
   version <- .version_v_add(version)
   path <- .path_get("VERSION")
@@ -169,7 +172,9 @@
   cached = character(),
   interpreter_versions = NULL,
   python_environment = NULL,
-  quarto = NULL
+  quarto = NULL,
+  input_baseline = NULL,
+  current_python = NULL
 ) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
@@ -184,12 +189,16 @@
     ))
     on.exit(.set_envvar(caller_quarto), add = TRUE)
   }
-  restore_environment <- .build_env_start(
-    quarto = quarto$environment$profiles
-  )
+  restore_environment <- if (is.null(version)) {
+    .build_env_start()
+  } else {
+    .build_env_start(quarto = quarto$environment$profiles)
+  }
   on.exit(restore_environment(), add = TRUE, after = FALSE)
-  context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
-  on.exit(.set_envvar(context), add = TRUE, after = FALSE)
+  if (!is.null(version)) {
+    context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
+    on.exit(.set_envvar(context), add = TRUE, after = FALSE)
+  }
   libraries <- .libPaths()
   if (.is_env_var_true("PROJR_REPRODUCE_ISOLATED")) {
     libs <- strsplit(Sys.getenv("R_LIBS"), .Platform$path.sep, fixed = TRUE)[[
@@ -226,13 +235,16 @@
   labels <- names(cached)
   .reproduce_cache_check(labels, dirs, "replay configuration")
   cache_paths <- dirs[labels]
-  .python_environment_restore(python_environment)
-  python <- .build_python_check(
-    engines,
-    stages = stages,
-    phases = c("pre", "post-output"),
-    require_lock = !is.null(python_environment)
-  )
+  if (!is.null(version)) {
+    .python_environment_restore(python_environment)
+  }
+  python <- current_python %||%
+    .build_python_check(
+      engines,
+      stages = stages,
+      phases = c("pre", "post-output"),
+      require_lock = !is.null(python_environment)
+    )
   child_r <- .r_interpreter()
   .interpreter_report_differences(
     interpreter_versions,
@@ -263,6 +275,9 @@
     dirs <- .reproduce_check_dirs(sources, native_cache)
     if (length(labels) && !identical(dirs[labels], cache_paths)) {
       stop("A pre-build hook changed the restored cache paths.", call. = FALSE)
+    }
+    if (!is.null(input_baseline)) {
+      inputs <- .reproduce_compare(input_baseline, raw = TRUE)
     }
     outputs <- setdiff(
       c(
@@ -322,7 +337,18 @@
     # reproduction, which publishes nothing, skips them.
     .build_post_finalise_artefacts("patch", NULL, "pre", rendered)
   })
-  invisible(TRUE)
+  if (is.null(input_baseline)) {
+    return(invisible(TRUE))
+  }
+  list(
+    inputs = inputs,
+    interpreter_versions = list(
+      r = as.character(getRversion()),
+      r_child = child_r$version,
+      python = python$version
+    ),
+    r_analysis = .build_user_state$current$analysis
+  )
 }
 
 

@@ -7,7 +7,16 @@
   ]
 }
 
-.reproduce_baseline <- function(version, destination = NULL) {
+.reproduce_raw <- function(labels) {
+  .yml_dir_label_class_detect_raw(labels) |
+    (startsWith(labels, "files-") & .files_class(labels) == "raw")
+}
+
+.reproduce_baseline <- function(
+  version,
+  destination = NULL,
+  include_raw = FALSE
+) {
   version <- .version_v_add(version)
   record <- .buildlog_record(version)
   yml <- record$yml %||% .yml_get(NULL)
@@ -27,7 +36,12 @@
     }
     labels <- union(labels, index$label[index$version == version])
   }
-  labels <- as.character(.reproduce_output_labels(labels))
+  labels <- as.character(labels)
+  labels <- labels[
+    labels %in%
+      .reproduce_output_labels(labels) |
+      (include_raw & .reproduce_raw(labels))
+  ]
   if (isFALSE(yml$build[["docs-collect"]])) {
     labels <- labels[!.yml_dir_label_class_detect_docs(labels)]
   }
@@ -156,12 +170,15 @@
   source
 }
 
-.reproduce_compare <- function(baseline) {
-  groups <- .yml_files_get()
-  current <- .reproduce_output_labels(c(
-    .build_active_labels(names(.yml_dir_get(NULL))),
-    names(groups)
-  ))
+.reproduce_compare <- function(baseline, raw = FALSE) {
+  groups <- .build_file_groups(if (raw) "raw" else "output")
+  current <- c(.build_active_labels(names(.yml_dir_get(NULL))), names(groups))
+  current <- if (raw) {
+    current[.reproduce_raw(current)]
+  } else {
+    .reproduce_output_labels(current)
+  }
+  baseline <- baseline[.reproduce_raw(names(baseline)) == raw]
   labels <- as.character(union(names(baseline), current))
   missing_count <- rep(NA_integer_, length(labels))
   dirs <- data.frame(
@@ -241,5 +258,58 @@
     exact = nrow(dirs) > 0L && all(dirs$exact),
     directories = dirs,
     files = do.call(rbind, details)
+  )
+}
+
+.reproduce_result <- function(build, baseline, dependencies, cached) {
+  inputs <- dependencies$inputs
+  dependencies$inputs <- NULL
+  result <- .reproduce_compare(baseline)
+  result$exact <- result$exact && (!nrow(inputs$directories) || inputs$exact)
+  code <- if (build$checkout == "current") "working files" else "clone"
+  commit <- build$code_commit %||% "no commit"
+  .cli_info(
+    "Reference {build$version}. Running {code} ({commit}) with {dependencies$method} dependencies."
+  )
+  group <- function(name, data, labels = data$directories$label) {
+    dirs <- data$directories[data$directories$label %in% labels, , drop = FALSE]
+    files <- data$files[data$files$label %in% labels, , drop = FALSE]
+    status <- if (!nrow(dirs)) {
+      "none selected"
+    } else if (all(dirs$exact)) {
+      "match"
+    } else {
+      counts <- colSums(dirs[c("changed", "missing", "extra")], na.rm = TRUE)
+      paste0(
+        counts[1],
+        " changed, ",
+        counts[2],
+        " missing, ",
+        counts[3],
+        " extra, ",
+        sum(dirs$status == "unrecorded"),
+        " unavailable"
+      )
+    }
+    .cli_info("{name} — {status}")
+    for (i in which(!dirs$exact)) {
+      .cli_info("  {dirs$label[i]} ({dirs$status[i]})")
+    }
+    list(
+      exact = if (nrow(dirs)) all(dirs$exact) else NA,
+      directories = dirs,
+      files = files
+    )
+  }
+  labels <- result$directories$label
+  docs <- .yml_dir_label_class_detect_docs(labels)
+  result$inputs <- group("Raw inputs", inputs)
+  result$outputs <- group("Analytical outputs", result, labels[!docs])
+  result$documents <- group("Documents", result, labels[docs])
+  c(
+    result,
+    build,
+    list(dependencies = dependencies),
+    .reproduce_cache_report(cached)
   )
 }
