@@ -223,13 +223,12 @@ dir <- file.path(tempdir(), "projr-example-init")
 dir.create(dir)
 old_wd <- setwd(dir)
 
-# The standard project files, without Git or prompts
-projr_init(git = FALSE, interactive = FALSE)
+# Use a Markdown README so setup needs no renderer
+projr_init(git = FALSE, readme_rmd = FALSE, interactive = FALSE)
 #> ℹ Preparing directories for raw-data, cache, output
-#> ℹ Rendered README.Rmd.
 list.files(all.files = TRUE, no.. = TRUE)
-#> [1] ".gitignore" ".projr"     "R"          "README.Rmd" "README.md" 
-#> [6] "VERSION"    "_projr.yml" "_raw_data"  "_tmp"      
+#> [1] ".gitignore" ".projr"     "R"          "README.md"  "VERSION"   
+#> [6] "_projr.yml" "_raw_data"  "_tmp"      
 
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
