@@ -241,6 +241,7 @@
   .build_pre_hooks_run()
   .reproduce_at_version(version, {
     # Hooks may change the configuration. Check every target before clearing any.
+    .files_check_before_clear(stages)
     dirs <- .reproduce_check_dirs(sources, native_cache)
     if (length(labels) && !identical(dirs[labels], cache_paths)) {
       stop("A pre-build hook changed the restored cache paths.", call. = FALSE)

@@ -76,7 +76,33 @@
   stats::setNames(stamps, paths)
 }
 
-.build_files_preflight <- function(engines, stages, is_dev, args) {
+# Hooks can add glob matches. A later stage can still supply missing files.
+.files_check_before_clear <- function(stages) {
+  if (!length(stages)) {
+    return(invisible(NULL))
+  }
+  output <- .build_files_outputs()
+  if (length(output)) {
+    for (stage in stages) {
+      files <- .stage_files(
+        stage$file_patterns,
+        stage$id,
+        glob = TRUE,
+        required = FALSE
+      )
+      .files_check_stage_outputs(files, output)
+    }
+  }
+  invisible(NULL)
+}
+
+.build_files_preflight <- function(
+  engines,
+  stages,
+  is_dev,
+  args,
+  readme = FALSE
+) {
   if (inherits(engines, "error")) {
     return(invisible(NULL))
   }
@@ -97,10 +123,13 @@
     use.names = FALSE
   )
   .dir_check_overlaps(scripts = c(scripts, stage_files))
+  if (readme) {
+    .build_readme_render_path(stage_files)
+  }
   if (!length(.yml_files_get())) {
     return(invisible(NULL))
   }
-  .files_check(scripts = scripts)
+  .files_check(scripts = scripts, stage_files = stage_files)
   root <- .path_get()
   for (i in which(names(engines) %in% .standalone_document_engines())) {
     engine <- names(engines)[[i]]
@@ -136,19 +165,31 @@
   invisible(NULL)
 }
 
-.files_check_docs <- function(targets) {
-  paths <- .files_paths(.yml_files_get())
+.files_check_docs <- function(
+  targets,
+  producer = "Rendered output",
+  paths = .files_paths(.yml_files_get()),
+  resolve = FALSE
+) {
   if (!length(paths) || !length(targets)) {
     return(invisible(NULL))
   }
-  paths <- tolower(file.path(.path_get(), paths))
-  for (target in tolower(fs::path_abs(targets, start = .path_get()))) {
-    if (
-      any(.path_within(paths, target) | startsWith(target, paste0(paths, "/")))
-    ) {
+  normalize <- function(paths) {
+    paths <- fs::path_abs(paths, start = .path_get())
+    if (resolve) {
+      paths <- vapply(paths, .path_resolve_links, "", allow_broken = TRUE)
+    }
+    tolower(paths)
+  }
+  absolute <- normalize(paths)
+  for (target in normalize(targets)) {
+    conflict <- .path_within(absolute, target) |
+      startsWith(target, paste0(absolute, "/"))
+    if (any(conflict)) {
       stop(
-        "Rendered output conflicts with a declared file: ",
-        target,
+        producer,
+        " conflicts with a declared file: ",
+        paths[conflict][[1L]],
         call. = FALSE
       )
     }

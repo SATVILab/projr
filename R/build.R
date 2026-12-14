@@ -553,7 +553,8 @@ projr_build_dev <- function(
     engines,
     stages,
     !output_run,
-    if (!inherits(engines, "error")) args_by_engine
+    if (!inherits(engines, "error")) args_by_engine,
+    readme = .build_readme_rmd_render_check(output_run)
   )
   if (!output_run && length(.build_files_outputs())) {
     .cli_info(
@@ -720,6 +721,7 @@ projr_build_dev <- function(
           documents,
           version_run_on_list,
           sources = sources,
+          stages = stages,
           clear_staging = clear_staging
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
@@ -787,6 +789,7 @@ projr_build_dev <- function(
           rendered,
           restore_project,
           .buildlog_get_pipeline(stage_state$decisions, pipeline_plan),
+          stage_files = stage_state$files,
           quarto_profiles = .build_quarto_profiles(
             names(engines),
             args_by_engine
@@ -964,6 +967,7 @@ projr_build_dev <- function(
   documents,
   version_run_on_list,
   sources,
+  stages,
   clear_staging = TRUE
 ) {
   .cli_step("Checking project configuration")
@@ -1049,6 +1053,10 @@ projr_build_dev <- function(
   # For dev builds, use dev.hooks; for production builds, use build.hooks
   .build_pre_hooks_run(.is_dev_build(bump_component))
 
+  if (output_run && clear_output != "never") {
+    .files_check_before_clear(stages)
+  }
+
   # Commit the checkout as it stands, before this build sets its version or
   # clears outputs: a failed build then leaves no commit claiming the version.
   .build_pre_commit_git(
@@ -1096,7 +1104,8 @@ projr_build_dev <- function(
   engines,
   restore_project,
   pipeline_log = .buildlog_get_pipeline(),
-  quarto_profiles = NULL
+  quarto_profiles = NULL,
+  stage_files = NULL
 ) {
   output_run <- .build_get_output_run(bump_component)
 
@@ -1122,6 +1131,8 @@ projr_build_dev <- function(
     pipeline_log,
     quarto_profiles
   )
+
+  .build_readme_rmd_render(output_run, stage_files)
 
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
@@ -1206,8 +1217,7 @@ projr_build_dev <- function(
   invisible(hook_error)
 }
 
-# update lock file, help files, citation files, README
-# and CHANGELOG
+# update lock file and CHANGELOG
 .build_post_document <- function(
   bump_component,
   version_run_on_list,
@@ -1245,9 +1255,6 @@ projr_build_dev <- function(
 
   .cli_debug("Updating CHANGELOG.md")
   .changelog_regenerate()
-
-  # update README
-  .build_readme_rmd_render(output_run)
 }
 
 

@@ -251,18 +251,17 @@
       call. = FALSE
     )
   }
+  # A pre-hook or predecessor may have added or removed glob matches.
+  files <- .stage_files(stage$file_patterns %||% stage$files, id, glob = TRUE)
+  .files_check_stage_outputs(files)
+  state$files <- c(state$files, files)
   software <- .stage_software(stage, state$root)
   signature <- .stage_digest(list(
     inputs = inputs$signature,
     scripts = .stage_file_hashes(stage$scripts),
     pre = .stage_file_hashes(stage$pre),
     post = .stage_file_hashes(stage$post),
-    # A pre-hook or predecessor may have added or removed glob matches.
-    files = .stage_file_hashes(.stage_files(
-      stage$file_patterns %||% stage$files,
-      id,
-      glob = TRUE
-    )),
+    files = .stage_file_hashes(files),
     engines = stage$engines,
     outputs = stage$outputs,
     context = context,
