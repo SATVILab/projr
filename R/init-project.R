@@ -283,6 +283,9 @@
       }
     }
   }
+  if (!existing && interactive && .build_is_interactive()) {
+    .build_project_approve(root)
+  }
   invisible(TRUE)
 }
 

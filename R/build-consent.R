@@ -58,12 +58,12 @@
         )
       }
       prompt <- paste0(
-        "Allow projr builds in this checkout?\n",
+        "Allow projr builds in ",
         root,
-        "\n",
-        "Builds can run project scripts and hooks, write or replace configuration, ",
-        "versions, logs, cache files, documents and outputs, and commit or push Git changes. ",
-        "Configured directories can be outside this checkout and artifacts can be published to remote destinations."
+        "?\n",
+        "Builds run configured scripts and hooks, may modify or clear files, ",
+        "install dependencies when enabled, push Git commits, or publish to remotes ",
+        "(external paths are approved separately)."
       )
       if (!isTRUE(utils::askYesNo(prompt, default = FALSE))) {
         stop("Build cancelled.", call. = FALSE)
