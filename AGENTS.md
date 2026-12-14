@@ -197,9 +197,12 @@ Key architectural patterns:
   snapshot after a process kill. Production builds clear their build
   folders when they finish; development builds only with
   `dev.clear-old-builds: true` (default `false`). Require a docs
-  directory when rendering documents. Resolve configured paths, staged
-  build paths and ignore rules from the project root, including when
-  called from a nested renderer working directory.
+  directory for automatic collection. With `build.docs-collect: false`,
+  leave native renderer paths in place, keep input checks and
+  post-output hooks, and exclude docs labels from clearing, includes,
+  hashing and publication. Resolve configured paths, staged build paths
+  and ignore rules from the project root, including when called from a
+  nested renderer working directory.
 - Save Git staging immediately before each commit attempt. On rejection,
   undo the changes made by staging and preserve partially staged edits.
   Verify each managed path independently, report blockers and keep the
