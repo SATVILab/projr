@@ -3,6 +3,12 @@
 * Run independent pipelines together with a `parallel` group of `pipeline`
   entries in `build.steps` or `dev.steps`. Nested script groups share the worker
   limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).
+* Production builds snapshot R dependencies with renvvv, native renv or
+  pak. Use `projr_packages_snapshot()` for one snapshot. Failed build
+  snapshots now warn by default and preserve the last good lockfile.
+  Replace `build.renv: false` or `never` with `build.r-packages.snapshot: false`.
+  Move `pre`, `post` and `pre-and-post` to `settings.r.packages.snapshot`.
+  Omit the old `true` or `auto` setting for both phases (#1367, #1383).
 
 - Set `build.docs-collect: false` to leave rendered reports where their renderers write them and select what to archive with a `post-output` hook.
 
@@ -14,6 +20,11 @@
   qualified when ambiguous (for example, `"local:reports"`). Omit it for
   automatic discovery. Register custom GitHub tags under `remotes.github`
   or download directly with `projr_get_github(repo = ..., tag = ...)` (#1384).
+* Use `projr_packages_restore()` to restore missing locked packages and
+  `projr_packages_install()` to install new analysis dependencies. Opt in
+  during builds with `build.r-packages` or `dev.r-packages`. Incomplete
+  preparation preserves the previous lockfile. Set
+  `settings.r.packages.must-work` to require success (#1355, #1383).
 * Standalone reports use the same Quarto wrapper or command line and the
   same R Markdown embedding options at every worker count (#1381).
 * Each R script, hook and standalone R Markdown document now starts in a

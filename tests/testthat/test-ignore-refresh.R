@@ -144,7 +144,7 @@ test_that("builds report only newly ignored undeclared files", {
         c(
           "files:",
           "  raw: {paths: [declared.csv]}",
-          "build: {git: false, renv: false}"
+          "build: {git: false, r-packages: {snapshot: false}}"
         ),
         "_projr.yml"
       )

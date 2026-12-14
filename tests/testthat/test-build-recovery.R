@@ -697,7 +697,7 @@ test_that("recovery snapshots exclude external outputs and reject project state"
 test_that("a late failure restores manifests, citations, renv.lock and help", {
   project <- .test_recovery_project()
   # Keep renv out: the lockfile is only a file the build must restore.
-  .yml_build_set_nm("never", "renv", "default")
+  .yml_build_set_nm(list(snapshot = FALSE), "r-packages", "default")
   # A completed build gives real directory histories to protect.
   expect_true(projr_build_patch(msg = "First", project = project))
   manifests <- list.files(".projr/manifests", recursive = TRUE)
@@ -711,12 +711,14 @@ test_that("a late failure restores manifests, citations, renv.lock and help", {
   writeLines("cff: before", "CITATION.cff")
   writeLines("citation before", file.path("inst", "CITATION"))
   writeLines("{}", "renv.lock")
+  writeLines("old plan", ".projr/pkg.lock")
   writeLines("export(old)", "NAMESPACE")
   tracked <- c(
     "man/old.Rd",
     "CITATION.cff",
     "inst/CITATION",
     "renv.lock",
+    ".projr/pkg.lock",
     "NAMESPACE"
   )
   before <- lapply(stats::setNames(tracked, tracked), .pub_file_bytes)
@@ -725,6 +727,8 @@ test_that("a late failure restores manifests, citations, renv.lock and help", {
   local_mocked_bindings(.build_readme_rmd_render = function(...) {
     writeLines("cff: after", "CITATION.cff")
     writeLines("{\"changed\": true}", "renv.lock")
+    writeLines("new plan", ".projr/pkg.lock")
+    writeLines("new pins", ".projr/renv.lock")
     writeLines("new help", file.path("man", "new.Rd"))
     writeLines("codemeta", "codemeta.json")
     version_next <<- .version_get()
@@ -741,6 +745,7 @@ test_that("a late failure restores manifests, citations, renv.lock and help", {
     lapply(stats::setNames(tracked, tracked), .pub_file_bytes),
     before
   )
+  expect_false(file.exists(".projr/renv.lock"))
   expect_identical(list.files("man"), "old.Rd")
   expect_false(file.exists("codemeta.json"))
   expect_identical(list.files(".projr/manifests", recursive = TRUE), manifests)

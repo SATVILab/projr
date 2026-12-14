@@ -3,7 +3,7 @@
 #
 # A production build keeps the bytes of `VERSION`, `DESCRIPTION`,
 # `R/sysdata.rda`, the build history files and the metadata it regenerates
-# (citation files, `renv.lock`, `NAMESPACE`). It copies the final outputs,
+# (citation files, package lockfiles, `NAMESPACE`). It copies the final outputs,
 # docs, package `data/`, the directory histories (`.projr/manifests/`) and
 # generated help (`man/`) into `.projr/recovery/<attempt>/`.
 # A failure before the post-build Git commit restores these files and removes
@@ -218,6 +218,8 @@
   "codemeta.json",
   "inst/CITATION",
   "renv.lock",
+  ".projr/renv.lock",
+  ".projr/pkg.lock",
   "NAMESPACE"
 )
 .build_recovery_generated_dirs <- c(".projr/manifests", "man")

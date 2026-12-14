@@ -1,65 +1,6 @@
 # Tests for R/build-pre_and_post.R functions
 
 # =============================================================================
-# .build_renv_snapshot_check tests
-# =============================================================================
-
-test_that(".build_renv_snapshot_check returns FALSE when output_run is FALSE", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      result <- .build_renv_snapshot_check(output_run = FALSE)
-      expect_false(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_renv_snapshot_check returns FALSE in test environment", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Even with output_run=TRUE, should return FALSE because .is_test() is TRUE
-      result <- .build_renv_snapshot_check(output_run = TRUE)
-      expect_false(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_renv_snapshot_check returns FALSE when renv not detected", {
-  skip_if(.is_test_cran())
-  dir_test <- tempfile("test_no_renv")
-  dir.create(dir_test)
-  writeLines("directories: {}", file.path(dir_test, "_projr.yml"))
-  withr::defer(unlink(dir_test, recursive = TRUE))
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Create minimal DESCRIPTION without renv
-      writeLines(
-        c("Package: test", "Version: 0.0.1", "Title: Test"),
-        "DESCRIPTION"
-      )
-
-      withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = NA))
-
-      result <- .build_renv_snapshot_check(output_run = TRUE)
-      expect_false(result)
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
-# =============================================================================
 # .build_renv_snapshot tests
 # =============================================================================
 

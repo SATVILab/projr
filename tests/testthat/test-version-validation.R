@@ -454,7 +454,7 @@ test_that(".version_is_earlier works with variable-length versions", {
 
 test_that("version reads and development planning respect the configured format", {
   withr::local_dir(withr::local_tempdir())
-  writeLines("build: {renv: false}", "_projr.yml")
+  writeLines("build: {r-packages: {snapshot: false}}", "_projr.yml")
   writeLines(c("Package: example", "Version: 1.2"), "DESCRIPTION")
 
   expect_error(
@@ -529,7 +529,7 @@ test_that("all version formats round-trip stable and development versions", {
 
 test_that("a misplaced development separator cannot become a stable component", {
   withr::local_dir(withr::local_tempdir())
-  writeLines("build: {renv: false}", "_projr.yml")
+  writeLines("build: {r-packages: {snapshot: false}}", "_projr.yml")
   writeLines("v1.2-1", "VERSION")
   for (file in c("VERSION", "DESCRIPTION")) {
     if (file == "DESCRIPTION") {
@@ -558,7 +558,7 @@ test_that("major-only builds reuse unchanged local archive files", {
   withr::local_dir(withr::local_tempdir())
   writeLines(
     c(
-      "build: {git: false, renv: false, steps: []}",
+      "build: {git: false, r-packages: {snapshot: false}, steps: []}",
       "directories: {raw-data: {path: inputs}}",
       "settings: {version-format: major-dev}"
     ),

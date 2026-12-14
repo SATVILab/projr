@@ -331,13 +331,6 @@
   invisible(NULL)
 }
 
-.python_environment_lock_hash <- function(path) {
-  # Git can convert line endings when a lockfile moves across platforms.
-  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
-  text <- if (length(lines)) paste0(paste(lines, collapse = "\n"), "\n") else ""
-  digest::digest(enc2utf8(text), algo = "sha256", serialize = FALSE)
-}
-
 .python_environment_record <- function() {
   run <- .build_user_state$current
   settings <- run$python_environment
@@ -348,7 +341,7 @@
   list(
     manager = settings$manager,
     lockfile = settings$lockfile,
-    sha256 = .python_environment_lock_hash(.python_environment_lock(settings))
+    sha256 = .environment_lock_hash(.python_environment_lock(settings))
   )
 }
 
@@ -370,7 +363,7 @@
   }
   .python_environment_paths(settings)
   lock <- .python_environment_lock(settings)
-  if (!identical(.python_environment_lock_hash(lock), record$sha256)) {
+  if (!identical(.environment_lock_hash(lock), record$sha256)) {
     stop(
       "Python lockfile ",
       settings$lockfile,

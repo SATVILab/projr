@@ -148,7 +148,10 @@
   extra <- setdiff(preview$missing, current$missing)
   extra_uv <- isTRUE(preview$missing_uv) && !current$missing_uv
   policy <- .build_install_policy()
-  if (!status$available || length(extra) || extra_uv) {
+  offer <- if (output_run && .packages_enabled("snapshot", output_run)) {
+    .packages_snapshot_offer(policy)
+  }
+  if (!status$available || length(extra) || extra_uv || !is.null(offer)) {
     info <- if (!status$available) status$message
     if (length(extra) || extra_uv) {
       preview$missing <- extra
@@ -159,7 +162,7 @@
         .build_package_report(preview)$message
       )
     }
-    message <- paste(info, collapse = "\n")
+    message <- paste(c(info, offer), collapse = "\n")
     interactive <- policy == "ask" &&
       .is_interactive_and_not_test() &&
       isTRUE(getOption("projr.prompt_install", TRUE))
@@ -184,6 +187,9 @@
         )
         current <- .build_package_status(current)
         status <- .build_package_report(current)
+      }
+      if (status$available && !is.null(offer)) {
+        .packages_snapshot_install()
       }
       if (status$available && (length(extra) || extra_uv)) {
         tryCatch(

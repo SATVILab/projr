@@ -118,7 +118,7 @@ test_that("builds check the virtual environment before hooks and execute with it
     list(
       manager = "requirements",
       lockfile = "requirements.lock",
-      sha256 = .python_environment_lock_hash("requirements.lock")
+      sha256 = .environment_lock_hash("requirements.lock")
     )
   )
   expect_true("/.venv/" %in% readLines(".gitignore"))
@@ -203,7 +203,7 @@ test_that("replay verifies the requirements lock and falls back to Python withou
   record <- list(
     manager = "requirements",
     lockfile = "requirements.lock",
-    sha256 = .python_environment_lock_hash("requirements.lock")
+    sha256 = .environment_lock_hash("requirements.lock")
   )
   commands <- character()
   local_mocked_bindings(

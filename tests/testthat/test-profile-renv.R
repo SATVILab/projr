@@ -176,7 +176,7 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
           "  docs: {path: docs}",
           "build:",
           "  steps: [analysis.R]",
-          "  renv: pre-and-post",
+          "  r-packages: {snapshot: true}",
           "  readme: false",
           "  git: {commit: true, add-untracked: true, push: false}"
         ),

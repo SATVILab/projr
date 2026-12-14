@@ -321,7 +321,7 @@ test_that("a Zenodo draft receives the build's code and package as files", {
         build = list(
           git = TRUE,
           steps = "analysis.R",
-          renv = "never",
+          `r-packages` = list(snapshot = FALSE),
           dest = list(deposit = list(content = c("code", "package")))
         )
       )

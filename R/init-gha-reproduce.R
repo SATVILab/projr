@@ -39,6 +39,7 @@
       baseline,
       scratch,
       renv_profile,
+      lockfile,
       cached,
       interpreter_versions,
       python_environment,
@@ -50,7 +51,8 @@
         baseline,
         renv_profile,
         interpreter_versions,
-        quarto
+        quarto,
+        lockfile
       )
     }
   )
@@ -61,8 +63,18 @@
   baseline,
   renv_profile,
   interpreter_versions,
-  quarto = NULL
+  quarto = NULL,
+  lockfile = .reproduce_lockfile(renv_profile)
 ) {
+  if (!is.null(lockfile) && file.exists(lockfile)) {
+    # The temporary worktree holding a historical reference is removed
+    # before the workflow starts its network-free replay.
+    copy <- file.path("/plan", basename(lockfile))
+    if (!file.copy(lockfile, copy)) {
+      stop("Cannot retain the replay lockfile.")
+    }
+    lockfile <- copy
+  }
   env <- Sys.getenv()
   env <- env[grepl(
     "^PROJR_(BUILD_|RUN_CONFIG$|PROFILE$|PIPELINE$|REPRODUCE_PIPELINE$)",
@@ -73,6 +85,7 @@
       build = build,
       baseline = baseline,
       renv_profile = renv_profile,
+      lockfile = lockfile,
       interpreter_versions = interpreter_versions,
       quarto = quarto,
       env = stats::setNames(as.character(env), names(env))
@@ -84,9 +97,13 @@
 .gha_reproduce_download <- function() {
   plan <- readRDS("/plan/build.rds")
   setwd(plan$build$path)
-  lockfile <- .reproduce_lockfile(plan$renv_profile)
-  if (file.exists(lockfile)) {
-    .gha_reproduce_packages(lockfile, "/replay/cellar")
+  lockfile <- plan$lockfile
+  if (!is.null(lockfile) && file.exists(lockfile)) {
+    if (basename(lockfile) == "pkg.lock") {
+      .gha_reproduce_pak(lockfile, "/replay/packages")
+    } else {
+      .gha_reproduce_packages(lockfile, "/replay/cellar")
+    }
   } else if (file.exists("DESCRIPTION")) {
     .gha_reproduce_description("/replay/packages")
   }
@@ -136,22 +153,45 @@
     },
     finally = setwd(old_wd)
   )
-  sources <- plan[plan$type != "deps", ]
-  if (any(sources$type != "standard" | sources$platform != "source")) {
-    stop(
-      "Record dependencies without a standard package source in renv.lock.",
-      call. = FALSE
-    )
-  }
+  .gha_reproduce_repository(
+    repository,
+    lapply(seq_len(nrow(plan)), function(i) {
+      lapply(plan, `[[`, i)
+    })
+  )
+  invisible(NULL)
+}
+
+.gha_reproduce_pak <- function(lockfile, repository) {
+  lock <- jsonlite::read_json(lockfile)
+  lock$packages <- .gha_reproduce_repository(repository, lock$packages)
+  jsonlite::write_json(
+    lock,
+    file.path(repository, "pkg.lock"),
+    auto_unbox = TRUE
+  )
+}
+
+.gha_reproduce_repository <- function(repository, packages) {
   contrib <- file.path(repository, "src", "contrib")
   dir.create(contrib, recursive = TRUE, showWarnings = FALSE)
-  for (index in seq_len(nrow(sources))) {
-    package <- sources$package[index]
-    version <- sources$version[index]
+  for (index in seq_along(packages)) {
+    source <- packages[[index]]
+    if (source$type == "deps") {
+      next
+    }
+    if (source$type != "standard" || source$platform != "source") {
+      stop(
+        "Record dependencies without a standard package source in renv.lock.",
+        call. = FALSE
+      )
+    }
+    package <- source$package
+    version <- source$version
     .assert_detect_single(package, "^[A-Za-z][A-Za-z0-9.]*$", TRUE)
     .assert_detect_single(version, "^[0-9]+([.-][0-9]+)+$", TRUE)
     dest <- file.path(contrib, paste0(package, "_", version, ".tar.gz"))
-    for (url in sources$sources[[index]]) {
+    for (url in source$sources) {
       tryCatch(.download_file(url, dest), error = function(error) NULL)
       if (file.exists(dest)) break
     }
@@ -165,12 +205,13 @@
         call. = FALSE
       )
     }
+    packages[[index]]$sources <- list(paste0("file://", utils::URLencode(dest)))
   }
   tools::write_PACKAGES(contrib, type = "source")
   if (!file.exists(file.path(contrib, "PACKAGES"))) {
     file.create(file.path(contrib, "PACKAGES"))
   }
-  invisible(NULL)
+  packages
 }
 
 .gha_reproduce_offline <- function(compare = FALSE) {
@@ -195,6 +236,11 @@
       plan$build$version,
       tempdir(),
       renv_profile = plan$renv_profile,
+      lockfile = if (file.exists("/replay/packages/pkg.lock")) {
+        "/replay/packages/pkg.lock"
+      } else {
+        plan$lockfile
+      },
       interpreter_versions = plan$interpreter_versions,
       quarto = plan$quarto,
       cellar = "/replay/cellar"

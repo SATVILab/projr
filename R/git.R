@@ -554,6 +554,7 @@
     "CHANGELOG.md",
     .build_user_state$current$python_environment$declaration,
     .build_user_state$current$python_environment$lockfile,
+    .packages_snapshot_success(.packages_results()$snapshot)$lockfile,
     .project_legacy_history[file.exists(.project_legacy_history)],
     file.path(store, c("FORMAT", ".gitattributes")),
     file.path(dirs, "versions.csv"),

@@ -17,7 +17,7 @@
     files = list(`raw-settings` = "params.txt", `output-fit` = "summary.csv"),
     build = list(
       git = FALSE,
-      renv = "never",
+      `r-packages` = list(snapshot = FALSE),
       steps = list(list(pipeline = "study"))
     )
   )

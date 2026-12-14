@@ -1,4 +1,45 @@
-.reproduce_lockfile <- function(profile) {
+# A previous tool's lockfile can remain in the checkout. Only trust the
+# snapshot chosen by the reference build, even when replaying other code.
+.reproduce_lockfile <- function(profile, snapshot = NULL, root = getwd()) {
+  if (length(snapshot)) {
+    record <- .packages_snapshot_success(snapshot)
+    if (is.null(record)) {
+      if (
+        all(vapply(
+          snapshot,
+          function(x) identical(x$status, "skipped"),
+          logical(1)
+        ))
+      ) {
+        return(NULL)
+      }
+      stop(
+        "The build has no complete R snapshot. Cannot replay a stale lockfile.",
+        call. = FALSE
+      )
+    }
+    path <- record$lockfile
+    if (
+      !.is_string(path) ||
+        !path %in%
+          c(".projr/pkg.lock", ".projr/renv.lock", .reproduce_lockfile(profile))
+    ) {
+      stop("Unexpected R lockfile in the build record.", call. = FALSE)
+    }
+    lockfile <- .path_join_remote(root, path)
+    if (
+      !file.exists(lockfile) ||
+        !identical(.environment_lock_hash(lockfile), record$sha256)
+    ) {
+      stop(
+        "R lockfile ",
+        path,
+        " does not match the build record's SHA-256.",
+        call. = FALSE
+      )
+    }
+    return(lockfile)
+  }
   if (!is.null(profile) && profile != "default") {
     file.path("renv", "profiles", profile, "renv.lock")
   } else {
@@ -14,15 +55,15 @@
   interpreter_versions = NULL,
   python_environment = NULL,
   cellar = NULL,
-  quarto = NULL
+  quarto = NULL,
+  lockfile = .reproduce_lockfile(renv_profile)
 ) {
   child_r <- .r_interpreter()
   root <- getwd()
-  lockfile <- .reproduce_lockfile(renv_profile)
   if (
     !is.null(renv_profile) &&
       !identical(renv_profile, "default") &&
-      !file.exists(lockfile)
+      (is.null(lockfile) || !file.exists(lockfile))
   ) {
     stop(
       "renv profile '",
@@ -33,8 +74,8 @@
       call. = FALSE
     )
   }
-  method <- if (file.exists(lockfile)) {
-    "renv"
+  method <- if (!is.null(lockfile) && file.exists(lockfile)) {
+    if (basename(lockfile) == "pkg.lock") "pak-lock" else "renv"
   } else if (file.exists("DESCRIPTION")) {
     "pak"
   } else {
@@ -53,6 +94,7 @@
     R_DEFAULT_PACKAGES = NA_character_,
     R_TESTS = NA_character_,
     RENV_PROJECT = root,
+    RENV_PYTHON = NA_character_,
     RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE",
     RENV_CONFIG_USER_PROFILE = "FALSE",
     RENV_PATHS_ROOT = file.path(scratch, "renv"),
@@ -92,6 +134,9 @@
     stats::setNames(rep(NA_character_, length(clear)), clear)
   ))
   on.exit(.set_envvar(old))
+  if (method == "renv") {
+    .packages_renv_paths(root)
+  }
 
   # Development checkouts have no installed namespace for child renderers.
   if (!file.exists(file.path(driver, "Meta", "package.rds"))) {
@@ -217,26 +262,34 @@
       prompt = FALSE
     )
   } else {
-    message(
-      "Installing DESCRIPTION dependencies with pak. Package versions are unpinned."
-    )
     if (!requireNamespace("pak", quietly = TRUE)) {
-      stop(
-        "Install pak to reproduce an analysis from DESCRIPTION.",
-        call. = FALSE
-      )
+      stop("Install pak to reproduce this analysis.", call. = FALSE)
     }
     dir.create(library, recursive = TRUE, showWarnings = FALSE)
     # pak's worker process loads pak from .libPaths(); `lib` alone decides
     # which installed packages count.
     .libPaths(c(library, dirname(find.package("pak"))), include.site = FALSE)
     options(repos = repos)
-    pak::local_install_deps(
-      root = getwd(),
-      lib = library,
-      dependencies = TRUE,
-      ask = FALSE
-    )
+    project <- getwd()
+    if (method == "pak-lock") {
+      lockfile <- normalizePath(lockfile, mustWork = TRUE)
+    }
+    setwd(tempdir())
+    on.exit(setwd(project), add = TRUE)
+    if (method == "pak-lock") {
+      message("Restoring packages from ", lockfile)
+      pak::lockfile_install(lockfile = lockfile, lib = library, update = FALSE)
+    } else {
+      message(
+        "Installing DESCRIPTION dependencies with pak. Package versions are unpinned."
+      )
+      pak::local_install_deps(
+        root = project,
+        lib = library,
+        dependencies = TRUE,
+        ask = FALSE
+      )
+    }
   }
   library
 }
@@ -287,7 +340,7 @@
   )
   dependencies <- list(
     method = method,
-    pinned = method == "renv",
+    pinned = method %in% c("renv", "pak-lock"),
     renv_profile = if (method == "renv") renv_profile,
     packages = packages[order(packages$package), , drop = FALSE]
   )

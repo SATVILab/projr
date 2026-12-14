@@ -338,6 +338,13 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
   jsonlite::fromJSON(txt = path_lockfile)
 }
 
+.environment_lock_hash <- function(path) {
+  # Git can convert line endings when a lockfile moves across platforms.
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  text <- if (length(lines)) paste0(paste(lines, collapse = "\n"), "\n") else ""
+  digest::digest(enc2utf8(text), algo = "sha256", serialize = FALSE)
+}
+
 .renv_lockfile_path_get <- function() {
   root <- as.character(.path_get())
   as.character(fs::path_abs(

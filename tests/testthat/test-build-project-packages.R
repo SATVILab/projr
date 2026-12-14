@@ -80,7 +80,7 @@ test_that("package dependencies and R constraints fail together before hooks", {
   writeLines(
     c(
       "directories: {output: {path: out, package: true}}",
-      "build: {git: false, renv: never, steps: [], hooks: {pre: pre.R}}"
+      "build: {git: false, r-packages: {snapshot: false}, steps: [], hooks: {pre: pre.R}}"
     ),
     "_projr.yml"
   )

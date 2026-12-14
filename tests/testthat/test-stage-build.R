@@ -24,7 +24,7 @@
       ),
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: [{pipeline: primary}]",
       "  dest: {store: {content: [output]}}"
     ),
@@ -333,7 +333,7 @@ test_that("stage preflight checks overlaps at the proposed production and dev ve
         ),
         build = list(
           steps = list(list(pipeline = "p")),
-          renv = "never",
+          `r-packages` = list(snapshot = FALSE),
           git = FALSE,
           hooks = list(pre = "_pre.R")
         ),
@@ -379,7 +379,7 @@ test_that("stage file globs follow membership changes made by a build hook", {
       "        output: cache-fit",
       "        reuse: true",
       "dev: {steps: [{pipeline: p}], hooks: {pre: _prepare.R}}",
-      "build: {git: false, renv: never}"
+      "build: {git: false, r-packages: {snapshot: false}}"
     ),
     "_projr.yml"
   )

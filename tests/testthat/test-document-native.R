@@ -153,7 +153,7 @@ test_that("native Pandoc and Typst outputs collect from nested sources", {
     writeLines(
       c(
         "directories: {docs: {path: rendered}}",
-        "build: {git: false, renv: false}"
+        "build: {git: false, r-packages: {snapshot: false}}"
       ),
       "_projr.yml"
     )
@@ -186,7 +186,7 @@ test_that("document sources and user rules survive ignores for successful and fa
         directories = list(docs = list(path = "rendered")),
         build = list(
           git = FALSE,
-          renv = FALSE,
+          `r-packages` = list(snapshot = FALSE),
           steps = c("README.md", "nested/report.tex")
         )
       ),

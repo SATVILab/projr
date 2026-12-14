@@ -8,7 +8,7 @@ test_that("a build shares R state across its steps and keeps it out of the calle
     c(
       "settings: {r: {session: shared}}",
       "directories: {cache: {path: cache/@uuid}}",
-      "build: {git: false, renv: never, steps: analysis.R}",
+      "build: {git: false, r-packages: {snapshot: false}, steps: analysis.R}",
       "dev: {hooks: {pre: pre.R, post: post.R}}"
     ),
     file.path(project, "_projr.yml")
@@ -210,7 +210,7 @@ test_that("R sessions isolate the caller, each branch and the resumed sequence",
     directories = list(docs = list(path = "docs")),
     build = list(
       git = FALSE,
-      renv = "never",
+      `r-packages` = list(snapshot = FALSE),
       steps = list(
         "first.R",
         list(parallel = list(c("left.R", "inside.py", "next.R"), "right.R")),
@@ -337,7 +337,7 @@ test_that("failed R workers stop their own children before rollback", {
           "}, parallel: {enabled: true, workers: 2}}"
         ),
         "directories: {output: {path: managed}}",
-        "build: {git: false, renv: never, steps: [{parallel: [fail.R]}]}"
+        "build: {git: false, r-packages: {snapshot: false}, steps: [{parallel: [fail.R]}]}"
       ),
       "_projr.yml"
     )

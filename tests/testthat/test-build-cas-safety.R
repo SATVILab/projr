@@ -274,7 +274,11 @@ test_that("an unreadable output blocks only its own recovery", {
         output = list(path = "results"),
         `output-independent` = list(path = "independent")
       ),
-      build = list(git = FALSE, renv = "never", steps = "report.R")
+      build = list(
+        git = FALSE,
+        `r-packages` = list(snapshot = FALSE),
+        steps = "report.R"
+      )
     ),
     "_projr.yml"
   )

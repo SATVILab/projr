@@ -31,7 +31,7 @@
   }
   keys <- c("version", "path")
   if (engine == "r") {
-    keys <- c(keys, "session", "startup")
+    keys <- c(keys, "session", "startup", "packages")
     .assert_in_single(
       value$session,
       c("isolated", "shared"),

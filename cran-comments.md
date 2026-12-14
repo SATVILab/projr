@@ -68,10 +68,11 @@ a comment giving the reason, which is one of:
   recorded in the package before the executable is installed under
   `tools::R_user_dir("projr", "cache")`. uv's own cache and the Pythons it
   downloads go to the same directory unless the user has configured them.
-* Apart from `projr_renv_restore()`, `projr_renv_update()` and
-  `projr_reproduce()`, whose purpose is to install a project's dependencies,
-  projr installs a missing R package only after asking in an interactive
-  session, or when the user sets `PROJR_AUTO_INSTALL=TRUE`.
+* Users can explicitly restore or install analysis packages with
+  `projr_packages_restore()`, `projr_packages_install()`, or the corresponding
+  opt-in build or development settings. Fresh reproduction installs the
+  project's dependencies separately. Builds request permission to install
+  missing build tools unless installation is enabled or disabled explicitly.
 
 ### Tests
 
