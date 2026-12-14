@@ -664,6 +664,7 @@ test_that("README preflight resolves stage input aliases before hooks", {
   if (!suppressWarnings(file.symlink(root, "alias"))) {
     skip("symlinks unavailable")
   }
+  withr::defer(fs::link_delete("alias"))
   writeLines("# Study", "README.Rmd")
   writeLines("original", "README.knit.md")
   writeLines("writeLines('ran', 'marker')", "pre.R")
@@ -760,6 +761,7 @@ test_that("README preflight protects raw files behind nested companion links", {
   ) {
     skip("symlinks unavailable")
   }
+  withr::defer(fs::link_delete("README_files/figures"))
   writeLines("# Study", "README.Rmd")
   writeLines("original", "raw/plot-1.png")
   expect_identical(readLines("README_files/figures/plot-1.png"), "original")
@@ -871,6 +873,7 @@ test_that("symlinked document exclusions match consistently across preflight, Bo
   if (!suppressWarnings(file.symlink(fs::path_abs("chapters"), "alias"))) {
     skip("symlinks unavailable")
   }
+  withr::defer(fs::link_delete("alias"))
   writeLines("# Book", "index.Rmd")
   writeLines("# Old", "chapters/old.Rmd")
   writeLines("rmd_subdir: [chapters]", "_bookdown.yml")

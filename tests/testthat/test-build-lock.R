@@ -34,6 +34,7 @@ test_that("claim release leaves a replacement directory link and its target alon
   if (!suppressWarnings(file.symlink(moved, state))) {
     skip("directory links unavailable")
   }
+  withr::defer(fs::link_delete(state))
   release()
   expect_true(fs::link_exists(state))
   expect_true(file.exists(file.path(moved, "build.lock")))
