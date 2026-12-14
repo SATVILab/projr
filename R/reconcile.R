@@ -161,14 +161,25 @@ projr_reconcile <- function(
   identical(res$status, 0L)
 }
 
+# Preflight and side selection must recognise exactly the paths we can merge.
+.reconcile_build_pattern <- "^\\.projr/builds/v[0-9]+([.-][0-9]+)*\\.json$"
+.reconcile_index_pattern <- "^\\.projr/manifests/[^/]+/versions\\.csv$"
+.reconcile_files_pattern <- "^\\.projr/manifests/[^/]+/files-[a-f0-9]{64}\\.csv$"
+
 .reconcile_is_bookkeeping <- function(paths) {
-  if (!length(paths)) {
-    return(logical())
-  }
   paths %in%
-    c("VERSION", "DESCRIPTION", "CHANGELOG.md", ".gitignore", ".Rbuildignore") |
-    grepl("^\\.projr/builds/v[0-9]+([.-][0-9]+)*\\.json$", paths) |
-    grepl("^\\.projr/manifests/", paths)
+    c(
+      "VERSION",
+      "DESCRIPTION",
+      "CHANGELOG.md",
+      ".gitignore",
+      ".Rbuildignore",
+      ".projr/manifests/FORMAT",
+      ".projr/manifests/.gitattributes"
+    ) |
+    grepl(.reconcile_build_pattern, paths) |
+    grepl(.reconcile_index_pattern, paths) |
+    grepl(.reconcile_files_pattern, paths)
 }
 
 .reconcile_git_unmerged <- function(root) {
@@ -375,10 +386,7 @@ projr_reconcile <- function(
 
 .reconcile_strategy_merge <- function(root, unmerged) {
   # Phase 1: validate every conflict before touching any file.
-  build_conflicts <- unmerged[grepl(
-    "^\\.projr/builds/v[0-9]+([.-][0-9]+)*\\.json$",
-    unmerged
-  )]
+  build_conflicts <- grep(.reconcile_build_pattern, unmerged, value = TRUE)
   colliding_builds <- character()
   for (path in build_conflicts) {
     ours_txt <- .reconcile_git_show_stage(root, 2L, path)
@@ -401,10 +409,11 @@ projr_reconcile <- function(
     )
   }
 
-  manifest_index_conflicts <- unmerged[grepl(
-    "^\\.projr/manifests/[^/]+/versions\\.csv$",
-    unmerged
-  )]
+  manifest_index_conflicts <- grep(
+    .reconcile_index_pattern,
+    unmerged,
+    value = TRUE
+  )
   merged_indexes <- stats::setNames(
     lapply(
       manifest_index_conflicts,
@@ -414,10 +423,7 @@ projr_reconcile <- function(
   )
 
   # Check any unmerged content-addressed files-*.csv (must be identical).
-  file_list_conflicts <- unmerged[grepl(
-    "^\\.projr/manifests/[^/]+/files-[a-f0-9]{64}\\.csv$",
-    unmerged
-  )]
+  file_list_conflicts <- grep(.reconcile_files_pattern, unmerged, value = TRUE)
   for (path in file_list_conflicts) {
     ours_txt <- .reconcile_git_show_stage(root, 2L, path)
     theirs_txt <- .reconcile_git_show_stage(root, 3L, path)

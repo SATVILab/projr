@@ -154,6 +154,12 @@ test_that("projr_reconcile merges disjoint production versions without committin
       )
       expect_identical(idx$version, c("v0.0.1", "v0.0.2", "v0.1.0"))
 
+      expect_true(all(.reconcile_is_bookkeeping(c(
+        ".projr/manifests/FORMAT",
+        ".projr/manifests/.gitattributes",
+        paste0(".projr/manifests/output/files-", idx$snapshot, ".csv")
+      ))))
+
       # CHANGELOG.md regenerated in descending order.
       cl <- readLines(file.path(root, "CHANGELOG.md"), warn = FALSE)
       pos_010 <- grep("v0\\.1\\.0", cl)[1L]
@@ -303,6 +309,75 @@ test_that("projr_reconcile supports theirs mode and refuses non-projr merge conf
         readLines(file.path(root, "base.R"), warn = FALSE),
         "resolved base edit"
       )
+    },
+    quiet = TRUE
+  )
+})
+
+test_that("reconciliation refuses unsupported conflicts before staging any files", {
+  skip_if(.is_test_select())
+  skip_if(!nzchar(Sys.which("git")))
+
+  root <- withr::local_tempdir()
+  .test_reconcile_init_repo(root)
+  usethis::with_project(
+    root,
+    {
+      git <- function(...) .reconcile_git(root, c(...))$stdout
+      unknown <- c(
+        ".projr/manifests/notes.txt",
+        ".projr/manifests/output/files-draft.csv",
+        ".projr/builds/notes.txt"
+      )
+      paths <- c("VERSION", unknown)
+      commit_paths <- function(version) {
+        for (path in paths) {
+          writeLines(version, path)
+        }
+        git("add", "-f", "--", paths)
+        git("commit", "-m", version)
+      }
+      git("checkout", "-b", "feature")
+      commit_paths("v0.1.0")
+      git("checkout", "main")
+      commit_paths("v0.0.2")
+      expect_equal(.test_reconcile_git(root, c("merge", "feature"))$status, 1L)
+      expect_setequal(.reconcile_git_unmerged(root), paths)
+
+      state <- function() {
+        list(
+          head = git("rev-parse", "HEAD"),
+          index = git("ls-files", "--stage"),
+          files = tools::md5sum(paths)
+        )
+      }
+      # A file beside the build records must not mask the manifest conflicts.
+      before <- state()
+      expect_error(projr_reconcile(), ".projr/builds/notes.txt", fixed = TRUE)
+      expect_identical(state(), before)
+      writeLines("resolved", ".projr/builds/notes.txt")
+      git("add", "--", ".projr/builds/notes.txt")
+
+      before <- state()
+      for (strategy in c("merge", "ours", "theirs")) {
+        error <- expect_error(projr_reconcile(strategy, commit = TRUE))
+        for (path in unknown[1:2]) {
+          expect_match(conditionMessage(error), path, fixed = TRUE)
+        }
+        expect_identical(state(), before)
+      }
+
+      # Explicit side selection must preserve a manual resolution too.
+      for (path in unknown[1:2]) {
+        writeLines("resolved", path)
+      }
+      git("add", "-f", "--", unknown)
+      projr_reconcile("theirs")
+      expect_identical(readLines("VERSION"), "v0.1.0")
+      for (path in unknown) {
+        expect_identical(readLines(path), "resolved")
+      }
+      expect_length(.reconcile_git_unmerged(root), 0L)
     },
     quiet = TRUE
   )
