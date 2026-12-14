@@ -52,7 +52,7 @@ test_that("dev stages never clear final output files", {
       'cat("report\\n", file = "report-runs", append = TRUE)',
       'result <- readLines("fit/model.txt")',
       'if (result == "analysis result") {',
-      '  writeLines(result, projr::projr_path_get("output", "report.txt", safe = FALSE))',
+      '  writeLines(result, projr::projr_path_get("output", "report.txt", staged = FALSE))',
       '}'
     ),
     "report.R"
@@ -348,7 +348,7 @@ test_that("stage preflight checks overlaps at the proposed production and dev ve
     projr_build_patch(project = root),
     "Overlapping stage directory paths"
   )
-  configure(".projr/v0.0.2/output", "results")
+  configure(".projr/staging/v0.0.2/output", "results")
   expect_error(
     projr_build_patch(project = root),
     "Overlapping stage directory paths"

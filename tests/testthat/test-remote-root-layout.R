@@ -1,7 +1,7 @@
 test_that("unlabeled local destinations keep manifests separate from their payload", {
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
-    source <- projr_path_get_dir("raw-data", safe = FALSE)
+    source <- projr_path_get_dir("raw-data", staged = FALSE)
     fs::dir_create(source)
     latest <- withr::local_tempdir()
     archive <- withr::local_tempdir()
@@ -117,7 +117,7 @@ test_that("flat local destinations preserve history through an empty build", {
     dir.create(sibling)
     sentinel <- file.path(sibling, "owned-by-someone-else.txt")
     writeLines("preserve this", sentinel)
-    source <- projr_path_get_dir(label, safe = FALSE)
+    source <- projr_path_get_dir(label, staged = FALSE)
     fs::dir_create(source)
     file <- file.path(source, "result.txt")
     for (i in 1:3) {

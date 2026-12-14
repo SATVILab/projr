@@ -43,15 +43,15 @@ test_that("development builds keep earlier build folders by default", {
   )
   writeLines("0.0.1", "VERSION")
   .build_project_approve(project)
-  fs::dir_create(".projr/v0.0.0")
+  fs::dir_create(".projr/staging/v0.0.0")
   projr_build_dev(project = project)
-  expect_true(dir.exists(".projr/v0.0.0"))
+  expect_true(dir.exists(".projr/staging/v0.0.0"))
 
   config <- yaml::read_yaml("_projr.yml")
   config$dev <- list("clear-old-builds" = TRUE)
   yaml::write_yaml(config, "_projr.yml")
   projr_build_dev(project = project)
-  expect_false(dir.exists(".projr/v0.0.0"))
+  expect_false(dir.exists(".projr/staging/v0.0.0"))
 
   config$dev[["clear-old-builds"]] <- "yes"
   yaml::write_yaml(config, "_projr.yml")
@@ -61,7 +61,8 @@ test_that("development builds keep earlier build folders by default", {
 test_that("build staging cleanup preserves declared raw inputs", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  raw <- "scratch/projr/v0.0.0-1/inputs"
+  writeLines("directories: {cache: {path: scratch, projr: true}}", "_projr.yml")
+  raw <- projr_path_get_staging_dir("inputs")
   fs::dir_create(raw)
   input <- file.path(raw, "data.txt")
   writeLines("local raw bytes", input)
@@ -94,7 +95,7 @@ test_that("build staging cleanup preserves declared raw inputs", {
   expect_false(any(file.exists(c("hook-marker", "report.txt"))))
 
   writeLines("0.0.1-1", "VERSION")
-  stale <- "scratch/projr/v0.0.0"
+  stale <- file.path(dirname(dirname(raw)), "v0.0.0")
   fs::dir_create(stale)
   expect_true(projr_build_dev(project = project, clear_output = "never"))
   expect_identical(readLines(input), "local raw bytes")
@@ -112,7 +113,7 @@ test_that("post clearing protects the checkout and clears a sibling output", {
   writeLines("user notes", "notes.txt")
   writeLines("writeLines('ran', 'hook-marker')", "hook.R")
   writeLines(
-    "writeLines('new result', projr::projr_path_get('output', 'new.txt', safe = FALSE))",
+    "writeLines('new result', projr::projr_path_get('output', 'new.txt', staged = FALSE))",
     "report.R"
   )
   config <- list(
@@ -280,7 +281,10 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
     )
     expect_true(projr_build_dev(project = producer))
   })
-  payload <- file.path(producer, "cache/projr/v0.0.0-1/output")
+  payload <- withr::with_dir(
+    producer,
+    projr_path_get_dir("output", format = "absolute")
+  )
   inventory <- function() {
     tools::md5sum(fs::dir_ls(payload, recurse = TRUE, type = "file"))
   }
@@ -315,7 +319,9 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
   writeLines("local input", "inputs/notes.txt")
   redirect <- c(
     "stopifnot(file.rename('cache', 'original-cache'))",
-    "stopifnot(file.symlink('../producer/cache', 'cache'))",
+    "scope <- dirname(projr::projr_path_get_staging_dir())",
+    "dir.create(dirname(scope), recursive = TRUE)",
+    sprintf("stopifnot(file.symlink('%s', scope))", dirname(dirname(payload))),
     "writeLines('ran', 'hook-marker')"
   )
   writeLines(redirect, "hook.R")
@@ -325,16 +331,16 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
   )
 
   # Even an explicit production clearing policy must not clear local raw
-  # files during a dev build. The hook's redirected staging is still unsafe.
+  # files during a dev build. A redirected checkout scope must be rejected.
   expect_error(
     projr_build_dev(project = report, clear_output = "pre"),
-    "overlaps a direct input"
+    "through the link"
   )
   expect_true(file.exists("hook-marker"))
   expect_false(file.exists("script-marker"))
   expect_identical(inventory(), before)
 
-  unlink("cache")
+  unlink("cache", recursive = TRUE)
   expect_true(file.rename("original-cache", "cache"))
   writeLines("writeLines('retry', 'hook-marker')", "hook.R")
   expect_true(projr_build_dev(project = report))
@@ -347,7 +353,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
   config$dev$`clear-old-builds` <- TRUE
   yaml::write_yaml(config, "_projr.yml")
   writeLines(redirect, "hook.R")
-  expect_error(projr_build_dev(project = report), "overlaps a direct input")
+  expect_error(projr_build_dev(project = report), "through the link")
   expect_identical(inventory(), before)
 })
 
@@ -449,7 +455,7 @@ test_that("post clearing preserves redirected links without reading their target
   withr::local_envvar(PROJR_BUILD_UUID = "clear-links-test")
   .build_clear_post_record("output")
   source("report.R")
-  expect_true(.build_clear_post_safe(
+  expect_true(.build_clear_post_final(
     output_run = TRUE,
     clear_output = "post"
   ))
@@ -559,8 +565,8 @@ test_that("docs and docs-* respect clear-output pre, post, and never in producti
   withr::local_dir(project)
   writeLines(
     c(
-      'writeLines("built", projr::projr_path_get("docs", "built.html", safe = FALSE))',
-      'writeLines("extra", projr::projr_path_get("docs-extra", "extra.html", safe = FALSE))'
+      'writeLines("built", projr::projr_path_get("docs", "built.html", staged = FALSE))',
+      'writeLines("extra", projr::projr_path_get("docs-extra", "extra.html", staged = FALSE))'
     ),
     "build.R"
   )

@@ -183,7 +183,7 @@
   roots <- lapply(stats::setNames(labels, labels), function(label) {
     path <- projr_path_get_dir(
       label,
-      safe = !output_run,
+      staged = !output_run,
       format = "absolute",
       create = FALSE
     )

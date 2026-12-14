@@ -19,7 +19,7 @@
       if (label %in% names(.yml_files_get())) {
         return(.build_files_payload(label))
       }
-      projr_path_get_dir(label, safe = !output_run, format = "absolute")
+      projr_path_get_dir(label, staged = !output_run, format = "absolute")
     },
     character(1),
     USE.NAMES = FALSE
@@ -67,7 +67,11 @@
   if (!.yml_dir_label_class_detect_cache(label)) {
     return(hash_tbl)
   }
-  hash_tbl[!grepl("^projr/v\\d+", hash_tbl[["fn"]]), , drop = FALSE]
+  hash_tbl[
+    !grepl("^(projr/v\\d+|[.]projr/staging/)", hash_tbl[["fn"]]),
+    ,
+    drop = FALSE
+  ]
 }
 
 .build_label_get_dir_exc <- function(
@@ -83,7 +87,7 @@
     if (is.null(path) && is.null(.path_project_root(required = FALSE))) {
       return("projr")
     }
-    path <- path %||% projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    path <- path %||% projr_path_get_dir(label, staged = FALSE, create = FALSE)
     reserved <- .content_cache_protect(path, allow_parent = TRUE)
     return(c("projr", if (!is.null(reserved)) .regex_escape(reserved)))
   }

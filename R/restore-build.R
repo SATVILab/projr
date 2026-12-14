@@ -168,7 +168,7 @@ projr_restore <- function(
       } else {
         projr_path_get_dir(
           label,
-          safe = FALSE,
+          staged = FALSE,
           format = "absolute",
           create = FALSE
         )
@@ -738,6 +738,9 @@ projr_restore <- function(
   action = "restore files into",
   cache_parents = character()
 ) {
+  if (length(cache_parents)) {
+    .staging_check_caches()
+  }
   .path_write_require(paths, action)
   root <- as.character(fs::path_real(.path_get()))
   paths <- vapply(

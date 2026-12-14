@@ -27,17 +27,9 @@
   if (grepl("[?#]", api)) {
     stop("The Zenodo API URL must omit queries and fragments.", call. = FALSE)
   }
-  token <- .zenodo_token(def[["token"]])
+  token <- .zenodo_download_token(def)
   draft <- def[["draft"]]
   path <- if (!is.null(draft)) {
-    if (is.null(token)) {
-      stop(
-        "Set ZENODO_TOKEN to download Zenodo draft ",
-        draft,
-        ".",
-        call. = FALSE
-      )
-    }
     paste0("deposit/depositions/", draft)
   } else if (!is.null(def[["record"]])) {
     paste0("records/", def[["record"]])
@@ -420,4 +412,18 @@
     )
   }
   NULL
+}
+
+.zenodo_download_token <- function(def) {
+  token <- .zenodo_token(def[["token"]])
+  draft <- def[["draft"]]
+  if (!is.null(draft) && is.null(token)) {
+    stop(
+      "Set ZENODO_TOKEN to download Zenodo draft ",
+      draft,
+      ".",
+      call. = FALSE
+    )
+  }
+  token
 }

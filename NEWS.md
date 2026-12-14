@@ -1,3 +1,13 @@
+# projr (development version)
+
+* Build staging under `.projr/staging/` is isolated by checkout and branch,
+  including when several projects use a shared cache. Locate files with
+  `projr_path_get_staging()` or directories with `projr_path_get_staging_dir()`.
+  Use `staged = FALSE` in `projr_path_get()`, `projr_path_get_dir()` and
+  `projr_use_data()` to write directly to final locations (#1370).
+* Post-output hooks can read staged documents and outputs before
+  `clear-output: post` removes unchanged files from the previous build.
+
 # projr 0.26.0
 
 * Declare individual raw and output files in `_projr.yml`. File groups retain

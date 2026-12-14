@@ -5,7 +5,7 @@ test_that("merged reads notice content, file location and profile changes", {
   writeLines("profile: first", "_projr.yml")
   nested <- ".projr/config/first.yml"
   writeLines("directories: {output: {path: one}}", nested)
-  path <- function() projr_path_get("output", safe = FALSE, create = FALSE)
+  path <- function() projr_path_get("output", staged = FALSE, create = FALSE)
   expect_identical(path(), "one")
   old_time <- file.mtime(nested)
   writeLines("directories: {output: {path: two}}", nested)
@@ -24,7 +24,7 @@ test_that("merged reads notice content, file location and profile changes", {
   writeLines("1.2.3", "VERSION")
   expect_identical(
     projr_path_get("output", create = FALSE),
-    ".projr/v1.2.3/output"
+    ".projr/staging/v1.2.3/output"
   )
   writeLines("Package: pkg\nVersion: 1.2.4", "DESCRIPTION")
   old_time <- file.mtime("DESCRIPTION")
@@ -58,7 +58,7 @@ test_that("the build snapshot is readable from a renderer directory and isolated
     expect_identical(projr_yml_get()$directories$output$path, "from-build")
     expect_identical(
       projr_path_get("output", create = FALSE),
-      "../.projr/v1.2.3/output"
+      "../.projr/staging/v1.2.3/output"
     )
   })
   dir.create("other")
@@ -67,7 +67,7 @@ test_that("the build snapshot is readable from a renderer directory and isolated
     expect_identical(projr_yml_get()$directories$output$path, "other")
     expect_identical(
       projr_path_get("output", create = FALSE),
-      ".projr/v0.0.0-1/output"
+      ".projr/staging/v0.0.0-1/output"
     )
   })
   withr::with_envvar(c(PROJR_BUILD_UUID = "other-run"), {
@@ -172,7 +172,7 @@ test_that("configuration files without a final newline read silently", {
     eos = NULL
   )
   expect_no_warning(
-    path <- projr_path_get_dir("output", safe = FALSE, create = FALSE)
+    path <- projr_path_get_dir("output", staged = FALSE, create = FALSE)
   )
   expect_identical(basename(path), "_local")
   expect_no_warning(nested <- .yml_get_profile_ind_raw("directories"))

@@ -353,7 +353,7 @@
   need_bytes <- sum(sizes[bundle]) + 64 * 1024
   freed <- bundle
   for (label in labels) {
-    dir <- .pub_payload_dir(label, safe = !output_run, create = FALSE)
+    dir <- .pub_payload_dir(label, staged = !output_run, create = FALSE)
     archives <- vapply(
       paste0(
         label,

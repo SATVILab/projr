@@ -44,7 +44,7 @@ test_that(".change_get works for files", {
 
       # add something
       .version_bump_minor()
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE) |> invisible()
       change_list <- .change_get(
         label = "output",
@@ -443,7 +443,7 @@ test_that(".change_get with unrecognized inspect errors", {
     path = dir_test,
     code = {
       projr_version_set("0.0.1")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
 
       # Test with invalid inspect value
       expect_error(

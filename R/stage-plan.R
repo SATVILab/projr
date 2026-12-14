@@ -123,14 +123,14 @@
       call. = FALSE
     )
   }
-  # Validate configured publication directories and the build's safe paths.
-  paths <- unlist(lapply(c(FALSE, TRUE), function(safe) {
+  # Validate configured publication directories and the build's staged paths.
+  paths <- unlist(lapply(c(FALSE, TRUE), function(staged) {
     vapply(
       labels,
       function(label) {
         path <- projr_path_get_dir(
           label,
-          safe = safe,
+          staged = staged,
           format = "absolute",
           create = FALSE
         )

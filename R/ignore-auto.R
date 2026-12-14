@@ -245,6 +245,7 @@ projr_ignore_auto <- function() {
     "/.projr/logs/**",
     "/.projr/source/**",
     "/.projr/stages/",
+    "/.projr/staging/",
     "/.projr/dev/",
     "/.projr/v*/",
     "/.projr/build.unlock.lock",

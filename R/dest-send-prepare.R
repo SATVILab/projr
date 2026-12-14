@@ -33,38 +33,15 @@
   if (!is.null(only)) {
     titles <- intersect(titles, only)
   }
-  targets <- .dest_github_targets(archive_github, always_archive, NULL, titles)
+  targets <- .dest_github_targets(
+    archive_github,
+    always_archive,
+    NULL,
+    titles,
+    check_auth = strict
+  )
   if (.is_len_0(targets)) {
     return(invisible(FALSE))
-  }
-
-  for (target in targets) {
-    # Zenodo credentials are checked with the other remotes' before the build.
-    if (identical(target[["transport"]], "zenodo")) {
-      next
-    }
-    found <- .with_github_token(
-      target[["token"]],
-      nzchar(.auth_get_github_pat_find())
-    )
-    if (strict && !found) {
-      stop(
-        "Publishing a GitHub release requires a token with write access to ",
-        "the destination repository",
-        if (.is_string(target[["token"]])) {
-          paste0(
-            ". The remote's token '",
-            target[["token"]],
-            "' was not found: ",
-            "set ",
-            .auth_github_token_env_name(target[["token"]]),
-            " or run projr_init_github()"
-          )
-        },
-        ".",
-        call. = FALSE
-      )
-    }
   }
 
   # Creation is an archive write: it belongs at send time, after Git accepts
@@ -99,6 +76,37 @@
   }
 }
 
+.dest_github_check_auth <- function(target, title) {
+  if (identical(target[["transport"]], "zenodo")) {
+    if (is.null(.zenodo_token(target[["token"]]))) {
+      stop("Set ZENODO_TOKEN to send to Zenodo (", title, ").", call. = FALSE)
+    }
+    return(invisible(TRUE))
+  }
+  found <- .with_github_token(
+    target[["token"]],
+    nzchar(.auth_get_github_pat_find())
+  )
+  if (!found) {
+    stop(
+      "Publishing a GitHub release requires a token with write access to ",
+      "the destination repository",
+      if (.is_string(target[["token"]])) {
+        paste0(
+          ". The remote's token '",
+          target[["token"]],
+          "' was not found: ",
+          "set ",
+          .auth_github_token_env_name(target[["token"]]),
+          " or run projr_init_github()"
+        )
+      },
+      ".",
+      call. = FALSE
+    )
+  }
+}
+
 # Derive needed GitHub tags from configuration
 .dest_github_tags_needed <- function(
   archive_github,
@@ -113,7 +121,8 @@
   archive_github,
   always_archive,
   profile,
-  titles = .dest_send_type_get_title("github", archive_github, profile)
+  titles = .dest_send_type_get_title("github", archive_github, profile),
+  check_auth = FALSE
 ) {
   yml_github <- .yml_dest_get_type("github", profile)
 
@@ -128,6 +137,10 @@
       always_archive = always_archive
     )
 
+    # Several prefixes can share a release while using different tokens.
+    if (check_auth) {
+      .dest_github_check_auth(yml_title, title)
+    }
     tag <- yml_title[["id"]]
     repo <- yml_title[["repo"]]
     key <- .dest_github_target_key(repo, tag)
@@ -302,7 +315,7 @@
           projr_path_get_dir,
           "",
           create = FALSE,
-          safe = FALSE
+          staged = FALSE
         )
         .cas_store_preflight(target$id, paths, .path_get())
         if (dir.exists(target$id)) {

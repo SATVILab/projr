@@ -370,7 +370,7 @@ test_that("templated directories and destinations cover parallel builds from the
     .yml_set(settings)
     restore <- .template_context_start()
     on.exit(restore(), add = TRUE)
-    path <- projr_path_get_dir("output", create = FALSE, safe = FALSE)
+    path <- projr_path_get_dir("output", create = FALSE, staged = FALSE)
     expect_identical(path, .template_expand("results/@branch/build-@uuid"))
     expect_identical(
       .dir_get_cache_auto_path(NULL),

@@ -9,7 +9,7 @@
     unique(collected$label),
     projr_path_get_dir,
     character(1),
-    safe = !output_run,
+    staged = !output_run,
     create = FALSE,
     format = "absolute"
   )
@@ -89,7 +89,7 @@
   }
 
   project_dir <- if (any(names(engines) %in% c("quarto_project", "bookdown"))) {
-    .dir_get_label_safe_path("docs")
+    .dir_get_label_staged_path("docs")
   }
   in_project <- function(paths) {
     if (is.null(project_dir)) {
@@ -405,8 +405,8 @@
     return(invisible(FALSE))
   }
 
-  # Get source directory (temporary build location in cache)
-  source_dir <- .path_resolve_root(.dir_get_label_safe_path("docs"))
+  # Get source directory (staging)
+  source_dir <- .path_resolve_root(.dir_get_label_staged_path("docs"))
 
   if (!dir.exists(source_dir)) {
     .cli_info("Bookdown output directory not found: {source_dir}")
@@ -414,7 +414,7 @@
   }
 
   # Get destination directory (final docs location)
-  dest_dir <- projr_path_get_dir("docs", safe = !output_run)
+  dest_dir <- projr_path_get_dir("docs", staged = !output_run)
 
   # Copy all contents from source to destination
   .build_move_project_docs(source_dir, dest_dir)
@@ -432,9 +432,9 @@
   book_filename <- .yml_bd_get_book_filename()
   files_dir_name <- paste0(book_filename, "_files")
 
-  # Source is in the cache build directory (working directory during build)
-  cache_dir <- .dir_get_cache_auto_version(profile = NULL)
-  source_files_dir <- file.path(cache_dir, files_dir_name)
+  # Source is in the staging directory (working directory during build)
+  staging_dir <- .dir_get_staging(profile = NULL)
+  source_files_dir <- file.path(staging_dir, files_dir_name)
 
   # Skip if the _files directory doesn't exist
   if (!dir.exists(source_files_dir)) {
@@ -442,7 +442,7 @@
   }
 
   # Destination is in the final docs directory
-  dest_dir <- projr_path_get_dir("docs", safe = !output_run)
+  dest_dir <- projr_path_get_dir("docs", staged = !output_run)
   dest_files_dir <- file.path(dest_dir, files_dir_name)
 
   # Merge the _files directory; configured clearing already ran before collection.
@@ -464,7 +464,7 @@
   }
 
   # Get source directory (temporary build location)
-  source_dir <- .dir_get_label_safe_path("docs")
+  source_dir <- .dir_get_label_staged_path("docs")
 
   if (!dir.exists(source_dir)) {
     .cli_info("Quarto output directory not found: {source_dir}")
@@ -472,7 +472,7 @@
   }
 
   # Get destination directory (final docs location)
-  dest_dir <- projr_path_get_dir("docs", safe = !output_run)
+  dest_dir <- projr_path_get_dir("docs", staged = !output_run)
 
   # Copy all contents from source to destination
   .build_move_project_docs(source_dir, dest_dir)
@@ -542,9 +542,9 @@
   }
   if (count > 0L) {
     destination <- if (output_run) {
-      .dir_get_label_unsafe(label)
+      .dir_get_label_final(label)
     } else {
-      .dir_get_label_safe_path(label)
+      .dir_get_label_staged_path(label)
     }
     .cli_info(
       "Collected {count} rendered {ngettext(count, 'document', 'documents')} in {destination}"
@@ -564,7 +564,7 @@
     return(invisible(FALSE))
   }
 
-  file_to <- projr_path_get(label, target, safe = !output_run)
+  file_to <- projr_path_get(label, target, staged = !output_run)
   .path_assert_length(file_to)
   fs::dir_create(dirname(file_to))
   if (fs::path_abs(path) == fs::path_abs(file_to)) {
@@ -595,7 +595,7 @@
   }
 
   path_dir_to <- file.path(
-    projr_path_get_dir(label, safe = !output_run),
+    projr_path_get_dir(label, staged = !output_run),
     target
   )
   if (fs::path_abs(path) == fs::path_abs(path_dir_to)) {

@@ -118,10 +118,10 @@
   }
   paths <- character()
   for (label in unique(labels)) {
-    for (safe in c(FALSE, TRUE)) {
+    for (staged in c(FALSE, TRUE)) {
       path <- projr_path_get_dir(
         label,
-        safe = safe,
+        staged = staged,
         format = "absolute",
         create = FALSE
       )

@@ -56,7 +56,7 @@ test_that("a clone restores the checked-out build from its implicit GitHub archi
     expect_identical(readLines("_reference/key.txt"), "constant")
     expect_false(file.exists("_output/result.txt"))
     projr_build_dev(project = clone)
-    result <- projr_path_get("output", "result.txt", safe = TRUE)
+    result <- projr_path_get("output", "result.txt", staged = TRUE)
     expect_identical(readBin(result, "raw", n = file.size(result)), expected)
   })
 })

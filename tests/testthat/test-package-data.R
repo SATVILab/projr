@@ -11,7 +11,7 @@ test_that("package data paths are fixed, root-relative and read-only on lookup",
         as.character(projr_path_get(
           "data",
           "sample.rda",
-          safe = FALSE,
+          staged = FALSE,
           create = FALSE,
           format = "absolute"
         )),
@@ -30,7 +30,7 @@ test_that("package data paths are fixed, root-relative and read-only on lookup",
     expect_false(any(dir.exists(c("data", "build-cache", "old-location"))))
     unlink("DESCRIPTION")
     sample <- 1L
-    projr_use_data(sample, safe = FALSE)
+    projr_use_data(sample, staged = FALSE)
     expect_true(file.exists("data/sample.rda"))
     expect_false(any(file.exists(c("old-location", "DESCRIPTION"))))
   })
@@ -50,13 +50,13 @@ test_that("package data conflicts are checked when saving a dataset", {
       )
       expect_true(projr_yml_check())
       expect_identical(
-        projr_path_get_dir("data", safe = FALSE, create = FALSE),
+        projr_path_get_dir("data", staged = FALSE, create = FALSE),
         "data"
       )
       expect_identical(projr_path_get_dir("raw-data", create = FALSE), path)
       expect_error(projr_use_data(value), "raw-data")
       expect_error(
-        projr_use_data(value, internal = TRUE, safe = FALSE),
+        projr_use_data(value, internal = TRUE, staged = FALSE),
         "raw-data"
       )
     }
@@ -73,7 +73,7 @@ test_that("package data conflicts are checked when saving a dataset", {
       ),
       profile
     )
-    expect_true(file.exists(projr_use_data(value, safe = FALSE)))
+    expect_true(file.exists(projr_use_data(value, staged = FALSE)))
     if (.Platform$OS.type != "windows") {
       fs::link_create(file.path(project, "data"), "linked-data")
       yaml::write_yaml(
@@ -136,13 +136,20 @@ test_that("package dataset writes refuse linked final and staging targets", {
   writeLines("{}", "_projr.yml")
   outside <- withr::local_tempdir()
   sample <- 1
-  for (safe in c(FALSE, TRUE)) {
-    directory <- projr_path_get_dir("data", safe = safe, format = "absolute")
+  for (staged in c(FALSE, TRUE)) {
+    directory <- projr_path_get_dir(
+      "data",
+      staged = staged,
+      format = "absolute"
+    )
     path <- file.path(directory, "sample.rda")
     other <- file.path(outside, "original")
     writeLines("original", other)
     expect_true(file.symlink(other, path))
-    expect_error(projr_use_data(sample, overwrite = TRUE, safe = safe), "link")
+    expect_error(
+      projr_use_data(sample, overwrite = TRUE, staged = staged),
+      "link"
+    )
     expect_identical(readLines(other), "original")
   }
 })

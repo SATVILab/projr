@@ -17,8 +17,8 @@
     stop("build.git.tag requires the Git executable.", call. = FALSE)
   }
   .cli_debug("Checking production build prerequisites")
-  .build_check_packages_available(output_run, engines)
   .build_env_check(output_run)
+  .build_check_packages_available(output_run, engines)
   invisible(TRUE)
 }
 
@@ -43,7 +43,18 @@
     return(invisible(FALSE))
   }
 
-  # For now, only GitHub releases
+  # Use the same per-build selection as publication. Without an explicit
+  # profile the S3 client chooses credentials at connection time.
+  always <- .dest_send_get_always_archive("s3", always_archive)
+  for (title in .dest_send_publish_titles(
+    "s3",
+    bump_component,
+    FALSE,
+    always
+  )) {
+    profile <- .yml_remote_definition("s3", title)[["aws-profile"]]
+    if (!is.null(profile)) .s3_profile_credentials(profile)
+  }
   .dest_prepare_github_releases(
     bump_component = bump_component,
     archive_github = archive_github,
@@ -232,7 +243,7 @@
   .build_clear_pre(output_run, clear_output, clear_staging)
   # Existing analysis scripts can write directly to their declared output paths.
   if (output_run) {
-    .dir_create_by_label(.yml_dir_get_label_output(NULL), safe = FALSE)
+    .dir_create_by_label(.yml_dir_get_label_output(NULL), staged = FALSE)
   }
 }
 
@@ -266,41 +277,6 @@
     .assert_string(msg)
   }
   msg
-}
-
-.build_check_auth_remote <- function() {
-  remote_vec <- .remote_ls()
-  if (length(remote_vec) == 0L) {
-    return(invisible(TRUE))
-  }
-  if (!any(nzchar(remote_vec))) {
-    return(invisible(TRUE))
-  }
-  for (i in seq_along(remote_vec)) {
-    switch(remote_vec[[i]], "github" = {
-      yml <- .yml_get(NULL)
-      titles <- names(yml[["build"]][["github"]])
-      zenodo <- vapply(
-        titles,
-        function(title) {
-          identical(yml[["remotes"]][["github"]][[title]]$transport, "zenodo")
-        },
-        logical(1L)
-      )
-      for (title in titles[zenodo]) {
-        token <- yml[["remotes"]][["github"]][[title]]$token
-        if (is.null(.zenodo_token(token))) {
-          stop(
-            "Set ZENODO_TOKEN to send to Zenodo (",
-            title,
-            ").",
-            call. = FALSE
-          )
-        }
-      }
-      if (!all(zenodo) && !.git_gh_check_auth()) stop()
-    })
-  }
 }
 
 # check we are not missing upstream commits

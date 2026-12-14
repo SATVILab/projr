@@ -72,7 +72,7 @@
     .yml_dir_get_label_raw(NULL),
     function(label) {
       .path_resolve_links(
-        .path_resolve_root(.dir_get(label, safe = FALSE)),
+        .path_resolve_root(.dir_get(label, staged = FALSE)),
         allow_broken = TRUE
       )
     },
@@ -97,7 +97,7 @@
     stop("Cannot reserve the build recovery directory: ", dir, call. = FALSE)
   }
   ready <- FALSE
-  on.exit(if (!ready) unlink(dir, recursive = TRUE, expand = FALSE))
+  on.exit(if (!ready) .build_recovery_cleanup(dir))
   snapshot <- list()
   for (i in seq_along(recovery_dirs)) {
     path <- recovery_dirs[[i]]
@@ -209,7 +209,7 @@
     function(label) {
       as.character(projr_path_get_dir(
         label,
-        safe = FALSE,
+        staged = FALSE,
         create = FALSE,
         format = "absolute"
       ))
@@ -232,6 +232,16 @@
   paths
 }
 
+# Backup directories inherit the original modes. Make just those directories
+# writable for removal. Forced recursive unlink can chmod link targets.
+.build_recovery_cleanup <- function(dir) {
+  if (!.is_windows() && dir.exists(dir) && !fs::is_link(dir)) {
+    dirs <- fs::dir_ls(dir, all = TRUE, recurse = TRUE, type = "directory")
+    Sys.chmod(dirs, "0700", use_umask = FALSE)
+  }
+  unlink(dir, recursive = TRUE, expand = FALSE)
+}
+
 # The post-build commit records the new state: from here on, keep it.
 .build_recovery_discard <- function() {
   key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
@@ -243,7 +253,7 @@
   rm(list = key, envir = .recovery_state)
   .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
   if (
-    unlink(state$dir, recursive = TRUE, expand = FALSE) != 0L ||
+    .build_recovery_cleanup(state$dir) != 0L ||
       file.exists(state$dir)
   ) {
     stop("Cannot remove build recovery snapshot at ", state$dir, call. = FALSE)
@@ -542,7 +552,13 @@
   if (.is_windows()) {
     return(fs::link_copy(from, to))
   }
-  if (!all(file.symlink(.build_recovery_link_targets(from), to))) {
+  targets <- .build_recovery_link_targets(from)
+  # file.symlink expands a leading tilde, changing the stored link text.
+  literal <- startsWith(targets, "~")
+  for (i in which(literal)) {
+    processx::run("ln", c("-s", targets[[i]], to[[i]]))
+  }
+  if (any(!literal) && !all(file.symlink(targets[!literal], to[!literal]))) {
     stop("Could not copy recovery links.", call. = FALSE)
   }
 }

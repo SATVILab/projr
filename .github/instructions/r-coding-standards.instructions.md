@@ -232,7 +232,7 @@ Many functions have an `output_run` parameter:
 ### Path Handling
 
 - Use `.path_get()` for project-relative paths
-- Use `.dir_get_cache_auto_version()` for cache directories
+- Use `.dir_get_staging()` for staged directories
 - Use `projr_path_get_dir()` for directory paths
 
 ## Dependencies

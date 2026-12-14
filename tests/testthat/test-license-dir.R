@@ -153,11 +153,11 @@ test_that(".license_dir_create works with yml config", {
       )
 
       # Create output directory
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Generate license
-      result <- .license_dir_create("output", safe = FALSE, "default")
+      result <- .license_dir_create("output", staged = FALSE, "default")
 
       # Verify license was created
       license_path <- file.path(output_dir, "LICENSE")
@@ -179,11 +179,11 @@ test_that(".license_dir_create returns FALSE when no config", {
     path = dir_test,
     code = {
       # Create output directory without license config
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Should return FALSE
-      result <- .license_dir_create("output", safe = FALSE, "default")
+      result <- .license_dir_create("output", staged = FALSE, "default")
       expect_false(result)
 
       # LICENSE should not exist
@@ -218,11 +218,11 @@ test_that("LICENSE files included in manifest", {
     code = {
       # Set license config and create output
       .yml_dir_set_license("CC-BY", "output", "default")
-      output_dir <- projr_path_get_dir("output", safe = TRUE)
+      output_dir <- projr_path_get_dir("output", staged = TRUE)
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Create license and some content
-      .license_dir_create("output", safe = TRUE, "default")
+      .license_dir_create("output", staged = TRUE, "default")
       writeLines("test content", file.path(output_dir, "test.txt"))
 
       # Hash the directory
@@ -266,11 +266,11 @@ test_that(".license_get_default_authors handles multi-part given names", {
       # Verify it doesn't throw error during license creation
       expect_no_error({
         projr_yml_dir_license_set("MIT", "raw-data")
-        .license_dir_create("raw-data", safe = FALSE)
+        .license_dir_create("raw-data", staged = FALSE)
       })
 
       # Verify license was created with correct authors
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       license_path <- file.path(raw_dir, "LICENSE")
       expect_true(file.exists(license_path))
 

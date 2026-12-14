@@ -1,9 +1,9 @@
-.build_clear_post_safe <- function(output_run, clear_output) {
+.build_clear_post_final <- function(output_run, clear_output) {
   .dir_check_overlaps()
   .files_check()
   # clear final directories, in preparation
   # for the next build
-  if (!output_run || !.build_clear_post_safe_check(clear_output)) {
+  if (!output_run || !.build_clear_post_final_check(clear_output)) {
     return(invisible(FALSE))
   }
 
@@ -11,7 +11,7 @@
   label_vec <- .yml_dir_get_label_clear(NULL)
 
   for (x in label_vec) {
-    path_to_clear <- projr_path_get_dir(x, safe = FALSE, create = FALSE)
+    path_to_clear <- projr_path_get_dir(x, staged = FALSE, create = FALSE)
     .cli_debug("Clearing {path_to_clear}")
     .build_clear_post_dir(x, path_to_clear)
     .build_clear_post_state[[key]][[x]] <- NULL
@@ -76,7 +76,7 @@
 
 .build_clear_post_record <- function(label) {
   key <- .build_clear_post_key()
-  path_dir <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+  path_dir <- projr_path_get_dir(label, staged = FALSE, create = FALSE)
   .dir_clear_check(path_dir)
   .build_check_clear_raw_overlap(path_dir, paste("output directory", label))
   state <- .build_clear_post_state[[key]] %||% list()
@@ -137,7 +137,7 @@
   invisible(TRUE)
 }
 
-.build_clear_post_safe_check <- function(clear_output) {
+.build_clear_post_final_check <- function(clear_output) {
   # only clear final directories if
   # we are clearing after build (i.e. we
   # cleared "conservatively") in an output_run (i.e. if we
@@ -163,9 +163,13 @@
 }
 
 .build_clear_old_unprotected <- function(paths) {
+  .staging_check_caches()
   protected <- vapply(
     paths,
     function(path) {
+      if (fs::link_exists(path)) {
+        return(TRUE)
+      }
       resolved <- .path_resolve_links(.path_resolve_root(path))
       raw <- .build_clear_raw_conflict(resolved)
       if (length(raw)) {
@@ -200,7 +204,7 @@
 }
 
 .build_clear_old_dev <- function() {
-  current <- .dir_get_cache_auto_version(profile = NULL)
+  current <- .path_resolve_root(.dir_get_staging(profile = NULL))
   path_dir <- dirname(current)
   if (!dir.exists(path_dir) || !nzchar(path_dir)) {
     return(invisible(FALSE))
@@ -229,7 +233,8 @@
 }
 
 .build_clear_old_output <- function() {
-  path_dir <- .dir_get_cache_auto_version(profile = NULL) |>
+  path_dir <- .dir_get_staging(profile = NULL) |>
+    .path_resolve_root() |>
     dirname()
   if (!dir.exists(path_dir) || !nzchar(path_dir)) {
     return(invisible(FALSE))
@@ -242,7 +247,7 @@
   if (!length(dirs)) {
     return(invisible(TRUE))
   }
-  .cli_debug("Removing {length(dirs)} build cache directories")
+  .cli_debug("Removing {length(dirs)} staging directories")
   unlink(
     dirs,
     recursive = TRUE,

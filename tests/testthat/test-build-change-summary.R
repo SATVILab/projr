@@ -13,7 +13,7 @@ test_that(".build_change_summary_get_previous_version works", {
 
       # Create first version
       projr_version_set("0.0.1")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       # Still only one version - should return NULL
@@ -97,7 +97,7 @@ test_that(".build_change_summary_get detects added files", {
 
       # Second version - add output files
       projr_version_set("0.0.2")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       # Should detect added files
@@ -123,12 +123,12 @@ test_that(".build_change_summary_get detects modified files", {
 
       # First version with output
       projr_version_set("0.0.1")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       # Modify a file
       output_files <- list.files(
-        projr_path_get_dir("output", safe = FALSE),
+        projr_path_get_dir("output", staged = FALSE),
         full.names = TRUE
       )
       if (length(output_files) > 0) {
@@ -160,11 +160,11 @@ test_that(".build_change_summary_get detects removed files", {
 
       # First version with output
       projr_version_set("0.0.1")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       # Remove files
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       unlink(output_dir, recursive = TRUE)
       dir.create(output_dir, recursive = TRUE)
 
@@ -197,7 +197,7 @@ test_that(".build_change_summary_get shows file names for <10 changes", {
 
       # Second version - add 3 files (< 10)
       projr_version_set("0.0.2")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("content1", file.path(output_dir, "file1.txt"))
       writeLines("content2", file.path(output_dir, "file2.txt"))
       writeLines("content3", file.path(output_dir, "file3.txt"))
@@ -229,7 +229,7 @@ test_that(".build_change_summary_get shows counts for >=10 changes", {
 
       # Second version - add 12 files (>= 10)
       projr_version_set("0.0.2")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       for (i in 1:12) {
         writeLines(
           paste0("content", i),
@@ -263,7 +263,7 @@ test_that(".build_change_summary_get handles no changes", {
 
       # First version with output
       projr_version_set("0.0.1")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       # Second version - no changes
@@ -306,7 +306,7 @@ test_that(".build_change_summary_get_debug returns correct structure", {
       .build_manifest_post(TRUE)
 
       projr_version_set("0.0.2")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       result <- .build_change_summary_get_debug(output_run = TRUE)
@@ -336,7 +336,7 @@ test_that(".buildlog_get_change_summary integrates correctly", {
       .build_manifest_post(TRUE)
 
       projr_version_set("0.0.2")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       # Should return change summary
@@ -370,7 +370,7 @@ test_that(".build_change_summary_display works at debug level", {
       .build_manifest_post(TRUE)
 
       projr_version_set("0.0.2")
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_post(TRUE)
 
       # Should work with changes

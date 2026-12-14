@@ -6,13 +6,25 @@
   clear_output = "never",
   docs = .build_copy_docs_targets(engines)
 ) {
-  # copy document across to correct directories.
-  # this always happens because rmds' and qmds'
-  # outputs need to be collected after build
-  .build_copy_docs(output_run, engines, docs)
+  # Hooks see all rendered documents in staging, alongside script outputs.
+  .build_copy_docs(FALSE, engines, docs)
+  if (output_run && "bookdown" %in% names(engines)) {
+    .build_copy_docs_bookdown_files(FALSE)
+  }
   # Outputs are still where the scripts wrote them. Changes made here are
   # moved, included and hashed with the rest of the build.
   .build_post_output_hooks_run(!output_run)
+  .build_clear_post_final(output_run, clear_output)
+  if (output_run) {
+    for (label in .yml_dir_get_label_docs(NULL)) {
+      from <- projr_path_get_dir(label, create = FALSE)
+      if (dir.exists(from)) {
+        to <- projr_path_get_dir(label, staged = FALSE, create = FALSE)
+        .path_check_cas_write(to, paste("the final", label, "directory"))
+        .build_move_project_docs(from, to)
+      }
+    }
+  }
 
   copy_output <- .build_copy_check(output_run)
   directories <- .yml_get(NULL)[["directories"]]
@@ -23,15 +35,15 @@
       next
     }
     # These paths were cleared for this build. Existing files belong to a script.
-    safe_paths <- if (output_run && clear_output != "never") {
+    staged_paths <- if (output_run && clear_output != "never") {
       c(TRUE, FALSE)
     } else {
       TRUE
     }
-    for (safe in safe_paths) {
+    for (staged in staged_paths) {
       root <- projr_path_get_dir(
         target,
-        safe = safe,
+        staged = staged,
         create = FALSE,
         format = "absolute"
       )
@@ -52,7 +64,7 @@
     if (!length(plan)) {
       .build_copy_dir(output_run)
     }
-    .build_copy_to_unsafe(output_run)
+    .build_copy_to_final(output_run)
     # Generate help, NAMESPACE and citation files first, so the output
     # package matches the build commit.
     .build_roxygenise(output_run)
@@ -77,8 +89,8 @@
   output_run || .yml_build_get_dev_output_complete(NULL)
 }
 
-.build_copy_to_unsafe <- function(output_run) {
-  # copy items from safe directory across to final directory.
+.build_copy_to_final <- function(output_run) {
+  # copy items from staged directory across to final directory.
   if (!.build_copy_output_direct_check(output_run)) {
     # don't do it if not an output run (leave it in dev)
     return(invisible(FALSE))
@@ -88,7 +100,7 @@
 
   for (x in label_vec_output) {
     # Get source directory without creating it
-    source_dir <- projr_path_get_dir(x, safe = TRUE, create = FALSE)
+    source_dir <- projr_path_get_dir(x, staged = TRUE, create = FALSE)
 
     # Skip if source directory doesn't exist or is empty
     if (!dir.exists(source_dir)) {
@@ -102,16 +114,16 @@
     }
 
     # The move creates the destination after checking it.
-    dest_dir <- projr_path_get_dir(x, safe = FALSE, create = FALSE)
+    dest_dir <- projr_path_get_dir(x, staged = FALSE, create = FALSE)
     .path_check_cas_write(dest_dir, paste("the final", x, "directory"))
 
-    # Move files from safe to unsafe directory
+    # Move files from staged to final directory
     .dir_move(source_dir, dest_dir)
 
     .cli_info("Copied {x} from {source_dir} to {dest_dir}")
   }
 
-  sysdata <- .dir_get_cache_auto_version("R", "sysdata.rda", profile = NULL)
+  sysdata <- .dir_get_staging("R", "sysdata.rda", profile = NULL)
   if (file.exists(sysdata)) {
     target <- .project_write_path(.path_get("R", "sysdata.rda"))
     fs::dir_create(dirname(target))
@@ -144,7 +156,7 @@
   for (label in label_list) {
     pkg_files <- .build_copy_pkg_build_path_get() |>
       .file_ls(full.names = TRUE)
-    dest_path <- projr_path_get_dir(label, "pkg", safe = !output_run)
+    dest_path <- projr_path_get_dir(label, "pkg", staged = !output_run)
 
     fs::file_copy(pkg_files, dest_path)
     .cli_info("Copied built package to {dest_path}")
@@ -209,8 +221,8 @@
     output_vec <- .yml_dir_get_output_nm_complete(x, NULL)
 
     for (i in seq_along(output_vec)) {
-      source_path <- projr_path_get_dir(x, safe = !output_run)
-      dest_path <- projr_path_get_dir(output_vec[[i]], x, safe = !output_run)
+      source_path <- projr_path_get_dir(x, staged = !output_run)
+      dest_path <- projr_path_get_dir(output_vec[[i]], x, staged = !output_run)
       dir_exc <- .build_label_get_dir_exc(x)
 
       .dir_copy_exact(

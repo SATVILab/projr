@@ -126,7 +126,7 @@ Use fixture tokens and mocked credential lookups to cover both authenticated and
 
 ## Build-Time Auth Checks
 
-During builds, `.build_check_auth_remote()` is called via `.build_env_check()` to verify required credentials are available for configured remote destinations.
+During production builds, `.build_pre_remotes_prepare()` checks locally verifiable credentials for selected destinations before package installation. Check each title before grouping destinations.
 
 This prevents build failures mid-process when credentials are missing.
 
@@ -196,7 +196,7 @@ When adding remote destinations that require authentication:
 
 1. Add auth check at the start of the function
 2. Provide clear context in the error message
-3. Add build-time auth check to `.build_check_auth_remote()`
+3. Add build-time auth check to `.build_pre_remotes_prepare()`
 4. Document required environment variables
 5. Add tests with `skip_if(!nzchar(Sys.getenv("TOKEN_NAME")))`
 

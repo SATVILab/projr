@@ -53,7 +53,7 @@ test_that("a failure after outputs are copied restores them and the version", {
 .test_rollback_fetched_inputs <- function(layout) {
   project <- .test_recovery_project()
   producer <- withr::local_tempdir()
-  dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
+  dev <- file.path(producer, ".projr/staging", "v0.0.0-1", "output")
   fs::dir_create(dev)
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),
@@ -144,7 +144,7 @@ test_that("rollback preserves fetched raw inputs with new output", {
 test_that("rollback keeps fetch records for both versioned raw paths", {
   project <- .test_recovery_project()
   producer <- withr::local_tempdir()
-  dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
+  dev <- file.path(producer, ".projr/staging", "v0.0.0-1", "output")
   fs::dir_create(dev)
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),
@@ -937,4 +937,34 @@ test_that("changed backup permissions block a restore even with identical bytes"
   expect_identical(readLines("_output/old.txt"), "current")
   expect_identical(readLines("report"), "current")
   expect_true(dir.exists(".projr/recovery"))
+})
+
+test_that("discard removes read-only backup trees without chmod on linked files", {
+  skip_on_os("windows")
+  project <- .test_recovery_project()
+  dir.create("_output/shipped")
+  writeLines("payload", "_output/shipped/data")
+  writeLines("private", "target")
+  Sys.chmod("target", "0400")
+  expect_true(file.symlink(
+    file.path(project, "target"),
+    "_output/shipped/link"
+  ))
+  Sys.chmod("_output/shipped", "0555", use_umask = FALSE)
+  withr::defer(Sys.chmod("_output/shipped", "0700"))
+  .build_recovery_start(project, "0.0.2")
+  .build_recovery_discard()
+  expect_false(dir.exists(".projr/recovery"))
+  expect_identical(file.mode("target"), as.octmode("0400"))
+  expect_identical(file.mode("_output/shipped"), as.octmode("0555"))
+})
+
+test_that("rollback preserves a literal tilde in a link target", {
+  skip_on_os("windows")
+  project <- .test_recovery_project()
+  processx::run("ln", c("-s", "~/absent", "_output/tilde"))
+  .build_recovery_start(project, "0.0.2")
+  unlink("_output", recursive = TRUE)
+  expect_true(.build_recovery_restore())
+  expect_identical(Sys.readlink("_output/tilde"), "~/absent")
 })
