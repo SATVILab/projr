@@ -576,7 +576,15 @@ projr_source <- function(
     if (is.null(def$draft) && is.null(def$token)) {
       next
     }
-    if (is.null(.source_offline_status(source, ref, .source_hashes(source)))) {
+    # Zenodo only supports latest. Its offline cue checks presence, so
+    # leave hashing to the fetch itself.
+    if (
+      is.null(.source_offline_status(
+        source,
+        ref,
+        lapply(source$content, .source_local_files)
+      ))
+    ) {
       .zenodo_download_token(def)
     }
   }
@@ -1736,16 +1744,24 @@ projr_source <- function(
   invisible(TRUE)
 }
 
-# Local file hashes, without the LICENSE projr writes into a licensed folder.
-.source_local_hashes <- function(label, expected = NULL, path = NULL) {
+# Exclude source staging and any LICENSE written by projr.
+.source_local_files <- function(label, path = .source_input_path(label)) {
   group <- .yml_files_get()[[label]]
-  hashes <- .restore_build_hashes(
-    path %||% .source_input_path(label),
+  files <- if (is.null(group)) {
+    .hash_dir_files(path, .source_stage_exclude, allow_links = FALSE)
+  } else {
+    .build_files_present(unname(group$paths))
+  }
+  setdiff(files, .source_managed_files(label))
+}
+
+.source_local_hashes <- function(label, expected = NULL, path = NULL) {
+  path <- path %||% .source_input_path(label)
+  .restore_build_hashes(
+    path,
     expected = expected,
-    dir_exc = .source_stage_exclude,
-    only = if (!is.null(group)) .build_files_present(unname(group$paths))
+    only = .source_local_files(label, path)
   )
-  hashes[setdiff(names(hashes), .source_managed_files(label))]
 }
 
 .source_local_for <- function(label, local, target) {

@@ -618,7 +618,8 @@
     }
   }
   if (
-    is.null(values$aws_access_key_id) || is.null(values$aws_secret_access_key)
+    !.is_string(values[["aws_access_key_id"]]) ||
+      !.is_string(values[["aws_secret_access_key"]])
   ) {
     stop(
       "AWS credentials profile '",
@@ -630,11 +631,11 @@
     )
   }
   creds <- list(
-    access_key_id = values$aws_access_key_id,
-    secret_access_key = values$aws_secret_access_key
+    access_key_id = values[["aws_access_key_id"]],
+    secret_access_key = values[["aws_secret_access_key"]]
   )
-  if (!is.null(values$aws_session_token)) {
-    creds$session_token <- values$aws_session_token
+  if (.is_string(values[["aws_session_token"]])) {
+    creds$session_token <- values[["aws_session_token"]]
   }
   creds
 }

@@ -22,6 +22,13 @@ test_that("selected S3 profiles are checked before offering package installation
     projr_build_patch(project = root),
     "AWS credentials profile 'study'"
   )
+  for (fields in list(
+    c("aws_access_key_id=  ", "aws_secret_access_key=  "),
+    c("aws_access_key_id_old=old", "aws_secret_access_key_old=old")
+  )) {
+    writeLines(c("[study]", fields), Sys.getenv("AWS_SHARED_CREDENTIALS_FILE"))
+    expect_error(projr_build_patch(project = root), "needs aws_access_key_id")
+  }
   cfg <- yaml::read_yaml("_projr.yml")
   cfg$build$dest <- list()
   yaml::write_yaml(cfg, "_projr.yml")
@@ -93,6 +100,12 @@ test_that("a missing draft token blocks earlier downloads only when needed", {
   expect_error(projr_source(), "Set ZENODO_TOKEN to download Zenodo draft")
   dir.create("b")
   writeLines("already present", "b/data.csv")
+  original_hashes <- .source_local_hashes
+  local_mocked_bindings(.source_local_hashes = function(...) {
+    stop("hashed before fetch")
+  })
+  expect_no_error(.source_check_download_tokens(.yml_build_source_get(NULL)))
+  local_mocked_bindings(.source_local_hashes = original_hashes)
   expect_error(projr_build_patch(project = root), "attempted download")
   unlink("b/data.csv")
   cfg <- yaml::read_yaml("_projr.yml")
