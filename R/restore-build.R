@@ -208,7 +208,7 @@ projr_restore <- function(
     for (i in seq_along(labels)) {
       name <- labels[[i]]
       if (!name %in% virtual) {
-        keep[i] <- !length(.source_local_hashes(name, path = paths[[i]]))
+        keep[i] <- !length(.source_local_files(name, path = paths[[i]]))
         next
       }
       files <- snapshots[[i]]$files
