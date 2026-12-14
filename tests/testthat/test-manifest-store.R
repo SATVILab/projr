@@ -390,6 +390,7 @@ test_that("old checkouts can be read and built with the hidden project directory
     expect_equal(.manifest_store_index()$version, "v1.0")
     expect_true(.manifest_store_ready(".projr/manifests"))
     expect_false(dir.exists("_projr/manifests"))
+    expect_false(dir.exists("_projr/config"))
     expect_true(file.exists(".projr/logs/dev/history/builds.md"))
     expect_identical(readLines("_projr/keep.txt"), "user file")
     ignores <- readLines(".gitignore")

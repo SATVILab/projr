@@ -15,6 +15,7 @@ test_that("a build claim is exclusive and released by its owner only", {
   expect_false(claim_file_create(path, "{}"))
   release()
   expect_false(file.exists(path))
+  expect_false(dir.exists(dirname(path)))
 
   # A claim rewritten by someone else is left in place.
   release <- .build_lock_acquire(root)
