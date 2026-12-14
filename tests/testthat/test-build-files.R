@@ -628,6 +628,68 @@ test_that("only an active README render reserves intermediates and assets", {
   expect_identical(readBin("README.knit.md", "raw", 100), input)
 })
 
+test_that("a README created by a pre-hook cannot overwrite a raw file", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("writeLines('# Study', 'README.Rmd')", "pre.R")
+  input <- charToRaw("original\r\n")
+  writeBin(input, "README.knit.md")
+  writeLines(
+    c(
+      "files: {raw: README.knit.md}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  scripts: []",
+      "  hooks: {pre: pre.R}"
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(projr_build_patch(project = root), "README.Rmd.*README.knit.md")
+  expect_identical(readLines("README.Rmd"), "# Study")
+  expect_identical(readBin("README.knit.md", "raw", 100), input)
+  expect_false(file.exists("VERSION"))
+})
+
+test_that("README preflight resolves stage input aliases before hooks", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  if (!suppressWarnings(file.symlink(root, "alias"))) {
+    skip("symlinks unavailable")
+  }
+  writeLines("# Study", "README.Rmd")
+  writeLines("original", "README.knit.md")
+  writeLines("writeLines('ran', 'marker')", "pre.R")
+  writeLines("# Estimate", "run.R")
+  writeLines(
+    c(
+      "pipelines:",
+      "  study:",
+      "    stages:",
+      "      estimate:",
+      "        scripts: run.R",
+      "        files: [alias/README.knit.md]",
+      "        always-run: true",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  pipeline: study",
+      "  hooks: {pre: pre.R}"
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(
+    projr_build_patch(project = root),
+    "README.Rmd.*alias/README.knit.md"
+  )
+  expect_false(file.exists("marker"))
+  expect_identical(readLines("README.knit.md"), "original")
+})
+
 test_that("Quarto preflight ignores unselected markdown files inside docs", {
   skip_if(.is_test_select())
   root <- withr::local_tempdir()

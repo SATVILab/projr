@@ -104,10 +104,10 @@
   )
   .dir_check_overlaps(scripts = c(scripts, stage_files))
   if (readme) {
-    .files_check_docs(.readme_render_outputs(), "README.Rmd", stage_files)
+    .files_check_readme(stage_files)
   }
   if (!length(.yml_files_get())) {
-    return(invisible(NULL))
+    return(invisible(stage_files))
   }
   .files_check(scripts = scripts, stage_files = stage_files)
   root <- .path_get()
@@ -142,20 +142,37 @@
       ))
     }
   }
-  invisible(NULL)
+  invisible(stage_files)
+}
+
+.files_check_readme <- function(stage_files) {
+  .files_check_docs(
+    .readme_render_outputs(),
+    "README.Rmd",
+    stage_files,
+    resolve = TRUE
+  )
 }
 
 .files_check_docs <- function(
   targets,
   producer = "Rendered output",
-  inputs = NULL
+  inputs = NULL,
+  resolve = FALSE
 ) {
   paths <- c(.files_paths(.yml_files_get()), inputs)
   if (!length(paths) || !length(targets)) {
     return(invisible(NULL))
   }
-  absolute <- tolower(fs::path_abs(paths, start = .path_get()))
-  for (target in tolower(fs::path_abs(targets, start = .path_get()))) {
+  normalize <- function(paths) {
+    paths <- fs::path_abs(paths, start = .path_get())
+    if (resolve) {
+      paths <- vapply(paths, .path_resolve_links, "", allow_broken = TRUE)
+    }
+    tolower(paths)
+  }
+  absolute <- normalize(paths)
+  for (target in normalize(targets)) {
     conflict <- .path_within(absolute, target) |
       startsWith(target, paste0(absolute, "/"))
     if (any(conflict)) {

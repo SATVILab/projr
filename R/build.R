@@ -546,7 +546,7 @@ projr_build_dev <- function(
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
   }
-  .build_files_preflight(
+  stage_files <- .build_files_preflight(
     engines,
     stages,
     !output_run,
@@ -781,6 +781,7 @@ projr_build_dev <- function(
           rendered,
           restore_project,
           .buildlog_get_pipeline(stage_state$decisions, pipeline_plan),
+          stage_files = stage_files,
           quarto_profiles = .build_quarto_profiles(
             names(engines),
             args_by_engine
@@ -1088,7 +1089,8 @@ projr_build_dev <- function(
   engines,
   restore_project,
   pipeline_log = .buildlog_get_pipeline(),
-  quarto_profiles = NULL
+  quarto_profiles = NULL,
+  stage_files = NULL
 ) {
   output_run <- .build_get_output_run(bump_component)
 
@@ -1114,6 +1116,8 @@ projr_build_dev <- function(
     pipeline_log,
     quarto_profiles
   )
+
+  .build_readme_rmd_render(output_run, stage_files)
 
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
@@ -1198,8 +1202,7 @@ projr_build_dev <- function(
   invisible(hook_error)
 }
 
-# update lock file, help files, citation files, README
-# and CHANGELOG
+# update lock file and CHANGELOG
 .build_post_document <- function(
   bump_component,
   version_run_on_list,
@@ -1237,9 +1240,6 @@ projr_build_dev <- function(
 
   .cli_debug("Updating CHANGELOG.md")
   .changelog_regenerate()
-
-  # update README
-  .build_readme_rmd_render(output_run)
 }
 
 

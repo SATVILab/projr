@@ -146,10 +146,12 @@
 
 # readme
 # --------------------
-.build_readme_rmd_render <- function(output_run) {
+.build_readme_rmd_render <- function(output_run, stage_files = NULL) {
   if (!.build_readme_rmd_render_check(output_run)) {
     return(invisible(FALSE))
   }
+  # A hook or script may have created README.Rmd after preflight.
+  .files_check_readme(stage_files)
   .cli_step("Rendering README.Rmd")
   readme <- .readme_render_path()
   if (!.build_readme_rmd_render_detect_pkg_use()) {
