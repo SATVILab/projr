@@ -28,6 +28,9 @@
 
 .build_install_target <- function(packages) {
   project <- as.character(.path_get())
+  if (!is.null(.analysis_library())) {
+    return(list(packages = packages, library = .libPaths()[[1L]], renv = FALSE))
+  }
   lockfile <- .renv_lockfile_path_get()
   renv <- file.exists(lockfile) ||
     file.exists(file.path(project, "renv", "activate.R"))
@@ -141,11 +144,11 @@
 .build_check_packages_available <- function(output_run, engines = NULL, ...) {
   current <- .build_package_plan(output_run, engines, ..., preview = FALSE)
   status <- .build_package_report(current)
-  if (length(current$blocked)) {
+  if (length(current$blocked) || length(current$missing_analysis)) {
     stop(status$message, call. = FALSE)
   }
   preview <- if (!output_run) .build_production_preview()
-  extra <- setdiff(preview$missing, current$missing)
+  extra <- setdiff(preview$missing_tools, current$missing_tools)
   extra_uv <- isTRUE(preview$missing_uv) && !current$missing_uv
   policy <- .build_install_policy()
   offer <- if (output_run && .packages_enabled("snapshot", output_run)) {
@@ -196,7 +199,7 @@
           {
             .build_install_tools(extra, extra_uv)
             remaining <- .build_package_status(preview)
-            if (length(remaining$missing) || remaining$missing_uv) {
+            if (length(remaining$missing_tools) || remaining$missing_uv) {
               .cli_info(
                 "Production requirements still unavailable: {.build_package_report(remaining)$message}"
               )

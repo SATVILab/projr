@@ -5,6 +5,18 @@
     return(invisible(FALSE))
   }
   .cli_step("Updating roxygen documentation")
+  if (.analysis_separate()) {
+    return(.build_user_call(
+      function(path) {
+        suppressMessages(suppressWarnings(roxygen2::roxygenise(
+          package.dir = path
+        )))
+        invisible(TRUE)
+      },
+      list(.path_get()),
+      private = TRUE
+    ))
+  }
   .dep_install_only("roxygen2")
   suppressMessages(suppressWarnings(invisible(
     roxygen2::roxygenise(package.dir = .path_get())
@@ -146,13 +158,13 @@
   readme <- .build_readme_render_path(stage_files)
   .cli_step("Rendering README.Rmd")
   package <- .build_readme_rmd_render_detect_pkg_use()
-  if (package) {
+  if (package && !.analysis_separate()) {
     .dep_install_only("pkgbuild")
   }
   # The installed project package must be fresh even in a shared build.
   invisible(.build_user_call(
     .build_readme_rmd_render_impl,
-    list(readme, if (package) .libPaths()),
+    list(readme, if (package) .analysis_libraries()),
     step = list(type = "rmd", path = "README.Rmd"),
     private = package
   ))

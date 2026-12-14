@@ -672,7 +672,13 @@ settings:
     install: never
 ```
 
-When a tool is missing or its installed version differs from the selected
+With [a separate study library](scripts-and-hooks.html#separate-analysis-library),
+the first library in the calling session receives approved tool installations.
+The study's lockfile applies only to study dependencies. Check the report's
+`message` for missing analysis packages. Prepare them separately with the
+selected study environment.
+
+By default, when a tool is missing or its installed version differs from the selected
 renv lockfile, projr offers to restore the pinned version in the project
 library. It checks the result on disk before continuing.
 

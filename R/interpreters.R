@@ -31,7 +31,10 @@
   }
   keys <- c("version", "path")
   if (engine == "r") {
-    keys <- c(keys, "session", "startup", "packages")
+    keys <- c(keys, "session", "startup", "packages", "library")
+    if ("library" %in% names(value)) {
+      .assert_string(value$library, TRUE, nm = "settings.r.library")
+    }
     .assert_in_single(
       value$session,
       c("isolated", "shared"),
@@ -98,7 +101,9 @@
         any(vapply(
           settings[c("r", "python")],
           function(value) {
-            is.list(value) && !is.null(value$path)
+            is.list(value) &&
+              (!is.null(value$path) ||
+                (!is.null(value$library) && !identical(value$library, "renv")))
           },
           logical(1)
         ))
@@ -117,7 +122,7 @@
     warn <- relative[shared | relative %in% tracked]
     if (length(warn)) {
       warning(
-        "Keep machine-specific interpreter paths in a Git-ignored _projr-local.yml. Found paths in ",
+        "Keep machine-specific interpreter paths and analysis library paths in a Git-ignored _projr-local.yml. Found paths in ",
         paste(warn, collapse = ", "),
         ".",
         call. = FALSE

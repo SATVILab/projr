@@ -5,6 +5,9 @@
 #' lockfile without scanning the project. `projr_packages_install()` discovers
 #' and installs missing dependencies, including new ones outside the lockfile.
 #' Both operations use the active library and require no build selection.
+#' Set `settings.r.library` to an existing path or `renv` to target a separate
+#' study library or the selected renv profile's library. These operations
+#' can change that library. Projr and its tools stay in the calling session.
 #'
 #' @details
 #' Under `settings.r.packages.tool: auto`, restore uses renv for an renv
@@ -179,12 +182,19 @@ projr_packages_install <- function(profile = NULL) {
           .packages_snapshot_fallback()
         }
       }
-      target <- if (managed) {
+      study <- if (!is.null(run)) run$r$library else .analysis_library()
+      target <- if (!is.null(study)) {
+        study
+      } else if (managed) {
         renv::paths$library(project = project)
       } else {
         .libPaths()[[1L]]
       }
-      libraries <- unique(c(target, .libPaths()))
+      libraries <- if (is.null(study)) {
+        unique(c(target, .libPaths()))
+      } else {
+        c(study, .Library)
+      }
       lockfile <- NULL
       if (restore) {
         lockfile <- as.character(.path_get(.packages_snapshot_target(
@@ -233,7 +243,11 @@ projr_packages_install <- function(profile = NULL) {
           error = conditionMessage
         )
       }
-      if (dir.exists(target) && !identical(target, .libPaths()[[1L]])) {
+      if (
+        is.null(study) &&
+          dir.exists(target) &&
+          !identical(target, .libPaths()[[1L]])
+      ) {
         .libPaths(libraries, include.site = FALSE)
         if (!is.null(run)) run$libraries <- .libPaths()
       }

@@ -22,6 +22,9 @@ failed), affected \code{packages} and any failure \code{reason}.
 lockfile without scanning the project. \code{projr_packages_install()} discovers
 and installs missing dependencies, including new ones outside the lockfile.
 Both operations use the active library and require no build selection.
+Set \code{settings.r.library} to an existing path or \code{renv} to target a separate
+study library or the selected renv profile's library. These operations
+can change that library. Projr and its tools stay in the calling session.
 }
 \details{
 Under \code{settings.r.packages.tool: auto}, restore uses renv for an renv

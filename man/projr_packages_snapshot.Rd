@@ -27,6 +27,8 @@ project and pak otherwise. Both renv tools record installed versions in
 the active renv lockfile or, outside renv, in \code{.projr/renv.lock}. A pak
 lockfile at \code{.projr/pkg.lock} describes a resolved installation plan.
 Snapshotting does not initialize renv or install analysis dependencies.
+With \code{settings.r.library} set to an existing path or \code{renv}, installed
+versions come from the study and system libraries.
 }
 \examples{
 \dontrun{
