@@ -640,6 +640,15 @@ test_that("a failed source install restores file and directory swaps and the fet
   )
 })
 
+test_that("source rollback leaves a new file inside a created directory alone", {
+  path <- .test_path_real(withr::local_tempdir())
+  saved <- file.path(path, "saved.txt")
+  writeLines("keep", saved)
+
+  expect_false(.source_rollback(list(path = path, directory = TRUE)))
+  expect_identical(readLines(saved), "keep")
+})
+
 test_that("standalone installs respect the build claim and matching pins remain readable", {
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)

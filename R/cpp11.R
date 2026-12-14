@@ -4,6 +4,10 @@ copy_hash_cpp <- function(from_path, to_path, sha256) {
   .Call(`_projr_copy_hash_cpp`, from_path, to_path, sha256)
 }
 
+dir_remove_empty <- function(paths) {
+  .Call(`_projr_dir_remove_empty`, paths)
+}
+
 cas_blake3_derive <- function(context, bytes) {
   .Call(`_projr_cas_blake3_derive`, context, bytes)
 }
