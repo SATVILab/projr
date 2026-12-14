@@ -186,42 +186,66 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
 # variables a calling build sets, so its profile and configuration snapshot
 # cannot leak into the child.
 .comp_build_project <- function(root, build, profile, restore = FALSE) {
-  env <- c(
+  profile <- if (length(profile)) paste(profile, collapse = ",")
+  libraries <- if (restore) .libPaths()
+  startup <- file.path(root, ".Rprofile")
+  task <- tempfile("projr-comp-")
+  done <- paste0(task, ".done")
+  on.exit(unlink(c(task, done)))
+  # callr before 3.8 resets .libPaths() after the project's .Rprofile.
+  # Let Rscript run it once. Nested sessions choose their own startup files.
+  saveRDS(
+    bquote({
+      if (Sys.getenv("R_PROFILE_USER") == .(startup)) {
+        Sys.unsetenv("R_PROFILE_USER")
+      }
+      setwd(.(root))
+      if (.(restore)) {
+        .libPaths(c(.(libraries), .libPaths()))
+        get(".gha_restore_dependencies", envir = asNamespace("projr"))()
+      }
+      if (.(build) == "dev") {
+        projr::projr_build_dev(profile = .(profile), project = .(root))
+      } else {
+        projr::projr_build(.(build), profile = .(profile), project = .(root))
+      }
+      invisible(file.create(.(done)))
+    }),
+    task
+  )
+  # Empty selectors inherited from --vanilla suppress ordinary .Renviron lookup.
+  env <- Sys.getenv()
+  env <- env[!names(env) %in% c("R_ENVIRON", "R_ENVIRON_USER") | nzchar(env)]
+  overrides <- c(
     callr::rcmd_safe_env(),
+    R_PROFILE_USER = startup,
     PROJR_PROFILE = "",
     PROJR_RUN_CONFIG = ""
   )
-  profile <- if (length(profile)) paste(profile, collapse = ",")
-  # callr selects the project .Rprofile in the caller's directory before
-  # starting the process in wd.
-  with_dir(
-    root,
-    callr::r(
-      function(root, build, profile, restore, libraries) {
-        if (restore) {
-          .libPaths(c(libraries, .libPaths()))
-          get(".gha_restore_dependencies", envir = asNamespace("projr"))()
-        }
-        if (build == "dev") {
-          projr::projr_build_dev(profile = profile, project = root)
-        } else {
-          projr::projr_build(build, profile = profile, project = root)
-        }
-        invisible(TRUE)
-      },
-      list(
-        root = root,
-        build = build,
-        profile = profile,
-        restore = restore,
-        libraries = if (restore) .libPaths()
-      ),
-      wd = root,
-      libpath = NULL,
-      show = TRUE,
-      env = env
-    )
+  env[names(overrides)] <- overrides
+  result <- processx::run(
+    .r_interpreter(list())$rscript,
+    c(
+      "--no-site-file",
+      "-e",
+      "base::eval(base::readRDS(base::commandArgs(TRUE)[[1L]]), base::baseenv())",
+      task
+    ),
+    wd = root,
+    env = env,
+    echo = TRUE,
+    error_on_status = FALSE
   )
+  if (!isTRUE(result$status == 0L) || !file.exists(done)) {
+    stop(
+      "Project build did not complete (exit status ",
+      result$status,
+      ").\n",
+      trimws(result$stderr),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
 }
 
 # `comp` from the compendium's configuration, validated and normalized.
