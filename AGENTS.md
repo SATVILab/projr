@@ -413,8 +413,12 @@ library and restore the calling session on exit.
   before building. Run those checks before the analysis.
 - Package startup must leave files alone. Before a development or
   production build first mutates a checkout, obtain approval for its
-  full root path and the build’s file, script, hook, Git and archive
-  operations. Ask once interactively for the checkout as a whole. Save
+  full root path and the build’s file, script, hook, dependency, Git and
+  archive operations. Ask once interactively for the checkout as a
+  whole; interactive
+  [`projr_init()`](https://satvilab.github.io/projr/reference/projr_init.md)/[`projr_init_full()`](https://satvilab.github.io/projr/reference/projr_init.md)
+  may offer the same consent prompt and save approval only on an
+  affirmative answer (declining still finishes initialization). Save
   positive interactive approval in the user’s projr configuration
   directory, outside the checkout. Existing project files do not imply
   approval, and separate checkout paths have separate approvals.
