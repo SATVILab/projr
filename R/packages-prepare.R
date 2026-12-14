@@ -73,6 +73,18 @@ projr_packages_install <- function(profile = NULL) {
   }
   lock <- jsonlite::read_json(path)
   if (candidate) {
+    # The candidate can be committed automatically. Check both repository
+    # definitions and per-package URLs, without echoing a private address.
+    urls <- grep("://", unlist(lock, use.names = FALSE), value = TRUE)
+    sensitive <- paste0(
+      "://[^/?#[:space:]]+@|[?&][^=&[:space:]]*",
+      "(token|signature|sig|credential|password|secret|api[-_]?key|access[-_]?key)="
+    )
+    if (any(grepl(sensitive, urls, ignore.case = TRUE))) {
+      stop(
+        "A lockfile URL contains credentials. Configure authentication outside the URL."
+      )
+    }
     header <- if (tool == "pak") lock$lockfile_version else lock$R$Version
     if (length(header) != 1L || !(.is_string(header) || is.numeric(header))) {
       stop("Missing lockfile version.")

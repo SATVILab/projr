@@ -410,3 +410,21 @@ test_that("an R snapshot leaves the configured Python environment alone", {
   expect_identical(readLines("requirements.txt"), "example==1.0")
   expect_identical(Sys.getenv("RENV_PYTHON"), python)
 })
+
+test_that("a credential-bearing repository URL cannot replace a good snapshot", {
+  .snapshot_project()
+  withr::local_envvar(c(RENV_CONFIG_REPOS_OVERRIDE = NA))
+  writeLines("settings: {r: {packages: {tool: renv}}}", "_projr.yml")
+  writeLines("library(digest)", "analysis.R")
+  result <- projr_packages_snapshot()
+  before <- .pub_file_bytes(result$lockfile)
+  withr::local_options(list(
+    repos = c(CRAN = "https://example.test/x?token=privateMarker")
+  ))
+  condition <- expect_error(
+    projr_packages_snapshot(),
+    "URL contains credentials"
+  )
+  expect_false(grepl("privateMarker", conditionMessage(condition)))
+  expect_identical(.pub_file_bytes(result$lockfile), before)
+})
