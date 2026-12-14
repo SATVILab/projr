@@ -66,6 +66,12 @@ projr_build_plan <- function(
   versions <- .build_versions(bump_component)
   production <- versions$output_run
   Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(versions$proposed))
+  if (!production && !is.null(clear_output)) {
+    stop("clear_output applies to production builds.", call. = FALSE)
+  }
+  if (production && !is.null(clear_staging)) {
+    stop("clear_staging applies to development builds.", call. = FALSE)
+  }
   clear <- .build_get_clear_output(clear_output, production)
   clean <- .build_get_clear_staging(clear_staging, production)
   if (production && !isTRUE(fetch)) {
@@ -134,6 +140,14 @@ projr_build_plan <- function(
       always_archive
     )
   }
+  # Use the selected lockfile without activating the library or executing startup code.
+  renv <- .profile_renv_resolve()
+  if (
+    !is.null(renv$profile) && (renv$configured || .renv_project_has_renv(root))
+  ) {
+    old_renv <- .set_envvar(c(RENV_PROFILE = renv$profile))
+    on.exit(.set_envvar(old_renv), add = TRUE, after = FALSE)
+  }
   requirements <- .build_package_plan(
     production,
     engines,
@@ -151,12 +165,18 @@ projr_build_plan <- function(
     destinations
   )
   recovery <- .build_unresolved(.build_recovery_inspect(root))
+  pending_root <- .pub_pending_root()
   pending <- list.dirs(
-    .pub_pending_root(),
+    pending_root,
     full.names = FALSE,
     recursive = FALSE
   )
-  ignore <- .ignore_auto_ext_paths("git")
+  pending <- pending[file.exists(file.path(
+    pending_root,
+    pending,
+    "publication.json"
+  ))]
+  ignore <- .ignore_undeclared(.ignore_auto_ext_paths("git"))
   r <- .interpreter_settings("r")
   selected <- if (!is.null(steps)) {
     "argument"
@@ -181,12 +201,18 @@ projr_build_plan <- function(
       } else {
         .env_profile_get_quarto()
       },
-      renv = .profile_renv_resolve()$profile
+      renv = renv$profile
     ),
     recovery = recovery,
     pending_publications = pending,
-    blocked = blocked,
+    blocked = unique(blocked),
     install = .build_install_policy(),
+    packages = .plan_packages(production),
+    profile_source = if (!is.null(profile)) {
+      "argument"
+    } else {
+      .profile_get_source()
+    },
     tools = c(requirements$missing, if (isTRUE(requirements$missing_uv)) "uv"),
     staging = as.character(.dir_get_staging(profile = NULL)),
     clear_staging = clean,
@@ -195,7 +221,7 @@ projr_build_plan <- function(
     directories = .plan_directories(clear),
     files = .plan_files(clear),
     ignored = ignore,
-    newly_ignored = .ignore_visible(ignore),
+    newly_ignored = if (.git_repo_check_exists()) .ignore_visible(ignore),
     direct = config$direct_inputs,
     sources = .plan_sources(sources),
     selection = selected,
@@ -253,6 +279,7 @@ projr_build_plan <- function(
       .interpreter_settings("r"),
       "Calling R"
     )),
+    check(.build_renv_profile_validate()),
     check(.build_docs_check(engines)),
     check(.yml_hooks_check_exist(NULL, if (production) "build" else "dev")),
     check(.build_git_preflight(production)),
@@ -260,6 +287,9 @@ projr_build_plan <- function(
     check(.source_check_download_tokens(sources)),
     unlist(
       lapply(destinations, function(dest) {
+        if (identical(dest$target$transport, "zenodo")) {
+          return(check(.dest_github_check_auth(dest$target, dest$title)))
+        }
         if (dest$type == "s3") {
           profile <- .yml_remote_definition("s3", dest$title)[["aws-profile"]]
           if (!is.null(profile)) check(.s3_profile_credentials(profile))
@@ -300,6 +330,13 @@ projr_build_plan <- function(
       paths = group$paths,
       present = present,
       matches = group$matches,
+      excluded = if (length(group$matches)) {
+        .files_list(
+          names(group$matches),
+          .files_protected(NULL),
+          excluded = TRUE
+        )
+      },
       output = output,
       clear = if (output) clear else "never"
     )
@@ -357,10 +394,12 @@ projr_build_plan <- function(
         clear == "post"
       )
       if (is.null(stage$reason)) {
-        stage$reason <- if (is.null(records[[stage$id]])) {
+        stage$reason <- if (any(!names(stage$engines) %in% c("r", "python"))) {
+          "collect document outputs after rendering"
+        } else if (is.null(records[[stage$id]])) {
           "no successful record"
         } else {
-          "reuse only if the signature and outputs still match, otherwise rerun"
+          "verify the local snapshot and outputs, rerun if verification or restoration fails"
         }
       }
     }
@@ -381,5 +420,41 @@ projr_build_plan <- function(
         "parallel_branch"
       )
     )]
+  })
+}
+
+.plan_packages <- function(production) {
+  settings <- .packages_settings()
+  policy <- settings[["must-work"]]
+  lapply(stats::setNames(names(policy), names(policy)), function(operation) {
+    if (!.packages_enabled(operation, production)) {
+      return(list(enabled = FALSE))
+    }
+    snapshot <- operation == "snapshot"
+    tool <- tryCatch(.packages_tool(operation), error = identity)
+    if (inherits(tool, "error")) {
+      return(list(
+        enabled = TRUE,
+        issue = conditionMessage(tool),
+        failure = if (isTRUE(policy[[operation]])) "stop" else "warn"
+      ))
+    }
+    target <- if (operation != "install") .packages_snapshot_target(tool)
+    conditional <- snapshot &&
+      settings$tool == "auto" &&
+      tool != "renvvv" &&
+      !is.null(.packages_snapshot_offer(.build_install_policy()))
+    list(
+      enabled = TRUE,
+      tool = tool,
+      lockfile = target,
+      timing = if (snapshot) settings$snapshot else "pre",
+      mode = settings[[operation]],
+      must_work = policy[[operation]],
+      failure = if (isTRUE(policy[[operation]])) "stop" else "warn",
+      offer = if (conditional) .packages_snapshot_target("renvvv"),
+      automatic = settings$tool == "auto",
+      missing = operation == "restore" && !file.exists(.path_get(target))
+    )
   })
 }

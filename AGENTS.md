@@ -149,6 +149,15 @@ Set the file hashing approach, worker limit and algorithm under `settings.hashin
 
 Production builds default to `build.r-packages.snapshot: true`. Set the timing with `settings.r.packages.snapshot` (`pre`, `post`, or `pre-and-post` by default). Prefer renvvv with `renv3_snapshot()`, falling back to renv in existing renv projects or pak elsewhere. Never initialize renv. Use the selected renv lockfile, `.projr/renv.lock` for an ordinary project or `.projr/pkg.lock` for a pak installation plan. Only replace verified, complete snapshots after successful package preparation. Record every phase and warn by default, respecting `settings.r.packages.must-work.snapshot`. Standalone `projr_packages_snapshot()` stops by default. When `profile.renv` (or `RENV_PROFILE` in a renv project) selects an renv profile, validate that the profile has a lockfile (`renv/profiles/<name>/renv.lock`) or activation before modifying files, use that profile's lockfile and library for dependency checks, snapshots, recovery and child R/render sessions, record `renv_profile` in the production build record, and restore the calling session's `RENV_PROFILE` and libraries on exit. Check dependencies before remote preparation and rendering. Take snapshots noninteractively and report missing package names before modifying the lockfile. When adding DESCRIPTION makes renv choose an empty package library, builds may reuse the same checkout’s populated analysis library. Keep parent checks and render processes on the chosen project library and restore the calling session on exit.
 
+### Build preview
+
+Keep `projr_build_plan()` and the actual build on the same decision helpers.
+Include one-off arguments, empty selections and the starter in memory.
+Inspection must work in an unapproved checkout. Never activate a project,
+execute a configured interpreter or filter, install packages, contact a
+remote or write project files during inspection. Label conditional decisions,
+including stage reuse, package preparation and remote deletion.
+
 ### Build script selection and rendering
 
 - Use ordered `build.steps` and `dev.steps`. Omitted development steps inherit the production sequence. An explicit sequence replaces it whole. Omitted production steps use automatic discovery. An explicit empty selection (`steps = character()` in R or `steps: []` in YAML) skips all scripts, documents and pipelines while preserving separately configured lifecycle hooks.

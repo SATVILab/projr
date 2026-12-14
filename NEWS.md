@@ -1,5 +1,8 @@
 # projr (development version)
 
+* Inspect a development or production build offline before approving it with
+  `projr_build_plan()` (#1359).
+
 * Run independent pipelines together with a `parallel` group of `pipeline`
   entries in `build.steps` or `dev.steps`. Nested script groups share the worker
   limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).

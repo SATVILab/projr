@@ -87,16 +87,7 @@ projr_ignore_auto <- function() {
   paths <- .ignore_auto_ext_paths("git")
   before <- character()
   if (announce && length(paths) && .git_repo_check_exists()) {
-    # Configured groups and renderer rules have their own reasons to be ignored.
-    candidates <- setdiff(paths, .ignore_files_paths("git", TRUE))
-    candidates <- candidates[!paste0("/", candidates) %in% pending$.gitignore]
-    intermediates <- paste(
-      .regex_escape(.ignore_auto_document_suffixes()),
-      collapse = "|"
-    )
-    before <- .ignore_visible(candidates[
-      !grepl(paste0("(", intermediates, ")$"), candidates)
-    ])
+    before <- .ignore_visible(.ignore_undeclared(paths, pending$.gitignore))
   }
   .ignore_auto_ext_git(paths)
   .ignore_diryml_git(create = TRUE, generated = pending$.gitignore)
@@ -891,4 +882,15 @@ projr_ignore_auto <- function() {
     other <- utils::tail(content, length(content) - split_at)
     c(utils::head(content, split_at), unique(c(other, ignore)))
   }
+}
+
+.ignore_undeclared <- function(paths, generated = character()) {
+  # Configured groups and renderer rules have their own reasons to be ignored.
+  candidates <- setdiff(paths, .ignore_files_paths("git", TRUE))
+  candidates <- candidates[!paste0("/", candidates) %in% generated]
+  intermediates <- paste(
+    .regex_escape(.ignore_auto_document_suffixes()),
+    collapse = "|"
+  )
+  candidates[!grepl(paste0("(", intermediates, ")$"), candidates)]
 }

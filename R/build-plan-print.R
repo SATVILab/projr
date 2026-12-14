@@ -12,7 +12,8 @@
     line("  Create _projr.yml with starter settings.")
   }
   for (key in names(plan$profiles)) {
-    show(paste(key, "profile"), plan$profiles[[key]])
+    source <- if (key == "projr") paste0(" (", plan$profile_source, ")")
+    show(paste0(key, " profile", source), plan$profiles[[key]])
   }
   line("  Version ", plan$current %||% "(first build)", " -> ", plan$proposed)
   for (item in plan$recovery) {
@@ -34,6 +35,36 @@
   }
   line("  Build tool installation: ", plan$install)
   show("Missing build tools (required before execution)", plan$tools)
+  for (operation in names(plan$packages)) {
+    action <- plan$packages[[operation]]
+    if (!action$enabled) {
+      line("  R package ", operation, " off")
+      next
+    }
+    line(
+      "  R package ",
+      operation,
+      " ",
+      action$timing,
+      " ",
+      action$tool,
+      " ",
+      action$lockfile,
+      if (isTRUE(action$missing)) " (missing)",
+      action$issue,
+      " (",
+      action$failure,
+      " on failure)"
+    )
+    if (operation == "snapshot") {
+      if (!is.null(action$offer)) {
+        line("    If approved, use renvvv with ", action$offer, " instead.")
+      } else if (isTRUE(action$automatic) && action$tool != "renvvv") {
+        line("    Automatic fallback because renvvv is unavailable.")
+      }
+      line("    Preserve the last good lockfile on failure.")
+    }
+  }
   clean <- plan$clear_staging
   line(
     "  Staging ",

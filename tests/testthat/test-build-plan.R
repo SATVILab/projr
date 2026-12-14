@@ -70,7 +70,6 @@ test_that("profiles, output policies and publication agree with the selected bui
     dev <- projr_build_plan(
       "dev",
       profile = "paper",
-      clear_output = "pre",
       clear_staging = FALSE
     ),
     "overwrite"
@@ -130,4 +129,99 @@ test_that("a plan neither starts project tools nor contacts a remote", {
   expect_false(dir.exists(".projr"))
   writeLines("settings: {hashing: {cores: 0}}", "_projr.yml")
   expect_error(projr_build_plan(), "cores")
+})
+
+test_that("analysis package choices and failure policy are visible without discovery", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(c(RENV_PROFILE = NA, PROJR_AUTO_INSTALL = NA))
+  local_mocked_bindings(
+    .packages_renvvv_available = function() FALSE,
+    .packages_snapshot_offer = function(...) "offer",
+    .packages_dependencies = function(...) stop("scanned"),
+    .build_renv_library_start = function(...) stop("activated")
+  )
+  withr::local_options(list(renv.snapshot.filter = function(...) {
+    stop("filter ran")
+  }))
+  writeLines("build: {git: false, steps: []}", "_projr.yml")
+  expect_output(p <- projr_build_plan(), "If approved, use renvvv")
+  expect_identical(p$packages$snapshot$failure, "warn")
+  expect_identical(p$packages$snapshot$tool, "pak")
+  expect_identical(p$packages$snapshot$offer, ".projr/renv.lock")
+  writeLines(
+    "build: {git: false, steps: [], r-packages: {snapshot: true}}",
+    "_projr.yml"
+  )
+  capture.output(after <- projr_build_plan())
+  expect_identical(after$packages, p$packages)
+  fs::dir_create("renv/profiles/paper")
+  writeLines('{"Packages": {}}', "renv/profiles/paper/renv.lock")
+  writeLines(
+    c(
+      "profile: {renv: paper}",
+      "settings: {r: {packages: {must-work: {restore: true, install: true}}}}",
+      "build: {git: false, steps: [], r-packages: {restore: true}}"
+    ),
+    "_projr.yml"
+  )
+  capture.output(selected <- projr_build_plan())
+  expect_identical(selected$packages$restore$failure, "stop")
+  expect_identical(selected$packages$snapshot$failure, "warn")
+  expect_identical(
+    selected$packages$snapshot$lockfile,
+    "renv/profiles/paper/renv.lock"
+  )
+  expect_false(selected$packages$install$enabled)
+  expect_false(nzchar(Sys.getenv("RENV_PROFILE")))
+  expect_false(dir.exists(".projr"))
+})
+
+test_that("the preview separates new ignores, wildcard exclusions and existing matches", {
+  skip_if_not(nzchar(Sys.which("git")))
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c("files: {output: '*.md'}", "build: {git: false, steps: []}"),
+    "_projr.yml"
+  )
+  .git_init()
+  writeLines("existing.csv", ".gitignore")
+  file.create("old.md", "README.md", "existing.csv", "new.csv")
+  expect_output(p <- projr_build_plan("dev"), "Newly ignored new.csv")
+  expect_identical(p$files[["files-output"]]$excluded, "README.md")
+  expect_identical(p$files[["files-output"]]$paths, "old.md")
+  expect_setequal(p$ignored, c("existing.csv", "new.csv"))
+  expect_identical(readLines(".gitignore"), "existing.csv")
+  expect_output(projr_build_plan("dev"), "Newly ignored new.csv")
+})
+
+test_that("the plan shows barriers, effective workers and unresolved recovery", {
+  withr::local_dir(withr::local_tempdir())
+  file.create("one.R", "two.R", "next.R")
+  writeLines(
+    c(
+      "settings: {parallel: {enabled: true, workers: 2}}",
+      "build: {git: false, steps: [{parallel: [{pipeline: first}, {pipeline: second}]}, next.R]}",
+      "pipelines: {first: {steps: one.R}, second: {steps: two.R}}"
+    ),
+    "_projr.yml"
+  )
+  local_mocked_bindings(.build_recovery_inspect = function(...) {
+    list(list(
+      attempt = "id",
+      version = "1",
+      phase = "pre",
+      outcome = "unknown",
+      dir = "backup",
+      restore = "output"
+    ))
+  })
+  expect_output(plan <- projr_build_plan(), "stops unattended")
+  expect_output(projr_build_plan("dev"), "Development warns and continues")
+  expect_identical(plan$workers, 2L)
+  expect_length(plan$steps, 3L)
+  expect_identical(plan$steps[[1L]]$parallel_branch, "first")
+  expect_identical(plan$steps[[2L]]$parallel_branch, "second")
+  expect_null(plan$steps[[3L]]$parallel_group)
+  expect_output(projr_build_plan(), "Following steps wait")
 })
