@@ -30,6 +30,13 @@
   invisible(path_dir_test)
 }
 
+.test_local_renv_project <- function() {
+  env <- parent.frame()
+  project <- .test_setup_project(git = FALSE, set_env_var = FALSE, env = env)
+  # Restore the working directory before the fixture's deferred removal.
+  withr::local_dir(project, .local_envir = env)
+}
+
 .test_should_run_renv <- function() {
   val <- tolower(Sys.getenv("PROJR_TEST_RENV", "false"))
   val %in% c("true", "1", "yes", "y")

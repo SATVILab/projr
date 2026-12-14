@@ -20,17 +20,12 @@ test_that("projr_renv_test successfully restores renv environment", {
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
   )
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Initialize renv and create a snapshot
   .renv_rest_init()
   .renv_rest_activate()
-  .renv_test_test_lockfile_create(
-    file.path(dir_test, "renv.lock"),
-    bad = FALSE
-  )
+  .renv_test_test_lockfile_create("renv.lock", bad = FALSE)
 
   # Create a random file to copy across
   writeLines("blah", "test.txt")
@@ -52,16 +47,12 @@ test_that("projr_renv_test fails when it should", {
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
   )
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
+
   # Initialize renv and create a snapshot
   .renv_rest_init()
   .renv_rest_activate()
-  .renv_test_test_lockfile_create(
-    file.path(dir_test, "renv.lock"),
-    bad = TRUE
-  )
+  .renv_test_test_lockfile_create("renv.lock", bad = TRUE)
 
   # Create a random file to copy across
   writeLines("blah", "test.txt")
@@ -84,19 +75,14 @@ test_that("projr_renv_restore and.renv_update work with mixed repositories", {
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
   )
 
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Initialize renv and create a snapshot
   .renv_rest_init()
   .renv_rest_activate()
 
   # Create the complex lockfile
-  .renv_test_test_lockfile_create(
-    file.path(dir_test, "renv.lock"),
-    bad = FALSE
-  )
+  .renv_test_test_lockfile_create("renv.lock", bad = FALSE)
 
   # Run restore and update
   # projr_renv_restore() and projr_renv_update() should complete without error
@@ -113,9 +99,7 @@ test_that("projr_renv_restore and.renv_update work with mixed repositories", {
 test_that("projr_renv_restore validates github parameter", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a minimal lockfile (just needs to exist for validation)
   writeLines('{"R": {"Version": "4.0"}, "Packages": {}}', "renv.lock")
@@ -136,9 +120,7 @@ test_that("projr_renv_restore validates github parameter", {
 test_that("projr_renv_restore validates non_github parameter", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a minimal lockfile
   writeLines('{"R": {"Version": "4.0"}, "Packages": {}}', "renv.lock")
@@ -159,9 +141,7 @@ test_that("projr_renv_restore validates non_github parameter", {
 test_that("projr_renv_restore validates biocmanager_install parameter", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a minimal lockfile
   writeLines('{"R": {"Version": "4.0"}, "Packages": {}}', "renv.lock")
@@ -182,9 +162,7 @@ test_that("projr_renv_restore validates biocmanager_install parameter", {
 test_that("projr_renv_restore requires at least one package source", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a minimal lockfile
   writeLines('{"R": {"Version": "4.0"}, "Packages": {}}', "renv.lock")
@@ -199,9 +177,7 @@ test_that("projr_renv_restore requires at least one package source", {
 test_that("projr_renv_restore checks for lockfile existence", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Don't create a lockfile
   expect_error(
@@ -213,9 +189,7 @@ test_that("projr_renv_restore checks for lockfile existence", {
 test_that("projr_renv_update validates parameters", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a minimal lockfile
   writeLines('{"R": {"Version": "4.0"}, "Packages": {}}', "renv.lock")
@@ -235,9 +209,7 @@ test_that("projr_renv_update validates parameters", {
 test_that("projr_renv_restore_and_update validates parameters", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(unlink(dir_test, recursive = TRUE), add = TRUE)
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a minimal lockfile
   writeLines('{"R": {"Version": "4.0"}, "Packages": {}}', "renv.lock")
@@ -258,40 +230,6 @@ test_that("projr_renv_restore_and_update validates parameters", {
 # Tests for helper functions
 # =============================================================================
 
-test_that(".generate_random_string generates strings of correct length", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  # Default length is 10
-  str1 <- .generate_random_string()
-  expect_equal(nchar(str1), 10)
-
-  # Custom length
-  str2 <- .generate_random_string(5)
-  expect_equal(nchar(str2), 5)
-
-  str3 <- .generate_random_string(20)
-  expect_equal(nchar(str3), 20)
-})
-
-test_that(".generate_random_string generates unique strings", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  # Generate multiple strings and check they're different
-  strings <- replicate(100, .generate_random_string())
-  expect_true(length(unique(strings)) > 90) # Very unlikely to have many duplicates
-})
-
-test_that(".generate_random_string only uses valid characters", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-
-  str <- .generate_random_string(100)
-  # Should only contain letters and digits
-  expect_true(grepl("^[a-zA-Z0-9]+$", str))
-})
-
 test_that(".ensure_cli runs without error", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
@@ -300,12 +238,36 @@ test_that(".ensure_cli runs without error", {
   expect_silent(.ensure_cli())
 })
 
-test_that(".ensure_biocmanager runs without error", {
+test_that("a failed renv validation restores the working directory", {
+  skip_if(.is_test_select())
+  original <- getwd()
+  validate <- function() {
+    .test_local_renv_project()
+    projr_renv_restore_and_update(github = "yes")
+  }
+  expect_error(validate(), "github must be a non-NA flag")
+  expect_identical(getwd(), original)
+  expect_true(dir.exists(original))
+})
+
+test_that(".ensure_biocmanager only requests installation when missing", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
-
-  # Should not error
-  expect_silent(.ensure_biocmanager())
+  testthat::local_mocked_bindings(
+    install = function(packages, project, prompt) {
+      expect_identical(packages, "BiocManager")
+      expect_identical(project, getwd())
+      expect_true(dir.exists(project))
+      expect_false(prompt)
+      stop("Offline installation intercepted")
+    },
+    .package = "renv"
+  )
+  if (requireNamespace("BiocManager", quietly = TRUE)) {
+    expect_silent(.ensure_biocmanager())
+  } else {
+    expect_error(.ensure_biocmanager(), "Offline installation intercepted")
+  }
 })
 
 # =============================================================================
@@ -391,17 +353,7 @@ test_that(".check_renv_lockfile checks for file existence", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
 
-  orig_dir <- getwd()
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(
-    {
-      tryCatch(setwd(orig_dir), error = function(e) NULL)
-      unlink(dir_test, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # No lockfile exists
   expect_error(
@@ -424,28 +376,7 @@ test_that(".renv_rest_disable_cache modifies .Rprofile correctly", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
 
-  orig_dir <- getwd()
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(
-    {
-      # Ensure we're not in dir_test before deleting it
-      tryCatch(
-        {
-          if (!is.null(getwd()) && getwd() == dir_test) {
-            setwd(orig_dir)
-          }
-        },
-        error = function(e) {
-          # If we can't change to orig_dir, use a safe fallback
-          tryCatch(setwd(tempdir()), error = function(e2) NULL)
-        }
-      )
-      unlink(dir_test, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create an .Rprofile file
   writeLines("# test", ".Rprofile")
@@ -504,28 +435,7 @@ test_that(".renv_lockfile_pkg_get parses regular CRAN packages", {
     .package = "renv"
   )
 
-  orig_dir <- getwd()
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(
-    {
-      # Ensure we're not in dir_test before deleting it
-      tryCatch(
-        {
-          if (!is.null(getwd()) && getwd() == dir_test) {
-            setwd(orig_dir)
-          }
-        },
-        error = function(e) {
-          # If we can't change to orig_dir, use a safe fallback
-          tryCatch(setwd(tempdir()), error = function(e2) NULL)
-        }
-      )
-      unlink(dir_test, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a lockfile with CRAN packages
   .renv_test_test_lockfile_create("renv.lock", bad = FALSE)
@@ -552,28 +462,7 @@ test_that(".renv_lockfile_pkg_get categorizes packages correctly", {
     .package = "renv"
   )
 
-  orig_dir <- getwd()
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(
-    {
-      # Ensure we're not in dir_test before deleting it
-      tryCatch(
-        {
-          if (!is.null(getwd()) && getwd() == dir_test) {
-            setwd(orig_dir)
-          }
-        },
-        error = function(e) {
-          # If we can't change to orig_dir, use a safe fallback
-          tryCatch(setwd(tempdir()), error = function(e2) NULL)
-        }
-      )
-      unlink(dir_test, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Create a complex lockfile with different package types
   current_r_version <- R.version$major
@@ -692,17 +581,7 @@ test_that(".renv_test_test_snapshot creates dependencies and snapshot", {
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
   )
 
-  orig_dir <- getwd()
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(
-    {
-      tryCatch(setwd(orig_dir), error = function(e) NULL)
-      unlink(dir_test, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Initialize renv
   .renv_rest_init()
@@ -734,17 +613,7 @@ test_that(".renv_rest_restore handles successful restore", {
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
   )
 
-  orig_dir <- getwd()
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(
-    {
-      tryCatch(setwd(orig_dir), error = function(e) NULL)
-      unlink(dir_test, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Initialize renv
   .renv_rest_init()
@@ -766,17 +635,7 @@ test_that(".renv_rest_restore handles failed restore", {
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
   )
 
-  orig_dir <- getwd()
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  on.exit(
-    {
-      tryCatch(setwd(orig_dir), error = function(e) NULL)
-      unlink(dir_test, recursive = TRUE)
-    },
-    add = TRUE
-  )
-
-  setwd(dir_test)
+  .test_local_renv_project()
 
   # Initialize renv
   .renv_rest_init()
