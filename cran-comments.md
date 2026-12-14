@@ -12,7 +12,8 @@ for the selected 0.x submission. Keep the logs and SHA-256 of the tarball.
   the upload tarball with current R-devel (explain any fallback). Repeat
   with --run-donttest. Check the home and temporary directories for leftovers.
   Unset NOT_CRAN, R_PKG_TEST_LITE and R_PKG_TEST_CRAN for the ordinary
-  CRAN subset. Verify the runtime, two-core limit and offline operation.
+  CRAN subset. Unset PROJR_TEST_HF_REPO, PROJR_TEST_HF_BUCKET and
+  PROJR_TEST_S3_ENDPOINT. Verify runtime, two-core limits and offline operation.
 - Review urlchecker::url_check(), spelling::spell_check_package(), Title
   and Description. Resolve errors, warnings and notes beyond New submission.
 - When authorised, run devtools::check_win_devel() and
@@ -43,7 +44,9 @@ archive, and recovering a particular Git or interrupted build state.
 
 Under R CMD check, tests default to an offline subset. Test setup redirects
 home, user configuration, cache and data directories to a temporary folder,
-clears service tokens and disables automatic tool installation. Full CI
+clears GitHub and OSF token variables and disables automatic tool
+installation. The ordinary check also disables live storage tests,
+renv initialisation and the optional uv download. Full CI
 sets `NOT_CRAN=true` for longer integration tests and uses fixture remotes.
 
 projr uses callr and processx to isolate R sessions and run tools such as

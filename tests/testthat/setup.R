@@ -51,6 +51,20 @@ if (
   )
 }
 
+# The ordinary package check stays offline even on a live-test machine.
+if (.is_test_cran()) {
+  withr::local_envvar(
+    c(
+      PROJR_TEST_HF_REPO = NA,
+      PROJR_TEST_HF_BUCKET = NA,
+      PROJR_TEST_S3_ENDPOINT = NA,
+      PROJR_TEST_RENV = NA,
+      PROJR_TEST_UV_INSTALL = NA
+    ),
+    .local_envir = teardown_env()
+  )
+}
+
 # Credential packages can cache tokens outside HOME. Keep discovery deterministic;
 # individual auth tests can install a narrower mock inside their own scope.
 if (requireNamespace("gh", quietly = TRUE)) {
