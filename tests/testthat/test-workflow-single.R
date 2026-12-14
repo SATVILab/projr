@@ -31,7 +31,7 @@ test_that("a single checkout can build again after moving its input and output d
   dev_result <- projr_path_get(
     "output",
     "result.txt",
-    safe = TRUE,
+    staged = TRUE,
     create = FALSE
   )
   expect_identical(readLines(dev_result), "FIRST")

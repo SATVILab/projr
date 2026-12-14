@@ -54,7 +54,7 @@
     .yml_dir_get_label_raw(NULL),
     function(label) {
       .path_resolve_links(
-        .path_resolve_root(.dir_get(label, safe = FALSE)),
+        .path_resolve_root(.dir_get(label, staged = FALSE)),
         allow_broken = TRUE
       )
     },
@@ -186,7 +186,7 @@
     function(label) {
       as.character(projr_path_get_dir(
         label,
-        safe = FALSE,
+        staged = FALSE,
         create = FALSE,
         format = "absolute"
       ))

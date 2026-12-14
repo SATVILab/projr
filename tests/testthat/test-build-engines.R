@@ -219,7 +219,7 @@ test_that("engine steps keep explicit order and put the automatic project first"
       } else {
         expect_identical(.yml_bd_get()[["rmd_files"]], "index.Rmd")
       }
-      docs <- projr_path_get_dir("docs", safe = is_dev)
+      docs <- projr_path_get_dir("docs", staged = is_dev)
       expect_true(file.exists(file.path(docs, "index.html")))
       if (project == "quarto_project") {
         expect_true(file.exists(file.path(docs, "reports", "chapter.html")))

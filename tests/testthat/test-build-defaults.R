@@ -112,7 +112,7 @@ test_that("post clearing protects the checkout and clears a sibling output", {
   writeLines("user notes", "notes.txt")
   writeLines("writeLines('ran', 'hook-marker')", "hook.R")
   writeLines(
-    "writeLines('new result', projr::projr_path_get('output', 'new.txt', safe = FALSE))",
+    "writeLines('new result', projr::projr_path_get('output', 'new.txt', staged = FALSE))",
     "report.R"
   )
   config <- list(
@@ -325,7 +325,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
   )
 
   # Even an explicit production clearing policy must not clear local raw
-  # files during a dev build. The hook's redirected staging is still unsafe.
+  # files during a dev build. The hook's redirected staging is still final.
   expect_error(
     projr_build_dev(project = report, clear_output = "pre"),
     "overlaps a direct input"
@@ -449,7 +449,7 @@ test_that("post clearing preserves redirected links without reading their target
   withr::local_envvar(PROJR_BUILD_UUID = "clear-links-test")
   .build_clear_post_record("output")
   source("report.R")
-  expect_true(.build_clear_post_safe(
+  expect_true(.build_clear_post_final(
     output_run = TRUE,
     clear_output = "post"
   ))
@@ -559,8 +559,8 @@ test_that("docs and docs-* respect clear-output pre, post, and never in producti
   withr::local_dir(project)
   writeLines(
     c(
-      'writeLines("built", projr::projr_path_get("docs", "built.html", safe = FALSE))',
-      'writeLines("extra", projr::projr_path_get("docs-extra", "extra.html", safe = FALSE))'
+      'writeLines("built", projr::projr_path_get("docs", "built.html", staged = FALSE))',
+      'writeLines("extra", projr::projr_path_get("docs-extra", "extra.html", staged = FALSE))'
     ),
     "build.R"
   )

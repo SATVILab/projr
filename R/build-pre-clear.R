@@ -2,14 +2,14 @@
 # -----------------
 
 .build_check_writable_paths <- function(clear_output) {
-  stage <- .dir_get_cache_auto_version(profile = NULL)
+  stage <- .dir_get_staging(profile = NULL)
   .build_check_clear_raw_overlap(stage, "build staging directory")
   .path_check_cas_write(
     stage,
     "the build staging directory"
   )
   for (label in .yml_dir_get_label_clear(NULL)) {
-    path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    path <- projr_path_get_dir(label, staged = FALSE, create = FALSE)
     if (clear_output != "never") {
       .build_check_clear_raw_overlap(path, paste("output directory", label))
       if (.dir_clear_check(path)) {
@@ -28,7 +28,7 @@
 .build_clear_raw_conflict <- function(path) {
   for (label in .yml_dir_get_label_raw(NULL)) {
     input <- .path_resolve_links(
-      .path_resolve_root(.dir_get(label, safe = FALSE)),
+      .path_resolve_root(.dir_get(label, staged = FALSE)),
       allow_broken = TRUE
     )
     if (.path_resolved_overlap(input, path)) {
@@ -69,7 +69,7 @@
   .dir_check_overlaps()
   .files_check()
   # Hooks may have redirected the staging folder.
-  stage <- .dir_get_cache_auto_version(profile = NULL)
+  stage <- .dir_get_staging(profile = NULL)
   .build_check_clear_raw_overlap(stage, "build staging directory")
   # output directories
   if (output_run) {
@@ -87,12 +87,12 @@
   }
   # Production staging keeps the existing cleanup policy; only development
   # builds can retain staging directories between invocations.
-  .dir_clear_pre_cache_version(if (output_run) TRUE else clear_staging)
+  .dir_clear_pre_staging(if (output_run) TRUE else clear_staging)
   invisible(TRUE)
 }
 
-.dir_clear_pre_cache_version <- function(clear_staging = TRUE) {
-  dir <- .dir_get_cache_auto_version(profile = NULL)
+.dir_clear_pre_staging <- function(clear_staging = TRUE) {
+  dir <- .dir_get_staging(profile = NULL)
   if (dir.exists(dir)) {
     .path_write_require(dir, "clear build folders in")
   }
@@ -132,7 +132,7 @@
 }
 
 .build_clear_pre_output_label <- function(label, clear_output) {
-  projr_path_get_dir(label, safe = TRUE, create = FALSE) |>
+  projr_path_get_dir(label, staged = TRUE, create = FALSE) |>
     .dir_clear_build()
   if (clear_output == "post") {
     # Remember what the final directory holds now, so clearing after the
@@ -140,12 +140,12 @@
     .build_clear_post_record(label)
   }
   if (clear_output == "pre") {
-    # clear unsafe directories, as if we are clearing
+    # clear final directories, as if we are clearing
     # beforehand we are allowing user to save there
     # directly.
-    # but we also clear the safe directories
+    # but we also clear the staged directories
     # because the user might be using them
-    path <- projr_path_get_dir(label, safe = FALSE, create = FALSE)
+    path <- projr_path_get_dir(label, staged = FALSE, create = FALSE)
     .build_check_clear_raw_overlap(path, paste("output directory", label))
     .dir_clear_build(path)
   }

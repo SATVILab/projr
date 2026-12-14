@@ -71,19 +71,19 @@ Two labels are built in and are not declared: `project` is the project root
 and `data` is an R package's `data/` directory. For example,
 `projr_path_get_dir("project", "data")` returns `data`.
 
-### Safe vs unsafe directories
+### Staged vs final directories
 
-When you request a directory path, the `safe` argument controls which
+When you request a directory path, the `staged` argument controls which
 location you get:
 
-- `safe = TRUE` — versioned build path (e.g. `.projr/v0.0.1/output`).
+- `staged = TRUE` — versioned build path (e.g. `.projr/v0.0.1/output`).
   Used during dev builds so final directories are not touched.
-- `safe = FALSE` — the actual directory (e.g. `_output`).
+- `staged = FALSE` — the actual directory (e.g. `_output`).
   Used during final builds.
 
 ```{r eval=FALSE}
 projr_path_get_dir("output")
-projr_path_get_dir("output", safe = TRUE)
+projr_path_get_dir("output", staged = TRUE)
 ```
 
 ---

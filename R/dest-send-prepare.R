@@ -302,7 +302,7 @@
           projr_path_get_dir,
           "",
           create = FALSE,
-          safe = FALSE
+          staged = FALSE
         )
         .cas_store_preflight(target$id, paths, .path_get())
         if (dir.exists(target$id)) {

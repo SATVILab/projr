@@ -453,7 +453,7 @@ test_that("repeated literal scripts run in order and project documents reject re
     projr_build_dev(scripts = c("report.Rmd", "report.Rmd"))
     expect_identical(tail(readLines("order.txt"), 2L), c("rmd", "rmd"))
     expect_true(file.exists(file.path(
-      projr_path_get_dir("docs", safe = TRUE),
+      projr_path_get_dir("docs", staged = TRUE),
       "report.html"
     )))
 

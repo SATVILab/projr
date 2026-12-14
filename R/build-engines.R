@@ -189,7 +189,7 @@
         .path_resolve_links(
           projr_path_get_dir(
             label,
-            safe = TRUE,
+            staged = TRUE,
             create = FALSE,
             format = "absolute"
           ),
@@ -382,7 +382,7 @@
       return(engines[names(engines) != project])
     }
   }
-  .dir_set_docs_safe(.dir_get_label_safe_path("docs"), "docs")
+  .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
   if (!is.null(engines[["quarto_project"]])) {
     scripts <- as.list(engines[["quarto_project"]])
     config <- .yml_quarto_get()

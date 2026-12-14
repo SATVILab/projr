@@ -168,7 +168,7 @@ projr_restore <- function(
       } else {
         projr_path_get_dir(
           label,
-          safe = FALSE,
+          staged = FALSE,
           format = "absolute",
           create = FALSE
         )

@@ -29,7 +29,7 @@ test_that("LITE workflow: bookdown init -> build -> send -> restore with git", {
       projr_init_git()
 
       # Create test content
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       writeLines("data v1", file.path(raw_data_dir, "data.txt"))
       dir.create(file.path(raw_data_dir, "subdir"), showWarnings = FALSE)
       writeLines("nested data", file.path(raw_data_dir, "subdir", "nested.txt"))
@@ -103,7 +103,7 @@ test_that("LITE workflow: switch engines and rebuild", {
       projr_version_set("0.0.0-1", only_if_exists = FALSE) # Create VERSION file
       projr_init_git()
 
-      cache_dir <- projr_path_get_dir("cache", safe = FALSE)
+      cache_dir <- projr_path_get_dir("cache", staged = FALSE)
       writeLines("cache", file.path(cache_dir, "cache.txt"))
 
       # Configure remote
@@ -164,7 +164,7 @@ test_that("LITE workflow: dev builds and version bumps", {
       projr_version_set("0.0.0-1", only_if_exists = FALSE) # Create VERSION file
       projr_init_git() # Initialize git for builds
 
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("output", file.path(output_dir, "out.txt"))
 
       # Configure remote
@@ -230,7 +230,7 @@ test_that("LITE workflow: send strategies and cues", {
       projr_version_set("0.0.0-1", only_if_exists = FALSE) # Create VERSION file
       projr_init_git()
 
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       writeLines("original", file.path(raw_data_dir, "file.txt"))
 
       # Remote 1: if-change cue
@@ -296,7 +296,7 @@ test_that("LITE workflow: restore with multiple versions", {
       projr_version_set("0.0.0-1", only_if_exists = FALSE) # Create VERSION file
       projr_init_git()
 
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       temp_remote <- file.path(tempdir(), "projr_lite_remote5")
       if (dir.exists(temp_remote)) {
         unlink(temp_remote, recursive = TRUE)

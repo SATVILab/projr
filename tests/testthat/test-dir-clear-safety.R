@@ -29,7 +29,7 @@ test_that("build clears leave directories outside the project alone", {
       )
       expect_warning(
         expect_warning(
-          .build_clear_post_safe(output_run = TRUE, clear_output = "post"),
+          .build_clear_post_final(output_run = TRUE, clear_output = "post"),
           "not approved"
         ),
         "not approved"

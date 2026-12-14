@@ -17,7 +17,7 @@
     labels,
     projr_path_get_dir,
     character(1),
-    safe = FALSE,
+    staged = FALSE,
     create = FALSE,
     format = "absolute"
   )
@@ -264,7 +264,7 @@
     .build_include_check_config()
     # Restored directories already include any licenses recorded for this build.
     for (cache in setdiff(.yml_dir_get_label_cache(NULL), labels)) {
-      .license_dir_create(cache, safe = FALSE)
+      .license_dir_create(cache, staged = FALSE)
     }
     rendered <- .build_run_plan(
       engines,
@@ -289,7 +289,7 @@
       )
     }
     if (
-      file.exists(.dir_get_cache_auto_version(
+      file.exists(.dir_get_staging(
         "R",
         "sysdata.rda",
         profile = NULL

@@ -60,7 +60,7 @@ test_that("staging exclusions protect nested directories and their contents", {
     list(directories = list(), build = list(git = FALSE)),
     "_projr.yml"
   )
-  root <- projr_path_get_cache_build_dir(create = TRUE)
+  root <- projr_path_get_staging_dir(create = TRUE)
   seed <- function() {
     for (path in c(
       "output/keep",
@@ -77,14 +77,14 @@ test_that("staging exclusions protect nested directories and their contents", {
     writeLines("loose file", file.path(root, "output", "loose.txt"))
   }
   seed()
-  .dir_clear_pre_cache_version(c("^output$", "!^output/keep$"))
+  .dir_clear_pre_staging(c("^output$", "!^output/keep$"))
   expect_true(file.exists(file.path(root, "output/keep/data.txt")))
   expect_false(dir.exists(file.path(root, "output/drop")))
   expect_false(file.exists(file.path(root, "output/loose.txt")))
   expect_true(file.exists(file.path(root, "other/data.txt")))
 
   seed()
-  .dir_clear_pre_cache_version("!^output/keep$")
+  .dir_clear_pre_staging("!^output/keep$")
   expect_true(file.exists(file.path(root, "output/keep/data.txt")))
   expect_false(dir.exists(file.path(root, "output/drop")))
   expect_false(dir.exists(file.path(root, "other")))
@@ -94,17 +94,17 @@ test_that("staging exclusions protect nested directories and their contents", {
   expect_true(file.exists(file.path(root, "root.txt")))
 
   seed()
-  .dir_clear_pre_cache_version("!^docs$")
+  .dir_clear_pre_staging("!^docs$")
   expect_true(file.exists(file.path(root, "docs/data.txt")))
   expect_false(dir.exists(file.path(root, "docs-extra")))
   expect_true(file.exists(file.path(root, "old/data.txt")))
 
   seed()
-  .dir_clear_pre_cache_version(c("^docs$", "^docs-extra$", "^old$"))
+  .dir_clear_pre_staging(c("^docs$", "^docs-extra$", "^old$"))
   expect_false(dir.exists(file.path(root, "docs")))
   expect_false(dir.exists(file.path(root, "docs-extra")))
   expect_true(file.exists(file.path(root, "old/data.txt")))
-  .dir_clear_pre_cache_version(character())
+  .dir_clear_pre_staging(character())
   expect_true(file.exists(file.path(root, "other/data.txt")))
 })
 
@@ -113,13 +113,13 @@ test_that("selective staging clearing never traverses directory links", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(list(directories = list()), "_projr.yml")
-  root <- projr_path_get_cache_build_dir(create = TRUE)
+  root <- projr_path_get_staging_dir(create = TRUE)
   target <- file.path(project, "outside")
   fs::dir_create(c(target, file.path(root, "output")))
   writeLines("keep", file.path(target, "data.txt"))
   writeLines("remove", file.path(root, "output", "remove.txt"))
   expect_true(file.symlink(target, file.path(root, "output", "linked")))
-  .dir_clear_pre_cache_version("^output$")
+  .dir_clear_pre_staging("^output$")
   expect_true(fs::link_exists(file.path(root, "output", "linked")))
   expect_identical(readLines(file.path(target, "data.txt")), "keep")
   expect_false(file.exists(file.path(root, "output", "remove.txt")))
@@ -179,7 +179,7 @@ test_that("production builds ignore the development staging policy", {
 test_that("regex match errors abort staging cleanup before any deletion", {
   withr::local_dir(withr::local_tempdir())
   yaml::write_yaml(list(directories = list()), "_projr.yml")
-  root <- projr_path_get_cache_build_dir(create = TRUE)
+  root <- projr_path_get_staging_dir(create = TRUE)
   # Force a PCRE match-limit warning without relying on machine speed or
   # the process's default match limit. A syntax check on "" still succeeds.
   name <- paste0(strrep("a", 40), "b")
@@ -193,7 +193,7 @@ test_that("regex match errors abort staging cleanup before any deletion", {
   before <- tools::md5sum(fs::dir_ls(root, recurse = TRUE, type = "file"))
   for (spec in c(pattern, paste0("!", pattern))) {
     expect_error(
-      .dir_clear_pre_cache_version(spec),
+      .dir_clear_pre_staging(spec),
       "Cannot match staging cleanup regular expression"
     )
     expect_identical(

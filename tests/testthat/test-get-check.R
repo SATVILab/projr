@@ -171,7 +171,7 @@ test_that("projr_restore_check reports GitHub archive availability and stays rea
     )
     .yml_set(yml, "default")
     writeLines("original", projr_path_get("raw-data", "data.txt"))
-    fs::dir_create(projr_path_get_dir("raw-blank", safe = FALSE))
+    fs::dir_create(projr_path_get_dir("raw-blank", staged = FALSE))
     projr_build_patch("First build", archive_github = TRUE)
     gert::git_clone(project, clone)
   })

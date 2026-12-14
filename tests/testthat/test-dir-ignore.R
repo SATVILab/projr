@@ -167,7 +167,7 @@ test_that("package data stays visible in Git and in an R source package", {
       Maintainer = "Test Author <test@example.org>"
     )
     package_sample <- c(3, 1, 4)
-    projr_use_data(package_sample, safe = FALSE)
+    projr_use_data(package_sample, staged = FALSE)
     dir.create("_raw_data", showWarnings = FALSE)
     writeLines("private", "_raw_data/observations.txt")
     writeLines("private", "data/private.txt")

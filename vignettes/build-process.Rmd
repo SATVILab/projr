@@ -272,7 +272,7 @@ build:
 The argument takes precedence over `PROJR_CLEAR_OUTPUT`, which takes
 precedence over `build.clear-output`.
 
-Production builds retain their existing staging cleanup. Unsafe directories
+Production builds retain their existing staging cleanup. Final directories
 (final locations, e.g. `_output`) follow the setting above only in production
 builds. Development builds do not clear final outputs.
 
@@ -410,7 +410,7 @@ hooks run in a separate Python process from the project root, using
 variables such as `PROJR_BUILD_VERSION`. See `vignette("scripts-and-hooks")`.
 
 ```{r, eval=FALSE}
-out_dir <- projr_path_get_dir("output", safe = TRUE)
+out_dir <- projr_path_get_dir("output", staged = TRUE)
 write.csv(results, file.path(out_dir, "results.csv"))
 ```
 
@@ -420,10 +420,10 @@ write.csv(results, file.path(out_dir, "results.csv"))
 
 ### Artifact finalization
 
-Copies files from safe (cache) directories to final (unsafe) directories:
+Copies files from staged directories to final directories:
 
 - `.projr/v0.0.2/output` → `_output`
-- Safe `docs` directory → `docs`
+- Staged `docs` directory → `docs`
 
 If `clear_output = "post"`, the final directories are cleared before copying:
 projr removes the files that were there before the build and are unchanged.
@@ -748,7 +748,7 @@ projr_yml_get()
 
 # Get project paths
 projr_path_get("output", "results.csv")
-projr_path_get_dir("output", safe = TRUE)
+projr_path_get_dir("output", staged = TRUE)
 ```
 
 ---

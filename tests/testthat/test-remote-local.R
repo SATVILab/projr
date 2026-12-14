@@ -384,8 +384,8 @@ test_that("upload and restore from `latest` local remotes", {
       expect_identical(fn_vec_remote, content_vec_test_file)
 
       # Clear local data
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Restore from local remote
       result <- projr_source("raw-data", "local:test-local-latest")
@@ -406,8 +406,8 @@ test_that("upload and restore from `latest` local remotes", {
       expect_identical(fn_vec_remote, content_vec_test_file_adj)
 
       # Clear local data
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Restore from local remote
       result <- projr_source("raw-data", "local:test-local-latest")
@@ -462,7 +462,7 @@ test_that("upload and restore from `latest` local remotes", {
       )
 
       # now remove everything from local, build and then try restore
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
       projr_build_patch(msg = "test")
       # For latest with empty directory, check what was created
       # May create either raw-data-empty or just leave raw-data as empty
@@ -567,7 +567,7 @@ test_that("upload and restore from `archive` local remotes", {
 
       # --- entirely empty raw data ----
       if (dir.exists(projr_path_get("raw-data"))) {
-        unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
+        unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
       }
 
       # no remotes exist yet
@@ -698,8 +698,8 @@ test_that("upload and restore from `archive` local remotes", {
       )
 
       # Clear local data
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Restore from local remote
       result <- projr_source("raw-data", "local:test-local-archive")
@@ -726,8 +726,8 @@ test_that("upload and restore from `archive` local remotes", {
       expect_false(version_no_change_label %in% remote_vec_final)
 
       # Clear local data
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Restore from local remote
       result <- projr_source("raw-data", "local:test-local-archive")
@@ -767,7 +767,7 @@ test_that("upload to archive local remotes using parameter for all content", {
 
       # --- entirely empty raw data ----
       if (dir.exists(projr_path_get("raw-data"))) {
-        unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
+        unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
       }
 
       # no files restored
@@ -879,7 +879,7 @@ test_that("upload to archive local remotes using parameter for only output conte
 
       # --- entirely empty raw data ----
       if (dir.exists(projr_path_get("raw-data"))) {
-        unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
+        unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
       }
 
       # no remotes exist yet
@@ -1020,7 +1020,7 @@ test_that("test always vs if-change for local remotes", {
 
       # --- entirely empty raw data ----
       if (dir.exists(projr_path_get("raw-data"))) {
-        unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
+        unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
       }
       content_vec_test_file <- .test_content_setup_label("raw-data") |>
         .file_ls()

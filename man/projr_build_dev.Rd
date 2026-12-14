@@ -117,7 +117,7 @@ Development builds preserve the project's version and can run before its
 first versioned build. The exception: if the version is that of the last
 completed production build, the build first sets its development successor,
 such as \verb{0.0.2-1}. Staged outputs are available in the build folder,
-\verb{.projr/v<version>/} (see \code{\link[=projr_path_get_cache_build]{projr_path_get_cache_build()}}).
+\verb{.projr/v<version>/} (see \code{\link[=projr_path_get_staging]{projr_path_get_staging()}}).
 }
 \examples{
 # A minimal project in the temporary directory
@@ -141,7 +141,7 @@ writeLines(
 
 \donttest{
 \dontshow{old_opt <- options(projr.supervise = FALSE)}
-# Run analysis.R; the output stays in the build cache
+# Run analysis.R; the output stays in staging
 projr_build_dev(project = dir)
 projr_path_get("output", "result.txt")
 \dontshow{options(old_opt)}

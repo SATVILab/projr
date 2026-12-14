@@ -72,7 +72,7 @@
   invisible(NULL)
 }
 
-.pub_payload_dir <- function(label, safe, create = TRUE) {
+.pub_payload_dir <- function(label, staged, create = TRUE) {
   if (label %in% c("code", "package") && !label %in% .opt_dir_get_label(NULL)) {
     workspace <- .pub_state$frozen %||% .pub_state$generated
     return(file.path(workspace, label))
@@ -83,7 +83,7 @@
   if (label %in% names(.yml_files_get())) {
     return(.build_files_payload(label))
   }
-  projr_path_get_dir(label, safe = safe, create = create)
+  projr_path_get_dir(label, staged = staged, create = create)
 }
 
 .pub_pending_token <- function(prepared) {
@@ -181,7 +181,7 @@
   for (label in labels) {
     source <- .path_resolve_root(.pub_payload_dir(
       label,
-      safe = FALSE,
+      staged = FALSE,
       create = FALSE
     ))
     dest <- file.path(payload, .stage_digest(label))

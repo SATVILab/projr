@@ -11,8 +11,8 @@ test_that(".build_clear_pre and _post works", {
       # ------------------------
       # After clearing output directories, they may be removed entirely
       # Just verify the clearing works without errors and docs/data dirs remain
-      projr_path_get_dir("output", "a", safe = TRUE)
-      projr_path_get_dir("output", "a", safe = FALSE)
+      projr_path_get_dir("output", "a", staged = TRUE)
+      projr_path_get_dir("output", "a", staged = FALSE)
       projr_path_get_dir("docs", "b")
       .dir_create(.path_get("data", "c"))
 
@@ -30,16 +30,16 @@ test_that(".build_clear_pre and _post works", {
       # ------------------------
       # cache
       path_dir <- projr_path_get_dir("cache", "projr")
-      .build_clear_post_safe(output_run = FALSE, clear_output = "never")
+      .build_clear_post_final(output_run = FALSE, clear_output = "never")
       expect_true(dir.exists(path_dir))
-      .build_clear_post_safe(output_run = TRUE, clear_output = "never")
+      .build_clear_post_final(output_run = TRUE, clear_output = "never")
       expect_true(dir.exists(path_dir))
       # output and docs
-      path_safe <- projr_path_get_dir("output", "a", safe = TRUE)
-      path_output_final <- projr_path_get_dir("output", "a", safe = FALSE)
-      path_docs_final <- projr_path_get_dir("docs", "b", safe = FALSE)
-      .build_clear_post_safe(output_run = TRUE, clear_output = "post")
-      expect_true(dir.exists(path_safe))
+      path_staged <- projr_path_get_dir("output", "a", staged = TRUE)
+      path_output_final <- projr_path_get_dir("output", "a", staged = FALSE)
+      path_docs_final <- projr_path_get_dir("docs", "b", staged = FALSE)
+      .build_clear_post_final(output_run = TRUE, clear_output = "post")
+      expect_true(dir.exists(path_staged))
       expect_false(dir.exists(path_output_final))
       expect_false(dir.exists(path_docs_final))
     },
@@ -48,7 +48,7 @@ test_that(".build_clear_pre and _post works", {
   )
 })
 
-test_that(".build_copy_to_unsafe works", {
+test_that(".build_copy_to_final works", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -57,47 +57,47 @@ test_that(".build_copy_to_unsafe works", {
       yml_projr_init <- .yml_get_default_raw()
       yml_bd_init <- .yml_bd_get()
       # run when there are no files in dir_output
-      expect_true(.build_copy_to_unsafe(output_run = TRUE))
+      expect_true(.build_copy_to_final(output_run = TRUE))
       invisible({
         file.create(
-          projr_path_get("output", "a.txt", safe = TRUE)
+          projr_path_get("output", "a.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("output", "b.txt", safe = TRUE)
+          projr_path_get("output", "b.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("output", "dir_c", "c.txt", safe = TRUE)
+          projr_path_get("output", "dir_c", "c.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("output", "dir_d", "d.txt", safe = TRUE)
+          projr_path_get("output", "dir_d", "d.txt", staged = TRUE)
         )
       })
 
-      # test that files are not zipped in safe directory
+      # test that files are not zipped in staged directory
       # and directories are zipped
       # -------------------------------------
-      expect_false(.build_copy_to_unsafe(output_run = FALSE))
-      dir_safe <- projr_path_get("output", safe = TRUE)
-      expect_true(file.exists(file.path(dir_safe, "a.txt")))
-      expect_true(file.exists(file.path(dir_safe, "b.txt")))
-      expect_true(dir.exists(file.path(dir_safe, "dir_c")))
-      expect_true(dir.exists(file.path(dir_safe, "dir_d")))
+      expect_false(.build_copy_to_final(output_run = FALSE))
+      dir_staged <- projr_path_get("output", staged = TRUE)
+      expect_true(file.exists(file.path(dir_staged, "a.txt")))
+      expect_true(file.exists(file.path(dir_staged, "b.txt")))
+      expect_true(dir.exists(file.path(dir_staged, "dir_c")))
+      expect_true(dir.exists(file.path(dir_staged, "dir_d")))
 
       # test that files are coped over to output directory
       # and directories are zipped
       # -------------------------------------
-      expect_true(.build_copy_to_unsafe(output_run = TRUE))
-      expect_false(file.exists(file.path(dir_safe, "a.txt")))
-      expect_false(file.exists(file.path(dir_safe, "b.txt")))
-      expect_false(file.exists(file.path(dir_safe, "dir_c.zip")))
-      expect_false(file.exists(file.path(dir_safe, "dir_d.zip")))
-      dir_output_final <- projr_path_get("output", safe = FALSE)
+      expect_true(.build_copy_to_final(output_run = TRUE))
+      expect_false(file.exists(file.path(dir_staged, "a.txt")))
+      expect_false(file.exists(file.path(dir_staged, "b.txt")))
+      expect_false(file.exists(file.path(dir_staged, "dir_c.zip")))
+      expect_false(file.exists(file.path(dir_staged, "dir_d.zip")))
+      dir_output_final <- projr_path_get("output", staged = FALSE)
       expect_true(file.exists(file.path(dir_output_final, "a.txt")))
       expect_true(file.exists(file.path(dir_output_final, "b.txt")))
       expect_true(dir.exists(file.path(dir_output_final, "dir_c")))
       expect_true(dir.exists(file.path(dir_output_final, "dir_d")))
 
-      .build_copy_to_unsafe(output_run = FALSE)
+      .build_copy_to_final(output_run = FALSE)
 
       expect_true(.build_copy(output_run = FALSE))
     },
@@ -150,7 +150,7 @@ test_that("projr_build_copy_pkg works", {
       expect_identical(.build_copy_pkg_get_label(), "output")
       # ensure there is something to build the package out of
       x <- "1"
-      projr_use_data(x, safe = FALSE)
+      projr_use_data(x, staged = FALSE)
       dir.create("inst", showWarnings = FALSE)
       file.create("inst/f1")
       expect_true(.build_copy_pkg(TRUE))
@@ -173,63 +173,63 @@ test_that("projr_build_copy_dir works when outputting", {
       yml_projr_init <- .yml_get_default_raw()
       invisible({
         file.create(
-          projr_path_get("raw-data", "a.txt", safe = TRUE)
+          projr_path_get("raw-data", "a.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("raw-data", "b.txt", safe = TRUE)
+          projr_path_get("raw-data", "b.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("raw-data", "dir_c", "c.txt", safe = TRUE)
+          projr_path_get("raw-data", "dir_c", "c.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("raw-data", "dir_d", "d.txt", safe = TRUE)
-        )
-      })
-      invisible({
-        file.create(
-          projr_path_get("cache", "a.txt", safe = TRUE)
-        )
-        file.create(
-          projr_path_get("cache", "b.txt", safe = TRUE)
-        )
-        file.create(
-          projr_path_get("cache", "dir_c", "c.txt", safe = TRUE)
-        )
-        file.create(
-          projr_path_get("cache", "dir_d", "d.txt", safe = TRUE)
+          projr_path_get("raw-data", "dir_d", "d.txt", staged = TRUE)
         )
       })
       invisible({
         file.create(
-          projr_path_get("docs", "a.txt", safe = FALSE)
+          projr_path_get("cache", "a.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("docs", "b.txt", safe = FALSE)
+          projr_path_get("cache", "b.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("docs", "dir_c", "c.txt", safe = FALSE)
+          projr_path_get("cache", "dir_c", "c.txt", staged = TRUE)
         )
         file.create(
-          projr_path_get("docs", "dir_d", "d.txt", safe = FALSE)
+          projr_path_get("cache", "dir_d", "d.txt", staged = TRUE)
+        )
+      })
+      invisible({
+        file.create(
+          projr_path_get("docs", "a.txt", staged = FALSE)
+        )
+        file.create(
+          projr_path_get("docs", "b.txt", staged = FALSE)
+        )
+        file.create(
+          projr_path_get("docs", "dir_c", "c.txt", staged = FALSE)
+        )
+        file.create(
+          projr_path_get("docs", "dir_d", "d.txt", staged = FALSE)
         )
         file.create(
           projr_path_get(
             "docs",
             paste0(projr_name_get(), "V", projr_version_get()),
             "c.txt",
-            safe = FALSE
+            staged = FALSE
           )
         )
         file.create(
-          projr_path_get("docs", "dir_d", "d.txt", safe = FALSE)
+          projr_path_get("docs", "dir_d", "d.txt", staged = FALSE)
         )
       })
 
       # check that nothing is copied across when FALSE
       # -------------------
 
-      unlink(projr_path_get_dir("output", safe = TRUE), recursive = TRUE)
-      unlink(projr_path_get_dir("output", safe = FALSE), recursive = TRUE)
+      unlink(projr_path_get_dir("output", staged = TRUE), recursive = TRUE)
+      unlink(projr_path_get_dir("output", staged = FALSE), recursive = TRUE)
 
       yml_projr <- yml_projr_init
       yml_projr[["directories"]][["raw-data"]] <- list(
@@ -247,16 +247,16 @@ test_that("projr_build_copy_dir works when outputting", {
       .yml_set(yml_projr)
       expect_true(.build_copy_dir(output_run = TRUE))
       expect_false(file.exists(
-        projr_path_get("output", "raw-data.zip", safe = TRUE)
+        projr_path_get("output", "raw-data.zip", staged = TRUE)
       ))
       expect_false(file.exists(
-        projr_path_get("output", "raw-data.zip", safe = FALSE)
+        projr_path_get("output", "raw-data.zip", staged = FALSE)
       ))
       expect_false(file.exists(
-        projr_path_get("output", "docs.zip", safe = FALSE)
+        projr_path_get("output", "docs.zip", staged = FALSE)
       ))
       expect_false(file.exists(
-        projr_path_get("output", "cache.zip", safe = FALSE)
+        projr_path_get("output", "cache.zip", staged = FALSE)
       ))
       .yml_set(yml_projr_init)
 
@@ -275,7 +275,7 @@ test_that("projr_build_copy_dir works when outputting", {
       .yml_set(yml_projr)
       expect_true(.build_copy_dir(output_run = TRUE))
       expect_true(dir.exists(
-        projr_path_get("output", "raw-data", safe = FALSE)
+        projr_path_get("output", "raw-data", staged = FALSE)
       ))
 
       # check that they're copied across correctly when
@@ -300,16 +300,16 @@ test_that("projr_build_copy_dir works when outputting", {
       .dir_rm("_output2")
       expect_true(.build_copy_dir(output_run = TRUE))
       expect_true(dir.exists(
-        projr_path_get("output", "raw-data", safe = FALSE, create = FALSE)
+        projr_path_get("output", "raw-data", staged = FALSE, create = FALSE)
       ))
       expect_false(dir.exists(
-        projr_path_get("output", "cache", safe = FALSE, create = FALSE)
+        projr_path_get("output", "cache", staged = FALSE, create = FALSE)
       ))
       expect_true(dir.exists(
-        projr_path_get("output2", "raw-data", safe = FALSE, create = FALSE)
+        projr_path_get("output2", "raw-data", staged = FALSE, create = FALSE)
       ))
       expect_true(dir.exists(
-        projr_path_get("output2", "cache", safe = FALSE, create = FALSE)
+        projr_path_get("output2", "cache", staged = FALSE, create = FALSE)
       ))
 
       # check that docs are copied when output: TRUE
@@ -323,10 +323,16 @@ test_that("projr_build_copy_dir works when outputting", {
       .dir_rm("_output")
       expect_true(.build_copy_dir(output_run = TRUE))
       expect_true(dir.exists(
-        projr_path_get("output", "docs", safe = FALSE, create = FALSE)
+        projr_path_get("output", "docs", staged = FALSE, create = FALSE)
       ))
       expect_true(file.exists(
-        projr_path_get("output", "docs", "a.txt", safe = FALSE, create = FALSE)
+        projr_path_get(
+          "output",
+          "docs",
+          "a.txt",
+          staged = FALSE,
+          create = FALSE
+        )
       ))
 
       # check that docs are copied to specified output directory
@@ -346,13 +352,19 @@ test_that("projr_build_copy_dir works when outputting", {
       .dir_rm("_output2")
       expect_true(.build_copy_dir(output_run = TRUE))
       expect_false(dir.exists(
-        projr_path_get("output", "docs", safe = FALSE, create = FALSE)
+        projr_path_get("output", "docs", staged = FALSE, create = FALSE)
       ))
       expect_true(dir.exists(
-        projr_path_get("output2", "docs", safe = FALSE, create = FALSE)
+        projr_path_get("output2", "docs", staged = FALSE, create = FALSE)
       ))
       expect_true(file.exists(
-        projr_path_get("output2", "docs", "b.txt", safe = FALSE, create = FALSE)
+        projr_path_get(
+          "output2",
+          "docs",
+          "b.txt",
+          staged = FALSE,
+          create = FALSE
+        )
       ))
 
       # check that custom directory labels can be copied
@@ -365,7 +377,7 @@ test_that("projr_build_copy_dir works when outputting", {
         profile = "default"
       )
       # Create files in raw2
-      file.create(projr_path_get("raw2", "custom.txt", safe = FALSE))
+      file.create(projr_path_get("raw2", "custom.txt", staged = FALSE))
       # Set output for raw2
       yml_projr[["directories"]][["raw2"]] <- list(
         path = "_raw2",
@@ -375,14 +387,14 @@ test_that("projr_build_copy_dir works when outputting", {
       .dir_rm("_output")
       expect_true(.build_copy_dir(output_run = TRUE))
       expect_true(dir.exists(
-        projr_path_get("output", "raw2", safe = FALSE, create = FALSE)
+        projr_path_get("output", "raw2", staged = FALSE, create = FALSE)
       ))
       expect_true(file.exists(
         projr_path_get(
           "output",
           "raw2",
           "custom.txt",
-          safe = FALSE,
+          staged = FALSE,
           create = FALSE
         )
       ))
@@ -401,7 +413,7 @@ test_that("projr_build_copy_dir works when outputting", {
         profile = "default"
       )
       # Create files
-      file.create(projr_path_get("raw-extra", "extra.txt", safe = FALSE))
+      file.create(projr_path_get("raw-extra", "extra.txt", staged = FALSE))
       # Configure outputs - need to get fresh yml after adding labels
       yml_projr <- .yml_get(NULL)
       yml_projr[["directories"]][["raw-extra"]][["output"]] <- "output3"
@@ -410,14 +422,14 @@ test_that("projr_build_copy_dir works when outputting", {
       .dir_rm("_output3")
       expect_true(.build_copy_dir(output_run = TRUE))
       expect_true(dir.exists(
-        projr_path_get("output3", "raw-extra", safe = FALSE, create = FALSE)
+        projr_path_get("output3", "raw-extra", staged = FALSE, create = FALSE)
       ))
       expect_true(file.exists(
         projr_path_get(
           "output3",
           "raw-extra",
           "extra.txt",
-          safe = FALSE,
+          staged = FALSE,
           create = FALSE
         )
       ))
@@ -442,8 +454,8 @@ test_that(".build_copy_dir works with non-standard label names", {
       )
 
       # Create files in foo directory
-      file.create(projr_path_get("foo", "test.txt", safe = FALSE))
-      file.create(projr_path_get("foo", "test2.txt", safe = FALSE))
+      file.create(projr_path_get("foo", "test.txt", staged = FALSE))
+      file.create(projr_path_get("foo", "test2.txt", staged = FALSE))
 
       # Configure output for foo
       yml_projr <- .yml_get(NULL)
@@ -455,14 +467,14 @@ test_that(".build_copy_dir works with non-standard label names", {
 
       # Verify files were copied
       expect_true(dir.exists(
-        projr_path_get("output", "foo", safe = FALSE, create = FALSE)
+        projr_path_get("output", "foo", staged = FALSE, create = FALSE)
       ))
       expect_true(file.exists(
         projr_path_get(
           "output",
           "foo",
           "test.txt",
-          safe = FALSE,
+          staged = FALSE,
           create = FALSE
         )
       ))
@@ -471,7 +483,7 @@ test_that(".build_copy_dir works with non-standard label names", {
           "output",
           "foo",
           "test2.txt",
-          safe = FALSE,
+          staged = FALSE,
           create = FALSE
         )
       ))
@@ -724,14 +736,14 @@ test_that("Quarto moves the HTML file and companion assets together", {
       invisible(file.create("test.html"))
       dir.create("test_files")
       invisible(file.create("test_files/abc.txt"))
-      dir_docs <- projr_path_get_dir("docs", safe = TRUE)
+      dir_docs <- projr_path_get_dir("docs", staged = TRUE)
       unlink(dir_docs, recursive = TRUE)
-      dir_docs <- projr_path_get_dir("docs", safe = TRUE)
+      dir_docs <- projr_path_get_dir("docs", staged = TRUE)
       .build_copy_docs_quarto(FALSE)
       expect_true(file.exists(file.path(dir_docs, "test.html")))
       expect_true(file.exists(file.path(dir_docs, "test_files/abc.txt")))
-      # safe output
-      dir_docs <- projr_path_get_dir("docs", safe = FALSE)
+      # staged output
+      dir_docs <- projr_path_get_dir("docs", staged = FALSE)
       invisible(file.create("test.html"))
       dir.create("test_files")
       invisible(file.create("test_files/abc.txt"))
@@ -885,9 +897,9 @@ test_that("R Markdown moves the HTML file and companion assets together", {
       invisible(file.create("test.html"))
       dir.create("test_files")
       invisible(file.create("test_files/abc.txt"))
-      dir_docs <- projr_path_get_dir("docs", safe = TRUE)
+      dir_docs <- projr_path_get_dir("docs", staged = TRUE)
       unlink(dir_docs, recursive = TRUE)
-      dir_docs <- projr_path_get_dir("docs", safe = TRUE)
+      dir_docs <- projr_path_get_dir("docs", staged = TRUE)
       .build_copy_docs_rmd(FALSE)
       expect_true(file.exists(file.path(dir_docs, "test.html")))
       expect_true(file.exists(file.path(dir_docs, "test_files/abc.txt")))
@@ -895,7 +907,7 @@ test_that("R Markdown moves the HTML file and companion assets together", {
       invisible(file.create("test.html"))
       dir.create("test_files", showWarnings = FALSE)
       invisible(file.create("test_files/abc.txt"))
-      dir_docs <- projr_path_get_dir("docs", safe = FALSE)
+      dir_docs <- projr_path_get_dir("docs", staged = FALSE)
       .build_copy_docs_rmd(TRUE)
       expect_true(file.exists(file.path(dir_docs, "test.html")))
       expect_true(file.exists(file.path(dir_docs, "test_files/abc.txt")))
@@ -1029,9 +1041,9 @@ plot(1:10)
       expect_true(dir.exists("test_files"))
 
       # Test that both the HTML file and _files directory are copied
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       unlink(docs_dir, recursive = TRUE)
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
 
       .build_copy_docs_rmd(FALSE)
 
@@ -1046,16 +1058,16 @@ plot(1:10)
       )
       expect_true(length(files_in_docs) > 0)
 
-      # Test with output_run = TRUE (safe = FALSE)
-      docs_dir_unsafe <- projr_path_get_dir("docs", safe = FALSE)
+      # Test with output_run = TRUE (staged = FALSE)
+      docs_dir_final <- projr_path_get_dir("docs", staged = FALSE)
 
       # Create fresh HTML and _files for this test
       rmarkdown::render("test.Rmd", quiet = TRUE)
 
       .build_copy_docs_rmd(TRUE)
 
-      expect_true(file.exists(file.path(docs_dir_unsafe, "test.html")))
-      expect_true(dir.exists(file.path(docs_dir_unsafe, "test_files")))
+      expect_true(file.exists(file.path(docs_dir_final, "test.html")))
+      expect_true(dir.exists(file.path(docs_dir_final, "test_files")))
     },
     force = TRUE,
     quiet = TRUE
@@ -1112,8 +1124,8 @@ test_that(".build_copy_docs_paths_file copies individual files correctly", {
       result <- .build_copy_docs_paths_file(test_file, output_run = FALSE)
       expect_true(result)
 
-      # Verify file was moved to safe docs directory
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      # Verify file was moved to staged docs directory
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs_dir, "test_doc.html")))
       expect_false(file.exists(test_file)) # Original should be moved
 
@@ -1147,8 +1159,8 @@ test_that(".build_copy_docs_paths_dir copies directories correctly", {
       result <- .build_copy_docs_paths_dir(test_dir, output_run = FALSE)
       expect_true(result)
 
-      # Verify directory was moved to safe docs directory
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      # Verify directory was moved to staged docs directory
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(dir.exists(file.path(docs_dir, test_dir)))
       expect_true(file.exists(file.path(docs_dir, test_dir, "file1.js")))
       expect_true(file.exists(file.path(docs_dir, test_dir, "file2.css")))
@@ -1228,7 +1240,7 @@ test_that(".build_copy_docs_paths orchestrates copying correctly", {
       .build_copy_docs_paths(c(test_dir, test_file), output_run = FALSE)
 
       # Verify both were copied
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs_dir, "output.html")))
       expect_true(dir.exists(file.path(docs_dir, test_dir)))
       expect_true(file.exists(file.path(docs_dir, test_dir, "resource.js")))
@@ -1271,7 +1283,7 @@ test_that(".build_copy_docs_rmd_ind processes individual Rmd files", {
       .build_copy_docs_rmd_ind(rmd_file, output_run = FALSE)
 
       # Verify output was copied to docs
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs_dir, "report.html")))
     },
     force = TRUE,
@@ -1312,7 +1324,7 @@ test_that(".build_copy_docs_quarto_ind processes individual Quarto files", {
       .build_copy_docs_quarto_ind(qmd_file, output_run = FALSE)
 
       # Verify output was copied to docs
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs_dir, "analysis.html")))
       expect_true(dir.exists(file.path(docs_dir, output_dir)))
     },
@@ -1332,7 +1344,7 @@ test_that(".build_copy_docs_bookdown_files copies _files directory", {
       writeLines(c('book_filename: "mybook"'), "_bookdown.yml")
 
       # Create the _files directory in cache (where build happens)
-      cache_dir <- .dir_get_cache_auto_version(profile = NULL)
+      cache_dir <- .dir_get_staging(profile = NULL)
       files_dir <- file.path(cache_dir, "mybook_files")
       dir.create(files_dir, recursive = TRUE, showWarnings = FALSE)
       writeLines("figure", file.path(files_dir, "figure.png"))
@@ -1343,7 +1355,7 @@ test_that(".build_copy_docs_bookdown_files copies _files directory", {
       expect_true(result)
 
       # Verify _files was copied to docs
-      docs_dir <- projr_path_get_dir("docs", safe = FALSE)
+      docs_dir <- projr_path_get_dir("docs", staged = FALSE)
       dest_files_dir <- file.path(docs_dir, "mybook_files")
       expect_true(dir.exists(dest_files_dir))
       expect_true(file.exists(file.path(dest_files_dir, "figure.png")))
@@ -1381,7 +1393,7 @@ test_that("companion directories always merge for standalone docs and bookdown",
   usethis::with_project(
     path = dir_test,
     code = {
-      docs_dir <- projr_path_get_dir("docs", safe = FALSE)
+      docs_dir <- projr_path_get_dir("docs", staged = FALSE)
 
       # Standalone document companion directory (move and keep/copy)
       dest_comp <- file.path(docs_dir, "report_files")
@@ -1408,7 +1420,7 @@ test_that("companion directories always merge for standalone docs and bookdown",
       dir.create(dest_bd, recursive = TRUE, showWarnings = FALSE)
       writeLines("keep-bd", file.path(dest_bd, "direct.txt"))
 
-      cache_dir <- .dir_get_cache_auto_version(profile = NULL)
+      cache_dir <- .dir_get_staging(profile = NULL)
       src_bd <- file.path(cache_dir, "mybook_files")
       dir.create(src_bd, recursive = TRUE, showWarnings = FALSE)
       writeLines("fig", file.path(src_bd, "figure.png"))
@@ -1453,36 +1465,36 @@ test_that(".build_copy returns FALSE when .build_copy_check returns FALSE", {
   )
 })
 
-test_that(".build_copy_to_unsafe handles empty directory with subdirs but no files", {
+test_that(".build_copy_to_final handles empty directory with subdirs but no files", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
     path = dir_test,
     code = {
-      # Create a safe directory with subdirectories but no files
-      safe_dir <- projr_path_get_dir("output", safe = TRUE)
-      subdir1 <- file.path(safe_dir, "subdir1")
-      subdir2 <- file.path(safe_dir, "subdir2")
+      # Create a staged directory with subdirectories but no files
+      staged_dir <- projr_path_get_dir("output", staged = TRUE)
+      subdir1 <- file.path(staged_dir, "subdir1")
+      subdir2 <- file.path(staged_dir, "subdir2")
       dir.create(subdir1, recursive = TRUE, showWarnings = FALSE)
       dir.create(subdir2, recursive = TRUE, showWarnings = FALSE)
 
       # Verify directories exist but have no files
-      expect_true(dir.exists(safe_dir))
+      expect_true(dir.exists(staged_dir))
       expect_true(dir.exists(subdir1))
       expect_true(dir.exists(subdir2))
-      expect_equal(length(list.files(safe_dir, recursive = TRUE)), 0)
+      expect_equal(length(list.files(staged_dir, recursive = TRUE)), 0)
 
-      # Call .build_copy_to_unsafe
-      result <- .build_copy_to_unsafe(output_run = TRUE)
+      # Call .build_copy_to_final
+      result <- .build_copy_to_final(output_run = TRUE)
 
       # Should return TRUE (success) but skip the empty directory
       expect_true(result)
 
-      # Unsafe directory should not be created or should be empty
-      unsafe_dir <- projr_path_get_dir("output", safe = FALSE, create = FALSE)
-      if (dir.exists(unsafe_dir)) {
-        expect_equal(length(list.files(unsafe_dir, recursive = TRUE)), 0)
+      # Final directory should not be created or should be empty
+      final_dir <- projr_path_get_dir("output", staged = FALSE, create = FALSE)
+      if (dir.exists(final_dir)) {
+        expect_equal(length(list.files(final_dir, recursive = TRUE)), 0)
       }
     },
     force = TRUE,

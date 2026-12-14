@@ -125,13 +125,17 @@ test_that("physical staging paths and configured outputs are verified independen
     engines = list(r = "fit.R"),
     always_run = FALSE
   )
-  execute <- function(safe, clear_output = "never") {
+  execute <- function(staged, clear_output = "never") {
     state <- .stage_state("build")
     .stage_run(
       stage,
       state,
       function() {
-        dest <- projr_path_get_dir("output-model", safe = safe, create = FALSE)
+        dest <- projr_path_get_dir(
+          "output-model",
+          staged = staged,
+          create = FALSE
+        )
         fs::dir_create(dest)
         writeLines("payload", file.path(dest, "result"))
       },

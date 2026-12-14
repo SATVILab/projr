@@ -107,7 +107,7 @@ test_that("projr_source conflict setting keeps or replaces local changes", {
 
       # Add an extra file locally
       extra_file <- file.path(
-        projr_path_get_dir("raw-data", safe = FALSE),
+        projr_path_get_dir("raw-data", staged = FALSE),
         "extra.txt"
       )
       writeLines("extra content", extra_file)
@@ -164,8 +164,8 @@ test_that("projr_source can restore single label successfully", {
       projr_build_patch(msg = "test")
 
       # Clear label
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Restore
       result <- projr_source("raw-data", "local:test-local")
@@ -174,7 +174,7 @@ test_that("projr_source can restore single label successfully", {
       expect_true(result)
       expect_true(
         length(list.files(
-          projr_path_get_dir("raw-data", safe = FALSE),
+          projr_path_get_dir("raw-data", staged = FALSE),
           recursive = TRUE
         )) >
           0
@@ -215,8 +215,8 @@ test_that("projr_source restores from archive structure", {
       expect_true(dir.exists(file.path(remote_base, "raw-data", version)))
 
       # Clear local
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Restore from archive
       result <- projr_source("raw-data", "local:test-archive")
@@ -224,7 +224,7 @@ test_that("projr_source restores from archive structure", {
       expect_true(result)
       expect_true(
         length(list.files(
-          projr_path_get_dir("raw-data", safe = FALSE),
+          projr_path_get_dir("raw-data", staged = FALSE),
           recursive = TRUE
         )) >
           0
@@ -261,8 +261,8 @@ test_that("projr_source changes nothing when a label is missing", {
       projr_build_patch(msg = "test")
 
       # Clear local
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # The remote has raw-data but no cache
       expect_error(
@@ -273,7 +273,7 @@ test_that("projr_source changes nothing when a label is missing", {
       # Every label is checked before anything changes
       expect_length(
         list.files(
-          projr_path_get_dir("raw-data", safe = FALSE),
+          projr_path_get_dir("raw-data", staged = FALSE),
           recursive = TRUE
         ),
         0
@@ -311,21 +311,21 @@ test_that("projr_source handles latest structure overwrites", {
       # Modify content
       writeLines(
         "modified",
-        file.path(projr_path_get_dir("raw-data", safe = FALSE), "abc.txt")
+        file.path(projr_path_get_dir("raw-data", staged = FALSE), "abc.txt")
       )
 
       # Build version 2 - should overwrite in latest structure
       projr_build_minor(msg = "test v2")
 
       # Clear and restore - should get version 2
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       result <- projr_source("raw-data", "local:test-local")
 
       expect_true(result)
       content <- readLines(file.path(
-        projr_path_get_dir("raw-data", safe = FALSE),
+        projr_path_get_dir("raw-data", staged = FALSE),
         "abc.txt"
       ))
       expect_identical(content, "modified")

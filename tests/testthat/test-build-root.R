@@ -14,7 +14,7 @@ test_that("build folders live in .projr unless a cache sets projr: true", {
   # By default, build folders sit directly under .projr/.
   expect_identical(.dir_get_build_root(NULL), ".projr")
   expect_identical(
-    projr_path_get_cache_build_dir("output", profile = NULL),
+    projr_path_get_staging_dir("output", profile = NULL),
     ".projr/v1.2.0-1/output"
   )
   expect_no_error(.yml_dir_check(NULL))
@@ -25,7 +25,7 @@ test_that("build folders live in .projr unless a cache sets projr: true", {
   expect_no_error(.yml_dir_check(NULL))
   expect_identical(.dir_get_build_root(NULL), "scratch/projr")
   expect_identical(
-    projr_path_get_cache_build_dir("output", profile = NULL),
+    projr_path_get_staging_dir("output", profile = NULL),
     "scratch/projr/v1.2.0-1/output"
   )
 

@@ -11,7 +11,7 @@ projr_use_data(
   compress = "bzip2",
   version = 2,
   ascii = FALSE,
-  safe = TRUE
+  staged = TRUE
 )
 }
 \arguments{
@@ -44,7 +44,7 @@ R 3.6.0 and can only be read by R versions 3.5.0 and higher.}
     \code{version >= 2}, a different ASCII representation is used which
     writes double/complex numbers as binary fractions.}
 
-\item{safe}{logical.
+\item{staged}{logical.
 Whether to save data to a temporary directory
 (in \verb{.projr/v<version>/data/})
 or directly to the package directory.
@@ -76,7 +76,7 @@ writeLines(c("build:", "  git: false"), "_projr.yml")
 
 x <- 1:10
 # Outside a build, write straight to data/
-projr_use_data(x, safe = FALSE)
+projr_use_data(x, staged = FALSE)
 list.files("data")
 
 setwd(old_wd)

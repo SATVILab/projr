@@ -221,7 +221,7 @@ test_that("root-level docs is rejected and nested archive overlap is blocked", {
     )
     yaml::write_yaml(config, "_projr.yml")
     expect_error(
-      projr_path_get_dir("docs", safe = FALSE, create = FALSE),
+      projr_path_get_dir("docs", staged = FALSE, create = FALSE),
       "root directory of the project"
     )
 

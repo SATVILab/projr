@@ -1,7 +1,7 @@
 # Virtual groups use a dedicated payload directory only for hashing and sending.
 # Scripts and hooks always use the original paths.
 .build_files_payload <- function(label) {
-  .dir_get_cache_auto_version("file-groups", label, profile = NULL)
+  .dir_get_staging("file-groups", label, profile = NULL)
 }
 
 .build_files_present <- function(paths) {

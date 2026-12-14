@@ -255,7 +255,7 @@ the project root even when a nested document runs from its own directory.
 Rendering documents requires `docs`. Builds stage their working files in
 `.projr/v<version>/`, so no cache label is needed for that. The `project`
 label is built in and always refers to the project root, for example
-`projr_path_get_dir("project", "data")`; it cannot be declared. Use `safe = FALSE` to retrieve a declared final output path.
+`projr_path_get_dir("project", "data")`; it cannot be declared. Use `staged = FALSE` to retrieve a declared final output path.
 
 ```{r eval=FALSE}
 projr_path_get("raw-data-public")

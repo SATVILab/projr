@@ -5,7 +5,7 @@ test_that("merged reads notice content, file location and profile changes", {
   writeLines("profile: first", "_projr.yml")
   nested <- ".projr/config/first.yml"
   writeLines("directories: {output: {path: one}}", nested)
-  path <- function() projr_path_get("output", safe = FALSE, create = FALSE)
+  path <- function() projr_path_get("output", staged = FALSE, create = FALSE)
   expect_identical(path(), "one")
   old_time <- file.mtime(nested)
   writeLines("directories: {output: {path: two}}", nested)
@@ -172,7 +172,7 @@ test_that("configuration files without a final newline read silently", {
     eos = NULL
   )
   expect_no_warning(
-    path <- projr_path_get_dir("output", safe = FALSE, create = FALSE)
+    path <- projr_path_get_dir("output", staged = FALSE, create = FALSE)
   )
   expect_identical(basename(path), "_local")
   expect_no_warning(nested <- .yml_get_profile_ind_raw("directories"))

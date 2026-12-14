@@ -39,7 +39,7 @@ test_that("projr_build_output works", {
         "docs",
         "index.html",
         create = FALSE,
-        safe = FALSE
+        staged = FALSE
       )))
       desc_file <- read.dcf(file.path(dir_test, "DESCRIPTION"))
       expect_identical(desc_file[1, "Version"][[1]], "0.0.1")
@@ -120,7 +120,7 @@ test_that("bookdown _files directory is copied correctly", {
       files_dir_name <- paste0(book_filename, "_files")
 
       # Check that _files directory was copied to final docs location
-      docs_dir <- projr_path_get_dir("docs", safe = FALSE)
+      docs_dir <- projr_path_get_dir("docs", staged = FALSE)
       dest_files_dir <- file.path(docs_dir, files_dir_name)
 
       # The _files directory should exist in the final docs location
@@ -149,7 +149,7 @@ test_that("Pre/post/never clearing options work correctly", {
     path = dir_test,
     code = {
       # Set up test files
-      output_dir <- projr_path_get_dir("output", safe = FALSE, create = TRUE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE, create = TRUE)
       test_file <- file.path(output_dir, "test.txt")
       writeLines("test", test_file)
 
@@ -435,7 +435,7 @@ test_that("projr_build_dev runs and collects only scripts selected by the caller
         expect_identical(getwd(), original_wd)
       })
 
-      docs <- projr_path_get_dir("docs", safe = TRUE)
+      docs <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs, "selected.html")))
       expect_true(dir.exists(file.path(docs, "selected_files")))
       expect_true(file.exists(file.path(docs, "quarto-report.html")))
@@ -721,7 +721,7 @@ test_that("development builds preserve an existing version on success and failur
       writeLines(description, "DESCRIPTION")
       writeBin(charToRaw("9.8.7"), "VERSION")
       writeLines(
-        'writeLines(projr::projr_path_get_dir("output", safe = FALSE), "result")',
+        'writeLines(projr::projr_path_get_dir("output", staged = FALSE), "result")',
         "analysis.R"
       )
       # A versioned DESCRIPTION takes precedence over a differing root VERSION.
@@ -751,17 +751,17 @@ test_that("a first development build initialises VERSION at zero and stages unde
     {
       writeLines(
         c(
-          'path <- projr::projr_path_get_cache_build("result", create = TRUE)',
+          'path <- projr::projr_path_get_staging("result", create = TRUE)',
           'writeLines("finished", path)'
         ),
         "analysis.R"
       )
       projr_build_dev(project = ".")
       expect_identical(
-        readLines(projr_path_get_cache_build("result")),
+        readLines(projr_path_get_staging("result")),
         "finished"
       )
-      expect_equal(basename(projr_path_get_cache_build_dir()), "v0.0.0-1")
+      expect_equal(basename(projr_path_get_staging_dir()), "v0.0.0-1")
       expect_identical(readLines("VERSION"), "v0.0.0-1")
       expect_true(file.exists(".projr/logs/dev/history/builds.md"))
       expect_true(file.exists("_projr.yml"))

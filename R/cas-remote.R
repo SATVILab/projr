@@ -329,7 +329,7 @@
     labels,
     .pub_payload_dir,
     "",
-    safe = !output_run,
+    staged = !output_run,
     create = FALSE
   )
   # An absent declared directory with no files represents an empty label, as it

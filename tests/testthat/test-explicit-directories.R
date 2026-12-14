@@ -26,7 +26,7 @@ test_that("a project starts with a default config and uses only declared directo
   expect_error(projr_path_get_dir("docs"), "not found in _projr.yml")
   expect_error(projr_path_get_dir("code"), "not found in _projr.yml")
   # Builds stage in .projr/ without a declared cache.
-  expect_true(startsWith(projr_path_get_cache_build(), ".projr/"))
+  expect_true(startsWith(projr_path_get_staging(), ".projr/"))
   expect_false(any(dir.exists(c("_tmp", "_output", "_raw_data", "docs"))))
   yaml::write_yaml(
     list(directories = list(output = list(ignore = FALSE))),
@@ -52,7 +52,7 @@ test_that("a writable directory cannot point back to the checkout through an ali
     "_projr.yml"
   )
   expect_error(
-    projr_path_get_dir("output", safe = FALSE),
+    projr_path_get_dir("output", staged = FALSE),
     "root directory of the project"
   )
 })
@@ -91,14 +91,14 @@ test_that("profile directories, staged outputs, and ignores are rooted at _projr
     file.path(project, "incoming", "site-b")
   )
   expect_no_error(projr_yml_check("b"))
-  safe <- projr_path_get("output", "tables", "monthly", "table.csv")
+  staged <- projr_path_get("output", "tables", "monthly", "table.csv")
   expect_identical(
-    safe,
+    staged,
     "../../scratch/projr/v1.0.0-1/output/tables/monthly/table.csv"
   )
-  cache <- projr_path_get_cache_build_dir("assets", create = TRUE)
+  cache <- projr_path_get_staging_dir("assets", create = TRUE)
   expect_identical(
-    projr_path_get_cache_build_dir("assets", profile = "b"),
+    projr_path_get_staging_dir("assets", profile = "b"),
     cache
   )
   expect_true(dir.exists(cache))
@@ -134,7 +134,7 @@ test_that("profile directories, staged outputs, and ignores are rooted at _projr
   ))))
 })
 
-test_that("safe documentation stays in the configured cache for external final paths", {
+test_that("staged documentation stays in the configured cache for external final paths", {
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   destination <- withr::local_tempdir()
   withr::local_dir(project)
@@ -156,12 +156,12 @@ test_that("safe documentation stays in the configured cache for external final p
       yaml
     )
     bytes <- readBin(yaml, "raw", n = file.size(yaml))
-    safe <- projr_path_get_dir("docs", format = "absolute")
+    staged <- projr_path_get_dir("docs", format = "absolute")
     expect_identical(
-      as.character(safe),
+      as.character(staged),
       file.path(project, ".projr/v1.0.0/docs")
     )
-    expect_true(dir.exists(safe))
+    expect_true(dir.exists(staged))
     expect_identical(readBin(yaml, "raw", n = file.size(yaml)), bytes)
     withr::with_dir(project, .build_engines_override_project(.engines_get()))
     settings <- yaml::read_yaml(yaml)
@@ -173,7 +173,7 @@ test_that("safe documentation stays in the configured cache for external final p
     expect_identical(rendered, ".projr/v1.0.0/docs")
     bytes <- readBin(yaml, "raw", n = file.size(yaml))
     expect_identical(
-      as.character(projr_path_get_dir("docs", safe = FALSE)),
+      as.character(projr_path_get_dir("docs", staged = FALSE)),
       destination
     )
     expect_identical(readBin(yaml, "raw", n = file.size(yaml)), bytes)

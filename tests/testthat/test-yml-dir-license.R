@@ -115,14 +115,14 @@ test_that("projr_yml_dir_license_update updates authors from DESCRIPTION", {
       )
 
       # Create directories
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
       dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Create initial LICENSE files
-      .license_dir_create("output", safe = FALSE, "default")
-      .license_dir_create("raw-data", safe = FALSE, "default")
+      .license_dir_create("output", staged = FALSE, "default")
+      .license_dir_create("raw-data", staged = FALSE, "default")
 
       # Verify initial content
       output_license <- readLines(
@@ -174,14 +174,14 @@ test_that("projr_yml_dir_license_update works with specific labels", {
       projr_yml_dir_license_set("Apache-2.0", "docs", authors = c("Old Author"))
 
       # Create directories
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
       dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Create LICENSE files
-      .license_dir_create("output", safe = FALSE, "default")
-      .license_dir_create("raw-data", safe = FALSE, "default")
+      .license_dir_create("output", staged = FALSE, "default")
+      .license_dir_create("raw-data", staged = FALSE, "default")
 
       # Update DESCRIPTION
       desc <- desc::description$new("!new")
@@ -235,8 +235,8 @@ test_that("Raw directory licenses created during dev builds", {
       projr_yml_dir_license_set("MIT", "raw-data")
 
       # Create some content in raw-data
-      .test_content_setup_label("raw-data", safe = FALSE)
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      .test_content_setup_label("raw-data", staged = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
 
       # Create a simple document to build
       writeLines(
@@ -272,7 +272,7 @@ test_that("Raw directory licenses always match config", {
         year = 2023
       )
 
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Create a simple document
@@ -324,7 +324,7 @@ test_that("projr_license_create_manual creates licenses without YAML config", {
       # Verify it was created
       expect_true("raw-data" %in% created)
 
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       expect_true(file.exists(file.path(raw_dir, "LICENSE")))
 
       # Verify no YAML config was added
@@ -344,7 +344,7 @@ test_that("projr_license_create_manual skips if LICENSE exists", {
   usethis::with_project(
     path = dir_test,
     code = {
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Create existing LICENSE
@@ -441,7 +441,7 @@ test_that("YAML config overrides manual licenses", {
     path = dir_test,
     code = {
       # Create manual license
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       dir.create(raw_dir, recursive = TRUE, showWarnings = FALSE)
 
       suppressMessages(
@@ -495,8 +495,8 @@ test_that("License integration with build creates files", {
       expect_false(is.null(projr_yml_dir_license_get("raw-data")))
 
       # Create some content
-      .test_content_setup_label("raw-data", safe = FALSE)
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      .test_content_setup_label("raw-data", staged = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
 
       # Create a simple document to build
       writeLines(
@@ -508,7 +508,7 @@ test_that("License integration with build creates files", {
       suppressMessages(projr_build_dev())
 
       # Check that LICENSE files were created
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
 
       # Check if directories exist
       if (dir.exists(output_dir)) {
@@ -964,11 +964,11 @@ test_that("projr_yml_dir_license_update converts simple to full format", {
       projr_yml_dir_license_set("CC-BY", "output")
 
       # Create directory
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Create LICENSE file
-      .license_dir_create("output", safe = FALSE, "default")
+      .license_dir_create("output", staged = FALSE, "default")
 
       # Update DESCRIPTION with authors
       desc <- desc::description$new("!new")
@@ -1068,11 +1068,11 @@ test_that("projr_yml_dir_license_update works with different profiles", {
       )
 
       # Create directory
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
       # Create LICENSE file
-      .license_dir_create("output", safe = FALSE, "custom")
+      .license_dir_create("output", staged = FALSE, "custom")
 
       # Update DESCRIPTION
       desc <- desc::description$new("!new")

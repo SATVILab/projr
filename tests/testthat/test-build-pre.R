@@ -347,7 +347,7 @@ test_that(".build_pre_setup_for_output_run clears output directories", {
     code = {
       .init()
       # Create test content in output directory
-      output_dir <- projr_path_get_dir("output", safe = FALSE, create = TRUE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE, create = TRUE)
       test_file <- file.path(output_dir, "test.txt")
       writeLines("test", test_file)
       expect_true(file.exists(test_file))

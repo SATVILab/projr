@@ -30,7 +30,7 @@ test_that("CRAN workflow: init -> build -> send to local -> restore", {
 
       # ===== Phase 2: Create test content =====
       # Add test files to raw-data
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
       writeLines("test data 1", file.path(raw_data_dir, "data1.txt"))
       writeLines("test data 2", file.path(raw_data_dir, "data2.txt"))
 
@@ -97,7 +97,7 @@ test_that("CRAN workflow: dev build with local remote", {
       projr_version_set("0.0.0-1", only_if_exists = FALSE) # Create VERSION file
 
       # Create test content
-      cache_dir <- projr_path_get_dir("cache", safe = FALSE)
+      cache_dir <- projr_path_get_dir("cache", staged = FALSE)
       writeLines("cache data", file.path(cache_dir, "cache.txt"))
 
       # Configure local remote with latest structure
@@ -147,8 +147,8 @@ test_that("CRAN workflow: multiple content types to local remote", {
       projr_init_git()
 
       # Create content in multiple directories
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
-      cache_dir <- projr_path_get_dir("cache", safe = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
+      cache_dir <- projr_path_get_dir("cache", staged = FALSE)
 
       writeLines("raw file", file.path(raw_data_dir, "raw.txt"))
       writeLines("cache file", file.path(cache_dir, "cache.txt"))

@@ -104,10 +104,10 @@ directories:
 Use `projr_path_get()` to construct paths:
 
 ```{r, eval=FALSE}
-projr_path_get("output", safe = FALSE)
+projr_path_get("output", staged = FALSE)
 # "_output"
 
-projr_path_get("output", "figure", "plot.png", safe = FALSE)
+projr_path_get("output", "figure", "plot.png", staged = FALSE)
 # "_output/figure/plot.png"
 
 # Use in code:

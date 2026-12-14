@@ -269,7 +269,7 @@ projr_yml_dir_license_update <- function(labels = NULL, profile = "default") {
     .yml_dir_set_license(new_config, label, profile)
 
     # Regenerate LICENSE file
-    path_dir <- projr_path_get_dir(label, safe = FALSE)
+    path_dir <- projr_path_get_dir(label, staged = FALSE)
     if (dir.exists(path_dir)) {
       .license_dir_write(path_dir, new_config)
     }
@@ -390,7 +390,7 @@ projr_license_create_manual <- function(
     }
 
     # Get directory path
-    path_dir <- projr_path_get_dir(label, safe = FALSE)
+    path_dir <- projr_path_get_dir(label, staged = FALSE)
     if (!dir.exists(path_dir)) {
       dir.create(path_dir, recursive = TRUE, showWarnings = FALSE)
     }
