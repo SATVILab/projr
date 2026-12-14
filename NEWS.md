@@ -14,6 +14,11 @@
   qualified when ambiguous (for example, `"local:reports"`). Omit it for
   automatic discovery. Register custom GitHub tags under `remotes.github`
   or download directly with `projr_get_github(repo = ..., tag = ...)` (#1384).
+* Use `projr_packages_restore()` to restore missing locked packages and
+  `projr_packages_install()` to install new analysis dependencies. Opt in
+  during builds with `build.r-packages` or `dev.r-packages`. Incomplete
+  preparation preserves the previous lockfile. Set
+  `settings.r.packages.must-work` to require success (#1355, #1383).
 * Standalone reports use the same Quarto wrapper or command line and the
   same R Markdown embedding options at every worker count (#1381).
 * Each R script, hook and standalone R Markdown document now starts in a

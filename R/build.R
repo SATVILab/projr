@@ -666,6 +666,9 @@ projr_build_dev <- function(
   time_start <- Sys.time()
 
   finish_log <- function(success) {
+    for (message in run$package_warnings) {
+      warning(message, call. = FALSE)
+    }
     .log_build_finalize(success, time_start)
     .log_history_add(build_type, bump_component, msg, success)
   }
@@ -1043,6 +1046,7 @@ projr_build_dev <- function(
     archive_local = archive_local,
     always_archive = always_archive
   )
+  .packages_prepare(output_run)
   .build_pre_check_prerequisites(
     output_run,
     engines,

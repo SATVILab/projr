@@ -161,6 +161,7 @@ build:
       conflict: error              # error | local | remote
 
 dev:
+  r-packages: {restore: false, install: false}
   steps: [prepare.R]               # replaced whole; default build.steps
   hooks:
     pre: hooks/dev-setup.R
@@ -241,6 +242,12 @@ settings:
   cache-content: false             # enable the verified file cache
   r:
     version: ">= 4.3"             # optional
+    packages:
+      tool: auto                   # auto | renv | renvvv | pak
+      restore: missing             # missing | exact
+      install: missing
+      snapshot: pre-and-post       # pre | post | pre-and-post
+      must-work: auto              # auto | true | false, or a mapping
   python:
     version: ">= 3.10, < 3.13"   # optional
   version-format: major.minor.patch-dev  # default major.minor.patch-dev
@@ -430,6 +437,8 @@ These keys apply to production builds unless the notes say otherwise.
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
+| `build.r-packages.restore` | `true`, `false` | `false` | Restore locked R packages before analysis. |
+| `build.r-packages.install` | `true`, `false` | `false` | Discover and install missing dependencies after any restore. |
 | `build.steps` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` skips all scripts, documents and pipelines. Also used by development builds without `dev.steps`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
 | `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
@@ -559,6 +568,7 @@ takes precedence over the same setting for the whole of `build.source`, then
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
+| `dev.r-packages.restore`, `dev.r-packages.install` | `true`, `false` | `false` | Select these operations independently of the production build. |
 | `dev.steps` | As `build.steps` | `build.steps` | **Replaced whole.** Inheriting the production sequence skips pipeline and stage hooks. Explicit pipeline selections include them. |
 | `dev.hooks.pre`, `dev.hooks.post-output`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
 | `dev.clear-old-builds` | `true`, `false` | `false` | Deletes earlier build folders after a successful development build. |
@@ -731,6 +741,10 @@ in selection order. Each hook runs once per phase.
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
+| `settings.r.packages.tool` | `auto`, `renv`, `renvvv`, `pak` | `auto` | Automatic restore follows the lockfile format. Install uses renv for renv projects and pak otherwise. |
+| `settings.r.packages.restore` | `missing`, `exact` | `missing` | Keep installed versions and report differences, or also replace mismatched versions. |
+| `settings.r.packages.install` | `missing` | `missing` | Only request packages absent from the analysis libraries. |
+| `settings.r.packages.must-work` | `auto`, `true`, `false` or a mapping | `auto` | Apply one policy to all operations or set `restore`, `install` and `snapshot` individually. See [Preparing R analysis packages](configuration.html#preparing-r-analysis-packages). |
 | `settings.r.session` | `isolated` or `shared` | `isolated` | Start a process for each R script, hook and standalone R Markdown document. Sharing keeps one process per sequence and disables stage reuse. See [R sessions](scripts-and-hooks.html#r-sessions). |
 | `settings.r.startup` | `normal` or `exclude-user` | `normal` | Use ordinary site, project and home startup files. To keep only site and project files, choose `exclude-user`. See [startup files](scripts-and-hooks.html#startup-files). |
 | `settings.r.version` | Quoted, comma-separated numeric version comparisons | Unset | Both the calling and child R must satisfy every comparison. `"4.4"` includes all 4.4 patches. `"4.4.0"` pins one patch. |

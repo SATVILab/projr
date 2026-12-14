@@ -556,6 +556,57 @@ empty apart from renv, builds reuse the populated analysis library for this
 checkout. The build and its renderers use the same packages. A populated new
 library takes precedence, and explicit renv library settings are respected.
 
+### Preparing R analysis packages
+
+On a new checkout, restore pinned versions before installing newly introduced
+dependencies. To run both operations during development, use
+
+```yaml
+dev:
+  r-packages:
+    restore: true
+    install: true
+settings:
+  r:
+    packages:
+      must-work:
+        restore: true
+```
+
+Use the same switches under `build.r-packages` for production. Both switches
+default to false in each mode. Choosing a tool or failure policy leaves them
+off. Run either operation separately with `projr_packages_restore()` or
+`projr_packages_install()`. Both respect the active profile.
+
+- **Restore** reads the selected renv lockfile without scanning scripts. In
+  ordinary projects it uses `.projr/renv.lock` or pak's `.projr/pkg.lock`.
+  If both exist, the last build's successful snapshot identifies the file.
+  With no suitable file, restore reports a failure. The default
+  `settings.r.packages.restore: missing` keeps installed packages and
+  reports version differences. Choose `exact` to replace differing versions
+  too. Neither choice removes unrelated packages.
+- **Install** looks for missing packages, including dependencies absent
+  from the lockfile. In an ordinary project, projr reads a package's
+  `DESCRIPTION` or scans analysis code. In renv projects, implicit discovery
+  scans source, explicit discovery reads `DESCRIPTION`, and a custom filter
+  supplies its own list. The all-packages strategy has no missing packages
+  to discover. The automatic tool is renv in a renv project and pak
+  elsewhere. Set `settings.r.packages.tool` to `renv`, `renvvv` or `pak` to
+  choose a tool. Keep the matching lockfile format for restore.
+
+With `settings.r.packages.must-work: auto`, builds report incomplete operations
+in the summary and continue. Standalone commands stop. Use `true` to stop or
+`false` to warn in both cases. A mapping overrides individual operations and
+omitted entries use `auto`. The example above requires restore to succeed.
+Successful installs may remain after a failure. Retry to pick up unresolved
+packages. Incomplete preparation prevents replacement of the last good
+lockfile. Production build records list the outcomes under `r_packages`.
+
+Build requirements such as a selected renderer still have to be available.
+A missing package in an unused script can produce a warning, while an
+analysis that actually needs it can still fail. To update packages deliberately,
+call a native tool such as `renv::update(prompt = FALSE)` in a pre-build hook.
+
 ### Build requirements
 
 Use `projr_build_check_packages()` to check production dependencies without

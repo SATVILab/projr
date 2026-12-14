@@ -691,7 +691,9 @@ projr_yml_check <- function(profile = NULL) {
 .yml_build_check <- function(profile) {
   .yml_build_check_label(profile)
   .yml_build_check_git(profile)
-  .yml_build_check_renv(profile)
+  .packages_settings(profile)
+  .packages_selection(TRUE, profile)
+  .packages_selection(FALSE, profile)
   .python_environment_settings(profile)
   .yml_build_check_dest(profile)
   .yml_build_check_source(profile)
@@ -719,7 +721,7 @@ projr_yml_check <- function(profile = NULL) {
       "hf",
       "cite",
       "restrictions",
-      "renv",
+      "r-packages",
       "python",
       "dest",
       "source",
@@ -765,14 +767,6 @@ projr_yml_check <- function(profile = NULL) {
   if ("tag" %in% names(yml_git)) {
     .yml_git_check_tag(yml_git[["tag"]])
   }
-  invisible(TRUE)
-}
-
-# build: renv
-# ----------------------
-
-.yml_build_check_renv <- function(profile) {
-  .yml_renv_get(profile)
   invisible(TRUE)
 }
 
@@ -1251,7 +1245,7 @@ projr_yml_check <- function(profile = NULL) {
   if (!is.null(nm_vec) && length(nm_vec) > 0) {
     .assert_in(
       nm_vec,
-      c("steps", "hooks", "clear-old-builds", "clear-staging")
+      c("steps", "hooks", "clear-old-builds", "clear-staging", "r-packages")
     )
   }
   .assert_flag(yml_dev[["clear-old-builds"]], nm = "dev.clear-old-builds")

@@ -193,13 +193,13 @@ reference:
   - projr_unignore_manual_file_git
   - projr_unignore_manual_file_rbuild
 
-- title: renv helpers
-  desc: Functions for managing renv dependencies
+- title: R analysis packages
+  desc: Prepare and check the analysis environment
   contents:
-  - projr_renv_restore
-  - projr_renv_restore_and_update
+  - projr_packages_restore
+  - projr_packages_install
+  - projr_packages_snapshot
   - projr_renv_test
-  - projr_renv_update
 
 - title: Data helpers
   desc: Functions for managing project data
