@@ -162,10 +162,24 @@
     }
     parent <- next_parent
   }
-  staging <- if (
-    allow_parent && file.exists(file.path(path, .staging_subtree))
-  ) {
-    .staging_subtree
+  staging <- NULL
+  if (allow_parent) {
+    # A different checkout or inactive profile may own staging deeper
+    # in this tree. Replacing a parent would discard their work.
+    nested <- setdiff(.path_marker_roots(path, .staging_subtree), path)
+    if (length(nested)) {
+      stop(
+        "Directory ",
+        path,
+        " contains nested build staging at ",
+        file.path(nested[[1L]], .staging_subtree),
+        ". Choose a separate directory.",
+        call. = FALSE
+      )
+    }
+    if (file.exists(file.path(path, .staging_subtree))) {
+      staging <- .staging_subtree
+    }
   }
   if (!length(stores)) {
     return(staging)

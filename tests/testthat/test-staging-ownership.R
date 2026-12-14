@@ -48,6 +48,19 @@ test_that("staging nested deeper under an archived cache blocks publication and 
     "cache-shared.*staging"
   )
   expect_identical(readLines(file), "private")
+
+  # The checkout owning this staging need not be in the active profile.
+  cfg$directories[["cache-stage"]] <- NULL
+  yaml::write_yaml(cfg, "_projr.yml")
+  expect_error(
+    .manifest_hash_label("cache-shared", TRUE),
+    "nested build staging"
+  )
+  expect_error(
+    projr_restore("cache-shared", "0.0.1", "archive", clear = TRUE),
+    "nested build staging"
+  )
+  expect_identical(readLines(file), "private")
 })
 
 test_that("direct CAS publication excludes all checkouts' staging from a cache", {
