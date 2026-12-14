@@ -402,7 +402,10 @@ projr_ignore_auto <- function() {
     paste(.regex_escape(suffixes), collapse = "|"),
     ")$"
   )
-  paths <- setdiff(list.files(.path_get(), pattern = pattern), keep)
+  paths <- setdiff(
+    list.files(.path_get(), pattern = pattern, ignore.case = TRUE),
+    keep
+  )
   paths[!dir.exists(.path_get(paths))]
 }
 
