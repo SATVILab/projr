@@ -101,7 +101,7 @@ test_that("a failed development build releases its configuration snapshot", {
   expect_identical(Sys.getenv("PROJR_RUN_CONFIG"), "")
 })
 
-test_that("a nested build selects its own profile and restores the outer snapshot", {
+test_that("only another checkout can start a build with its own profile", {
   skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
@@ -121,8 +121,16 @@ test_that("a nested build selects its own profile and restores the outer snapsho
   snapshot <- Sys.getenv("PROJR_RUN_CONFIG")
   writeLines("dev: {scripts: []}", "_projr-outer.yml")
 
-  projr_build_dev(project = root, profile = "inner")
-  expect_identical(readLines("ran.txt"), "inner")
+  expect_error(
+    projr_build_dev(project = root, profile = "inner"),
+    class = "projr_build_locked"
+  )
+  expect_false(file.exists("ran.txt"))
+  other <- withr::local_tempdir()
+  fs::file_copy(c("_projr.yml", "_projr-inner.yml", "inner.R"), other)
+  projr_build_dev(project = other, profile = "inner")
+  expect_identical(readLines(file.path(other, "ran.txt")), "inner")
+  expect_true(.build_lock_is_own(.build_lock_path(root)))
   expect_identical(Sys.getenv("PROJR_RUN_CONFIG"), snapshot)
   expect_identical(projr_profile_get(), "outer")
   expect_identical(projr_yml_get()$dev$scripts, "outer.R")

@@ -24,16 +24,33 @@ test_that("a build claim is exclusive and released by its owner only", {
   expect_true(file.exists(path))
 })
 
-test_that("a build inside the claiming build shares its claim", {
+test_that("only helpers can reuse a build claim in the same session", {
   skip_if(.is_test_select())
   withr::local_envvar(PROJR_BUILD_LOCK = NA)
   root <- withr::local_tempdir()
   path <- .build_lock_path(root)
   release <- .build_lock_acquire(root)
-  # README rendering, hooks and scripts inherit the owner's attempt ID.
+  owner <- .build_lock_read(path)
+  writeLines("build: {git: false, scripts: []}", file.path(root, "_projr.yml"))
+  dir.create(file.path(root, "reports"))
+  alias <- file.path(root, "reports", "..")
+  error <- expect_error(
+    projr_build_patch(project = alias, pipeline = "other"),
+    class = "projr_build_locked"
+  )
+  expect_match(
+    conditionMessage(error),
+    as.character(fs::path_real(root)),
+    fixed = TRUE
+  )
+  expect_match(conditionMessage(error), "PID .*elapsed .*named pipeline")
+  expect_error(
+    .build_lock_acquire(root, reuse = FALSE),
+    class = "projr_build_locked"
+  )
   inner <- .build_lock_acquire(root)
   inner()
-  expect_true(file.exists(path))
+  expect_identical(.build_lock_read(path), owner)
   release()
   expect_false(file.exists(path))
   expect_identical(Sys.getenv("PROJR_BUILD_LOCK", unset = NA), NA_character_)
@@ -43,6 +60,112 @@ test_that("a build inside the claiming build shares its claim", {
   writeLines('{"attempt_id":"attempt-other"}', path)
   withr::local_envvar(PROJR_BUILD_LOCK = "attempt-mine")
   expect_error(.build_lock_acquire(root), class = "projr_build_locked")
+})
+
+test_that("a script and parallel branches can catch a nested build refusal", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "settings: {parallel: {enabled: true, workers: 2}}",
+      "build: {git: false, scripts: [], hooks: {pre: inner.R}}",
+      "dev: {scripts: [first.R, {parallel: [a.R, b.R]}]}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("0.1.0", "VERSION")
+  writeLines("file.create('inner-ran')", "inner.R")
+  writeLines(
+    c(
+      'lock <- ".projr/build.lock"',
+      'owner <- readLines(lock, warn = FALSE)',
+      'error <- tryCatch(projr::projr_build_patch(project = "."), projr_build_locked = identity)',
+      'stopifnot(inherits(error, "projr_build_locked"), identical(readLines(lock, warn = FALSE), owner))',
+      'stopifnot(projr::projr_version_get() == "0.1.0")'
+    ),
+    "check.R"
+  )
+  writeLines(
+    c(
+      'stopifnot(nzchar(Sys.getenv("PROJR_BUILD_LOCK")))',
+      'source("check.R")',
+      'writeLines(owner, "original")'
+    ),
+    "first.R"
+  )
+  package <- getNamespaceInfo(asNamespace("projr"), "path")
+  for (branch in c("a", "b")) {
+    writeLines(
+      c(
+        'stopifnot(Sys.getenv("PROJR_PARALLEL_WORKER") == "true")',
+        if (file.exists(file.path(package, "R", "build-lock.R"))) {
+          sprintf(
+            'pkgload::load_all(%s, quiet = TRUE, compile = FALSE)',
+            deparse(package)
+          )
+        },
+        'source("check.R")',
+        sprintf('writeLines(owner, "%s")', branch)
+      ),
+      paste0(branch, ".R")
+    )
+  }
+  expect_true(projr_build_dev(project = root))
+  expect_identical(readLines("a"), readLines("original"))
+  expect_identical(readLines("b"), readLines("original"))
+  expect_false(file.exists("inner-ran"))
+  expect_identical(readLines("VERSION"), "0.1.0")
+  expect_false(file.exists(.build_lock_path(root)))
+})
+
+test_that("same-version worktrees have independent builds but respect an archive claim", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  archive <- as.character(fs::path_real(withr::local_tempdir()))
+  other <- withr::local_tempdir()
+  yaml::write_yaml(
+    list(
+      directories = list(output = list(path = "out")),
+      remotes = list(local = list(archive = list(path = archive))),
+      build = list(git = FALSE, scripts = list(), dest = "archive")
+    ),
+    "_projr.yml"
+  )
+  writeLines("0.1.0", "VERSION")
+  processx::run("git", c("init", "--quiet"))
+  processx::run("git", c("add", "VERSION", "_projr.yml"))
+  processx::run("git", c("commit", "-m", "Initial"))
+  processx::run("git", c("worktree", "add", "--detach", other))
+  release <- .build_lock_acquire(root)
+  withr::defer(release())
+  staged <- projr_path_get("output", "result.txt")
+  writeLines("original", staged)
+  writeLines(
+    'writeLines("other", projr::projr_path_get("output", "result.txt"))',
+    file.path(other, "analysis.R")
+  )
+  expect_true(projr_build_dev(project = other, scripts = "analysis.R"))
+  expect_identical(readLines(staged), "original")
+  expect_identical(readLines(file.path(other, staged)), "other")
+  expect_true(.build_lock_is_own(.build_lock_path(root)))
+  expect_false(file.exists(.build_lock_path(other)))
+
+  publish <- .pub_claim("local", archive)
+  withr::defer(publish())
+  marker <- .build_lock_path(archive)
+  owner <- .build_lock_read(marker)
+  error <- expect_error(
+    projr_build_patch(project = other),
+    class = "projr_build_locked"
+  )
+  expect_match(conditionMessage(error), archive, fixed = TRUE)
+  expect_identical(.build_lock_read(marker), owner)
+  expect_false(file.exists(.build_lock_path(other)))
 })
 
 test_that("a stale empty listing cannot delete a newer claim", {
