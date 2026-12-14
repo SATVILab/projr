@@ -280,3 +280,21 @@ test_that("invalid R session and startup policies fail before any writes", {
     expect_identical(list.files(all.files = TRUE, no.. = TRUE), "_projr.yml")
   }
 })
+
+test_that("R inventories retain project paths but omit external directories", {
+  withr::local_dir(withr::local_tempdir())
+  close <- .build_user_start(r = list(session = "isolated", startup = "normal"))
+  withr::defer(close())
+  local_mocked_bindings(.log_build_append = function(...) NULL)
+  for (path in c(
+    "../private/place.R",
+    as.character(fs::path_abs("sensitive/job.R")),
+    "reports/analysis.R"
+  )) {
+    .analysis_record(list(type = "r", path = path), list(), list())
+  }
+  expect_identical(
+    vapply(.build_user_state$current$analysis$steps, `[[`, "", "path"),
+    c("place.R", "job.R", "reports/analysis.R")
+  )
+})

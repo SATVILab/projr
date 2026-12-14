@@ -233,6 +233,9 @@
 
 .analysis_record <- function(step, inventory, changes) {
   run <- .build_user_state$current
+  if (fs::is_absolute_path(step$path) || startsWith(step$path, "../")) {
+    step$path <- basename(step$path)
+  }
   record <- run$analysis
   for (key in c("inventories", "changes")) {
     item <- if (key == "inventories") inventory else changes
