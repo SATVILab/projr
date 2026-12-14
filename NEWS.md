@@ -6,7 +6,7 @@
   `build.restrictions.not_behind_git` in YAML. Development builds manage their
   own version and leave final outputs in place. Use `clear_staging` to control
   development cleanup.
-/^>>>>>>> origin/main$/d
+
 * `projr_reproduce()` now runs the edited analysis with local inputs and the
   current project environment. Supply `repo = "."`, `path` or `commit` for a
   fresh clone. Compare inputs, outputs and documents separately. An input
