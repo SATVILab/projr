@@ -244,7 +244,16 @@
   errors <- character(length(paths))
   status <- integer(length(paths))
   pending <- seq_along(paths)
+  queued <- list()
   on.exit({
+    # A signer can fail while an earlier PUT is already at the server.
+    # Let that request settle before the caller rolls back the publication.
+    for (handle in queued) {
+      curl::multi_cancel(handle)
+    }
+    if (upload && length(curl::multi_list(pool))) {
+      try(curl::multi_run(pool = pool), silent = TRUE)
+    }
     for (handle in curl::multi_list(pool)) {
       curl::multi_cancel(handle)
     }
@@ -257,6 +266,7 @@
     for (i in pending) {
       # Sign only when a connection is available, including on retries.
       if (length(curl::multi_list(pool)) >= concurrency) {
+        queued <- list()
         curl::multi_run(pool = pool, poll = TRUE)
       }
       url <- if (is.function(urls)) urls(i) else urls[[i]]
@@ -319,8 +329,10 @@
           },
           pool = pool
         )
+        if (upload) queued[[length(queued) + 1L]] <<- handle
       })
     }
+    queued <- list()
     curl::multi_run(pool = pool)
     pending <- pending[
       status[pending] == 429L |

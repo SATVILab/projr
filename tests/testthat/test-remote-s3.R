@@ -746,6 +746,48 @@ test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
   paste0("http://127.0.0.1:", port)
 }
 
+test_that("S3 signing failures settle earlier uploads before rollback", {
+  url <- .test_s3_server()
+  withr::local_envvar(PROJR_S3_CONCURRENCY = "2")
+  local_mocked_bindings(
+    .s3_client = function() {
+      list(generate_presigned_url = function(client_method, params, ...) {
+        if (params$Key == "fail") {
+          stop("sign failed")
+        }
+        paste0(
+          url,
+          "/",
+          params$Key,
+          "?signature=",
+          curl::curl_escape(params$ContentMD5)
+        )
+      })
+    },
+    .s3_bucket = function() "bucket"
+  )
+  source <- withr::local_tempfile()
+  writeLines("new", source)
+  expect_error(
+    .s3_put_many(rep(source, 2L), c("unsent", "fail")),
+    "sign failed"
+  )
+  expect_error(
+    .s3_put_many(rep(source, 3L), c("slow", "quick", "fail")),
+    "sign failed"
+  )
+  stats <- curl::curl_fetch_memory(paste0(url, "/stats"))
+  state <- jsonlite::fromJSON(rawToChar(stats$content))
+  expect_identical(state$active$PUT, 0L)
+  expect_null(state$counts$PUT$unsent)
+  writeBin(charToRaw("previous"), source)
+  .s3_put_many(source, "slow")
+  expect_identical(
+    curl::curl_fetch_memory(paste0(url, "/slow"))$content,
+    charToRaw("previous")
+  )
+})
+
 test_that("S3 payload transfers are bounded and retry only transient errors", {
   url <- .test_s3_server()
   local_mocked_bindings(
