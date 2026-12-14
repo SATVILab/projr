@@ -126,7 +126,7 @@ test_that("wildcards leave renderer files beside unselected documents alone", {
     c(
       "files: {output: '**'}",
       "directories: {scripts: {path: scripts}}",
-      "pipelines: {optional: {scripts: reports/extra.qmd}}"
+      "pipelines: {optional: {steps: reports/extra.qmd}}"
     ),
     "_projr.yml"
   )
