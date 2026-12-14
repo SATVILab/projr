@@ -36,6 +36,10 @@
   qualified when ambiguous (for example, `"local:reports"`). Omit it for
   automatic discovery. Register custom GitHub tags under `remotes.github`
   or download directly with `projr_get_github(repo = ..., tag = ...)` (#1384).
+* Projr signs S3 transfers when a connection becomes available and signs
+  each retry again. Set `path-style: false` to request bucket hostnames on
+  custom HTTPS endpoints with a compatible SDK. Custom endpoints still use
+  path style by default (#1312).
 * Use `projr_packages_restore()` to restore missing locked packages and
   `projr_packages_install()` to install new analysis dependencies. Opt in
   during builds with `build.r-packages` or `dev.r-packages`. Incomplete

@@ -466,6 +466,48 @@ test_that("S3 clients refresh between standalone reads and failed builds", {
   expect_identical(used, c("one", "two", "three"))
 })
 
+test_that("S3 honors the requested addressing mode when signing for a custom endpoint", {
+  skip_if_not_installed("paws.storage")
+  withr::local_envvar(
+    AWS_ACCESS_KEY_ID = "fake",
+    AWS_SECRET_ACCESS_KEY = "fake",
+    AWS_SESSION_TOKEN = "",
+    AWS_CONFIG_FILE = tempfile(),
+    AWS_SHARED_CREDENTIALS_FILE = tempfile()
+  )
+  .test_s3_project(list(bucket = "sample-bucket"), list())
+  address <- function(path_style, endpoint = "https://objects.example.org") {
+    projr_yml_remote_add_s3(
+      "store",
+      bucket = "sample-bucket",
+      endpoint = endpoint,
+      path_style = path_style,
+      overwrite = TRUE,
+      dest = FALSE
+    )
+    target <- projr_yml_get()$remotes$s3$store
+    url <- .with_s3_target(target, .s3_presign("get_object", "folder/file"))
+    sub("[?].*$", "", url)
+  }
+  path <- "https://objects.example.org/sample-bucket/folder/file"
+  expect_identical(address(NULL), path)
+  expect_identical(address(TRUE), path)
+  expect_identical(
+    address(FALSE),
+    if ("s3_virtual_address" %in% names(formals(paws.storage::config))) {
+      "https://sample-bucket.objects.example.org/folder/file"
+    } else {
+      path
+    }
+  )
+  expect_identical(
+    address(FALSE, "http://127.0.0.1:9"),
+    "http://127.0.0.1:9/sample-bucket/folder/file"
+  )
+  expect_match(address(NULL, NULL), "^https://sample-bucket[.]s3[.]")
+  expect_match(address(TRUE, NULL), "/sample-bucket/folder/file$")
+})
+
 test_that("S3 presigning uses the remote profile and signs PUT checksums", {
   skip_if_not_installed("paws.storage")
   dir <- withr::local_tempdir()
@@ -687,7 +729,7 @@ test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
   expect_false(any(grepl("^objects/", left) & !grepl("[0-9a-f]{62}$", left)))
 })
 
-test_that("S3 payload transfers are bounded and retry only transient errors", {
+.test_s3_server <- function(env = parent.frame()) {
   skip_if(.is_test_cran())
   python <- .python_find(c("python3", "python"))
   skip_if(!nzchar(python), "Python 3 is required for the local HTTP fixture")
@@ -697,11 +739,15 @@ test_that("S3 payload transfers are bounded and retry only transient errors", {
     stdout = "|",
     cleanup_tree = TRUE
   )
-  withr::defer(server$kill())
+  withr::defer(server$kill(), envir = env)
   server$poll_io(5000)
   port <- server$read_output_lines(n = 1)
   expect_length(port, 1L)
-  url <- paste0("http://127.0.0.1:", port)
+  paste0("http://127.0.0.1:", port)
+}
+
+test_that("S3 payload transfers are bounded and retry only transient errors", {
+  url <- .test_s3_server()
   local_mocked_bindings(
     .s3_client = function() {
       list(generate_presigned_url = function(client_method, params, ...) {
@@ -771,6 +817,94 @@ test_that("S3 payload transfers are bounded and retry only transient errors", {
     .s3_put_many(file.path(source, files), keys),
     "PROJR_S3_PART_SIZE must be positive",
     fixed = TRUE
+  )
+})
+
+test_that("S3 signs queued payloads and retries when their connection is free", {
+  skip_if_not_installed("paws.storage")
+  url <- .test_s3_server()
+  withr::local_envvar(
+    PROJR_S3_CONCURRENCY = "1",
+    PROJR_MAX_DOWNLOAD_SIZE = "none"
+  )
+  project <- .test_s3_project(list(bucket = "bucket", endpoint = url), list())
+  writeLines("retry", "_raw_data/503")
+  writeLines("queued", "_raw_data/queued")
+  # Keep direct SDK writes in memory. TRUE marks keys held by the HTTP server.
+  get <- .s3_get
+  objects <- new.env(parent = emptyenv())
+  local_mocked_bindings(
+    .s3_new_client = function(config) {
+      list(
+        head_bucket = function(...) list(),
+        head_object = function(Key, ...) {
+          if (is.null(objects[[Key]])) {
+            stop("NoSuchKey")
+          }
+          list(ETag = digest::digest(objects[[Key]]))
+        },
+        list_objects_v2 = function(Prefix, ...) {
+          keys <- names(objects)
+          list(
+            Contents = lapply(keys[startsWith(keys, Prefix)], function(key) {
+              list(Key = key)
+            })
+          )
+        },
+        put_object = function(Key, Body, IfNoneMatch, ...) {
+          objects[[Key]] <- Body
+        },
+        delete_objects = function(Delete, ...) {
+          for (object in Delete$Objects) {
+            rm(list = object$Key, envir = objects)
+          }
+          list()
+        },
+        generate_presigned_url = function(client_method, params, expires_in) {
+          clock <- curl::curl_fetch_memory(paste0(url, "/clock"))
+          expires <- as.numeric(rawToChar(clock$content)) + expires_in
+          if (client_method == "put_object") {
+            objects[[params$Key]] <- TRUE
+          }
+          paste0(
+            url,
+            "/",
+            params$Key,
+            "?expires=",
+            expires,
+            "&signature=",
+            curl::curl_escape(params$ContentMD5 %||% "fixture")
+          )
+        }
+      )
+    },
+    .s3_get = function(key, path) {
+      if (isTRUE(objects[[key]])) {
+        return(get(key, path))
+      }
+      if (is.null(objects[[key]])) {
+        stop("NoSuchKey")
+      }
+      fs::dir_create(dirname(path))
+      writeBin(objects[[key]], path)
+    }
+  )
+  projr_build_patch(project = project)
+  out <- projr_get(
+    "s3",
+    remote = "store",
+    label = "raw-data",
+    out = withr::local_tempdir()
+  )
+  stats <- curl::curl_fetch_memory(paste0(url, "/stats"))
+  counts <- jsonlite::fromJSON(rawToChar(stats$content))$counts
+  expect_identical(counts$PUT[["503"]], 2L)
+  expect_identical(counts$GET[["503"]], 2L)
+  files <- list.files("_raw_data")
+  expect_identical(list.files(out), files)
+  expect_identical(
+    unname(tools::md5sum(file.path(out, files))),
+    unname(tools::md5sum(file.path("_raw_data", files)))
   )
 })
 

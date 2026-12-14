@@ -239,10 +239,11 @@
     host_con = concurrency,
     multiplex = FALSE
   )
-  resources <- vector("list", length(urls))
-  errors <- character(length(urls))
-  status <- integer(length(urls))
-  pending <- seq_along(urls)
+  host <- NULL
+  resources <- vector("list", length(paths))
+  errors <- character(length(paths))
+  status <- integer(length(paths))
+  pending <- seq_along(paths)
   on.exit({
     for (handle in curl::multi_list(pool)) {
       curl::multi_cancel(handle)
@@ -254,11 +255,19 @@
 
   for (attempt in seq_len(4L)) {
     for (i in pending) {
+      # Sign only when a connection is available, including on retries.
+      if (length(curl::multi_list(pool)) >= concurrency) {
+        curl::multi_run(pool = pool, poll = TRUE)
+      }
+      url <- if (is.function(urls)) urls(i) else urls[[i]]
+      if (!upload && is.null(host)) {
+        host <- .transfer_host(url)
+      }
       local({
         index <- i
         path <- paths[[index]]
         handle <- .http_handle()
-        curl::handle_setopt(handle, url = urls[[index]], pipewait = FALSE)
+        curl::handle_setopt(handle, url = url, pipewait = FALSE)
         errors[[index]] <<- ""
         status[[index]] <<- 0L
         writer <- function(...) invisible(NULL)
@@ -341,23 +350,23 @@
       call. = FALSE
     )
   }
+  invisible(host)
 }
 
 # Download concurrently, retaining the usual transfer log and empty files.
 .download_many <- function(urls, paths, labels, concurrency) {
   started <- Sys.time()
-  .http_transfer_many(urls, paths, labels, concurrency)
+  host <- .http_transfer_many(urls, paths, labels, concurrency)
   # An empty response leaves the lazily opened writer's file uncreated.
   missing <- !file.exists(paths)
   if (any(missing) && !all(file.create(paths[missing]))) {
     stop("Could not create empty download files.", call. = FALSE)
   }
-  if (.transfer_log_active() && length(urls)) {
+  if (.transfer_log_active() && length(paths)) {
     seconds <- as.numeric(difftime(Sys.time(), started, units = "secs"))
     size <- .transfer_size_format(sum(file.size(paths)))
     duration <- .transfer_duration_format(seconds)
-    host <- .transfer_host(urls[[1L]])
-    count <- length(urls)
+    count <- length(paths)
     .cli_debug("Downloaded {count} file(s) from {host}: {size} in {duration}")
   }
   invisible(paths)

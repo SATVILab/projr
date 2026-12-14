@@ -146,8 +146,11 @@ credentials separately and omit query strings and fragments.}
 \item{aws_profile}{character or NULL. Profile in your AWS credentials file.
 Credentials are never written to \verb{_projr.yml}.}
 
-\item{path_style}{logical or NULL. Path-style requests; on by default when
-\code{endpoint} is set.}
+\item{path_style}{logical or NULL. TRUE puts the bucket in the URL path.
+NULL uses path style with an explicit \code{endpoint} and the SDK default
+otherwise. FALSE requests a bucket hostname where supported. Custom
+endpoints require HTTPS, a compatible bucket name and a version of
+\code{paws.storage} that supports \code{s3_virtual_address} for bucket hostnames.}
 
 \item{repo_type}{"dataset", "model" or "bucket". Hugging Face storage type.
 Default (NULL) is "dataset".}

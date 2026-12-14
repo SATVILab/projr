@@ -58,8 +58,11 @@
 #' @param region character or NULL. Defaults to `us-east-1`.
 #' @param aws_profile character or NULL. Profile in your AWS credentials file.
 #'   Credentials are never written to `_projr.yml`.
-#' @param path_style logical or NULL. Path-style requests; on by default when
-#'   `endpoint` is set.
+#' @param path_style logical or NULL. TRUE puts the bucket in the URL path.
+#'   NULL uses path style with an explicit `endpoint` and the SDK default
+#'   otherwise. FALSE requests a bucket hostname where supported. Custom
+#'   endpoints require HTTPS, a compatible bucket name and a version of
+#'   `paws.storage` that supports `s3_virtual_address` for bucket hostnames.
 #' @param structure "archive" (default), "latest", or "cas" for a content-addressed tree archive.
 #' @param path_append_label logical or NULL. Whether each label gets its own
 #'   directory. Default (NULL) is TRUE.
