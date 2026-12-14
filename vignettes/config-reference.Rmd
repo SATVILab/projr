@@ -174,11 +174,14 @@ pipelines:
     stages:                        # instead of steps
       fit:
         steps: [fit.R]             # required; replaced whole
-        inputs: [raw-data]         # directory labels
-        outputs: [output]          # required unless always-run
-        files: [R/helpers.R]       # extra dependency paths or globs
+        raw:                       # or raw: raw-data for just the directory
+          directories: [raw-data]
+          files: [raw, R/helpers.R] # group labels, paths or globs
+        output:                    # required for reuse
+          directories: output
+          files: output-model      # registered output group
         hooks: {post: hooks/check-fit.R}
-        always-run: false          # default false
+        reuse: true                # default false
 
 remotes:
   content: [raw-data, output]      # default content for selected remotes
@@ -305,7 +308,7 @@ document outputs and intermediates, including documents a build does not run.
 projr never hashes, stages, clears or archives them, and they cannot be stage
 inputs or outputs. Refer to a file in one as `"@<label>/<path>"` (quoted, as
 it starts with `@`) in `build.steps`, `dev.steps`, hooks, pipeline scripts
-and stage `steps`, `hooks` and `files`.
+and stage `steps`, `hooks` and `raw.files`.
 See [directory declarations](configuration.html#directory-declarations).
 
 | Key | Values | Default | Notes |
@@ -673,15 +676,16 @@ order. Unknown names and unmatched globs are errors. See
 | `pipelines.<name>.steps` | Paths, globs, exclusions and parallel groups | None | **Replaced whole.** |
 | `pipelines.<name>.hooks.pre`, `.post-output`, `.post`, `.both` | Path or list | None | Build-wide hooks, as under `build.hooks`. |
 | `pipelines.<name>.stages.<stage>.steps` | Paths, globs, exclusions and parallel groups | None | Required. **Replaced whole.** Stage names cannot contain `:` or `,`. |
-| `pipelines.<name>.stages.<stage>.inputs` | List of directory labels | None | |
-| `pipelines.<name>.stages.<stage>.outputs` | List of directory labels | None | Required unless `always-run: true`. Each label has one producing stage. |
-| `pipelines.<name>.stages.<stage>.files` | List of paths or globs | None | Extra dependencies. Each entry must match a file. |
+| `pipelines.<name>.stages.<stage>.raw` | Directory label, list of labels or mapping | None | A mapping accepts `directories` and/or `files`. Each takes a string or list. |
+| `pipelines.<name>.stages.<stage>.raw.files` | File group labels, paths or globs | None | An exact group name selects every member. Prefix a path with `./` to bypass group lookup. Each entry must match at consumption. |
+| `pipelines.<name>.stages.<stage>.output` | Directory label, list of labels or mapping | None | Use `directories` and/or `files` as for `raw`. Each label has one producing stage. |
+| `pipelines.<name>.stages.<stage>.output.files` | Output file group label or list | None | Register each group under top-level `files`. |
 | `pipelines.<name>.stages.<stage>.hooks.pre`, `.post`, `.both` | Path or list | None | Run around the stage. |
-| `pipelines.<name>.stages.<stage>.always-run` | `true`, `false` | `false` | Runs the stage even when its signature matches. |
+| `pipelines.<name>.stages.<stage>.reuse` | `true`, `false` | `false` | Opt in to skipping a stage when its signature and verified outputs match. Requires at least one declared output. |
 
+Stages run in declaration order. Declare each producer before its consumers.
 In each phase, build or dev hooks run first, then selected pipeline hooks
-in selection order. Each hook runs once per phase. Moving mapping keys
-does not change execution order.
+in selection order. Each hook runs once per phase.
 
 ## `settings`
 

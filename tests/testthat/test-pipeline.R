@@ -114,7 +114,7 @@ test_that("exclusions stay inside their own selection with and without stages", 
             if (inside) ", '!scratch.R'" else "",
             "]}"
           ),
-          "  empty: {stages: {nothing: {steps: [], always-run: true}}}",
+          "  empty: {stages: {nothing: {steps: []}}}",
           paste0(
             "build: {git: false, steps: [{pipeline: study}",
             extra,
@@ -160,7 +160,7 @@ test_that("dev replacement, inheritance and one-off selections keep hooks indepe
       "  analysis:",
       "    hooks: {pre: pre.R, post: post.R}",
       "    stages:",
-      "      model: {steps: fit.R, always-run: true, hooks: {pre: stage.R}}",
+      "      model: {steps: fit.R, hooks: {pre: stage.R}}",
       "  report: {steps: plot.R}",
       "build:",
       "  git: false",

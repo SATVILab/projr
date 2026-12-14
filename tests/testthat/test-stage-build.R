@@ -14,14 +14,14 @@
       "pipelines:",
       "  primary:",
       "    stages:",
+      "      fit: {steps: fit.R, raw: [raw-data], output: [cache-fit], reuse: true}",
       paste0(
         "      report: {steps: ",
         report,
-        ", inputs: [cache-fit], outputs: [",
+        ", raw: [cache-fit], output: [",
         label,
-        "]}"
+        "], reuse: true}"
       ),
-      "      fit: {steps: fit.R, inputs: [raw-data], outputs: [cache-fit]}",
       "build:",
       "  git: false",
       "  renv: never",
@@ -325,8 +325,8 @@ test_that("stage preflight checks overlaps at the proposed production and dev ve
             stages = list(
               fit = list(
                 steps = "fit.R",
-                inputs = "raw-data",
-                outputs = "output"
+                raw = "raw-data",
+                output = "output"
               )
             )
           )
@@ -372,7 +372,12 @@ test_that("stage file globs follow membership changes made by a build hook", {
       "directories: {cache-fit: {path: fit}}",
       "pipelines:",
       "  p:",
-      "    stages: {fit: {steps: fit.R, files: 'helpers/*.R', outputs: cache-fit}}",
+      "    stages:",
+      "      fit:",
+      "        steps: fit.R",
+      "        raw: {files: 'helpers/*.R'}",
+      "        output: cache-fit",
+      "        reuse: true",
       "dev: {steps: [{pipeline: p}], hooks: {pre: _prepare.R}}",
       "build: {git: false, renv: never}"
     ),
