@@ -298,3 +298,62 @@ test_that("R inventories retain project paths but omit external directories", {
     c("place.R", "job.R", "reports/analysis.R")
   )
 })
+
+
+test_that("failed R workers stop their own children before rollback", {
+  skip_if(.is_test_cran())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      'held <- filelock::lock("grandchild.lock")',
+      'file.create("grandchild.ready")',
+      'Sys.sleep(2)',
+      'writeLines("late", "managed/stable.txt")'
+    ),
+    "grandchild.R"
+  )
+  writeLines(
+    c(
+      'r <- file.path(R.home("bin"), "Rscript")',
+      'env <- Sys.getenv(c("PATH", "R_HOME", "HOME", "R_USER", "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE", "LANG"), unset = NA)',
+      'child <- processx::process$new(r, c("--vanilla", "grandchild.R"), env = env[!is.na(env)], cleanup = FALSE)',
+      'deadline <- Sys.time() + 5',
+      'while (!file.exists("grandchild.ready") && Sys.time() < deadline) Sys.sleep(.02)',
+      'stopifnot(file.exists("grandchild.ready"))',
+      'stop("worker failed")'
+    ),
+    "fail.R"
+  )
+  dir.create("managed")
+  for (policy in c("isolated", "shared")) {
+    unlink("grandchild.ready")
+    writeLines("original", "managed/stable.txt")
+    writeLines(
+      c(
+        paste0(
+          "settings: {r: {session: ",
+          policy,
+          "}, parallel: {enabled: true, workers: 2}}"
+        ),
+        "directories: {output: {path: managed}}",
+        "build: {git: false, renv: never, steps: [{parallel: [fail.R]}]}"
+      ),
+      "_projr.yml"
+    )
+    expect_error(
+      projr_build_patch(
+        "child cleanup test",
+        project = root,
+        clear_output = "never"
+      ),
+      "worker failed"
+    )
+    held <- filelock::lock("grandchild.lock", timeout = 0)
+    expect_false(is.null(held))
+    if (!is.null(held)) {
+      filelock::unlock(held)
+    }
+    expect_identical(readLines("managed/stable.txt"), "original")
+  }
+})

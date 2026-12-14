@@ -141,3 +141,65 @@ test_that("exclude-user keeps the project profile and renv library in hooks and 
   expect_true(projr_build_dev(project = root))
   expect_false(nzchar(Sys.getenv("FROM_PROJECT")))
 })
+
+test_that("exclude-user keeps project startup even when earlier files redirect selectors", {
+  skip_if(.is_test_cran())
+  home <- withr::local_tempdir()
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(
+    R_USER = home,
+    HOME = home,
+    R_ENVIRON = file.path(home, "Renviron.site"),
+    R_PROFILE = "",
+    STARTUP_TEST_ENV = NA,
+    STARTUP_TEST_PROFILE = NA
+  ))
+  writeLines("STARTUP_TEST_ENV=home", file.path(home, ".Renviron"))
+  writeLines(
+    "Sys.setenv(STARTUP_TEST_PROFILE='home')",
+    file.path(home, ".Rprofile")
+  )
+  writeLines("R_ENVIRON_USER=~/.Renviron", file.path(home, "Renviron.site"))
+  writeLines(
+    c("STARTUP_TEST_ENV=project", "R_PROFILE_USER=~/.Rprofile"),
+    ".Renviron"
+  )
+  writeLines("Sys.setenv(STARTUP_TEST_PROFILE='project')", ".Rprofile")
+  close <- .build_user_start(r = .r_interpreter(list(startup = "exclude-user")))
+  withr::defer(close())
+  expect_identical(
+    .build_user_call(
+      function() {
+        unname(Sys.getenv(c("STARTUP_TEST_ENV", "STARTUP_TEST_PROFILE")))
+      },
+      list()
+    ),
+    c("project", "project")
+  )
+})
+
+test_that("shared R workers retain the build version and changes made before a branch", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c(
+      "settings: {r: {session: shared}}",
+      "dev: {steps: [first.R, {parallel: [second.R]}, last.R]}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(c("StudyGroup=startup", "PROJR_BUILD_VERSION=v0.0.1"), ".Renviron")
+  writeLines(
+    c(
+      'writeLines(Sys.getenv("PROJR_BUILD_VERSION"),"version-seen")',
+      'Sys.setenv(StudyGroup="changed")'
+    ),
+    "first.R"
+  )
+  writeLines('writeLines(Sys.getenv("StudyGroup"), "branch-r")', "second.R")
+  writeLines('writeLines(Sys.getenv("StudyGroup"), "final")', "last.R")
+  writeLines("3.1.4", "VERSION")
+  expect_true(projr_build_dev(project = getwd()))
+  expect_identical(readLines("version-seen"), "v3.1.4")
+  expect_identical(readLines("branch-r"), "changed")
+  expect_identical(readLines("final"), "changed")
+})

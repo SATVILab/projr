@@ -68,9 +68,58 @@
   if (is.null(run$session)) {
     return(list(libraries = run$libraries %||% .libPaths(), env = Sys.getenv()))
   }
-  .build_user_call(
+  context <- .build_user_call(
     function() list(env = Sys.getenv(), libraries = .libPaths()),
     list()
+  )
+  context$changes <- .analysis_changes(Sys.getenv(), context$env)
+  context
+}
+
+.analysis_changes <- function(before, after) {
+  keys <- union(names(before), names(after))
+  old <- before[keys]
+  current <- after[keys]
+  changed <- which(is.na(old) != is.na(current) | old != current)
+  stats::setNames(unname(current[changed]), keys[changed])
+}
+
+# Run at site-profile time, before R chooses its user profile. A site
+# environment file may reset either selector, so choose both files explicitly.
+.analysis_startup <- function(paths) {
+  site_profile <- paths[[1L]]
+  if (!is.na(paths[[2L]])) {
+    Sys.setenv(R_ENVIRON = paths[[2L]])
+  }
+  project <- getwd()
+  if (is.na(site_profile)) {
+    Sys.unsetenv("R_PROFILE")
+  } else {
+    Sys.setenv(R_PROFILE = site_profile)
+  }
+  site <- function(key, name) {
+    path <- Sys.getenv(key, unset = "")
+    if (nzchar(path)) {
+      return(path)
+    }
+    etc <- R.home("etc")
+    arch <- file.path(paste0(etc, Sys.getenv("R_ARCH")), name)
+    if (file.exists(arch)) arch else file.path(etc, name)
+  }
+  for (path in c(
+    site("R_ENVIRON", "Renviron.site"),
+    file.path(project, ".Renviron")
+  )) {
+    if (file.exists(path)) readRenviron(path)
+  }
+  profile <- site("R_PROFILE", "Rprofile.site")
+  if (file.exists(profile)) {
+    sys.source(profile, envir = .GlobalEnv)
+  }
+  Sys.setenv(
+    R_ENVIRON_USER = file.path(project, ".Renviron"),
+    R_PROFILE_USER = file.path(project, ".Rprofile"),
+    RENV_CONFIG_USER_PROFILE = "FALSE"
   )
 }
 
@@ -134,16 +183,20 @@
       path
     }
     task$libraries <- context$libraries
-    task$shared <- shared
-    if (!is.null(task$source)) task$driver <- .libPaths()
+    if (!is.null(task$source)) {
+      task$driver <- .libPaths()
+    }
+    task$vars <- context$changes
   } else {
-    # Refresh parent build metadata without losing changes made in shared R.
-    keys <- union(names(session$parent_env), names(context$env))
-    old <- session$parent_env[keys]
-    current <- context$env[keys]
-    changed <- which(is.na(old) != is.na(current) | old != current)
-    task$vars <- stats::setNames(unname(current[changed]), keys[changed])
+    task$vars <- .analysis_changes(session$parent_env, context$env)
   }
+  # Startup and shared scripts cannot replace the orchestrator's run identity.
+  managed <- grep(
+    "^PROJR_(BUILD_|RUN_CONFIG$|PARALLEL_WORKER$)",
+    names(context$env),
+    value = TRUE
+  )
+  task$vars[managed] <- context$env[managed]
   session$busy <- TRUE
   session$step <- step
   session$cleanup <- cleanup
@@ -155,10 +208,30 @@
   }
   if (is.null(session$process)) {
     r <- .r_child()
+    env <- .analysis_env(context, r)
+    exclude <- identical(r$startup, "exclude-user")
+    if (exclude) {
+      startup <- file.path(session$folder, "Rprofile.site")
+      site <- unname(env[c("R_PROFILE", "R_ENVIRON")])
+      writeLines(
+        c(
+          "(",
+          deparse(.analysis_startup),
+          paste0(")(", paste(deparse(site), collapse = " "), ")")
+        ),
+        startup
+      )
+      env["R_PROFILE"] <- startup
+    }
     session$process <- processx::process$new(
       r$rscript,
-      c("-e", "base::readRDS(base::commandArgs(TRUE)[[1L]])()", launcher),
-      env = .analysis_env(context, r),
+      c(
+        if (exclude) "--no-environ",
+        "-e",
+        "base::readRDS(base::commandArgs(TRUE)[[1L]])()",
+        launcher
+      ),
+      env = env,
       stdout = session$logs[[1L]],
       stderr = session$logs[[2L]],
       cleanup_tree = TRUE,
@@ -170,7 +243,8 @@
 }
 
 .analysis_ready <- function(session) {
-  !session$process$is_alive() || (session$shared && file.exists(session$output))
+  !session$process$is_alive() ||
+    (!is.null(session$output) && file.exists(session$output))
 }
 
 .analysis_close <- function(session) {
@@ -181,7 +255,7 @@
     unlink(session$folder, recursive = TRUE)
     unlink(session$cleanup)
   })
-  if (session$shared && !session$busy && session$process$is_alive()) {
+  if (!is.null(session$folder) && !session$busy && session$process$is_alive()) {
     file.create(file.path(session$folder, "stop"))
     session$process$wait(250L)
   }
@@ -210,8 +284,8 @@
       call. = FALSE
     )
   }
-  session$busy <- FALSE
   response <- readRDS(session$output)
+  session$busy <- !is.null(response$failure)
   if (unlink(session$output)) {
     stop("Cannot remove the previous R step result.")
   }
@@ -287,7 +361,6 @@
       stop("Cannot remove the R step request.")
     }
     if (first) {
-      shared <- task$shared
       if (!is.null(task$source)) {
         .libPaths(task$driver, include.site = FALSE)
         getExportedValue("pkgload", "load_all")(
@@ -359,6 +432,7 @@
     if (!file.rename(pending, output)) {
       stop("Cannot return the R step result.")
     }
-    if (!shared) return(invisible(NULL))
+    # Stay alive until the parent has collected the result. On failure it
+    # needs the live process tree to stop children before restoring files.
   }
 }
