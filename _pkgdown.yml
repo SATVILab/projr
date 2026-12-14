@@ -55,6 +55,7 @@ reference:
   - projr_build_minor
   - projr_build_major
   - projr_build_unlock
+  - projr_build_recover
   - projr_publish_retry
   - projr_remote_prune
   - projr_reconcile

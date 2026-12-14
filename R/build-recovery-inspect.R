@@ -1,0 +1,391 @@
+# A path in a recovery journal is a claim, not permission to replace it.
+# Re-resolve configured outputs and protect any raw inputs still inside them.
+.recovery_check_target <- function(progress, name, entry) {
+  root <- progress$root
+  path <- .path_join_remote(root, name)
+  .project_write_path(path, root)
+  reserved <- if (entry$kind == "directory") {
+    .path_join_remote(path, unlist(entry$reserved, use.names = FALSE))
+  }
+  raw <- .build_clear_raw_conflict(path, reserved)
+  if (length(raw)) {
+    stop("overlaps raw input ", names(raw), " at ", raw)
+  }
+  if (entry$kind == "metadata") {
+    known <- c(
+      "VERSION",
+      "DESCRIPTION",
+      "R/sysdata.rda",
+      "CHANGELOG.md",
+      .build_recovery_generated,
+      .project_old_buildlogs,
+      .project_legacy_history,
+      "uv.lock",
+      "requirements.lock",
+      paste0(".projr/builds/v", progress$version, ".json")
+    )
+    if (!name %in% known && !grepl("^renv/profiles/[^/]+/renv[.]lock$", name)) {
+      stop("unknown metadata")
+    }
+  } else if (entry$kind == "parent") {
+    if (
+      !name %in% c("inst", ".projr/legacy", ".projr/builds") &&
+        !grepl("^renv/profiles/[^/]+$", name)
+    ) {
+      stop("unknown metadata directory")
+    }
+  } else if (entry$kind == "output") {
+    if (!name %in% .build_files_outputs()) {
+      stop("no longer a declared output file")
+    }
+    .files_targets(name, root)
+  } else if (entry$kind == "directory") {
+    if (
+      !name %in% .build_recovery_generated_dirs &&
+        !path %in% .build_recovery_dirs(root)
+    ) {
+      stop("no longer a managed directory")
+    }
+    store <- .path_find_cas_overlap(path)
+    if (length(store)) stop("CAS store at ", store)
+  } else {
+    stop("unknown path type")
+  }
+  if (entry$before == "absent") {
+    return(invisible(NULL))
+  }
+  if (
+    entry$kind %in%
+      c("metadata", "output") &&
+      !.is_windows() &&
+      (!is.integer(entry$mode) ||
+        length(entry$mode) != 1L ||
+        !entry$mode %in% 0:4095)
+  ) {
+    stop("invalid file mode")
+  }
+  if (entry$kind == "metadata") {
+    hash <- digest::digest(
+      jsonlite::base64_dec(entry$bytes),
+      algo = "sha256",
+      serialize = FALSE
+    )
+    if (!identical(entry$before, paste(entry$mode %||% "", hash))) {
+      stop("changed file backup")
+    }
+  } else {
+    if (
+      !.is_string(entry$copy) ||
+        !grepl("^(file-)?[0-9]+$", entry$copy) ||
+        !identical(
+          entry$before,
+          .recovery_stamp(progress$dir, entry$copy, entry)
+        )
+    ) {
+      stop("missing or changed backup")
+    }
+  }
+}
+
+.recovery_index <- function(progress) {
+  index <- progress$index
+  if (is.null(index)) {
+    return(NULL)
+  }
+  if (is.null(index$staged)) {
+    stop("interrupted before staging was recorded")
+  }
+  if (
+    any(nzchar(Sys.getenv(c("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"))))
+  ) {
+    stop("Git is using a custom checkout or index")
+  }
+  if (isTRUE(index$raw)) {
+    if (!dir.exists(.path_join_remote(progress$root, ".git"))) {
+      stop("inspect the linked Git index manually")
+    }
+    path <- file.path(.git_directory(progress$root), "index")
+    before <- if (!is.null(index$before)) jsonlite::base64_dec(index$before)
+    staged <- jsonlite::base64_dec(index$staged)
+    current <- .git_index_read(path)
+    return(list(
+      snapshot = list(path = path, before = before, staged = staged),
+      current = .stage_digest(current),
+      restored = if (identical(current, before)) "index",
+      paths = if (!identical(current, before) && identical(current, staged)) {
+        "index"
+      },
+      edited = if (!identical(current, before) && !identical(current, staged)) {
+        "index"
+      }
+    ))
+  }
+  records <- function(x) {
+    entries <- vapply(x, identity, character(1L), USE.NAMES = FALSE)
+    if (
+      any(
+        !grepl(
+          "^(100644|100755|120000|160000) ([0-9a-f]{40}|[0-9a-f]{64}) 0\\t[^\\r\\n]+$",
+          entries,
+          perl = TRUE
+        )
+      )
+    ) {
+      stop("invalid staging records")
+    }
+    entries
+  }
+  snapshot <- list(
+    before = records(index$before),
+    staged = records(index$staged),
+    done = unlist(index$done, use.names = FALSE)
+  )
+  plan <- .git_index_plan(snapshot)
+  plan$snapshot <- snapshot
+  plan
+}
+
+.recovery_outcome <- function(progress, head, history) {
+  phase <- progress$phase
+  if (phase == "complete") {
+    return("complete")
+  }
+  if (phase == "snapshot") {
+    return("incomplete snapshot")
+  }
+  if (
+    phase == "post commit" &&
+      !identical(head, progress$head) &&
+      !isTRUE(progress$index$raw) &&
+      .git_system_check_git()
+  ) {
+    # A kill can land after Git writes HEAD and before commit() returns.
+    record <- paste0(".projr/builds/v", progress$version, ".json")
+    staged <- unlist(progress$index$staged, use.names = FALSE)
+    object <- processx::run(
+      "git",
+      c("rev-parse", "--verify", paste0("HEAD:", record)),
+      error_on_status = FALSE
+    )
+    if (
+      object$status == 0L &&
+        paste0("100644 ", trimws(object$stdout), " 0\t", record) %in% staged
+    ) {
+      return("committed")
+    }
+  }
+  if (
+    is.null(head) ||
+      !identical(head, progress$head) ||
+      !identical(history, progress$history)
+  ) {
+    return("unknown")
+  }
+  "interrupted"
+}
+
+.recovery_read <- function(root, dir) {
+  file <- .path_join_remote(dir, "progress.json")
+  if (!isTRUE(fs::is_file(file, follow = FALSE))) {
+    stop("no recovery journal")
+  }
+  if (
+    .git_repo_check_exists() &&
+      any(startsWith(.git_tracked_paths(".projr/recovery"), ".projr/recovery/"))
+  ) {
+    stop("recovery data must be untracked")
+  }
+  saved <- jsonlite::read_json(file)
+  if (
+    !.is_string(saved$payload) ||
+      !identical(saved$checksum, .stage_digest(saved$payload))
+  ) {
+    stop("incomplete or changed recovery journal")
+  }
+  progress <- jsonlite::parse_json(saved$payload)
+  if (
+    !identical(progress$root, root) ||
+      !identical(progress$dir, dir) ||
+      !.is_string_min(progress$profile) ||
+      !.is_string_min(progress$run) ||
+      !.is_flag(progress$commit) ||
+      !.is_string(progress$attempt) ||
+      !.is_string(progress$version) ||
+      !grepl(.buildlog_version_pattern, paste0("v", progress$version)) ||
+      !.is_string(progress$phase) ||
+      !progress$phase %in%
+        c(
+          "snapshot",
+          "preparation",
+          "pre staging",
+          "pre commit",
+          "running scripts",
+          "outputs collected",
+          "metadata written",
+          "post staging",
+          "post commit",
+          "incomplete rollback",
+          "complete"
+        )
+  ) {
+    stop("invalid checkout or recovery journal")
+  }
+  if (
+    progress$phase != "snapshot" &&
+      (!identical(
+        .recovery_hash(.path_join_remote(dir, "state.rds")),
+        progress$state
+      ) ||
+        !is.list(progress$paths) ||
+        !"VERSION" %in% names(progress$paths) ||
+        anyDuplicated(names(progress$paths)))
+  ) {
+    stop("incomplete or changed snapshot")
+  }
+  progress
+}
+
+.recovery_inspect_attempt <- function(root, dir) {
+  result <- list(
+    root = root,
+    dir = dir,
+    attempt = basename(dir),
+    outcome = "unknown",
+    restore = character(),
+    restored = character(),
+    phase = "unknown",
+    version = "unknown"
+  )
+  tryCatch(
+    {
+      result$inode <- fs::file_info(dir, follow = FALSE)$inode
+      files <- basename(fs::dir_ls(dir, all = TRUE))
+      if (!any(files %in% c("progress.json", "state.rds", "state.tmp"))) {
+        return(NULL)
+      }
+      result$proof <- .recovery_resolution(root, dir)
+      if (
+        "resolved" %in%
+          files &&
+          identical(.build_lock_read(file.path(dir, "resolved")), result$proof)
+      ) {
+        return(NULL)
+      }
+      progress <- .recovery_read(root, dir)
+      result$attempt <- progress$attempt
+      result$phase <- progress$phase
+      result$version <- progress$version
+      result$head <- .recovery_head(root)
+      result$previous_head <- progress$head
+      result$commit <- progress$commit
+      result$history <- .recovery_history(root, progress$version)
+      result$journal <- .stage_digest(progress)
+      result$outcome <- .recovery_outcome(progress, result$head, result$history)
+      if (
+        result$outcome %in% c("complete", "committed", "incomplete snapshot")
+      ) {
+        return(result)
+      }
+      old <- .set_envvar(c(
+        PROJR_PROFILE = progress$profile,
+        PROJR_BUILD_VERSION = .version_v_add(progress$version),
+        PROJR_BUILD_UUID = progress$run,
+        PROJR_RUN_CONFIG = ""
+      ))
+      on.exit(.set_envvar(old), add = TRUE)
+      reset <- .config_scope(.config_live(root))
+      on.exit(reset(), add = TRUE)
+      for (name in names(progress$paths)) {
+        entry <- progress$paths[[name]]
+        tryCatch(
+          {
+            stamp <- .recovery_stamp(root, name, entry)
+            result$current[[name]] <- stamp
+            if (identical(stamp, entry$before)) {
+              result$restored <- c(result$restored, name)
+            } else if (isTRUE(entry$done)) {
+              result$kept <- c(result$kept, name)
+            } else {
+              .recovery_check_target(progress, name, entry)
+              if (
+                entry$kind != "parent" &&
+                  !identical(stamp, entry$observed) &&
+                  !(is.null(entry$observed) && stamp == "absent")
+              ) {
+                stop("edited or not recorded at the last checkpoint")
+              }
+              result$restore <- c(result$restore, name)
+            }
+          },
+          error = function(e) {
+            if (isTRUE(entry$done)) {
+              result$kept <<- c(result$kept, name)
+            } else {
+              result$blocked[[name]] <<- conditionMessage(e)
+            }
+          }
+        )
+      }
+      tryCatch(
+        {
+          index <- .recovery_index(progress)
+          result$index <- index[c("paths", "restored", "edited")]
+          if (!is.null(index)) result$index_hash <- .stage_digest(index$current)
+        },
+        error = function(e) {
+          result$blocked[["Git staging"]] <<- conditionMessage(e)
+        }
+      )
+      result
+    },
+    error = function(e) {
+      result$outcome <- "unknown"
+      result$reason <- conditionMessage(e)
+      result
+    }
+  )
+}
+
+.recovery_resolution <- function(root, dir) {
+  path <- file.path(dir, c("progress.json", "state.rds"))
+  .stage_digest(list(
+    root,
+    dir,
+    vapply(
+      path,
+      function(file) {
+        if (isTRUE(fs::is_file(file, follow = FALSE))) {
+          .recovery_hash(file)
+        } else {
+          "missing"
+        }
+      },
+      character(1L)
+    )
+  ))
+}
+
+.build_recovery_inspect <- function(root) {
+  recovery <- .path_join_remote(root, ".projr/recovery")
+  if (!dir.exists(recovery)) {
+    return(list())
+  }
+  old <- setwd(root)
+  on.exit(setwd(old))
+  env <- .set_envvar(c(GIT_OPTIONAL_LOCKS = "0", GIT_NO_LAZY_FETCH = "1"))
+  on.exit(.set_envvar(env), add = TRUE)
+  dirs <- fs::dir_ls(recovery, all = TRUE, type = "directory")
+  attempts <- list()
+  for (dir in as.character(dirs)) {
+    if (basename(dir) == "cas-github") {
+      next
+    }
+    result <- .recovery_inspect_attempt(root, dir)
+    if (is.null(result)) {
+      next
+    }
+    result$confirm <- .stage_digest(result)
+    attempts[[basename(dir)]] <- result
+  }
+  attempts
+}

@@ -25,12 +25,15 @@
   invisible(NULL)
 }
 
-.build_clear_raw_conflict <- function(path) {
+.build_clear_raw_conflict <- function(path, reserved = character()) {
   for (label in .yml_dir_get_label_raw(NULL)) {
     input <- .path_resolve_links(
       .path_resolve_root(.dir_get(label, staged = FALSE)),
       allow_broken = TRUE
     )
+    if (length(reserved) && any(.path_within(input, reserved))) {
+      next
+    }
     if (.path_resolved_overlap(input, path)) {
       return(stats::setNames(input, label))
     }
@@ -39,6 +42,9 @@
   for (label in names(files)[.files_class(names(files)) == "raw"]) {
     inputs <- file.path(.path_get(), unname(files[[label]]$paths))
     hits <- inputs[.path_within(tolower(inputs), tolower(path))]
+    for (keep in reserved) {
+      hits <- hits[!.path_within(hits, keep)]
+    }
     if (length(hits)) return(stats::setNames(hits[[1L]], label))
   }
   character()
