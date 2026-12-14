@@ -65,15 +65,18 @@ several parts of the package. Give each review to a fresh independent agent
 at xhigh or ultra. These choices apply to workers. Leave the coordinator's
 own effort unchanged.
 
-The coordinator manages one shared local test budget across all worktrees.
-Keep the operator's machine responsive. Assign a single local test slot and
-tell every worker who holds it. Other workers can edit and review in parallel.
-Use short, focused, low-priority checks with one compute thread and a memory
-limit covering child processes. Check available host memory, swap, CPU and
-disk pressure before and during local runs, including the host outside WSL
-when available. Back off as other activity rises. Stop only our own jobs if
-necessary. Use CI for costly tests or when local headroom is uncertain.
-Continue independent work while CI runs. Record interruptions and skips.
+Coordinate local testing across all workers. Keep implementation, review and
+CI moving in parallel. Start independent work as soon as it is ready. Run
+focused checks in the background and allow concurrent checks when the host
+has headroom. Avoid making independent work wait for test results.
+
+Keep the operator's machine responsive. Use low-priority jobs and bound the
+resources used by their child processes. Monitor host and guest memory,
+paging, CPU and disk activity during tests. Reduce concurrency or throttle
+our jobs when memory headroom shrinks or sustained load risks interfering
+with foreground work. Stop only our jobs if pressure persists. Move costly
+checks to CI and restore local capacity as pressure eases. Record skipped
+or interrupted checks accurately.
 
 ### Release boundary for this programme
 
@@ -346,7 +349,9 @@ Full mode runs ~452 tests and is used for pre-release validation.
 
 Choose a file with `testthat::test_local(filter = "^build-hooks$")`.
 With testthat 3.2.0 or newer, select an exact test by description. Check
-that the expected case ran and that LITE or CRAN mode did not skip it.
+the reported names and counts. Earlier top-level code still runs, including
+loops that create tests. Keep expensive cases inside named tests. Confirm
+that LITE or CRAN mode did not skip the intended case.
 
 ```r
 pkgload::load_all(".")
