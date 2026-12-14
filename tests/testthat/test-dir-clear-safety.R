@@ -3,8 +3,10 @@
 test_that("build clears leave directories outside the project alone", {
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  outside <- withr::local_tempdir()
-  writeLines("keep", file.path(outside, "precious.txt"))
+  outside_output <- withr::local_tempdir()
+  outside_docs <- withr::local_tempdir()
+  writeLines("keep", file.path(outside_output, "precious.txt"))
+  writeLines("keep", file.path(outside_docs, "precious.txt"))
   # Treat only the checkout as writable, as for a project outside tempdir().
   local_mocked_bindings(
     .path_write_default = function(target, root, ...) {
@@ -16,18 +18,25 @@ test_that("build clears leave directories outside the project alone", {
     path = dir_test,
     code = {
       yml <- yaml::read_yaml("_projr.yml")
-      yml$directories$output$path <- outside
-      yml$directories$docs$path <- outside
+      yml$directories$output$path <- outside_output
+      yml$directories$docs$path <- outside_docs
       yaml::write_yaml(yml, "_projr.yml")
       expect_warning(
-        .build_clear_pre(output_run = TRUE, clear_output = "pre"),
+        expect_warning(
+          .build_clear_pre(output_run = TRUE, clear_output = "pre"),
+          "not approved"
+        ),
         "not approved"
       )
       expect_warning(
-        .build_clear_post_safe_docs(TRUE, engines = "rmd"),
+        expect_warning(
+          .build_clear_post_safe(output_run = TRUE, clear_output = "post"),
+          "not approved"
+        ),
         "not approved"
       )
-      expect_true(file.exists(file.path(outside, "precious.txt")))
+      expect_true(file.exists(file.path(outside_output, "precious.txt")))
+      expect_true(file.exists(file.path(outside_docs, "precious.txt")))
     },
     force = TRUE,
     quiet = TRUE

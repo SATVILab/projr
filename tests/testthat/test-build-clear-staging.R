@@ -64,7 +64,14 @@ test_that("staging exclusions protect nested directories and their contents", {
   )
   root <- projr_path_get_cache_build_dir(create = TRUE)
   seed <- function() {
-    for (path in c("output/keep", "output/drop", "other", "docs", "old")) {
+    for (path in c(
+      "output/keep",
+      "output/drop",
+      "other",
+      "docs",
+      "docs-extra",
+      "old"
+    )) {
       fs::dir_create(file.path(root, path))
       writeLines("original", file.path(root, path, "data.txt"))
     }
@@ -83,13 +90,21 @@ test_that("staging exclusions protect nested directories and their contents", {
   expect_true(file.exists(file.path(root, "output/keep/data.txt")))
   expect_false(dir.exists(file.path(root, "output/drop")))
   expect_false(dir.exists(file.path(root, "other")))
-  expect_true(file.exists(file.path(root, "docs/data.txt")))
+  expect_false(dir.exists(file.path(root, "docs")))
+  expect_false(dir.exists(file.path(root, "docs-extra")))
   expect_true(file.exists(file.path(root, "old/data.txt")))
   expect_true(file.exists(file.path(root, "root.txt")))
 
   seed()
-  .dir_clear_pre_cache_version(c("^docs$", "^old$"))
+  .dir_clear_pre_cache_version("!^docs$")
+  expect_true(file.exists(file.path(root, "docs/data.txt")))
+  expect_false(dir.exists(file.path(root, "docs-extra")))
+  expect_true(file.exists(file.path(root, "old/data.txt")))
+
+  seed()
+  .dir_clear_pre_cache_version(c("^docs$", "^docs-extra$", "^old$"))
   expect_false(dir.exists(file.path(root, "docs")))
+  expect_false(dir.exists(file.path(root, "docs-extra")))
   expect_true(file.exists(file.path(root, "old/data.txt")))
   .dir_clear_pre_cache_version(character())
   expect_true(file.exists(file.path(root, "other/data.txt")))

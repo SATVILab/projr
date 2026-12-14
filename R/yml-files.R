@@ -177,6 +177,48 @@ projr_path_get_files <- function(
   as.character(unlist(lapply(groups, `[[`, "paths"), use.names = FALSE))
 }
 
+.files_configured_scripts <- function(profile = NULL) {
+  root <- .path_get()
+  hooks <- unlist(
+    lapply(.hook_phases, function(phase) {
+      c(.build_hooks_paths(phase), .build_hooks_paths(phase, TRUE))
+    }),
+    use.names = FALSE
+  )
+  selected <- lapply(c("patch", "dev"), function(mode) {
+    selection <- .scripts_get_specified(NULL, mode, profile)
+    resolved <- .scripts_get_final(selection, required = FALSE)
+    if (
+      is.null(resolved) ||
+        (length(resolved) && all(startsWith(resolved, "!")))
+    ) {
+      return(.scripts_drop(
+        .scripts_get_inc_all(),
+        .scripts_get_exc(resolved %||% character())
+      ))
+    }
+    literals <- .scripts_expand_dir_ref(
+      selection[!startsWith(selection, "!")],
+      profile
+    )
+    literals <- as.character(fs::path_abs(
+      literals[!grepl("[*?\\[]", literals)],
+      start = root
+    ))
+    exc <- .scripts_get_exc(selection)
+    exc_literals <- .scripts_expand_dir_ref(
+      substring(selection[startsWith(selection, "!")], 2L),
+      profile
+    )
+    exc_literals <- as.character(fs::path_abs(
+      exc_literals[!grepl("[*?\\[]", exc_literals)],
+      start = root
+    ))
+    unique(c(resolved, .scripts_drop(literals, c(exc, exc_literals))))
+  })
+  unique(c(unlist(selected, use.names = FALSE), hooks))
+}
+
 .files_check <- function(profile = NULL, scripts = NULL) {
   groups <- .yml_files_get(profile)
   if (!length(groups)) {
@@ -229,31 +271,7 @@ projr_path_get_files <- function(
     stop("A file is declared as both raw and output.", call. = FALSE)
   }
   if (is.null(scripts)) {
-    settings <- .ignore_auto_configured_scripts()
-    hooks <- unlist(
-      lapply(.hook_phases, function(phase) {
-        c(.build_hooks_paths(phase), .build_hooks_paths(phase, TRUE))
-      }),
-      use.names = FALSE
-    )
-    automatic <- lapply(c("patch", "dev"), function(mode) {
-      selection <- .scripts_get_specified(NULL, mode, profile)
-      if (
-        is.null(selection) ||
-          (length(selection) && all(startsWith(selection, "!")))
-      ) {
-        .scripts_drop(
-          .scripts_get_inc_all(),
-          .scripts_get_exc(selection %||% character())
-        )
-      }
-    })
-    scripts <- c(
-      unlist(automatic, use.names = FALSE),
-      .scripts_expand_dir_ref(settings),
-      .scripts_expand_patterns(settings, select = TRUE),
-      hooks
-    )
+    scripts <- .files_configured_scripts(profile)
   }
   code <- as.character(fs::path_abs(scripts, start = root))
   code <- vapply(code, .path_resolve_links, "", allow_broken = TRUE)
@@ -261,11 +279,11 @@ projr_path_get_files <- function(
     stop("A declared file is also a build script or hook.", call. = FALSE)
   }
   for (label in names(dirs)) {
-    class <- .yml_dir_label_class_get(label)
-    directory <- .path_resolve_links(
-      .path_resolve_root(.yml_dir_get_path(label, profile)),
-      allow_broken = TRUE
-    )
+    is_raw <- .yml_dir_label_class_detect_raw(label)
+    is_output <- .yml_dir_label_class_detect_output(label)
+    is_docs <- .yml_dir_label_class_detect_docs(label)
+    is_cache <- .yml_dir_label_class_detect_cache(label)
+    directory <- .dir_resolve_check_path(label, profile)
     included <- .path_within(
       tolower(file.path(root, paths)),
       tolower(directory)
@@ -277,16 +295,8 @@ projr_path_get_files <- function(
     case_mismatch <- directory != root &&
       any(!startsWith(file.path(root, inside), paste0(directory, "/")))
     conflict <- any(
-      (inside %in%
-        raw &
-        (class %in%
-          c("output", "cache") ||
-          (class == "docs" && directory != root))) |
-        (inside %in%
-          output &
-          (class %in%
-            c("raw", "cache") ||
-            (class == "docs" && directory != root)))
+      (inside %in% raw & (is_output || is_cache || is_docs)) |
+        (inside %in% output & (is_raw || is_cache || is_docs))
     )
     if (
       case_mismatch || conflict || any(file.path(root, inside) == directory)
@@ -294,8 +304,11 @@ projr_path_get_files <- function(
       stop(
         "Declared file conflicts with directory ",
         label,
-        ": ",
+        " (",
+        directory,
+        "): ",
         inside[[1L]],
+        ". Move the file or configure a separate directory.",
         call. = FALSE
       )
     }

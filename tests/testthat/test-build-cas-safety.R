@@ -51,7 +51,7 @@ test_that("the active staging directory stays separate from a local CAS store", 
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  store <- "scratch/projr/dev"
+  store <- "scratch/projr/v0.0.0-1"
   snapshot <- .test_cas_build_store(store)
   writeLines("writeLines('ran', 'hook-marker')", "hook.R")
   writeLines("writeLines('ran', 'script-marker')", "report.R")
@@ -81,7 +81,7 @@ test_that("the active staging directory stays separate from a local CAS store", 
 
   unlink(c(store, "script-marker"), recursive = TRUE)
   writeLines(
-    "stopifnot(file.rename('scratch/cas', 'scratch/projr/dev'))",
+    "stopifnot(file.rename('scratch/cas', 'scratch/projr/v0.0.0-1'))",
     "hook.R"
   )
   expect_error(

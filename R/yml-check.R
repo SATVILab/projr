@@ -59,7 +59,6 @@ projr_yml_check <- function(profile = NULL) {
       .interpreter_warn_shared_paths(value)
       .parallel_settings(profile)
       .yml_dir_check(profile)
-      .files_check(profile)
       .yml_build_check(profile)
       .yml_dev_check(profile)
       .comp_check(.yml_get(profile)[["comp"]])
@@ -68,6 +67,8 @@ projr_yml_check <- function(profile = NULL) {
       .yml_hooks_check_config(profile)
       .yml_cite_check_config(profile)
       .yml_restrictions_check_config(profile)
+      .dir_check_overlaps(profile)
+      .files_check(profile)
     },
     "projr_config_error"
   )
@@ -392,6 +393,172 @@ projr_yml_check <- function(profile = NULL) {
           reserved[inside][[1L]],
           call. = FALSE,
           class = "projr_invalid_input"
+        )
+      }
+    }
+  }
+  invisible(TRUE)
+}
+
+.dir_resolve_check_path <- function(label, profile = NULL) {
+  raw_path <- if (identical(label, "data")) {
+    "data"
+  } else {
+    .yml_dir_get_path_raw(label, profile)
+  }
+  path <- tryCatch(.template_expand(raw_path), error = function(e) raw_path)
+  .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+}
+
+.dir_configured_stage_files <- function(profile = NULL) {
+  pipelines <- .yml_get(profile)[["pipelines"]]
+  if (!is.list(pipelines) || !length(pipelines)) {
+    return(character())
+  }
+  entries <- unlist(
+    lapply(pipelines, function(pipeline) {
+      stages <- pipeline[["stages"]]
+      if (!is.list(stages) || !length(stages)) {
+        return(character())
+      }
+      unlist(
+        lapply(stages, function(stage) {
+          c(
+            as.character(unlist(stage[["files"]], use.names = FALSE)),
+            as.character(unlist(stage[["hooks"]], use.names = FALSE))
+          )
+        }),
+        use.names = FALSE
+      )
+    }),
+    use.names = FALSE
+  )
+  entries <- unique(entries[!is.na(entries) & nzchar(entries)])
+  if (!length(entries)) {
+    return(character())
+  }
+  expanded <- .scripts_expand_dir_ref(entries)
+  unique(unlist(
+    lapply(expanded, function(entry) {
+      path <- as.character(.path_get(path.expand(entry)))
+      matches <- if (!file.exists(path)) Sys.glob(path) else path
+      if (length(matches)) matches else path
+    }),
+    use.names = FALSE
+  ))
+}
+
+.dir_check_overlaps <- function(profile = NULL, scripts = NULL) {
+  targets <- .yml_dir_get_label_clear(profile)
+  if (!length(targets)) {
+    return(invisible(TRUE))
+  }
+  root <- .path_resolve_links(.path_get(), allow_broken = TRUE)
+  raw_cache <- c(
+    .yml_dir_get_label_raw(profile),
+    .yml_dir_get_label_cache(profile)
+  )
+  scripts_dirs <- .yml_dir_get_label_scripts(profile)
+  all_labels <- unique(c(targets, raw_cache, scripts_dirs))
+  paths <- stats::setNames(
+    vapply(
+      all_labels,
+      .dir_resolve_check_path,
+      character(1L),
+      profile = profile
+    ),
+    all_labels
+  )
+  for (label in targets) {
+    path <- paths[[label]]
+    if (.path_within_resolved(root, path)) {
+      if (.path_within_resolved(path, root)) {
+        stop(
+          "The path for label ",
+          label,
+          " is the root directory of the project (",
+          path,
+          "). Move ",
+          label,
+          " to its own directory.",
+          call. = FALSE
+        )
+      }
+      stop(
+        "Directory ",
+        label,
+        " (",
+        path,
+        ") contains the project root (",
+        root,
+        "). Configure a separate directory.",
+        call. = FALSE
+      )
+    }
+    for (other in setdiff(c(targets, raw_cache), label)) {
+      other_path <- paths[[other]]
+      if (.path_resolved_overlap(path, other_path)) {
+        stop(
+          "Directory ",
+          label,
+          " (",
+          path,
+          ") overlaps directory ",
+          other,
+          " (",
+          other_path,
+          "). Configure a separate directory.",
+          call. = FALSE
+        )
+      }
+    }
+    for (other in scripts_dirs) {
+      other_path <- paths[[other]]
+      if (.path_within_resolved(other_path, path)) {
+        stop(
+          "Directory ",
+          label,
+          " (",
+          path,
+          ") equals or contains scripts directory ",
+          other,
+          " (",
+          other_path,
+          "). Configure a separate directory.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  if (is.null(scripts)) {
+    scripts <- c(
+      .files_configured_scripts(profile),
+      .dir_configured_stage_files(profile)
+    )
+  }
+  scripts <- unique(scripts[!is.na(scripts) & nzchar(scripts)])
+  if (length(scripts)) {
+    code <- vapply(
+      as.character(fs::path_abs(scripts, start = root)),
+      .path_resolve_links,
+      character(1L),
+      allow_broken = TRUE
+    )
+    for (label in targets) {
+      path <- paths[[label]]
+      hit <- vapply(code, .path_within_resolved, logical(1L), dir = path)
+      if (any(hit)) {
+        stop(
+          "Directory ",
+          label,
+          " (",
+          path,
+          ") contains script, document, or hook ",
+          code[hit][[1L]],
+          ". Move ",
+          label,
+          " to its own directory.",
+          call. = FALSE
         )
       }
     }

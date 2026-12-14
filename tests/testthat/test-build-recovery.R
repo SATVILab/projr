@@ -51,12 +51,12 @@ test_that("a failure after outputs are copied restores them and the version", {
   expect_false(dir.exists(".projr/recovery"))
 })
 
-for (layout in c("existing output", "new output", "raw directory as output")) {
+for (layout in c("existing output", "new output")) {
   test_that(paste("rollback preserves fetched raw inputs with", layout), {
     skip_if(.is_test_select())
     project <- .test_recovery_project()
     producer <- withr::local_tempdir()
-    dev <- file.path(producer, ".projr", "dev", "output")
+    dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
     fs::dir_create(dev)
     yaml::write_yaml(
       list(directories = list(output = list(path = "results"))),
@@ -65,26 +65,17 @@ for (layout in c("existing output", "new output", "raw directory as output")) {
     writeLines("old input", file.path(dev, "raw.txt"))
 
     existing <- layout == "existing output"
-    same_dir <- layout == "raw directory as output"
-    raw <- if (same_dir) "_output" else "_output/nested/raw"
-    sibling <- if (same_dir) {
-      "independent/report.txt"
-    } else {
-      "_output/nested/report.txt"
-    }
+    raw <- "_raw"
+    sibling <- "_output/nested/report.txt"
     if (!existing) {
       unlink("_output", recursive = TRUE)
     }
-    if (existing || same_dir) {
+    if (existing) {
       fs::dir_create(dirname(sibling))
       writeLines("old report", sibling)
     }
     config <- yaml::read_yaml("_projr.yml")
     config$directories$`raw-data` <- list(path = raw)
-    if (same_dir) {
-      config$directories$`output-independent` <- list(path = "independent")
-      config$build$scripts <- list()
-    }
     config$remotes <- list(
       project = list(
         research = list(
@@ -104,6 +95,10 @@ for (layout in c("existing output", "new output", "raw directory as output")) {
     yaml::write_yaml(config, "_projr.yml")
     writeLines(
       c(
+        sprintf(
+          'dir.create("%s", recursive = TRUE, showWarnings = FALSE)',
+          dirname(sibling)
+        ),
         sprintf('writeLines("failed report", "%s")', sibling),
         'stopifnot(!"raw.txt" %in% basename(list.files(".projr/recovery", recursive = TRUE)))',
         'stop("failed after fetching inputs")'
@@ -121,7 +116,7 @@ for (layout in c("existing output", "new output", "raw directory as output")) {
       "failed after fetching inputs"
     )
     expect_identical(projr_version_get(), "0.0.1")
-    if (existing || same_dir) {
+    if (existing) {
       expect_identical(readLines(sibling), "old report")
     } else {
       expect_false(file.exists(sibling))
@@ -138,9 +133,7 @@ for (layout in c("existing output", "new output", "raw directory as output")) {
     expect_true(projr_build_patch(msg = "Retry", project = project))
     expect_identical(projr_version_get(), "0.0.2")
     expect_identical(readLines(file.path(raw, "raw.txt")), "new input")
-    if (!same_dir) {
-      expect_identical(readLines("_output/new.txt"), "new")
-    }
+    expect_identical(readLines("_output/new.txt"), "new")
   })
 }
 
@@ -148,7 +141,7 @@ test_that("rollback keeps fetch records for both versioned raw paths", {
   skip_if(.is_test_select())
   project <- .test_recovery_project()
   producer <- withr::local_tempdir()
-  dev <- file.path(producer, ".projr", "dev", "output")
+  dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
   fs::dir_create(dev)
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),
@@ -158,8 +151,8 @@ test_that("rollback keeps fetch records for both versioned raw paths", {
   writeLines("old input", input)
 
   config <- yaml::read_yaml("_projr.yml")
-  old <- "_output/raw/v0.0.1/raw.txt"
-  pending <- "_output/raw/v0.0.2/raw.txt"
+  old <- "_raw/v0.0.1/raw.txt"
+  pending <- "_raw/v0.0.2/raw.txt"
   config$directories$`raw-data` <- list(path = dirname(old))
   config$remotes <- list(
     project = list(research = list(path = producer, stage = "dev"))
@@ -176,7 +169,7 @@ test_that("rollback keeps fetch records for both versioned raw paths", {
   legacy <- .source_record_read("raw-data")
   legacy_path <- .source_record_path("raw-data")
   legacy_bytes <- .pub_file_bytes(legacy_path)
-  config$directories$`raw-data`$path <- "_output/raw/@version"
+  config$directories$`raw-data`$path <- "_raw/@version"
   yaml::write_yaml(config, "_projr.yml")
 
   writeLines("failed build input", input)

@@ -196,9 +196,15 @@
 
 .yml_dir_get_label_out <- function(profile) {
   c(
-    .yml_dir_get_label_output(profile),
-    .yml_dir_get_label_docs(profile),
+    .yml_dir_get_label_clear(profile),
     intersect("data", names(.yml_dir_get(profile)))
+  )
+}
+
+.yml_dir_get_label_clear <- function(profile) {
+  c(
+    .yml_dir_get_label_docs(profile),
+    .yml_dir_get_label_output(profile)
   )
 }
 

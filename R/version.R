@@ -220,7 +220,14 @@ projr_name_get <- function() basename(.path_get())
 }
 
 .version_initial <- function() {
-  switch(length(.version_format_list_get(NULL)$sep), "0", "0.0", "0.0.1")
+  switch(length(.version_format_list_get(NULL)$sep), "0", "0.0", "0.0.0")
+}
+
+.version_initial_dev <- function() {
+  .version_run_onwards_get_dev(
+    as.integer(strsplit(.version_initial(), "[.-]")[[1L]]),
+    .version_format_list_get(NULL)$sep
+  )$desc[["run"]]
 }
 
 .version_current_vec_get <- function(dev_force = FALSE, initial = NULL) {
@@ -577,7 +584,7 @@ projr_version_get <- function() {
   .assert_string(path, required = TRUE)
   run <- .config_run()
   version <- if (is.null(run)) .template_version() else run$version
-  file.path(path, version %||% "dev")
+  file.path(path, version %||% .version_v_add(.version_initial_dev()))
 }
 
 .version_exists <- function() {

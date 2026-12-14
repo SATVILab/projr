@@ -597,13 +597,13 @@ test_that("production builds accept a one-shot scripts argument", {
   )
   expect_identical(
     withr::with_dir(project, projr_version_get()),
-    "0.0.2"
+    "0.0.1"
   )
   hist <- withr::with_dir(
     project,
     projr_manifest_file_history("data.csv", label = "raw-data")
   )
-  expect_identical(hist$version, "v0.0.2")
+  expect_identical(hist$version, "v0.0.1")
   expect_false(file.exists(file.path(project, "_output", "only.txt")))
 
   expect_true(

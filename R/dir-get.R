@@ -19,7 +19,7 @@
 }
 
 .dir_get_label_check_not_root <- function(path, label) {
-  if (label %in% c("code", "project", "docs")) {
+  if (label %in% c("code", "project")) {
     return(path)
   }
   absolute <- fs::path_norm(.path_resolve_root(path))
@@ -47,7 +47,7 @@
     return(configured)
   }
 
-  .dir_get_label_safe_path(label, configured)
+  .dir_get_label_safe_path(label)
 }
 
 .dir_get_label_safe_check_unsafe <- function(label) {
@@ -56,30 +56,16 @@
     .yml_dir_label_class_detect_data(label)
 }
 
-.dir_get_label_safe_path <- function(
-  label,
-  configured = .yml_dir_get_path(label, NULL)
-) {
+.dir_get_label_safe_path <- function(label) {
   .dir_get_cache_auto_version(profile = NULL) |>
     file.path(
-      .dir_get_label_safe_path_get_label(label, configured)
+      .dir_get_label_safe_path_get_label(label)
     )
 }
 
-.dir_get_label_safe_path_get_label <- function(
-  label,
-  configured = .yml_dir_get_path(label, NULL)
-) {
-  if (label != "docs") {
-    .assert_directory_labels(label)
-    return(label)
-  }
-  docs <- .path_resolve_root(configured)
-  root <- .path_get()
-  if (fs::path_has_parent(docs, root) && docs != root) {
-    return(as.character(fs::path_rel(docs, root)))
-  }
-  "docs"
+.dir_get_label_safe_path_get_label <- function(label) {
+  .assert_directory_labels(label)
+  label
 }
 
 .dir_get_label_unsafe <- function(label) {
@@ -148,9 +134,8 @@
 #' @rdname projr_path_get_cache_build
 #'
 #' @description Get the folder where `projr` stages a build.
-#' It is `.projr/v<version>/` (`.projr/dev/` before the project has a
-#' version), or `<cache>/projr/v<version>/` for the cache directory that sets
-#' `projr: true` in `_projr.yml`.
+#' It is `.projr/v<version>/`, or `<cache>/projr/v<version>/` for the cache
+#' directory that sets `projr: true` in `_projr.yml`.
 #' For development builds, this is the final
 #' directory for `output` and `docs` items.
 #' For production builds, this is the staging

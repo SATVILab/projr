@@ -23,8 +23,8 @@ test_that(".build_clear_pre and _post works", {
       # Clear should work without errors
       expect_silent(.build_clear_pre(output_run = TRUE, clear_output = "pre"))
 
-      # Docs and data directories should still exist (not output directories)
-      expect_true(dir.exists(path_docs))
+      # Docs are cleared like outputs; package data directory remains
+      expect_false(dir.exists(path_docs))
       expect_true(dir.exists(path_data))
 
       # post
@@ -35,12 +35,14 @@ test_that(".build_clear_pre and _post works", {
       expect_true(dir.exists(path_dir))
       .build_clear_post_safe(output_run = TRUE, clear_output = "never")
       expect_true(dir.exists(path_dir))
-      # cache
+      # output and docs
       path_safe <- projr_path_get_dir("output", "a", safe = TRUE)
       path_output_final <- projr_path_get_dir("output", "a", safe = FALSE)
+      path_docs_final <- projr_path_get_dir("docs", "b", safe = FALSE)
       .build_clear_post_safe(output_run = TRUE, clear_output = "post")
       expect_true(dir.exists(path_safe))
       expect_false(dir.exists(path_output_final))
+      expect_false(dir.exists(path_docs_final))
     },
     quiet = TRUE,
     force = TRUE
@@ -1390,6 +1392,55 @@ test_that(".build_copy_docs_bookdown_files handles missing _files directory", {
       # Should return FALSE without error
       result <- .build_copy_docs_bookdown_files(output_run = TRUE)
       expect_false(result)
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
+test_that("companion directories always merge for standalone docs and bookdown", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      docs_dir <- projr_path_get_dir("docs", safe = FALSE)
+
+      # Standalone document companion directory (move and keep/copy)
+      dest_comp <- file.path(docs_dir, "report_files")
+      dir.create(dest_comp, recursive = TRUE, showWarnings = FALSE)
+      writeLines("direct", file.path(dest_comp, "direct.txt"))
+
+      src_comp <- file.path(dir_test, "report_files")
+      dir.create(src_comp, recursive = TRUE, showWarnings = FALSE)
+      writeLines("new", file.path(src_comp, "plot.png"))
+
+      .build_copy_docs_paths_dir(src_comp, output_run = TRUE, keep = FALSE)
+      expect_identical(readLines(file.path(dest_comp, "direct.txt")), "direct")
+      expect_identical(readLines(file.path(dest_comp, "plot.png")), "new")
+
+      dir.create(src_comp, recursive = TRUE, showWarnings = FALSE)
+      writeLines("copied", file.path(src_comp, "extra.png"))
+      .build_copy_docs_paths_dir(src_comp, output_run = TRUE, keep = TRUE)
+      expect_identical(readLines(file.path(dest_comp, "direct.txt")), "direct")
+      expect_identical(readLines(file.path(dest_comp, "extra.png")), "copied")
+
+      # Bookdown _files directory
+      writeLines('book_filename: "mybook"', "_bookdown.yml")
+      dest_bd <- file.path(docs_dir, "mybook_files")
+      dir.create(dest_bd, recursive = TRUE, showWarnings = FALSE)
+      writeLines("keep-bd", file.path(dest_bd, "direct.txt"))
+
+      cache_dir <- .dir_get_cache_auto_version(profile = NULL)
+      src_bd <- file.path(cache_dir, "mybook_files")
+      dir.create(src_bd, recursive = TRUE, showWarnings = FALSE)
+      writeLines("fig", file.path(src_bd, "figure.png"))
+
+      .build_copy_docs_bookdown_files(output_run = TRUE)
+      expect_identical(readLines(file.path(dest_bd, "direct.txt")), "keep-bd")
+      expect_identical(readLines(file.path(dest_bd, "figure.png")), "fig")
     },
     force = TRUE,
     quiet = TRUE

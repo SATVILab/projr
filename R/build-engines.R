@@ -177,42 +177,44 @@
   for (label in labels) {
     .yml_dir_get_path(label, NULL)
   }
-  routed <- setdiff(labels, "docs")
-  if (!length(routed)) {
+  .dir_check_overlaps(scripts = .build_document_sources(engines))
+  if (!length(labels)) {
     return(invisible(NULL))
   }
-  sources <- .build_document_sources(engines)
-  directories <- .yml_dir_get_label_artefact(NULL)
-  for (safe in c(FALSE, TRUE)) {
-    compare <- if (safe) {
-      union(labels, .yml_dir_get_label_docs(NULL))
-    } else {
-      directories
-    }
-    paths <- vapply(
+  compare <- union(labels, .yml_dir_get_label_docs(NULL))
+  paths <- stats::setNames(
+    vapply(
       compare,
       function(label) {
-        .path_resolve_links(projr_path_get_dir(
-          label,
-          safe = safe,
-          create = FALSE,
-          format = "absolute"
-        ))
+        .path_resolve_links(
+          projr_path_get_dir(
+            label,
+            safe = TRUE,
+            create = FALSE,
+            format = "absolute"
+          ),
+          allow_broken = TRUE
+        )
       },
-      character(1)
-    )
-    for (label in routed) {
-      path <- paths[[label]]
-      others <- paths[names(paths) != label]
-      if (
-        any(.path_within(others, path) | .path_within(path, others)) ||
-          any(.path_within(sources, path))
-      ) {
+      character(1L)
+    ),
+    compare
+  )
+  for (label in labels) {
+    path <- paths[[label]]
+    for (other in setdiff(compare, label)) {
+      other_path <- paths[[other]]
+      if (.path_resolved_overlap(path, other_path)) {
         stop(
-          "Documentation directory ",
+          "Documentation staging directory for ",
           label,
-          " overlaps another configured directory or document source: ",
+          " (",
           path,
+          ") overlaps ",
+          other,
+          " (",
+          other_path,
+          "). Configure a separate directory.",
           call. = FALSE
         )
       }
@@ -221,33 +223,113 @@
   invisible(NULL)
 }
 
-.build_document_sources <- function(engines) {
+.build_quarto_project_sources <- function(profile = NULL) {
+  inspected <- tryCatch(
+    .build_quarto_project_inspect(profile)$files$input,
+    error = function(e) NULL
+  )
+  if (!is.null(inspected)) {
+    return(as.character(inspected))
+  }
+  yml <- .yml_quarto_get()
+  render <- as.character(unlist(yml$project$render, use.names = FALSE))
+  if (length(render)) {
+    expand <- function(patterns) {
+      unique(unlist(
+        lapply(patterns, function(p) {
+          full <- .path_resolve_root(p)
+          if (file.exists(full)) full else Sys.glob(full)
+        }),
+        use.names = FALSE
+      ))
+    }
+    inc <- expand(render[!startsWith(render, "!")])
+    exc <- expand(sub("^!", "", render[startsWith(render, "!")]))
+    return(setdiff(inc, exc))
+  }
+  book <- c(
+    as.character(unlist(yml$book$chapters, use.names = FALSE)),
+    as.character(unlist(yml$book$appendices, use.names = FALSE))
+  )
+  book <- book[grepl("\\.(qmd|rmd|ipynb|md)$", book, ignore.case = TRUE)]
+  if (length(book)) {
+    return(as.character(.path_resolve_root(book)))
+  }
+  root <- .path_get()
+  directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
+  directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
+  output_dir <- yml$project[["output-dir"]]
+  if (.is_string(output_dir)) {
+    out_resolved <- .path_resolve_links(
+      .path_resolve_root(output_dir),
+      allow_broken = TRUE
+    )
+    directories <- directories[
+      !vapply(
+        directories,
+        function(d) {
+          .path_within_resolved(
+            .path_resolve_links(d, allow_broken = TRUE),
+            out_resolved
+          )
+        },
+        logical(1L)
+      )
+    ]
+  }
+  list.files(
+    directories,
+    pattern = "\\.(qmd|rmd|ipynb|md)$",
+    ignore.case = TRUE,
+    full.names = TRUE,
+    recursive = TRUE
+  )
+}
+
+.build_path_excluded <- function(paths, excluded, root = .path_get()) {
+  if (!length(paths) || !length(excluded)) {
+    return(rep(FALSE, length(paths)))
+  }
+  canonical <- function(x) {
+    normalizePath(
+      as.character(fs::path_abs(x, start = root)),
+      winslash = "/",
+      mustWork = FALSE
+    )
+  }
+  canonical(paths) %in% canonical(excluded)
+}
+
+.build_document_sources <- function(engines, quarto_profile = NULL) {
   documents <- as.character(unlist(
     engines[!names(engines) %in% c("r", "python")],
     use.names = FALSE
   ))
+  project_docs <- character()
   if (
     "quarto_project" %in% names(engines) && is.null(engines[["quarto_project"]])
   ) {
-    root <- .path_get()
-    directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
-    directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
-    documents <- c(
-      documents,
-      list.files(
-        directories,
-        pattern = "\\.(qmd|rmd|ipynb|md)$",
-        ignore.case = TRUE,
-        full.names = TRUE,
-        recursive = TRUE
-      )
+    project_docs <- c(
+      project_docs,
+      .build_quarto_project_sources(quarto_profile)
     )
   }
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {
-    documents <- c(
-      documents,
-      as.character(unlist(.yml_bd_get_nm("rmd_files"), use.names = FALSE))
+    project_docs <- c(
+      project_docs,
+      unique(unlist(.build_bookdown_sources(), use.names = FALSE))
     )
+  }
+  if (length(project_docs)) {
+    root <- .path_get()
+    project_docs <- as.character(fs::path_abs(project_docs, start = root))
+    excluded <- attr(engines, "excluded_documents", exact = TRUE)
+    if (length(excluded)) {
+      project_docs <- project_docs[
+        !.build_path_excluded(project_docs, excluded, root)
+      ]
+    }
+    documents <- c(documents, project_docs)
   }
   documents
 }
@@ -328,10 +410,10 @@
     as.character(unlist(inputs, use.names = FALSE)),
     start = root
   ))
-  if (!any(inputs %in% excluded)) {
+  if (!any(.build_path_excluded(inputs, excluded, root))) {
     return(TRUE)
   }
-  inputs <- setdiff(inputs, excluded)
+  inputs <- inputs[!.build_path_excluded(inputs, excluded, root)]
   if (!length(inputs)) {
     return(FALSE)
   }
@@ -411,7 +493,7 @@
           if (
             !is.null(chapter$part) &&
               file.exists(chapter$part) &&
-              !fs::path_norm(chapter$part) %in% excluded
+              !.build_path_excluded(chapter$part, excluded)
           ) {
             result <- c(result, list(chapter$part))
           }
@@ -419,14 +501,18 @@
         }
       }
       # A part may have its own introductory document. Keep its remaining children.
-      if (!is.null(chapter$part) && fs::path_norm(chapter$part) %in% excluded) {
+      if (
+        !is.null(chapter$part) && .build_path_excluded(chapter$part, excluded)
+      ) {
         result <- c(result, chapter$chapters)
         next
       }
-      if (!is.null(chapter$href) && fs::path_norm(chapter$href) %in% excluded) {
+      if (
+        !is.null(chapter$href) && .build_path_excluded(chapter$href, excluded)
+      ) {
         next
       }
-    } else if (fs::path_norm(chapter) %in% excluded) {
+    } else if (.build_path_excluded(chapter, excluded)) {
       next
     }
     result <- c(result, list(chapter))
@@ -434,8 +520,9 @@
   result
 }
 
-.build_bookdown_exclude <- function(excluded) {
-  config <- .yml_bd_get()
+.build_bookdown_sources <- function(config = .yml_bd_get()) {
+  old <- setwd(.path_get())
+  on.exit(setwd(old), add = TRUE)
   pattern <- if (isTRUE(config$include_md)) "[.]R?md$" else "[.]Rmd$"
   chapters <- config$rmd_files %||%
     list.files(pattern = pattern, ignore.case = TRUE)
@@ -453,7 +540,7 @@
     files[dirname(files) != "."]
   }
   groups <- if (is.null(names(chapters))) list(chapters) else chapters
-  groups <- lapply(groups, function(group) {
+  lapply(groups, function(group) {
     files <- as.character(fs::path_norm(unique(c(
       unlist(group, use.names = FALSE),
       extra
@@ -461,10 +548,17 @@
     files <- files[!startsWith(basename(files), "_")]
     setdiff(files, paste0(config$book_filename %||% "_main", c(".md", ".Rmd")))
   })
-  if (!any(unlist(groups, use.names = FALSE) %in% excluded)) {
+}
+
+.build_bookdown_exclude <- function(excluded) {
+  config <- .yml_bd_get()
+  groups <- .build_bookdown_sources(config)
+  if (!any(.build_path_excluded(unlist(groups, use.names = FALSE), excluded))) {
     return(TRUE)
   }
-  groups <- lapply(groups, function(group) as.list(setdiff(group, excluded)))
+  groups <- lapply(groups, function(group) {
+    as.list(group[!.build_path_excluded(group, excluded)])
+  })
   if (!any(lengths(groups))) {
     return(FALSE)
   }

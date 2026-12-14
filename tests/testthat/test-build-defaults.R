@@ -64,7 +64,7 @@ test_that("build staging cleanup preserves declared raw inputs", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  raw <- "scratch/projr/dev/inputs"
+  raw <- "scratch/projr/v0.0.0-1/inputs"
   fs::dir_create(raw)
   input <- file.path(raw, "data.txt")
   writeLines("local raw bytes", input)
@@ -120,7 +120,7 @@ test_that("post clearing protects the checkout and clears a sibling output", {
     "report.R"
   )
   config <- list(
-    directories = list(output = list(path = ".."), docs = list(path = ".")),
+    directories = list(output = list(path = ".."), docs = list(path = "docs")),
     build = list(
       git = FALSE,
       scripts = "report.R",
@@ -184,7 +184,7 @@ test_that("clearing an output cannot delete declared raw inputs", {
     for (mode in c("pre", "post")) {
       expect_error(
         projr_build_patch(project = project, clear_output = mode),
-        "Cannot clear output directory output .*overlaps raw input raw-data"
+        "overlaps (raw input|directory) raw-data"
       )
       expect_false(any(file.exists(markers)))
       expect_identical(readLines(input), "input bytes")
@@ -192,8 +192,11 @@ test_that("clearing an output cannot delete declared raw inputs", {
 
     for (mode in c("never", "pre", "post")) {
       unlink(markers)
-      expect_true(projr_build_dev(project = project, clear_output = mode))
-      expect_true(all(file.exists(markers)))
+      expect_error(
+        projr_build_dev(project = project, clear_output = mode),
+        "overlaps directory raw-data"
+      )
+      expect_false(any(file.exists(markers)))
       expect_identical(readLines(input), "input bytes")
     }
   }
@@ -285,7 +288,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
     )
     expect_true(projr_build_dev(project = producer))
   })
-  payload <- file.path(producer, "cache/projr/dev/output")
+  payload <- file.path(producer, "cache/projr/v0.0.0-1/output")
   inventory <- function() {
     tools::md5sum(fs::dir_ls(payload, recurse = TRUE, type = "file"))
   }
@@ -298,7 +301,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
       directories = list(
         cache = list(path = "cache", projr = TRUE),
         output = list(path = "results"),
-        `raw-data` = list(path = "results/raw")
+        `raw-data` = list(path = "inputs")
       ),
       remotes = list(
         project = list(upstream = list(path = "../producer", stage = "dev"))
@@ -316,8 +319,8 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
     ),
     "_projr.yml"
   )
-  fs::dir_create(c("cache", "results/raw"))
-  writeLines("local input", "results/raw/notes.txt")
+  fs::dir_create(c("cache", "inputs"))
+  writeLines("local input", "inputs/notes.txt")
   redirect <- c(
     "stopifnot(file.rename('cache', 'original-cache'))",
     "stopifnot(file.symlink('../producer/cache', 'cache'))",
@@ -345,7 +348,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
   expect_true(projr_build_dev(project = report))
   expect_identical(readLines("script-marker"), "producer data")
   expect_identical(inventory(), before)
-  expect_identical(readLines("results/raw/notes.txt"), "local input")
+  expect_identical(readLines("inputs/notes.txt"), "local input")
 
   writeLines("0.0.1-1", "VERSION")
   config <- yaml::read_yaml("_projr.yml")
@@ -393,7 +396,7 @@ test_that("output clearing rechecks paths after a hook or script redirects them"
 
       expect_error(
         projr_build_patch(project = project, clear_output = mode),
-        "Cannot clear output directory output .*overlaps raw input raw-data"
+        "Directory output .*overlaps directory raw-data"
       )
       expect_identical(readLines(input), "input bytes")
     })
@@ -459,8 +462,7 @@ test_that("post clearing preserves redirected links without reading their target
   source("report.R")
   expect_true(.build_clear_post_safe(
     output_run = TRUE,
-    clear_output = "post",
-    engines = list()
+    clear_output = "post"
   ))
   expect_identical(Sys.readlink("results/report"), "../absent-after")
   expect_false(fs::link_exists("results/stale"))
@@ -525,12 +527,14 @@ test_that("version-format lives under settings, and the old location still works
   expect_error(projr_yml_check(), "disagree")
 })
 
-test_that("dev builds never clear final outputs under any production policy", {
+test_that("dev builds never clear final outputs or docs under any production policy", {
   skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  fs::dir_create("results")
+  fs::dir_create(c("results", "docs", "docs-extra"))
   writeLines("original result", "results/keep.txt")
+  writeLines("original doc", "docs/keep.html")
+  writeLines("original extra", "docs-extra/keep.html")
   writeLines(
     'writeLines("preview", projr::projr_path_get("output", "preview.txt"))',
     "report.R"
@@ -538,7 +542,11 @@ test_that("dev builds never clear final outputs under any production policy", {
   for (mode in c("pre", "post", "never")) {
     yaml::write_yaml(
       list(
-        directories = list(output = list(path = "results")),
+        directories = list(
+          output = list(path = "results"),
+          docs = list(path = "docs"),
+          `docs-extra` = list(path = "docs-extra")
+        ),
         build = list(git = FALSE, `clear-output` = mode),
         dev = list(scripts = "report.R")
       ),
@@ -548,6 +556,8 @@ test_that("dev builds never clear final outputs under any production policy", {
       for (arg in list(NULL, mode, "never")) {
         expect_true(projr_build_dev(project = project, clear_output = arg))
         expect_identical(readLines("results/keep.txt"), "original result")
+        expect_identical(readLines("docs/keep.html"), "original doc")
+        expect_identical(readLines("docs-extra/keep.html"), "original extra")
         expect_false(file.exists("results/preview.txt"))
         expect_identical(
           readLines(projr_path_get("output", "preview.txt")),
@@ -555,5 +565,43 @@ test_that("dev builds never clear final outputs under any production policy", {
         )
       }
     })
+  }
+})
+
+test_that("docs and docs-* respect clear-output pre, post, and never in production builds", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  writeLines(
+    c(
+      'writeLines("built", projr::projr_path_get("docs", "built.html", safe = FALSE))',
+      'writeLines("extra", projr::projr_path_get("docs-extra", "extra.html", safe = FALSE))'
+    ),
+    "build.R"
+  )
+  yaml::write_yaml(
+    list(
+      directories = list(
+        docs = list(path = "docs"),
+        `docs-extra` = list(path = "docs-extra")
+      ),
+      build = list(git = FALSE, renv = "never", scripts = "build.R")
+    ),
+    "_projr.yml"
+  )
+
+  for (mode in c("pre", "post", "never")) {
+    fs::dir_create(c("docs", "docs-extra"))
+    writeLines("manual", "docs/manual.txt")
+    writeLines("manual", "docs-extra/manual.txt")
+    expect_true(projr_build_patch(
+      msg = paste("Clear mode", mode),
+      project = project,
+      clear_output = mode
+    ))
+    expect_identical(file.exists("docs/manual.txt"), mode == "never")
+    expect_identical(file.exists("docs-extra/manual.txt"), mode == "never")
+    expect_identical(readLines("docs/built.html"), "built")
+    expect_identical(readLines("docs-extra/extra.html"), "extra")
   }
 })

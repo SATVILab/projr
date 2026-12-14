@@ -94,10 +94,9 @@ test_that(".dir_get_label_check_not_root allows special labels", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # code, project, and docs labels should be allowed as root
+      # code and project labels should be allowed as root
       expect_identical(.dir_get_label_check_not_root(".", "code"), ".")
       expect_identical(.dir_get_label_check_not_root(".", "project"), ".")
-      expect_identical(.dir_get_label_check_not_root(".", "docs"), ".")
 
       # Non-root paths should pass through
       expect_identical(
@@ -132,6 +131,14 @@ test_that(".dir_get_label_check_not_root errors for root with non-special labels
       )
       expect_error(
         .dir_get_label_check_not_root(path_proj, "raw-data"),
+        "root directory of the project"
+      )
+      expect_error(
+        .dir_get_label_check_not_root(".", "docs"),
+        "root directory of the project"
+      )
+      expect_error(
+        .dir_get_label_check_not_root(path_proj, "docs"),
         "root directory of the project"
       )
     },
@@ -199,9 +206,12 @@ test_that(".dir_get_label_safe_path constructs correct paths", {
       expect_true(grepl("projr", path_output))
       expect_true(grepl("output", path_output))
 
-      # Docs should use unsafe path inside safe structure
+      # Docs always stages under the label name regardless of configured path
       path_docs <- .dir_get_label_safe_path("docs")
       expect_true(grepl("projr", path_docs))
+      expect_identical(basename(path_docs), "docs")
+      projr_yml_dir_path_set("docs", "published/default")
+      expect_identical(basename(.dir_get_label_safe_path("docs")), "docs")
     },
     force = TRUE,
     quiet = TRUE

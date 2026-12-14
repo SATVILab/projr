@@ -245,8 +245,8 @@ projr_ignore_auto <- function() {
     "/.projr/logs/**",
     "/.projr/source/**",
     "/.projr/stages/",
-    "/.projr/v*/",
     "/.projr/dev/",
+    "/.projr/v*/",
     "/.projr/build.unlock.lock",
     if (python) "/.venv/",
     .ignore_secret_files

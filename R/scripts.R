@@ -32,7 +32,7 @@
   .yml_scripts_get(profile)
 }
 
-.scripts_get_final <- function(scripts) {
+.scripts_get_final <- function(scripts, required = TRUE) {
   if (is.null(scripts)) {
     return(NULL)
   }
@@ -46,7 +46,7 @@
     # Only the engine planner knows which project owns the automatic selection.
     return(scripts)
   }
-  scripts_vec_inc <- .scripts_get_inc_specified(scripts)
+  scripts_vec_inc <- .scripts_get_inc_specified(scripts, required = required)
   scripts_vec_exc <- .scripts_get_exc(scripts)
 
   .scripts_drop(scripts_vec_inc, scripts_vec_exc)
@@ -133,8 +133,12 @@
     sort(method = "radix")
 }
 
-.scripts_get_inc_specified <- function(scripts) {
-  .scripts_expand_patterns(scripts[!startsWith(scripts, "!")], required = TRUE)
+.scripts_get_inc_specified <- function(scripts, required = TRUE) {
+  .scripts_expand_patterns(
+    scripts[!startsWith(scripts, "!")],
+    required = required,
+    select = TRUE
+  )
 }
 
 .scripts_expand_dir_ref <- function(paths, profile = NULL) {

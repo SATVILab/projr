@@ -248,7 +248,7 @@ test_that("a local latest destination checks only its selected file payloads", {
   expect_identical(readLines("flat/result.csv"), "data")
 })
 
-test_that("root docs collection protects the actual declared paths", {
+test_that("docs collection protects declared paths and rejects root docs", {
   skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines(
@@ -258,6 +258,7 @@ test_that("root docs collection protects the actual declared paths", {
     ),
     "_projr.yml"
   )
+  expect_error(projr_yml_check(), "root directory")
   fs::dir_create(c("data", ".projr/docs/data"))
   writeLines("raw", "data/survey.csv")
   writeLines("rendered", ".projr/docs/data/survey.csv")
@@ -267,9 +268,10 @@ test_that("root docs collection protects the actual declared paths", {
     ignore.case = TRUE
   )
   expect_identical(readLines("data/survey.csv"), "raw")
-  file.rename(".projr/docs/data/survey.csv", ".projr/docs/data/report.html")
-  .build_move_project_docs(".projr/docs", ".")
-  expect_identical(readLines("data/report.html"), "rendered")
+  unlink(".projr/docs/data", recursive = TRUE)
+  writeLines("rendered", ".projr/docs/report.html")
+  .build_move_project_docs(".projr/docs", "docs")
+  expect_identical(readLines("docs/report.html"), "rendered")
   expect_identical(readLines("data/survey.csv"), "raw")
 })
 
@@ -463,4 +465,222 @@ test_that("restore checks verify file groups and report unavailable archives", {
   expect_true(file.rename("archive", "moved"))
   expect_false(projr_restore_check(verify = TRUE)$ok)
   expect_false(projr_restore_check("files-raw", verify = TRUE)$ok)
+})
+
+test_that("build preflight rejects unsafe directory overlaps even without files or clearing", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  fs::dir_create("analysis/results")
+  writeLines("writeLines('ran', 'hook.txt')", "pre.R")
+  writeLines("1 + 1", "analysis/results/run.R")
+  writeLines(
+    c(
+      "directories:",
+      "  output: {path: analysis/results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  clear-output: never",
+      "  hooks: {pre: pre.R}",
+      "  scripts: analysis/results/run.R"
+    ),
+    "_projr.yml"
+  )
+  expect_error(
+    projr_build_dev(project = root),
+    "analysis/results.*analysis/results/run[.]R"
+  )
+  expect_false(file.exists("hook.txt"))
+
+  # docs inside scripts* alongside output inside scripts* is allowed
+  writeLines("1 + 1", "analysis/run.R")
+  writeLines(
+    c(
+      "directories:",
+      "  scripts: {path: analysis}",
+      "  docs: {path: analysis/reports}",
+      "  output: {path: analysis/results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  clear-output: never",
+      "  scripts: analysis/run.R"
+    ),
+    "_projr.yml"
+  )
+  expect_true(projr_build_dev(project = root))
+})
+
+test_that("build preflight protects declared stage input files inside docs or output", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("docs")
+  writeLines("alpha", "docs/params.txt")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  writeLines(
+    'writeLines(readLines("docs/params.txt"), projr::projr_path_get("output", "out.txt"))',
+    "fit.R"
+  )
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: docs}",
+      "  output: {path: results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  pipeline: primary",
+      "  clear-output: post",
+      "  hooks: {pre: pre.R}",
+      "pipelines:",
+      "  primary:",
+      "    stages:",
+      "      fit:",
+      "        scripts: fit.R",
+      "        files: [docs/params.txt]",
+      "        outputs: [output]"
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(
+    projr_build_patch(project = root),
+    "docs.*params\\.txt"
+  )
+  expect_false(file.exists("hook-marker"))
+  expect_identical(readLines("docs/params.txt"), "alpha")
+})
+
+test_that("Quarto preflight ignores unselected markdown files inside docs", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("docs")
+  writeLines("# Home", "index.qmd")
+  writeLines("# Stale", "docs/old.md")
+  writeLines(
+    c(
+      "project:",
+      "  type: website",
+      "  render:",
+      "    - index.qmd"
+    ),
+    "_quarto.yml"
+  )
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: docs}",
+      "  output: {path: results}"
+    ),
+    "_projr.yml"
+  )
+
+  expect_true(is.null(.build_docs_check(list(quarto_project = NULL))))
+  sources <- .build_document_sources(list(quarto_project = NULL))
+  expect_true(any(basename(sources) == "index.qmd"))
+  expect_false(any(basename(sources) == "old.md"))
+})
+
+test_that("Bookdown preflight protects rmd_subdir sources inside docs", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("chapters")
+  writeLines("# Book", "index.Rmd")
+  writeLines("# Part", "chapters/part.Rmd")
+  writeLines("rmd_subdir: true", "_bookdown.yml")
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: chapters}",
+      "  output: {path: results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  clear-output: pre"
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(
+    .build_docs_check(list(bookdown = NULL)),
+    "chapters.*part\\.Rmd"
+  )
+  expect_error(
+    projr_build_patch(project = root),
+    "chapters.*part\\.Rmd"
+  )
+  expect_identical(readLines("chapters/part.Rmd"), "# Part")
+})
+
+test_that("project preflight ignores documents excluded by script selection", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("chapters")
+  writeLines("# Book", "index.Rmd")
+  writeLines("# Old", "chapters/old.Rmd")
+  writeLines("rmd_subdir: [chapters]", "_bookdown.yml")
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: chapters}",
+      "  output: {path: results}",
+      "build:",
+      "  scripts:",
+      '    - "!chapters/old.Rmd"'
+    ),
+    "_projr.yml"
+  )
+
+  engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
+  expect_true(is.null(.build_docs_check(engines)))
+  sources <- .build_document_sources(engines)
+  expect_true(any(basename(sources) == "index.Rmd"))
+  expect_false(any(basename(sources) == "old.Rmd"))
+})
+
+test_that("symlinked document exclusions match consistently across preflight, Bookdown and Quarto", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("chapters")
+  if (!suppressWarnings(file.symlink(fs::path_abs("chapters"), "alias"))) {
+    skip("symlinks unavailable")
+  }
+  writeLines("# Book", "index.Rmd")
+  writeLines("# Old", "chapters/old.Rmd")
+  writeLines("rmd_subdir: [chapters]", "_bookdown.yml")
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: chapters}",
+      "  output: {path: results}",
+      "build:",
+      "  scripts:",
+      '    - "!alias/old.Rmd"'
+    ),
+    "_projr.yml"
+  )
+
+  engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
+  expect_true(is.null(.build_docs_check(engines)))
+  expect_false(any(basename(.build_document_sources(engines)) == "old.Rmd"))
+
+  restore <- .build_engines_backup_project(engines)
+  withr::defer(restore())
+  .build_engines_override_project(engines, restore)
+  bd <- .yml_bd_get()
+  expect_identical(unlist(bd$rmd_files, use.names = FALSE), "index.Rmd")
+  expect_false(isTRUE(bd$rmd_subdir))
+
+  # Quarto chapter filtering also matches symlinked exclusions canonically
+  filtered <- .build_quarto_filter_chapters(
+    list("index.qmd", "chapters/old.Rmd"),
+    "alias/old.Rmd"
+  )
+  expect_identical(unlist(filtered, use.names = FALSE), "index.qmd")
 })

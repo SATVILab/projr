@@ -52,9 +52,9 @@ This prompts you for project metadata (title, description, author) and optionall
 **Production builds** render your documents, bump the version, commit to Git and upload outputs to configured destinations:
 
 ```{r, eval=FALSE}
-projr::projr_build_patch()  # bump patch version (0.0.1 -> 0.0.2)
-projr::projr_build_minor()  # bump minor version (0.0.1 -> 0.1.0)
-projr::projr_build_major()  # bump major version (0.0.1 -> 1.0.0)
+projr::projr_build_patch()  # bump patch version (0.0.0-1 -> 0.0.1)
+projr::projr_build_minor()  # bump minor version (0.0.0-1 -> 0.1.0)
+projr::projr_build_major()  # bump major version (0.0.0-1 -> 1.0.0)
 ```
 
 `projr_build()` is an alias for `projr_build_patch()`.
@@ -72,7 +72,7 @@ Both detect your document type automatically (Rmd, Qmd, Quarto projects, bookdow
 
 The project version lives in `VERSION` or the package's `DESCRIPTION` and follows **semantic versioning** (`major.minor.patch`). Use `projr_version_get()` and `projr_version_set()` to inspect or change it directly.
 
-A production build leaves `VERSION`/`DESCRIPTION` at the completed version (e.g. `0.0.2`) so the working tree stays clean. The next `projr_build_dev()` moves the checkout to its development successor (e.g. `0.0.2-1`) so development work stays distinguishable from released versions.
+A production build leaves `VERSION`/`DESCRIPTION` at the completed version (e.g. `0.0.1`) so the working tree stays clean. The next `projr_build_dev()` moves the checkout to its development successor (e.g. `0.0.1-1`) so development work stays distinguishable from released versions.
 
 ### Sharing outputs
 

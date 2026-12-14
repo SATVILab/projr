@@ -38,7 +38,6 @@
     relative <- .path_force_rel(path, root)
     if (
       relative == "old" ||
-        (!length(include) && relative == "docs") ||
         matches(relative, exclude)
     ) {
       return(keep)

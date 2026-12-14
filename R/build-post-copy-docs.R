@@ -445,9 +445,9 @@
   dest_dir <- projr_path_get_dir("docs", safe = !output_run)
   dest_files_dir <- file.path(dest_dir, files_dir_name)
 
-  # Copy the _files directory
+  # Merge the _files directory; configured clearing already ran before collection.
   .files_check_docs(dest_files_dir)
-  .dir_move_exact(source_files_dir, dest_files_dir)
+  .dir_move(source_files_dir, dest_files_dir)
 
   invisible(TRUE)
 }
@@ -602,10 +602,11 @@
     return(invisible(TRUE))
   }
 
+  # Merge companion directories; configured clearing already ran before collection.
   if (keep) {
-    .dir_copy(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = TRUE)
+    .dir_copy(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = FALSE)
   } else {
-    .dir_move_exact(path, path_dir_to, fn_exc = "CHANGELOG.md")
+    .dir_move(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = FALSE)
     .build_copy_docs_paths_rm_dir(path)
   }
   invisible(TRUE)
@@ -622,30 +623,9 @@
 
 
 .build_move_project_docs <- function(from, to) {
-  if (
-    !length(.yml_files_get()) ||
-      !identical(
-        .path_resolve_links(.path_resolve_root(to)),
-        as.character(fs::path_real(.path_get()))
-      )
-  ) {
-    return(.dir_move_exact(from, to))
+  if (length(.yml_files_get())) {
+    entries <- .dir_move_entries(from)
+    .files_check_docs(file.path(to, c(entries$files, entries$dirs)))
   }
-  # The checkout root is shared. Merge the renderer's products, using the
-  # exact planned targets to protect declared files and their parents.
-  entries <- .dir_move_entries(from)
-  .files_check_docs(file.path(to, entries$files))
-  occupied <- tolower(.files_paths(.yml_files_get()))
-  dirs <- tolower(entries$dirs)
-  if (any(dirs %in% occupied)) {
-    stop("A rendered directory conflicts with a declared file.", call. = FALSE)
-  }
-  targets <- .dir_transfer_check(
-    from,
-    to,
-    entries$files,
-    entries$dirs,
-    disjoint = FALSE
-  )
-  .dir_move_selected(entries, targets, from, to)
+  .dir_move(from, to)
 }

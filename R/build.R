@@ -493,10 +493,13 @@ projr_build_dev <- function(
     .version_run_onwards_get(bump_component, initial = .version_initial())
   }
   dev_successor <- if (!nested && !output_run) .build_pending_dev_version()
+  initial_dev <- if (!output_run && is.null(current_version)) {
+    .version_initial_dev()
+  }
   version <- if (output_run) {
     version_run_on_list$desc[["run"]]
   } else {
-    dev_successor %||% .version_get_v(required = FALSE)
+    dev_successor %||% current_version %||% initial_dev
   }
   if (!is.null(version)) {
     Sys.setenv(PROJR_BUILD_VERSION = .version_v_add(version))
@@ -893,9 +896,10 @@ projr_build_dev <- function(
       rep("write output in", length(build_labels))
     ),
     if (clear_output != "never") {
+      clear_labels <- .yml_dir_get_label_clear(NULL)
       stats::setNames(
-        paths(output, FALSE),
-        rep("clear output in", length(output))
+        paths(clear_labels, FALSE),
+        rep("clear output in", length(clear_labels))
       )
     },
     stats::setNames(
@@ -1007,6 +1011,12 @@ projr_build_dev <- function(
 
   if (output_run) {
     .build_ensure_version()
+  } else if (!.version_exists()) {
+    initial_dev <- .version_initial_dev()
+    .cli_step(
+      "No project version found; creating VERSION with initial version {initial_dev}"
+    )
+    projr_version_set(initial_dev)
   }
 
   # renv pre snapshot, and Git and Git remote setup
@@ -1240,18 +1250,8 @@ projr_build_dev <- function(
   engines
 ) {
   output_run <- .build_get_output_run(bump_component)
-  documents <- engines[names(engines) == "document_output"]
   docs <- .build_copy_docs_targets(engines)
-  .build_clear_post_safe(
-    output_run,
-    clear_output,
-    names(engines),
-    docs$source,
-    unique(unlist(
-      lapply(documents, .build_doc_output_label),
-      use.names = FALSE
-    ))
-  )
+  .build_clear_post_safe(output_run, clear_output)
   .build_copy(
     output_run,
     bump_component,
