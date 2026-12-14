@@ -142,6 +142,7 @@ test_that("only a real earlier step, pre-hook or matching fetch defers missing i
 
 test_that("post clearing keeps a downstream report when the model is reused or forced", {
   skip_if(.is_test_cran())
+  withr::local_envvar(PROJR_CLEAR_OUTPUT = NA)
   config <- .stage_fixture()
   config$files <- NULL
   config$pipelines <- list(
