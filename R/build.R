@@ -593,7 +593,6 @@ projr_build_dev <- function(
     completed <- .version_v_add(version_run_on_list$desc[["success"]])
     .buildlog_new_record_path(completed)
   }
-  .build_git_preflight(output_run)
   restore_planning()
   restore_planning <- function() NULL
   if (!is.null(starter)) {
@@ -974,6 +973,7 @@ projr_build_dev <- function(
   .yml_hooks_check_exist(NULL)
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
+  .build_git_preflight(output_run)
   .build_readme_hook_check(output_run)
   if (output_run) {
     .build_git_check_build_record_ignored(

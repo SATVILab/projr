@@ -80,6 +80,40 @@ test_that("a first production build outside Git disables commits", {
   expect_false(file.exists(".git"))
 })
 
+test_that("Git preflight uses validated settings and the selected library", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commmit = FALSE)
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    projr_build_patch(project = project),
+    class = "projr_config_error"
+  )
+
+  skip_if_not(nzchar(Sys.which("git")))
+  processx::run("git", c("init", "--quiet"))
+  config$build$git <- TRUE
+  yaml::write_yaml(config, "_projr.yml")
+  selected <- FALSE
+  local_mocked_bindings(
+    .build_renv_library_start = function(...) {
+      selected <<- TRUE
+      function() NULL
+    },
+    .git_publication_target = function(...) {
+      if (!selected) {
+        stop("project library unavailable")
+      }
+      stop("push lookup with selected library")
+    }
+  )
+  expect_error(
+    projr_build_patch(project = project),
+    "push lookup with selected library"
+  )
+})
+
 test_that("a configured push requires an upstream before the pre-hook", {
   skip_if(.is_test_select())
   skip_if_not(nzchar(Sys.which("git")))
