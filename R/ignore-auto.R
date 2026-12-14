@@ -1,12 +1,13 @@
 #' Update `.gitignore` and `.Rbuildignore` with projr-managed ignores
 #'
-#' The `projr_ignore_auto()` function updates the project’s `.gitignore` and
-#' `.Rbuildignore` files to reflect directories and files managed by
-#' projr, as well as
-#' other directories and files that should
-#' clearly be ignored.
-#' They are kept up-to-date with the project's configuration,
-#' and are written within a demarcated section of the file.
+#' Refresh the managed section of each ignore file from the project settings.
+#' Keep user rules outside that section and skip unchanged files.
+#'
+#' By default, projr keeps undeclared root files with data and output suffixes
+#' such as `.csv`, `.pdf` and `.knit.md` out of Git. A build reports newly
+#' ignored files and lists them in the detailed log. Use `ignore-git: false`
+#' on a file group to keep its files visible, or set
+#' `settings.git.ignore-undeclared: false` to disable these Git rules.
 #'
 #' @return Called primarily for its side effects (modifying
 #'   `.gitignore` and/or `.Rbuildignore`). Returns `TRUE` invisibly.
@@ -42,7 +43,13 @@ projr_ignore_auto <- function() {
     (isTRUE(getOption("projr.ignore_rbuild_existing")) && file.exists(path))
 }
 
-.ignore_auto <- function(archive_local, documents = character()) {
+.ignore_state <- new.env(parent = emptyenv())
+
+.ignore_auto <- function(
+  archive_local,
+  documents = character(),
+  announce = FALSE
+) {
   previous <- setwd(.path_get())
   on.exit(setwd(previous))
   configured <- .ignore_auto_configured_scripts()
@@ -58,26 +65,46 @@ projr_ignore_auto <- function() {
     tolower(tools::file_ext(documents)) %in% names(.document_engines)
   ]
   .cli_debug("Updating .gitignore and .Rbuildignore with projr-managed ignores")
-  # ignore directories specified in
-  # `_projr.yml`
-  .ignore_diryml(create_git = TRUE)
-  # root level files
+  # Collect additions from the same helpers used for individual render updates.
+  old <- .ignore_state$pending
+  pending <- .ignore_state$pending <- new.env(parent = emptyenv())
+  on.exit(.ignore_state$pending <- old, add = TRUE)
   .ignore_auto_yml()
   .ignore_project_state()
   .ignore_source_staging()
   .content_cache_ignore()
   .ignore_auto_env()
   .ignore_auto_build_tex(.ignore_document_sources(documents))
-  .ignore_auto_ext()
-  # directories at root level
-  # unspecified by `directories` key
-  # in `_projr.yml`
   .ignore_auto_quarto()
   .ignore_auto_devcontainer()
   .ignore_auto_github()
   .ignore_auto_vscode() # also code-workspace files
   .ignore_auto_document_outputs(documents)
   .ignore_auto_dest_local(archive_local)
+  if (.ignore_rbuild_should_write()) {
+    .ignore_auto_ext_rbuild()
+  }
+  paths <- .ignore_auto_ext_paths("git")
+  before <- character()
+  if (announce && length(paths) && .git_repo_check_exists()) {
+    # Configured groups and renderer rules have their own reasons to be ignored.
+    candidates <- setdiff(paths, .ignore_files_paths("git", TRUE))
+    candidates <- candidates[!paste0("/", candidates) %in% pending$.gitignore]
+    intermediates <- paste(
+      .regex_escape(.ignore_auto_document_suffixes()),
+      collapse = "|"
+    )
+    before <- .ignore_visible(candidates[
+      !grepl(paste0("(", intermediates, ")$"), candidates)
+    ])
+  }
+  .ignore_auto_ext_git(paths)
+  .ignore_diryml_git(create = TRUE, generated = pending$.gitignore)
+  .ignore_diryml_rbuild(generated = pending$.Rbuildignore)
+  if (length(before)) {
+    after <- .ignore_visible(before)
+    if (!is.null(after)) .ignore_announce(setdiff(before, after))
+  }
   invisible(TRUE)
 }
 
@@ -225,7 +252,10 @@ projr_ignore_auto <- function() {
     path = .path_get(),
     pattern = "\\.code\\-workspace$"
   )
-  .ignore_auto_file_rbuild(path_vec)
+  if (length(path_vec)) {
+    path_vec <- setdiff(path_vec, .ignore_auto_ext_exempt("rbuild"))
+  }
+  .ignore_auto_file_rbuild(path_vec[!dir.exists(.path_get(path_vec))])
 }
 
 # ===========================================================================
@@ -295,10 +325,6 @@ projr_ignore_auto <- function() {
 # content files
 # -------------------------------------------------------------------------
 
-.ignore_auto_ext <- function() {
-  .ignore_auto_ext_rbuild()
-  .ignore_auto_ext_git()
-}
 # The README renderer writes Markdown regardless of the format in its YAML.
 .ignore_auto_readme_keep <- function() {
   c("README.md", if (file.exists(.path_get("README.Rmd"))) "README.html")
@@ -320,129 +346,126 @@ projr_ignore_auto <- function() {
   ))
 }
 
-.ignore_auto_ext_rbuild <- function() {
-  pattern <- c(
-    "\\.log",
-    "\\.aux",
-    "\\.out",
-    "\\.toc",
-    "\\.fls",
-    "\\.fdb_latexmk",
-    "\\.synctex\\.gz",
-    "\\.bbl",
-    "\\.blg",
-    "\\.rds",
-    "\\.RData",
-    "\\.pdf",
-    "\\.nav",
-    "\\.snm",
-    "\\.vsb",
-    "\\.html",
-    "\\.docx",
-    "\\.csv",
-    "\\.tsv",
-    "\\.json",
-    "\\.knit\\.md",
-    "\\.utf8\\.md",
-    "\\.tmp",
-    "\\.swp",
-    "\\.bak",
-    "\\.~",
-    "\\.Rproj\\.user/",
-    "\\.Rhistory",
-    "\\.DS_Store",
-    "__pycache__/",
-    "\\.pyc",
-    "\\.code-workspace$",
-    "\\.R",
-    "\\.py",
-    "\\.sh",
-    "\\.yaml",
-    "\\.yml",
-    "\\.toml",
-    "\\.json",
-    "\\.txt",
-    "\\.rmarkdown"
-  ) |>
-    paste0(collapse = "|")
-  path_vec <- list.files(
-    path = .path_get(),
-    pattern = pattern
-  ) |>
-    setdiff(c(.ignore_auto_readme_keep(), .ignore_auto_ext_exempt("rbuild")))
-  path_vec <- path_vec[
-    !tolower(tools::file_ext(path_vec)) %in% names(.document_engines) |
-      grepl("[.](knit|utf8)[.]md$", path_vec)
-  ]
-  .ignore_auto_file_rbuild(path_vec)
+.ignore_auto_ext_paths <- function(type) {
+  if (type == "git" && !.yml_settings_git_ignore_undeclared()) {
+    return(character())
+  }
+  suffixes <- c(
+    "log",
+    "aux",
+    "out",
+    "toc",
+    "fls",
+    "fdb_latexmk",
+    "synctex.gz",
+    "bbl",
+    "blg",
+    "rds",
+    "RData",
+    "pdf",
+    "nav",
+    "snm",
+    "vsb",
+    "html",
+    "docx",
+    "csv",
+    "tsv",
+    "json",
+    "knit.md",
+    "utf8.md",
+    "tmp",
+    "swp",
+    "bak",
+    "~",
+    "Rhistory",
+    "DS_Store",
+    "pyc",
+    "rmarkdown"
+  )
+  keep <- c(.ignore_auto_readme_keep(), .ignore_auto_ext_exempt(type))
+  if (type == "rbuild") {
+    suffixes <- c(
+      suffixes,
+      "R",
+      "py",
+      "sh",
+      "yaml",
+      "yml",
+      "toml",
+      "txt"
+    )
+  } else {
+    keep <- c(keep, "manifest.csv", "codemeta.json")
+  }
+  pattern <- paste0(
+    "[.](",
+    paste(.regex_escape(suffixes), collapse = "|"),
+    ")$"
+  )
+  paths <- setdiff(list.files(.path_get(), pattern = pattern), keep)
+  paths[!dir.exists(.path_get(paths))]
 }
 
-.ignore_auto_ext_git <- function() {
-  if (!.yml_settings_git_ignore_undeclared()) {
-    return(invisible(FALSE))
-  }
-  pattern <- c(
-    "\\.log",
-    "\\.aux",
-    "\\.out",
-    "\\.toc",
-    "\\.fls",
-    "\\.fdb_latexmk",
-    "\\.synctex\\.gz",
-    "\\.bbl",
-    "\\.blg",
-    "\\.rds",
-    "\\.RData",
-    "\\.pdf",
-    "\\.nav",
-    "\\.snm",
-    "\\.vsb",
-    "\\.html",
-    "\\.docx",
-    "\\.csv",
-    "\\.tsv",
-    "\\.json",
-    "\\.knit\\.md",
-    "\\.utf8\\.md",
-    "\\.tmp",
-    "\\.swp",
-    "\\.bak",
-    "\\.~",
-    "\\.Rproj\\.user/",
-    "\\.Rhistory",
-    "\\.DS_Store",
-    "__pycache__/",
-    "\\.pyc",
-    "\\.rmarkdown"
-  ) |>
-    paste0(collapse = "|")
+.ignore_auto_ext_rbuild <- function() {
+  paths <- .ignore_auto_ext_paths("rbuild")
+  rules <- paste0("^", .regex_escape(paths), "$", recycle0 = TRUE)
+  .ignore_auto_path_add(rules, .path_get(".Rbuildignore"))
+}
 
-  # Example usage:
-  path_vec <- list.files(
-    path = .path_get(),
-    pattern = pattern
-  ) |>
-    setdiff(
-      c(
-        "manifest.csv",
-        "CHANGELOG.md",
-        "BUILDLOG.md",
-        "NEWS.md",
-        "CONTRIBUTING.md",
-        "LICENSE",
-        "LICENSE.md",
-        .ignore_auto_readme_keep(),
-        "codemeta.json",
-        "CITATION.cff",
-        .ignore_auto_ext_exempt("git")
-      )
-    )
-  path_vec <- paste0(
-    "/",
-    gsub("([][?*\\\\ ])", "\\\\\\1", path_vec),
-    recycle0 = TRUE
+.ignore_auto_ext_git <- function(paths = .ignore_auto_ext_paths("git")) {
+  rules <- paste0("/", gsub("([][?*\\\\ ])", "\\\\\\1", paths), recycle0 = TRUE)
+  .ignore_auto_path_add(rules, .path_get(".gitignore"))
+}
+
+.ignore_visible <- function(paths) {
+  if (!length(paths)) {
+    return(character())
+  }
+  if (.git_system_get() == "gert") {
+    status <- tryCatch(gert::git_status(staged = FALSE), error = function(e) {
+      NULL
+    })
+    if (is.null(status)) {
+      return(NULL)
+    }
+    return(intersect(paths, status$file[status$status == "new"]))
+  }
+  # Limit the scan to the root, including literal non-ASCII and quoted names.
+  output <- tempfile()
+  on.exit(unlink(output))
+  result <- processx::run(
+    "git",
+    c("ls-files", "-z", "--others", "--exclude-standard", "--", ":(top,glob)*"),
+    stdout = output,
+    error_on_status = FALSE
   )
-  .ignore_auto_path_add(path_vec, .path_get(".gitignore"))
+  if (result$status != 0L) {
+    return(NULL)
+  }
+  intersect(paths, readBin(output, "character", n = file.size(output)))
+}
+
+.ignore_announce <- function(paths) {
+  n <- length(paths)
+  if (!n) {
+    return(invisible(NULL))
+  }
+  if (n <= 3L) {
+    files <- if (n == 1L) {
+      paths
+    } else {
+      paste(paste(paths[-n], collapse = ", "), "and", paths[n])
+    }
+    .cli_info("Keeping {files} out of Git.")
+  } else {
+    counts <- sort(table(toupper(tools::file_ext(paths))), decreasing = TRUE)
+    summary <- paste(counts, names(counts), collapse = ", ")
+    .cli_info("Keeping {n} new files out of Git ({summary}).")
+    .log_build_append(paste(
+      "Newly ignored files:",
+      paste(paths, collapse = ", ")
+    ))
+  }
 }
 
 .ignore_auto_dest_local <- function(archive_local) {
@@ -521,11 +544,8 @@ projr_ignore_auto <- function() {
 }
 
 .ignore_auto_build_tex_rqmd <- function(protected = character()) {
-  path_vec <- list.files(
-    path = .path_get(),
-    pattern = "\\.qmd$|\\.Rmd|\\.rmd"
-  ) |>
-    (\(x) gsub("\\.qmd$|\\.Rmd$|\\.rmd$", ".tex", x))()
+  pattern <- "[.](qmd|Rmd|rmd)$"
+  path_vec <- sub(pattern, ".tex", list.files(.path_get(), pattern))
   if (.is_len_0(path_vec)) {
     return(invisible(FALSE))
   }
@@ -830,6 +850,12 @@ projr_ignore_auto <- function() {
     return(invisible(FALSE))
   }
 
+  pending <- .ignore_state$pending
+  if (!is.null(pending)) {
+    name <- basename(path)
+    pending[[name]] <- c(pending[[name]], ignore)
+    return(invisible(TRUE))
+  }
   file_vec <- .ignore_auto_path_add_get_updated(path, ignore, FALSE)
   .ignore_path_write(file_vec, path, refresh_directories = FALSE)
   invisible(TRUE)

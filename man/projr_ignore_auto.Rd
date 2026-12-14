@@ -11,13 +11,15 @@ Called primarily for its side effects (modifying
 \code{.gitignore} and/or \code{.Rbuildignore}). Returns \code{TRUE} invisibly.
 }
 \description{
-The \code{projr_ignore_auto()} function updates the project’s \code{.gitignore} and
-\code{.Rbuildignore} files to reflect directories and files managed by
-projr, as well as
-other directories and files that should
-clearly be ignored.
-They are kept up-to-date with the project's configuration,
-and are written within a demarcated section of the file.
+Refresh the managed section of each ignore file from the project settings.
+Keep user rules outside that section and skip unchanged files.
+}
+\details{
+By default, projr keeps undeclared root files with data and output suffixes
+such as \code{.csv}, \code{.pdf} and \code{.knit.md} out of Git. A build reports newly
+ignored files and lists them in the detailed log. Use \code{ignore-git: false}
+on a file group to keep its files visible, or set
+\code{settings.git.ignore-undeclared: false} to disable these Git rules.
 }
 \examples{
 # A minimal project in the temporary directory
