@@ -103,14 +103,15 @@ writeLines(
   "analysis.R"
 )
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 # Builds take a few seconds
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+\dontshow{tryCatch(}
 projr_build_patch(msg = "First build", project = dir)
+\dontshow{, finally = options(old_opt))}
 # Copy the output of the latest build of a local project
 out <- file.path(tempdir(), "projr-example-get-out")
 projr_get_local(path = dir, label = "output", out = out)
 unlink(out, recursive = TRUE)
-\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

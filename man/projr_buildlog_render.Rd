@@ -38,11 +38,12 @@ writeLines(
   "analysis.R"
 )
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 # Builds take a few seconds
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+\dontshow{tryCatch(}
 projr_build_patch(msg = "First build", project = dir)
+\dontshow{, finally = options(old_opt))}
 cat(projr_buildlog_render(), sep = "\n")
-\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

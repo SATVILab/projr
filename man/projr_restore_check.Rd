@@ -81,11 +81,12 @@ projr_yml_dest_add_local("archive", content = c("raw-data", "output"), path = "_
 dir.create("_raw_data")
 writeLines("a,b", "_raw_data/data.csv")
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 # Builds take a few seconds
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+\dontshow{tryCatch(}
 projr_build_patch(msg = "First build", project = dir)
+\dontshow{, finally = options(old_opt))}
 projr_restore_check(destination = "archive", verify = TRUE)
-\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
