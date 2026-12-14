@@ -12,7 +12,7 @@ to locate the staged outputs for this checkout and branch.
 
 ``` r
 projr_build_dev(
-  scripts = NULL,
+  steps = NULL,
   bump = FALSE,
   args_engine = list(),
   profile = NULL,
@@ -26,7 +26,7 @@ projr_build_dev(
 
 ## Arguments
 
-- scripts:
+- steps:
 
   Character vector of paths or a list of script selections. Paths or
   glob patterns for scripts to build, relative to the project root or
@@ -38,15 +38,15 @@ projr_build_dev(
   `.venv` when `build.python` selects an environment. Otherwise they use
   `PROJR_PYTHON`, `settings.python.path`, `python3` or `python`, in that
   order. Prefix a pattern with `!` to exclude matches. Use an empty
-  character vector or `""` to skip running scripts. With a pipeline
-  selected, these scripts take the place of `dev.scripts` and combine
-  with the pipeline's; add `pipeline = FALSE` to run only them. The
-  default, `NULL`, checks `dev.scripts` and then `build.scripts`. If
-  neither is set, a Quarto or Bookdown project renders before
+  character vector to skip all steps, including pipelines. A one-off
+  selection replaces the entire configured list. With `NULL`, use
+  `dev.steps`, then `build.steps`. Inherited pipelines skip their hooks
+  in development. Explicitly selected pipelines run theirs. If neither
+  sequence is set, a Quarto or Bookdown project renders before
   automatically detected R and Python scripts. Without a project,
   scripts are detected in the project root and run alphabetically. When
   every entry is an exclusion, use these automatic rules and skip the
-  matching files. In a YAML scripts list, use an entry such as
+  matching files. In a YAML steps list, use an entry such as
   `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`. A
   `parallel` list entry groups independent branches of R or Python
   scripts. Each branch runs its scripts in order. Enable concurrent
@@ -94,12 +94,9 @@ projr_build_dev(
 
 - pipeline:
 
-  character. Names of pipelines under `pipelines` to run in order, or
-  `FALSE` to run none. Entries can be globs; a glob's matches run in
-  their order under `pipelines`, and each pipeline runs once. Overrides
-  `build.pipeline` (or `dev.pipeline` for development builds) for this
-  build. Inline `scripts` and `hooks`, and the `scripts` argument, still
-  combine with it. Default is `NULL`, using the configured selection.
+  Character vector. Run only the named pipelines, in order. Globs match
+  definitions in declaration order. Each pipeline runs once. Use either
+  `pipeline` or `steps` for a one-off selection.
 
 - clear_output:
 

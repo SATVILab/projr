@@ -19,7 +19,7 @@ projr_build(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 
 projr_build_major(
@@ -33,7 +33,7 @@ projr_build_major(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 
 projr_build_minor(
@@ -47,7 +47,7 @@ projr_build_minor(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 
 projr_build_patch(
@@ -61,7 +61,7 @@ projr_build_patch(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 ```
 
@@ -111,12 +111,9 @@ projr_build_patch(
 
 - pipeline:
 
-  character. Names of pipelines under `pipelines` to run in order, or
-  `FALSE` to run none. Entries can be globs; a glob's matches run in
-  their order under `pipelines`, and each pipeline runs once. Overrides
-  `build.pipeline` (or `dev.pipeline` for development builds) for this
-  build. Inline `scripts` and `hooks`, and the `scripts` argument, still
-  combine with it. Default is `NULL`, using the configured selection.
+  Character vector. Run only the named pipelines, in order. Globs match
+  definitions in declaration order. Each pipeline runs once. Use either
+  `pipeline` or `steps` for a one-off selection.
 
 - archive_github:
 
@@ -173,18 +170,14 @@ projr_build_patch(
   pipeline-qualified names such as `"primary:fit"`. The default `FALSE`
   reuses stages whose declared inputs and outputs still match.
 
-- scripts:
+- steps:
 
-  Character vector of paths or a list of script selections. Overrides
-  `build.scripts` for this build (for
-  [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md),
-  see its own `scripts` details). Use an empty character vector
-  ([`character()`](https://rdrr.io/r/base/character.html)) or `""` to
-  skip running scripts and rendering documents—useful for recording and
-  archiving raw-data snapshots without running the analysis. With a
-  pipeline selected, these scripts take the place of `build.scripts` and
-  combine with the pipeline's; add `pipeline = FALSE` to run only them.
-  Default is `NULL`, using `build.scripts` (or automatic discovery).
+  Character vector or list. Replace the entire configured sequence for
+  this build. For example,
+  `list("prepare.R", list(pipeline = "fit"), "report.qmd")`. Use
+  [`character()`](https://rdrr.io/r/base/character.html) to record a
+  build without running steps. Lifecycle hooks remain independent. The
+  default `NULL` uses `build.steps` or automatic discovery.
 
 ## Value
 

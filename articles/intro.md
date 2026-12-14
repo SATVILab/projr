@@ -66,7 +66,7 @@ directory, protecting your last successful build:
 ``` r
 
 projr::projr_build_dev()
-projr::projr_build_dev(scripts = "analysis.Rmd")
+projr::projr_build_dev(steps = "analysis.Rmd")
 ```
 
 Both detect your document type automatically (Rmd, Qmd, Quarto projects,

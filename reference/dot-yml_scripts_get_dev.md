@@ -1,6 +1,6 @@
 # Get list of scripts to build for dev builds
 
-Checks dev.scripts first, falls back to build.scripts if not set
+Checks dev.steps first, falls back to build.steps if not set
 
 ## Usage
 

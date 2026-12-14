@@ -66,7 +66,7 @@ staged outputs for this checkout and branch.</p>
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">projr_build_dev</span><span class="op">(</span></span>
-<span>  scripts <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  steps <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  bump <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  args_engine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  profile <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -82,7 +82,7 @@ staged outputs for this checkout and branch.</p>
     <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
 
 
-<dl><dt id="arg-scripts">scripts<a class="anchor" aria-label="anchor" href="#arg-scripts"></a></dt>
+<dl><dt id="arg-steps">steps<a class="anchor" aria-label="anchor" href="#arg-steps"></a></dt>
 <dd><p>Character vector of paths or a list of script selections.
 Paths or glob patterns for scripts to build, relative to the project root
 or absolute. Supported types are <code>.R</code> and <code>.py</code> scripts and <code>.Rmd</code>, <code>.qmd</code>,
@@ -93,15 +93,15 @@ settings. Python scripts use the project's <code>.venv</code> when <code>build.p
 selects an environment. Otherwise they use <code>PROJR_PYTHON</code>,
 <code>settings.python.path</code>, <code>python3</code> or <code>python</code>, in that order.
 Prefix a pattern with <code>!</code> to exclude matches. Use an empty
-character vector or <code>""</code> to skip running scripts. With a pipeline
-selected, these scripts take the place of <code>dev.scripts</code> and combine with
-the pipeline's; add <code>pipeline = FALSE</code> to run only them. The default, <code>NULL</code>,
-checks <code>dev.scripts</code> and then <code>build.scripts</code>. If neither is set, a
+character vector to skip all steps, including pipelines. A one-off selection
+replaces the entire configured list. With <code>NULL</code>, use <code>dev.steps</code>, then
+<code>build.steps</code>. Inherited pipelines skip their hooks in development. Explicitly
+selected pipelines run theirs. If neither sequence is set, a
 Quarto or Bookdown project renders before automatically detected R and
 Python scripts.
 Without a project, scripts are detected in the project root and run
 alphabetically. When every entry is an exclusion, use these automatic rules
-and skip the matching files. In a YAML scripts list, use an entry such
+and skip the matching files. In a YAML steps list, use an entry such
 as <code>- exclude: scratch.R</code> or a quoted string such as <code>"!scratch.R"</code>.
 A <code>parallel</code> list entry groups independent branches of R or Python scripts.
 Each branch runs its scripts in order. Enable concurrent branches with
@@ -142,14 +142,9 @@ overrides that variable and the <code>profile</code> key in <code>_projr-local.y
 
 
 <dt id="arg-pipeline">pipeline<a class="anchor" aria-label="anchor" href="#arg-pipeline"></a></dt>
-<dd><p>character.
-Names of pipelines under <code>pipelines</code> to run in order, or <code>FALSE</code> to run
-none. Entries can be globs; a glob's matches run in their order under
-<code>pipelines</code>, and each pipeline runs once.
-Overrides <code>build.pipeline</code> (or <code>dev.pipeline</code> for development builds) for
-this build. Inline <code>scripts</code> and <code>hooks</code>, and the <code>scripts</code> argument,
-still combine with it. Default is <code>NULL</code>, using the
-configured selection.</p></dd>
+<dd><p>Character vector. Run only the named pipelines, in order.
+Globs match definitions in declaration order. Each pipeline runs once.
+Use either <code>pipeline</code> or <code>steps</code> for a one-off selection.</p></dd>
 
 
 <dt id="arg-clear-output">clear_output<a class="anchor" aria-label="anchor" href="#arg-clear-output"></a></dt>

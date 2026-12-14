@@ -16,12 +16,12 @@ scripts to run.
 
 ### Configuration format
 
-List the files you want to run in order under `build.scripts` or
-`dev.scripts` in `_projr.yml`. Paths start at the project root.
+List the files you want to run in order under `build.steps` or
+`dev.steps` in `_projr.yml`. Paths start at the project root.
 
 ``` yaml
 build:
-  scripts:
+  steps:
     - prepare.R
     - analysis.qmd
     - tables.R
@@ -29,7 +29,7 @@ build:
     - summarize.R
 
 dev:
-  scripts:
+  steps:
     - quick-test.qmd
 ```
 
@@ -43,7 +43,7 @@ enough memory.
 settings:
   parallel: {enabled: true, workers: 2}
 build:
-  scripts:
+  steps:
     - prepare.R
     - parallel:
         - [fit-primary.R, summarise-primary.R]
@@ -55,10 +55,9 @@ Each summary starts when its own fit succeeds and a worker is available.
 The report waits for both summaries. With the default `enabled: false`
 or with `workers: 1`, the primary fit and summary finish before the
 sensitivity fit. A scalar branch is one script. A glob in a branch
-expands in the usual order. The same syntax works in `dev.scripts` and
-in a named pipeline’s `scripts`. For one development build you can also
-pass
-`scripts = list(list(parallel = c("fit-primary.R", "fit-sensitivity.py")))`.
+expands in the usual order. The same syntax works in `dev.steps` and in
+a named pipeline’s `steps`. For one development build you can also pass
+`steps = list(list(parallel = c("fit-primary.R", "fit-sensitivity.py")))`.
 
 Use separate branches for scripts or standalone `.Rmd`/`.qmd` documents
 that can run independently. Concurrent workers run in fresh processes
@@ -79,7 +78,7 @@ side of a parallel group.
 Two branches can write different files in the same output directory. If
 a branch requires exclusive use of a whole output or cache directory,
 declare the directory label in a branch mapping, for example
-`{scripts: [fit-primary.R, summarise-primary.R], writes: [output-primary]}`.
+`{steps: [fit-primary.R, summarise-primary.R], writes: [output-primary]}`.
 Projr checks declared directories for collisions before hooks run.
 Choose distinct files for any further writes your scripts perform. A
 failed script stops its successors. The parent ends its other workers
@@ -90,25 +89,13 @@ escape process-tree cleanup.
 
 ### Priority
 
-Production builds use this order:
+Production builds use `build.steps`. Development builds use `dev.steps`
+when present and inherit `build.steps` otherwise. If neither applicable
+list is set, projr discovers scripts and documents automatically.
 
-1.  `build.scripts` in `_projr.yml`
-2.  Automatic detection
-
-Development builds use this order:
-
-1.  `scripts` argument to
-    [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
-2.  `dev.scripts` in `_projr.yml`
-3.  `build.scripts` in `_projr.yml`
-4.  Automatic detection
-
-When `dev.scripts` is set, it completely replaces `build.scripts` for
-dev builds. To include production scripts in dev builds, list them
-explicitly under `dev.scripts`.
-
-When a [named pipeline](#named-pipelines) is selected, its scripts
-combine with these inline settings and with the `scripts` argument.
+A profile replaces each `steps` list it sets in full. You can also
+replace the entire sequence for [one
+build](#switching-pipelines-for-one-build).
 
 ### Skip files
 
@@ -118,7 +105,7 @@ this runs the R scripts in `analysis/` alphabetically, skips
 
 ``` yaml
 build:
-  scripts:
+  steps:
     - analysis/*.R
     - report.qmd
     - exclude: analysis/scratch.R
@@ -134,9 +121,9 @@ use a string such as `"!analysis/scratch.R"`.
 
 To name the folders that hold your code, declare a label starting with
 `scripts` under `directories`. Then refer to its files as
-`@<label>/<path>` in `build.scripts`, `dev.scripts`, hooks, pipeline
-scripts and stage `scripts`, `hooks` and `files`. Quote these entries,
-because YAML reserves a leading `@`.
+`@<label>/<path>` in `build.steps`, `dev.steps`, hooks, pipeline scripts
+and stage `steps`, `hooks` and `files`. Quote these entries, because
+YAML reserves a leading `@`.
 
 ``` yaml
 directories:
@@ -146,7 +133,7 @@ directories:
     path: eda
 
 build:
-  scripts:
+  steps:
     - "@scripts/*.R"
     - exclude: "@scripts/scratch.R"
     - "@scripts-eda/02-eda.R"
@@ -166,8 +153,8 @@ not search them.
 ### Execution order
 
 An inclusion that matches no files causes an error before the build
-starts. Use `scripts = character()` in R or `scripts: []` in YAML to
-skip rendering and scripts.
+starts. Use `steps = character()` in R or `steps: []` in YAML to skip
+rendering and scripts.
 
 With an explicit selection, scripts run in the listed order. Each glob
 expands alphabetically. A file matched by overlapping globs runs once.
@@ -218,14 +205,14 @@ for a worked example.
 
 ``` yaml
 build:
-  scripts:
+  steps:
     - prepare.py
     - analysis.R
     - report.qmd
 ```
 
-To change the regular selection, edit `build.scripts` or `dev.scripts`.
-For a one-off development build, pass the selection to
+To change the regular selection, edit `build.steps` or `dev.steps`. For
+a one-off development build, pass the selection to
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md).
 The `projr_yml_hooks_add_*()` functions below configure pre- and
 post-build R code.
@@ -235,13 +222,13 @@ post-build R code.
 ``` yaml
 # _projr.yml
 build:
-  scripts:
+  steps:
     - full-analysis.qmd
     - supplementary.qmd
     - appendix.qmd
 
 dev:
-  scripts:
+  steps:
     - quick-test.qmd
 ```
 
@@ -255,8 +242,8 @@ projr_build_patch() # renders all three documents
 
 ``` r
 
-projr_build_dev(scripts = "exploratory-analysis.Rmd")
-projr_build_dev(scripts = c("reports/*.Rmd", "!reports/draft.Rmd"))
+projr_build_dev(steps = "exploratory-analysis.Rmd")
+projr_build_dev(steps = c("reports/*.Rmd", "!reports/draft.Rmd"))
 ```
 
 ## Build Hooks
@@ -414,180 +401,100 @@ source("hooks/prepare-data.R")
 
 ## Named pipelines
 
-A pipeline names an ordered set of scripts and hooks. Define pipelines
-under the top-level `pipelines` key, then select them with
-`build.pipeline` for production builds and `dev.pipeline` for
-development builds.
+Define a reusable sequence under `pipelines` and put a `pipeline` entry
+where you want that sequence to run. For example, this build prepares
+the data, fits the models, summarises them, creates the tables and
+figures, then renders the report.
 
 ``` yaml
+directories:
+  docs: {path: docs}
 pipelines:
-  primary:
-    scripts:
-      - prepare.R
-      - analyse.R
-      - report.qmd
+  analysis:
+    steps: [clean.R, fit.R]
     hooks:
       pre: hooks/check-inputs.R
-      post: hooks/validate-results.R
-  sensitivity:
-    scripts: [sensitivity.R, sensitivity.qmd]
+  analysis-fast:
+    steps: [clean.R]
+  publication:
+    steps: [tables.R, figures.R]
 
 build:
-  pipeline: primary
+  steps:
+    - prepare.R
+    - pipeline: analysis
+    - summarise.R
+    - pipeline: publication
+    - report.qmd
+  hooks:
+    pre: hooks/setup.R
+    post: hooks/notify.R
 
 dev:
-  pipeline: primary
+  steps:
+    - prepare.R
+    - pipeline: analysis-fast
 ```
 
-A pipeline’s `scripts` accept the same entries as `build.scripts`:
-paths, glob patterns, `- exclude:` items and quoted `"!path"`
-exclusions. Its `hooks` accept `pre`, `post-output`, `post` and `both`.
-Rendering, project handling and hook execution work as described above.
-Pipeline names cannot contain `:` or `,`.
-
-Development builds use `dev.pipeline`. Without it, they inherit the
-scripts from `build.pipeline` and run `dev.hooks`. To run the pipeline
-and stage hooks during development, select the pipeline with
-`dev.pipeline` or the `pipeline` argument. Remote sources and
-destinations, versioning, renv, Git and publication stay under `build`.
+Only build and dev step lists may select pipelines. Pipeline and stage
+lists accept paths, glob patterns, exclusions and parallel groups.
+Pipeline names cannot contain `:` or `,`. Keep remote sources and
+destinations, versioning, renv, Git and publication under `build`.
 
 ### Selecting several pipelines
 
-`pipeline` takes one name or a list. Entries can be glob patterns.
+Each `pipeline` entry expands in place. For example,
+`- pipeline: "analysis*"` selects `analysis` and then `analysis-fast` in
+their order under `pipelines`. A pipeline selected more than once runs
+only at its first match. A name or glob with no matches stops the build
+before hooks or scripts run.
 
-``` yaml
-pipelines:
-  prepare:
-    scripts: [prepare.R]
-  model-linear:
-    scripts: [model-linear.R]
-  model-mixed:
-    scripts: [model-mixed.R]
-  report:
-    scripts: [report.qmd]
-
-build:
-  pipeline: [prepare, model-*, report]
-```
-
-This runs `prepare.R`, `model-linear.R`, `model-mixed.R` and then
-renders `report.qmd`. The entries run in the order given. A glob’s
-matches run in their order under `pipelines`. A pipeline matched more
-than once runs once, at its first position. Each phase’s hooks combine
-in the same order, and a hook named more than once runs once, at its
-first position. A name or glob that matches no pipeline stops the build
-before any hook, script or file change.
+Exclusions apply only to the list containing them. Adding
+`- exclude: fit.R` beside `- pipeline: analysis` leaves the pipeline’s
+`fit.R` in place. To skip it, put the exclusion inside
+`pipelines.analysis.steps`. A list with a pipeline and exclusions never
+triggers automatic discovery.
 
 ### Switching pipelines for one build
 
-Pass `pipeline` to
+Use `steps` on
 [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md),
-[`projr_build_patch()`](https://satvilab.github.io/projr/reference/projr_build.md),
-[`projr_build_minor()`](https://satvilab.github.io/projr/reference/projr_build.md),
-[`projr_build_major()`](https://satvilab.github.io/projr/reference/projr_build.md)
-or
+a version bump helper or
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
-to replace the configured selection for that build. The argument also
-accepts several names or globs.
+to replace the entire configured sequence. To run only named pipelines,
+use the `pipeline` shortcut. Supply one argument or the other.
 
 ``` r
 
-projr_build_patch()                          # runs primary
-projr_build_patch(pipeline = "sensitivity")  # runs the sensitivity analysis
-projr_build_dev(pipeline = c("primary", "sensitivity"))
+projr_build_dev(
+  steps = list("prepare.R", list(pipeline = "analysis"), "report.qmd")
+)
+projr_build_patch(pipeline = "analysis")
+projr_build_dev(pipeline = c("analysis", "publication"))
+projr_build_dev(steps = "explore.R")
+projr_build_patch(steps = character())  # snapshot without running steps
 ```
 
-The console reports the selected pipelines and their scripts, and the
-detailed log records their hooks. Read the names, scripts and hooks from
-the latest production build with `projr_buildlog()$pipeline`.
+An empty list skips all pipelines, scripts and documents. Separately
+configured build or dev hooks still run. The console reports the
+selected pipelines and their scripts. The detailed log records their
+hooks. Read the latest production selection with
+`projr_buildlog()$pipeline`.
 
-### Adding inline scripts and hooks
+### Hook order
 
-`scripts` and `hooks` under `build` (or `dev`) combine with the selected
-pipelines. Use them for work that should run whichever pipeline is
-selected.
+In each phase, projr runs the build or dev hooks first and then the
+selected pipelines’ hooks in selection order. Here `hooks/setup.R` runs
+before `hooks/check-inputs.R`, even though `hooks` appears below
+`steps`. Moving mapping keys has no effect. A repeated hook runs once
+per phase at its first position. Pipeline hooks support `pre`,
+`post-output`, `post` and `both`.
 
-``` yaml
-pipelines:
-  analysis:
-    scripts: [prepare.R, analyse.R]
-    hooks:
-      pre: hooks/check-data.R
-      post: hooks/validate-results.R
-
-build:
-  scripts: initialise.R
-  pipeline: analysis
-  hooks:
-    pre: hooks/check-build.R
-    post: hooks/finish-build.R
-```
-
-A production build runs:
-
-1.  Pre-build hooks: `hooks/check-data.R`, then `hooks/check-build.R`.
-2.  Scripts: `initialise.R`, `prepare.R`, `analyse.R`.
-3.  Post-build hooks: `hooks/validate-results.R`, then
-    `hooks/finish-build.R`.
-
-`scripts` appears before `pipeline`, so `initialise.R` runs first.
-`hooks` appears after `pipeline`, so the inline hooks run after the
-pipeline’s hooks in each phase. Moving `hooks` above `pipeline` would
-run `hooks/check-build.R` before `hooks/check-data.R`, and
-`hooks/finish-build.R` before `hooks/validate-results.R`. With several
-pipelines, the inline entries go before or after the whole group.
-
-A pre-build hook stays in the pre-build phase and a post-build hook
-stays in the post-build phase, whatever the key order. A `both` hook
-runs in each phase. A hook listed both inline and in a pipeline runs
-once.
-
-An explicit empty inline list, such as `scripts: []`, adds nothing and
-leaves the pipelines’ scripts in place. Without a selected pipeline,
-`scripts: []` still skips rendering and scripts.
-
-Development builds keep their usual inline sources. They combine the
-pipelines with `dev.scripts` (or `build.scripts` when `dev.scripts` is
-absent) and with `dev.hooks`. They never use `build.hooks`. The
-`scripts` argument of
-[`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
-takes the place of those inline scripts and combines with the pipelines
-in the same position. Without a pipeline it replaces `dev.scripts` and
-`build.scripts`, as before.
-
-### Turning pipelines off
-
-Set `pipeline: false` or `pipeline: []` to select no pipeline. In
-`_projr-local.yml` or a profile, this overrides the `pipeline` set in a
-lower-precedence file, because the higher file’s value replaces the
-lower one whole. For one build, pass `pipeline = FALSE`. Inline scripts
-and hooks, and the `scripts` argument, still run. To run a single script
-during development:
-
-``` r
-
-projr_build_dev(scripts = "explore.R", pipeline = FALSE)
-```
-
-### How projr reads key order
-
-YAML mappings are formally unordered. Reading key order here is a projr
-convention, not a YAML guarantee, so keep `scripts`, `pipeline` and
-`hooks` in the same mapping and in the order you want.
-
-projr reads the order from the file with the highest precedence that
-sets `pipeline`: `_projr-local.yml`, then the active profiles in order,
-then `_projr.yml`. For a development build it looks for `dev.pipeline`
-first, then `build.pipeline`. If that mapping does not contain the
-inline key, the inline entries run first.
-
-When only the `pipeline` argument selects pipelines and no file sets
-`pipeline`, the pipelines’ entries run after the inline entries. When
-the argument replaces a configured selection, the configured position
-still applies.
-
-A profile’s `pipelines.<name>.scripts` replaces the list from
-`_projr.yml` rather than adding to it.
+Development builds use `dev.hooks` independently of the step selection.
+Remove `dev.steps` from the example to inherit the full production
+sequence while skipping production, pipeline and stage hooks. Selecting
+a pipeline explicitly in `dev.steps` or with a build argument enables
+its pipeline and stage hooks.
 
 ### Dependency-aware stages
 
@@ -607,16 +514,17 @@ pipelines:
   primary:
     stages:
       fit:
-        scripts: fit.R
+        steps: fit.R
         inputs: [raw-data]
         files: [R/model.R, parameters.yml]
         outputs: [cache-fit]
       report:
-        scripts: report.qmd
+        steps: report.qmd
         inputs: [cache-fit]
         outputs: [docs]
 build:
-  pipeline: primary
+  steps:
+    - pipeline: primary
 ```
 
 For a small example, put `predictors: [age, baseline]` in
@@ -655,7 +563,7 @@ persistent cache label for an intermediate you want to reuse after build
 cleanup. Reuse requires the expected files to be present for the current
 build.
 
-A stage’s script list can include [parallel
+A stage’s `steps` list can include [parallel
 groups](#parallel-script-groups). Include every branch’s declared
 `writes` label in the stage’s `outputs`.
 

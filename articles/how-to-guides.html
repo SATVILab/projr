@@ -137,8 +137,8 @@ documents before creating a versioned release.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Build specific documents only</span></span>
-<span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="st">"analysis.Rmd"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"methods.Rmd"</span>, <span class="st">"results.Rmd"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>steps <span class="op">=</span> <span class="st">"analysis.Rmd"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>steps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"methods.Rmd"</span>, <span class="st">"results.Rmd"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>On <code>main</code>, dev builds stage outputs in
 <code>.projr/staging/v&lt;version&gt;/</code> (a new unversioned project
 starts at <code>0.0.0-1</code>, so its build folder is

@@ -201,7 +201,7 @@ If you keep an experimental script called `scratch.R` beside
 
 ``` yaml
 build:
-  scripts:
+  steps:
     - exclude: scratch.R
 ```
 

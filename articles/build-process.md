@@ -23,7 +23,7 @@ Development builds iterate without incrementing the version:
 ``` r
 
 projr_build_dev()
-projr_build_dev(scripts = "analysis.qmd")
+projr_build_dev(steps = "analysis.qmd")
 ```
 
 [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md)
@@ -101,8 +101,8 @@ second development or production build in the same checkout stops with
 `projr_build_locked`, even from a script, hook, README or parallel
 worker. Changing the profile or pipeline does not create a separate
 checkout. For example, if `analysis.R` calls
-`projr_build_dev(scripts = "summary.R")`, remove that call and set
-`scripts: [analysis.R, summary.R]` under `build` in `_projr.yml` (or put
+`projr_build_dev(steps = "summary.R")`, remove that call and set
+`steps: [analysis.R, summary.R]` under `build` in `_projr.yml` (or put
 both steps in a named pipeline). Separate worktrees can build
 independently, but a shared archive still allows only one publisher at a
 time.
@@ -424,19 +424,22 @@ Dangling links are skipped.
 
 Scripts are selected in this priority order:
 
-1.  `scripts` argument to
-    [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
-2.  `dev.scripts` in `_projr.yml` (dev builds only)
-3.  `build.scripts` in `_projr.yml`
+1.  The `steps` or `pipeline` argument for this build
+2.  `dev.steps` in the active configuration (development builds only)
+3.  `build.steps` in the active configuration
 4.  Automatic detection from the project configuration and top-level
     scripts
 
-The `scripts` argument and YAML settings accept paths and glob patterns.
-In a YAML scripts list, add an item such as `- exclude: scratch.R` to
-skip matching files. In R, use a string such as `"!scratch.R"`. A
-selection containing only exclusions filters automatic discovery. An
-empty selection (`scripts: []` in YAML or `scripts = character()` in R)
-skips script execution and document rendering.
+Each selection replaces the entire sequence. Choose `steps` to mix
+paths, globs, parallel groups and [named
+pipelines](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#named-pipelines).
+Use `pipeline` alone to run just the specified pipelines.
+
+Add `- exclude: scratch.R` in YAML or `"!scratch.R"` in R to skip
+matching files within that list. A selection containing only exclusions
+filters automatic discovery. An empty selection (`steps: []` in YAML or
+`steps = character()` in R) skips all pipelines, scripts and documents.
+Build or dev hooks still run in their usual phases.
 
 #### Document rendering
 
@@ -465,7 +468,7 @@ documents quietly.
 ``` r
 
 projr_build_dev(
-  scripts = c("summary.Rmd", "appendix.Rmd"),
+  steps = c("summary.Rmd", "appendix.Rmd"),
   args_engine = list(quiet = TRUE)
 )
 ```
@@ -477,7 +480,7 @@ renders a standalone R Markdown appendix quietly.
 ``` r
 
 projr_build_dev(
-  scripts = c("index.qmd", "appendix.Rmd"),
+  steps = c("index.qmd", "appendix.Rmd"),
   args_engine = list(
     quarto_project = list(profile = "print"),
     rmd = list(quiet = TRUE)
@@ -868,10 +871,14 @@ projr_build_patch(
   msg = "Build message",
   args_engine = list(),
   profile = NULL,
+  pipeline = NULL,
   archive_github = FALSE,
   archive_local = FALSE,
   always_archive = TRUE,
-  clear_output = NULL
+  clear_output = NULL,
+  project = NULL,
+  force_stages = FALSE,
+  steps = NULL
 )
 ```
 
@@ -880,11 +887,14 @@ projr_build_patch(
 ``` r
 
 projr_build_dev(
-  scripts = NULL,
+  steps = NULL,
   bump = FALSE,
   args_engine = list(),
   profile = NULL,
+  pipeline = NULL,
   clear_output = "never",
+  project = NULL,
+  force_stages = FALSE,
   clear_staging = NULL
 )
 ```

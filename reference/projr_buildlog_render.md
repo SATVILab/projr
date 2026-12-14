@@ -59,7 +59,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.1: runner (2026-12-14 16:06:03)
+#> #### v0.0.1: runner (2026-12-14 16:09:50)
 #> 
 #> **Description**
 #> 
@@ -74,6 +74,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #> 
 #> ```yaml
 #> name: []
+#> steps: ~
 #> ```
 #> 
 #> **System Resources**

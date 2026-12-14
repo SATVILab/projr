@@ -206,7 +206,7 @@ directories:
   docs: {path: docs}
 
 build:
-  scripts: [analysis.R]
+  steps: [analysis.R]
   renv: pre-and-post
 ```
 
@@ -419,7 +419,7 @@ directories:
     documents: ["reports/internal/*.Rmd"]
 
 build:
-  scripts: ["reports/public/*.qmd", "reports/internal/*.Rmd", summary.qmd]
+  steps: ["reports/public/*.qmd", "reports/internal/*.Rmd", summary.qmd]
 ```
 
 Each standalone document renders once per scheduled occurrence. Its
@@ -433,23 +433,22 @@ separately in archive `content`.
 
 | Setting | Selection |
 |----|----|
-| `build.scripts` | Ordered inputs for a production build. Also used by dev builds when `dev.scripts` is absent. |
-| `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
+| `build.steps` | Ordered inputs for a production build. Also used by dev builds when `dev.steps` is absent. |
+| `dev.steps` | Ordered inputs for a development build. The `steps` argument to [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
 | `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/staging/v<version>/`) after it succeeds. Production builds always clear theirs. |
 | `build.hooks`, `dev.hooks` | Each accepts `pre`, `post-output`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
-| `pipelines.<name>` | Define an ordered `scripts` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
-| `pipelines.<name>.stages.<stage>` | Specify `scripts`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
+| `pipelines.<name>` | Define an ordered `steps` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
+| `pipelines.<name>.stages.<stage>` | Specify `steps`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
 | `pipelines.<name>.stages.<stage>.files` | File paths or globs from the project root for additional dependencies, such as a sourced R file or a parameter file. Each entry must match an existing file. |
 | `pipelines.<name>.stages.<stage>.always-run` | Set to `true` for work with external effects or dependencies that cannot be fingerprinted. Defaults to `false`. |
 | `build.readme` | Render the root README.Rmd during production builds (default `true`). Set to `false` to skip rendering. Builds that commit with command-line Git check for a stale README when the usethis pre-commit hook is installed. |
 | `build.execute-notebooks` | Defaults to `true` in both build modes. Set to `false` to use Quarto’s usual notebook execution settings. A notebook can also opt out with `execute: {enabled: false}` in its first Markdown or raw cell. |
-| `build.pipeline`, `dev.pipeline` | One pipeline name or glob, or a list run in order, for production or development builds. `false` or `[]` selects none. Dev builds inherit scripts from `build.pipeline`, with its hooks enabled only when that pipeline is explicitly selected for development. The `pipeline` argument of the build functions takes precedence, and `pipeline = FALSE` selects none. |
 
 Use a `parallel` entry in a script list to group independent branches.
 Each branch contains a script, a standalone `.Rmd` or `.qmd` document,
 or a sequence of these that run in order (Quarto and Bookdown project
 documents stay outside parallel groups). An optional branch mapping
-accepts `scripts` and `writes` for exclusive output or cache directory
+accepts `steps` and `writes` for exclusive output or cache directory
 labels. `settings.parallel.enabled` defaults to `false`. With `true`,
 `settings.parallel.workers` limits concurrent workers (default two). The
 hashing worker limit is configured separately. A local profile can
@@ -464,27 +463,29 @@ extension-specific glob, such as `"reports/*.typ"`. Typst (or Quarto’s
 bundled Typst) and `latexmk` produce PDFs, and Pandoc (or Quarto’s
 bundled Pandoc) produces standalone HTML. The root `README.Rmd` and
 `README.md` are reserved for the package README. To skip files, add an
-item such as `- exclude: reports/draft.Rmd` to either scripts list. Each
+item such as `- exclude: reports/draft.Rmd` to either step list. Each
 `exclude` takes one path or glob pattern. Quoted strings such as
 `"!reports/draft.Rmd"` also work. Matches within a glob are
-alphabetical. Exclusions apply to the selection as a whole. If every
+alphabetical. Exclusions apply only within their own list. If every
 entry is an exclusion, projr uses automatic discovery and skips the
-matching files. For example, `scripts: [{exclude: scratch.R}]` builds
-the project first and then runs the other top-level R and Python
-scripts. In a directory without a rendering project, the remaining
-documents and scripts run together alphabetically. Overlapping globs
-select each file once. Repeating a literal R or Python script or
-standalone document runs it again. An explicit `scripts: []`, or
-`scripts = character()` in R, skips document rendering and script
-execution.
+matching files. For example, `steps: [{exclude: scratch.R}]` builds the
+project first and then runs the other top-level R and Python scripts. In
+a directory without a rendering project, the remaining documents and
+scripts run together alphabetically. Overlapping globs select each file
+once. Repeating a literal R or Python script or standalone document runs
+it again. An explicit `steps: []`, or `steps = character()` in R, skips
+document rendering and script execution.
 
-With a pipeline selected, inline `scripts` and `hooks` under `build` or
-`dev`, and the `scripts` argument of
-[`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md),
-combine with its entries. Their key position relative to `pipeline`
-decides whether they run before or after the pipeline’s entries. See
+Put `- pipeline: analysis` in `build.steps` or `dev.steps` to run a
 [named
-pipelines](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#named-pipelines).
+pipeline](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#named-pipelines)
+at that position. Only these two lists can reference pipelines. In each
+phase, build or dev hooks run first, then selected pipeline hooks in
+order. Inheriting the production sequence in development skips pipeline
+and stage hooks. For one build, replace the whole sequence with the
+`steps` argument or use `pipeline` alone to select just the named
+pipelines.
+
 For an analysis that feeds a report, declare the analysis output as a
 report input. Pass `force_stages = TRUE` to run all selected stages
 once, or pass qualified names such as `"primary:fit"` to force specific
@@ -495,7 +496,7 @@ For example, suppose a Quarto project has the following selection.
 
 ``` yaml
 build:
-  scripts: [prepare.R, intro.qmd, check-data.R, results.qmd, summarise.R]
+  steps: [prepare.R, intro.qmd, check-data.R, results.qmd, summarise.R]
   hooks:
     post: hooks/record-build.R
 ```
@@ -680,7 +681,7 @@ Use `build.python` to run Python scripts and hooks in the project’s
 
 ``` yaml
 build:
-  scripts: [analysis.py]
+  steps: [analysis.py]
   python:
     manager: uv
     snapshot: pre-and-post

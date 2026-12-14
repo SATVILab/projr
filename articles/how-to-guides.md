@@ -73,8 +73,8 @@ release.
 projr_build_dev()
 
 # Build specific documents only
-projr_build_dev(scripts = "analysis.Rmd")
-projr_build_dev(scripts = c("methods.Rmd", "results.Rmd"))
+projr_build_dev(steps = "analysis.Rmd")
+projr_build_dev(steps = c("methods.Rmd", "results.Rmd"))
 ```
 
 On `main`, dev builds stage outputs in `.projr/staging/v<version>/` (a

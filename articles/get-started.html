@@ -237,7 +237,7 @@ script uses the configured path directly.</p>
 beside <code>analysis.R</code>, add this setting to the existing
 <code>build</code> section of <code>_projr.yml</code>.</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span></span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span></span>
 <span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">exclude</span><span class="kw">:</span><span class="at"> scratch.R</span></span></code></pre></div>
 <p>With just this exclusion, projr still finds and runs
 <code>analysis.R</code> and any other scripts or documents it would

@@ -292,7 +292,7 @@ projr at that profile in <code>_projr.yml</code>:</p>
 <span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="at">  </span><span class="fu">docs</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> docs</span><span class="kw">}</span></span>
 <span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a></span>
 <span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">analysis.R</span><span class="kw">]</span></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">analysis.R</span><span class="kw">]</span></span>
 <span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="at">  </span><span class="fu">renv</span><span class="kw">:</span><span class="at"> pre-and-post</span></span></code></pre></div>
 <p>Running <code>projr_build_patch("Initial model fit")</code> now:</p>
 <ol style="list-style-type: decimal">
@@ -585,7 +585,7 @@ whatever the build selects to render.</p>
 <span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a><span class="at">    </span><span class="fu">documents</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"reports/internal/*.Rmd"</span><span class="kw">]</span></span>
 <span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a></span>
 <span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"reports/public/*.qmd"</span><span class="kw">,</span><span class="at"> </span><span class="st">"reports/internal/*.Rmd"</span><span class="kw">,</span><span class="at"> summary.qmd</span><span class="kw">]</span></span></code></pre></div>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"reports/public/*.qmd"</span><span class="kw">,</span><span class="at"> </span><span class="st">"reports/internal/*.Rmd"</span><span class="kw">,</span><span class="at"> summary.qmd</span><span class="kw">]</span></span></code></pre></div>
 <p>Each standalone document renders once per scheduled occurrence. Its
 outputs and companion assets go to every matching directory. A document
 with no match goes to <code>docs</code>. Match it under
@@ -606,13 +606,13 @@ configured paths, and each label can be selected separately in archive
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code>build.scripts</code></td>
+<td><code>build.steps</code></td>
 <td>Ordered inputs for a production build. Also used by dev builds when
-<code>dev.scripts</code> is absent.</td>
+<code>dev.steps</code> is absent.</td>
 </tr>
 <tr class="even">
-<td><code>dev.scripts</code></td>
-<td>Ordered inputs for a development build. The <code>scripts</code>
+<td><code>dev.steps</code></td>
+<td>Ordered inputs for a development build. The <code>steps</code>
 argument to <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code> takes precedence.</td>
 </tr>
 <tr class="odd">
@@ -634,13 +634,13 @@ independently.</td>
 </tr>
 <tr class="odd">
 <td><code>pipelines.&lt;name&gt;</code></td>
-<td>Define an ordered <code>scripts</code> list or a <code>stages</code>
+<td>Define an ordered <code>steps</code> list or a <code>stages</code>
 mapping. Optional <code>hooks</code> run in their usual build-wide
 phases.</td>
 </tr>
 <tr class="even">
 <td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;</code></td>
-<td>Specify <code>scripts</code>, optional stage <code>hooks</code>
+<td>Specify <code>steps</code>, optional stage <code>hooks</code>
 (<code>pre</code>, <code>post</code>, <code>both</code>), and
 <code>inputs</code> and <code>outputs</code> as labels from
 <code>directories</code>. At least one output is required unless
@@ -672,31 +672,20 @@ usethis pre-commit hook is installed.</td>
 notebook can also opt out with <code>execute: {enabled: false}</code> in
 its first Markdown or raw cell.</td>
 </tr>
-<tr class="odd">
-<td>
-<code>build.pipeline</code>, <code>dev.pipeline</code>
-</td>
-<td>One pipeline name or glob, or a list run in order, for production or
-development builds. <code>false</code> or <code>[]</code> selects none.
-Dev builds inherit scripts from <code>build.pipeline</code>, with its
-hooks enabled only when that pipeline is explicitly selected for
-development. The <code>pipeline</code> argument of the build functions
-takes precedence, and <code>pipeline = FALSE</code> selects none.</td>
-</tr>
 </tbody>
 </table>
 <p>Use a <code>parallel</code> entry in a script list to group
 independent branches. Each branch contains a script, a standalone
 <code>.Rmd</code> or <code>.qmd</code> document, or a sequence of these
 that run in order (Quarto and Bookdown project documents stay outside
-parallel groups). An optional branch mapping accepts
-<code>scripts</code> and <code>writes</code> for exclusive output or
-cache directory labels. <code>settings.parallel.enabled</code> defaults
-to <code>false</code>. With <code>true</code>,
-<code>settings.parallel.workers</code> limits concurrent workers
-(default two). The hashing worker limit is configured separately. A
-local profile can choose the limit for one machine. See the <a href="scripts-and-hooks.html#parallel-script-groups">parallel script
-group example</a>.</p>
+parallel groups). An optional branch mapping accepts <code>steps</code>
+and <code>writes</code> for exclusive output or cache directory labels.
+<code>settings.parallel.enabled</code> defaults to <code>false</code>.
+With <code>true</code>, <code>settings.parallel.workers</code> limits
+concurrent workers (default two). The hashing worker limit is configured
+separately. A local profile can choose the limit for one machine. See
+the <a href="scripts-and-hooks.html#parallel-script-groups">parallel
+script group example</a>.</p>
 <p>A script selection accepts <code>.R</code>, <code>.py</code>,
 <code>.Rmd</code>, <code>.qmd</code> and <code>.ipynb</code> paths or
 glob patterns. Notebooks use Quarto and follow its native project
@@ -708,33 +697,36 @@ and <code>.md</code> by path or extension-specific glob, such as
 Pandoc) produces standalone HTML. The root <code>README.Rmd</code> and
 <code>README.md</code> are reserved for the package README. To skip
 files, add an item such as <code>- exclude: reports/draft.Rmd</code> to
-either scripts list. Each <code>exclude</code> takes one path or glob
+either step list. Each <code>exclude</code> takes one path or glob
 pattern. Quoted strings such as <code>"!reports/draft.Rmd"</code> also
-work. Matches within a glob are alphabetical. Exclusions apply to the
-selection as a whole. If every entry is an exclusion, projr uses
+work. Matches within a glob are alphabetical. Exclusions apply only
+within their own list. If every entry is an exclusion, projr uses
 automatic discovery and skips the matching files. For example,
-<code>scripts: [{exclude: scratch.R}]</code> builds the project first
-and then runs the other top-level R and Python scripts. In a directory
+<code>steps: [{exclude: scratch.R}]</code> builds the project first and
+then runs the other top-level R and Python scripts. In a directory
 without a rendering project, the remaining documents and scripts run
 together alphabetically. Overlapping globs select each file once.
 Repeating a literal R or Python script or standalone document runs it
-again. An explicit <code>scripts: []</code>, or
-<code>scripts = character()</code> in R, skips document rendering and
+again. An explicit <code>steps: []</code>, or
+<code>steps = character()</code> in R, skips document rendering and
 script execution.</p>
-<p>With a pipeline selected, inline <code>scripts</code> and
-<code>hooks</code> under <code>build</code> or <code>dev</code>, and the
-<code>scripts</code> argument of <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code>, combine
-with its entries. Their key position relative to <code>pipeline</code>
-decides whether they run before or after the pipeline’s entries. See <a href="scripts-and-hooks.html#named-pipelines">named pipelines</a>. For
-an analysis that feeds a report, declare the analysis output as a report
-input. Pass <code>force_stages = TRUE</code> to run all selected stages
-once, or pass qualified names such as <code>"primary:fit"</code> to
-force specific stages. See the <a href="scripts-and-hooks.html#dependency-aware-stages">worked stage
+<p>Put <code>- pipeline: analysis</code> in <code>build.steps</code> or
+<code>dev.steps</code> to run a <a href="scripts-and-hooks.html#named-pipelines">named pipeline</a> at that
+position. Only these two lists can reference pipelines. In each phase,
+build or dev hooks run first, then selected pipeline hooks in order.
+Inheriting the production sequence in development skips pipeline and
+stage hooks. For one build, replace the whole sequence with the
+<code>steps</code> argument or use <code>pipeline</code> alone to select
+just the named pipelines.</p>
+<p>For an analysis that feeds a report, declare the analysis output as a
+report input. Pass <code>force_stages = TRUE</code> to run all selected
+stages once, or pass qualified names such as <code>"primary:fit"</code>
+to force specific stages. See the <a href="scripts-and-hooks.html#dependency-aware-stages">worked stage
 example</a>.</p>
 <p>For example, suppose a Quarto project has the following
 selection.</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">,</span><span class="at"> intro.qmd</span><span class="kw">,</span><span class="at"> check-data.R</span><span class="kw">,</span><span class="at"> results.qmd</span><span class="kw">,</span><span class="at"> summarise.R</span><span class="kw">]</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">,</span><span class="at"> intro.qmd</span><span class="kw">,</span><span class="at"> check-data.R</span><span class="kw">,</span><span class="at"> results.qmd</span><span class="kw">,</span><span class="at"> summarise.R</span><span class="kw">]</span></span>
 <span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
 <span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="at">    </span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/record-build.R</span></span></code></pre></div>
 <p>Here <code>prepare.R</code> and <code>check-data.R</code> run first.
@@ -1006,7 +998,7 @@ project’s <code>.venv</code> and record a dependency lock. Start with a
 project that runs <code>analysis.py</code>. Add this configuration to
 <code>_projr.yml</code>:</p>
 <div class="sourceCode" id="cb14"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="at">  </span><span class="fu">scripts</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">analysis.py</span><span class="kw">]</span></span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">analysis.py</span><span class="kw">]</span></span>
 <span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="at">  </span><span class="fu">python</span><span class="kw">:</span></span>
 <span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="at">    </span><span class="fu">manager</span><span class="kw">:</span><span class="at"> uv</span></span>
 <span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="at">    </span><span class="fu">snapshot</span><span class="kw">:</span><span class="at"> pre-and-post</span></span>
