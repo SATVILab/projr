@@ -1047,6 +1047,16 @@
   snap$files[names(snap$files) %in% snap$fetch]
 }
 
+# Only the listing uses "." for the empty prefix. Mark that exact string
+# when the label shares the root with metadata. Keep download keys unchanged.
+.get_listing_root <- function(key, source) {
+  root <- if (nzchar(key)) key else "."
+  if (!source$append && source$structure == "latest") {
+    attr(root, "label_at_root") <- TRUE
+  }
+  root
+}
+
 # Read a label's files for `version` (or an earlier matching snapshot) from an
 # S3 source, then verify names and hashes against the snapshot.
 .get_s3_label <- function(source, label, version, snap, dest, hashing) {
@@ -1064,10 +1074,7 @@
       pre = FALSE,
       empty = FALSE
     ))
-    if (!source$append && source$structure == "latest") {
-      attr(key, "label_at_root") <- TRUE
-    }
-    files <- .remote_file_ls_s3(if (nzchar(key)) key else ".")
+    files <- .remote_file_ls_s3(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next
     }
@@ -1106,10 +1113,7 @@
       pre = FALSE,
       empty = FALSE
     ))
-    if (!source$append && source$structure == "latest") {
-      attr(key, "label_at_root") <- TRUE
-    }
-    files <- .remote_file_ls_hf(if (nzchar(key)) key else ".")
+    files <- .remote_file_ls_hf(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next
     }

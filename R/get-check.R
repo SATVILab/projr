@@ -1266,10 +1266,7 @@ projr_restore_check <- function(
       pre = FALSE,
       empty = FALSE
     ))
-    if (!source$append && source$structure == "latest") {
-      attr(key, "label_at_root") <- TRUE
-    }
-    files <- ls_fn(if (nzchar(key)) key else ".")
+    files <- ls_fn(.get_listing_root(key, source))
     if (!length(files)) {
       next
     }
