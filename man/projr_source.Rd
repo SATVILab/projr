@@ -19,7 +19,7 @@ projr_source(
 )
 }
 \arguments{
-\item{label}{Character. Directory labels to fetch. Defaults to each
+\item{label}{Character. Directory or file group labels. Defaults to each
 source's selection, which is every declared raw directory unless
 \code{build.source} lists content.}
 
@@ -30,11 +30,13 @@ title or as \verb{<type>:<title>} when the title is used by both types.}
 version (\code{"1.2"}), an exact build (\code{"1.2.3"}), or \code{"current"} to restore
 the inputs recorded for this checkout's completed build (see
 \code{\link[=projr_restore]{projr_restore()}}). Defaults to the configured version, or \code{"latest"}.
-For URL and Zenodo sources, use \code{"latest"} and select the checksum,
-record, concept or draft in the remote definition.}
+Development project, URL and Zenodo sources accept only \code{"latest"}.
+Pin a URL by checksum or a Zenodo download by record in the remote definition.}
 
 \item{cue}{Character. \code{"if-change"} (the default here), \code{"always"},
-\code{"if-empty"} or \code{"never"}.}
+\code{"if-empty"} or \code{"never"}. With \code{version = "current"}, \code{"if-empty"} fills
+missing file group members and skips populated directories. \code{"never"}
+skips the request before remote discovery.}
 
 \item{strategy}{Character. \code{"sync-diff"}, \code{"sync-purge"}, \code{"download-all"}
 or \code{"download-missing"}.}
@@ -53,7 +55,11 @@ label. \code{from} is the remote's label (default: the configured one, else
 \code{label}). \code{root} is a folder inside it whose contents are installed
 without the \code{root} prefix. \code{files} lists globs relative to \code{root}: \code{*}
 and \verb{?} match within a folder, \verb{**} across folders, and a leading \code{!}
-excludes. See the \code{content} settings in \code{vignette("configuration")}.}
+excludes. See the \code{content} settings in \code{vignette("configuration")}.
+With \code{version = "current"}, \code{files} filters one file group using the
+checkout's manifest. Only matching files can be replaced. This restore
+keeps recorded paths and rejects \code{from}, \code{root}, directory filters and
+the strategies \code{"download-all"} and \code{"download-missing"}.}
 }
 \value{
 Invisibly returns \code{TRUE}.

@@ -579,7 +579,7 @@
       }
       if (found) {
         .content_cache_check_payload(dest, reserved[[label]])
-        prepared[[label]] <- list(path = dest, files = expected)
+        prepared[[label]] <- list(path = dest, files = .get_expected(snap))
         break
       }
       unlink(dest, recursive = TRUE, expand = FALSE)
@@ -660,6 +660,13 @@
         file.path(stages[[label]], "new"),
         allow_links = FALSE
       )
+      # A CAS or Zenodo download may have staged the full snapshot.
+      if (!is.null(select[[label]])) {
+        files <- intersect(files, select[[label]])
+        if (!setequal(files, select[[label]])) {
+          stop("Archive missing selected files for ", label, ".", call. = FALSE)
+        }
+      }
       if (
         label %in% names(file_groups) && !all(files %in% file_paths[[label]])
       ) {

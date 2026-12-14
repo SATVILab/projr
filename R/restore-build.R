@@ -80,26 +80,42 @@ projr_restore <- function(
   destination = NULL,
   clear = FALSE
 ) {
+  .restore_run(label, version, destination, clear)
+}
+
+.restore_run <- function(
+  label,
+  version,
+  destination,
+  clear,
+  patterns = NULL,
+  if_empty = FALSE
+) {
   restore_clients <- .s3_client_scope()
   on.exit(restore_clients(), add = TRUE)
   .assert_chr(label)
   .assert_string(destination)
   .assert_flag(clear, TRUE)
   root <- .path_get()
-  if (!.build_lock_is_own(.build_lock_path(root))) {
-    current <- .restore_checkout(
+  restore <- function(check_only) {
+    .restore_checkout(
       label,
       version,
       destination,
       clear,
-      check_only = TRUE
+      check_only,
+      patterns,
+      if_empty
     )
+  }
+  if (!.build_lock_is_own(.build_lock_path(root))) {
+    current <- restore(check_only = TRUE)
     if (!is.null(current)) return(invisible(current))
   }
   release <- .build_lock_acquire(root)
   on.exit(release(), add = TRUE)
   .project_state_upgrade(root)
-  .restore_checkout(label, version, destination, clear, check_only = FALSE)
+  restore(check_only = FALSE)
 }
 
 .restore_labels <- function(label, groups = .yml_files_get()) {
@@ -118,13 +134,27 @@ projr_restore <- function(
   labels
 }
 
-.restore_checkout <- function(label, version, destination, clear, check_only) {
+.restore_checkout <- function(
+  label,
+  version,
+  destination,
+  clear,
+  check_only,
+  patterns,
+  if_empty
+) {
   groups <- .yml_files_get()
   labels <- .restore_labels(label, groups)
   if (!length(labels)) {
     return(invisible(FALSE))
   }
   virtual <- intersect(labels, names(groups))
+  if (!is.null(patterns) && !length(virtual)) {
+    stop(
+      'version = "current" supports files only for a file group.',
+      call. = FALSE
+    )
+  }
   if (length(virtual)) {
     .files_check()
   }
@@ -133,14 +163,6 @@ projr_restore <- function(
   record <- .buildlog_record(version)
   recorded <- record$yml$remotes
   use_recorded_source <- is.null(destination)
-  destination <- .restore_destination(
-    labels,
-    destination,
-    recorded
-  )
-  archive <- recorded[[destination$type]][[destination$title]] %||%
-    .yml_get(NULL)$remotes[[destination$type]][[destination$title]]
-  cas <- identical(archive$structure, "cas")
   missing_version <- !.version_exists()
   if (
     missing_version &&
@@ -180,6 +202,62 @@ projr_restore <- function(
     paths[setdiff(labels, virtual)],
     cache_parents = .yml_dir_get_label_cache(NULL)
   )
+  select <- list()
+  if (!is.null(patterns) || if_empty) {
+    keep <- rep(TRUE, length(labels))
+    for (i in seq_along(labels)) {
+      name <- labels[[i]]
+      if (!name %in% virtual) {
+        keep[i] <- !length(.source_local_files(name, path = paths[[i]]))
+        next
+      }
+      files <- snapshots[[i]]$files
+      if (is.null(files)) {
+        stop(
+          "Selecting files requires the checkout manifest for ",
+          name,
+          ".",
+          call. = FALSE
+        )
+      }
+      picked <- unname(.source_select(
+        names(files),
+        files = patterns,
+        context = name
+      ))
+      if (!all(picked %in% groups[[name]]$paths)) {
+        stop("Archive contains undeclared paths for ", name, ".", call. = FALSE)
+      }
+      if (if_empty) {
+        picked <- setdiff(picked, .build_files_present(picked))
+      }
+      keep[i] <- length(picked) > 0L
+      select[[name]] <- picked
+      groups[[name]]$paths <- picked
+    }
+    if (!any(keep)) {
+      return(invisible(TRUE))
+    }
+    labels <- labels[keep]
+    paths <- paths[keep]
+    snapshots <- snapshots[keep]
+  }
+  # Populated labels skipped by if-empty can belong to another archive.
+  destination <- .restore_destination(
+    labels,
+    destination,
+    recorded
+  )
+  archive <- recorded[[destination$type]][[destination$title]] %||%
+    .yml_get(NULL)$remotes[[destination$type]][[destination$title]]
+  cas <- identical(archive$structure, "cas")
+  # CAS verifies the complete tree before installing a subset.
+  if (!cas && length(select)) {
+    for (i in which(labels %in% names(select))) {
+      picked <- select[[labels[[i]]]]
+      snapshots[[i]]$files <- snapshots[[i]]$files[picked]
+    }
+  }
   stores <- .content_cache_roots()
   reserved <- lapply(
     labels,
@@ -391,11 +469,12 @@ projr_restore <- function(
           version,
           producer,
           workspace,
-          clear,
+          clear && !if_empty,
           workspace,
           paths = paths[todo],
           option = "clear",
-          existing_hashes = existing,
+          existing_hashes = if (!if_empty && !length(select)) existing,
+          select = select,
           cached = cached,
           cache_root = cache_root,
           cache_labels = labels[cache_enabled],

@@ -504,8 +504,13 @@ test_that("projr_source fetches, discovers remotes and resolves conflicts", {
 
     # version = "current" restores the checkout's recorded build.
     called <- NULL
-    local_mocked_bindings(projr_restore = function(...) {
-      called <<- list(...)
+    local_mocked_bindings(.restore_run = function(
+      label,
+      destination,
+      clear,
+      ...
+    ) {
+      called <<- list(label = label, destination = destination, clear = clear)
       invisible(TRUE)
     })
     projr_source(version = "current", remote = "mirror")

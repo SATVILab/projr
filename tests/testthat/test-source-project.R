@@ -85,7 +85,7 @@ test_that("a dev-stage project remote copies the producer's dev build", {
   )
   usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
-    .test_project_fetch()
+    projr_source(version = "latest")
     expect_identical(readLines(file.path("inputs", "x.txt")), "dev")
     record <- .source_record_read("raw-data")
     expect_identical(record$version, "v0.1.0-1")
@@ -93,6 +93,7 @@ test_that("a dev-stage project remote copies the producer's dev build", {
     expect_true(file.exists(file.path(
       producer,
       ".projr",
+      "staging",
       "v0.1.0-1",
       "output",
       "x.txt"
