@@ -577,6 +577,17 @@ replay verifies the latest successful snapshot's path and SHA-256 before
 restoring. The separate `r_analysis` record shows the package versions
 loaded by the analysis.
 
+A script that calls `projr::projr_path_get()` can run with a locally
+installed copy of projr even when pak cannot find projr in the configured
+repositories. Check the source and version of each package in the plan.
+For a missing package, make its source available to pak or use renvvv or
+renv with the intended version installed and its source recorded.
+
+If every attempted snapshot fails, you can still retrieve the archived
+files. Fresh replay stops to avoid using a stale lockfile. If you need
+a complete snapshot, set `settings.r.packages.must-work.snapshot: true`
+and test a fresh replay before sharing the project.
+
 If you add a package `DESCRIPTION` to an existing renv analysis, renv can
 choose a new library when the next R session starts. When that library is
 empty apart from renv, builds reuse the populated analysis library for this
