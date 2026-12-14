@@ -210,16 +210,17 @@ test_that("renv and pak install the selected analysis packages before rendering"
           target <- file.path(scratch, "clean")
           hidden <- paste0(repo, "-hidden")
           stopifnot(file.rename(repo, hidden))
+          # The installer replaces its library paths, so isolate it as in replay.
+          libraries <- .libPaths()
           tryCatch(
-            .reproduce_install(
-              "pak-lock",
-              target,
-              .libPaths(),
-              c(CRAN = offline),
-              lock
+            .rscript_call(
+              .reproduce_install,
+              list("pak-lock", target, libraries, c(CRAN = offline), lock),
+              vanilla = TRUE
             ),
             finally = stopifnot(file.rename(hidden, repo))
           )
+          expect_identical(.libPaths(), libraries)
           expect_identical(
             .build_package_versions("replayprobe", target)[[1L]],
             "1.2.3"
