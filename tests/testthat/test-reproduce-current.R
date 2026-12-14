@@ -1,4 +1,5 @@
 test_that("current replay uses edits and local inputs without replacing working files or Git staging", {
+  skip_if(.is_test_cran())
   skip_if(!nzchar(Sys.which("git")))
   root <- withr::local_tempdir()
   project <- file.path(root, "study")
@@ -13,7 +14,12 @@ test_that("current replay uses edits and local inputs without replacing working 
       "directories: {output: {path: out}, docs: {path: site}, cache: {path: cache}}",
       "files: {raw: ['survey-*.csv'], output: [answer.txt]}",
       "remotes: {local: {reports: {path: history}}}",
-      "build: {steps: calculate.R, git: false}"
+      "build: {steps: [{pipeline: analysis}], git: false}",
+      "pipelines:",
+      "  analysis:",
+      "    stages:",
+      "      fit: {steps: fit.R, raw: {files: [raw]}, output: [cache], reuse: true}",
+      "      report: {steps: calculate.R, raw: [cache], output: [output], reuse: true}"
     )
     writeLines(config, "_projr.yml")
     writeLines("v1.0.0", "VERSION")
@@ -24,7 +30,12 @@ test_that("current replay uses edits and local inputs without replacing working 
     writeLines("result", "out/result")
     writeLines("document", "site/report")
     writeLines(
+      "writeLines(readLines('survey-2025.csv'), 'cache/model')",
+      "fit.R"
+    )
+    writeLines(
       c(
+        "stopifnot(readLines('cache/model') == 'original')",
         "writeLines('result', 'answer.txt')",
         "writeLines('result', 'out/result')",
         "writeLines('document', 'site/report')"
@@ -58,7 +69,7 @@ test_that("current replay uses edits and local inputs without replacing working 
       git("commit", "-qm", paste("Run", version))
       git("rev-parse", "HEAD")
     }
-    first <- record("1.0.0")
+    record("1.0.0")
     writeLines("v1.0.1", "VERSION")
     last <- record("1.0.1")
     writeLines("staged", "calculate.R")
@@ -76,12 +87,12 @@ test_that("current replay uses edits and local inputs without replacing working 
     writeLines("untracked", "helper.txt")
     writeLines(
       c(
-        "stopifnot(readLines('helper.txt') == 'untracked', readLines('survey-2025.csv') == 'local')",
+        "stopifnot(readLines('helper.txt') == 'untracked', readLines('cache/model') == 'local')",
         "stopifnot(readLines('VERSION') == 'v1.0.1', !file.exists('out/result'))",
         "stopifnot(!file.exists('cache/entry'), !file.exists('answer.txt'))",
         "writeLines('result', 'answer.txt')",
         "writeLines('result', projr::projr_path_get('output', 'result'))",
-        "writeLines('edited', 'site/report')",
+        "writeLines('document', 'site/report')",
         "writeLines('touched by analysis', 'survey-2025.csv')"
       ),
       "calculate.R"
@@ -98,8 +109,12 @@ test_that("current replay uses edits and local inputs without replacing working 
     expect_error(projr_reproduce(), "no saved build approval")
     .build_project_approve(project)
     expect_error(projr_reproduce(destination = "typo"), "not declared")
-    local <- projr_reproduce(version = "1.0.0", destination = "reports")
-    expect_identical(local$version, "v1.0.0")
+    stages <- function(result) {
+      vapply(result$dependencies$r_analysis$steps, `[[`, "", "path")
+    }
+    local <- projr_reproduce()
+    expect_identical(local$version, "v1.0.1")
+    expect_identical(stages(local), c("fit.R", "calculate.R"))
     expect_identical(local$checkout, "current")
     expect_identical(local$code_commit, last)
     expect_identical(local$dependencies$method, "current")
@@ -110,14 +125,39 @@ test_that("current replay uses edits and local inputs without replacing working 
       c("missing", "changed", "extra")
     )
     expect_true(local$outputs$exact)
-    expect_false(local$documents$exact)
-    expect_identical(local$documents$files$status, "changed")
+    expect_true(local$documents$exact)
     expect_identical(snapshot(), before)
     fresh <- projr_reproduce(repo = ".")
     expect_identical(fresh$checkout, "clone")
     expect_identical(fresh$code_commit, last)
     expect_true(fresh$exact)
+    expect_identical(stages(fresh), c("fit.R", "calculate.R"))
     expect_identical(snapshot(), before)
+    writeLines("old", "survey-2024.csv")
+    writeLines("original", "survey-2025.csv")
+    writeLines(
+      sub(
+        "document",
+        "edited",
+        sub("'local'", "'original'", readLines("calculate.R"))
+      ),
+      "calculate.R"
+    )
+    writeLines(
+      sub(
+        "'survey-*.csv'",
+        "survey-2024.csv, survey-2025.csv",
+        config,
+        fixed = TRUE
+      ),
+      "_projr.yml"
+    )
+    historical <- projr_reproduce(version = "1.0.0", destination = "reports")
+    expect_identical(historical$version, "v1.0.0")
+    expect_true(historical$inputs$exact)
+    expect_true(historical$outputs$exact)
+    expect_false(historical$documents$exact)
+    expect_identical(historical$documents$files$status, "changed")
     writeLines(
       c("writeLines('touched', 'out/result')", "stop('analysis failed')"),
       "calculate.R"
@@ -129,6 +169,7 @@ test_that("current replay uses edits and local inputs without replacing working 
 })
 
 test_that("added inputs remain visible with matching outputs and a different code commit", {
+  skip_if(.is_test_cran())
   skip_if(!nzchar(Sys.which("git")))
   root <- withr::local_tempdir()
   project <- file.path(root, "study")
@@ -198,5 +239,79 @@ test_that("added inputs remain visible with matching outputs and a different cod
     expect_identical(copy$code_commit, last)
     expect_identical(fs::path_real(copy$path), fs::path_real(path))
     expect_identical(git("rev-parse", "HEAD"), changed)
+  })
+})
+
+test_that("local replay reports missing files and rejects escaping or oversized working copies", {
+  root <- withr::local_tempdir()
+  project <- file.path(root, "study")
+  fs::dir_create(project)
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- c(
+      "files: {raw: [input.csv], output: [result.csv]}",
+      "build: {steps: [], git: false}"
+    )
+    writeLines(config, "_projr.yml")
+    writeLines("v1.0.0", "VERSION")
+    writeLines("result", "result.csv")
+    .manifest_store_write(data.frame(
+      label = c("files-raw", "files-output"),
+      version = "v1.0.0",
+      fn = c("input.csv", "result.csv"),
+      hash = unname(tools::md5sum("result.csv"))
+    ))
+    .buildlog_add(
+      "Analysis",
+      "patch",
+      list(desc = list(success = "1.0.0")),
+      1,
+      summary = character(),
+      destinations = character()
+    )
+    missing <- projr_reproduce(project = ".")
+    expect_identical(missing$inputs$files$status, "missing")
+    expect_identical(missing$outputs$files$status, "missing")
+    expect_identical(readLines("result.csv"), "result")
+    expect_error(
+      projr_reproduce(project = ".", version = "9.0.0"),
+      "No completed build"
+    )
+    withr::with_envvar(
+      c(PROJR_MAX_DOWNLOAD_SIZE = "1"),
+      expect_error(projr_reproduce(project = "."), "size limit")
+    )
+    fs::dir_create("keep")
+    writeLines("safe", "keep/file")
+    writeLines("stop('pre hook ran')", "pre.R")
+    configure <- function(output) {
+      writeLines(
+        c(
+          paste0("directories: {output: {path: '", output, "'}}"),
+          "build: {steps: [], git: false, hooks: {pre: pre.R}}"
+        ),
+        "_projr.yml"
+      )
+    }
+    for (path in c("../study/keep", normalizePath("keep", winslash = "/"))) {
+      configure(path)
+      expect_error(projr_reproduce(project = "."), "outside|not approved")
+    }
+    if (.Platform$OS.type != "windows") {
+      fs::link_create("keep", "link")
+      configure("link")
+      expect_error(projr_reproduce(project = "."), "link")
+      fs::link_delete("link")
+    }
+    writeLines("Report", "index.qmd")
+    writeLines(
+      "project: {type: website, output-dir: ../external}",
+      "_quarto.yml"
+    )
+    writeLines(
+      "build: {steps: index.qmd, docs-collect: false, git: false, hooks: {pre: pre.R}}",
+      "_projr.yml"
+    )
+    expect_error(projr_reproduce(project = "."), "outside")
+    expect_identical(readLines("keep/file"), "safe")
   })
 })

@@ -125,7 +125,10 @@
         record$version,
         .template_head()
       )
-      root <- .path_resolve_root(path)
+      root <- fs::path_abs(
+        path,
+        start = .config_current()$archive_root %||% .path_get()
+      )
       return(list(
         store = file.path(root, "manifests"),
         csv = file.path(root, "manifest.csv")
@@ -269,7 +272,7 @@
   code <- if (build$checkout == "current") "working files" else "clone"
   commit <- build$code_commit %||% "no commit"
   .cli_info(
-    "Reference {build$version}. Running {code} ({commit}) with {dependencies$method} dependencies."
+    "Compared {code} ({commit}) with {build$version} using {dependencies$method} dependencies."
   )
   group <- function(name, data, labels = data$directories$label) {
     dirs <- data$directories[data$directories$label %in% labels, , drop = FALSE]
@@ -291,7 +294,7 @@
         " unavailable"
       )
     }
-    .cli_info("{name} — {status}")
+    .cli_info("{name} ({status})")
     for (i in which(!dirs$exact)) {
       .cli_info("  {dirs$label[i]} ({dirs$status[i]})")
     }

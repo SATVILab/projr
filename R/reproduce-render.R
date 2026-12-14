@@ -216,8 +216,16 @@
   args <- lapply(quarto$profiles, function(profile) list(profile = profile))
   args <- .build_args_quarto_profile(args, setdiff(names(engines), names(args)))
   .build_docs_check(engines)
+  child_r <- .r_interpreter()
+  restore_session <- .build_user_start(libraries, r = child_r)
+  on.exit(restore_session(), add = TRUE, after = FALSE)
+  run <- .build_user_state$current
+  run$replay <- TRUE
+  run$executing <- TRUE
   .build_files_preflight(engines, stages, FALSE, args)
-  .build_files_check_missing("raw", TRUE)
+  if (!is.null(version)) {
+    .build_files_check_missing("raw", TRUE)
+  }
   sources <- .reproduce_sources(engines, stages, quarto_profile)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (
@@ -245,18 +253,12 @@
       phases = c("pre", "post-output"),
       require_lock = !is.null(python_environment)
     )
-  child_r <- .r_interpreter()
+  run$python <- python$path
+  run$python_environment <- python$environment
   .interpreter_report_differences(
     interpreter_versions,
     list(r_child = child_r$version, python = python$version)
   )
-  restore_session <- .build_user_start(
-    libraries,
-    r = child_r,
-    python = python$path,
-    python_environment = python$environment
-  )
-  on.exit(restore_session(), add = TRUE, after = FALSE)
   for (label in labels) {
     target <- cache_paths[[label]]
     .path_assert_length(file.path(target, .hash_dir_files(cached[[label]])))
