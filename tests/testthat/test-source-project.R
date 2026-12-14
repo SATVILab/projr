@@ -472,3 +472,41 @@ test_that("dev sync-diff stages and verifies only the files it installs", {
   expect_identical(.restore_build_hashes(inputs), snapshot$files)
   expect_identical(archive_calls, 0L)
 })
+
+test_that("fetch changes only copy sources in a mixed development build", {
+  base <- withr::local_tempdir()
+  .test_project_producer(base)
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer", stage = "dev"),
+    list(`raw-data` = "output")
+  )
+  withr::local_dir(consumer)
+  config <- .yml_get("default")
+  config$directories$`raw-copy` <- list(path = "other")
+  config$remotes$local$copy <- list(path = "offline")
+  config$build$git <- FALSE
+  config$build$source$analysis$mode <- "direct"
+  config$build$source$copy <- list(content = "raw-copy", cue = "always")
+  .yml_set(config)
+  writeLines(
+    "writeLines(readLines(projr::projr_path_get('raw-data', 'x.txt')), 'read.txt')",
+    "report.R"
+  )
+  local_mocked_bindings(.get_resolve = function(...) {
+    stop("unexpected discovery")
+  })
+  expect_true(projr_build_dev(project = consumer, fetch = FALSE))
+  expect_identical(readLines("read.txt"), "dev")
+  expect_error(projr_build_dev(project = consumer), "unexpected discovery")
+
+  config$build$source$copy <- NULL
+  config$build$source$analysis$cue <- "never"
+  config$remotes$project$analysis$path <- "../offline"
+  .yml_set(config)
+  expect_true(projr_build_dev(
+    project = consumer,
+    steps = character(),
+    fetch = "always"
+  ))
+})

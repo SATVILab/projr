@@ -910,6 +910,7 @@ projr_restore <- function(
       )
     }
   }
+  invisible(paths)
 }
 
 .restore_build_unpack <- function(

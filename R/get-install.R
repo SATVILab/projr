@@ -19,7 +19,8 @@
   cache_labels = character(),
   cache_records = list(),
   preserve_source_stages = FALSE,
-  file_groups = list()
+  file_groups = list(),
+  source_staging = FALSE
 ) {
   hashing <- producer$hashing %||%
     list(approach = "cpp", cores = 1L, algorithm = "blake3")
@@ -59,9 +60,18 @@
   protected <- character()
   for (source in sources) {
     if (!is.null(source$cas) && !is.null(source$project)) {
+      # The consumer's registered CAS uses its checkout for lookup. A
+      # private download directly under its staging root is expected there.
+      staging <- .path_resolve_links(file.path(
+        source$project,
+        .staging_subtree
+      ))
+      private <- source_staging &&
+        startsWith(basename(out), ".projr-source-") &&
+        identical(.path_resolve_links(dirname(out)), staging)
       protected <- c(
         protected,
-        file.path(source$project, c(".projr", "_projr", ".git"))
+        file.path(source$project, c(if (!private) ".projr", "_projr", ".git"))
       )
     }
     if (source$type == "local") {

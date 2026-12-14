@@ -82,6 +82,12 @@ are conflicts: an interactive session asks whether to keep or replace them,
 and otherwise \code{conflict} decides. Nothing changes until every selected label
 has been checked.
 
+Downloads use private directories under \verb{.projr/staging/} in the checkout
+or its configured build cache. On another filesystem or when this location
+is unavailable, projr stages near the target. A later transfer in the same
+location can remove interrupted downloads with a matching checkout receipt
+and a released lock. Unmarked directories and rollback backups are kept.
+
 On Windows without long-path support, projr stops before downloading if a
 planned file path would reach 260 characters (248 for its folder). Move the
 project to a shorter location or enable long paths (\code{LongPathsEnabled} in

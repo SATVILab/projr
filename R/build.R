@@ -316,6 +316,12 @@ projr_build_patch <- function(
 #'   root, its root-level files and the reserved `old` directory are never
 #'   selected. Explicit positive patterns can select `docs`. Production
 #'   builds always use their existing staging cleanup.
+#' @param fetch logical or character. `TRUE` keeps the active profile's
+#'   `build.source` cues. `FALSE` skips discovery and transfer for all copy
+#'   sources. Use `"if-empty"`, `"if-change"` or `"always"` to override their
+#'   cues for one run, retaining pins, selections and conflict checks. Direct
+#'   inputs still resolve in place unless disabled by `cue: never`. Hooks and
+#'   scripts can still download files themselves.
 #'
 #' @return Invisibly returns `TRUE` after a successful build.
 #' @export
@@ -357,9 +363,15 @@ projr_build_dev <- function(
   clear_output = "never",
   project = NULL,
   force_stages = FALSE,
-  clear_staging = NULL
+  clear_staging = NULL,
+  fetch = TRUE
 ) {
   .assert_flag(bump, TRUE)
+  if (is.logical(fetch)) {
+    .assert_flag(fetch, TRUE)
+  } else {
+    .assert_in_single(fetch, c("if-empty", "if-change", "always"), TRUE)
+  }
   if (bump) {
     warning(
       "Development builds do not change the project version. Remove bump = TRUE.",
@@ -377,7 +389,8 @@ projr_build_dev <- function(
     clear_output = clear_output,
     force_stages = force_stages,
     caller_dir = old_wd,
-    clear_staging = clear_staging
+    clear_staging = clear_staging,
+    fetch = fetch
   )
 }
 
@@ -428,7 +441,8 @@ projr_build_dev <- function(
   clear_output = NULL,
   force_stages = FALSE,
   caller_dir = getwd(),
-  clear_staging = NULL
+  clear_staging = NULL,
+  fetch = TRUE
 ) {
   restore_clients <- .s3_client_scope()
   on.exit(restore_clients(), add = TRUE)
@@ -492,7 +506,7 @@ projr_build_dev <- function(
   }
   clear_output <- .build_get_clear_output(clear_output, output_run)
   clear_staging <- .build_get_clear_staging(clear_staging, output_run)
-  sources <- .yml_build_source_get(NULL)
+  sources <- .build_sources(fetch)
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
     lapply(direct_sources, `[[`, "dirs"),
