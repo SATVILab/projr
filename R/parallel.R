@@ -189,6 +189,7 @@
               "' failed with exit status ",
               status,
               if (length(detail)) paste0(":\n", paste(detail, collapse = "\n")),
+              .python_missing_help(detail),
               call. = FALSE
             )
           }

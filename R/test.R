@@ -51,7 +51,7 @@
 }
 
 .is_interactive_and_not_test <- function() {
-  interactive() && !.is_test()
+  .build_is_interactive() && !.is_test()
 }
 
 .is_test <- function() {

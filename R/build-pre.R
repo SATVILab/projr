@@ -31,7 +31,6 @@
   }
   .build_renv_snapshot(output_run)
   .build_python_snapshot(output_run, "pre")
-  .build_github_check(output_run)
 }
 
 .build_pre_remotes_prepare <- function(
