@@ -3,6 +3,12 @@
 * Run independent pipelines together with a `parallel` group of `pipeline`
   entries in `build.steps` or `dev.steps`. Nested script groups share the worker
   limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).
+* Production builds snapshot R dependencies with renvvv, native renv or
+  pak. Use `projr_packages_snapshot()` for one snapshot. Failed build
+  snapshots now warn by default and preserve the last good lockfile.
+  Replace `build.renv: false` or `never` with `build.r-packages.snapshot: false`.
+  Move `pre`, `post` and `pre-and-post` to `settings.r.packages.snapshot`.
+  Omit the old `true` or `auto` setting for both phases (#1367, #1383).
 
 - Set `build.docs-collect: false` to leave rendered reports where their renderers write them and select what to archive with a `post-output` hook.
 

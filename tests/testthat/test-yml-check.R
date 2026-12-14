@@ -329,7 +329,11 @@ test_that("YAML rejects raw paths that resolve to the project root", {
   writeLines("0.0.1", "VERSION")
   config <- list(
     directories = list(`raw-data` = list(path = ".")),
-    build = list(git = FALSE, renv = "never", steps = list())
+    build = list(
+      git = FALSE,
+      `r-packages` = list(snapshot = FALSE),
+      steps = list()
+    )
   )
   yaml::write_yaml(config, "_projr.yml")
 
@@ -383,7 +387,7 @@ test_that("raw paths are checked through symlinks to reserved directories", {
       ),
       build = list(
         git = FALSE,
-        renv = "never",
+        `r-packages` = list(snapshot = FALSE),
         steps = list(),
         source = list(producer = list(content = list(`raw-data` = "output")))
       )
@@ -462,7 +466,7 @@ test_that("unversioned dev builds check expanded raw paths before fetching", {
       ),
       build = list(
         git = FALSE,
-        renv = "never",
+        `r-packages` = list(snapshot = FALSE),
         source = list(producer = list(content = list(`raw-data` = "output")))
       ),
       dev = list(hooks = list(pre = "before.R"), steps = list())

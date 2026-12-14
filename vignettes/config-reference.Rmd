@@ -125,7 +125,7 @@ build:
     add-untracked: true            # default true
     push: true                     # default true
     tag: false                     # true | false | template string; default false
-  renv: pre-and-post               # pre | post | pre-and-post | never (also true, false, auto)
+  r-packages: {restore: false, install: false, snapshot: true}
   python: false                   # opt in with {manager: uv, snapshot: pre-and-post}
   readme: true                     # default true
   docs-collect: true               # false leaves rendered files in place
@@ -448,7 +448,8 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
 | `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final `output` directories. `post` removes pre-existing files that are unchanged after scripts run. Ordinary `cache` directories persist. |
-| `build.renv` | `pre`, `post`, `pre-and-post`, `never`; `true`, `auto`, `false` | `pre-and-post` | `true` and `auto` mean `pre-and-post`; `false` means `never`. Only applies to projects that use renv. |
+| `build.r-packages.snapshot` | `true`, `false` | `true` | Record R dependencies during production builds. Development builds skip snapshots. |
+| `settings.r.packages.snapshot` | `pre`, `post`, `pre-and-post` | `pre-and-post` | Snapshot before rendering, after rendering or at both phases. |
 | `build.python` | Mapping or `false` | Unset | Opts in to an existing project-local `.venv` for scripts and hooks. |
 | `build.python.manager` | `uv`, `requirements` | Required when enabled | Uses `pyproject.toml` and `uv.lock`, or `requirements.txt` and `requirements.lock`, respectively. |
 | `build.python.snapshot` | `pre`, `post`, `pre-and-post`, `never` | `pre-and-post` | Production snapshot phases. `never` requires an existing lock matching the installed dependencies. |

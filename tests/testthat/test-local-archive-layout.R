@@ -93,7 +93,7 @@ test_that("a nested local archive stops production before hooks or version chang
         "remotes: {local: {archive: {path: _tmp/archive}}}",
         "build:",
         "  git: false",
-        "  renv: never",
+        "  r-packages: {snapshot: false}",
         "  dest: {archive: {content: [cache]}}",
         "  hooks: {pre: pre.R}"
       ),
@@ -243,7 +243,7 @@ test_that("root-level docs is rejected and nested archive overlap is blocked", {
 
     config$remotes$local$archive$path <- "_archive"
     config$build$git <- FALSE
-    config$build$renv <- "never"
+    config$build[["r-packages"]] <- list(snapshot = FALSE)
     config$build$steps <- list()
     yaml::write_yaml(config, "_projr.yml")
     fs::dir_create(c("_output", "docs"))
@@ -283,7 +283,7 @@ test_that("a latest publication stops before deleting a nested CAS store", {
       ),
       build = list(
         git = FALSE,
-        renv = "never",
+        `r-packages` = list(snapshot = FALSE),
         steps = list(),
         dest = list(archive = list(content = "raw-data"))
       )
@@ -475,7 +475,7 @@ test_that("a versioned diff protects CAS stores and checkouts in its destination
         "      send: {strategy: sync-diff, inspect: file, cue: always}",
         "build:",
         "  git: false",
-        "  renv: never",
+        "  r-packages: {snapshot: false}",
         "  steps: []",
         "  dest: {archive: {content: [raw-data]}}"
       ),

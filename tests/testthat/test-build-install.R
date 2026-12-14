@@ -15,7 +15,7 @@ test_that("loaded renderer namespaces do not hide a physically empty renv librar
     c(
       "settings: {build-dependencies: {install: always}}",
       "directories: {docs: {path: docs}}",
-      "build: {git: false, steps: [report.Rmd], renv: never}",
+      "build: {git: false, steps: [report.Rmd], r-packages: {snapshot: false}}",
       "dev: {hooks: {pre: pre.R}}"
     ),
     "_projr.yml"
@@ -243,7 +243,7 @@ test_that("build tools are recorded without editing the analyst's dependency fil
   writeLines(
     c(
       "directories: {docs: {path: docs}}",
-      "build: {git: false, renv: never, steps: [demo.Rmd]}"
+      "build: {git: false, r-packages: {snapshot: false}, steps: [demo.Rmd]}"
     ),
     "_projr.yml"
   )
@@ -350,7 +350,7 @@ test_that("an installed renderer at a different pin needs an approved project re
   writeLines(
     c(
       "directories: {docs: {path: docs}}",
-      "build: {git: false, steps: [demo.Rmd], renv: never}",
+      "build: {git: false, steps: [demo.Rmd], r-packages: {snapshot: false}}",
       "dev: {steps: []}"
     ),
     "_projr.yml"

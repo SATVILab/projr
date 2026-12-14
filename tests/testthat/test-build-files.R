@@ -12,7 +12,7 @@ test_that("files-only builds publish, restore and fetch exact project paths", {
       "build:",
       "  dest: archive",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: analysis.R"
     ),
     "_projr.yml"
@@ -54,7 +54,7 @@ test_that("file outputs follow missing and rollback policies in both build modes
       "  output: [results.csv, extra.csv]",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: analysis.R",
       "  hooks: {pre: check.R}"
     ),
@@ -173,7 +173,7 @@ test_that("rechecking a declared file refuses a replaced parent symlink", {
       build = list(
         dest = "archive",
         git = FALSE,
-        renv = "never",
+        `r-packages` = list(snapshot = FALSE),
         steps = list()
       )
     ),
@@ -328,7 +328,7 @@ test_that("a physical output and file group can publish the same collected file"
     c(
       "files: {output: results/table.csv}",
       "directories: {output: {path: results}}",
-      "build: {git: false, renv: never, steps: analysis.R}"
+      "build: {git: false, r-packages: {snapshot: false}, steps: analysis.R}"
     ),
     "_projr.yml"
   )
@@ -489,7 +489,7 @@ test_that("build preflight rejects unsafe directory overlaps even without files 
       "  output: {path: analysis/results}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  clear-output: never",
       "  hooks: {pre: pre.R}",
       "  steps: analysis/results/run.R"
@@ -512,7 +512,7 @@ test_that("build preflight rejects unsafe directory overlaps even without files 
       "  output: {path: analysis/results}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  clear-output: never",
       "  steps: analysis/run.R"
     ),
@@ -538,7 +538,7 @@ test_that("build preflight protects declared stage input files inside docs or ou
       "  output: {path: results}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: [{pipeline: primary}]",
       "  clear-output: post",
       "  hooks: {pre: pre.R}",
@@ -577,7 +577,7 @@ test_that("stage parameters can be raw files but not declared outputs", {
     "      estimate: {steps: run.R, raw: {files: [params.txt]}, output: [cache-fit]}",
     "build:",
     "  git: false",
-    "  renv: never",
+    "  r-packages: {snapshot: false}",
     "  steps: [{pipeline: study}]",
     "  hooks: {pre: pre.R}"
   )
@@ -611,7 +611,7 @@ test_that("only an active README render reserves intermediates and assets", {
   config <- c(
     "build:",
     "  git: false",
-    "  renv: never",
+    "  r-packages: {snapshot: false}",
     "  steps: []",
     "  hooks: {pre: pre.R}"
   )
@@ -645,7 +645,7 @@ test_that("a README created by a pre-hook cannot overwrite a raw file", {
       "files: {raw: README.knit.md}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: []",
       "  hooks: {pre: pre.R}"
     ),
@@ -678,7 +678,7 @@ test_that("README preflight resolves stage input aliases before hooks", {
       "        raw: {files: [alias/README.knit.md]}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  steps: [{pipeline: study}]",
       "  hooks: {pre: pre.R}"
     ),
@@ -710,7 +710,7 @@ test_that("stage globs follow files supplied by hooks and earlier stages", {
     "        raw: {files: ['params*.txt']}",
     "build:",
     "  git: false",
-    "  renv: never",
+    "  r-packages: {snapshot: false}",
     "  steps: [{pipeline: study}]"
   )
   output <- "files: {output: {paths: [params-b.txt], missing: ignore}}"
@@ -763,7 +763,7 @@ test_that("README preflight protects raw files behind nested companion links", {
   writeLines(
     c(
       "files: {raw: raw/plot-1.png}",
-      "build: {git: false, renv: never, steps: [], hooks: {pre: pre.R}}"
+      "build: {git: false, r-packages: {snapshot: false}, steps: [], hooks: {pre: pre.R}}"
     ),
     "_projr.yml"
   )
@@ -817,7 +817,7 @@ test_that("Bookdown preflight protects rmd_subdir sources inside docs", {
       "  output: {path: results}",
       "build:",
       "  git: false",
-      "  renv: never",
+      "  r-packages: {snapshot: false}",
       "  clear-output: pre"
     ),
     "_projr.yml"

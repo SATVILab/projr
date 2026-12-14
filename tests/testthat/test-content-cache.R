@@ -382,7 +382,7 @@ test_that("builds, publication, replay and ordinary restores preserve the store"
         "  cache: {path: scratch, projr: true, cache-store: true, hash: true}",
         "  output: {path: results}",
         "remotes: {local: {archive: {path: archive}}}",
-        "build: {git: false, renv: never, dest: {archive: {content: [cache]}}}"
+        "build: {git: false, r-packages: {snapshot: false}, dest: {archive: {content: [cache]}}}"
       ),
       "_projr.yml"
     )

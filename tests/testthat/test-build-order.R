@@ -10,7 +10,11 @@
         output = list(path = "_output"),
         docs = list(path = "docs")
       ),
-      build = list(git = FALSE, renv = "never", steps = list("analysis.R"))
+      build = list(
+        git = FALSE,
+        `r-packages` = list(snapshot = FALSE),
+        steps = list("analysis.R")
+      )
     ),
     "_projr.yml"
   )

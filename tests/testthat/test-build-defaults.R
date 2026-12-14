@@ -576,7 +576,11 @@ test_that("docs and docs-* respect clear-output pre, post, and never in producti
         docs = list(path = "docs"),
         `docs-extra` = list(path = "docs-extra")
       ),
-      build = list(git = FALSE, renv = "never", steps = "build.R")
+      build = list(
+        git = FALSE,
+        `r-packages` = list(snapshot = FALSE),
+        steps = "build.R"
+      )
     ),
     "_projr.yml"
   )

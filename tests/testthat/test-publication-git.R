@@ -271,7 +271,7 @@ test_that("production tags point to the package build and cannot be replaced", {
           "build:",
           "  git: {tag: true}",
           "  steps: datasets.R",
-          "  renv: never"
+          "  r-packages: {snapshot: false}"
         ),
         "_projr.yml"
       )
@@ -367,7 +367,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
           "build:",
           "  git: {tag: true}",
           "  steps: record.R",
-          "  renv: never"
+          "  r-packages: {snapshot: false}"
         ),
         "_projr.yml"
       )
@@ -501,7 +501,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
           "build:",
           '  git: {tag: "rel-@version-@branch"}',
           "  steps: record.R",
-          "  renv: never"
+          "  r-packages: {snapshot: false}"
         ),
         "_projr.yml"
       )
@@ -527,7 +527,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
           "build:",
           '  git: {tag: "@version-@branch"}',
           "  steps: record.R",
-          "  renv: never"
+          "  r-packages: {snapshot: false}"
         ),
         "_projr.yml"
       )
@@ -547,7 +547,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
           "build:",
           "  git: {tag: false}",
           "  steps: record.R",
-          "  renv: never"
+          "  r-packages: {snapshot: false}"
         ),
         "_projr.yml"
       )
@@ -555,7 +555,12 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
       expect_identical(strsplit(remote_git("tag"), "\n")[[1L]], tags_before)
 
       writeLines(
-        c("build:", "  git: true", "  steps: record.R", "  renv: never"),
+        c(
+          "build:",
+          "  git: true",
+          "  steps: record.R",
+          "  r-packages: {snapshot: false}"
+        ),
         "_projr.yml"
       )
       expect_true(projr_build_patch(project = main_dir, msg = "Tag omitted"))

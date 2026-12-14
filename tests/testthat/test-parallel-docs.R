@@ -25,7 +25,7 @@ test_that("parallel document validation enforces project boundaries and collisio
     ),
     build = list(
       git = FALSE,
-      renv = "never",
+      `r-packages` = list(snapshot = FALSE),
       hooks = list(pre = "pre.R"),
       steps = list(list(parallel = c("report.Rmd", "other.qmd")))
     )

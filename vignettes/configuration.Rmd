@@ -153,10 +153,10 @@ build:
   any project files, a build checks that the selected renv profile has a
   lockfile (`renv/profiles/<name>/renv.lock`) or activation directory
   (`renv/activate.R` and `renv/profiles/<name>/`) and stops with a clear error
-  if it does not. Projects without renv continue to skip renv unless
+  if it does not. Projects without renv need no profile unless
   `profile.renv` is explicitly configured.
 - **Dependency checks and snapshots:** `projr_build_check_packages()`, renderer
-  checks, and pre/post `renv::snapshot()` calls check the profile's library and
+  checks and renv snapshots use the profile's library. The snapshots
   write to `renv/profiles/<name>/renv.lock`. Failed production builds restore
   that profile's lockfile along with other managed metadata.
 - **Child R and render sessions:** the build sets `RENV_PROFILE` and places the
@@ -195,7 +195,7 @@ directories:
 
 build:
   steps: [analysis.R]
-  renv: pre-and-post
+  r-packages: {snapshot: true}
 ```
 
 Running `projr_build_patch("Initial model fit")` now:
@@ -502,7 +502,7 @@ nested source documents.
 
 | Setting | Values and effect |
 |---|---|
-| `build.renv` | For projects with a renv lockfile or activation script, snapshot before rendering (`pre`), after (`post`), at both phases (`pre-and-post`, the default), or skip snapshots (`never`). `true` and `auto` select both phases. `false` selects neither. Initialize renv separately. |
+| `build.r-packages.snapshot` | Production builds snapshot R dependencies by default. Use `false` to skip both phases. |
 | `build.git` | A boolean, or a mapping with booleans `commit`, `add-untracked`, and `push`, plus `tag` (boolean or template string). The first build writes `false` when there is no Git checkout, or disables push when the branch has no upstream. Production defaults enable commits, adding untracked files, and pushing. Automatic Git tags are opt-in: `tag: true` uses `@version` on `main` and `@version-@branch` on other branches, and an explicit template string such as `"@version-@branch"` always applies that template. |
 | `build.restrictions.branch` | `true` allows any branch (default), a name or list allows those branches, and `false` or `[]` allows none. |
 | `build.restrictions.not_behind_git` | Defaults to `true`. Checks whether the local Git branch is behind its upstream. Existing configurations can use `not_behind`. |
@@ -549,6 +549,34 @@ pre-existing output files that are unchanged after scripts run. Ordinary
 `cache` directories persist in either mode.
 For console and file logging, profile environment files, and authentication,
 see `vignette("environment")`.
+
+### R package snapshots
+
+Production builds record R dependencies before and after rendering.
+Set `settings.r.packages.snapshot` to `pre` or `post` to run just one
+phase. Development builds skip snapshots. Call `projr_packages_snapshot()`
+for one snapshot without running a build.
+
+With `settings.r.packages.tool: auto`, projr prefers renvvv with
+`renv3_snapshot()`. Interactive preparation can offer the GitHub release
+of renvvv in a temporary library for the R session. Decline or disable
+installation to use the available fallback.
+
+- In an existing renv project, renvvv and native renv record the installed
+  versions in the selected profile's lockfile.
+- For other projects, renvvv records the installed versions in
+  `.projr/renv.lock`. The pak fallback writes an installation plan to
+  `.projr/pkg.lock`. Its resolved versions can differ from those installed
+  in your library. Neither tool initializes renv.
+- Select `renv`, `renvvv` or `pak` explicitly to require that tool.
+  A failed or incomplete snapshot leaves the last good lockfile in place.
+  Builds warn by default. Use `settings.r.packages.must-work.snapshot: true`
+  to stop instead. A standalone call stops by default.
+
+The build record stores each phase under `r_packages.snapshot`. Fresh
+replay verifies the latest successful snapshot's path and SHA-256 before
+restoring. The separate `r_analysis` record shows the package versions
+loaded by the analysis.
 
 If you add a package `DESCRIPTION` to an existing renv analysis, renv can
 choose a new library when the next R session starts. When that library is

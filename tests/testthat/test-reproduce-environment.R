@@ -176,6 +176,13 @@ test_that("renv and pak install the selected analysis packages before rendering"
             "Could not resolve DESCRIPTION"
           )
           writeLines(desc, "DESCRIPTION")
+          writeLines(
+            "settings: {r: {packages: {tool: pak}}}",
+            "_projr-package.yml"
+          )
+          plan <- projr_packages_snapshot(profile = "package")
+          expect_identical(plan$lockfile, ".projr/pkg.lock")
+          expect_identical(plan$kind, "installation-plan")
           mirror <- file.path(scratch, "mirror")
           .gha_reproduce_description(mirror)
           expect_true(file.exists(file.path(
@@ -189,6 +196,25 @@ test_that("renv and pak install the selected analysis packages before rendering"
             "file://",
             if (!startsWith(mirror, "/")) "/",
             utils::URLencode(mirror)
+          )
+          .gha_reproduce_pak(plan$lockfile, mirror)
+          lock <- file.path(mirror, "pkg.lock")
+          target <- file.path(scratch, "clean")
+          hidden <- paste0(repo, "-hidden")
+          stopifnot(file.rename(repo, hidden))
+          tryCatch(
+            .reproduce_install(
+              "pak-lock",
+              target,
+              .libPaths(),
+              c(CRAN = offline),
+              lock
+            ),
+            finally = stopifnot(file.rename(hidden, repo))
+          )
+          expect_identical(
+            .build_package_versions("replayprobe", target)[[1L]],
+            "1.2.3"
           )
           withr::with_envvar(
             c(PKG_CRAN_MIRROR = offline),

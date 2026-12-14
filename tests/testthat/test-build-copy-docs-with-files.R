@@ -347,7 +347,7 @@ test_that("standalone documents and their assets go to their configured docs lab
       ),
       build = list(
         git = FALSE,
-        renv = FALSE,
+        `r-packages` = list(snapshot = FALSE),
         steps = c("public/report.Rmd", "team/report.Rmd", "summary.Rmd")
       )
     )

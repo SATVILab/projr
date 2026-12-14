@@ -36,7 +36,7 @@ test_that("case-folding destinations keep the previous latest archive after an a
         "remotes:",
         "  local:",
         "    archive: {path: published, structure: latest, path-append-label: false, send: {strategy: sync-purge}}",
-        "build: {git: false, renv: never, steps: [], dest: {archive: {content: [raw-data]}}}"
+        "build: {git: false, r-packages: {snapshot: false}, steps: [], dest: {archive: {content: [raw-data]}}}"
       ),
       "_projr.yml"
     )

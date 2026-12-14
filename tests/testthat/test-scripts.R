@@ -570,7 +570,7 @@ test_that("production builds accept a one-shot steps argument", {
       build = list(
         git = FALSE,
         readme = FALSE,
-        renv = "never",
+        `r-packages` = list(snapshot = FALSE),
         steps = list("broken.R")
       )
     ),

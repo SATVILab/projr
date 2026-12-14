@@ -1,7 +1,10 @@
 test_that("a development build accepts an empty YAML script selection", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  writeLines("build: {git: false, renv: never, steps: []}", "_projr.yml")
+  writeLines(
+    "build: {git: false, r-packages: {snapshot: false}, steps: []}",
+    "_projr.yml"
+  )
   writeLines('stop("unexpected script execution")', "analysis.R")
 
   expect_true(projr_build_dev(project = project))

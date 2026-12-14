@@ -16,7 +16,7 @@ test_that("development and production report the actions they run", {
           "build:",
           "  steps: [analysis.R]",
           "  git: false",
-          "  renv: false",
+          "  r-packages: {snapshot: false}",
           "  hooks: {post: production.R}"
         ),
         "_projr.yml"

@@ -9,7 +9,7 @@ test_that("parallel groups survive stage, flat pipeline, inline and argument sel
       "  cache-left: {path: left}",
       "  cache-right: {path: right}",
       "settings: {parallel: {enabled: true, workers: 2}}",
-      "build: {git: false, renv: never}",
+      "build: {git: false, r-packages: {snapshot: false}}",
       "dev:",
       "  steps:",
       "    - parallel: [inline-left.R, inline-right.R]",

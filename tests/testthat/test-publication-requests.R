@@ -34,7 +34,7 @@ test_that("a versioned GitHub release can publish package and archive labels tog
         build = list(
           git = TRUE,
           steps = "datasets.R",
-          renv = "never",
+          `r-packages` = list(snapshot = FALSE),
           dest = "release"
         )
       )
@@ -532,7 +532,7 @@ test_that("branch-aware Git tags match versioned GitHub releases and survive ret
         build = list(
           git = list(tag = TRUE),
           steps = "datasets.R",
-          renv = "never",
+          `r-packages` = list(snapshot = FALSE),
           dest = list(
             release = list(content = c("code", "package", "raw-data")),
             archive = list(content = "raw-data")

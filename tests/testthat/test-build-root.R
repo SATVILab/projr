@@ -213,7 +213,7 @@ test_that("interleaved checkouts sharing a cache publish and clear only their ow
           "  output: {path: results}",
           "  cache: {path: ../cache, projr: true}",
           "remotes: {local: {archive: {path: archive}}}",
-          "build: {git: false, renv: never, steps: run.R, dest: archive}"
+          "build: {git: false, r-packages: {snapshot: false}, steps: run.R, dest: archive}"
         ),
         "_projr.yml"
       )

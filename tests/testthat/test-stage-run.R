@@ -7,7 +7,7 @@ test_that("stage reuse follows verified files and completed builds", {
       "  raw-data: {path: raw}",
       "  cache-model: {path: model}",
       "  cache-report: {path: report}",
-      "build: {renv: never}"
+      "build: {r-packages: {snapshot: false}}"
     ),
     "_projr.yml"
   )
