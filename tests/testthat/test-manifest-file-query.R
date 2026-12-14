@@ -283,13 +283,10 @@ test_that("file query functions handle edge cases", {
       )
       expect_identical(nrow(empty_last), 0L)
 
-      empty_changed <- projr_manifest_file_changed(
-        "file.txt",
-        "output",
-        "0.0.1",
-        "0.0.2"
+      expect_error(
+        projr_manifest_file_changed("file.txt"),
+        "No completed build"
       )
-      expect_identical(nrow(empty_changed), 0L)
 
       empty_history <- projr_manifest_file_history("file.txt", label = "output")
       expect_identical(nrow(empty_history), 0L)
@@ -298,6 +295,7 @@ test_that("file query functions handle edge cases", {
       expect_identical(nrow(empty_first), 0L)
 
       # Create a single version
+      projr_version_set("1.0.0")
       .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
@@ -316,9 +314,10 @@ test_that("file query functions handle edge cases", {
       expect_identical(nrow(history_single), 1L)
       expect_identical(history_single$change_type, "current")
 
-      # Test: NULL version parameters should use defaults
-      changed_null <- projr_manifest_file_changed("abc.txt", "output")
-      expect_true(is.data.frame(changed_null))
+      expect_error(
+        projr_manifest_file_changed("abc.txt", "output"),
+        "No previous completed build"
+      )
 
       last_null <- projr_manifest_file_last_change("abc.txt", "output")
       expect_true(is.data.frame(last_null))
@@ -425,10 +424,8 @@ test_that("projr_manifest_file_changed handles label parameter correctly", {
       # Hash will be same since file wasn't modified
       expect_identical(raw_changed$changed, FALSE)
 
-      # Test: Without label, should pick first found
       no_label <- projr_manifest_file_changed("test.txt", NULL, v1, "0.0.1")
-      expect_identical(nrow(no_label), 1L)
-      expect_true(no_label$label %in% c("output", "raw-data"))
+      expect_equal(no_label, rbind(output_changed, raw_changed))
     }
   )
 })

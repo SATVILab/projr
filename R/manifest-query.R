@@ -11,15 +11,29 @@
 #'   share one file list for that directory. Older projects can also be queried
 #'   from their root `manifest.csv`.
 #'
+#'   [projr_manifest_changes()] and [projr_manifest_file_changed()] now
+#'   compare the two highest completed production versions in this checkout
+#'   by default. Resolve the end first, then its predecessor, before filtering
+#'   by label or filename. A build that reused a snapshot still counts.
+#'   Without a preceding build the comparison stops with an error. Identical
+#'   snapshots yield no changes and matching files are reported as unchanged.
+#'   To compare the full history, use
+#'   `projr_manifest_changes(version_from = "first", version_to = "latest")`.
+#'
+#'   The checkout's [projr_version_get()] can be lower than the highest
+#'   completed version. [projr_restore()] uses the checkout's stable version
+#'   by default, falling back to the build log for a development version.
+#'   [projr_buildlog()] selects the highest numbered JSON record by default.
+#'
 #'   To retrieve the files recorded for a build, use [projr_get_local()] or
 #'   [projr_get_github()].
 #'
-#' @param version_from character.
-#' Starting version (e.g., "0.0.1" or "v0.0.1").
-#' If NULL, uses the earliest version in the manifest.
-#' @param version_to character.
-#' Ending version (e.g., "0.0.2" or "v0.0.2").
-#' If NULL, uses the current project version.
+#' @param version_from character. Starting version with an optional `v` prefix,
+#'   `"first"`, `"latest"` or `"previous"` (the default). Here `"previous"`
+#'   selects the completed build immediately before `version_to`.
+#' @param version_to character. Ending version with an optional `v` prefix,
+#'   `"first"`, `"latest"` (the default) or `"previous"`. Here `"previous"`
+#'   selects the completed build before the latest.
 #' @param label character.
 #' Optional directory label to filter by (e.g., "output", "raw-data").
 #' If NULL, includes all directories.
@@ -78,36 +92,7 @@ projr_manifest_changes <- function(
   version_to = NULL,
   label = NULL
 ) {
-  .assert_string(label)
-  # The default baseline is the earliest nonempty version in the whole project.
-  read_label <- if (!is.null(version_from)) label
-  manifest <- .manifest_query_comparison(
-    read_label,
-    NULL,
-    version_from,
-    version_to
-  )
-  if (!nrow(manifest)) {
-    return(.zero_tbl_get_manifest_changes())
-  }
-
-  version_from <- .manifest_query_normalize_version(version_from, manifest)
-  version_to <- .manifest_query_normalize_version(
-    version_to,
-    manifest,
-    use_earliest = FALSE
-  )
-  if (!is.null(label)) {
-    manifest <- manifest[manifest$label == label, , drop = FALSE]
-  }
-  files_from <- manifest[manifest$version == version_from, , drop = FALSE]
-  files_to <- manifest[manifest$version == version_to, , drop = FALSE]
-  .manifest_query_compare_versions(
-    files_from,
-    files_to,
-    version_from,
-    version_to
-  )
+  .manifest_query_comparison(label, NULL, version_from, version_to)
 }
 
 
@@ -183,14 +168,82 @@ projr_manifest_last_change <- function(version = NULL) {
 
 .manifest_query_comparison <- function(label, fn, version_from, version_to) {
   .assert_string(label)
-  versions <- if (!is.null(version_from)) {
-    c(
-      .version_v_add(version_from),
-      .version_v_add(version_to %||% .version_get_v())
-    )
+  path_dir <- .manifest_project_dir()
+  stored <- .manifest_store_ready(path_dir)
+  rows <- if (stored) {
+    .manifest_store_index(path_dir)
+  } else {
+    .manifest_read(.path_get("manifest.csv"))
   }
-  rows <- .manifest_read_project(label = label, version = versions, fn = fn)
-  rows[!is.na(rows$fn) & nzchar(rows$fn), , drop = FALSE]
+  rows$version <- sub("^v?", "v", rows$version)
+  versions <- .manifest_query_endpoints(rows$version, version_from, version_to)
+  rows <- rows[rows$version %in% versions, , drop = FALSE]
+  if (!is.null(label)) {
+    rows <- rows[rows$label == label, , drop = FALSE]
+  }
+  if (stored) {
+    rows <- .manifest_store_expand(rows, path_dir, fn)
+  } else if (!is.null(fn)) {
+    rows <- rows[rows$fn == fn, , drop = FALSE]
+  }
+  rows <- rows[!is.na(rows$fn) & nzchar(rows$fn), , drop = FALSE]
+  .manifest_query_compare_versions(
+    rows[rows$version == versions[1L], , drop = FALSE],
+    rows[rows$version == versions[2L], , drop = FALSE],
+    include_unchanged = !is.null(fn)
+  )
+}
+
+.manifest_query_endpoints <- function(versions, version_from, version_to) {
+  # Records include builds without hashed labels. Older manifests can predate the log.
+  legacy <- lapply(.buildlog_legacy_paths, .buildlog_legacy_versions)
+  records <- .buildlog_versions()
+  logged <- c(records, unlist(legacy))
+  versions <- unique(c(logged, versions))
+  completed <- grep("^v[0-9]+([.][0-9]+){0,2}$", versions, value = TRUE)
+  # A dotted development suffix adds a component in manifest-only history.
+  # Keep logged production releases even across older version formats.
+  if (length(completed)) {
+    components <- lengths(strsplit(completed, ".", fixed = TRUE))
+    completed <- completed[
+      completed %in% logged | components == min(components)
+    ]
+  }
+  numbers <- numeric_version(sub("^v", "", completed))
+  completed <- completed[order(numbers, completed, method = "radix")]
+
+  resolve <- function(version, end = NULL) {
+    if (identical(version, "previous")) {
+      before <- if (is.null(end)) length(completed) else match(end, completed)
+      if (is.na(before) || before < 2L) {
+        stop("No previous completed build in this checkout.", call. = FALSE)
+      }
+      return(completed[before - 1L])
+    }
+    if (identical(version, "first") || identical(version, "latest")) {
+      if (!length(completed)) {
+        stop("No completed build in this checkout.", call. = FALSE)
+      }
+      return(completed[if (version == "first") 1L else length(completed)])
+    }
+    version <- .version_v_add(version)
+    if (!version %in% versions) {
+      stop(
+        "No recorded build for ",
+        version,
+        " in this checkout.",
+        call. = FALSE
+      )
+    }
+    version
+  }
+  end <- resolve(version_to %||% "latest")
+  endpoints <- c(resolve(version_from %||% "previous", end), end)
+  # A corrupt record must not turn a missing index into an empty build.
+  for (version in intersect(endpoints, records)) {
+    .buildlog_read_record(version)
+  }
+  endpoints
 }
 
 .manifest_query_range_rows <- function(
@@ -212,11 +265,7 @@ projr_manifest_last_change <- function(version = NULL) {
   if (!nrow(rows)) {
     return(.zero_tbl_get_manifest())
   }
-  version_end <- .manifest_query_normalize_version(
-    version_end,
-    rows,
-    use_earliest = FALSE
-  )
+  version_end <- version_end %||% .version_get_v()
   rows <- .manifest_filter_up_to_version(rows, version_end, version_start)
   if (stored) {
     if (snapshot_bounds) {
@@ -265,106 +314,51 @@ projr_manifest_last_change <- function(version = NULL) {
 }
 
 
-.manifest_query_normalize_version <- function(
-  version,
-  manifest,
-  use_earliest = TRUE
-) {
-  if (!is.null(version)) {
-    return(.version_v_add(version))
-  }
-  if (use_earliest && nrow(manifest)) {
-    versions <- unique(manifest$version)
-    numbers <- numeric_version(sub("^v", "", versions))
-    return(versions[match(min(numbers), numbers)])
-  }
-  .version_get_v()
-}
-
-
 .manifest_query_compare_versions <- function(
   files_from,
   files_to,
-  version_from,
-  version_to
+  include_unchanged = FALSE
 ) {
-  # Create unique keys for matching
-  files_from$key <- .manifest_query_file_key(files_from)
-  files_to$key <- .manifest_query_file_key(files_to)
-
-  # Find added files (in to but not in from)
-  added <- files_to[!(files_to$key %in% files_from$key), , drop = FALSE]
-  if (nrow(added) > 0) {
-    added$change_type <- "added"
-    added$hash_from <- NA_character_
-    added$hash_to <- added$hash
+  from <- .manifest_query_file_key(files_from)
+  to <- .manifest_query_file_key(files_to)
+  if (anyDuplicated(from) || anyDuplicated(to)) {
+    stop(
+      "Multiple manifest entries for the same file and label.",
+      call. = FALSE
+    )
   }
+  entries <- c(to, from)
+  keep <- !duplicated(entries)
+  keys <- entries[keep]
+  before <- match(keys, from)
+  after <- match(keys, to)
+  hash_from <- files_from$hash[before]
+  hash_to <- files_to$hash[after]
 
-  # Find removed files (in from but not in to)
-  removed <- files_from[!(files_from$key %in% files_to$key), , drop = FALSE]
-  if (nrow(removed) > 0) {
-    removed$change_type <- "removed"
-    removed$hash_from <- removed$hash
-    removed$hash_to <- NA_character_
+  change <- rep("unchanged", length(keys))
+  change[is.na(before)] <- "added"
+  change[is.na(after)] <- "removed"
+  modified <- which(nzchar(hash_from) & nzchar(hash_to) & hash_from != hash_to)
+  change[modified] <- "modified"
+
+  result <- data.frame(
+    label = c(files_to$label, files_from$label)[keep],
+    fn = c(files_to$fn, files_from$fn)[keep],
+    change_type = change,
+    hash_from = hash_from,
+    hash_to = hash_to
+  )
+  if (include_unchanged) {
+    result$changed <- change != "unchanged"
+    return(result[names(.zero_tbl_get_manifest_file_changed())])
   }
-
-  # Find modified files (in both but different hash)
-  common_keys <- intersect(files_from$key, files_to$key)
-  if (length(common_keys) > 0) {
-    from_common <- files_from[files_from$key %in% common_keys, , drop = FALSE]
-    to_common <- files_to[files_to$key %in% common_keys, , drop = FALSE]
-
-    # Match by key and compare hashes
-    from_common <- from_common[order(from_common$key), , drop = FALSE]
-    to_common <- to_common[order(to_common$key), , drop = FALSE]
-
-    # Compare hashes, handling empty strings and NAs
-    modified_mask <- !is.na(from_common$hash) &
-      !is.na(to_common$hash) &
-      from_common$hash != "" &
-      to_common$hash != "" &
-      from_common$hash != to_common$hash
-    if (any(modified_mask, na.rm = TRUE)) {
-      modified <- to_common[modified_mask, , drop = FALSE]
-      modified$change_type <- "modified"
-      modified$hash_from <- from_common$hash[modified_mask]
-      modified$hash_to <- modified$hash
-    } else {
-      modified <- .zero_tbl_get_manifest_changes()
-    }
-  } else {
-    modified <- .zero_tbl_get_manifest_changes()
-  }
-
-  # Combine results efficiently
-  result_parts <- list()
-  if (nrow(added) > 0) {
-    result_parts[[length(result_parts) + 1]] <- added[,
-      c("label", "fn", "change_type", "hash_from", "hash_to"),
-      drop = FALSE
-    ]
-  }
-  if (nrow(removed) > 0) {
-    result_parts[[length(result_parts) + 1]] <- removed[,
-      c("label", "fn", "change_type", "hash_from", "hash_to"),
-      drop = FALSE
-    ]
-  }
-  if (nrow(modified) > 0) {
-    result_parts[[length(result_parts) + 1]] <- modified[,
-      c("label", "fn", "change_type", "hash_from", "hash_to"),
-      drop = FALSE
-    ]
-  }
-
-  if (length(result_parts) == 0) {
-    result <- .zero_tbl_get_manifest_changes()
-  } else if (length(result_parts) == 1) {
-    result <- result_parts[[1]]
-  } else {
-    result <- do.call(rbind, result_parts)
-  }
-
+  # Preserve manifest order for additions and removals, key order for modifications.
+  indices <- c(
+    which(is.na(before)),
+    which(is.na(after)),
+    modified[order(keys[modified])]
+  )
+  result <- result[indices, , drop = FALSE]
   rownames(result) <- NULL
   result
 }
@@ -372,7 +366,7 @@ projr_manifest_last_change <- function(version = NULL) {
 
 .manifest_query_file_key <- function(rows) {
   # Including the label length keeps paths and labels containing ":" distinct.
-  paste(nchar(rows$label), rows$label, rows$fn, sep = ":")
+  paste(nchar(rows$label), rows$label, rows$fn, sep = ":", recycle0 = TRUE)
 }
 
 .manifest_query_summarize_range <- function(manifest_range) {
@@ -403,7 +397,7 @@ projr_manifest_last_change <- function(version = NULL) {
   if (!nrow(index)) {
     return(.zero_tbl_get_manifest_last_change())
   }
-  version <- .manifest_query_normalize_version(version, index, FALSE)
+  version <- version %||% .version_get_v()
   index <- .manifest_filter_up_to_version(index, version)
   labels <- factor(index$label, levels = unique(index$label))
   summaries <- lapply(split(index, labels), function(rows) {
@@ -591,16 +585,10 @@ projr_manifest_file_last_change <- function(
 #' @rdname projr_manifest_file_query
 #'
 #' @description
-#' Check if a specific file changed between two versions.
-#' Returns TRUE if the file's hash is different between the versions,
-#' was added, or was removed.
+#' Compare a relative path separately in each label where it occurs at either
+#' endpoint. Moving identical bytes between labels gives a removal and an addition.
 #'
-#' @param version_from character.
-#' Starting version (e.g., "0.0.1" or "v0.0.1").
-#' If NULL, uses the earliest version in the manifest.
-#' @param version_to character.
-#' Ending version (e.g., "0.0.2" or "v0.0.2").
-#' If NULL, uses the current project version.
+#' @inheritParams projr_manifest_changes
 #'
 #' @return A data.frame with columns:
 #' \describe{
@@ -621,20 +609,7 @@ projr_manifest_file_changed <- function(
   version_to = NULL
 ) {
   .assert_string(fn, TRUE)
-  manifest <- .manifest_query_comparison(label, fn, version_from, version_to)
-  if (!nrow(manifest)) {
-    return(.zero_tbl_get_manifest_file_changed())
-  }
-
-  version_from <- .manifest_query_normalize_version(version_from, manifest)
-  version_to <- .manifest_query_normalize_version(
-    version_to,
-    manifest,
-    use_earliest = FALSE
-  )
-  files_from <- manifest[manifest$version == version_from, , drop = FALSE]
-  files_to <- manifest[manifest$version == version_to, , drop = FALSE]
-  .manifest_file_query_compare(files_from, files_to, fn, label)
+  .manifest_query_comparison(label, fn, version_from, version_to)
 }
 
 
@@ -752,79 +727,6 @@ projr_manifest_file_first <- function(fn, label = NULL) {
   )
   rownames(result) <- NULL
   result
-}
-
-
-.manifest_file_query_compare <- function(files_from, files_to, fn, label) {
-  # Determine if file exists in each version
-  in_from <- nrow(files_from) > 0
-  in_to <- nrow(files_to) > 0
-
-  if (!in_from && !in_to) {
-    # File not found in either version
-    return(.zero_tbl_get_manifest_file_changed())
-  }
-
-  # Use the first label found if label is NULL
-  if (is.null(label)) {
-    if (in_from) {
-      label <- files_from$label[1]
-    } else {
-      label <- files_to$label[1]
-    }
-  }
-
-  if (!in_from) {
-    # File added
-    return(data.frame(
-      label = label,
-      fn = fn,
-      changed = TRUE,
-      change_type = "added",
-      hash_from = NA_character_,
-      hash_to = files_to$hash[1],
-      stringsAsFactors = FALSE
-    ))
-  }
-
-  if (!in_to) {
-    # File removed
-    return(data.frame(
-      label = label,
-      fn = fn,
-      changed = TRUE,
-      change_type = "removed",
-      hash_from = files_from$hash[1],
-      hash_to = NA_character_,
-      stringsAsFactors = FALSE
-    ))
-  }
-
-  # File exists in both - check if hash changed
-  hash_from <- files_from$hash[1]
-  hash_to <- files_to$hash[1]
-
-  if (hash_from == hash_to) {
-    return(data.frame(
-      label = label,
-      fn = fn,
-      changed = FALSE,
-      change_type = "unchanged",
-      hash_from = hash_from,
-      hash_to = hash_to,
-      stringsAsFactors = FALSE
-    ))
-  } else {
-    return(data.frame(
-      label = label,
-      fn = fn,
-      changed = TRUE,
-      change_type = "modified",
-      hash_from = hash_from,
-      hash_to = hash_to,
-      stringsAsFactors = FALSE
-    ))
-  }
 }
 
 
