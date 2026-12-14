@@ -199,7 +199,8 @@ writeLines(
     "  output:",
     "    path: _output",
     "build:",
-    "  git: false"
+    "  git: false",
+    "  r-packages: {snapshot: false}"
   ),
   "_projr.yml"
 )
@@ -213,10 +214,6 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpCXBNmX/projr-example-manifest-file/.projr/.snapsho…
-#> ✖ Creating lockfile /tmp/RtmpCXBNmX/projr-example-manifest-file/.projr/.snapsho…
-#> 
 #> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -225,12 +222,6 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
-#> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpCXBNmX/projr-example-manifest-file/.projr/.snapsho…
-#> ✖ Creating lockfile /tmp/RtmpCXBNmX/projr-example-manifest-file/.projr/.snapsho…
-#> 
-#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
-#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 version <- projr_version_get()
 projr_manifest_file_last_change("result.txt", label = "output")

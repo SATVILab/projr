@@ -68,15 +68,15 @@ projr_build_plan(
 
 - archive_github:
 
-  `TRUE`,`FALSE` orcharacter vector of directory labels. If `TRUE`, then
-  all directories (`raw-data`, `output`, etc) are uploaded to a GitHub
-  release named `archive` as versioned files (e.g. `output-v0.1.2.zip`).
-  If `FALSE`, then no directories are uploaded. If a character vector,
-  then only the directories specified are uploaded. Default is `FALSE`.
-  Ignored if a release named `archive` is already selected under
-  `build.dest` in the `projr` configuration file. Otherwise,
-  `remotes.github.archive` is registered in `_projr.yml` if absent,
-  without adding it to `build.dest`.
+  `TRUE`, `FALSE` or a character vector of directory labels. If `TRUE`,
+  then all directories (`raw-data`, `output`, etc) are uploaded to a
+  GitHub release named `archive` as versioned files (e.g.
+  `output-v0.1.2.zip`). If `FALSE`, then no directories are uploaded. If
+  a character vector, then only the directories specified are uploaded.
+  Default is `FALSE`. Ignored if a release named `archive` is already
+  selected under `build.dest` in the `projr` configuration file.
+  Otherwise, `remotes.github.archive` is registered in `_projr.yml` if
+  absent, without adding it to `build.dest`.
 
 - archive_local:
 
@@ -166,7 +166,7 @@ change as build planning evolves.
 project <- tempfile()
 dir.create(project)
 plan <- projr_build_plan("dev", project = project)
-#> Development build in /tmp/RtmpCXBNmX/file1e7bcdf5930
+#> Development build in /tmp/Rtmpk8d0hM/file1dab34e256a7
 #>   Create _projr.yml with starter settings.
 #>   Version (first build) -> v0.0.0-1
 #>   Build tool installation: ask
@@ -174,12 +174,12 @@ plan <- projr_build_plan("dev", project = project)
 #>   R package install off
 #>   R package snapshot off
 #>   Staging .projr/staging/v0.0.0-1, clear subdirectories except old
-#>   raw-data /tmp/RtmpCXBNmX/file1e7bcdf5930/_raw_data (retain)
-#>   cache /tmp/RtmpCXBNmX/file1e7bcdf5930/_tmp (retain)
-#>   output /tmp/RtmpCXBNmX/file1e7bcdf5930/_output (retain)
-#>     staged at /tmp/RtmpCXBNmX/file1e7bcdf5930/.projr/staging/v0.0.0-1/output
-#>   docs /tmp/RtmpCXBNmX/file1e7bcdf5930/docs (retain)
-#>     staged at /tmp/RtmpCXBNmX/file1e7bcdf5930/.projr/staging/v0.0.0-1/docs
+#>   raw-data /tmp/Rtmpk8d0hM/file1dab34e256a7/_raw_data (retain)
+#>   cache /tmp/Rtmpk8d0hM/file1dab34e256a7/_tmp (retain)
+#>   output /tmp/Rtmpk8d0hM/file1dab34e256a7/_output (retain)
+#>     staged at /tmp/Rtmpk8d0hM/file1dab34e256a7/.projr/staging/v0.0.0-1/output
+#>   docs /tmp/Rtmpk8d0hM/file1dab34e256a7/docs (retain)
+#>     staged at /tmp/Rtmpk8d0hM/file1dab34e256a7/.projr/staging/v0.0.0-1/docs
 #>   Steps from automatic discovery
 #>   Git commits: off
 #>   Scripts and hooks can make additional changes. Interpreter and dependency checks finish during preparation.

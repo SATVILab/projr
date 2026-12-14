@@ -132,7 +132,14 @@ producer <- file.path(tempdir(), "projr-example-producer")
 dir.create(producer)
 old_wd <- setwd(producer)
 writeLines(
-  c("directories:", "  output:", "    path: _output", "build:", "  git: false"),
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false",
+    "  r-packages: {snapshot: false}"
+  ),
   "_projr.yml"
 )
 writeLines(
@@ -145,10 +152,6 @@ projr_build_patch(project = producer)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpCXBNmX/projr-example-producer/.projr/.snapshot-900…
-#> ✖ Creating lockfile /tmp/RtmpCXBNmX/projr-example-producer/.projr/.snapshot-900…
-#> 
 #> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -157,12 +160,6 @@ projr_build_patch(project = producer)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
-#> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpCXBNmX/projr-example-producer/.projr/.snapshot-35b…
-#> ✖ Creating lockfile /tmp/RtmpCXBNmX/projr-example-producer/.projr/.snapshot-35b…
-#> 
-#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
-#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 
 # A consumer project that reads the producer's output as raw data
@@ -181,6 +178,7 @@ projr_source()
 #> ℹ Updated raw-data from project:producer: none -> v0.0.1 (1 written, 0 removed).
 list.files("_raw_data")
 #> [1] "data.csv"
+setwd(producer)
 unlink(consumer, recursive = TRUE)
 # }
 setwd(old_wd)

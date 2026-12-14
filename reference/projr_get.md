@@ -120,7 +120,8 @@ writeLines(
     "  output:",
     "    path: _output",
     "build:",
-    "  git: false"
+    "  git: false",
+    "  r-packages: {snapshot: false}"
   ),
   "_projr.yml"
 )
@@ -134,10 +135,6 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpCXBNmX/projr-example-get/.projr/.snapshot-b2c1798f…
-#> ✖ Creating lockfile /tmp/RtmpCXBNmX/projr-example-get/.projr/.snapshot-b2c1798f…
-#> 
 #> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -146,19 +143,13 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
-#> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpCXBNmX/projr-example-get/.projr/.snapshot-7c2db06c…
-#> ✖ Creating lockfile /tmp/RtmpCXBNmX/projr-example-get/.projr/.snapshot-7c2db06c…
-#> 
-#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
-#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 # Copy the output of the latest build of a local project
 out <- file.path(tempdir(), "projr-example-get-out")
 projr_get_local(path = dir, label = "output", out = out)
 #> ✔ Verified output for build v0.0.1
 #>                                         output 
-#> "/tmp/RtmpCXBNmX/projr-example-get-out/output" 
+#> "/tmp/Rtmpk8d0hM/projr-example-get-out/output" 
 unlink(out, recursive = TRUE)
 # }
 setwd(old_wd)

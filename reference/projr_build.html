@@ -263,7 +263,8 @@ as <code>list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks"))
 <span class="r-in"><span>    <span class="st">"  output:"</span>,</span></span>
 <span class="r-in"><span>    <span class="st">"    path: _output"</span>,</span></span>
 <span class="r-in"><span>    <span class="st">"build:"</span>,</span></span>
-<span class="r-in"><span>    <span class="st">"  git: false"</span></span></span>
+<span class="r-in"><span>    <span class="st">"  git: false"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"  r-packages: {snapshot: false}"</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="st">"_projr.yml"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
@@ -278,10 +279,6 @@ as <code>list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks"))
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Output Build: Pre-Build Preparation</span> <span style="color: #00BBBB;">─────────────────────────────────────────</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> • Checking project configuration</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> • Snapshotting R dependencies with pak</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Creating lockfile <span style="color: #0000BB;">/tmp/RtmpCXBNmX/projr-example-build/.projr/.snapshot-b58d5d</span>…</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BB0000;">✖</span> Creating lockfile <span style="color: #0000BB;">/tmp/RtmpCXBNmX/projr-example-build/.projr/.snapshot-b58d5d</span>…</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> • Setting build version to 0.0.1</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Output Build: Build</span> <span style="color: #00BBBB;">─────────────────────────────────────────────────────────</span></span>
@@ -290,12 +287,6 @@ as <code>list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks"))
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Output Build: Post-Build</span> <span style="color: #00BBBB;">────────────────────────────────────────────────────</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Copied output from .projr/staging/v0.0.1/output to _output</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> • Recording build metadata</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> • Snapshotting R dependencies with pak</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Creating lockfile <span style="color: #0000BB;">/tmp/RtmpCXBNmX/projr-example-build/.projr/.snapshot-3c4a1e</span>…</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BB0000;">✖</span> Creating lockfile <span style="color: #0000BB;">/tmp/RtmpCXBNmX/projr-example-build/.projr/.snapshot-3c4a1e</span>…</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>R package snapshot pre failed (pak): <span style="color: #BBBB00;">!</span> error in pak subprocess <span style="font-weight: bold;">Caused by error</span>: <span style="color: #BBBB00;">!</span> Could not solve package dependencies: * <span style="font-weight: bold;">projr</span>: Can't find package called projr.</span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>R package snapshot post failed (pak): <span style="color: #BBBB00;">!</span> error in pak subprocess <span style="font-weight: bold;">Caused by error</span>: <span style="color: #BBBB00;">!</span> Could not solve package dependencies: * <span style="font-weight: bold;">projr</span>: Can't find package called projr.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BB00;">✔</span> Build completed successfully</span>
 <span class="r-in"><span><span class="fu"><a href="projr_version_get.html">projr_version_get</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "0.0.1"</span>
