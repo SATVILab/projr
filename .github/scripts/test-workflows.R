@@ -96,6 +96,7 @@ if (tier == "comprehensive") {
     "build-engines",
     "build-lock",
     "build-recovery",
+    "build-root",
     "cas-read",
     "local-archive-case",
     "local-archive-layout",
@@ -104,8 +105,11 @@ if (tier == "comprehensive") {
     "publication-recovery",
     "publication-retry",
     "reconcile",
+    "reproduce-compare",
+    "reproduce-current",
     "safety-offline",
     "stage-build",
+    "stage-declarations",
     "yml-check"
   )
 }
