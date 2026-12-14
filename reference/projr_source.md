@@ -130,13 +130,13 @@ projr_build_patch(project = producer)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script make.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 
@@ -152,8 +152,8 @@ projr_yml_remote_add_project("producer", path = producer)
 projr_yml_source_add("producer", content = c("raw-data" = "output"))
 projr_source()
 #> • Checking raw-input sources
-#> ✔ Verified output for build v0.0.2
-#> ℹ Updated raw-data from project:producer: none -> v0.0.2 (1 written, 0 removed).
+#> ✔ Verified output for build v0.0.1
+#> ℹ Updated raw-data from project:producer: none -> v0.0.1 (1 written, 0 removed).
 list.files("_raw_data")
 #> [1] "data.csv"
 unlink(consumer, recursive = TRUE)

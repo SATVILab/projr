@@ -151,13 +151,13 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 writeLines(
@@ -168,13 +168,13 @@ projr_build_patch(msg = "Second build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.3
+#> • Setting build version to 0.0.2
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.3/output to _output
+#> ℹ Copied output from .projr/v0.0.2/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 
@@ -195,12 +195,12 @@ projr_manifest_changes(label = "output")
 #> 1 blake3:cbeb7950aa328c4cf8da7a717ddd45858f5b9e40d3ec6b8d3ad329b887d789bd
 projr_manifest_range(projr_buildlog()$version)
 #>    label         fn version_first version_last_change
-#> 1 output result.txt        v0.0.3              v0.0.3
+#> 1 output result.txt        v0.0.2              v0.0.2
 #>                                                                      hash
 #> 1 blake3:cbeb7950aa328c4cf8da7a717ddd45858f5b9e40d3ec6b8d3ad329b887d789bd
 projr_manifest_last_change()
 #>    label version_last_change n_files
-#> 1 output              v0.0.3       1
+#> 1 output              v0.0.2       1
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

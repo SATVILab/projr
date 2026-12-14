@@ -218,17 +218,17 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 projr_version_get()
-#> [1] "0.0.2"
+#> [1] "0.0.1"
 list.files("_output")
 #> [1] "result.txt"
 # }

@@ -51,9 +51,9 @@ Git and upload outputs to configured destinations:
 
 ``` r
 
-projr::projr_build_patch()  # bump patch version (0.0.1 -> 0.0.2)
-projr::projr_build_minor()  # bump minor version (0.0.1 -> 0.1.0)
-projr::projr_build_major()  # bump major version (0.0.1 -> 1.0.0)
+projr::projr_build_patch()  # bump patch version (0.0.0-1 -> 0.0.1)
+projr::projr_build_minor()  # bump minor version (0.0.0-1 -> 0.1.0)
+projr::projr_build_major()  # bump major version (0.0.0-1 -> 1.0.0)
 ```
 
 [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md)
@@ -82,9 +82,9 @@ and
 to inspect or change it directly.
 
 A production build leaves `VERSION`/`DESCRIPTION` at the completed
-version (e.g. `0.0.2`) so the working tree stays clean. The next
+version (e.g. `0.0.1`) so the working tree stays clean. The next
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
-moves the checkout to its development successor (e.g. `0.0.2-1`) so
+moves the checkout to its development successor (e.g. `0.0.1-1`) so
 development work stays distinguishable from released versions.
 
 #### Sharing outputs

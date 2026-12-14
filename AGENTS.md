@@ -46,28 +46,27 @@ Key architectural patterns:
   (or its safe build cache). Other directory labels require an explicit
   path in the merged active configuration. The initialization template
   declares conventional paths explicitly. Stage build files in
-  `.projr/v<version>/` (`.projr/dev/` before a version exists), or in
-  `<cache>/projr/` for the one cache label with `projr: true`. Remove
-  only those build folders when clearing; the rest of `.projr/` is
-  project state. A production build snapshots `VERSION`, `DESCRIPTION`,
-  the final output and docs directories inside the project, package
-  `data/`, `R/sysdata.rda` and the records it regenerates (build record,
-  `CHANGELOG.md`, `.projr/manifests/`, citation files, `renv.lock`, the
-  configured Python lockfile, `NAMESPACE`, `man/`) (into the Git-ignored
-  `.projr/recovery/`) before changing them, and restores them exactly,
-  with their Git index entries, on any failure before the post-build
-  commit; from that commit on it keeps the new state. The pre-build
-  commit precedes the version bump and output clearing. Only the build
-  that took the snapshot restores it automatically. Write its
-  `state.rds` atomically after making the directory copies, before
-  changing managed files. Include the checkout lock attempt, original
-  file bytes, path mapping and command-line Git index entries. Keep the
-  snapshot after a process kill. Production builds clear their build
-  folders when they finish; development builds only with
-  `dev.clear-old-builds: true` (default `false`). Require a docs
-  directory when rendering documents. Resolve configured paths, safe
-  build paths and ignore rules from the project root, including when
-  called from a nested renderer working directory.
+  `.projr/v<version>/`, or in `<cache>/projr/` for the one cache label
+  with `projr: true`. Remove only those build folders when clearing; the
+  rest of `.projr/` is project state. A production build snapshots
+  `VERSION`, `DESCRIPTION`, the final output and docs directories inside
+  the project, package `data/`, `R/sysdata.rda` and the records it
+  regenerates (build record, `CHANGELOG.md`, `.projr/manifests/`,
+  citation files, `renv.lock`, the configured Python lockfile,
+  `NAMESPACE`, `man/`) (into the Git-ignored `.projr/recovery/`) before
+  changing them, and restores them exactly, with their Git index
+  entries, on any failure before the post-build commit; from that commit
+  on it keeps the new state. The pre-build commit precedes the version
+  bump and output clearing. Only the build that took the snapshot
+  restores it automatically. Write its `state.rds` atomically after
+  making the directory copies, before changing managed files. Include
+  the checkout lock attempt, original file bytes, path mapping and
+  command-line Git index entries. Keep the snapshot after a process
+  kill. Production builds clear their build folders when they finish;
+  development builds only with `dev.clear-old-builds: true` (default
+  `false`). Require a docs directory when rendering documents. Resolve
+  configured paths, safe build paths and ignore rules from the project
+  root, including when called from a nested renderer working directory.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
@@ -396,13 +395,16 @@ library and restore the calling session on exit.
   renderer’s output directory only when the build includes that project.
   Preserve its original YAML bytes for both automatic and explicit
   project selections.
-- Production builds leave `VERSION` and `DESCRIPTION` on the completed
+- Unversioned projects start at zero (`0.0.1` on first patch).
+  Production builds leave `VERSION` and `DESCRIPTION` on the completed
   build version so the working tree stays clean. Development builds must
   leave `VERSION` and `DESCRIPTION` version fields untouched on success
-  and failure, with one exception: a development build that starts on
-  the version of the last completed production build first sets its
-  development successor. They may use an existing version in `@version`
-  templates and must be able to run before the first version exists.
+  and failure, with two exceptions: when neither `VERSION` nor
+  `DESCRIPTION` supplies a version, the first development build creates
+  `VERSION` with the initial development version (e.g., `0.0.0-1`); and
+  a development build that starts on the version of the last completed
+  production build first sets its development successor. They may use
+  the version in `@version` templates.
 - Production package checks include `rmarkdown` for a root `README.Rmd`,
   and `pkgbuild` when it uses its own project package.
   `build.readme: false` skips the README render and those dependencies.
@@ -1132,7 +1134,7 @@ staging cleanup, false or an empty sequence retains staging, positive
 regular expressions select relative directory subtrees, and quoted
 exclusions beginning with `!` protect subtrees, even inside selected
 parents. Preserve the staging root, root-level files and reserved `old`;
-default/exclusions-only preserve top-level `docs` as well. Never
+`docs` and `docs-*` follow the same staging rules as outputs. Never
 traverse links during selective cleanup. Profiles replace this setting
 whole. Production staging remains unchanged, as does
 `dev.clear-old-builds`.

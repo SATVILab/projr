@@ -48,18 +48,18 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 record <- projr_buildlog()
 record$version
-#> [1] "v0.0.2"
+#> [1] "v0.0.1"
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

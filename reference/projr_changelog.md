@@ -49,19 +49,19 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 cat(projr_changelog(), sep = "\n")
 #> # CHANGELOG
 #> 
-#> - Patch (v0.0.2): runner (2026-12-13 21:19:27)
+#> - Patch (v0.0.1): runner (2026-12-14 07:27:13)
 #>   - First build
 # }
 setwd(old_wd)

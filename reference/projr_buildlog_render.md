@@ -47,19 +47,19 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.2: runner (2026-12-13 21:19:26)
+#> #### v0.0.1: runner (2026-12-14 07:27:12)
 #> 
 #> **Description**
 #> 
@@ -67,7 +67,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #> 
 #> **Metadata**
 #> 
-#> - Total time: 0s
+#> - Total time: 1s
 #> - `projr` profile: default
 #> 
 #> **Pipeline**

@@ -192,31 +192,31 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 version <- projr_version_get()
 projr_manifest_file_last_change("result.txt", label = "output")
 #>    label         fn version_last_change
-#> 1 output result.txt              v0.0.2
+#> 1 output result.txt              v0.0.1
 #>                                                                      hash
 #> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
 projr_manifest_file_history("result.txt", label = "output")
 #>    label         fn version
-#> 1 output result.txt  v0.0.2
+#> 1 output result.txt  v0.0.1
 #>                                                                      hash
 #> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
 #>   change_type
 #> 1     current
 projr_manifest_file_first("result.txt", label = "output")
 #>    label         fn version_first
-#> 1 output result.txt        v0.0.2
+#> 1 output result.txt        v0.0.1
 #>                                                                      hash
 #> 1 blake3:1497a38adcc7f0d29a3ebb365e4b5424a0ca6d80435b69d54141738a985668af
 projr_manifest_file_changed("result.txt", "output", version_from = version)

@@ -1,8 +1,7 @@
 # Get the `projr` build folder
 
-Get the folder where `projr` stages a build. It is `.projr/v<version>/`
-(`.projr/dev/` before the project has a version), or
-`<cache>/projr/v<version>/` for the cache directory that sets
+Get the folder where `projr` stages a build. It is `.projr/v<version>/`,
+or `<cache>/projr/v<version>/` for the cache directory that sets
 `projr: true` in `_projr.yml`. For development builds, this is the final
 directory for `output` and `docs` items. For production builds, this is
 the staging directory. After the documents are rendered, they are copied
@@ -68,9 +67,9 @@ writeLines(
 
 # Where a build stages output before moving it to _output
 projr_path_get_cache_build("output", "table.csv")
-#> [1] ".projr/dev/output/table.csv"
+#> [1] ".projr/v0.0.0-1/output/table.csv"
 projr_path_get_cache_build_dir("output")
-#> [1] ".projr/dev/output"
+#> [1] ".projr/v0.0.0-1/output"
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
 ```

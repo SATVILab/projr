@@ -389,7 +389,7 @@ separately in archive `content`.
 |----|----|
 | `build.scripts` | Ordered inputs for a production build. Also used by dev builds when `dev.scripts` is absent. |
 | `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
-| `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`, `.projr/dev/`) after it succeeds. Production builds always clear theirs. |
+| `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`) after it succeeds. Production builds always clear theirs. |
 | `build.hooks`, `dev.hooks` | Each accepts `pre`, `post-output`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
 | `pipelines.<name>` | Define an ordered `scripts` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
 | `pipelines.<name>.stages.<stage>` | Specify `scripts`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
@@ -527,16 +527,16 @@ names and archives stay unchanged.
 
 Use
 [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
-to iterate. It preserves the current project version and can run before
-the project has one. If the version is that of the last completed
-production build, it first sets the development successor (such as
-`0.0.2-1`). An unversioned project stages its working files in
-`.projr/dev/`. The `@version` placeholder requires a version set by a
-production build or by
-[`projr_version_set()`](https://satvilab.github.io/projr/reference/projr_version_set.md).
-Development builds keep earlier build folders; set
-`dev.clear-old-builds: true` to delete them after a successful build.
-Production builds always clear their build folders. Use
+to iterate. It preserves the current project version; if the project has
+no version yet, the first development build creates `VERSION` at the
+initial development version (such as `0.0.0-1`). If the version is that
+of the last completed production build, it first sets the development
+successor (such as `0.0.1-1`). Working files are always staged under
+`.projr/v<version>/` (for example, `.projr/v0.0.0-1/`). The `@version`
+placeholder resolves from the active version. Development builds keep
+earlier build folders; set `dev.clear-old-builds: true` to delete them
+after a successful build. Production builds always clear their build
+folders. Use
 [`projr_build_patch()`](https://satvilab.github.io/projr/reference/projr_build.md),
 [`projr_build_minor()`](https://satvilab.github.io/projr/reference/projr_build.md)
 or

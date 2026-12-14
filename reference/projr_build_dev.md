@@ -172,6 +172,7 @@ projr_build_dev(project = dir)
 #> 
 #> ── Development Build: Pre-Build Preparation ────────────────────────────────────
 #> • Checking project configuration
+#> • No project version found; creating VERSION with initial version 0.0.0-1
 #> 
 #> ── Development Build: Build ────────────────────────────────────────────────────
 #> • Running R script analysis.R
@@ -179,7 +180,7 @@ projr_build_dev(project = dir)
 #> ── Development Build: Post-Build ───────────────────────────────────────────────
 #> ✔ Build completed successfully
 projr_path_get("output", "result.txt")
-#> [1] ".projr/dev/output/result.txt"
+#> [1] ".projr/v0.0.0-1/output/result.txt"
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

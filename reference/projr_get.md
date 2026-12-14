@@ -134,21 +134,21 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 # Copy the output of the latest build of a local project
 out <- file.path(tempdir(), "projr-example-get-out")
 projr_get_local(path = dir, label = "output", out = out)
-#> ✔ Verified output for build v0.0.2
+#> ✔ Verified output for build v0.0.1
 #>                                         output 
-#> "/tmp/Rtmpso4exj/projr-example-get-out/output" 
+#> "/tmp/RtmpoWDwtU/projr-example-get-out/output" 
 unlink(out, recursive = TRUE)
 # }
 setwd(old_wd)

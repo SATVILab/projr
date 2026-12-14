@@ -71,7 +71,7 @@ writeLines(
 
 # Staging path during a build
 projr_path_get("output", "table.csv")
-#> [1] ".projr/dev/output/table.csv"
+#> [1] ".projr/v0.0.0-1/output/table.csv"
 # Final path
 projr_path_get("output", "table.csv", safe = FALSE)
 #> [1] "_output/table.csv"

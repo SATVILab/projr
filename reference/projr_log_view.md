@@ -68,6 +68,7 @@ projr_build_dev(project = dir)
 #> 
 #> ── Development Build: Pre-Build Preparation ────────────────────────────────────
 #> • Checking project configuration
+#> • No project version found; creating VERSION with initial version 0.0.0-1
 #> 
 #> ── Development Build: Build ────────────────────────────────────────────────────
 #> • Running R script analysis.R
@@ -75,19 +76,19 @@ projr_build_dev(project = dir)
 #> ── Development Build: Post-Build ───────────────────────────────────────────────
 #> ✔ Build completed successfully
 projr_log_view()
-#> Log file: /tmp/Rtmpso4exj/projr-example-log-view/.projr/logs/dev/output/2026-Dec-13/21-19-32-0540e45a-1131-4769-85a2-651801f7c02a.qmd
-#> Modified: 2026-12-13 21:19:32
+#> Log file: /tmp/RtmpoWDwtU/projr-example-log-view/.projr/logs/dev/output/2026-Dec-14/07-27-19-02655355-3dcc-432c-840f-0a6d31250616.qmd
+#> Modified: 2026-12-14 07:27:20
 #> 
 #> ## Development Build: Post-Build
-#> [21:19:32] **DEBUG**: Development builds skip production metadata and publication 
+#> [07:27:20] **DEBUG**: Development builds skip production metadata and publication 
 #> 
 #> ---
 #> 
 #> # Build Summary
 #> 
 #> - **Status**: [OK] SUCCESS
-#> - **Duration**: 0.34 seconds
-#> - **Completed**: 2026-12-13 21:19:32 
+#> - **Duration**: 0.48 seconds
+#> - **Completed**: 2026-12-14 07:27:20 
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

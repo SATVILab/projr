@@ -69,6 +69,7 @@ projr_build_dev(project = dir)
 #> 
 #> ── Development Build: Pre-Build Preparation ────────────────────────────────────
 #> • Checking project configuration
+#> • No project version found; creating VERSION with initial version 0.0.0-1
 #> 
 #> ── Development Build: Build ────────────────────────────────────────────────────
 #> • Running R script analysis.R

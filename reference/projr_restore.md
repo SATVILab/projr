@@ -95,23 +95,23 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> ℹ Local base: none, proposed: v0.0.2 (base_version_not_behind).
+#> ℹ Local base: none, proposed: v0.0.1 (base_version_not_behind).
 #> ℹ local.archive: empty, check passed
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/Rtmpso4exj/projr-example-restore/_archive'
+#> ℹ Updating local destination '/tmp/RtmpoWDwtU/projr-example-restore/_archive'
 #> ✔ Build completed successfully
 # Delete the raw data, then restore it from the archive
 unlink("_raw_data", recursive = TRUE)
 projr_restore(label = "raw-data", destination = "archive")
-#> ℹ Checking raw-data against build v0.0.2
-#> ✔ Verified raw-data for build v0.0.2
+#> ℹ Checking raw-data against build v0.0.1
+#> ✔ Verified raw-data for build v0.0.1
 list.files("_raw_data")
 #> [1] "data.csv"
 # }

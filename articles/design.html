@@ -572,9 +572,8 @@ code</li>
 <h4 id="why-route-dev-builds-to-a-build-folder">Why route dev builds to a build folder?<a class="anchor" aria-label="anchor" href="#why-route-dev-builds-to-a-build-folder"></a>
 </h4>
 <p>Development builds stage outputs in a separate build folder. The
-default path is <code>.projr/dev/</code> for a new project and
-<code>.projr/v&lt;version&gt;/</code> when the checkout already has a
-version.</p>
+default path is <code>.projr/v&lt;version&gt;/</code> (starting at
+<code>.projr/v0.0.0-1/</code> on a new project).</p>
 <p><strong>Rationale</strong>:</p>
 <ul>
 <li>

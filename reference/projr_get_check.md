@@ -90,17 +90,17 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 projr_get_check("local", path = dir, label = "output", verify = TRUE)
-#> ✔ output [project:/tmp/Rtmpso4exj/projr-example-get-check]: verified
+#> ✔ output [project:/tmp/RtmpoWDwtU/projr-example-get-check]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -108,11 +108,11 @@ projr_get_check("local", path = dir, label = "output", verify = TRUE)
 #> [1] TRUE
 #> 
 #> $version
-#> [1] "v0.0.2"
+#> [1] "v0.0.1"
 #> 
 #> $directories
 #>    label                                         archive version manifest
-#> 1 output project:/tmp/Rtmpso4exj/projr-example-get-check  v0.0.2     TRUE
+#> 1 output project:/tmp/RtmpoWDwtU/projr-example-get-check  v0.0.1     TRUE
 #>   available verified   status detail
 #> 1      TRUE     TRUE verified       
 #> 

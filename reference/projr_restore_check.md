@@ -105,20 +105,20 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
-#> ℹ Local base: none, proposed: v0.0.2 (base_version_not_behind).
+#> ℹ Local base: none, proposed: v0.0.1 (base_version_not_behind).
 #> ℹ local.archive: empty, check passed
-#> • Setting build version to 0.0.2
+#> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.2/output to _output
+#> ℹ Copied output from .projr/v0.0.1/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/Rtmpso4exj/projr-example-restore-check/_archive'
+#> ℹ Updating local destination '/tmp/RtmpoWDwtU/projr-example-restore-check/_archive'
 #> ✔ Build completed successfully
 projr_restore_check(destination = "archive", verify = TRUE)
-#> ✔ raw-data [local:/tmp/Rtmpso4exj/projr-example-restore-check/_archive]: verified
+#> ✔ raw-data [local:/tmp/RtmpoWDwtU/projr-example-restore-check/_archive]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -126,11 +126,11 @@ projr_restore_check(destination = "archive", verify = TRUE)
 #> [1] TRUE
 #> 
 #> $version
-#> [1] "v0.0.2"
+#> [1] "v0.0.1"
 #> 
 #> $directories
 #>      label                                                    archive version
-#> 1 raw-data local:/tmp/Rtmpso4exj/projr-example-restore-check/_archive  v0.0.2
+#> 1 raw-data local:/tmp/RtmpoWDwtU/projr-example-restore-check/_archive  v0.0.1
 #>   manifest available verified   status detail
 #> 1     TRUE      TRUE     TRUE verified       
 #> 
