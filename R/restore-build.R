@@ -163,14 +163,6 @@ projr_restore <- function(
   record <- .buildlog_record(version)
   recorded <- record$yml$remotes
   use_recorded_source <- is.null(destination)
-  destination <- .restore_destination(
-    labels,
-    destination,
-    recorded
-  )
-  archive <- recorded[[destination$type]][[destination$title]] %||%
-    .yml_get(NULL)$remotes[[destination$type]][[destination$title]]
-  cas <- identical(archive$structure, "cas")
   missing_version <- !.version_exists()
   if (
     missing_version &&
@@ -242,8 +234,6 @@ projr_restore <- function(
       keep[i] <- length(picked) > 0L
       select[[name]] <- picked
       groups[[name]]$paths <- picked
-      # A CAS cache hit must verify the full tree before installing a subset.
-      if (!cas) snapshots[[i]]$files <- files[picked]
     }
     if (!any(keep)) {
       return(invisible(TRUE))
@@ -251,6 +241,22 @@ projr_restore <- function(
     labels <- labels[keep]
     paths <- paths[keep]
     snapshots <- snapshots[keep]
+  }
+  # Populated labels skipped by if-empty can belong to another archive.
+  destination <- .restore_destination(
+    labels,
+    destination,
+    recorded
+  )
+  archive <- recorded[[destination$type]][[destination$title]] %||%
+    .yml_get(NULL)$remotes[[destination$type]][[destination$title]]
+  cas <- identical(archive$structure, "cas")
+  # CAS verifies the complete tree before installing a subset.
+  if (!cas && length(select)) {
+    for (i in which(labels %in% names(select))) {
+      picked <- select[[labels[[i]]]]
+      snapshots[[i]]$files <- snapshots[[i]]$files[picked]
+    }
   }
   stores <- .content_cache_roots()
   reserved <- lapply(

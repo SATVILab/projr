@@ -157,3 +157,38 @@ test_that("effective source versions are checked before local or remote reads", 
   )
   expect_true(.yml_build_check_source("production"))
 })
+
+test_that("current if-empty chooses the archive after skipping populated inputs", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files: {raw: [a.csv, b.csv]}",
+      "directories: {raw-more: {path: inputs}}",
+      "remotes:",
+      "  local:",
+      "    groups: {path: groups, content: [files-raw]}",
+      "    others: {path: others, content: [raw-more]}",
+      "build: {git: false, dest: [groups, others], scripts: []}"
+    ),
+    "_projr.yml"
+  )
+  dir.create("inputs")
+  writeLines("other", "inputs/c.csv")
+  writeLines("a", "a.csv")
+  writeLines("b", "b.csv")
+  projr_build_patch(project = root)
+  writeLines("edited", "b.csv")
+  writeLines("edited", "inputs/c.csv")
+  for (remote in list("groups", NULL)) {
+    unlink("a.csv")
+    expect_true(projr_source(
+      remote = remote,
+      version = "current",
+      cue = "if-empty"
+    ))
+    expect_identical(readLines("a.csv"), "a")
+    expect_identical(readLines("b.csv"), "edited")
+    expect_identical(readLines("inputs/c.csv"), "edited")
+  }
+})
