@@ -96,7 +96,14 @@
       clear_output = clear_output
     )
   }
+  groups <- .pipeline_groups(stages)
+  writes <- unique(groups[
+    lengths(lapply(stages, `[[`, "writes")) > 0L & nzchar(groups)
+  ])
   check_owners <- function() {
+    for (group in writes) {
+      .parallel_pipeline_writes(stages[groups == group])
+    }
     # Different patterns can begin matching the same file after a producer runs.
     if (length(outputs) && length(outputs) + length(directories) > 1L) {
       .stage_check_owners(
@@ -106,12 +113,12 @@
       )
     }
   }
-  groups <- .pipeline_groups(stages)
   for (index in seq_along(stages)) {
     group <- groups[[index]]
     if (nzchar(group)) {
       members <- which(groups == group)
       if (index == members[[1L]]) {
+        check_owners()
         result <- .parallel_run(
           engines = NULL,
           workers = .parallel_settings(),

@@ -311,6 +311,14 @@
       rep(branches, lengths(engines))
     )
   }
+  .parallel_pipeline_writes(nodes, branches)
+}
+
+.parallel_pipeline_writes <- function(
+  nodes,
+  branches = vapply(nodes, `[[`, character(1), "parallel_branch")
+) {
+  groups <- .yml_files_get()
   # Stage ownership is checked in .stage_order(). Include exclusive writes
   # from ordinary pipelines when comparing those to their siblings.
   for (node in nodes) {
@@ -320,8 +328,23 @@
     writes <- .parallel_write_paths(node$writes, node$id)
     for (peer in nodes[branches != node$parallel_branch]) {
       paths <- .stage_directory_paths(c(peer$inputs, peer$outputs, peer$writes))
+      labels <- c(peer$input_files, peer$output_files)
+      members <- if (length(labels)) {
+        selected <- groups[paste0("files-", labels)]
+        c(
+          .files_targets(.files_paths(selected)),
+          unlist(
+            lapply(selected, function(x) {
+              patterns <- names(x$matches)
+              if (length(patterns)) .path_get(patterns)
+            }),
+            use.names = FALSE
+          )
+        )
+      }
       for (path in c(
         paths,
+        members,
         peer$files,
         if (length(peer$file_patterns)) {
           .path_get(.scripts_expand_dir_ref(peer$file_patterns))

@@ -457,3 +457,35 @@ test_that("a shared pipeline stays alive for its final nested group", {
   expect_true(projr_build_dev(project = root))
   expect_true(all(file.exists(c("a.done", "b.done"))))
 })
+
+test_that("exclusive pipeline writes cannot overlap a sibling file group", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("file.create('hooked')", "hook.R")
+  file.create("a.R", "b.R")
+  for (workers in 1:2) {
+    for (file in c("results/table.csv", "results/*.csv")) {
+      writeLines(
+        c(
+          "directories: {output: {path: results}}",
+          sprintf("files: {output-table: ['%s']}", file),
+          sprintf(
+            "settings: {parallel: {enabled: true, workers: %s}}",
+            workers
+          ),
+          "dev:",
+          "  hooks: {pre: hook.R}",
+          "  steps: [{parallel: [{pipeline: one}, {pipeline: two}]}]",
+          "pipelines:",
+          "  one: {steps: [{parallel: [{steps: a.R, writes: output}]}]}",
+          "  two: {stages: {fit: {steps: b.R, output: {files: output-table}}}}"
+        ),
+        "_projr.yml"
+      )
+      expect_error(
+        projr_build_dev(project = getwd()),
+        "Exclusive writes.*two:fit"
+      )
+      expect_false(file.exists("hooked"))
+    }
+  }
+})
