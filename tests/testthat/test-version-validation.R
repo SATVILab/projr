@@ -308,7 +308,7 @@ test_that(".version_format_list_get handles error cases correctly", {
     code = {
       # Set a format with invalid separators (multiple consecutive dots)
       yml_projr <- .yml_get_default_raw()
-      yml_projr[["metadata"]][["version-format"]] <- "major..minor-dev"
+      yml_projr[["settings"]][["version-format"]] <- "major..minor-dev"
       .yml_set(yml_projr)
       expect_error(
         .version_format_list_get(NULL),
@@ -316,7 +316,7 @@ test_that(".version_format_list_get handles error cases correctly", {
       )
 
       # Set a format with text between components (not just punctuation)
-      yml_projr[["metadata"]][["version-format"]] <- "majorXminor-dev"
+      yml_projr[["settings"]][["version-format"]] <- "majorXminor-dev"
       .yml_set(yml_projr)
       expect_error(
         .version_format_list_get(NULL),
@@ -324,7 +324,7 @@ test_that(".version_format_list_get handles error cases correctly", {
       )
 
       # Set a format with whitespace separator
-      yml_projr[["metadata"]][["version-format"]] <- "major minor-dev"
+      yml_projr[["settings"]][["version-format"]] <- "major minor-dev"
       .yml_set(yml_projr)
       expect_error(
         .version_format_list_get(NULL),

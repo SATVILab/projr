@@ -48,7 +48,6 @@ reference:
   contents:
   - projr_init
   - projr_init_full
-  - projr_init_all
   - projr_build
   - projr_build_dev
   - projr_build_patch
@@ -74,7 +73,6 @@ reference:
   - projr_reproduce
   - projr_restore_repo
   - projr_restore_repo_wd
-  - projr_content_update
 
 - title: Path helpers
   desc: Functions for getting project paths
@@ -165,7 +163,6 @@ reference:
 - title: Parameters
   desc: Functions for managing project parameters
   contents:
-  - projr_param_get
   - projr_par_get
 
 - title: Environment management

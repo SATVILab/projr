@@ -180,6 +180,9 @@ projr_restore <- function(
   recorded <- .restore_recorded_remotes(record)
   use_recorded_source <- is.null(destination)
   missing_version <- !.version_exists()
+  if (missing_version) {
+    .project_write_path(.path_get("VERSION"))
+  }
   if (
     missing_version &&
       is.na(Sys.getenv("PROJR_BUILD_VERSION", unset = NA_character_))
@@ -559,7 +562,8 @@ projr_restore <- function(
     .manifest_store_write(do.call(rbind, recovered), project$store, project$csv)
   }
   if (missing_version) {
-    .version_set_file(version)
+    # The format in this checkout can differ from the recorded release.
+    writeLines(version, .path_get("VERSION"))
   }
   if (!any(todo)) {
     .cli_success(
@@ -614,17 +618,34 @@ projr_restore <- function(
 }
 
 .restore_build_version <- function(version) {
-  if (is.null(version)) {
-    version <- .version_completed_file() %||% .buildlog_last_version()
-    if (is.null(version)) {
-      stop(
-        "No completed build recorded in this checkout. Supply version.",
-        call. = FALSE
-      )
+  # Recover old releases by their recorded spelling. A later format can
+  # mistake a completed release for a development version, or reject it.
+  history <- .version_history_releases()
+  recorded <- sub("^v?", "v", history)
+  if (is.null(version) && .version_exists()) {
+    current <- .version_v_add(.version_read_desc() %||% .version_read_file())
+    if (current %in% recorded) {
+      return(current)
     }
+    if (!.version_check_error_free(current)) {
+      base <- sub("[.-][0-9]+$", "", current)
+      if (base %in% recorded) {
+        return(base)
+      }
+    }
+    version <- .version_completed_file()
+  }
+  version <- version %||% .buildlog_last_version()
+  if (is.null(version)) {
+    stop(
+      "No completed build recorded in this checkout. Supply version.",
+      call. = FALSE
+    )
   }
   version <- .version_v_add(version)
-  .version_check(version)
+  if (!version %in% recorded) {
+    .version_check(version)
+  }
   version
 }
 

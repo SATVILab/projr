@@ -19,14 +19,14 @@ The package uses YAML configuration (`_projr.yml`) for project settings.
 - `settings.hashing.approach` selects `cpp` (default) or `legacy`.
 - `settings.hashing.cores` is the maximum number of workers used for file hashing. It defaults to one.
 - `directories` - Directory labels, paths, ignore settings
-- `build.renv` - Snapshot mode for production builds. `auto` detects renv, `true` requests snapshots, and `false` disables them.
+- `build.r-packages.snapshot` enables production snapshots by default. Set their timing under `settings.r.packages.snapshot`.
 - `build.git` - Git commit, push, add-untracked settings
 - `build.restrictions` - Build restrictions (e.g., branch restrictions)
 - `build.steps` - Scripts to build (overrides auto-detection)
 - `build.hooks` - Pre/post build hooks
 - `dev.steps` - Development-specific build scripts
 - `dev.hooks` - Development-specific hooks
-- `metadata.version-format` - Version string format
+- `settings.version-format` - Version string format
 
 ---
 
@@ -95,7 +95,7 @@ dev:
 ### Key Points
 
 - Hooks are stored as simple character vectors (no titles, no "path" keys)
-- Three stage keys: `pre` (before build), `post` (after build), `both` (both stages)
+- Select `pre`, `post-output` and `post` independently. Use `both` for pre and post.
 - `build.hooks` are always ignored in dev runs
 - `dev.hooks` are always ignored in production runs
 - Hooks run in the order specified in `_projr.yml`
@@ -103,8 +103,9 @@ dev:
 
 ### Hook Execution Timing
 
-- **Pre-build hooks**: Run after version bump, before Git commit
-- **Post-build hooks**: Run after Git commit, before distributing artifacts
+- Run pre hooks before the pre-build commit and version bump.
+- Run post-output hooks after collecting documents and before hashing outputs.
+- Run post hooks after publication.
 
 ---
 
@@ -119,16 +120,8 @@ Control which branches can perform production builds and whether to check if the
 ```yaml
 build:
   restrictions:
-    branch: main       # Only allow builds on main branch
-    not_behind: true   # Check if branch is behind remote (default: true)
-    # OR
-    branch:            # Allow builds on multiple branches
-      - main
-      - release
-      - hotfix
-    not_behind: false  # Disable upstream check
-    # OR
-    branch: true       # Allow builds on any branch (default, can be omitted)
+    branch: [main, release, hotfix]
+    not_behind_git: true
 ```
 
 ### Key Points
@@ -136,11 +129,11 @@ build:
 - Restrictions only apply to production builds (`projr_build_*()` functions), NOT dev builds (`projr_build_dev()`)
 - **branch**:
   - `branch: true` (default) - Allows builds on any branch
-  - `branch: c("main", "dev")` - Only allows builds on specified branches
+  - `branch: [main, dev]` - Only allows builds on specified branches
   - `branch: false` - Restricts builds on all branches (rarely useful)
-- **not_behind**:
-  - `not_behind: true` (default) - Build fails if branch is behind remote upstream
-  - `not_behind: false` - Disables the check for being behind remote
+- **not_behind_git**:
+  - `not_behind_git: true` (default) - Build fails if branch is behind remote upstream
+  - `not_behind_git: false` - Disables the check for being behind remote
 - If not in a Git repository, restrictions are not enforced
 - Error messages clearly indicate current branch and allowed branches
 
@@ -157,10 +150,10 @@ projr_yml_restrictions_set(branch = c("main", "dev", "release"))
 projr_yml_restrictions_set(branch = TRUE)
 
 # Disable check for being behind remote
-projr_yml_restrictions_set(not_behind = FALSE)
+projr_yml_restrictions_set(not_behind_git = FALSE)
 
-# Set both branch and not_behind restrictions
-projr_yml_restrictions_set(branch = "main", not_behind = FALSE)
+# Set both branch and not_behind_git restrictions
+projr_yml_restrictions_set(branch = "main", not_behind_git = FALSE)
 ```
 
 ---
@@ -184,9 +177,9 @@ The `projr_yml_check()` function validates the entire `_projr.yml` configuration
 - **Build settings** - Git, dest, and label configurations
 - **Build restrictions** - build.restrictions.branch is logical or character
 - **Dev settings** - dev.steps and dev.hooks keys
-- **Metadata** - metadata.version-format
+- **Settings** - settings.version-format
 - **Steps** - ordered paths, globs, exclusions, parallel groups and pipeline references
-- **Hooks** - build.hooks and dev.hooks structure (pre/post/both stages)
+- **Hooks** - build.hooks and dev.hooks structure (pre/post-output/post/both phases)
 - **Cite** - build.cite is either logical or list with valid keys
 
 ### When Adding New YAML Options

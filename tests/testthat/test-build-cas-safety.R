@@ -26,12 +26,7 @@ test_that("writable build output stays separate from a local CAS store", {
   for (output in c("workspace", store, file.path(store, "objects"))) {
     config$directories <- list(output = list(path = output))
     yaml::write_yaml(config, "_projr.yml")
-    for (clear in c("never", "pre", "post")) {
-      expect_error(
-        projr_build_dev(project = project, clear_output = clear),
-        "CAS store at .* overlaps"
-      )
-    }
+    expect_error(projr_build_dev(project = project), "CAS store at .* overlaps")
     expect_false(any(file.exists(c("hook-marker", "script-marker"))))
     .test_cas_build_expect_input(store, snapshot)
   }

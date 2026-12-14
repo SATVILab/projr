@@ -139,8 +139,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 }
 
 .yml_get_default <- function() {
-  .yml_get_profile_ind("default") |>
-    .yml_get_filter_top_level()
+  .yml_get_profile_ind("default")
 }
 
 
@@ -213,36 +212,12 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     }
     .profile_config_value(value)
   }
-  # Normalize the original spelling before merging profiles so their precedence holds.
-  settings <- yml[["settings"]]
-  if (is.list(settings) && "hash-engine" %in% names(settings)) {
-    hashing <- settings[["hashing"]] %||% list()
-    if (is.list(hashing)) {
-      hashing[["approach"]] <- hashing[["approach"]] %||%
-        settings[["hash-engine"]]
-      settings[["hashing"]] <- hashing
-    }
-    settings[["hash-engine"]] <- NULL
-    yml[["settings"]] <- settings
-  }
-  if (is.list(yml[["build"]])) {
-    # Keep old YAML files readable after retiring the unused build key.
-    yml[["build"]][["package"]] <- NULL
-    restrictions <- yml[["build"]][["restrictions"]]
-    if ("not_behind" %in% names(restrictions)) {
-      restrictions[["not_behind_git"]] <- .yml_restrictions_git_value(
-        restrictions[["not_behind_git"]],
-        restrictions[["not_behind"]]
-      )
-      restrictions[["not_behind"]] <- NULL
-      yml[["build"]][["restrictions"]] <- restrictions
-    }
-  }
   # A shorthand group supplies paths and inherits the other settings.
   if ("files" %in% names(yml)) {
     yml[["files"]] <- .yml_files_normalize(yml[["files"]])
   }
-  .yml_get_filter_top_level(yml)
+  # Keep unknown keys visible until validation so setters cannot discard them.
+  yml
 }
 
 .yml_get_profile_ind_raw <- function(profile) {
@@ -291,14 +266,14 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 
 # Top-level keys projr reads; `projr_yml_check()` rejects any other.
 .yml_top_level_names <- function() {
-  list(
+  c(
     "directories",
     "files",
     "remotes",
     "build",
     "dev",
     "settings",
-    par_nm_vec,
+    "parameters",
     "metadata",
     "profile",
     "pipelines",
@@ -306,25 +281,10 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   )
 }
 
-.yml_get_filter_top_level <- function(yml) {
-  nm_list <- .yml_top_level_names()
-
-  pos_list <- lapply(nm_list, .yml_get_filter_top_level_ind, yml = yml)
-  pos_vec <- unlist(Filter(Negate(is.null), pos_list), use.names = FALSE)
-
-  yml[pos_vec]
-}
-
-
-.yml_get_filter_top_level_ind <- function(yml, nm) {
-  idx <- match(nm, names(yml), nomatch = 0)
-  idx <- idx[idx > 0]
-  if (length(idx) > 0) idx[1] else NULL
-}
-
 .yml_set <- function(list_save, profile = "default") {
+  .yml_check_top_level(list_save, profile)
   # Merged settings expand build.dest into build.<type>; never save that form.
-  .yml_build_legacy_stop(list_save[["build"]])
+  .yml_check_unresolved_build(list_save[["build"]])
   path_yml <- .yml_get_path(profile)
   yaml::write_yaml(list_save, .project_write_path(path_yml))
   .newline_append(path_yml)
@@ -425,7 +385,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   nm_vec <- character(0L)
   order_vec <- c(
     "directories",
-    par_nm_vec,
+    "parameters",
     "build"
   )
   for (x in order_vec) {

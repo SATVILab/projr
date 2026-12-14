@@ -66,9 +66,17 @@ measure <- function(
 }
 
 project <- function(config) {
-  # The same harness also runs against releases before ordered steps.
+  # Use the same workloads on releases before ordered steps and R package settings.
   if ("scripts" %in% names(formals(projr_build_dev))) {
     config <- sub("steps:", "scripts:", config, fixed = TRUE)
+  }
+  if (!"projr_packages_snapshot" %in% getNamespaceExports("projr")) {
+    config <- sub(
+      "r-packages: {snapshot: false}",
+      "renv: never",
+      config,
+      fixed = TRUE
+    )
   }
   path <- withr::local_tempdir(.local_envir = parent.frame())
   withr::local_dir(path, .local_envir = parent.frame())
@@ -91,7 +99,7 @@ check <- function(result, label) {
 tree <- function(name, count, size) {
   project(c(
     "directories: {raw-data: {path: inputs}}",
-    "build: {git: false, renv: never, steps: []}"
+    "build: {git: false, r-packages: {snapshot: false}, steps: []}"
   ))
   index <- seq_len(count)
   paths <- sprintf("group%03d/file%06d", index %% 100, index)
@@ -137,7 +145,7 @@ tree <- function(name, count, size) {
 development <- function() {
   project(c(
     "directories: {output: {path: results}}",
-    "build: {git: false, renv: never, steps: run.R}"
+    "build: {git: false, r-packages: {snapshot: false}, steps: run.R}"
   ))
   writeLines('cat("x", file = "ran", append = TRUE)', "run.R")
   replacements <- 0L
@@ -289,7 +297,7 @@ post <- function(mode, count) {
   project(c(
     "directories:",
     sprintf("  %s: {path: %s}", labels, labels),
-    "build: {git: false, renv: never, clear-output: post, steps: run.R}"
+    "build: {git: false, r-packages: {snapshot: false}, clear-output: post, steps: run.R}"
   ))
   fs::dir_create(labels)
   paths <- sprintf("%06d", seq_len(count))

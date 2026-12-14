@@ -88,7 +88,7 @@ test_that("build staging cleanup preserves declared raw inputs", {
   )
 
   expect_error(
-    projr_build_dev(project = project, clear_output = "never"),
+    projr_build_dev(project = project),
     "Cannot clear build staging directory .*overlaps raw input raw-data"
   )
   expect_true(file.exists(input))
@@ -97,7 +97,7 @@ test_that("build staging cleanup preserves declared raw inputs", {
   writeLines("0.0.1-1", "VERSION")
   stale <- file.path(dirname(dirname(raw)), "v0.0.0")
   fs::dir_create(stale)
-  expect_true(projr_build_dev(project = project, clear_output = "never"))
+  expect_true(projr_build_dev(project = project))
   expect_identical(readLines(input), "local raw bytes")
   expect_identical(readLines("report.txt"), "local raw bytes")
   expect_false(dir.exists(stale))
@@ -186,15 +186,12 @@ test_that("clearing an output cannot delete declared raw inputs", {
       expect_identical(readLines(input), "input bytes")
     }
 
-    for (mode in c("never", "pre", "post")) {
-      unlink(markers)
-      expect_error(
-        projr_build_dev(project = project, clear_output = mode),
-        "overlaps directory raw-data"
-      )
-      expect_false(any(file.exists(markers)))
-      expect_identical(readLines(input), "input bytes")
-    }
+    expect_error(
+      projr_build_dev(project = project),
+      "overlaps directory raw-data"
+    )
+    expect_false(any(file.exists(markers)))
+    expect_identical(readLines(input), "input bytes")
   }
 })
 
@@ -333,7 +330,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
   # Even an explicit production clearing policy must not clear local raw
   # files during a dev build. A redirected checkout scope must be rejected.
   expect_error(
-    projr_build_dev(project = report, clear_output = "pre"),
+    projr_build_dev(project = report),
     "through the link"
   )
   expect_true(file.exists("hook-marker"))
@@ -490,20 +487,19 @@ test_that("a development build on a released version moves to its successor", {
   expect_identical(projr_version_get(), "0.0.2-1")
 })
 
-test_that("version-format lives under settings, and the old location still works", {
+test_that("version-format is validated under settings", {
   withr::local_dir(withr::local_tempdir())
   writeLines("0.0.1", "VERSION")
   yaml::write_yaml(
     list(
       directories = list(),
-      metadata = list("version-format" = "major.minor-dev")
+      settings = list("version-format" = "major.minor-dev")
     ),
     "_projr.yml"
   )
   expect_identical(.yml_metadata_get_version_format(NULL), "major.minor-dev")
   expect_true(projr_yml_check())
 
-  # Setting it writes settings.version-format and drops the old key.
   .yml_metadata_set_version_format("major.minor.patch-dev", NULL)
   config <- yaml::read_yaml("_projr.yml")
   expect_identical(config$settings[["version-format"]], "major.minor.patch-dev")
@@ -517,7 +513,7 @@ test_that("version-format lives under settings, and the old location still works
   config$settings[["version-format"]] <- "major.minor.patch-dev"
   config$metadata <- list("version-format" = "major.minor-dev")
   yaml::write_yaml(config, "_projr.yml")
-  expect_error(projr_yml_check(), "disagree")
+  expect_error(projr_yml_check(), "metadata")
 })
 
 test_that("dev builds never clear final outputs or docs under any production policy", {
@@ -545,17 +541,15 @@ test_that("dev builds never clear final outputs or docs under any production pol
       "_projr.yml"
     )
     withr::with_envvar(c(PROJR_CLEAR_OUTPUT = mode), {
-      for (arg in list(NULL, mode, "never")) {
-        expect_true(projr_build_dev(project = project, clear_output = arg))
-        expect_identical(readLines("results/keep.txt"), "original result")
-        expect_identical(readLines("docs/keep.html"), "original doc")
-        expect_identical(readLines("docs-extra/keep.html"), "original extra")
-        expect_false(file.exists("results/preview.txt"))
-        expect_identical(
-          readLines(projr_path_get("output", "preview.txt")),
-          "preview"
-        )
-      }
+      expect_true(projr_build_dev(project = project))
+      expect_identical(readLines("results/keep.txt"), "original result")
+      expect_identical(readLines("docs/keep.html"), "original doc")
+      expect_identical(readLines("docs-extra/keep.html"), "original extra")
+      expect_false(file.exists("results/preview.txt"))
+      expect_identical(
+        readLines(projr_path_get("output", "preview.txt")),
+        "preview"
+      )
     })
   }
 })

@@ -4,6 +4,13 @@
   code with its own packages. Build tools use the calling R session's
   libraries. Leave the setting out for the usual behaviour (#1353).
 
+* Breaking change (#1401). Use `projr_init_full()`, `projr_source()` and
+  `projr_par_get()` for initialisation, fetching inputs and reading parameters.
+  Use `parameters`, `settings.version-format`, `settings.hashing.approach` and
+  `build.restrictions.not_behind_git` in YAML. Development builds manage their
+  own version and leave final outputs in place. Use `clear_staging` to control
+  development cleanup.
+
 * `projr_reproduce()` now runs the edited analysis with local inputs and the
   current project environment. Supply `repo = "."`, `path` or `commit` for a
   fresh clone. Compare inputs, outputs and documents separately. An input

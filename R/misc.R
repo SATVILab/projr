@@ -21,9 +21,6 @@
     gsub(pattern = "\\n\\s*$", replacement = "")
 }
 
-
-par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
-
 # ------------
 # dependencies
 # ------------

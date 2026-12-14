@@ -387,19 +387,19 @@ test_that("existing restore functions can read registered destinations after pub
     expect_identical(readLines(input), "first")
 
     unlink(input)
-    expect_true(projr_content_update(
+    expect_true(projr_source(
       label = "raw-data",
-      type = "github",
-      title = "reports",
-      pos = "dest"
+      remote = "github:reports",
+      cue = "always",
+      conflict = "error"
     ))
     expect_identical(readLines(input), "first")
     unlink(input)
-    expect_true(projr_content_update(
+    expect_true(projr_source(
       label = "raw-data",
-      type = "local",
-      title = "mirror",
-      pos = "dest"
+      remote = "local:mirror",
+      cue = "always",
+      conflict = "error"
     ))
     expect_identical(readLines(input), "first")
   })
@@ -481,4 +481,43 @@ test_that("a Zenodo transport cannot hide a local archive with the same title", 
       "not declared"
     )
   }
+})
+
+test_that("restores honour recorded versions after the build format changes", {
+  withr::local_dir(withr::local_tempdir())
+  config <- c(
+    "directories: {raw-data: {path: inputs}}",
+    "build: {steps: [], git: false, r-packages: {snapshot: false}, dest: archive}",
+    "remotes: {local: {archive: {path: backup, content: raw-data}}}",
+    "settings: {version-format: major.minor-dev}"
+  )
+  writeLines(config, "_projr.yml")
+  dir.create("inputs")
+  writeLines("original", "inputs/x")
+  expect_true(projr_build_minor(project = getwd()))
+  writeLines(
+    c(sub("^settings", "metadata", config), "settings: {hash-engine: legacy}"),
+    "_projr.yml"
+  )
+  unlink("inputs", recursive = TRUE)
+  expect_true(
+    projr_restore_check("raw-data", version = "0.1", destination = "archive")$ok
+  )
+  expect_true(projr_restore("raw-data", destination = "archive"))
+  expect_identical(readLines("inputs/x"), "original")
+  writeLines("v0.1-1", "VERSION")
+  expect_true(projr_restore_check("raw-data", destination = "archive")$ok)
+  unlink("VERSION")
+  writeLines("edited", "inputs/x")
+  expect_true(projr_restore(
+    "raw-data",
+    version = "0.1",
+    destination = "archive",
+    clear = TRUE
+  ))
+  expect_identical(readLines("VERSION"), "v0.1")
+  expect_identical(readLines("inputs/x"), "original")
+  unlink(".projr/builds", recursive = TRUE)
+  expect_true(projr_restore_check("raw-data", destination = "archive")$ok)
+  expect_error(.restore_build_version("unknown"), "version-format")
 })
