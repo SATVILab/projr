@@ -836,3 +836,39 @@ test_that("Quarto profile overrides keep rendered pages in the configured docs d
     quiet = TRUE
   )
 })
+
+test_that("records distinguish the environment files read from the final Quarto variable", {
+  project <- withr::local_tempdir()
+  withr::local_envvar(c(PROJR_PROFILE = NA, QUARTO_PROFILE = NA, MARKER = NA))
+  usethis::with_project(
+    project,
+    {
+      writeLines(
+        c(
+          "profile: study",
+          "directories: {output: {path: results}}",
+          "build: {git: false, scripts: []}"
+        ),
+        "_projr.yml"
+      )
+      writeLines("profile: {quarto: draft}", "_projr-study.yml")
+      writeLines("MARKER=original", "_environment-draft")
+      writeLines("MARKER=another", "_environment-publication")
+      writeLines("QUARTO_PROFILE=publication", "_environment")
+      expect_true(projr_build_patch(project = project))
+      selection <- projr_buildlog()$quarto_environment
+      expect_identical(selection$profiles, "draft")
+      expect_identical(selection$variable, "publication")
+      expect_identical(Sys.getenv("QUARTO_PROFILE"), "")
+      withr::with_envvar(c(QUARTO_PROFILE = selection$variable), {
+        restore <- .build_env_start(quarto = selection$profiles)
+        tryCatch(
+          expect_identical(Sys.getenv("MARKER"), "original"),
+          finally = restore()
+        )
+      })
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})

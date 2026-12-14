@@ -171,6 +171,14 @@ projr_reproduce <- function(
     environment = record[["quarto_environment"]]
   )
   selection <- c(PROJR_PROFILE = paste(record$profile, collapse = ","))
+  if (length(quarto$environment) || length(quarto$profiles)) {
+    variable <- quarto$environment$variable %||% ""
+    selection["QUARTO_PROFILE"] <- if (nzchar(variable)) {
+      variable
+    } else {
+      NA_character_
+    }
+  }
   if (!is.null(record$pipeline)) {
     selection["PROJR_PIPELINE"] <- if (length(record$pipeline)) {
       paste(record$pipeline, collapse = ",")

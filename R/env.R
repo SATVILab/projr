@@ -209,7 +209,11 @@ projr_env_set <- function(file = NULL) {
 
 # Keep each build's cleanup private, including when a nested build starts or
 # activation fails after loading the first file.
-.build_env_start <- function(file = NULL, ignore = TRUE, quarto = NULL) {
+.build_env_start <- function(
+  file = NULL,
+  ignore = TRUE,
+  quarto = .env_profile_get_quarto()
+) {
   previous <- new.env(parent = emptyenv())
   restore <- function() {
     values <- as.list(previous, all.names = TRUE)
@@ -220,7 +224,15 @@ projr_env_set <- function(file = NULL) {
   }
   complete <- FALSE
   on.exit(if (!complete) restore())
+  # Resolve the profile after _environment.local, before profile-specific
+  # files can themselves set QUARTO_PROFILE. Keep the final value separately.
   .env_set(file, previous, ignore, quarto)
+  if (is.null(file)) {
+    attr(restore, "quarto") <- list(
+      profiles = quarto,
+      variable = Sys.getenv("QUARTO_PROFILE")
+    )
+  }
   complete <- TRUE
   restore
 }

@@ -621,6 +621,8 @@ projr_build_dev <- function(
     python_environment = python$environment
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
+  run <- .build_user_state$current
+  run$quarto_environment <- attr(restore_environment, "quarto")
 
   build_type <- if (output_run) "output" else "dev"
 
