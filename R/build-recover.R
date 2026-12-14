@@ -69,10 +69,7 @@
 
 .build_recovery_guard <- function(root, production) {
   attempts <- .build_recovery_inspect(root)
-  pending <- Filter(
-    function(x) !x$outcome %in% c("complete", "committed"),
-    attempts
-  )
+  pending <- .build_unresolved(attempts)
   if (length(pending)) {
     text <- paste(
       paste("Unresolved build recovery in", root),
@@ -361,4 +358,8 @@ projr_build_recover <- function(
   }
   message("Recovery resolved. Backup retained at ", result$dir, ".")
   invisible(TRUE)
+}
+
+.build_unresolved <- function(attempts) {
+  Filter(function(x) !x$outcome %in% c("complete", "committed"), attempts)
 }

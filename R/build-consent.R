@@ -1,9 +1,4 @@
-# Resolve and authorize the checkout before creating the starter or migrating files.
-.build_prepare_project <- function(
-  project,
-  initialize = TRUE,
-  defer_writes = FALSE
-) {
+.build_checkout <- function(project, initialize = TRUE) {
   .assert_string(project)
   start <- project %||% getwd()
   .assert_dir_exists_single(start, TRUE, nm = "project")
@@ -33,6 +28,19 @@
   }
   root <- as.character(fs::path_real(root))
   .path_check_no_links(file.path(root, ".projr"))
+  list(root = root, start = start, needs_config = needs_config)
+}
+
+# Resolve and authorize the checkout before creating the starter or migrating files.
+.build_prepare_project <- function(
+  project,
+  initialize = TRUE,
+  defer_writes = FALSE
+) {
+  checkout <- .build_checkout(project, initialize)
+  root <- checkout$root
+  start <- checkout$start
+  needs_config <- checkout$needs_config
   # Refuse even an inherited claim before approval or planning. Acquisition
   # after preflight still has to be exclusive in case a writer arrives later.
   if (initialize && file.exists(.build_lock_path(root))) {
@@ -94,8 +102,9 @@
     root,
     "?\n",
     "Builds run configured scripts and hooks, may modify or clear files, ",
-    "install dependencies when enabled, push Git commits, or publish to remotes ",
-    "(some external paths require separate approval)."
+    "may install missing packages for build dependencies, push Git commits, or publish to remotes ",
+    "(some external paths require separate approval).\n",
+    "To preview the build, run projr_build_plan() or projr_build_plan(\"dev\")."
   )
 }
 

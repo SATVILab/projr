@@ -92,9 +92,9 @@ projr_build_check_packages <- function(
   bump_component = if (output_run) "patch",
   always_archive = TRUE,
   all_remotes = FALSE,
-  preview = TRUE
+  preview = TRUE,
+  stages = NULL
 ) {
-  stages <- NULL
   if (is.null(engines)) {
     stages <- .stage_plan(
       .pipeline_plan(.pipeline_mode(bump_component)),
@@ -394,7 +394,9 @@ projr_build_check_packages <- function(
       }
       if (
         source$cue == "if-empty" ||
-          (source$cue != "always" && grepl("^[0-9]", source$version))
+          (!preview &&
+            source$cue != "always" &&
+            grepl("^[0-9]", source$version))
       ) {
         if (
           !is.null(.source_offline_status(source, ref, .source_hashes(source)))

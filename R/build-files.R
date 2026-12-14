@@ -179,7 +179,8 @@
   stages,
   is_dev,
   args,
-  readme = FALSE
+  readme = FALSE,
+  inspect_quarto = TRUE
 ) {
   if (inherits(engines, "error")) {
     return(invisible(NULL))
@@ -189,7 +190,7 @@
   }
   scripts <- c(
     unlist(engines, use.names = FALSE),
-    .build_document_sources(engines, quarto_profile = quarto_profile),
+    .build_document_sources(engines, quarto_profile, inspect_quarto),
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE

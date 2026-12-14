@@ -350,7 +350,11 @@
   canonical(paths) %in% canonical(excluded)
 }
 
-.build_document_sources <- function(engines, quarto_profile = NULL) {
+.build_document_sources <- function(
+  engines,
+  quarto_profile = NULL,
+  inspect_quarto = TRUE
+) {
   documents <- as.character(unlist(
     engines[!names(engines) %in% c("r", "python")],
     use.names = FALSE
@@ -361,7 +365,13 @@
   ) {
     project_docs <- c(
       project_docs,
-      .build_quarto_project_sources(quarto_profile)
+      if (inspect_quarto) {
+        .build_quarto_project_sources(quarto_profile)
+      } else {
+        .build_quarto_project_files(.build_quarto_project_config(
+          quarto_profile
+        ))
+      }
     )
   }
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {
