@@ -536,6 +536,7 @@ test_that("build ignores cover local credentials created after preflight", {
 
 test_that("production build preflight stops before scripts when Git ignores build records", {
   skip_if(Sys.which("git") == "")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -592,6 +593,7 @@ test_that("production build preflight stops before scripts when Git ignores buil
 
 test_that("preflight handles negation rules, snapshot globs, and disabled Git commits", {
   skip_if(Sys.which("git") == "")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
