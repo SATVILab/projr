@@ -38,16 +38,22 @@
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_build_check_packages <- function(profile = NULL) {
-  restore_library <- .build_renv_library_start()
-  on.exit(restore_library())
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = paste(profile, collapse = ",")))
     on.exit(.set_envvar(previous), add = TRUE)
   }
-  stages <- .stage_plan(.pipeline_plan("build"))
-  engines <- .build_planned_engines(stages, NULL, "patch", profile)
+  restore_library <- .build_renv_library_start()
+  on.exit(restore_library(), add = TRUE, after = FALSE)
+  stages <- .stage_plan(.pipeline_plan("build"), inspect_quarto = FALSE)
+  engines <- .build_planned_engines(
+    stages,
+    NULL,
+    "patch",
+    NULL,
+    inspect_quarto = FALSE
+  )
   missing <- .build_renv_missing_renderers(engines, inspect = FALSE)
-  .build_check_packages(profile, names(engines), missing)
+  .build_check_packages(NULL, names(engines), missing)
 }
 
 .build_check_packages <- function(

@@ -9,7 +9,11 @@
 
 .standalone_document_engines <- function() unname(.document_engines)
 
-.engines_get <- function(scripts = NULL, quarto_profile = NULL) {
+.engines_get <- function(
+  scripts = NULL,
+  quarto_profile = NULL,
+  inspect_quarto = TRUE
+) {
   if (identical(scripts, character(0))) {
     return(list())
   }
@@ -130,7 +134,12 @@
     extension <- if (project == "quarto_project") "qmd" else "rmd"
     chapters <- which(extensions == extension)
     if (project == "quarto_project" && any(extensions == "ipynb")) {
-      members <- .build_quarto_project_inspect(quarto_profile)$files$input
+      members <- if (inspect_quarto) {
+        .build_quarto_project_inspect(quarto_profile)$files$input
+      } else {
+        config <- .build_quarto_project_config(quarto_profile)
+        .build_quarto_project_files(config)
+      }
       chapters <- which(
         extensions == "qmd" |
           (extensions == "ipynb" &

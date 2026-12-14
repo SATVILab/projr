@@ -82,7 +82,7 @@
 
 # Bind only selected nodes to this checkout. Existing paths are read here;
 # stage inputs may arrive from build.source, hooks or a producer later.
-.stage_plan <- function(plan, quarto_profile = NULL) {
+.stage_plan <- function(plan, quarto_profile = NULL, inspect_quarto = TRUE) {
   nodes <- plan[["stages"]]
   if (!length(nodes)) {
     return(NULL)
@@ -158,7 +158,7 @@
 
   nodes <- lapply(.stage_order(nodes), function(node) {
     scripts <- .scripts_get_final(node$scripts)
-    engines <- .engines_get(scripts, quarto_profile)
+    engines <- .engines_get(scripts, quarto_profile, inspect_quarto)
     node$engines <- engines
     if (!node$barrier) {
       for (phase in c("pre", "post")) {

@@ -4,8 +4,16 @@
 
 # Check renderers, packages, environment variables and credentials before
 # raw-input downloads. Package checks can offer installation.
-.build_pre_check_prerequisites <- function(output_run, engines = NULL) {
-  missing <- .build_renv_missing_renderers(engines, output_run)
+.build_pre_check_prerequisites <- function(
+  output_run,
+  engines = NULL,
+  quarto_profiles = .build_quarto_profiles(names(engines), list())
+) {
+  missing <- .build_renv_missing_renderers(
+    engines,
+    output_run,
+    quarto_profiles = quarto_profiles
+  )
   if (length(missing)) {
     stop(.build_renv_render_status(missing)$message, call. = FALSE)
   }
