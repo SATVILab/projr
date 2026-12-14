@@ -193,13 +193,23 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
         c(RENV_PROFILE = "analysis"),
         renv::paths$library(project = dir_test)
       )
-      source <- file.path(withr::local_tempdir(), "renv")
-      fs::dir_copy(fs::path_real(find.package("renv")), source)
-      description <- file.path(profile_lib, "renv", "DESCRIPTION")
+      description <- .project_write_path(
+        file.path(profile_lib, "renv", "DESCRIPTION"),
+        root = dir_test
+      )
+      # Restore can rewrite metadata. Dereference links and drop read-only modes.
+      source_root <- withr::local_tempdir()
+      stopifnot(file.copy(
+        dirname(description),
+        source_root,
+        recursive = TRUE,
+        copy.mode = FALSE
+      ))
+      Sys.chmod(description, "0600")
       desc::desc_set(
         RemoteType = "local",
-        RemoteUrl = source,
-        file = .project_write_path(description, root = dir_test)
+        RemoteUrl = file.path(source_root, "renv"),
+        file = description
       )
       profile_dir <- file.path(dir_test, "renv", "profiles", "analysis")
       expect_true(dir.exists(profile_dir))
