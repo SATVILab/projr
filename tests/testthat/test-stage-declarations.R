@@ -1,0 +1,180 @@
+.stage_fixture <- function(env = parent.frame()) {
+  project <- withr::local_tempdir(.local_envir = env)
+  withr::local_dir(project, .local_envir = env)
+  writeLines("0.1.0-1", "VERSION")
+  writeLines("file.create('ran')", "prepare.R")
+  writeLines("cat('fit\\n', file = 'runs', append = TRUE)", "fit.R")
+  dir.create("raw")
+  writeLines("seed", "raw/input.csv")
+  writeLines("parameter", "params.txt")
+  writeLines("other", "raw-settings")
+  list(
+    directories = list(
+      `raw-data` = list(path = "raw"),
+      `cache-fit` = list(path = "fit"),
+      docs = list(path = "reports")
+    ),
+    files = list(`raw-settings` = "params.txt", `output-fit` = "summary.csv"),
+    build = list(
+      git = FALSE,
+      renv = "never",
+      steps = list(list(pipeline = "study"))
+    )
+  )
+}
+
+test_that("stage order is checked even when earlier results already exist", {
+  config <- .stage_fixture()
+  config$build$hooks <- list(pre = "prepare.R")
+  dir.create("fit")
+  writeLines("old result", "fit/model")
+  writeLines("old result", "summary.csv")
+  for (selection in list("cache-fit", list(files = "output-fit"))) {
+    config$pipelines <- list(
+      study = list(
+        stages = list(
+          report = list(steps = "fit.R", raw = selection),
+          fit = list(steps = "fit.R", output = selection, reuse = TRUE)
+        )
+      )
+    )
+    yaml::write_yaml(config, "_projr.yml")
+    expect_error(
+      projr_build_patch(project = getwd()),
+      "study:report needs .* from study:fit"
+    )
+    expect_false(file.exists("ran"))
+    expect_identical(readLines("VERSION"), "0.1.0-1")
+  }
+  config$pipelines$study$stages <- list(
+    bad = list(
+      steps = "fit.R",
+      output = list(files = "unknown.csv")
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_build_dev(project = getwd()), "unknown output file group")
+})
+
+test_that("file groups, explicit literals and producer files resolve at consumption", {
+  config <- .stage_fixture()
+  config$pipelines <- list(
+    study = list(
+      stages = list(
+        fit = list(
+          steps = "fit.R",
+          raw = list(directories = "raw-data", files = "raw-settings"),
+          output = list(directories = "cache-fit", files = "output-fit"),
+          reuse = TRUE
+        ),
+        report = list(
+          steps = "report.R",
+          raw = list(files = c("output-fit", "./raw-settings", "fit/model"))
+        )
+      )
+    )
+  )
+  cat(
+    "dir.create('fit', showWarnings = FALSE)\nwriteLines('model', 'fit/model')\nwriteLines(readLines('params.txt'), 'summary.csv')\n",
+    file = "fit.R",
+    append = TRUE
+  )
+  writeLines("writeLines(readLines('summary.csv'), 'observed')", "report.R")
+  yaml::write_yaml(config, "_projr.yml")
+  local_mocked_bindings(.stage_software = function(...) list(pinned = TRUE))
+  for (i in 1:2) {
+    expect_true(projr_build_dev(project = getwd()))
+  }
+  expect_identical(readLines("runs"), "fit")
+  expect_identical(readLines("observed"), "parameter")
+  sources <- basename(.reproduce_sources())
+  expect_true("raw-settings" %in% sources)
+  expect_false("model" %in% sources)
+  writeLines("changed", "params.txt")
+  expect_true(projr_build_dev(project = getwd()))
+  expect_identical(readLines("observed"), "changed")
+  unlink("summary.csv")
+  expect_true(projr_build_dev(project = getwd()))
+  expect_length(readLines("runs"), 3L)
+  expect_true(projr_build_dev(project = getwd(), force_stages = "study:fit"))
+  expect_length(readLines("runs"), 4L)
+})
+
+test_that("only a real earlier step, pre-hook or matching fetch defers missing input checks", {
+  config <- .stage_fixture()
+  config$files <- NULL
+  config$pipelines <- list(
+    study = list(
+      stages = list(
+        empty = list(steps = list()),
+        fit = list(steps = "fit.R", raw = list(files = "params.yml"))
+      )
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  source <- list(list(cue = "always", content = "raw-data", mode = "copy"))
+  expect_error(
+    .stage_plan(.pipeline_plan("build"), sources = source),
+    "missing declared file"
+  )
+  config$pipelines$study$stages$fit$raw$files <- "raw/new.csv"
+  yaml::write_yaml(config, "_projr.yml")
+  expect_length(.stage_plan(.pipeline_plan("build"), sources = source), 2)
+  config$pipelines$study$stages$fit$raw$files <- "params.yml"
+  config$dev <- list(hooks = list(pre = "prepare.R"))
+  writeLines("writeLines('yes', 'params.yml')", "prepare.R")
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_dev(project = getwd()))
+  expect_identical(readLines("runs"), "fit")
+  unlink("params.yml")
+  writeLines("file.create('ran')", "prepare.R")
+  expect_error(
+    projr_build_dev(project = getwd()),
+    "study:fit.*missing declared file"
+  )
+  expect_identical(readLines("runs"), "fit")
+})
+
+test_that("post clearing never loses a directly written stage report", {
+  config <- .stage_fixture()
+  config$files <- NULL
+  config$pipelines <- list(
+    study = list(
+      stages = list(
+        fit = list(
+          steps = "fit.R",
+          output = "docs"
+        )
+      )
+    )
+  )
+  config$remotes <- list(local = list(store = list(path = "archive")))
+  config$build$dest <- list(store = list(content = "docs"))
+  local_mocked_bindings(.stage_software = function(...) list(pinned = TRUE))
+  cat(
+    "dir.create('reports', showWarnings = FALSE)\nwriteLines('correct report', 'reports/report.txt')\n",
+    file = "fit.R",
+    append = TRUE
+  )
+  for (i in seq_len(5)) {
+    if (i == 3L) {
+      config$pipelines$study$stages$fit$reuse <- TRUE
+    }
+    yaml::write_yaml(config, "_projr.yml")
+    expect_true(projr_build_patch(
+      project = getwd(),
+      clear_output = "post",
+      force_stages = i == 5L
+    ))
+    expect_identical(readLines("reports/report.txt"), "correct report")
+  }
+  expect_length(readLines("runs"), 5L)
+  archived <- list.files(
+    "archive",
+    pattern = "^report[.]txt$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
+  expect_gt(length(archived), 0L)
+  expect_identical(readLines(archived[[1L]]), "correct report")
+})

@@ -109,6 +109,11 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
         identical(parents, c("build", "restrictions"))) ||
         (nm %in% c("dest", "source") && identical(parents, "build")) ||
         (nm %in% c("repos", "projects") && identical(parents, "comp")) ||
+        (nm %in%
+          c("raw", "output") &&
+          length(parents) == 4L &&
+          parents[[1L]] == "pipelines" &&
+          parents[[3L]] == "stages") ||
         (nm == "paths" && length(parents) == 2L && parents[[1L]] == "files") ||
         (nm == "clear-staging" && identical(parents, "dev"))
     ) {

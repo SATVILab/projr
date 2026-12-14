@@ -44,7 +44,7 @@
 #'   or automatic discovery.
 #' @param force_stages Run all selected stages afresh with `TRUE`, or supply
 #'   exact pipeline-qualified names such as `"primary:fit"`. The default
-#'   `FALSE` reuses stages whose declared inputs and outputs still match.
+#'   `FALSE` permits reuse only for stages with `reuse: true` and matching inputs and outputs.
 #' @param archive_github `TRUE`,`FALSE` orcharacter vector of
 #' directory labels.
 #' If `TRUE`, then all directories (`raw-data`, `output`, etc)
@@ -514,7 +514,7 @@ projr_build_dev <- function(
       args_engine[["profile"]]
     }
   }
-  stages <- .stage_plan(pipeline_plan, quarto_profile)
+  stages <- .stage_plan(pipeline_plan, quarto_profile, sources = sources)
   .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)

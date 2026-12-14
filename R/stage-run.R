@@ -103,7 +103,11 @@
   .stage_digest(signature)
 }
 
-.stage_directories <- function(labels, staged_only = character()) {
+.stage_directories <- function(
+  labels,
+  staged_only = character(),
+  fingerprint = TRUE
+) {
   snapshots <- lapply(labels, function(label) {
     path <- function(staged) {
       as.character(projr_path_get_dir(
@@ -122,13 +126,15 @@
     } else {
       unique(c(configured, staged))
     }
-    values <- lapply(paths, function(path) {
-      exclude <- .content_cache_protect(
-        path,
-        .yml_dir_label_class_detect_cache(label)
-      )
-      .stage_directory(path, exclude = exclude)
-    })
+    values <- if (fingerprint) {
+      lapply(paths, function(path) {
+        exclude <- .content_cache_protect(
+          path,
+          .yml_dir_label_class_detect_cache(label)
+        )
+        .stage_directory(path, exclude = exclude)
+      })
+    }
     list(path = configured, present = any(dir.exists(paths)), values = values)
   })
   absent <- vapply(
@@ -236,6 +242,52 @@
   )
 }
 
+# Group labels have no files- prefix inside a stage. Resolve each group at
+# the point of use so a producer or pre-hook can supply new wildcard matches.
+.stage_group_paths <- function(labels, id, required = TRUE) {
+  if (!length(labels)) {
+    return(character())
+  }
+  groups <- .yml_files_get()
+  paths <- lapply(labels, function(label) {
+    selected <- groups[[paste0("files-", label)]]$paths
+    files <- .files_targets(unname(selected))
+    present <- length(files) > 0L && all(fs::is_file(files))
+    if (!present && required) {
+      stop(
+        id,
+        ": missing declared file group ",
+        label,
+        ": ",
+        paste(selected[!file.exists(files)], collapse = ", "),
+        call. = FALSE
+      )
+    }
+    if (present) files else NA_character_
+  })
+  unique(as.character(unlist(paths, use.names = FALSE)))
+}
+
+.stage_outputs <- function(stage, staged_only = character()) {
+  result <- .stage_directories(
+    stage$outputs,
+    staged_only,
+    fingerprint = isTRUE(stage$reuse)
+  )
+  if (length(stage$output_files)) {
+    files <- .stage_group_paths(stage$output_files, stage$id, required = FALSE)
+    if (anyNA(files)) {
+      result$missing <- c(result$missing, stage$output_files)
+    } else if (isTRUE(stage$reuse)) {
+      result$signature <- .stage_digest(list(
+        result$signature,
+        .stage_file_hashes(files)
+      ))
+    }
+  }
+  result
+}
+
 .stage_run <- function(
   stage,
   state,
@@ -257,7 +309,8 @@
     },
     add = TRUE
   )
-  inputs <- .stage_directories(stage$inputs)
+  reuse <- isTRUE(stage$reuse)
+  inputs <- .stage_directories(stage$inputs, fingerprint = reuse)
   if (length(inputs$missing)) {
     stop(
       "Stage ",
@@ -272,32 +325,34 @@
   files <- .stage_files(stage$file_patterns %||% stage$files, id, glob = TRUE)
   .files_check_stage_outputs(files)
   state$files <- c(state$files, files)
-  software <- .stage_software(stage, state$root)
-  signature <- .stage_digest(list(
-    inputs = inputs$signature,
-    scripts = .stage_file_hashes(stage$scripts),
-    pre = .stage_file_hashes(stage$pre),
-    post = .stage_file_hashes(stage$post),
-    files = .stage_file_hashes(files),
-    engines = stage$engines,
-    outputs = stage$outputs,
-    context = context,
-    software = software
-  ))
+  files <- unique(c(files, .stage_group_paths(stage$input_files, id)))
+  software <- if (reuse) .stage_software(stage, state$root)
+  signature <- if (reuse) {
+    .stage_digest(list(
+      inputs = inputs$signature,
+      scripts = .stage_file_hashes(stage$scripts),
+      pre = .stage_file_hashes(stage$pre),
+      post = .stage_file_hashes(stage$post),
+      files = .stage_file_hashes(files),
+      engines = stage$engines,
+      outputs = c(stage$outputs, stage$output_files),
+      context = context,
+      software = software
+    ))
+  }
   prior <- state$records[[id]]
   render <- any(!names(stage$engines) %in% c("r", "python"))
-  # With post clearing, configured output directories are purged before the
-  # staged bytes are installed, so only the staged copy can satisfy the build.
-  staged_only <- if (identical(clear_output, "post")) {
-    .yml_dir_get_label_output(NULL)
-  }
+  # Reused bytes must survive final clearing. A fresh execution can also
+  # write directly to the configured path, which the collector preserves.
+  post <- identical(clear_output, "post")
+  staged_only <- if (post) .yml_dir_get_label_clear(NULL)
   outputs <- NULL
   reason <- if (force) {
     "forced"
-  } else if (stage$always_run) {
-    "configured to always run"
-  } else if (!length(stage$outputs)) {
-    "no declared outputs"
+  } else if (!reuse) {
+    "reuse not requested"
+  } else if (post && length(stage$output_files)) {
+    "output files are cleared after the build"
   } else if (!software$pinned) {
     "software environment is unpinned"
   } else if (!inputs$complete) {
@@ -309,7 +364,7 @@
   } else if (!identical(signature, prior$signature)) {
     "stage signature changed"
   } else {
-    outputs <- .stage_directories(stage$outputs, staged_only)
+    outputs <- .stage_outputs(stage, staged_only)
     if (
       length(outputs$missing) ||
         !outputs$complete ||
@@ -327,7 +382,7 @@
   result <- NULL
   if (!skip) {
     result <- run()
-    outputs <- .stage_directories(stage$outputs, staged_only)
+    outputs <- .stage_outputs(stage)
     # The ordinary build collector installs rendered documents after the stage.
     missing <- if (render) {
       setdiff(outputs$missing, stage$docs %||% "docs")
@@ -345,11 +400,10 @@
       )
     }
     record <- if (
-      outputs$complete &&
+      reuse &&
+        outputs$complete &&
         inputs$complete &&
         software$pinned &&
-        length(stage$outputs) &&
-        !stage$always_run &&
         !render
     ) {
       list(signature = signature, outputs = outputs$signature)
