@@ -7,9 +7,14 @@ export GIT_ALLOW_PROTOCOL=file GITHUB_REPOSITORY=fixture/projr
 export GITHUB_OUTPUT="$tmp/output" GITHUB_EVENT_NAME=workflow_dispatch
 export GITHUB_REF_TYPE=branch GITHUB_REF_NAME=main
 export RUNNER_TEMP="$tmp" TAG=v9.1.2 RELEASE= ASSET= LATEST=true GH_TOKEN=fixture
+export GITHUB_STEP_SUMMARY="$tmp/summary" TMPDIR="$tmp"
 scripts="$PWD/.github/scripts"
 workflow=.github/workflows/r-version-release.yml
-# Exercise the actual write-job guards and floating tag repair.
+# A failed or skipped check skips build. Only tag repair can bypass build.
+grep -Fq 'needs: [select, checks, compatibility, offline, benchmarks]' "$workflow"
+grep -Fq "(needs.select.outputs.asset != '' || needs.build.result == 'success')" "$workflow"
+sed -n '/^      - name: Build, install/,/^      - uses: actions\/upload-artifact/p' "$workflow" |
+  sed '1,/^        run: |$/d; $d; s/^          //' > "$tmp/build"
 sed -n '/^      - name: Create or verify/,/^      - name: Check whether/p' "$workflow" |
   sed '1,/^        run: |$/d; $d; s/^          //' > "$tmp/prepare"
 sed -n '/^      - name: Publish or verify/,$p' "$workflow" |
@@ -41,6 +46,10 @@ if sys.argv[1:4] == ["api", "-X", "PATCH"]:
     assert created.exists() and uploaded and not published.exists()
     assert sys.argv[4] == endpoint + "/7" and "draft=false" in sys.argv and "make_latest=true" in sys.argv
     published.touch()
+    sys.exit()
+if sys.argv[1:] == ["api", "-H", "Accept: application/octet-stream", endpoint + "/assets/42"]:
+    assert case == "missing" or published.exists()
+    sys.stdout.buffer.write(b"corrupt" if case == "new-corrupt" else (root / "uploaded").read_bytes())
     sys.exit()
 assert sys.argv[1:] == ["api", "--paginate", "--slurp", endpoint]
 if case == "missing" and uploaded:
@@ -86,7 +95,7 @@ set -eu
 [[ "$*" == *"--data-binary @$RUNNER_TEMP/source-package/projr_9.1.2.tar.gz"* ]]
 [[ "$FIXTURE" == missing || -e "$RUNNER_TEMP/created" ]]
 [[ ! -e "$RUNNER_TEMP/uploaded" ]]
-touch "$RUNNER_TEMP/uploaded"
+cp "$RUNNER_TEMP/source-package/projr_9.1.2.tar.gz" "$RUNNER_TEMP/uploaded"
 echo '{"id":42}'
 STUB
 chmod +x "$tmp/gh" "$tmp/curl"
@@ -118,6 +127,37 @@ git add .
 git commit -qm release
 stable=$(git rev-parse HEAD)
 export COMMIT="$stable"
+git tag v9.1.1
+# Install a real miniature package in the candidate step, including a failed
+# install. A failed gate cannot supply the digest needed by the write job.
+mkdir candidate "$tmp/source-package"
+(
+  cd candidate
+  export VERSION=9.1.2 REPORT=fixture
+  cat > DESCRIPTION <<'PKG'
+Package: projr
+Title: Fixture
+Version: 9.1.2
+Author: Tester
+Maintainer: Tester <test@example.org>
+Description: Release test.
+License: MIT
+PKG
+  touch NAMESPACE
+  printf '#!/bin/sh\necho "fixture install failure" >&2\nexit 1\n' > configure
+  chmod +x configure
+  reject "fixture install failure" bash "$tmp/build"
+  [[ ! -s "$GITHUB_OUTPUT" && ! -e "$tmp/uploaded" ]]
+  rm configure
+  bash "$tmp/build"
+  mv projr_9.1.2.tar.gz "$tmp/source-package/"
+)
+SHA256=$(sed -n 's/^sha256=//p' "$GITHUB_OUTPUT")
+export SHA256
+[[ "$SHA256" =~ ^[a-f0-9]{64}$ ]]
+SHA256= reject 'Missing candidate digest' bash "$tmp/prepare"
+SHA256=$(printf '%064d' 0) reject 'checksum' bash "$tmp/prepare"
+[[ ! -e "$tmp/uploaded" && ! -e "$tmp/created" ]]
 python3 "$scripts/release-citations.py" --write
 git diff --exit-code
 for file in CITATION.cff codemeta.json; do
@@ -129,7 +169,8 @@ for file in CITATION.cff codemeta.json; do
   done
 done
 sed -i 's/^version: .*/version: 9.1.2 old/' CITATION.cff
-reject 'CITATION.cff version.*9.1.2' python3 "$scripts/release-citations.py"
+reject 'CITATION.cff version.*9.1.2' select_release
+[[ ! -s "$GITHUB_OUTPUT" && ! -e "$tmp/created" && ! -e "$tmp/uploaded" ]]
 git restore CITATION.cff
 sed -i 's/^  notes: R package/  notes: Manual # R package/' CITATION.cff
 reject 'preferred-citation.notes.*9.1.2' python3 "$scripts/release-citations.py"
@@ -147,6 +188,7 @@ for invalid in draft prerelease starter empty duplicate immutable; do
   FIXTURE="$invalid" reject 'Cannot verify v9.1.2' select_release
 done
 FIXTURE=missing select_release
+grep -qx 'baseline=v9.1.1' "$GITHUB_OUTPUT"
 grep -qx 'release=7' "$GITHUB_OUTPUT"
 grep -qx 'asset=' "$GITHUB_OUTPUT"
 export RELEASE=7
@@ -171,6 +213,7 @@ git tag v9.1
 cat > ../release-tools/scripts/update-floating-release-tags.sh <<'STUB'
 set -eu
 [[ "$1" == v9.1.2 ]]
+if [[ "$FIXTURE" == new-tag-failure ]]; then echo "tag failure" >&2; exit 1; fi
 git tag v9
 git tag -a latest -m latest
 STUB
@@ -205,6 +248,23 @@ rm "$tmp/uploaded"
   rm "$tmp/created" "$tmp/uploaded" "$tmp/published"
   FIXTURE=new-release bash "$tmp/finish"
   [[ -e "$tmp/published" ]]
+  cmp "$tmp/uploaded" "$tmp/source-package/projr_9.1.2.tar.gz"
+  rm "$tmp/created" "$tmp/uploaded" "$tmp/published"
+  git tag -d v9 latest >/dev/null
+  FIXTURE=new-corrupt reject 'checksum' bash "$tmp/finish"
+  [[ -e "$tmp/published" && -z $(git tag --list latest) ]]
+  rm "$tmp/created" "$tmp/uploaded" "$tmp/published"
+  FIXTURE=new-tag-failure reject 'tag failure' bash "$tmp/finish"
+  [[ -e "$tmp/published" ]]
+  cmp "$tmp/uploaded" "$tmp/source-package/projr_9.1.2.tar.gz"
+  # A fresh selection finds the uploaded package and repairs tags alone.
+  export FIXTURE=complete RELEASE=7 ASSET=42 SHA256=
+  select_release
+  grep -qx 'asset=42' "$GITHUB_OUTPUT"
+  bash "$tmp/prepare"
+  bash "$tmp/finish"
+  [[ $(git rev-parse 'latest^{commit}') == "$stable" ]]
+  [[ $(git rev-parse "$TAG") == "$tag_object" ]]
 )
 git tag v9.2.0
 select_release

@@ -11,7 +11,8 @@ fi
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
 
 # A backport must not move the floating latest tag backwards.
-newest=$(git tag --list | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
+tags=$(git tag --sort=version:refname | sed -nE '/^v[0-9]+\.[0-9]+\.[0-9]+$/p')
+newest=$(tail -1 <<< "$tags")
 if [[ -n "$newest" && "$(printf '%s\n' "$newest" "$tag" | sort -V | tail -1)" != "$tag" ]]; then
   echo "A newer version is already tagged ($newest)."
   exit 0
@@ -36,9 +37,11 @@ elif [[ -n "$release" || "$GITHUB_REF_TYPE" == tag ]]; then
 fi
 
 if [[ -z "$asset" ]]; then
+  baseline=$(awk -v tag="$tag" '$0 != tag { previous=$0 } END { print previous }' <<< "$tags")
   # Keep this workflow's checker available even for a tag predating it.
   checker=$(cat .github/scripts/release-citations.py)
   git checkout --detach "$commit"
   python3 - <<< "$checker"
+  echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
 fi
 printf 'version=%s\ncommit=%s\nrelease=%s\nasset=%s\n' "$version" "$commit" "$release" "$asset" >> "$GITHUB_OUTPUT"

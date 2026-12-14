@@ -9,7 +9,7 @@ and why (issue #1212).
 |------|------------|-------|-------------------------|
 | **CRAN** | `R_PKG_TEST_CRAN=true` (auto-set by `tests/testthat/setup.R` under `R CMD check` when `NOT_CRAN` is not true) | Fast, offline unit tests (~535 of 2,100 tests; skips slow renderers, builds, and comprehensive matrices) | < 2 min |
 | **LITE** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=true` (`.test_set_lite()`) | Core suite including mocked remotes and document renders (~2,010 of 2,100 tests; skips exhaustive parameter matrices) | ~3–5 min |
-| **Full** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=false` | Entire offline suite (~2,100 tests across 179 files) | ~6–8 min (Ubuntu), ~30 min (Windows) |
+| **Full** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=false` | All available tests, including comprehensive cleanup cases | ~6–8 min (Ubuntu), ~30 min (Windows) |
 
 CRAN mode intentionally skips ~1,565 slow/integration tests to stay well within
 CRAN's check-time budget. Because CRAN mode is not representative of full
@@ -115,6 +115,67 @@ so a top-level loop can run other tests. Give each case its own literal
 - Coverage is reported to Codecov from `main` and weekly runs using
   `.github/codecov.yml` (`target: auto`, `threshold: 1%`, `informational: true`).
 
+## Package release verification
+
+Publication is on hold. Once authorised, run **Prepare release branch** on
+`main`, open the pull request from its summary and review the version,
+citations, NEWS and [benchmark comparison](#build-and-verification-benchmarks).
+Investigate unexpected changes in elapsed time, memory and disk use. There
+is no time-based performance threshold. Merging a three-part version change
+starts **R Version and Release**. A matching stable tag push also starts it.
+The publication job uses R package tools directly. Only the tests and
+benchmarks run projr builds in their own fixtures.
+
+### Before upload
+
+The release run selects the exact commit and checks its citations. A retry
+with an existing stable tag uses the tagged commit even if `main` advanced.
+The following read-only checks block a new package upload.
+
+- [Full package checks](workflows/R-CMD-check-full.yaml) cover supported R
+  versions on Ubuntu, Windows and macOS as shown above. The
+  [compatibility matrix](workflows/external-compatibility.yaml) also checks
+  the pinned historical dependencies on R 4.1.1 and current dependencies.
+- [Offline tests](workflows/offline-tests.yaml) install dependencies first.
+  The tests run without credentials in a fresh network namespace with
+  loopback only. The full testthat job sets `NOT_CRAN=true`,
+  `R_PKG_TEST_LITE=false` and `R_PKG_TEST_CRAN=false` and uses no filters.
+  It requires all 12 cases in `test-build-pre-clear-comprehensive.R` to run.
+  The job summary and `offline-testthat-results/full-totals.json` report
+  flags and totals. The artifact's `full.csv` identifies each skipped case.
+  The separate installed-package check keeps its reduced test mode.
+- [Benchmarks](workflows/benchmarks.yaml) compare this commit with the
+  preceding stable version. The release run summary links the report.
+- The build job runs `R CMD build` once for publication, installs that
+  tarball in a fresh library, loads projr and checks its version. The summary
+  records the commit and SHA-256. The write job checks the downloaded
+  workflow artifact against that digest before touching any tag or release.
+
+For a transient check failure, rerun failed jobs in the same Actions run
+to reuse successful jobs for that commit. A release PR check on a different
+commit cannot substitute for these checks. If code changes, start a fresh
+run for the corrected commit. Never move an existing stable tag.
+
+### After upload
+
+The write job checks the published release and asset IDs, downloads the
+package by asset ID and verifies its SHA-256. It verifies `vX.Y.Z` against
+the selected commit and, for the newest release, updates and verifies
+`vX.Y`, `vX` and `latest`. A failure here can leave a published release.
+
+- If publication is uncertain, inspect the release, drafts, tag and asset
+  IDs first. Stop for any incomplete upload, conflicting record or wrong
+  bytes. Never delete or replace the asset. For a download failure, compare
+  a fresh download with the original run's digest before repairing tags.
+- After a verified upload and failed tag update, start a **new** manual
+  **R Version and Release** run on the stable tag or on `main` while it
+  still names that version. A complete asset selects tag repair only. It
+  skips candidate checks, rebuilding, uploading and download verification.
+  A missing asset on a mutable release goes through all candidate checks.
+
+Run `bash .github/scripts/test-release.sh` on Linux with R, Git and Python 3
+to exercise the safeguards in a disposable repository with local API stubs.
+
 ## Build and verification benchmarks
 
 From the repository root, run `bash .github/scripts/benchmark.sh smoke` to
@@ -128,9 +189,9 @@ and withr. The harness uses internal functions available in v0.26.0 and
 current source. It runs local projects with Git and renv disabled.
 
 The [benchmark workflow](workflows/benchmarks.yaml) runs the full comparison
-on the first of each month, on PRs from `release/*` to `main` and on manual
-dispatch. Review the job summary before merging a release PR. Download
-the artifact or look under `_tmp/benchmarks/<size>/` locally for
+on the first of each month, on PRs from `release/*` to `main`, for release
+candidates and on manual dispatch. Review the job summary before merging
+a release PR. Download the artifact or look under `_tmp/benchmarks/<size>/` locally for
 `comparison.md`, `baseline.csv` and `candidate.csv`. Repeat a surprising
 measurement on a quiet machine. Runner times have no pass threshold.
 The fixtures live under `.github/`, outside package checks.

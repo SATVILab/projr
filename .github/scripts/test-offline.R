@@ -8,50 +8,74 @@ if (identical(commandArgs(trailingOnly = TRUE), "check")) {
   Sys.setenv(R_PKG_TEST_LITE = "true", R_REPOSITORIES = "NULL")
   tarball <- pkgbuild::build(dest_path = tempdir())
   dir.create("test-results", showWarnings = FALSE)
-  status <- system2(file.path(R.home("bin"), "R"), c(
-    "CMD", "check", "--no-manual", "--output=test-results", shQuote(tarball)
-  ))
+  status <- system2(
+    file.path(R.home("bin"), "R"),
+    c(
+      "CMD",
+      "check",
+      "--no-manual",
+      "--output=test-results",
+      shQuote(tarball)
+    )
+  )
   quit(status = status)
 }
+
+Sys.setenv(
+  NOT_CRAN = "true",
+  R_PKG_TEST_LITE = "false",
+  R_PKG_TEST_CRAN = "false"
+)
+flags <- Sys.getenv(c(
+  "NOT_CRAN",
+  "R_PKG_TEST_LITE",
+  "R_PKG_TEST_CRAN",
+  "PROJR_TEST_LIVE_GITHUB",
+  "PROJR_TEST_RENV"
+))
+print(flags)
+dir.create("test-results", showWarnings = FALSE)
 testthat::set_max_fails(Inf)
 files <- c(
   list.files("R", pattern = "[.]R$", full.names = TRUE),
   list.files("tests", pattern = "[.]R$", full.names = TRUE, recursive = TRUE)
 )
 invisible(lapply(files, parse))
-jsonlite::fromJSON(".devcontainer/devcontainer.json")
-dir.create("test-results", showWarnings = FALSE)
+invisible(jsonlite::fromJSON(".devcontainer/devcontainer.json"))
 
-run_tests <- function(label, lite, filter = NULL) {
-  Sys.setenv(R_PKG_TEST_LITE = if (lite) "true" else "false")
-  results <- tryCatch(
-    devtools::test(filter = filter, reporter = "summary", stop_on_failure = FALSE),
-    error = function(e) {
-      writeLines(conditionMessage(e), file.path("test-results", paste0(label, "-error.txt")))
-      NULL
-    }
-  )
-  if (is.null(results)) return(FALSE)
-  table <- as.data.frame(results)
-  table$result <- NULL
-  write.csv(table, file.path("test-results", paste0(label, ".csv")), row.names = FALSE)
-  totals <- list(
-    tests = nrow(table), passed = sum(table$passed), failed = sum(table$failed),
-    errors = sum(table$error), warnings = sum(table$warning), skipped = sum(table$skipped)
-  )
-  jsonlite::write_json(totals, file.path("test-results", paste0(label, "-totals.json")),
-    auto_unbox = TRUE, pretty = TRUE
-  )
-  print(totals)
-  !any(table$failed > 0 | table$error)
+results <- tryCatch(
+  as.data.frame(testthat::test_local(
+    reporter = "summary",
+    stop_on_failure = FALSE
+  )),
+  error = function(e) {
+    writeLines(conditionMessage(e), "test-results/full-error.txt")
+    stop(e)
+  }
+)
+results$result <- NULL
+write.csv(results, "test-results/full.csv", row.names = FALSE)
+cleanup <- results[results$file == "test-build-pre-clear-comprehensive.R", ]
+totals <- list(
+  flags = as.list(flags),
+  tests = nrow(results),
+  passed = sum(results$passed),
+  failed = sum(results$failed),
+  errors = sum(results$error),
+  warnings = sum(results$warning),
+  skipped = sum(results$skipped),
+  cleanup = sum(!cleanup$skipped & cleanup$passed > 0)
+)
+jsonlite::write_json(
+  totals,
+  "test-results/full-totals.json",
+  auto_unbox = TRUE,
+  pretty = TRUE
+)
+print(totals)
+if (totals$cleanup < 12 || any(cleanup$skipped)) {
+  stop("Expected all 12 comprehensive pre-clear tests to run.")
 }
-
-focused_ok <- run_tests("focused", FALSE, paste(
-  "^safety-offline$", "^git$", "^auth$", "^init-github$", "^hash$", "^change$",
-  "^misc$", "^build-check-packages$", "^cite$",
-  "^scripts$", "^dir-get-coverage$", "^path$", "^path-coverage$", "^path-validation$",
-  "^build-post-comprehensive$", "^integration-comprehensive$",
-  "^github-httr-comprehensive$", sep = "|"
-))
-lite_ok <- run_tests("lite", TRUE)
-if (!lite_ok || !focused_ok) quit(status = 1L)
+if (totals$failed || totals$errors) {
+  quit(status = 1L)
+}

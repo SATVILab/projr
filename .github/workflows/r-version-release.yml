@@ -18,7 +18,7 @@ concurrency:
   queue: max
 
 jobs:
-  build:
+  select:
     if: >-
       github.event_name != 'workflow_dispatch' ||
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
@@ -29,6 +29,7 @@ jobs:
       commit: ${{ steps.stable.outputs.commit }}
       release: ${{ steps.stable.outputs.release }}
       asset: ${{ steps.stable.outputs.asset }}
+      baseline: ${{ steps.stable.outputs.baseline }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,36 +43,96 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/select-release.sh
 
+  checks:
+    needs: select
+    if: needs.select.outputs.version != '' && needs.select.outputs.asset == ''
+    uses: ./.github/workflows/R-CMD-check-full.yaml
+    with:
+      commit: ${{ needs.select.outputs.commit }}
+
+  compatibility:
+    needs: select
+    if: needs.select.outputs.version != '' && needs.select.outputs.asset == ''
+    uses: ./.github/workflows/external-compatibility.yaml
+    with:
+      commit: ${{ needs.select.outputs.commit }}
+
+  offline:
+    needs: select
+    if: needs.select.outputs.version != '' && needs.select.outputs.asset == ''
+    uses: ./.github/workflows/offline-tests.yaml
+    with:
+      commit: ${{ needs.select.outputs.commit }}
+
+  benchmarks:
+    needs: select
+    if: needs.select.outputs.version != '' && needs.select.outputs.asset == ''
+    uses: ./.github/workflows/benchmarks.yaml
+    with:
+      commit: ${{ needs.select.outputs.commit }}
+      baseline: ${{ needs.select.outputs.baseline }}
+
+  build:
+    needs: [select, checks, compatibility, offline, benchmarks]
+    runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.select.outputs.commit }}
+          persist-credentials: false
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
-        if: steps.stable.outputs.version != '' && steps.stable.outputs.asset == ''
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
-        if: steps.stable.outputs.version != '' && steps.stable.outputs.asset == ''
         with:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
-        if: steps.stable.outputs.version != '' && steps.stable.outputs.asset == ''
-      - name: Build R package
-        if: steps.stable.outputs.version != '' && steps.stable.outputs.asset == ''
-        run: R CMD build .
+      - name: Build, install and load the candidate tarball
+        id: verify
+        env:
+          VERSION: ${{ needs.select.outputs.version }}
+          REPORT: ${{ needs.benchmarks.outputs.report }}
+        run: |
+          set -euo pipefail
+          R CMD build .
+          package="projr_$VERSION.tar.gz"
+          digest=$(sha256sum "$package" | cut -d' ' -f1)
+          library=$(mktemp -d)
+          R CMD INSTALL --library="$library" "$package"
+          Rscript --vanilla - "$library" "$VERSION" <<'RSCRIPT'
+          args <- commandArgs(trailingOnly = TRUE)
+          library(projr, lib.loc = args[1])
+          stopifnot(identical(as.character(packageVersion("projr", lib.loc = args[1])), args[2]))
+          RSCRIPT
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Tested $package at $(git rev-parse HEAD)"
+            echo "SHA-256 \`$digest\`"
+            echo
+            echo "[Benchmark comparison](${REPORT:?Missing benchmark report})"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.stable.outputs.version != '' && steps.stable.outputs.asset == ''
         with:
           name: source-package
-          path: projr_${{ steps.stable.outputs.version }}.tar.gz
+          path: projr_${{ needs.select.outputs.version }}.tar.gz
           if-no-files-found: error
           overwrite: true
           retention-days: 1
 
   release:
-    if: needs.build.outputs.version != ''
-    needs: build
+    needs: [select, build]
+    # A verified existing asset needs only tag repair, even when build was skipped.
+    if: >-
+      !cancelled() && needs.select.result == 'success' && needs.select.outputs.version != '' &&
+      (needs.select.outputs.asset != '' || needs.build.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      TAG: v${{ needs.build.outputs.version }}
-      RELEASE: ${{ needs.build.outputs.release }}
-      ASSET: ${{ needs.build.outputs.asset }}
+      TAG: v${{ needs.select.outputs.version }}
+      RELEASE: ${{ needs.select.outputs.release }}
+      ASSET: ${{ needs.select.outputs.asset }}
+      SHA256: ${{ needs.build.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,7 +146,7 @@ jobs:
           path: release-tools
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.build.outputs.asset == ''
+        if: needs.select.outputs.asset == ''
         with:
           name: source-package
           path: ${{ runner.temp }}/source-package
@@ -93,9 +154,12 @@ jobs:
         working-directory: project
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ needs.build.outputs.commit }}
+          COMMIT: ${{ needs.select.outputs.commit }}
         run: |
           set -euo pipefail
+          if [[ -z "$ASSET" ]]; then
+            echo "${SHA256:?Missing candidate digest}  $RUNNER_TEMP/source-package/projr_${TAG#v}.tar.gz" | sha256sum --check
+          fi
           # The write token can see drafts hidden from the build job.
           cp .github/scripts/release-state.py "$RUNNER_TEMP/"
           state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG")
@@ -128,6 +192,7 @@ jobs:
               { echo "Cannot verify stable tag $TAG." >&2; exit 1; }
           }
           state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG")
+          package=
           if [[ -z "$ASSET" ]]; then
             [[ "$state" == "$RELEASE:" ]] ||
               { echo "Release or package for $TAG changed before upload." >&2; exit 1; }
@@ -165,6 +230,15 @@ jobs:
           [[ "$state" == "$RELEASE:$ASSET" ]] ||
             { echo "Cannot verify the published package for $TAG." >&2; exit 1; }
 
+          if [[ -n "$package" ]]; then
+            echo "Published $TAG asset $ASSET. Verifying download and tags." >> "$GITHUB_STEP_SUMMARY"
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" > "$RUNNER_TEMP/$package"
+            echo "$SHA256  $RUNNER_TEMP/$package" | sha256sum --check
+            echo "Download matches the tested SHA-256." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Tag repair for $TAG asset $ASSET. No new package verification." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           current() {
             refs=$(git ls-remote --tags origin) || exit 1
             for tag in "${TAG%.*}" "${TAG%%.*}" latest; do
@@ -177,3 +251,4 @@ jobs:
             bash ../release-tools/scripts/update-floating-release-tags.sh "$TAG"
             current || { echo "Could not verify release tags for $TAG." >&2; exit 1; }
           fi
+          echo "Verified $TAG at $(git rev-parse HEAD) and applicable moving tags." >> "$GITHUB_STEP_SUMMARY"
