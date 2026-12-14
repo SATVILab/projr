@@ -217,6 +217,13 @@ test_that("a moved CAS store blocks only its own output recovery", {
   )
 
   fs::file_move("results/archive", "archive")
+  expect_error(projr_build_patch(project = project), "projr_build_recover")
+  preview <- suppressMessages(projr_build_recover())
+  expect_true(projr_build_recover(
+    project,
+    confirm = preview$confirm,
+    action = "resolve"
+  ))
   writeLines("invisible(NULL)", "hook.R")
   expect_true(projr_build_patch(project = project, clear_output = "never"))
   expect_identical(projr_version_get(), "0.0.2")
@@ -309,6 +316,12 @@ test_that("an unreadable output blocks only its own recovery", {
     "keep partial data"
   )
   unlink(locked, recursive = TRUE)
+  preview <- suppressMessages(projr_build_recover())
+  expect_true(projr_build_recover(
+    project,
+    confirm = preview$confirm,
+    action = "resolve"
+  ))
   writeLines("writeLines('retry result', 'results/prior.txt')", "report.R")
   expect_true(projr_build_patch(project = project))
   expect_identical(projr_version_get(), "0.0.2")

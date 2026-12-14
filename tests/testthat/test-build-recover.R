@@ -1,0 +1,467 @@
+.recover_fixture <- function(git = FALSE, env = parent.frame()) {
+  project <- withr::local_tempdir(.local_envir = env)
+  withr::local_dir(project, .local_envir = env)
+  withr::local_envvar(
+    c(
+      R_USER_CONFIG_DIR = withr::local_tempdir(.local_envir = env),
+      PROJR_GIT_USE_GERT = "false",
+      CI = NA
+    ),
+    .local_envir = env
+  )
+  yaml::write_yaml(
+    list(
+      directories = list(output = list(path = "reports")),
+      build = list(
+        git = if (git) list(commit = TRUE, push = FALSE) else FALSE,
+        scripts = list("run.R"),
+        "clear-output" = "pre"
+      )
+    ),
+    "_projr.yml"
+  )
+  writeLines("0.0.1", "VERSION")
+  dir.create("reports")
+  writeLines("old", "reports/data")
+  writeLines(
+    'writeLines("new", projr::projr_path_get("output", "data"))',
+    "run.R"
+  )
+  writeLines("original", "CITATION.cff")
+  if (git) {
+    processx::run("git", "init")
+    processx::run("git", c("config", "--local", "user.name", "projr test"))
+    processx::run(
+      "git",
+      c("config", "--local", "user.email", "projr@example.org")
+    )
+  }
+  .build_project_approve(project)
+  project
+}
+
+# Stop the writer itself, without running its handlers or staging a second build.
+.recover_interrupt <- function(project, point) {
+  child <- callr::r_bg(
+    function(package, project, point) {
+      if (file.exists(file.path(package, "R", "build-lock.R"))) {
+        pkgload::load_all(package, quiet = TRUE, compile = FALSE)
+      } else {
+        library("projr", lib.loc = dirname(package))
+      }
+      setwd(project)
+      pause <- function(...) {
+        file.create("paused")
+        repeat {
+          Sys.sleep(0.1)
+        }
+      }
+      if (point == "snapshot") {
+        testthat::local_mocked_bindings(
+          .build_recovery_copy_dir = pause,
+          .package = "projr"
+        )
+      } else if (point == "outputs") {
+        testthat::local_mocked_bindings(
+          .build_post_document = pause,
+          .package = "projr"
+        )
+      } else if (point == "commit") {
+        testthat::local_mocked_bindings(
+          .recovery_complete = pause,
+          .package = "projr"
+        )
+      } else if (point == "staged") {
+        commit <- projr:::.git_commit_staged_git
+        testthat::local_mocked_bindings(
+          .git_commit_staged_git = function(msg, ...) {
+            if (startsWith(msg, "Build v")) {
+              pause()
+            }
+            commit(msg, ...)
+          },
+          .package = "projr"
+        )
+      } else if (point == "complete") {
+        testthat::local_mocked_bindings(
+          .build_recovery_cleanup = pause,
+          .package = "projr"
+        )
+      } else if (point == "rollback") {
+        testthat::local_mocked_bindings(
+          .build_post_document = function(...) {
+            unlink("CITATION.cff")
+            dir.create("CITATION.cff")
+            writeLines("keep", "CITATION.cff/private")
+            stop("planned failure")
+          },
+          .package = "projr"
+        )
+        tryCatch(
+          projr::projr_build_patch(project = project),
+          error = function(e) {
+            stopifnot(conditionMessage(e) == "planned failure")
+          }
+        )
+        return(TRUE)
+      }
+      projr::projr_build_patch(project = project)
+    },
+    args = list(getNamespaceInfo(asNamespace("projr"), "path"), project, point),
+    supervise = TRUE
+  )
+  withr::defer(if (child$is_alive()) child$kill())
+  if (point == "rollback") {
+    child$wait(45000)
+    expect_true(child$get_result())
+    return(invisible(NULL))
+  }
+  deadline <- Sys.time() + 45
+  while (!file.exists("paused") && child$is_alive() && Sys.time() < deadline) {
+    Sys.sleep(0.05)
+  }
+  if (!file.exists("paused")) {
+    stop(child$read_error())
+  }
+  expect_true(child$kill())
+  child$wait(5000)
+  expect_false(child$is_alive())
+  preview <- suppressMessages(projr_build_recover())
+  expect_null(preview$confirm)
+  token <- suppressMessages(projr_build_unlock(project))
+  expect_true(suppressMessages(projr_build_unlock(project, token)))
+  expect_true(file.exists(file.path(preview$dir, "progress.json")))
+}
+
+test_that("an unfinished snapshot is identified without claiming it can be restored", {
+  skip_if(.is_test_cran())
+  project <- .recover_fixture()
+  .recover_interrupt(project, "snapshot")
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$outcome, "incomplete snapshot")
+  expect_identical(plan$version, "0.0.2")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "pre-completion"
+  )
+  expect_true(projr_build_recover(
+    project,
+    confirm = plan$confirm,
+    action = "resolve"
+  ))
+  expect_identical(readLines("reports/data"), "old")
+  expect_null(projr_build_recover())
+})
+
+test_that("preview is read-only, retries recheck the claim and preserve later edits", {
+  skip_if(.is_test_cran())
+  project <- .recover_fixture()
+  .recover_interrupt(project, "outputs")
+  expect_identical(readLines("reports/data"), "new")
+  before <- .stage_directory(project)
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(.stage_directory(project), before)
+  expect_true(all(c("reports", "VERSION") %in% plan$restore))
+  expect_error(projr_build_recover(confirm = plan$confirm), "project")
+  release <- .build_lock_acquire()
+  expect_message(active <- projr_build_recover(), "projr_build_unlock")
+  expect_null(active$confirm)
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    class = "projr_build_locked"
+  )
+  release()
+  writeLines("later", "reports/data")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_identical(projr_version_get(), "0.0.2")
+  edited <- suppressMessages(projr_build_recover())
+  expect_match(edited$blocked$reports, "edited")
+  expect_false(projr_build_recover(project, confirm = edited$confirm))
+  expect_identical(projr_version_get(), "0.0.1")
+  expect_identical(readLines("reports/data"), "later")
+  writeLines("modified after restore", "CITATION.cff")
+  writeLines("new", "reports/data")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(projr_build_recover(project, confirm = retry$confirm))
+  expect_identical(readLines("reports/data"), "old")
+  expect_identical(readLines("CITATION.cff"), "modified after restore")
+  expect_null(projr_build_recover())
+})
+
+test_that("Git HEAD and the staged record identify a commit predating snapshot cleanup", {
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  project <- .recover_fixture(git = TRUE)
+  .recover_interrupt(project, "commit")
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$outcome, "committed")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "pre-completion"
+  )
+  expect_identical(
+    trimws(processx::run("git", c("show", "HEAD:VERSION"))$stdout),
+    "v0.0.2"
+  )
+  expect_identical(readLines("reports/data"), "new")
+  expect_silent(.build_recovery_guard(project, TRUE))
+})
+
+test_that("an interrupted final commit restores only matching index entries", {
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  project <- .recover_fixture(git = TRUE)
+  .recover_interrupt(project, "staged")
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$outcome, "interrupted")
+  expect_true("VERSION" %in% plan$index$paths)
+  writeLines("later", "VERSION")
+  processx::run("git", c("add", "--", "VERSION"))
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  edited <- suppressMessages(projr_build_recover())
+  expect_identical(edited$index$edited, "VERSION")
+  expect_false(projr_build_recover(project, confirm = edited$confirm))
+  expect_identical(
+    trimws(processx::run("git", c("show", ":VERSION"))$stdout),
+    "later"
+  )
+  expect_identical(
+    trimws(processx::run("git", c("diff", "--cached", "--name-only"))$stdout),
+    "VERSION"
+  )
+  expect_identical(readLines("reports/data"), "old")
+})
+
+test_that("the completion point with Git disabled also prevents restoration", {
+  skip_if(.is_test_cran())
+  project <- .recover_fixture()
+  .recover_interrupt(project, "complete")
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$outcome, "complete")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "pre-completion"
+  )
+  expect_identical(projr_version_get(), "0.0.2")
+  expect_identical(readLines("reports/data"), "new")
+})
+
+test_that("partial rollback blocks scheduled production and allows a repair and retry", {
+  skip_if(.is_test_cran())
+  project <- .recover_fixture()
+  .recover_interrupt(project, "rollback")
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$phase, "incomplete rollback")
+  expect_match(plan$blocked[["CITATION.cff"]], "regular file")
+  expect_false(projr_build_recover(project, confirm = plan$confirm))
+  expect_identical(readLines("CITATION.cff/private"), "keep")
+  before <- .stage_directory(project)
+  expect_error(projr_build_patch(), "Unresolved build recovery")
+  expect_error(
+    projr_build_patch(project = project),
+    "CITATION.cff.*projr_build_recover"
+  )
+  expect_identical(.stage_directory(project), before)
+  expect_warning(
+    expect_true(projr_build_dev(project = project, scripts = character())),
+    "Unresolved build recovery"
+  )
+  fs::file_move("CITATION.cff", "aside")
+  writeLines("edited", "reports/data")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(projr_build_recover(project, confirm = retry$confirm))
+  expect_identical(readLines("CITATION.cff"), "original")
+  expect_identical(readLines("reports/data"), "edited")
+  expect_null(projr_build_recover())
+  expect_true(projr_build_patch(project = project))
+})
+
+test_that("continuing once leaves the backup and blocks rollback over a newer build", {
+  skip_if(.is_test_cran())
+  project <- .recover_fixture()
+  .recover_interrupt(project, "rollback")
+  fs::file_move("CITATION.cff", "aside")
+  local_mocked_bindings(.build_is_interactive = function() TRUE)
+  allow <- FALSE
+  prompts <- character()
+  withr::local_options(askYesNo = function(msg, default, ...) {
+    prompts <<- c(prompts, msg)
+    expect_false(default)
+    allow
+  })
+  expect_error(projr_build_patch(project = project), "cancelled")
+  expect_match(prompts, "CITATION.cff.*Backup|Backup.*CITATION.cff")
+  allow <- TRUE
+  expect_true(projr_build_patch(project = project))
+  expect_length(prompts, 2L)
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$outcome, "unknown")
+  expect_true(file.exists(file.path(plan$dir, "state.rds")))
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "pre-completion"
+  )
+  expect_identical(readLines("reports/data"), "new")
+  expect_true(projr_build_recover(
+    project,
+    confirm = plan$confirm,
+    action = "resolve"
+  ))
+  expect_true(file.exists(file.path(plan$dir, "state.rds")))
+  expect_null(projr_build_recover())
+})
+
+.recover_save <- function(version = "0.0.2") {
+  release <- .build_lock_acquire()
+  on.exit(release())
+  withr::local_envvar(PROJR_BUILD_UUID = uuid::UUIDgenerate())
+  .build_recovery_start(version = version)
+  writeLines(version, "VERSION")
+  .recovery_checkpoint("running scripts")
+  key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
+  rm(list = key, envir = .recovery_state)
+  Sys.getenv("PROJR_BUILD_LOCK")
+}
+
+test_that("choosing and acknowledging one attempt leaves the other unresolved", {
+  project <- .recover_fixture()
+  first <- .recover_save()
+  second <- .recover_save("0.0.3")
+  both <- suppressMessages(projr_build_recover())
+  expect_length(both, 2L)
+  selected <- suppressMessages(projr_build_recover(attempt = first))
+  expect_identical(selected$attempt, first)
+  expect_error(
+    projr_build_recover(project, confirm = selected$confirm),
+    "one attempt"
+  )
+  expect_error(
+    projr_build_recover(project, second, selected$confirm),
+    "changed since preview"
+  )
+  expect_true(projr_build_recover(
+    project,
+    first,
+    selected$confirm,
+    action = "resolve"
+  ))
+  other <- suppressMessages(projr_build_recover())
+  expect_identical(other$attempt, second)
+  expect_true(projr_build_recover(project, second, other$confirm))
+  expect_identical(readLines("VERSION"), "0.0.2")
+  expect_null(projr_build_recover())
+})
+
+test_that("damaged and untrusted journals cannot authorize overwrites", {
+  project <- .recover_fixture()
+  .recover_save()
+  plan <- suppressMessages(projr_build_recover())
+  saved <- .recovery_read(project, plan$dir)
+  outside <- withr::local_tempfile()
+  writeLines("untouched", outside)
+  saved$paths[[paste0("../", basename(outside))]] <- list(
+    kind = "metadata",
+    before = "absent"
+  )
+  writeLines("original", "private")
+  saved$paths$private <- list(
+    kind = "metadata",
+    before = "absent",
+    observed = .recovery_stamp(project, "private", list(kind = "metadata"))
+  )
+  .recovery_write(saved)
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  unsafe <- suppressMessages(projr_build_recover())
+  expect_match(unsafe$blocked$private, "unknown metadata")
+  expect_false(projr_build_recover(project, confirm = unsafe$confirm))
+  expect_identical(readLines(outside), "untouched")
+  expect_identical(readLines("private"), "original")
+  writeLines("damaged", file.path(plan$dir, "state.rds"))
+  damaged <- suppressMessages(projr_build_recover())
+  expect_identical(damaged$outcome, "unknown")
+  expect_error(
+    projr_build_recover(project, confirm = damaged$confirm),
+    "pre-completion"
+  )
+  expect_error(projr_build_patch(project = project), "changed snapshot")
+  expect_true(projr_build_recover(
+    project,
+    confirm = damaged$confirm,
+    action = "resolve"
+  ))
+})
+
+test_that("a late commit error preserves a successful commit and the working files", {
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  project <- .recover_fixture(git = TRUE)
+  commit <- .build_post_commit_git
+  local_mocked_bindings(.build_post_commit_git = function(...) {
+    commit(...)
+    stop("interrupted after commit")
+  })
+  expect_message(
+    expect_error(
+      projr_build_patch(project = project),
+      "interrupted after commit"
+    ),
+    "commit may have landed"
+  )
+  expect_identical(projr_version_get(), "0.0.2")
+  expect_identical(readLines("reports/data"), "new")
+  expect_identical(suppressMessages(projr_build_recover())$outcome, "committed")
+})
+
+test_that("retry verifies a declared output file and leaves completed paths alone", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "result.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("original", "result.csv")
+  release <- .build_lock_acquire()
+  withr::local_envvar(PROJR_BUILD_UUID = uuid::UUIDgenerate())
+  .build_recovery_start(version = "0.0.2")
+  writeLines("failed", "result.csv")
+  writeLines("0.0.2", "VERSION")
+  .recovery_checkpoint("outputs collected")
+  rm(
+    list = paste0("run-", Sys.getenv("PROJR_BUILD_UUID")),
+    envir = .recovery_state
+  )
+  release()
+  plan <- suppressMessages(projr_build_recover())
+  backup <- file.path(plan$dir, "file-1")
+  writeLines("damaged", backup)
+  damaged <- suppressMessages(projr_build_recover())
+  expect_match(damaged$blocked[["result.csv"]], "backup")
+  expect_false(projr_build_recover(project, confirm = damaged$confirm))
+  expect_identical(readLines("result.csv"), "failed")
+  expect_identical(readLines("VERSION"), "0.0.1")
+  writeLines("original", backup)
+  writeLines("0.0.2", "VERSION")
+  retry <- suppressMessages(projr_build_recover())
+  expect_identical(retry$restore, "result.csv")
+  expect_true(projr_build_recover(project, confirm = retry$confirm))
+  expect_identical(readLines("result.csv"), "original")
+  expect_identical(readLines("VERSION"), "0.0.2")
+})
+
+test_that("an interrupted publication is independent of checkout rollback", {
+  project <- .recover_fixture()
+  pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())
+  fs::dir_create(pending)
+  receipt <- file.path(pending, "publication.json")
+  writeLines("{}", receipt)
+  expect_message(expect_null(projr_build_recover()), "projr_publish_retry")
+  expect_silent(.build_recovery_guard(project, TRUE))
+  expect_identical(readLines(receipt), "{}")
+})

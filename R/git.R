@@ -197,30 +197,33 @@
   }
 }
 
-.git_index_restore <- function(snapshot) {
+.git_index_paths <- function(records) sub("^[^\t]*\t", "", records)
+
+.git_index_changes <- function(a, b) {
+  unique(.git_index_paths(union(setdiff(a, b), setdiff(b, a))))
+}
+
+.git_index_plan <- function(snapshot) {
   before <- snapshot$before
-  if (!is.null(snapshot$path)) {
-    return(.git_index_restore_gert(snapshot$path, before, snapshot$staged))
-  }
   current <- .git_index_entries()
   staged <- snapshot$staged %||% current
-  index_paths <- function(records) sub("^[^\t]*\t", "", records)
-  differences <- function(a, b) {
-    unique(index_paths(union(setdiff(a, b), setdiff(b, a))))
-  }
   # Preserve edits made after staging, for example by a rejecting Git hook.
   changed <- intersect(
-    differences(before, staged),
-    differences(before, current)
+    .git_index_changes(before, staged),
+    .git_index_changes(before, current)
   )
-  later <- union(differences(staged, current), .git_index_intent())
+  changed <- setdiff(changed, snapshot$done)
+  later <- union(
+    .git_index_changes(staged, current),
+    c(.git_index_intent(), snapshot$done)
+  )
   edited <- intersect(changed, later)
   # update-index silently replaces a staged file with a directory or vice versa.
   # Strip Git's outer quotes for the prefix comparison only.
   unquote <- function(paths) sub('^"(.*)"$', "\\1", paths)
-  keep <- unquote(intersect(later, index_paths(current)))
+  keep <- unquote(intersect(later, .git_index_paths(current)))
   if (length(keep)) {
-    original <- intersect(changed, index_paths(before))
+    original <- intersect(changed, .git_index_paths(before))
     collision <- vapply(
       unquote(original),
       function(path) {
@@ -233,11 +236,27 @@
     )
     edited <- union(edited, original[collision])
   }
-  paths <- setdiff(changed, edited)
+  list(
+    paths = setdiff(changed, edited),
+    edited = edited,
+    restored = setdiff(.git_index_changes(before, staged), changed),
+    current = current
+  )
+}
+
+.git_index_restore <- function(snapshot) {
+  before <- snapshot$before
+  if (!is.null(snapshot$path)) {
+    return(.git_index_restore_gert(snapshot$path, before, snapshot$staged))
+  }
+  plan <- .git_index_plan(snapshot)
+  current <- plan$current
+  paths <- plan$paths
+  edited <- plan$edited
   if (length(paths)) {
     hash <- strsplit(c(before, current)[[1L]], " ", fixed = TRUE)[[1L]][[2L]]
     reset <- paste0("0 ", strrep("0", nchar(hash)), "\t", paths)
-    restore <- before[index_paths(before) %in% paths]
+    restore <- before[.git_index_paths(before) %in% paths]
     input <- tempfile()
     on.exit(unlink(input))
     # --index-info requires LF even on Windows.
@@ -250,8 +269,8 @@
       stderr = TRUE,
       stdout = TRUE
     )
-    expected <- c(current[!index_paths(current) %in% paths], restore)
-    edited <- union(edited, differences(expected, .git_index_entries()))
+    expected <- c(current[!.git_index_paths(current) %in% paths], restore)
+    edited <- union(edited, .git_index_changes(expected, .git_index_entries()))
   }
   if (length(edited)) {
     stop(

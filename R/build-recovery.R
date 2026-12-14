@@ -98,6 +98,17 @@
   }
   ready <- FALSE
   on.exit(if (!ready) .build_recovery_cleanup(dir))
+  progress <- list(
+    root = root,
+    dir = dir,
+    attempt = Sys.getenv("PROJR_BUILD_LOCK"),
+    version = version,
+    run = Sys.getenv("PROJR_BUILD_UUID"),
+    profile = Sys.getenv("PROJR_PROFILE"),
+    commit = .yml_git_get_commit(NULL),
+    phase = "snapshot"
+  )
+  .recovery_write(progress)
   snapshot <- list()
   for (i in seq_along(recovery_dirs)) {
     path <- recovery_dirs[[i]]
@@ -185,6 +196,13 @@
   if (!file.rename(tmp, file.path(dir, "state.rds"))) {
     stop("Cannot finish the build recovery snapshot at ", dir, call. = FALSE)
   }
+  progress$state <- .recovery_hash(file.path(dir, "state.rds"))
+  progress$paths <- .recovery_paths(state)
+  progress$phase <- "preparation"
+  progress$head <- .recovery_head(root)
+  progress$history <- .recovery_history(root, version)
+  .recovery_write(progress)
+  state$progress <- progress
   .recovery_state[[key]] <- state
   ready <- TRUE
   invisible(TRUE)
@@ -249,8 +267,11 @@
   if (is.null(state)) {
     return(invisible(FALSE))
   }
-  # Cleanup cannot reopen rollback after the commit.
   rm(list = key, envir = .recovery_state)
+  .build_recovery_remove_snapshot(state)
+}
+
+.build_recovery_remove_snapshot <- function(state) {
   .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
   if (
     .build_recovery_cleanup(state$dir) != 0L ||
@@ -285,11 +306,13 @@
   saveRDS(snapshot, tmp, compress = FALSE)
   fs::file_move(tmp, file.path(state$dir, paste0(stage, "-index.rds")))
   .recovery_state[[key]]$staging <- snapshot
+  .recovery_checkpoint(paste(stage, "staging"), observe = FALSE)
   function(done = FALSE) {
     if (done) {
       .recovery_state[[key]]$staging <- NULL
     } else {
       .recovery_state[[key]]$staging$staged <- .git_index_read(path)
+      .recovery_checkpoint(paste(stage, "commit"), observe = FALSE)
     }
   }
 }
@@ -445,7 +468,19 @@
   if (is.null(state)) {
     return(invisible(FALSE))
   }
+  if (
+    state$progress$phase == "post commit" &&
+      (is.null(state$progress$head) ||
+        !identical(.recovery_head(state$root), state$progress$head))
+  ) {
+    rm(list = key, envir = .recovery_state)
+    message(
+      "The final commit may have landed. Files preserved. Inspect with projr_build_recover()."
+    )
+    return(invisible(FALSE))
+  }
   blocked <- restored <- character()
+  failed <- character()
   restore <- function(label, action) {
     tryCatch(
       {
@@ -454,6 +489,7 @@
         TRUE
       },
       error = function(error) {
+        failed <<- c(failed, label)
         blocked <<- c(
           blocked,
           paste0(label, " (", conditionMessage(error), ")")
@@ -508,7 +544,15 @@
   }
   if (length(blocked)) {
     # No later build may replay this attempt automatically.
-    rm(list = key, envir = .recovery_state)
+    on.exit(rm(list = key, envir = .recovery_state), add = TRUE)
+    if (safe) {
+      tryCatch(
+        .recovery_checkpoint("incomplete rollback", failed = failed),
+        error = function(e) {
+          message("Could not update recovery details: ", conditionMessage(e))
+        }
+      )
+    }
     message(
       if (length(restored)) {
         paste0(
@@ -525,7 +569,7 @@
         "\nInspect the recovery location at "
       },
       state$dir,
-      "."
+      ". Inspect and retry with projr_build_recover()."
     )
     return(invisible(FALSE))
   }

@@ -27,7 +27,8 @@ lock alone during confirmation. A client that bypasses the unlock guard
 could replace the lock between the final check and deletion.
 }
 \details{
-Recovery snapshots and pending publications stay in the checkout. Check
+Recovery snapshots and pending publications stay in the checkout. Use
+\code{\link[=projr_build_recover]{projr_build_recover()}} to inspect unresolved attempts. Check
 whether the build commit landed before restoring files from a snapshot.
 A crash after the commit can leave a snapshot of the old state.
 Use the archive recovery instructions in \code{vignette("collaboration")} for
