@@ -76,6 +76,26 @@
   stats::setNames(stamps, paths)
 }
 
+# Hooks can add glob matches. A later stage can still supply missing files.
+.files_check_before_clear <- function(stages) {
+  if (!length(stages)) {
+    return(invisible(NULL))
+  }
+  output <- .build_files_outputs()
+  if (length(output)) {
+    for (stage in stages) {
+      files <- .stage_files(
+        stage$file_patterns,
+        stage$id,
+        glob = TRUE,
+        required = FALSE
+      )
+      .files_check_stage_outputs(files, output)
+    }
+  }
+  invisible(NULL)
+}
+
 .build_files_preflight <- function(
   engines,
   stages,

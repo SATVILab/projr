@@ -724,6 +724,13 @@ test_that("stage globs follow files supplied by hooks and earlier stages", {
     expect_identical(readLines("params-a.txt"), "original")
   }
 
+  # A replay always clears individual outputs after the same pre-hooks.
+  unlink("params-b.txt")
+  expect_error(.reproduce_render("v0.0.1"), "Stage input.*params-b.txt.*output")
+  expect_identical(readLines("params-b.txt"), "created")
+  expect_false(file.exists("producer"))
+  unlink("params-b.txt")
+
   writeLines(c(config, output), "_projr.yml")
   writeLines("writeLines('created', 'params-b.txt')", "prepare.R")
   expect_error(

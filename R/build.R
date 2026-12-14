@@ -1044,20 +1044,8 @@ projr_build_dev <- function(
   # For dev builds, use dev.hooks; for production builds, use build.hooks
   .build_pre_hooks_run(.is_dev_build(bump_component))
 
-  # Hooks can add glob matches. Later stages can still supply missing files.
-  if (output_run && length(stages) && clear_output != "never") {
-    output <- .build_files_outputs()
-    if (length(output)) {
-      for (stage in stages) {
-        files <- .stage_files(
-          stage$file_patterns,
-          stage$id,
-          glob = TRUE,
-          required = FALSE
-        )
-        .files_check_stage_outputs(files, output)
-      }
-    }
+  if (output_run && clear_output != "never") {
+    .files_check_before_clear(stages)
   }
 
   # Commit the checkout as it stands, before this build sets its version or
