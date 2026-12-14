@@ -397,6 +397,84 @@ test_that("large S3 uploads go in parts and downloads stream to disk", {
   })
 })
 
+test_that("S3 clients distinguish effective settings within an operation", {
+  skip_if(.is_test_select())
+  restore <- .s3_client_scope()
+  withr::defer(restore())
+  local_mocked_bindings(
+    .s3_new_client = function(config) list(id = new.env(), config = config),
+    .s3_profile_credentials = function(profile) list(access_key_id = "fake")
+  )
+  target <- list(bucket = "b", endpoint = "https://s3.example.org")
+  client <- .s3_client(target)
+  expect_true(client$config$s3_force_path_style)
+  expect_identical(
+    .s3_client(c(target, list("path-style" = TRUE, region = "us-east-1"))),
+    client
+  )
+  virtual <- .s3_client(c(target, list("path-style" = FALSE)))
+  expect_false(virtual$config$s3_force_path_style)
+  expect_false(identical(client, virtual))
+  .s3_client(c(target, list(region = "eu-west-2")))
+  .s3_client(list(bucket = "b", endpoint = "https://other.example.org"))
+  .s3_client(c(target, list("aws-profile" = "first")))
+  .s3_client(c(target, list("aws-profile" = "second")))
+  expect_length(.s3_state$clients, 6L)
+
+  nested <- function() {
+    reset <- .s3_client_scope()
+    on.exit(reset())
+    .s3_client(target)
+  }
+  expect_false(identical(nested(), client))
+  expect_identical(.s3_client(target), client)
+})
+
+test_that("S3 clients refresh between standalone reads and failed builds", {
+  skip_if(.is_test_select())
+  skip_if(.is_test_cran())
+  project <- .test_s3_project(
+    list(bucket = "b", "aws-profile" = "study"),
+    list()
+  )
+  path <- withr::local_tempfile()
+  withr::local_envvar(AWS_SHARED_CREDENTIALS_FILE = path)
+  rotate <- function(key) {
+    writeLines(
+      c(
+        "[study]",
+        paste("aws_access_key_id =", key),
+        "aws_secret_access_key = fake-secret"
+      ),
+      path
+    )
+  }
+  used <- character()
+  local_mocked_bindings(.s3_new_client = function(config) {
+    used <<- c(used, config$credentials$creds$access_key_id)
+    list(
+      put_object = function(IfNoneMatch, ...) stop("unexpected upload"),
+      head_bucket = function(...) list(),
+      head_object = function(...) stop("NoSuchKey"),
+      list_objects_v2 = function(...) stop("simulated list failure")
+    )
+  })
+  rotate("one")
+  check <- projr_get_check("s3", remote = "store", label = "raw-data")
+  expect_match(check$directories$detail, "simulated list failure")
+  expect_null(.s3_state$clients)
+  rotate("two")
+  expect_error(
+    projr_get("s3", remote = "store", label = "raw-data"),
+    "simulated list failure"
+  )
+  expect_null(.s3_state$clients)
+  rotate("three")
+  expect_error(projr_build_patch(project = project), "simulated list failure")
+  expect_null(.s3_state$clients)
+  expect_identical(used, c("one", "two", "three"))
+})
+
 test_that("S3 presigning uses the remote profile and signs PUT checksums", {
   skip_if(.is_test_select())
   skip_if_not_installed("paws.storage")

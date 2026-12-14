@@ -190,6 +190,8 @@ projr_get_github <- function(
   overwrite,
   snapshot = NULL
 ) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   .assert_string(out, TRUE)
   .assert_flag(overwrite, TRUE)
   workspace <- tempfile("projr-get-")

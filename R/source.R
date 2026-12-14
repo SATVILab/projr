@@ -99,6 +99,8 @@ projr_source <- function(
   root = NULL,
   files = NULL
 ) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   .assert_flag(log, TRUE)
   .log_session(
     "source",

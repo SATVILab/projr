@@ -80,6 +80,8 @@ projr_restore <- function(
   destination = NULL,
   clear = FALSE
 ) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   .assert_chr(label)
   .assert_string(destination)
   .assert_flag(clear, TRUE)
@@ -95,7 +97,7 @@ projr_restore <- function(
     if (!is.null(current)) return(invisible(current))
   }
   release <- .build_lock_acquire(root)
-  on.exit(release())
+  on.exit(release(), add = TRUE)
   .project_state_upgrade(root)
   .restore_checkout(label, version, destination, clear, check_only = FALSE)
 }

@@ -55,6 +55,18 @@
   target
 }
 
+# Nested operations get fresh clients and return the caller's cache on exit.
+.s3_client_scope <- function() {
+  outer <- .s3_state$clients
+  .s3_state$clients <- list()
+  function() .s3_state$clients <- outer
+}
+
+.s3_new_client <- function(config) {
+  .dep_install_only("paws.storage")
+  paws.storage::s3(config = config)
+}
+
 .s3_client <- function(target = .s3_target()) {
   # Completed destinations represent the bucket root with an empty prefix.
   if (identical(target[["prefix"]], "")) {
@@ -62,7 +74,6 @@
   }
   # Historical build records also reach this client during retrieval.
   .yml_check_remote_s3(target, "S3 remote")
-  .dep_install_only("paws.storage")
   config <- list(
     region = target[["region"]] %||% "us-east-1",
     # Older paws clients default to legacy signing for presigned URLs.
@@ -74,24 +85,26 @@
   if (!is.null(target[["endpoint"]])) {
     config$endpoint <- target[["endpoint"]]
   }
-  if (!is.null(target[["aws-profile"]])) {
+  profile <- target[["aws-profile"]]
+  # Key only the effective settings, before adding credentials.
+  key <- digest::digest(list(config, profile), algo = "sha256")
+  client <- .s3_state$clients[[key]]
+  if (!is.null(client)) {
+    return(client)
+  }
+  if (!is.null(profile)) {
     # paws lets AWS_ACCESS_KEY_ID override a named profile; read the profile's
     # keys so that a remote naming one always uses it, and several remotes
     # can use different services' credentials in one project.
     config$credentials <- list(
-      creds = .s3_profile_credentials(target[["aws-profile"]])
+      creds = .s3_profile_credentials(profile)
     )
   }
-  key <- paste(
-    target[["endpoint"]] %||% "",
-    config$region,
-    target[["aws-profile"]] %||% "",
-    sep = "\r"
-  )
-  .s3_state$clients <- .s3_state$clients %||% list()
-  .s3_state$clients[[key]] <- .s3_state$clients[[key]] %||%
-    paws.storage::s3(config = config)
-  .s3_state$clients[[key]]
+  client <- .s3_new_client(config)
+  if (!is.null(.s3_state$clients)) {
+    .s3_state$clients[[key]] <- client
+  }
+  client
 }
 
 .s3_bucket <- function(target = .s3_target()) {

@@ -869,6 +869,8 @@
 #' projr_publish_retry(project = ".", version = "1.2.3")
 #' }
 projr_publish_retry <- function(project = NULL, version = NULL) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   .assert_string(version)
   old <- setwd(.build_prepare_project(project, initialize = FALSE))
   on.exit(setwd(old), add = TRUE)

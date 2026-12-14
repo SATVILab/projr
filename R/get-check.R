@@ -58,6 +58,8 @@
 #' projr_get_check("github", repo = "owner/analysis@main", verify = TRUE)
 #' }
 projr_get_check <- function(type, ..., verify = FALSE) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   .assert_in_single(type, .opt_remote_get_type(), TRUE)
   .assert_flag(verify, TRUE)
   switch(
@@ -123,6 +125,8 @@ projr_restore_check <- function(
   destination = NULL,
   verify = FALSE
 ) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   .assert_chr(label)
   .assert_string(destination)
   .assert_flag(verify, TRUE)

@@ -438,6 +438,8 @@ projr_build_dev <- function(
   caller_dir = getwd(),
   clear_staging = NULL
 ) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   restore_prepared <- .pub_prepared_scope()
   on.exit(restore_prepared(), add = TRUE)
   # A build in another checkout needs its own profile and version settings.
