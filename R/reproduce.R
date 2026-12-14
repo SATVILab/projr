@@ -112,6 +112,8 @@ projr_reproduce <- function(
   finish,
   inspect_sources = TRUE
 ) {
+  restore_clients <- .s3_client_scope()
+  on.exit(restore_clients(), add = TRUE)
   .assert_string(destination, TRUE)
   .assert_chr(cache, TRUE)
   .assert_directory_labels(cache)
