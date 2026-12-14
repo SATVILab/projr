@@ -194,8 +194,7 @@ test_that("manifest query functions handle edge cases", {
     path = dir_test,
     code = {
       # Test: Empty manifest
-      empty_changes <- projr_manifest_changes()
-      expect_identical(nrow(empty_changes), 0L)
+      expect_error(projr_manifest_changes(), "No completed build")
 
       empty_range <- projr_manifest_range()
       expect_identical(nrow(empty_range), 0L)
@@ -204,6 +203,7 @@ test_that("manifest query functions handle edge cases", {
       expect_identical(nrow(empty_last), 0L)
 
       # Create a single version
+      projr_version_set("1.0.0")
       .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
@@ -214,9 +214,7 @@ test_that("manifest query functions handle edge cases", {
       same_version <- projr_manifest_changes(version, version)
       expect_identical(nrow(same_version), 0L)
 
-      # Test: NULL version parameters (should use defaults)
-      changes_default <- projr_manifest_changes()
-      expect_true(is.data.frame(changes_default))
+      expect_error(projr_manifest_changes(), "No previous completed build")
 
       range_default <- projr_manifest_range()
       expect_true(is.data.frame(range_default))
@@ -378,12 +376,7 @@ test_that(".manifest_query_compare_versions handles empty and NA hashes", {
       )
 
       # Test: Compare versions with empty and NA hashes
-      result <- .manifest_query_compare_versions(
-        files_from,
-        files_to,
-        "v0.0.0",
-        "v0.0.1"
-      )
+      result <- .manifest_query_compare_versions(files_from, files_to)
 
       # file1.txt should be modified (normal hash change)
       file1 <- result[result$fn == "file1.txt", ]
@@ -603,7 +596,7 @@ test_that("directory and file queries preserve history when a snapshot recurs", 
     project,
     {
       projr_version_set("1.0.10")
-      versions <- c("v1.0.0-1", "v1.0.2", "v1.0.10")
+      versions <- c("v1.0.0", "v1.0.2", "v1.0.10")
       rows <- data.frame(
         label = "output",
         fn = "results.csv",
@@ -765,5 +758,202 @@ test_that("range compacts repeated snapshots while preserving their order", {
       nrow(.manifest_query_range_rows("1.1", "1.6", snapshot_bounds = TRUE)),
       4L
     )
+  })
+})
+
+test_that("both comparisons select completed builds before paths or labels", {
+  project <- .test_setup_project(git = FALSE)
+  usethis::with_project(project, {
+    rows <- read.csv(
+      text = "label,fn,version,hash
+output,,v1.0.0,
+output,move,v1.2.0,same
+output,gone,v1.2.0,old
+output,,v2.0.0,
+raw-data,move,v2.0.0,same
+files-raw-survey,survey-2025.csv,v2.0.0,new
+output,dev,v1.2.0-1,dev
+output,dev,v2.0.0.9000,dev"
+    )
+    write.csv(rows, "manifest.csv", row.names = FALSE)
+    writeLines("files: {raw-survey: survey-*.csv}", "_projr.yml")
+
+    check <- function() {
+      changes <- projr_manifest_changes()
+      expect_identical(changes, projr_manifest_changes("1.2.0", "v2.0.0"))
+      expect_identical(
+        sort(changes$fn),
+        c("gone", "move", "move", "survey-2025.csv")
+      )
+      expect_identical(
+        projr_manifest_changes(label = "raw-data")$change_type,
+        "added"
+      )
+      expect_identical(
+        projr_manifest_changes("first")$hash_to |> sort(),
+        c("new", "same")
+      )
+      expect_identical(
+        projr_manifest_changes(version_to = "previous"),
+        projr_manifest_changes("first", "1.2.0")
+      )
+      expect_error(projr_manifest_changes(version_to = "first"), "No previous")
+      expect_error(projr_manifest_changes("1.1.0"), "No recorded build")
+      for (fn in unique(changes$fn)) {
+        file <- projr_manifest_file_changed(fn)
+        expect_true(all(file$changed))
+        expected <- changes[changes$fn == fn, ]
+        rownames(expected) <- NULL
+        expect_identical(file[names(changes)], expected)
+      }
+      expect_identical(
+        projr_manifest_file_changed("move", "output")$change_type,
+        "removed"
+      )
+      expect_identical(
+        projr_manifest_file_changed("move", "raw-data")$change_type,
+        "added"
+      )
+      expect_identical(
+        projr_manifest_file_changed("gone", version_to = "1.2.0")$change_type,
+        "added"
+      )
+      expect_identical(
+        projr_manifest_file_changed(
+          "gone",
+          version_from = "previous",
+          version_to = "previous"
+        ),
+        projr_manifest_file_changed(
+          "gone",
+          version_from = "first",
+          version_to = "1.2.0"
+        )
+      )
+      expect_identical(
+        projr_manifest_file_changed(
+          "move",
+          version_from = "latest",
+          version_to = "first"
+        )$change_type,
+        "removed"
+      )
+      changes
+    }
+    legacy <- check()
+    writeLines("new file", "survey-2026.csv")
+    writeLines("files: {raw-survey: survey-2026*.csv}", "_projr.yml")
+    expect_identical(projr_manifest_changes(), legacy)
+    .manifest_store_write(rows[FALSE, ])
+    current <- check()
+    writeLines("files: {raw-survey: survey-*.csv}", "_projr.yml")
+    expect_identical(projr_manifest_changes(), current)
+    expect_identical(nrow(projr_manifest_file_changed("survey-2026.csv")), 0L)
+
+    # A completed build with no hashed labels has no entries in any index.
+    fs::dir_create(".projr/builds")
+    writeLines('{"version":"v2.0.1"}', ".projr/builds/v2.0.1.json")
+    expect_identical(projr_manifest_file_changed("move")$change_type, "removed")
+    expect_identical(
+      sort(projr_manifest_changes()$fn),
+      c("move", "survey-2025.csv")
+    )
+  })
+})
+
+test_that("a repeated file list expands only at the two endpoints", {
+  project <- .test_setup_project(git = FALSE)
+  usethis::with_project(project, {
+    versions <- paste0("v1.0.", 1:100)
+    .manifest_store_write(data.frame(
+      label = "output",
+      version = versions,
+      fn = "same",
+      hash = "hash"
+    ))
+    expand <- .manifest_store_expand
+    local_mocked_bindings(.manifest_store_expand = function(index, ...) {
+      expect_identical(index$version, versions[99:100])
+      expand(index, ...)
+    })
+    default <- projr_manifest_changes()
+    expect_identical(default, .zero_tbl_get_manifest_changes())
+    expect_identical(default, projr_manifest_changes("1.0.99", "1.0.100"))
+    expect_identical(projr_manifest_file_changed("same")$changed, FALSE)
+  })
+})
+
+test_that("rewinding VERSION leaves comparisons on the highest completed builds", {
+  skip_if(.is_test_cran())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  writeLines(
+    c(
+      "directories: {raw-data: {path: raw}}",
+      "build: {git: false, renv: never, scripts: []}"
+    ),
+    "_projr.yml"
+  )
+  dir.create("raw")
+  writeLines("0.4.6", "VERSION")
+  writeLines("one", "raw/higher")
+  expect_true(projr_build_patch(project = project))
+  projr_version_set("0.0.1")
+  expect_true(file.rename("raw/higher", "raw/lower"))
+  expect_true(projr_build_patch(project = project))
+  expect_identical(projr_version_get(), "0.0.2")
+  expect_identical(.restore_build_version(NULL), "v0.0.2")
+  expect_identical(projr_buildlog()$version, "v0.4.7")
+  expect_identical(projr_manifest_changes()$fn, c("higher", "lower"))
+  expect_identical(projr_manifest_file_changed("lower")$change_type, "removed")
+
+  projr_version_set("0.4.7")
+  local_mocked_bindings(.build_buildlog_add = function(...) {
+    stop("failed after hashing")
+  })
+  expect_error(projr_build_patch(project = project), "failed after hashing")
+  expect_identical(projr_manifest_changes()$fn, c("higher", "lower"))
+})
+
+test_that("the same versions on separate branch histories stay independent", {
+  for (branch in c("main", "maintenance")) {
+    project <- .test_setup_project(git = FALSE, base_name = branch)
+    usethis::with_project(project, {
+      rows <- data.frame(
+        label = rep(c("output", "raw-data"), each = 2),
+        fn = "result",
+        version = c("v1.2.0", "v1.2.1"),
+        hash = c("base", branch, "raw", "raw")
+      )
+      write.csv(rows, "manifest.csv", row.names = FALSE)
+      check <- function() {
+        expect_identical(projr_manifest_changes()$hash_to, branch)
+        file <- projr_manifest_file_changed("result")
+        expect_identical(file$hash_to, c(branch, "raw"))
+        expect_identical(file$changed, c(TRUE, FALSE))
+      }
+      check()
+      .manifest_store_write(rows[FALSE, ])
+      check()
+    })
+  }
+})
+
+
+test_that("short version formats skip dotted development entries in legacy history", {
+  project <- .test_setup_project(git = FALSE)
+  usethis::with_project(project, {
+    writeLines("settings: {version-format: major.minor.9000}", "_projr.yml")
+    rows <- data.frame(
+      label = "output",
+      fn = "x",
+      version = c("1.2", "1.9", "1.9.9000"),
+      hash = c("a", "b", "dev")
+    )
+    write.csv(rows, "manifest.csv", row.names = FALSE)
+    expect_identical(projr_manifest_changes()$hash_to, "b")
+    expect_identical(projr_manifest_file_changed("x")$hash_from, "a")
+    write.csv(rbind(rows, rows[2L, ]), "manifest.csv", row.names = FALSE)
+    expect_error(projr_manifest_changes(), "Multiple manifest entries")
   })
 })

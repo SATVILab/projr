@@ -13,13 +13,13 @@ projr_manifest_range(version_start = NULL, version_end = NULL, label = NULL)
 projr_manifest_last_change(version = NULL)
 }
 \arguments{
-\item{version_from}{character.
-Starting version (e.g., "0.0.1" or "v0.0.1").
-If NULL, uses the earliest version in the manifest.}
+\item{version_from}{character. Starting version with an optional \code{v} prefix,
+\code{"first"}, \code{"latest"} or \code{"previous"} (the default). Here \code{"previous"}
+selects the completed build immediately before \code{version_to}.}
 
-\item{version_to}{character.
-Ending version (e.g., "0.0.2" or "v0.0.2").
-If NULL, uses the current project version.}
+\item{version_to}{character. Ending version with an optional \code{v} prefix,
+\code{"first"}, \code{"latest"} (the default) or \code{"previous"}. Here \code{"previous"}
+selects the completed build before the latest.}
 
 \item{label}{character.
 Optional directory label to filter by.}
@@ -76,6 +76,20 @@ inspect. Production builds record each directory's history under
 \verb{.projr/manifests/}. Builds with identical filenames and file contents
 share one file list for that directory. Older projects can also be queried
 from their root \code{manifest.csv}.
+
+\code{\link[=projr_manifest_changes]{projr_manifest_changes()}} and \code{\link[=projr_manifest_file_changed]{projr_manifest_file_changed()}} now
+compare the two highest completed production versions in this checkout
+by default. Resolve the end first, then its predecessor, before filtering
+by label or filename. A build that reused a snapshot still counts.
+Without a preceding build the comparison stops with an error. Identical
+snapshots yield no changes and matching files are reported as unchanged.
+To compare the full history, use
+\code{projr_manifest_changes(version_from = "first", version_to = "latest")}.
+
+The checkout's \code{\link[=projr_version_get]{projr_version_get()}} can be lower than the highest
+completed version. \code{\link[=projr_restore]{projr_restore()}} uses the checkout's stable version
+by default, falling back to the build log for a development version.
+\code{\link[=projr_buildlog]{projr_buildlog()}} selects the highest numbered JSON record by default.
 
 To retrieve the files recorded for a build, use \code{\link[=projr_get_local]{projr_get_local()}} or
 \code{\link[=projr_get_github]{projr_get_github()}}.
