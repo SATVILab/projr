@@ -441,6 +441,76 @@ test_that("an index edited after staging blocks only the changed entry", {
   )
 })
 
+test_that("intent to add stops staging before it can turn into an empty file", {
+  skip_if(Sys.which("git") == "")
+  project <- .test_recovery_project()
+  git <- function(...) processx::run("git", c(...))$stdout
+  git("init")
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE)
+  config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "marker")', "pre.R")
+  writeLines("draft", "draft.txt")
+  git("add", "-N", "draft.txt")
+  expect_error(projr_build_patch(project = project), "intent to add.*draft.txt")
+  expect_false(file.exists("marker"))
+  before <- git("status", "--porcelain")
+  .build_recovery_start(project)
+  expect_error(.build_recovery_git_index("pre"), "intent to add.*draft.txt")
+  expect_true(.build_recovery_restore())
+  expect_identical(git("diff", "--cached", "--name-only"), "")
+  expect_identical(git("status", "--porcelain"), before)
+
+  git("add", "draft.txt")
+  git(
+    "-c",
+    "user.name=projr test",
+    "-c",
+    "user.email=projr@example.org",
+    "commit",
+    "-m",
+    "Track draft"
+  )
+  git("rm", "--cached", "draft.txt")
+  git("add", "-N", "draft.txt")
+  expect_error(.git_index_check_intent(), "draft.txt")
+})
+
+test_that("restoring staging never displaces a later file or its parent", {
+  skip_if(Sys.which("git") == "")
+  project <- .test_recovery_project()
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  git("init")
+  dir.create("a")
+  writeLines("before", "a/file")
+  writeLines("before", "b")
+  git("add", "a", "b", "VERSION")
+  .build_recovery_start(project)
+  staged <- .build_recovery_git_index("post")
+  unlink(c("a", "b"), recursive = TRUE)
+  writeLines("0.0.2", "VERSION")
+  git("add", "--update")
+  file.create("empty")
+  git("add", "empty")
+  staged()
+  git("rm", "--cached", "empty")
+  git("add", "-N", "empty")
+  dir.create("b")
+  writeLines("later", "b/file")
+  writeLines("later", "a")
+  git("add", "a", "b")
+  expect_message(
+    expect_false(.build_recovery_restore()),
+    "Git staging.*a/file.*b"
+  )
+  expect_identical(git("show", ":a"), "later")
+  expect_identical(git("show", ":b/file"), "later")
+  expect_identical(.git_index_intent(), "empty")
+  expect_identical(git("show", ":VERSION"), "0.0.1")
+  expect_true(dir.exists(".projr/recovery"))
+})
+
 test_that("gert without Git restores an unchanged index and protects later staging", {
   skip_if_not_installed("gert")
   project <- .test_recovery_project()
@@ -524,6 +594,49 @@ test_that("rollback removes new files and empty directories but preserves unexpe
   expect_identical(readLines("CITATION.cff/keep.txt"), "unexpected")
   expect_false(file.exists("codemeta.json"))
   expect_true(dir.exists(".projr/recovery"))
+})
+
+test_that("a damaged backup leaves its destination untouched", {
+  project <- .test_recovery_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "single.txt")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("original", "single.txt")
+  .build_recovery_start(project, version = "0.0.2")
+  state <- readRDS(list.files(
+    ".projr/recovery",
+    "state.rds",
+    full.names = TRUE,
+    recursive = TRUE
+  ))
+  backup <- Filter(function(x) basename(x$path) == "_output", state$dirs)[[1L]]
+  unlink(file.path(backup$copy, "old.txt"))
+  writeLines("corrupt", state$output_files[["single.txt"]])
+  writeLines("current", "single.txt")
+  writeLines("current", "_output/old.txt")
+  writeLines("0.0.2", "VERSION")
+  expect_message(
+    expect_false(.build_recovery_restore()),
+    "_output.*backup.*single.txt.*backup"
+  )
+  expect_identical(readLines("single.txt"), "current")
+  expect_identical(readLines("_output/old.txt"), "current")
+  expect_identical(readLines("VERSION"), "0.0.1")
+  expect_true(dir.exists(".projr/recovery"))
+})
+
+test_that("original output links are restored as links without following them", {
+  skip_on_os("windows")
+  project <- .test_recovery_project()
+  fs::link_create("old.txt", "_output/link")
+  fs::link_create("absent", "_output/dangling")
+  .build_recovery_start(project)
+  unlink("_output", recursive = TRUE)
+  expect_true(.build_recovery_restore())
+  expect_identical(readLines("_output/old.txt"), "old")
+  expect_identical(Sys.readlink("_output/link"), "old.txt")
+  expect_identical(Sys.readlink("_output/dangling"), "absent")
+  expect_false(dir.exists(".projr/recovery"))
 })
 
 test_that("a failed copy keeps its backup and allows other files to recover", {

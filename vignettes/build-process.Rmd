@@ -85,7 +85,10 @@ final output and docs directories inside the project, package `data/` and
 files, `renv.lock`, `NAMESPACE` and `man/`). It removes any of those files and
 directories the build created. If Git rejects a commit, projr restores staging
 to its state just before that attempt, including partially staged edits.
-It checks each managed path separately. If a link, an unexpected directory
+If you used `git add -N`, stage or unstage those files before building.
+Projr cannot restore their intent-to-add flag from the saved index entries.
+
+Projr checks each managed path separately. If a link, an unexpected directory
 or a later edit to the index prevents recovery, projr reports the affected
 paths and keeps the backup. Inspect those paths and run `git diff --cached`
 before committing again.

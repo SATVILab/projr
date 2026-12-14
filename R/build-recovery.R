@@ -99,6 +99,7 @@
       path = path,
       copy = copy,
       existed = existed,
+      signature = if (existed) .build_recovery_signature(path, reserved),
       reserved = reserved
     )
   }
@@ -140,6 +141,12 @@
     files = contents,
     metadata = metadata,
     output_files = output_copies,
+    output_hashes = .hash_file(
+      output_targets[!is.na(output_copies)],
+      "cpp",
+      1L,
+      "blake3"
+    ),
     index_paths = index_paths,
     index_entries = if (
       .git_system_get() == "git" && .git_repo_check_exists()
@@ -235,6 +242,9 @@
   }
   path <- if (!.git_system_check_git()) {
     file.path(.git_directory(state$root), "index")
+  } else {
+    .git_index_check_intent()
+    NULL
   }
   snapshot <- list(path = path, before = .git_index_read(path))
   .path_check_no_links(state$root, fs::path_rel(state$dir, state$root))
@@ -251,6 +261,21 @@
   }
 }
 
+.build_recovery_signature <- function(path, reserved) {
+  signature <- .stage_directory(
+    path,
+    "blake3",
+    "cpp",
+    1L,
+    exclude = if (length(reserved)) reserved,
+    preserve_links = TRUE
+  )
+  if (is.null(signature) || is.na(signature)) {
+    stop("missing or unsafe directory: ", path)
+  }
+  signature
+}
+
 .build_recovery_restore_dir <- function(state, entry) {
   path <- entry$path
   .path_check_no_links(state$root, fs::path_rel(path, state$root))
@@ -262,14 +287,15 @@
   if (length(store)) {
     stop("CAS store at ", store)
   }
-  signature <- function(dir) {
-    .stage_directory(dir, "blake3", "cpp", 1L, exclude = entry$reserved)
-  }
   if (entry$existed) {
     .path_check_no_links(state$dir, basename(entry$copy))
-    saved <- signature(entry$copy)
-    if (is.null(saved) || is.na(saved)) {
-      stop("missing or unsafe directory backup")
+    if (
+      !identical(
+        .build_recovery_signature(entry$copy, entry$reserved),
+        entry$signature
+      )
+    ) {
+      stop("directory backup differs from the original")
     }
   }
   if (dir.exists(path)) {
@@ -288,7 +314,12 @@
   if (entry$existed) {
     fs::dir_create(dirname(path))
     .build_recovery_copy_dir(entry$copy, path, entry$reserved)
-    if (!identical(signature(path), saved)) {
+    if (
+      !identical(
+        .build_recovery_signature(path, entry$reserved),
+        entry$signature
+      )
+    ) {
       stop("restored directory differs from the backup")
     }
   }
@@ -322,12 +353,18 @@
   if (dir.exists(path)) {
     stop("expected a file, found a directory")
   }
-  fs::dir_create(dirname(path))
   if (!is.null(copy)) {
     .path_check_no_links(state$dir, basename(copy))
-    if (!isTRUE(fs::is_file(copy, follow = FALSE))) {
-      stop("missing or unsafe file backup")
+    matches <- function(file) {
+      identical(
+        .hash_file(file, "cpp", 1L, "blake3")[[1L]],
+        state$output_hashes[[path]]
+      )
     }
+    if (!isTRUE(fs::is_file(copy, follow = FALSE)) || !matches(copy)) {
+      stop("missing, unsafe or changed file backup")
+    }
+    fs::dir_create(dirname(path))
     if (
       !file.copy(
         copy,
@@ -336,11 +373,12 @@
         copy.mode = TRUE,
         copy.date = TRUE
       ) ||
-        length(unique(.hash_file(c(copy, path), "cpp", 1L, "blake3"))) != 1L
+        !matches(path)
     ) {
       stop("could not restore the saved output")
     }
   } else if (!file.exists(path) || !identical(bytes, .pub_file_bytes(path))) {
+    fs::dir_create(dirname(path))
     writeBin(bytes, path)
     if (!identical(bytes, .pub_file_bytes(path))) {
       stop("restored file differs from the backup")

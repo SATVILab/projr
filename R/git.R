@@ -130,6 +130,31 @@
   )
 }
 
+# ls-files --stage cannot distinguish git add -N from an empty staged file.
+.git_index_intent <- function() {
+  files <- function(flag) {
+    .git_run_write(
+      c("diff", "--cached", "--name-status", "--no-renames", flag),
+      stdout = TRUE
+    )
+  }
+  visible <- files("--ita-visible-in-index")
+  invisible <- files("--ita-invisible-in-index")
+  # An old tracked path can change from a modification to a deletion.
+  changed <- union(setdiff(visible, invisible), setdiff(invisible, visible))
+  unique(sub("^[^\t]*\t", "", changed))
+}
+
+.git_index_check_intent <- function() {
+  pending <- .git_index_intent()
+  if (length(pending)) {
+    stop(
+      "Stage or unstage files marked with intent to add before building: ",
+      paste(pending, collapse = ", ")
+    )
+  }
+}
+
 .git_index_read <- function(path) {
   if (is.null(path)) {
     return(.git_index_entries())
@@ -188,7 +213,26 @@
     differences(before, staged),
     differences(before, current)
   )
-  edited <- intersect(changed, differences(staged, current))
+  later <- union(differences(staged, current), .git_index_intent())
+  edited <- intersect(changed, later)
+  # update-index silently replaces a staged file with a directory or vice versa.
+  # Strip Git's outer quotes for the prefix comparison only.
+  unquote <- function(paths) sub('^"(.*)"$', "\\1", paths)
+  keep <- unquote(intersect(later, index_paths(current)))
+  if (length(keep)) {
+    original <- intersect(changed, index_paths(before))
+    collision <- vapply(
+      unquote(original),
+      function(path) {
+        any(
+          startsWith(keep, paste0(path, "/")) |
+            startsWith(path, paste0(keep, "/"))
+        )
+      },
+      logical(1L)
+    )
+    edited <- union(edited, original[collision])
+  }
   paths <- setdiff(changed, edited)
   if (length(paths)) {
     hash <- strsplit(c(before, current)[[1L]], " ", fixed = TRUE)[[1L]][[2L]]
@@ -206,10 +250,8 @@
       stderr = TRUE,
       stdout = TRUE
     )
-    edited <- c(
-      edited,
-      intersect(paths, differences(before, .git_index_entries()))
-    )
+    expected <- c(current[!index_paths(current) %in% paths], restore)
+    edited <- union(edited, differences(expected, .git_index_entries()))
   }
   if (length(edited)) {
     stop(

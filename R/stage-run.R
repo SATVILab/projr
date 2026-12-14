@@ -55,7 +55,8 @@
   algorithm = .yml_settings_hash_algorithm(),
   engine = .yml_settings_hash_engine(),
   cores = .yml_settings_hash_cores(),
-  exclude = NULL
+  exclude = NULL,
+  preserve_links = FALSE
 ) {
   if (!dir.exists(path)) {
     if (file.exists(path) || fs::is_link(path)) {
@@ -75,10 +76,10 @@
   }
   entries <- sort(as.character(entries), method = "radix")
   types <- as.character(fs::file_info(entries, follow = FALSE)$type)
-  if (!all(types %in% c("file", "directory"))) {
+  if (!all(types %in% c("file", "directory", if (preserve_links) "symlink"))) {
     return(NA_character_)
   }
-  .stage_digest(list(
+  signature <- list(
     names = as.character(fs::path_rel(entries, start = path)),
     types = types,
     hashes = unname(.hash_file(
@@ -87,7 +88,12 @@
       engine = engine,
       cores = cores
     ))
-  ))
+  )
+  # Only checkout recovery copies symlinks. Keep existing stage digests stable.
+  if (any(types == "symlink")) {
+    signature$links <- as.character(fs::link_path(entries[types == "symlink"]))
+  }
+  .stage_digest(signature)
 }
 
 .stage_directories <- function(labels, staged_only = character()) {

@@ -60,6 +60,9 @@
     return(invisible(FALSE))
   }
   .build_git_require_repo()
+  if (.git_system_check_git()) {
+    .git_index_check_intent()
+  }
   if (.yml_git_get_push(NULL)) {
     .git_publication_target()
   }
