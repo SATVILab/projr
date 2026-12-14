@@ -26,7 +26,27 @@ for the selected 0.x submission. Keep the logs and SHA-256 of the tarball.
   the email. Track feedback under #1251. Keep release and tag approval separate.
 -->
 
-## Test environments and R CMD check results
+## Development rehearsal on 14 December 2026
+
+Replace this section with the results for the selected submission candidate.
+The rehearsal used the development checkout at `447788d6` (version field
+0.26.0), Ubuntu 26.04 x86_64, R 4.6.2, TinyTeX and HTML Tidy 5.8.0.
+Both commands checked the same local source tarball, SHA-256
+`52a571cceaf48b35bd09012e2cbe94562f58508e36f2102d6e9dd1f2cd4cb075`.
+
+| Command | Test time | Passed | Skipped | Errors | Warnings | Notes |
+|---|---:|---:|---:|---:|---:|---:|
+| `R CMD check --as-cran` | 24.3 s | 1,094 | 18 | 0 | 0 | 1 |
+| `R CMD check --as-cran --run-donttest` | 25.1 s | 1,094 | 18 | 0 | 0 | 1 |
+
+The counts refer to testthat expectations. Both checks reported only
+“New submission”. The manuals, examples and rebuilt vignettes passed.
+Neither run left temporary files. The disposable home contained the empty
+R library directories and a Git configuration file. A separate startup
+probe reproduced these with R and gert respectively. Running the installed
+examples on their own left the home and temporary directories unchanged.
+
+## Candidate environments and R CMD check results
 
 * Version, commit and source tarball SHA-256 pending.
 * Local OS, R version, flags, elapsed test time and results pending.
