@@ -63,105 +63,106 @@ projr_build_check_packages <- function(profile = NULL) {
   engines,
   render_missing = character()
 ) {
-  # Collect all packages that will be needed during the build
-  pkg_required <- character(0)
-
-  # Check for packages needed by build engines
-  pkg_required <- c(
-    pkg_required,
-    .build_check_packages_engine(profile, engines)
-  )
-
-  # Check for packages needed by remote destinations
-  pkg_required <- c(pkg_required, .build_check_packages_remote(profile))
-
-  # Check packages required for citations
-  pkg_required <- c(pkg_required, .build_check_packages_citations(profile))
-
-  # Remove duplicates
-  pkg_required <- unique(pkg_required)
-
-  # return if no packages are required
-  if (length(pkg_required) == 0L) {
-    return(list(
-      available = TRUE,
-      missing = character(0),
-      install_cmds = character(0),
-      message = "No additional packages are required for the build."
-    ))
+  project <- .build_project_dependencies(TRUE)
+  packages <- unique(c(
+    render_missing,
+    .build_check_packages_engine(profile, engines),
+    .build_check_packages_remote(profile),
+    .build_check_packages_citations(profile),
+    project$packages
+  ))
+  if ("quarto" %in% packages && .build_quarto_available()) {
+    packages <- setdiff(packages, "quarto")
   }
-
-  # Check which packages are missing
-  pkg_missing <- pkg_required[
-    vapply(
-      pkg_required,
-      function(x) {
-        if (x == "quarto") {
-          !.build_quarto_available()
-        } else {
-          !requireNamespace(x, quietly = TRUE)
-        }
-      },
-      logical(1)
-    )
-  ]
-
-  if (length(render_missing)) {
-    # A renderer can be installed and fail to load because an import is missing.
-    wrappers <- intersect(pkg_missing, c("quarto", "bookdown"))
-    installed <- basename(find.package(
-      wrappers,
-      lib.loc = .libPaths(),
-      quiet = TRUE
-    ))
-    return(.build_renv_render_status(union(
-      render_missing,
-      setdiff(pkg_missing, installed)
-    )))
-  }
-
-  # If all packages are available
-  if (length(pkg_missing) == 0L) {
-    return(list(
-      available = TRUE,
-      missing = character(0),
-      install_cmds = character(0),
-      message = "All required packages are installed."
-    ))
-  }
-
-  # Create installation commands
-  install_cmds <- .dep_get_install_cmds(pkg_missing)
-
-  # Build human-readable message
-  if (length(pkg_missing) == 1L) {
-    msg <- paste0(
-      "Required package '",
-      pkg_missing,
-      "' is not installed.\n",
-      "Install it using:\n  ",
-      install_cmds
-    )
-  } else {
-    msg <- paste0(
-      "Required packages are not installed: ",
-      paste(pkg_missing, collapse = ", "),
-      "\n",
-      "Install them using:\n  ",
-      paste(install_cmds, collapse = "\n  ")
-    )
-  }
-
-  list(
-    available = FALSE,
-    missing = pkg_missing,
-    install_cmds = install_cmds,
-    message = msg
+  .build_package_status(
+    packages,
+    project$constraints,
+    project$external,
+    render_missing
   )
 }
 
-# Internal helper functions for package checking
-# These are updated versions that accept a profile parameter
+# Explicit lib.loc avoids a package loaded before the project library was selected.
+.build_package_versions <- function(packages, libraries = .libPaths()) {
+  versions <- stats::setNames(rep(NA_character_, length(packages)), packages)
+  if (length(packages)) {
+    paths <- find.package(packages, lib.loc = libraries, quiet = TRUE)
+    for (path in paths) {
+      versions[[basename(path)]] <- read.dcf(
+        file.path(path, "DESCRIPTION"),
+        fields = "Version"
+      )[[1L]]
+    }
+  }
+  versions
+}
+
+.build_package_status <- function(
+  packages,
+  constraints,
+  external,
+  render_missing
+) {
+  if (any(!grepl("^[a-zA-Z][a-zA-Z0-9.]*$", packages))) {
+    stop("Invalid package name in build requirements.", call. = FALSE)
+  }
+  versions <- .build_package_versions(packages)
+  missing <- names(versions)[is.na(versions)]
+  issues <- character()
+  for (i in seq_along(constraints)) {
+    package <- names(constraints)[[i]]
+    installed <- if (package == "R") {
+      unique(c(as.character(getRversion()), .r_child()$version))
+    } else {
+      versions[[package]]
+    }
+    if (
+      !all(vapply(
+        installed,
+        .build_package_satisfies,
+        logical(1),
+        constraints[[i]]
+      ))
+    ) {
+      issues <- c(issues, paste(package, constraints[[i]], "required"))
+      if (package != "R") missing <- union(missing, package)
+    }
+  }
+  for (tool in external) {
+    if (
+      !nzchar(Sys.which(tool)) &&
+        !(tool == "pandoc" &&
+          file.exists(file.path(Sys.getenv("RSTUDIO_PANDOC"), "pandoc")))
+    ) {
+      issues <- c(
+        issues,
+        paste("Install", tool, "to build the package vignettes.")
+      )
+    }
+  }
+  available <- !length(missing) && !length(issues)
+  commands <- .dep_get_install_cmds(missing)
+  message <- if (available) {
+    "All required packages are installed."
+  } else if (length(render_missing)) {
+    status <- .build_renv_render_status(missing)
+    commands <- status$install_cmds
+    status$message
+  } else if (length(missing)) {
+    paste0(
+      "Missing or incompatible packages: ",
+      toString(missing),
+      ".\nInstall with:\n  ",
+      paste(commands, collapse = "\n  ")
+    )
+  }
+  list(
+    available = available,
+    missing = missing,
+    install_cmds = commands,
+    message = paste(c(issues, message), collapse = "\n")
+  )
+}
 
 .build_check_packages_engine <- function(
   profile = NULL,

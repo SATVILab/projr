@@ -555,6 +555,25 @@ library takes precedence, and explicit renv library settings are respected.
 A missing renderer dependency stops the build with the package names and the
 installation command for the project library.
 
+### Package documentation and vignettes
+
+Production builds update documentation with roxygen2 when the root
+`DESCRIPTION` names a package and an R source under `R/` has a roxygen tag.
+A dependency-only `DESCRIPTION` or an ordinary analysis helper by itself
+does not trigger documentation.
+
+Set `package: true` on an output directory to include a source package.
+The build checks pkgbuild, required package dependencies and R version
+constraints before running hooks. A package with vignettes also needs its
+`VignetteBuilder` packages and engines. For example, `knitr::rmarkdown`
+uses knitr, rmarkdown and the Pandoc executable. Declare any extra packages
+those documents use in `Suggests`. Other suggestions stay optional.
+Use `BuildVignettes: false` in `DESCRIPTION` to skip vignette builds.
+
+When the root `README.Rmd` uses the project package, projr also needs
+pkgbuild to prepare a temporary installation. That installation always
+skips vignettes. Use `build.readme: false` to skip rendering the README.
+
 ### Project metadata
 
 For an analysis project, initialization can store the title, description and

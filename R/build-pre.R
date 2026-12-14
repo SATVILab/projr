@@ -14,10 +14,10 @@
     output_run,
     quarto_profiles = quarto_profiles
   )
-  if (length(missing)) {
-    stop(.build_renv_render_status(missing)$message, call. = FALSE)
-  }
   if (!output_run) {
+    if (length(missing)) {
+      stop(.build_renv_render_status(missing)$message, call. = FALSE)
+    }
     return(invisible(FALSE))
   }
 
@@ -26,7 +26,7 @@
   }
   .cli_debug("Checking production build prerequisites")
   .build_env_check(output_run)
-  .build_check_packages_available(output_run, engines)
+  .build_check_packages_available(output_run, engines, missing)
   invisible(TRUE)
 }
 
@@ -419,7 +419,11 @@
 # Package availability checking
 # ==============================
 
-.build_check_packages_available <- function(output_run, engines = NULL) {
+.build_check_packages_available <- function(
+  output_run,
+  engines = NULL,
+  render_missing = character()
+) {
   if (!output_run) {
     return(invisible(FALSE))
   }
@@ -427,7 +431,7 @@
   pkg_status <- if (is.null(engines)) {
     projr_build_check_packages()
   } else {
-    .build_check_packages(NULL, names(engines))
+    .build_check_packages(NULL, names(engines), render_missing)
   }
 
   if (pkg_status$available) {
