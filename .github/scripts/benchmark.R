@@ -87,7 +87,7 @@ check <- function(result, label) {
 tree <- function(name, count, size) {
   project(c(
     "directories: {raw-data: {path: inputs}}",
-    "build: {git: false, renv: never, scripts: []}"
+    "build: {git: false, renv: never, steps: []}"
   ))
   index <- seq_len(count)
   paths <- sprintf("group%03d/file%06d", index %% 100, index)
@@ -133,7 +133,7 @@ tree <- function(name, count, size) {
 development <- function() {
   project(c(
     "directories: {output: {path: results}}",
-    "build: {git: false, renv: never, scripts: run.R}"
+    "build: {git: false, renv: never, steps: run.R}"
   ))
   writeLines('cat("x", file = "ran", append = TRUE)', "run.R")
   replacements <- 0L
@@ -285,7 +285,7 @@ post <- function(mode, count) {
   project(c(
     "directories:",
     sprintf("  %s: {path: %s}", labels, labels),
-    "build: {git: false, renv: never, clear-output: post, scripts: run.R}"
+    "build: {git: false, renv: never, clear-output: post, steps: run.R}"
   ))
   fs::dir_create(labels)
   paths <- sprintf("%06d", seq_len(count))

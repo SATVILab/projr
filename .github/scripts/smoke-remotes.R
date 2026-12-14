@@ -55,7 +55,7 @@ run <- function(args) {
       "  raw-data:",
       "    path: _raw_data",
       "build:",
-      "  scripts: []",
+      "  steps: []",
       "  git: false",
       "settings:",
       "  cache-content: false"

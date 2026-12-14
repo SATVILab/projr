@@ -178,7 +178,7 @@ add this setting to the existing `build` section of `_projr.yml`.
 
 ```yaml
 build:
-  scripts:
+  steps:
     - exclude: scratch.R
 ```
 

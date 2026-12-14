@@ -13,8 +13,11 @@ the original scripts, documents, data paths and working directories intact.
    overrides and `.projr/config/`. A root file wins over its nested namesake.
    Check always-loaded profiles and inspect `cfg <- projr::projr_yml_get()`
    without printing secrets. Check which selections replace inherited lists,
-   especially sources and destinations. Record the active projr, Quarto and
-   renv profiles. They can change inputs, rendered content and libraries.
+   especially sources and destinations. Read `build.steps` in order, expanding
+   each `pipeline` entry in place. An explicit `dev.steps` replaces that list,
+   even when empty. Inherited pipelines skip their pipeline and stage hooks
+   in development. Record the active projr, Quarto and renv profiles. They
+   can change inputs, rendered content and libraries.
 3. **Map the original workflow.** Record execution order, renderer working
    directories, downloads and writes. Use directory labels for whole trees
    and `files.raw` or `files.output` for individual files in place. Declare
