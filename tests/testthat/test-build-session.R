@@ -91,13 +91,13 @@ test_that("R step handoffs retry only the open of a temporarily busy file", {
   read_step <- .analysis_read
   environment(read_step) <- environment()
   attempts <- 0L
-  gzfile <- function(...) {
+  open <- function(...) {
     attempts <<- attempts + 1L
     if (attempts == 1L) {
       warning("Permission denied")
       stop("cannot open the connection")
     }
-    base::gzfile(...)
+    base::open(...)
   }
   expect_identical(read_step(path), 42L)
   expect_identical(attempts, 2L)
@@ -106,12 +106,17 @@ test_that("R step handoffs retry only the open of a temporarily busy file", {
   expect_error(read_step(path))
   expect_identical(attempts, 3L)
 
-  gzfile <- function(...) {
+  open <- function(...) {
     warning("Permission denied")
     stop("cannot open the connection")
   }
   error <- expect_error(read_step(path), "Permission denied")
   expect_match(conditionMessage(error), path, fixed = TRUE)
+
+  unlink(path)
+  before <- getAllConnections()
+  expect_error(.analysis_read(path), "Cannot open R step file")
+  expect_length(setdiff(getAllConnections(), before), 0L)
 })
 
 test_that("read-only UUID paths leave the session options alone", {

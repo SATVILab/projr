@@ -390,17 +390,19 @@
 
 # On Windows a renamed request or result can be visible before it opens.
 .analysis_read <- function(path) {
+  # Register cleanup before opening. An interrupted open can leak a slot on R 4.1.
+  connection <- gzfile(path)
+  on.exit(close(connection))
   for (attempt in seq_len(10L)) {
     if (attempt > 1L) {
       Sys.sleep(0.025)
     }
-    connection <- tryCatch(
-      gzfile(path, "rb"),
+    failure <- tryCatch(
+      open(connection, "rb"),
       warning = identity,
       error = identity
     )
-    if (inherits(connection, "connection")) {
-      on.exit(close(connection))
+    if (isOpen(connection)) {
       return(readRDS(connection))
     }
   }
@@ -408,7 +410,7 @@
     "Cannot open R step file ",
     path,
     ": ",
-    conditionMessage(connection),
+    conditionMessage(failure),
     call. = FALSE
   )
 }
