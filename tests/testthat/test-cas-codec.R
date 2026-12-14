@@ -197,3 +197,44 @@ test_that("CAS copy-and-hash writes a new verified copy in one pass", {
     ))
   )
 })
+
+test_that("an interrupted copy preserves a replacement at its destination", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  dir <- withr::local_tempdir()
+  source <- file.path(dir, "stream")
+  target <- file.path(dir, "input")
+  saved <- file.path(dir, "saved")
+  writeLines("new work", saved)
+  # Hold the copy at a read until the second writer has replaced its file.
+  stream <- fifo(source, open = "w+b")
+  withr::defer(close(stream))
+  child <- callr::r_bg(
+    function(package, source, target) {
+      if (file.exists(file.path(package, "R", "cas-codec.R"))) {
+        pkgload::load_all(package, compile = FALSE, quiet = TRUE)
+      } else {
+        library("projr", lib.loc = dirname(package))
+      }
+      setTimeLimit(elapsed = 0.5)
+      tryCatch(projr:::.cas_copy_hash(source, target), error = conditionMessage)
+    },
+    list(getNamespaceInfo(asNamespace("projr"), "path"), source, target),
+    supervise = TRUE
+  )
+  withr::defer(if (child$is_alive()) child$kill())
+  deadline <- Sys.time() + 30
+  while (!file.exists(target) && child$is_alive() && Sys.time() < deadline) {
+    Sys.sleep(0.02)
+  }
+  if (!file.exists(target)) {
+    stop("Copy did not start: ", child$read_error())
+  }
+  expect_true(file.rename(saved, target))
+  while (child$is_alive() && Sys.time() < deadline) {
+    writeBin(as.raw(1), stream)
+    child$wait(20)
+  }
+  expect_match(child$get_result(), "time limit")
+  expect_identical(readLines(target), "new work")
+})
