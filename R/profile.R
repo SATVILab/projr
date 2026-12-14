@@ -220,27 +220,27 @@ projr_profile_create_local <- function() {
     )
   }
 
-  con <- file(path_file, open = "wx", encoding = "UTF-8")
-  # A concurrent replacement belongs to its writer, even on failure.
-  identity <- function() {
-    fs::file_info(path_file, follow = FALSE, fail = FALSE)[c(
-      "device_id",
-      "inode"
-    )]
-  }
-  created <- identity()
-  on.exit(if (identical(created, identity())) unlink(path_file, expand = FALSE))
-  tryCatch(
-    withCallingHandlers(
-      writeLines(template, con),
-      warning = function(w) stop(conditionMessage(w), call. = FALSE)
+  # Windows R 4.1 rejects "wx". Create the destination exclusively after close.
+  # Keep the session's text conversion option out of the UTF-8 round trip.
+  old <- options(encoding = "native.enc")
+  on.exit(options(old), add = TRUE)
+  staged <- tempfile()
+  on.exit(unlink(staged, expand = FALSE), add = TRUE)
+  con <- file(staged, open = "w")
+  withCallingHandlers(
+    tryCatch(
+      writeLines(enc2utf8(template), con, useBytes = TRUE),
+      finally = status <- close(con)
     ),
-    finally = status <- close(con)
+    warning = function(w) stop(conditionMessage(w), call. = FALSE)
   )
-  if (isTRUE(status != 0L)) {
+  if (
+    isTRUE(status != 0L) ||
+      !identical(readLines(staged, encoding = "UTF-8"), template)
+  ) {
     stop("Could not finish writing ", relative, call. = FALSE)
   }
-  on.exit(NULL)
+  .cas_copy_hash(staged, path_file)
   .config_state$live <- NULL
   invisible(TRUE)
 }

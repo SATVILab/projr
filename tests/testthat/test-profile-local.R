@@ -128,16 +128,53 @@ test_that("local profiles inside a repository respect its index and ignore rules
   expect_true(path %in% gert::git_ls()$path)
 })
 
+test_that("local profiles use portable file modes and preserve UTF-8", {
+  withr::local_dir(withr::local_tempdir())
+  withr::local_locale(c(LC_CTYPE = "C"))
+  writeLines('directories: {output: {path: "data-\\u4e2d"}}', "_projr.yml")
+  create <- .profile_create_local
+  environment(create) <- environment()
+  file <- function(description, open, ...) {
+    if (grepl("x", open)) {
+      stop("Invalid argument")
+    }
+    base::file(description, open, ...)
+  }
+  withr::with_options(list(encoding = "UTF-8"), {
+    expect_true(create())
+    expect_identical(getOption("encoding"), "UTF-8")
+  })
+  template <- readLines("_projr-local.yml", encoding = "UTF-8")
+  expect_true("#     path: data-\u4e2d" %in% template)
+})
+
+test_that("a local profile created during template preparation survives", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
+  create <- .profile_create_local
+  environment(create) <- environment()
+  close <- function(con) {
+    status <- base::close(con)
+    writeLines("profile: concurrent", "_projr-local.yml")
+    status
+  }
+  expect_error(create(), "already exists")
+  expect_identical(readLines("_projr-local.yml"), "profile: concurrent")
+})
+
 test_that("a failed template write leaves the local path available for retry", {
   withr::local_dir(withr::local_tempdir())
   writeLines("build: {git: false}", "_projr.yml")
   create <- .profile_create_local
   environment(create) <- environment()
-  writeLines <- function(text, con) {
-    base::writeLines(text[1L], con)
+  writeLines <- function(text, con, ...) {
+    base::writeLines(text[1L], con, ...)
     stop("partial write")
   }
   expect_error(create(), "partial write")
+  expect_false(file.exists("_projr-local.yml"))
+  writeLines <- function(text, con, ...) base::writeLines(text[1L], con, ...)
+  expect_error(create(), "finish writing")
   expect_false(file.exists("_projr-local.yml"))
   expect_true(projr_profile_create_local())
 })
