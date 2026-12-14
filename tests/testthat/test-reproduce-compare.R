@@ -135,12 +135,25 @@ test_that("replay reads the exact build's merged directories and recovers matchi
       expect_identical(baseline$docs, c(index.html = strrep("a", 32)))
       expect_identical(baseline[["output-empty"]], character())
       expect_null(baseline[["output-disabled"]])
+      replay <- function(destination) {
+        projr_reproduce(
+          project = project,
+          version = "1.0.0",
+          destination = destination
+        )
+      }
+      recovered <- replay("reports")
+      expect_identical(recovered$inputs$directories$status, "unrecorded")
+      expect_identical(recovered$outputs$files$path, "report.txt")
+      expect_identical(recovered$outputs$files$status, "missing")
       projr_yml_remote_add_github("reports", repo = "fixture/project")
       expect_error(
         .reproduce_baseline("1.0.0", "reports"),
         "local:reports or github:reports"
       )
       expect_identical(.reproduce_baseline("1.0.0", "local:reports"), baseline)
+      expect_error(replay("reports"), "local:reports or github:reports")
+      expect_identical(replay("local:reports")$outputs, recovered$outputs)
       archived$version <- "v1.0.0"
       archived$hash <- strrep("c", 32)
       .manifest_store_write(

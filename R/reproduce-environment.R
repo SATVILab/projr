@@ -52,6 +52,7 @@
   scratch,
   renv_profile = NULL,
   cached = character(),
+  input_baseline = NULL,
   interpreter_versions = NULL,
   python_environment = NULL,
   cellar = NULL,
@@ -213,6 +214,7 @@
       libs,
       renv_profile,
       cached,
+      input_baseline,
       interpreter_versions,
       python_environment,
       quarto
@@ -302,6 +304,7 @@
   bootstrap_libs,
   renv_profile = NULL,
   cached = character(),
+  input_baseline = NULL,
   interpreter_versions = NULL,
   python_environment = NULL,
   quarto = NULL
@@ -321,13 +324,27 @@
     R_LIBS_USER = child_libs,
     R_LIBS_SITE = "NULL"
   )
-  get(".reproduce_render", envir = ns)(
+  report <- get(".reproduce_render", envir = ns)(
     version,
     cached = cached,
+    input_baseline = input_baseline,
     interpreter_versions = interpreter_versions,
     python_environment = python_environment,
     quarto = quarto
   )
+  dependencies <- list(
+    method = method,
+    pinned = method %in% c("renv", "pak-lock"),
+    renv_profile = if (method == "renv") renv_profile,
+    packages = get(".reproduce_packages", envir = ns)(analysis_libs)
+  )
+  if (!is.null(python_environment)) {
+    dependencies$python_environment <- python_environment
+  }
+  if (is.null(input_baseline)) dependencies else c(dependencies, report)
+}
+
+.reproduce_packages <- function(analysis_libs) {
   available <- utils::installed.packages(
     lib.loc = unique(c(analysis_libs, .Library)),
     noCache = TRUE
@@ -338,14 +355,5 @@
     version = available[, "Version"],
     row.names = NULL
   )
-  dependencies <- list(
-    method = method,
-    pinned = method %in% c("renv", "pak-lock"),
-    renv_profile = if (method == "renv") renv_profile,
-    packages = packages[order(packages$package), , drop = FALSE]
-  )
-  if (!is.null(python_environment)) {
-    dependencies$python_environment <- python_environment
-  }
-  dependencies
+  packages[order(packages$package), , drop = FALSE]
 }

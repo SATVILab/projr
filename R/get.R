@@ -330,6 +330,7 @@ projr_get_github <- function(
       }
       list(
         root = root,
+        archive_root = .config_current()$archive_root,
         yml = .yml_get(NULL),
         record = record,
         version = record$version %||%
@@ -458,6 +459,12 @@ projr_get_github <- function(
     )
     if (is.null(target)) {
       next
+    }
+    if (type == "local" && !is.null(producer$archive_root)) {
+      target <- as.character(fs::path_abs(
+        fs::path_expand(target),
+        start = producer$archive_root
+      ))
     }
     if (identical(def$structure, "cas")) {
       source <- .cas_get_source(

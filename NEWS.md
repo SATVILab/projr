@@ -1,5 +1,10 @@
 # projr (development version)
 
+* `projr_reproduce()` now runs the edited analysis with local inputs and the
+  current project environment. Supply `repo = "."`, `path` or `commit` for a
+  fresh clone. Compare inputs, outputs and documents separately. An input
+  change now prevents an overall exact match even if outputs agree (#1376).
+
 * Run independent pipelines together with a `parallel` group of `pipeline`
   entries in `build.steps` or `dev.steps`. Nested script groups share the worker
   limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).

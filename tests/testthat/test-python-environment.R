@@ -122,6 +122,13 @@ test_that("builds check the virtual environment before hooks and execute with it
     )
   )
   expect_true("/.venv/" %in% readLines(".gitignore"))
+  events <- character()
+  writeLines("a different lock", "requirements.lock")
+  local <- projr_reproduce(project = root)
+  expect_identical(local$dependencies$interpreter_versions$python, "3.12.3")
+  expect_identical(events, c("check", "install", "hook.py", "analysis.py"))
+  expect_identical(readLines("requirements.lock"), "a different lock")
+  expect_true(file.exists(path))
 })
 
 test_that("requirements preflight rejects direct dependencies before calling pip", {
