@@ -495,6 +495,30 @@ default. Use **ultra** only when explicitly requested. Repository-specific
 correctness, security, architecture and validation requirements take precedence
 over generic simplification guidance.
 
+Read the matching `.agents/skills/<name>/SKILL.md` for each task. Use
+`ponytail-audit` for a repository audit and `ponytail-review` for a change.
+Both normally report findings only. Run `ponytail-task-to-pr` only when the
+operator names it.
+
+### Ponytail free mode
+
+When the operator explicitly requests **free** mode for one of these three
+workflows, treat that request as the go-ahead for the named task. State the
+plan and proceed without asking for the same permissions again. For
+`ponytail-task-to-pr` this satisfies the confirmation in step 1. For a free
+audit or review, complete the report and follow up on verified findings
+within scope. Keep independent reviewers read-only on code.
+
+You may fix findings, run checks, commit and push the task branch, open or
+continue its PR, publish independent reviews, reply to GitHub comments and
+resolve addressed review threads. Explain rejected findings and leave
+disputed human threads open. Leave the PR open for the operator to merge.
+
+Free mode applies only to that task in this repository. Respect narrower
+instructions such as `local only` or `report only`. Ask before expanding
+scope. Free mode grants no permission to force-push, merge, release or
+publish research data. Keep the usual validation and review requirements.
+
 ## GitHub issues and Projects
 
 For issue and Project administration, use the canonical
