@@ -623,7 +623,7 @@
 
 
 .build_move_project_docs <- function(from, to) {
-  if (length(.yml_files_get())) {
+  if (length(.files_labels())) {
     entries <- .dir_move_entries(from)
     .files_check_docs(file.path(to, c(entries$files, entries$dirs)))
   }

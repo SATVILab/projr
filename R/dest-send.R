@@ -785,7 +785,7 @@
   } else {
     .yml_dest_content(
       content,
-      c(names(yml[["directories"]]), names(.yml_files_get())),
+      c(names(yml[["directories"]]), .files_labels()),
       paste0("build.dest.", title, ".content")
     )
   }
@@ -817,5 +817,5 @@
   nm_vec_output <- nm_vec[.yml_dir_label_class_detect_output(nm_vec)]
   nm_vec_raw <- nm_vec[.yml_dir_label_class_detect_raw(nm_vec)]
   nm_vec_docs <- nm_vec[.yml_dir_label_class_detect_docs(nm_vec)]
-  c(nm_vec_output, nm_vec_raw, nm_vec_docs, names(.yml_files_get()))
+  c(nm_vec_output, nm_vec_raw, nm_vec_docs, .files_labels())
 }

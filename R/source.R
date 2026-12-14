@@ -554,7 +554,7 @@ projr_source <- function(
   if (!length(labels)) {
     return(invisible(TRUE))
   }
-  virtual <- intersect(labels, names(.yml_files_get()))
+  virtual <- intersect(labels, .files_labels())
   if (length(virtual)) {
     .files_check()
   }
@@ -625,7 +625,7 @@ projr_source <- function(
   labels <- source[["content"]]
   lapply(stats::setNames(labels, labels), function(label) {
     files <- .source_local_files(label)
-    if (!is.null(.yml_files_get()[[label]]) || source$cue != "if-empty") {
+    if (label %in% .files_labels() || source$cue != "if-empty") {
       files <- .source_scope(source, label, files)
     }
     if (source$cue == "if-empty") {
@@ -635,12 +635,32 @@ projr_source <- function(
   })
 }
 
+.source_pinned_record <- function(source, ref, label, version) {
+  record <- .source_record_read(label)
+  recorded_key <- record$source_key %||% record$cache_key
+  # Legacy records still describe local edits. Verify the producer once
+  # before trusting an exact pin when no concrete identity was saved.
+  if (
+    is.null(recorded_key) ||
+      !identical(record$remote, ref) ||
+      !identical(record$version, version) ||
+      !.source_selection_matches(record, source, label)
+  ) {
+    return(NULL)
+  }
+  key <- .source_identity_key(source, label, version)
+  if (is.null(key) || !identical(recorded_key, key)) {
+    return(NULL)
+  }
+  record
+}
+
 .source_offline_status <- function(source, ref, local) {
   if (source$cue == "if-empty") {
     present <- vapply(
       source$content,
       function(label) {
-        .source_present(source, label, local[[label]])
+        .source_present(source, ref, label, local[[label]])
       },
       logical(1)
     )
@@ -660,20 +680,8 @@ projr_source <- function(
   matches <- vapply(
     source[["content"]],
     function(label) {
-      record <- .source_record_read(label)
-      recorded_key <- record$source_key %||% record$cache_key
-      # Legacy records still describe local edits. Verify the producer once
-      # before trusting an exact pin when no concrete identity was saved.
-      if (
-        is.null(recorded_key) ||
-          !identical(record$remote, ref) ||
-          !identical(record$version, version) ||
-          !.source_selection_matches(record, source, label)
-      ) {
-        return(FALSE)
-      }
-      key <- .source_identity_key(source, label, version)
-      if (is.null(key) || !identical(recorded_key, key)) {
+      record <- .source_pinned_record(source, ref, label, version)
+      if (is.null(record)) {
         return(FALSE)
       }
       files <- record[["files"]]
@@ -681,7 +689,7 @@ projr_source <- function(
         {
           path <- .source_input_path(label)
           label %in%
-            names(.yml_files_get()) ||
+            .files_labels() ||
             (dir.exists(path) &&
               all(unlist(record$directories) %in% .cas_read_dirs(path)))
         }
@@ -746,7 +754,11 @@ projr_source <- function(
       path <- .source_input_path(label)
       record$staging <- file.path(stage(path), "cached")
       needed <- record$files
-      group <- .source_receiver(source, label)
+      group <- .source_receiver(
+        source,
+        label,
+        candidates = names(needed) %||% character()
+      )
       if (!is.null(group) && !isTRUE(record$cas)) {
         paths <- intersect(names(needed), group)
         if (source$cue == "if-empty") {
@@ -971,7 +983,7 @@ projr_source <- function(
   source_key = NULL
 ) {
   path <- .source_input_path(label)
-  file_group <- .yml_files_get()[[label]]
+  file_group <- .yml_files_get(expand = FALSE)[[label]]
   record <- .source_record_read(label, path)
   base <- .source_baseline(record)
   from <- .source_from(source, label)
@@ -990,13 +1002,15 @@ projr_source <- function(
     identity = .source_origin_key(source, label),
     source_key = source_key,
     selection = selection,
-    receiver = .source_receiver(source, label),
+    receiver = .source_receiver(source, label, request = TRUE),
     root = select[["root"]],
     files_selected = select[["files"]],
     write = character(),
     delete = character()
   )
-  if (source[["cue"]] == "if-empty" && .source_present(source, label, local)) {
+  if (
+    source[["cue"]] == "if-empty" && .source_present(source, ref, label, local)
+  ) {
     plan[["files"]] <- local
     plan[["status"]] <- "present"
     return(plan)
@@ -1184,9 +1198,10 @@ projr_source <- function(
   )
   remote <- remote[setdiff(inputs, .source_managed_files(label))]
   if (!is.null(file_group)) {
-    allowed <- plan$receiver
-    .files_targets(allowed, path)
-    remote <- remote[intersect(names(remote), allowed)]
+    incoming <- names(remote) %||% character()
+    allowed <- .source_receiver(source, label, candidates = incoming)
+    remote <- remote[intersect(incoming, allowed)]
+    .files_check(candidates = names(remote) %||% character())
     plan$virtual <- TRUE
   }
   plan[["files"]] <- remote
@@ -1291,7 +1306,15 @@ projr_source <- function(
   } else {
     "current"
   }
-  if (source$cue == "if-empty" && !length(write) && !length(plan$make_dirs)) {
+  # Remember a pinned wildcard listing even if every match was already
+  # present. Retained files keep their earlier or unknown origins.
+  remember_listing <- !is.null(source_key) && any(grepl("[*?]", plan$receiver))
+  if (
+    source$cue == "if-empty" &&
+      !length(write) &&
+      !length(plan$make_dirs) &&
+      !remember_listing
+  ) {
     plan$status <- "present"
     return(plan)
   }
@@ -2049,7 +2072,7 @@ projr_source <- function(
     record <- .source_reuse_record(label)
     plan <- plans[[label]]
     fetched <- length(plan$write) > 0L
-    group <- .yml_files_get()[[label]]
+    group <- .yml_files_get(expand = FALSE)[[label]]
     # A retained input may predate the most recent request. Do not attribute
     # another source's snapshot to a group or directory containing it.
     files <- union(decision$present, names(plan$files))
@@ -2097,14 +2120,14 @@ projr_source <- function(
 }
 
 .source_input_path <- function(label) {
-  if (label %in% names(.yml_files_get())) {
+  if (label %in% .files_labels()) {
     return(.path_get())
   }
   projr_path_get_dir(label, create = FALSE, staged = FALSE)
 }
 
 .source_check_file_collisions <- function(plans) {
-  if (length(plans) < 2L || !any(names(plans) %in% names(.yml_files_get()))) {
+  if (length(plans) < 2L || !any(names(plans) %in% .files_labels())) {
     return(invisible(NULL))
   }
   # A source that already matches the checkout still claims its files.

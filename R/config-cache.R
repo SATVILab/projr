@@ -147,7 +147,11 @@
   }
 }
 
-.config_start_run <- function(direct_inputs = NULL, steps = NULL) {
+.config_start_run <- function(
+  direct_inputs = NULL,
+  steps = NULL,
+  files_excluded = NULL
+) {
   previous <- Sys.getenv("PROJR_RUN_CONFIG", unset = NA_character_)
   run <- .config_live()
   .build_renv_profile_validate(run$root)
@@ -156,6 +160,7 @@
   run$uuid <- Sys.getenv("PROJR_BUILD_UUID")
   run$direct_inputs <- direct_inputs
   run$steps <- steps
+  run$files_excluded <- files_excluded
   folder <- .dir_create_private("projr-config-", tempdir())
   tryCatch(.config_publish_run(run, folder), error = function(e) {
     unlink(folder, recursive = TRUE, expand = FALSE)

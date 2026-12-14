@@ -25,6 +25,14 @@
   groups
 }
 
+# A fetch, hook or script can supply new matches after the initial refresh.
+.build_files_refresh_ignores <- function() {
+  if (any(grepl("[*?]", .files_paths(.yml_get(NULL)$files)))) {
+    .ignore_diryml_git(generated = NULL)
+    .ignore_diryml_rbuild(generated = NULL)
+  }
+}
+
 .build_files_check_missing <- function(class, output_run) {
   groups <- .build_file_groups(class)
   labels <- names(groups)
@@ -32,6 +40,11 @@
     group <- groups[[label]]
     present <- .build_files_present(unname(group$paths))
     missing <- setdiff(group$paths, present)
+    for (pattern in names(group$matches)) {
+      if (!any(group$matches[[pattern]] %in% present)) {
+        missing <- c(missing, pattern)
+      }
+    }
     policy <- group$missing %||% if (output_run) "error" else "warn"
     if (!length(missing) || policy == "ignore") {
       next
@@ -142,43 +155,57 @@
   if (readme) {
     .build_readme_render_path(stage_files)
   }
-  if (!length(.yml_files_get())) {
+  config <- .config_current()
+  if (!length(config$merged$files)) {
     return(invisible(NULL))
   }
-  .files_check(scripts = scripts, stage_files = stage_files)
-  root <- .path_get()
+  outputs <- character()
   for (i in which(names(engines) %in% .standalone_document_engines())) {
     engine <- names(engines)[[i]]
     for (script in engines[[i]]) {
       options <- args[[engine]] %||% list()
-      outputs <- .build_standalone_document_paths(
-        script,
-        engine,
-        .build_frontmatter_get(script),
-        options
-      )
-      if (.is_string(options$output_file)) {
-        output <- fs::path_abs(
-          options$output_file,
-          start = fs::path_abs(dirname(script), start = root)
-        )
-        outputs <- c(outputs, output)
-      }
-      if (.is_string(options$output_dir)) {
-        directory <- fs::path_abs(options$output_dir, start = root)
-        outputs <- c(outputs, file.path(directory, basename(outputs)))
-      }
-      .files_check_docs(c(
+      outputs <- c(
         outputs,
-        .document_intermediate_paths(c(
-          script,
-          outputs[!endsWith(outputs, "_files")]
-        )),
-        paste0(tools::file_path_sans_ext(script), "_cache")
-      ))
+        .build_files_document_paths(script, engine, options)
+      )
     }
   }
-  invisible(NULL)
+  # A one-off renderer override can reserve paths outside the usual docs folder.
+  config$files_excluded <- c(scripts, outputs)
+  restore <- .config_scope(config)
+  on.exit(restore())
+  groups <- .files_check(scripts = scripts, stage_files = stage_files)
+  .files_check_docs(outputs, paths = .files_paths(groups))
+  invisible(config$files_excluded)
+}
+
+.build_files_document_paths <- function(script, engine, options) {
+  root <- .path_get()
+  outputs <- .build_standalone_document_paths(
+    script,
+    engine,
+    .build_frontmatter_get(script),
+    options
+  )
+  if (.is_string(options$output_file)) {
+    output <- fs::path_abs(
+      options$output_file,
+      start = fs::path_abs(dirname(script), start = root)
+    )
+    outputs <- c(outputs, output)
+  }
+  if (.is_string(options$output_dir)) {
+    directory <- fs::path_abs(options$output_dir, start = root)
+    outputs <- c(outputs, file.path(directory, basename(outputs)))
+  }
+  c(
+    outputs,
+    .document_intermediate_paths(c(
+      script,
+      outputs[!endsWith(outputs, "_files")]
+    )),
+    paste0(tools::file_path_sans_ext(script), "_cache")
+  )
 }
 
 .files_check_docs <- function(

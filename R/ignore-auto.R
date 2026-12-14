@@ -145,7 +145,7 @@ projr_ignore_auto <- function() {
   configured[nzchar(configured) & !startsWith(configured, "!")]
 }
 
-.ignore_auto_scripts_documents <- function() {
+.ignore_auto_scripts_documents <- function(git_only = TRUE) {
   root <- .path_get()
   profiles <- .yml_dir_get_profiles()
   active_profiles <- projr_profile_get()
@@ -163,7 +163,7 @@ projr_ignore_auto <- function() {
       if (!active[i] && !keep) {
         next
       }
-      if (.ignore_get_setting(label, "git", directory)) {
+      if (git_only && .ignore_get_setting(label, "git", directory)) {
         next
       }
       rel <- .ignore_diryml_path_get(label, directory, root)
@@ -172,15 +172,15 @@ projr_ignore_auto <- function() {
       }
       rel <- tryCatch(.template_expand(rel), error = function(e) rel)
       dir_path <- fs::path_abs(rel, start = root)
-      if (!dir.exists(dir_path)) {
+      if (!dir.exists(dir_path) || fs::link_exists(dir_path)) {
         next
       }
-      found <- list.files(
+      found <- fs::dir_ls(
         dir_path,
-        pattern = "\\.(qmd|rmd|ipynb)$",
-        ignore.case = TRUE,
-        recursive = TRUE,
-        full.names = TRUE
+        type = "file",
+        regexp = "\\.(qmd|rmd|ipynb)$",
+        recurse = TRUE,
+        ignore.case = TRUE
       )
       found <- found[
         !grepl(
