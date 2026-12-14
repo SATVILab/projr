@@ -46,7 +46,7 @@
 #' @param force_stages Run all selected stages afresh with `TRUE`, or supply
 #'   exact pipeline-qualified names such as `"primary:fit"`. The default
 #'   `FALSE` permits reuse only for stages with `reuse: true` and matching inputs and outputs.
-#' @param archive_github `TRUE`,`FALSE` orcharacter vector of
+#' @param archive_github `TRUE`, `FALSE` or a character vector of
 #' directory labels.
 #' If `TRUE`, then all directories (`raw-data`, `output`, etc)
 #' are uploaded to a GitHub release named `archive`

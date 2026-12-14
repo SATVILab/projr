@@ -29,6 +29,7 @@
 #' @export
 #' @examples
 #' \dontrun{
+#' # Downloads packages and changes the active R library
 #' projr_packages_restore()
 #' projr_packages_install()
 #' }

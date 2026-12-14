@@ -2,7 +2,7 @@
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
   pull_request:
-    paths: ['.github/workflows/test-coverage.yaml']
+    paths: ['.github/workflows/test-coverage.yaml', '.github/scripts/setup-coverage.sh']
   push:
     branches: [main]
   schedule:
@@ -46,19 +46,8 @@ jobs:
         with:
           tinytex: false
 
-      # Replay deliberately omits the runner's user library. Instrumented
-      # closures need covr and its namespace dependency rex even in that
-      # session. Link just those two packages on this disposable runner.
       - name: Make coverage counters available to isolated R sessions
-        run: |
-          library=$(Rscript --vanilla -e 'cat(.Library)')
-          for package in covr rex; do
-            source_dir=$(Rscript --vanilla -e 'cat(find.package(commandArgs(TRUE)))' "$package")
-            if [[ ! -e "$library/$package" ]]; then
-              sudo ln -sT "$source_dir" "$library/$package"
-            fi
-          done
-          R_LIBS=NULL R_LIBS_USER=NULL R_LIBS_SITE=NULL Rscript --vanilla -e 'loadNamespace("covr")'
+        run: bash .github/scripts/setup-coverage.sh
 
       - name: Test coverage
         run: |

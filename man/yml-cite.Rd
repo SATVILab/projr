@@ -44,10 +44,8 @@ then only \code{cite: TRUE} or \code{cite: FALSE} is written to \verb{_projr.yml
 Default is \code{TRUE}.}
 
 \item{simplify_default}{logical.
-If \code{TRUE}, then if all the settings are the same
-and equl to the default (\code{FALSE}),
-then the settings are not recorded in the \code{projr}
-configuration file (as the default will be equal to it).}
+If \code{TRUE}, omit the citation settings from the configuration file
+when they all have their default value (\code{FALSE}).}
 
 \item{profile}{character.
 The profile to write to.

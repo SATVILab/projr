@@ -115,6 +115,7 @@ For a comparison of recorded files without running scripts, use
 }
 \examples{
 \dontrun{
+# Runs project code and needs a completed build for comparison
 edited <- projr_reproduce()
 subset(edited$inputs$files, status != "identical")
 edited$outputs$exact
