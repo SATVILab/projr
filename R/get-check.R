@@ -499,6 +499,7 @@ projr_restore_check <- function(
   expected_snap <- NULL
   checked_archives <- character()
   best_failure <- NULL
+  has_mismatch <- FALSE
 
   for (source in ordered) {
     if (
@@ -655,9 +656,14 @@ projr_restore_check <- function(
         issues = list()
       ))
     }
-    if (is.null(best_failure) || length(attempt$issues) > 0L) {
+    if (is.null(best_failure) || (!has_mismatch && length(attempt$issues))) {
       best_failure <- attempt
       best_failure$archive <- arch
+      has_mismatch <- any(vapply(
+        attempt$issues,
+        function(row) row$issue == "hash_mismatch",
+        logical(1)
+      ))
     }
   }
 

@@ -256,3 +256,35 @@ test_that("losing the listed directory before hashing cannot verify a snapshot",
     "changed during verification of output"
   )
 })
+
+test_that("verification keeps a hash mismatch when the other source lacks the file", {
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  writeLines(
+    c(
+      "files: {raw: a.csv}",
+      "remotes: {local: {archive: {path: archive}}}",
+      "build: {git: false, dest: archive, steps: []}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("original", "a.csv")
+  expect_true(projr_build_patch(project = project))
+  check <- function() {
+    projr_get_check("local", path = project, label = "files-raw", verify = TRUE)
+  }
+  writeLines("edited", "a.csv")
+  expect_true(check()$ok)
+
+  archived <- "archive/files-raw/v0.0.1/a.csv"
+  unlink(archived)
+  checkout <- check()
+  expect_identical(checkout$issues$issue, "hash_mismatch")
+  expect_identical(checkout$issues$actual, unname(.hash_file("a.csv")))
+  expect_match(checkout$directories$archive, "^project:")
+
+  expect_true(file.rename("a.csv", archived))
+  fallback <- check()
+  expect_identical(fallback$issues, checkout$issues)
+  expect_match(fallback$directories$archive, "^local:")
+})
