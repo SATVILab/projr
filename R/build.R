@@ -504,10 +504,7 @@ projr_build_dev <- function(
   }
   clear_output <- .build_get_clear_output(clear_output, output_run)
   clear_staging <- .build_get_clear_staging(clear_staging, output_run)
-  sources <- Filter(
-    function(source) source[["cue"]] != "never",
-    .yml_build_source_get(NULL)
-  )
+  sources <- .yml_build_source_get(NULL)
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
     lapply(direct_sources, `[[`, "dirs"),
@@ -517,8 +514,8 @@ projr_build_dev <- function(
     config$direct_inputs <- direct_inputs
     restore_planning()
     restore_planning <- .config_scope(config)
-    sources <- Filter(Negate(.source_is_direct), sources)
   }
+  sources <- Filter(Negate(.source_is_direct), sources)
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   mode <- .pipeline_mode(bump_component)
@@ -997,7 +994,7 @@ projr_build_dev <- function(
     )
   }
   .build_include_check_config()
-  .source_check_paths(sources)
+  .source_check_paths(Filter(function(source) source$cue != "never", sources))
   .dest_check_overlap(
     bump_component,
     archive_github,
@@ -1029,6 +1026,12 @@ projr_build_dev <- function(
   # Plan raw-input fetches (downloads into staging only) before any changes.
   source_workspace <- .dir_create_tmp_random()
   on.exit(unlink(source_workspace, recursive = TRUE), add = TRUE)
+  reuse <- .source_reuse(sources)
+  for (decision in reuse) {
+    for (message in decision$mismatch) {
+      warning(message, call. = FALSE)
+    }
+  }
   source_plan <- .source_plan(source_workspace, sources)
   on.exit(.source_stages_clear(source_plan), add = TRUE)
 
@@ -1051,6 +1054,10 @@ projr_build_dev <- function(
   .build_pre_document(output_run, archive_local, documents)
 
   .source_install(source_plan)
+  if (output_run) {
+    run <- .build_user_state$current
+    run$raw_sources <- .buildlog_get_sources(reuse, source_plan)
+  }
   .build_files_check_missing("raw", output_run)
 
   # run any pre-build hooks (backward compatible with build.script)

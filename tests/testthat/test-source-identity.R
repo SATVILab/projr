@@ -123,6 +123,8 @@ test_that("a renamed GitHub producer and an unresolved identity invalidate a pin
       remote = "github:upstream",
       version = "v1.0.0",
       source_key = key,
+      identity = .source_origin_key(source, "raw-data"),
+      write = "a",
       files = local[["raw-data"]]
     ))
     expect_identical(
@@ -134,6 +136,12 @@ test_that("a renamed GitHub producer and an unresolved identity invalidate a pin
       "github:upstream",
       local
     ))
+    renamed <- remote("second/study")
+    renamed$cue <- "never"
+    expect_match(
+      .source_reuse(list(`github:upstream` = renamed))$`raw-data`$mismatch,
+      "different location"
+    )
     local_mocked_bindings(.source_identity_key = function(...) NULL)
     expect_null(.source_offline_status(
       remote("first/study"),
