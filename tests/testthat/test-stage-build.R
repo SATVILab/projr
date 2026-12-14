@@ -348,7 +348,7 @@ test_that("stage preflight checks overlaps at the proposed production and dev ve
     projr_build_patch(project = root),
     "Overlapping stage directory paths"
   )
-  configure(".projr/v0.0.2/output", "results")
+  configure(".projr/staging/v0.0.2/output", "results")
   expect_error(
     projr_build_patch(project = root),
     "Overlapping stage directory paths"

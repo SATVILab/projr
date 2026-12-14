@@ -270,8 +270,8 @@ projr_build_patch <- function(
 #' Development builds preserve the project's version and can run before its
 #' first versioned build. The exception: if the version is that of the last
 #' completed production build, the build first sets its development successor,
-#' such as `0.0.2-1`. Staged outputs are available in the build folder,
-#' `.projr/v<version>/` (see [projr_path_get_staging()]).
+#' such as `0.0.2-1`. Use [projr_path_get_staging_dir()] to locate the
+#' staged outputs for this checkout and branch.
 #'
 #' @param scripts Character vector of paths or a list of script selections.
 #' Paths or glob patterns for scripts to build, relative to the project root
@@ -1262,7 +1262,6 @@ projr_build_dev <- function(
 ) {
   output_run <- .build_get_output_run(bump_component)
   docs <- .build_copy_docs_targets(engines)
-  .build_clear_post_final(output_run, clear_output)
   .build_copy(
     output_run,
     bump_component,

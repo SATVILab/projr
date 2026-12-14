@@ -165,8 +165,8 @@ test_that("production builds ignore the development staging policy", {
     "_projr.yml"
   )
   writeLines("0.0.1", "VERSION")
-  fs::dir_create(".projr/v0.0.2/output")
-  writeLines("stale", ".projr/v0.0.2/output/stale.txt")
+  fs::dir_create(".projr/staging/v0.0.2/output")
+  writeLines("stale", ".projr/staging/v0.0.2/output/stale.txt")
   writeLines(
     'writeLines("new", projr::projr_path_get("output", "new.txt"))',
     "report.R"

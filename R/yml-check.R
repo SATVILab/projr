@@ -469,6 +469,10 @@ projr_yml_check <- function(profile = NULL) {
     ),
     all_labels
   )
+  staging <- .path_resolve_links(
+    .path_resolve_root(.dir_get_build_root(profile)),
+    allow_broken = TRUE
+  )
   for (label in targets) {
     path <- paths[[label]]
     if (.path_within_resolved(root, path)) {
@@ -492,6 +496,15 @@ projr_yml_check <- function(profile = NULL) {
         ") contains the project root (",
         root,
         "). Configure a separate directory.",
+        call. = FALSE
+      )
+    }
+    if (.path_resolved_overlap(path, staging)) {
+      stop(
+        "Directory ",
+        label,
+        " overlaps the build staging directory: ",
+        staging,
         call. = FALSE
       )
     }

@@ -29,7 +29,7 @@
     legacy_path = NULL
   )
   writeLines("#### v0.1.0: build", file.path(producer, ".projr", "BUILDLOG.md"))
-  dev <- file.path(producer, ".projr", "v0.1.0-1", "output")
+  dev <- file.path(producer, ".projr/staging", "v0.1.0-1", "output")
   fs::dir_create(dev)
   writeLines("dev", file.path(dev, "x.txt"))
   fs::dir_create(file.path(producer, "_raw_alt"))
@@ -148,14 +148,15 @@ test_that("development builds read a producer's selected run directly", {
   producer <- .test_project_producer(base)
   yaml::write_yaml(
     list(
-      directories = list(cache = list(path = "profile-cache", projr = TRUE))
+      directories = list(cache = list(path = "../profile-cache", projr = TRUE))
     ),
     file.path(producer, "_projr-alt.yml")
   )
   outputs <- file.path(
-    producer,
-    "profile-cache",
-    "projr",
+    withr::with_dir(
+      producer,
+      fs::path_abs(dirname(projr_path_get_staging_dir(profile = "alt")))
+    ),
     c("v0.1.0-1", "v0.1.0-2"),
     "output"
   )
@@ -300,7 +301,7 @@ test_that("a compendium consumer can fetch a producer's first development build"
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
   unlink(file.path(producer, "VERSION"))
-  path <- file.path(producer, ".projr", "v0.0.0-1", "output")
+  path <- file.path(producer, ".projr/staging", "v0.0.0-1", "output")
   fs::dir_create(path)
   writeLines("first dev output", file.path(path, "x.txt"))
   consumer <- .test_project_consumer(
@@ -343,7 +344,7 @@ test_that("project remotes are validated and read-only", {
 test_that("dev sync-diff stages and verifies only the files it installs", {
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
-  output <- file.path(producer, ".projr", "v0.1.0-1", "output")
+  output <- file.path(producer, ".projr/staging", "v0.1.0-1", "output")
   changed <- file.path(output, "x.txt")
   writeLines("untouched", file.path(output, "y.txt"))
   consumer <- .test_project_consumer(

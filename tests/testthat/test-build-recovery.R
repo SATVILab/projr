@@ -53,7 +53,7 @@ test_that("a failure after outputs are copied restores them and the version", {
 .test_rollback_fetched_inputs <- function(layout) {
   project <- .test_recovery_project()
   producer <- withr::local_tempdir()
-  dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
+  dev <- file.path(producer, ".projr/staging", "v0.0.0-1", "output")
   fs::dir_create(dev)
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),
@@ -144,7 +144,7 @@ test_that("rollback preserves fetched raw inputs with new output", {
 test_that("rollback keeps fetch records for both versioned raw paths", {
   project <- .test_recovery_project()
   producer <- withr::local_tempdir()
-  dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
+  dev <- file.path(producer, ".projr/staging", "v0.0.0-1", "output")
   fs::dir_create(dev)
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),

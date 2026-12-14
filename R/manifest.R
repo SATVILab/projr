@@ -67,7 +67,11 @@
   if (!.yml_dir_label_class_detect_cache(label)) {
     return(hash_tbl)
   }
-  hash_tbl[!grepl("^projr/v\\d+", hash_tbl[["fn"]]), , drop = FALSE]
+  hash_tbl[
+    !grepl("^(projr/v\\d+|[.]projr/staging/)", hash_tbl[["fn"]]),
+    ,
+    drop = FALSE
+  ]
 }
 
 .build_label_get_dir_exc <- function(

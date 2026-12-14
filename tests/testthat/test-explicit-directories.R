@@ -91,10 +91,12 @@ test_that("profile directories, staged outputs, and ignores are rooted at _projr
     file.path(project, "incoming", "site-b")
   )
   expect_no_error(projr_yml_check("b"))
+  root <- projr_path_get_staging_dir()
+  expect_match(root, "^../../scratch/[.]projr/staging/[^/]+/v1[.]0[.]0-1$")
   staged <- projr_path_get("output", "tables", "monthly", "table.csv")
   expect_identical(
     staged,
-    "../../scratch/projr/v1.0.0-1/output/tables/monthly/table.csv"
+    file.path(root, "output/tables/monthly/table.csv")
   )
   cache <- projr_path_get_staging_dir("assets", create = TRUE)
   expect_identical(
@@ -102,7 +104,7 @@ test_that("profile directories, staged outputs, and ignores are rooted at _projr
     cache
   )
   expect_true(dir.exists(cache))
-  expect_identical(cache, "../../scratch/projr/v1.0.0-1/assets")
+  expect_identical(cache, file.path(root, "assets"))
   writeLines(
     c("Package: report", "Version: 1.0.0-1"),
     file.path(project, "DESCRIPTION")
@@ -159,7 +161,7 @@ test_that("staged documentation stays in the configured cache for external final
     staged <- projr_path_get_dir("docs", format = "absolute")
     expect_identical(
       as.character(staged),
-      file.path(project, ".projr/v1.0.0/docs")
+      file.path(project, ".projr/staging/v1.0.0/docs")
     )
     expect_true(dir.exists(staged))
     expect_identical(readBin(yaml, "raw", n = file.size(yaml)), bytes)
@@ -170,7 +172,7 @@ test_that("staged documentation stays in the configured cache for external final
     } else {
       settings$output_dir
     }
-    expect_identical(rendered, ".projr/v1.0.0/docs")
+    expect_identical(rendered, ".projr/staging/v1.0.0/docs")
     bytes <- readBin(yaml, "raw", n = file.size(yaml))
     expect_identical(
       as.character(projr_path_get_dir("docs", staged = FALSE)),

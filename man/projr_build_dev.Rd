@@ -116,8 +116,8 @@ Runs the selected scripts and renders documents for development.
 Development builds preserve the project's version and can run before its
 first versioned build. The exception: if the version is that of the last
 completed production build, the build first sets its development successor,
-such as \verb{0.0.2-1}. Staged outputs are available in the build folder,
-\verb{.projr/v<version>/} (see \code{\link[=projr_path_get_staging]{projr_path_get_staging()}}).
+such as \verb{0.0.2-1}. Use \code{\link[=projr_path_get_staging_dir]{projr_path_get_staging_dir()}} to locate the
+staged outputs for this checkout and branch.
 }
 \examples{
 # A minimal project in the temporary directory

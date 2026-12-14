@@ -1309,7 +1309,8 @@ projr_source <- function(
           format = "absolute"
         )
         resolved <- .path_resolve_links(dir, allow_broken = TRUE)
-        if (!.path_within(resolved, root)) {
+        # Only staged labels can use the producer's external staging cache.
+        if (!.dir_label_is_staged(label) && !.path_within(resolved, root)) {
           stop(
             "build.source: the producer's ",
             label,

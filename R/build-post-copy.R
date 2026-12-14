@@ -6,13 +6,25 @@
   clear_output = "never",
   docs = .build_copy_docs_targets(engines)
 ) {
-  # copy document across to correct directories.
-  # this always happens because rmds' and qmds'
-  # outputs need to be collected after build
-  .build_copy_docs(output_run, engines, docs)
+  # Hooks see all rendered documents in staging, alongside script outputs.
+  .build_copy_docs(FALSE, engines, docs)
+  if (output_run && "bookdown" %in% names(engines)) {
+    .build_copy_docs_bookdown_files(FALSE)
+  }
   # Outputs are still where the scripts wrote them. Changes made here are
   # moved, included and hashed with the rest of the build.
   .build_post_output_hooks_run(!output_run)
+  .build_clear_post_final(output_run, clear_output)
+  if (output_run) {
+    for (label in .yml_dir_get_label_docs(NULL)) {
+      from <- projr_path_get_dir(label, create = FALSE)
+      if (dir.exists(from)) {
+        to <- projr_path_get_dir(label, staged = FALSE, create = FALSE)
+        .path_check_cas_write(to, paste("the final", label, "directory"))
+        .build_move_project_docs(from, to)
+      }
+    }
+  }
 
   copy_output <- .build_copy_check(output_run)
   directories <- .yml_get(NULL)[["directories"]]

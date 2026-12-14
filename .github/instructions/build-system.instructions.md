@@ -133,23 +133,20 @@ projr_manifest_last_change()
 
 ### Clear Modes
 
-Controlled by `PROJR_CLEAR_OUTPUT` environment variable:
+Use `projr_path_get_staging_dir()` for this checkout and branch's version
+folder. The default output path on main is `.projr/staging/v0.0.1/output`
+for version 0.0.1. Setting `projr: true` on a cache label moves staging into
+that cache under `.projr/staging/<branch>-<checkout-id>/`.
 
-| Mode | When Cleared | Staged Directories | Final Directories |
-|------|--------------|------------------|-------------------|
-| `"pre"` (default) | Before build starts | ✓ Cleared | ✓ Cleared |
-| `"post"` | After build completes | ✓ Cleared | ✗ Not cleared |
-| `"never"` | Never | ✗ Not cleared | ✗ Not cleared |
+Development builds clear staging according to `dev.clear-staging` and leave
+final outputs alone. Production builds clear staging before execution. Their
+`clear_output` argument overrides `PROJR_CLEAR_OUTPUT`, then `build.clear-output`.
 
-**Staged directories**: Temporary build locations in cache (e.g., `_tmp/projr/v0.0.1/output`)
-**Final directories**: Final output locations (e.g., `_output`, `docs`)
-
-### Pre-Clear Behavior
-
-The `.build_clear_pre()` function:
-1. Clears output directories (always clears staged, conditionally clears final)
-2. Clears versioned cache directory (preserves "old" subdirectory)
-3. Does NOT clear docs directories (handled separately in post-build)
+| Mode | Final output and docs directories |
+|------|-----------------------------------|
+| `"pre"` | Clear before execution |
+| `"post"` | After post-output hooks, remove unchanged old files before installing staged results |
+| `"never"` (default) | Keep existing files |
 
 ---
 

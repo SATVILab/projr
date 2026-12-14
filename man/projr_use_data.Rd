@@ -45,10 +45,8 @@ R 3.6.0 and can only be read by R versions 3.5.0 and higher.}
     writes double/complex numbers as binary fractions.}
 
 \item{staged}{logical.
-Whether to save data to a temporary directory
-(in \verb{.projr/v<version>/data/})
-or directly to the package directory.
-Default is the temporary directory (TRUE).}
+Use the staging directory for this build by default. Set to \code{FALSE} to
+write directly into the package. See \code{\link[=projr_path_get_staging_dir]{projr_path_get_staging_dir()}}.}
 }
 \value{
 Invisibly returns \code{TRUE} after saving the requested data object(s).

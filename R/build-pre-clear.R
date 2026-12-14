@@ -92,7 +92,7 @@
 }
 
 .dir_clear_pre_staging <- function(clear_staging = TRUE) {
-  dir <- .dir_get_staging(profile = NULL)
+  dir <- .path_resolve_root(.dir_get_staging(profile = NULL))
   if (dir.exists(dir)) {
     .path_write_require(dir, "clear build folders in")
   }

@@ -355,7 +355,7 @@ test_that("local archive plans protect checkout state and existing CAS roots", {
       ".projr/archive",
       "_projr/archive",
       ".git/archive",
-      "scratch/projr/archive"
+      "scratch/.projr/staging/archive"
     )) {
       expect_error(plan(path), "project state", class = "projr_config_error")
     }

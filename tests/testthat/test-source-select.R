@@ -487,7 +487,7 @@ test_that("a url source selects files within its download", {
 test_that("a dev-stage project source copies only the selection", {
   base <- withr::local_tempdir()
   producer <- file.path(base, "producer")
-  dev <- file.path(producer, ".projr", "v0.1.0-1", "output")
+  dev <- file.path(producer, ".projr/staging", "v0.1.0-1", "output")
   fs::dir_create(file.path(dev, "keep"))
   writeLines(
     "directories:\n  output: {path: _output}",

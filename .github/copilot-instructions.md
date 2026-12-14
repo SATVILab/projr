@@ -158,7 +158,7 @@ if (!file.exists(path)) {
 ## Key Concepts
 
 **Staged vs Final directories:**
-- Staged (`staged = TRUE`): Cache build dir (e.g., `_tmp/projr/v0.0.1/output`)
+- Staged (`staged = TRUE`): Build location (e.g., `.projr/staging/v0.0.1/output` on main)
 - Final (`staged = FALSE`): Actual dir (e.g., `_output`)
 
 **Test modes:**

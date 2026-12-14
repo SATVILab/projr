@@ -597,10 +597,8 @@ with_dir <- function(new, code) {
 #'   R 3.6.0 and can only be read by R versions 3.5.0 and higher.
 #' @inheritParams base::save
 #' @param staged logical.
-#' Whether to save data to a temporary directory
-#' (in `.projr/v<version>/data/`)
-#' or directly to the package directory.
-#' Default is the temporary directory (TRUE).
+#' Use the staging directory for this build by default. Set to `FALSE` to
+#' write directly into the package. See [projr_path_get_staging_dir()].
 #'
 #' @details
 #' Taken directly from the documentation for the original

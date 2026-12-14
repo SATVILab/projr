@@ -160,6 +160,9 @@
   protected <- vapply(
     paths,
     function(path) {
+      if (fs::link_exists(path)) {
+        return(TRUE)
+      }
       resolved <- .path_resolve_links(.path_resolve_root(path))
       raw <- .build_clear_raw_conflict(resolved)
       if (length(raw)) {
@@ -194,7 +197,7 @@
 }
 
 .build_clear_old_dev <- function() {
-  current <- .dir_get_staging(profile = NULL)
+  current <- .path_resolve_root(.dir_get_staging(profile = NULL))
   path_dir <- dirname(current)
   if (!dir.exists(path_dir) || !nzchar(path_dir)) {
     return(invisible(FALSE))
@@ -224,6 +227,7 @@
 
 .build_clear_old_output <- function() {
   path_dir <- .dir_get_staging(profile = NULL) |>
+    .path_resolve_root() |>
     dirname()
   if (!dir.exists(path_dir) || !nzchar(path_dir)) {
     return(invisible(FALSE))
@@ -236,7 +240,7 @@
   if (!length(dirs)) {
     return(invisible(TRUE))
   }
-  .cli_debug("Removing {length(dirs)} build cache directories")
+  .cli_debug("Removing {length(dirs)} staging directories")
   unlink(
     dirs,
     recursive = TRUE,

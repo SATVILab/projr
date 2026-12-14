@@ -58,10 +58,10 @@ test_that("clears refuse links and project state", {
       .dir_create(".projr/manifests")
       expect_error(.dir_clear(".projr"), "project state")
       expect_error(.dir_clear(".projr/manifests"), "project state")
-      .dir_create(".projr/v0.0.1/output")
-      writeLines("x", ".projr/v0.0.1/output/x.txt")
-      expect_no_error(.dir_clear(".projr/v0.0.1/output"))
-      expect_false(file.exists(".projr/v0.0.1/output/x.txt"))
+      .dir_create(".projr/staging/v0.0.1/output")
+      writeLines("x", ".projr/staging/v0.0.1/output/x.txt")
+      expect_no_error(.dir_clear(".projr/staging/v0.0.1/output"))
+      expect_false(file.exists(".projr/staging/v0.0.1/output/x.txt"))
     },
     force = TRUE,
     quiet = TRUE

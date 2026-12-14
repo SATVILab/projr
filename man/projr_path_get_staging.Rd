@@ -3,22 +3,20 @@
 \name{projr_path_get_staging_dir}
 \alias{projr_path_get_staging_dir}
 \alias{projr_path_get_staging}
-\title{Get the \code{projr} build folder}
+\title{Get the staging path for the current build}
 \usage{
 projr_path_get_staging_dir(..., create = FALSE, profile = NULL)
 
 projr_path_get_staging(..., create = FALSE, profile = NULL)
 }
 \arguments{
-\item{...}{comma-separated strings specified initially the
-label (e.g. \code{"docs"} or \code{"output"}) as well as, optionally, sub-directories
-(e.g. \code{"img"}). For example, \code{projr_path_get_staging_dir("docs", "img")}
-returns the path to the \code{img} directory in the \code{docs} sub-directory
-of the build folder.}
+\item{...}{Unnamed path components below the version folder. For example,
+\code{projr_path_get_staging_dir("docs", "img")} locates the \code{img} directory
+inside the staged \code{docs} directory.}
 
-\item{create}{logical.
-If \code{TRUE}, then the directory
-is created if it does not exist.}
+\item{create}{logical. If \code{TRUE}, create the directory for
+\code{projr_path_get_staging_dir()} or just its parent for
+\code{projr_path_get_staging()}.}
 
 \item{profile}{character.
 The name of the \code{projr} profile to use.
@@ -29,20 +27,15 @@ character.
 Path to the requested staged file or directory.
 }
 \description{
-Get the folder where \code{projr} stages a build.
-It is \verb{.projr/v<version>/}, or \verb{<cache>/projr/v<version>/} for the cache
-directory that sets \code{projr: true} in \verb{_projr.yml}.
-For development builds, this is the final
-directory for \code{output} and \code{docs} items.
-For production builds, this is the staging
-directory. After the documents are rendered, they are copied
-to their final directories.
+Development builds leave outputs and documents in staging. Production
+builds move them to their final directories before publication.
 
-\code{projr_path_get_staging()} assumes the path is to a file,
-whereas \code{projr_path_get_staging_dir()} assumes the path
-is to a directory.
-This distinction is only relevant when \code{create = TRUE}, as it
-determines what directory is attempted to be created.
+Without Git or on \code{main}, staging uses \verb{.projr/staging/v<version>/}.
+Other branches use \verb{.projr/staging/<branch>/v<version>/}.
+A cache label with \code{projr: true} moves staging under that cache, to
+\verb{.projr/staging/<branch>-<checkout-id>/v<version>/}. The identifier comes
+from the canonical project path. Outside Git the project name stands
+in for the branch. Branch names use the same encoding as \verb{@branch}.
 }
 \examples{
 # A minimal project in the temporary directory
