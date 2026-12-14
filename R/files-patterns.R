@@ -117,6 +117,16 @@
     vapply(labels, .yml_dir_get_path_raw, "", profile = profile)
   )
   templates <- templates[grepl(.template_token_pattern, templates, perl = TRUE)]
+  # A tag such as paper/@version spans more than one directory component.
+  if (any(grepl("@git-tag", templates, fixed = TRUE))) {
+    tag <- .git_tag_template(.yml_git_get_tag_spec(profile))
+    templates <- union(
+      templates,
+      .template_substitute(templates, function(token) {
+        if (token == "@git-tag") tag else token
+      })
+    )
+  }
   templates <- unlist(
     lapply(templates, .ignore_project_relative, root),
     use.names = FALSE
@@ -165,7 +175,8 @@
   outputs <- unlist(
     lapply(docs, function(script) {
       engine <- .document_engines[[tolower(tools::file_ext(script))]]
-      .build_files_document_paths(script, engine, NULL)
+      options <- if (engine == "rmd") list(output_format = "all")
+      .build_files_document_paths(script, engine, options)
     }),
     use.names = FALSE
   )
@@ -176,6 +187,7 @@
       renderer,
       scripts,
       outputs,
+      if (length(docs)) paste0(tools::file_path_sans_ext(docs), "_files"),
       .config_current()$files_excluded
     ),
     start = root

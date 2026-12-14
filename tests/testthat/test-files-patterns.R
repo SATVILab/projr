@@ -113,7 +113,7 @@ test_that("wildcards leave renderer files beside unselected documents alone", {
   fs::dir_create(c("scripts/report_files", "scripts/report_cache", "reports"))
   files <- c(
     "scripts/report.Rmd",
-    "scripts/report.html",
+    "scripts/report.md",
     "scripts/report.knit.md",
     "scripts/report_files/plot.png",
     "scripts/report_cache/data.csv",
@@ -122,6 +122,7 @@ test_that("wildcards leave renderer files beside unselected documents alone", {
     "scripts/result.csv"
   )
   file.create(files)
+  writeLines(c("---", "output: github_document", "---"), "scripts/report.Rmd")
   writeLines(
     c(
       "files: {output: '**'}",
@@ -348,4 +349,42 @@ test_that("renderer options reserve generated files during wildcard preflight", 
     FALSE,
     list(rmd = list(output_file = "custom.html"))
   ))
+})
+
+test_that("patterns reserve multi-component tags and every declared R Markdown format", {
+  withr::local_dir(withr::local_tempdir())
+  fs::dir_create(c("archive/paper/v0.0.1/backups", "reports/report_files"))
+  writeLines("0.0.2", "VERSION")
+  writeLines(
+    c(
+      "files: {output: '**'}",
+      "remotes: {local: {store: {path: 'archive/@git-tag/backups'}}}",
+      "pipelines: {optional: {steps: reports/report.Rmd}}",
+      "build: {git: {tag: 'paper/@version'}, steps: []}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c(
+      "---",
+      "output:",
+      "  pdf_document: default",
+      "  html_document: default",
+      "---"
+    ),
+    "reports/report.Rmd"
+  )
+  files <- c(
+    "archive/paper/v0.0.1/backups/out.csv",
+    "reports/report.html",
+    "reports/report_files/fig.png",
+    "reports/report.pdf",
+    "out.csv"
+  )
+  file.create(files)
+  expect_identical(projr_path_get_files("files-output"), "out.csv")
+  expect_identical(
+    .yml_files_get(candidates = files)$`files-output`$paths,
+    "out.csv"
+  )
 })
