@@ -733,11 +733,12 @@ test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
   skip_if(.is_test_cran())
   python <- .python_find(c("python3", "python"))
   skip_if(!nzchar(python), "Python 3 is required for the local HTTP fixture")
+  errors <- withr::local_tempfile(.local_envir = env)
   server <- processx::process$new(
     python,
     test_path("fixtures", "s3-transfers.py"),
     stdout = "|",
-    stderr = "|",
+    stderr = errors,
     cleanup_tree = TRUE
   )
   withr::defer(server$kill(), envir = env)
@@ -746,10 +747,14 @@ test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
   port <- character()
   while (!length(port) && server$is_alive() && Sys.time() < deadline) {
     Sys.sleep(0.05)
+    server$poll_io(0)
     port <- server$read_output_lines(n = 1)
   }
   if (!length(port)) {
-    stop("Local S3 server did not report its port: ", server$read_error())
+    stop(
+      "Local S3 server did not report its port: ",
+      paste(readLines(errors, warn = FALSE), collapse = "\n")
+    )
   }
   paste0("http://127.0.0.1:", port)
 }
