@@ -113,7 +113,12 @@
     }
     return(invisible(NULL))
   }
-  if (!identical(.recovery_stamp(progress$root, name, entry), expected)) {
+  current <- .recovery_stamp(progress$root, name, entry)
+  # A containing output directory may already have restored this file.
+  if (identical(current, entry$before)) {
+    return(invisible(NULL))
+  }
+  if (!identical(current, expected)) {
     stop("changed since preview")
   }
   state <- list(root = progress$root, dir = progress$dir)

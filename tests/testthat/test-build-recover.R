@@ -465,3 +465,25 @@ test_that("an interrupted publication is independent of checkout rollback", {
   expect_silent(.build_recovery_guard(project, TRUE))
   expect_identical(readLines(receipt), "{}")
 })
+
+test_that("a file restored with its directory needs only one confirmation", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "reports/data")
+  yaml::write_yaml(config, "_projr.yml")
+  release <- .build_lock_acquire()
+  withr::local_envvar(PROJR_BUILD_UUID = uuid::UUIDgenerate())
+  .build_recovery_start(version = "0.0.2")
+  writeLines("failed", "reports/data")
+  .recovery_checkpoint("outputs collected")
+  rm(
+    list = paste0("run-", Sys.getenv("PROJR_BUILD_UUID")),
+    envir = .recovery_state
+  )
+  release()
+  plan <- suppressMessages(projr_build_recover())
+  expect_true(all(c("reports", "reports/data") %in% plan$restore))
+  expect_true(projr_build_recover(project, confirm = plan$confirm))
+  expect_identical(readLines("reports/data"), "old")
+  expect_silent(.build_recovery_guard(project, TRUE))
+})
