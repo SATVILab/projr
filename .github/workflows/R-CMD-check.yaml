@@ -42,7 +42,7 @@ jobs:
       (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/'))
     runs-on: ubuntu-latest
     name: "ubuntu-latest (release, lite)"
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     env:
       PROJR_TEST_LIVE_GITHUB: 'false'

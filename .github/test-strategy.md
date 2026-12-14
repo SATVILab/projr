@@ -117,10 +117,13 @@ so a top-level loop can run other tests. Give each case its own literal
 
 - `r-lib/actions/setup-r-dependencies` caches R packages automatically across
   runs.
-- Slow full runs (notably Windows, ~30 min) are kept out of ordinary PRs and
-  run on release PRs, weekly schedules, and manual dispatches with a 90-minute
-  timeout. Suite sharding is deferred until a single full OS run exceeds ~60
-  minutes.
+- The Linux LITE job has 60 minutes, including dependency setup, building
+  and checking the package. A slow runner can take more than 30 minutes.
+- Full platform checks run on release PRs, weekly schedules and manual
+  dispatches. The regular matrix has 90 minutes per job. The separate
+  [full version matrix](workflows/R-CMD-check-full.yaml) allows 120 minutes
+  per job. Check the step times before splitting a slow suite. Keep a
+  complete run in one R session to catch tests that affect later cases.
 - `R-CMD-check.yaml` uploads check outputs and snapshots on failure
   (`upload-snapshots: true`). Weekly runs on all OSes surface platform
   regressions and flakes between releases.
