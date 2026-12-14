@@ -24,8 +24,8 @@ Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1.0)
 Imports:
-    renv (>= 1.1.6), jsonlite, yaml, rprojroot, desc, fs, digest (>= 0.6.26), cli,
-    uuid, filelock, callr, processx, ps (>= 1.8.0), gitcreds, curl (>= 6.0.0), askpass, stringi
+    renv (>= 1.1.6), jsonlite, yaml (>= 2.3.4), rprojroot, desc, fs, digest (>= 0.6.26),
+    cli, uuid, filelock, callr, processx, ps (>= 1.8.0), gitcreds, curl (>= 6.0.0), askpass, stringi
 LinkingTo: cpp11
 SystemRequirements: Git (optional, for version control),
     Quarto CLI (optional, for Quarto documents), Pandoc (optional, for
@@ -33,7 +33,7 @@ SystemRequirements: Git (optional, for version control),
     'Hugging Face' remotes)
 Suggests:
     remotes, roxygen2, usethis, gert (>= 1.9.3), gh, codemeta,
-    cffr (>= 1.0.0), pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.0.0),
+    cffr (>= 1.0.0), pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.1.7),
     devtools, covr, htmltools, DT, rlang, withr, BiocManager,
     pak, paws.storage (>= 0.7.0), waldo, zip (>= 3.0.0), keyring
 Config/testthat/edition: 3
