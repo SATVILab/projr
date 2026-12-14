@@ -69,6 +69,7 @@ jobs:
 
           git switch -c "$branch"
           sed -i "s/^Version: .*/Version: $new/" DESCRIPTION
+          python3 .github/scripts/release-citations.py --write
           # Name the release in NEWS.md, replacing a development heading.
           if [[ -f NEWS.md ]] && ! head -n 1 NEWS.md | grep -qx "# projr $new"; then
             if head -n 1 NEWS.md | grep -q '^# projr .*development'; then
