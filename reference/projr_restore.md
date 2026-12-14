@@ -2,14 +2,14 @@
 
 `projr_restore()` restores raw inputs from the GitHub release published
 by `projr_build_patch(archive_github = TRUE)` and the other production
-builds, or from a local archive registered under `remotes.local`. Run it
-inside the checked-out project. It verifies file paths and MD5s before
-installing the inputs. Files already matching the recorded snapshot are
-kept. With no explicit destination, it can also retrieve inputs from the
-exact Zenodo record or draft logged by the build. A draft requires a
-token with access to that deposition. If its current files differ from
-the recorded names or hashes, restoration from the draft stops before
-installing them, including with `clear = TRUE`.
+builds, or from a registered local, GitHub, S3 or Hugging Face archive.
+Run it inside the checked-out project. It verifies file paths and hashes
+before installing the inputs. Files already matching the recorded
+snapshot are kept. With no explicit destination, it can also retrieve
+inputs from the exact Zenodo record or draft logged by the build. A
+draft requires a token with access to that deposition. If its current
+files differ from the recorded names or hashes, restoration from the
+draft stops before installing them, including with `clear = TRUE`.
 
 ## Usage
 
@@ -33,14 +33,18 @@ projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 
 - destination:
 
-  Character. A registered remote title (`<type>:<title>` when the title
-  is used by both types) or a concrete release tag in the checkout's
-  repository. Defaults to the one registered remote whose `content`
-  lists the labels, or else `"archive"` (GitHub unless only
-  `remotes.local.archive` is registered). For a registered GitHub title,
-  use the repository and release tag for the selected build. A local
-  archive is read from the path recorded for that build, so it must be
-  reachable from this machine.
+  Character. A unique archive title registered in the checkout or the
+  selected build's configuration. Use `"local:reports"` or
+  `"github:reports"` when more than one backend registers `reports`. The
+  recorded path or release tag for that build takes precedence. Omit
+  this argument to use the one remote whose `content` lists the labels,
+  or else the GitHub release `archive` (the local `archive` if
+  registered without a GitHub `archive`). To migrate a bare GitHub tag,
+  register the tag with
+  [`projr_yml_remote_add_github()`](https://satvilab.github.io/projr/reference/projr_yml_remote_add.md)
+  and supply its title. For a direct download, use
+  [`projr_get_github()`](https://satvilab.github.io/projr/reference/projr_get.md)
+  with `repo` and `tag`.
 
 - clear:
 
@@ -105,7 +109,7 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/RtmpTZu3ht/projr-example-restore/_archive'
+#> ℹ Updating local destination '/tmp/RtmpxLqTxx/projr-example-restore/_archive'
 #> ✔ Build completed successfully
 # Delete the raw data, then restore it from the archive
 unlink("_raw_data", recursive = TRUE)

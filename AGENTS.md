@@ -275,17 +275,21 @@ directory snapshot before clearing local files on restore.
 
 Use
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
-inside an existing checkout to restore its recorded inputs from a GitHub
-archive release or a registered local archive (`destination`;
-`remotes.local.archive` is the default only when no GitHub `archive` is
-registered). Resolve the completed production version from the checkout,
-fetch missing directory snapshots from the release, and verify every
-filename and hash in a staging directory before installing it. Try the
-exact version and earlier matching assets first. When they are
-unavailable, a later upload may supply the files only if the release
-index records the same directory snapshot and its downloaded file list
-and hashes match the requested build. Preserve user changes unless
-`clear = TRUE`.
+inside an existing checkout to restore its recorded inputs. For restore,
+restore checks and reproduction, resolve an explicit `destination`
+against the checkout and selected build’s registered archives. Require a
+unique title or `<type>:<title>` even with complete checkout metadata.
+Keep the selected archive for missing output manifests, inputs and
+requested caches. Only an omitted destination permits automatic
+discovery, including the implicit GitHub release `archive`. Use
+`projr_get_github(repo = ..., tag = ...)` for direct tag reads. Resolve
+the completed production version from the checkout, fetch missing
+directory snapshots from the release, and verify every filename and hash
+in a staging directory before installing it. Try the exact version and
+earlier matching assets first. When they are unavailable, a later upload
+may supply the files only if the release index records the same
+directory snapshot and its downloaded file list and hashes match the
+requested build. Preserve user changes unless `clear = TRUE`.
 [`projr_content_update()`](https://satvilab.github.io/projr/reference/projr_content_update.md)
 is a deprecated wrapper for
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md).

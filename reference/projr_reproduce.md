@@ -15,7 +15,7 @@ projr_reproduce(
   version = NULL,
   commit = NULL,
   path = tempfile("projr-reproduce-"),
-  destination = "archive",
+  destination = NULL,
   cache = "none"
 )
 ```
@@ -49,8 +49,14 @@ projr_reproduce(
 
 - destination:
 
-  Registered archive name or GitHub release tag for recovering missing
-  snapshots and inputs. Defaults to `"archive"`.
+  Registered archive title for missing output manifests, raw inputs and
+  requested caches. As in
+  [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md),
+  the title must be unique across the checkout and selected build's
+  configurations or qualified by type, for example `"local:reports"`.
+  Omit for automatic discovery, including the GitHub release `archive`.
+  Register any custom release tag under `remotes.github` and pass its
+  title.
 
 - cache:
 

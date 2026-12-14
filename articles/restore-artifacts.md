@@ -115,8 +115,26 @@ build records. You can also supply `version = "1.2.3"`.
 
 A partially populated input directory is filled when its existing files
 match. To replace local edits or remove extra files, supply
-`clear = TRUE`. For a templated release, pass its recorded concrete tag
-with `destination`. Without `destination`,
+`clear = TRUE`.
+
+For
+[`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md),
+[`projr_restore_check()`](https://satvilab.github.io/projr/reference/projr_restore_check.md)
+and
+[`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md),
+use a registered archive title such as `destination = "reports"`. If the
+checkout and the selected build’s configuration together identify more
+than one archive with that title, choose `"local:reports"` or
+`"github:reports"`. projr uses the recorded release tag or path for that
+build. Reproduction uses the same archive for missing output file lists,
+inputs and requested caches.
+
+If you previously passed a GitHub release tag directly, register it with
+`projr_yml_remote_add_github("reports", tag = "published-results")` and
+use `destination = "github:reports"`. For direct downloads use
+`projr_get_github(repo = "owner/study", tag = "published-results")`.
+
+Without `destination`,
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
 uses the one registered remote whose `content` lists the labels, or else
 the release named `archive`. If a named destination’s `content` leaves

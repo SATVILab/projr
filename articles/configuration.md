@@ -1069,14 +1069,15 @@ manifest-based sync.
 
 To reproduce a checked-out build published to GitHub, run
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
-in the checkout. It uses the release named `archive` by default and
-restores the declared raw directory labels. It reads the checkout’s
-production version, or the most recent completed build record when on
-the follow-up development commit. Supply `version = "1.2.3"` for a
-specific build or `destination` for another release tag. It verifies
-every selected directory’s paths and hashes before installing any
-downloads. Local changes and extra files stop the restore unless you
-explicitly allow replacement with `clear = TRUE`.
+in the checkout. It discovers the archive automatically and restores the
+declared raw directory labels. It reads the checkout’s production
+version, or the most recent completed build record when on the follow-up
+development commit. Supply `version = "1.2.3"` for a specific build or
+`destination = "github:reports"` for the release registered as `reports`
+under `remotes.github`. projr verifies every selected directory’s paths
+and hashes before installing any downloads. Local changes and extra
+files stop the restore unless you explicitly allow replacement with
+`clear = TRUE`.
 
 Run
 [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)

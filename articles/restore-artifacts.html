@@ -166,11 +166,24 @@ version from its build records. You can also supply
 <code>version = "1.2.3"</code>.</p>
 <p>A partially populated input directory is filled when its existing
 files match. To replace local edits or remove extra files, supply
-<code>clear = TRUE</code>. For a templated release, pass its recorded
-concrete tag with <code>destination</code>. Without
-<code>destination</code>, <code><a href="../reference/projr_restore.html">projr_restore()</a></code> uses the one
-registered remote whose <code>content</code> lists the labels, or else
-the release named <code>archive</code>. If a named destination’s
+<code>clear = TRUE</code>.</p>
+<p>For <code><a href="../reference/projr_restore.html">projr_restore()</a></code>, <code><a href="../reference/projr_restore_check.html">projr_restore_check()</a></code>
+and <code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code>, use a registered archive title such
+as <code>destination = "reports"</code>. If the checkout and the
+selected build’s configuration together identify more than one archive
+with that title, choose <code>"local:reports"</code> or
+<code>"github:reports"</code>. projr uses the recorded release tag or
+path for that build. Reproduction uses the same archive for missing
+output file lists, inputs and requested caches.</p>
+<p>If you previously passed a GitHub release tag directly, register it
+with
+<code>projr_yml_remote_add_github("reports", tag = "published-results")</code>
+and use <code>destination = "github:reports"</code>. For direct
+downloads use
+<code>projr_get_github(repo = "owner/study", tag = "published-results")</code>.</p>
+<p>Without <code>destination</code>, <code><a href="../reference/projr_restore.html">projr_restore()</a></code> uses
+the one registered remote whose <code>content</code> lists the labels,
+or else the release named <code>archive</code>. If a named destination’s
 <code>content</code> leaves out a label, it stops before contacting the
 remote.</p>
 <p>When you omit <code>destination</code>, projr can also use the Zenodo

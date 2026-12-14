@@ -80,14 +80,15 @@ the most recent completed build record in the checkout.</p></dd>
 
 
 <dt id="arg-destination">destination<a class="anchor" aria-label="anchor" href="#arg-destination"></a></dt>
-<dd><p>Character. A registered remote title (<code>&lt;type&gt;:&lt;title&gt;</code>
-when the title is used by both types) or a concrete release tag in the
-checkout's repository. Defaults to the one registered remote whose
-<code>content</code> lists the labels, or else <code>"archive"</code> (GitHub unless only
-<code>remotes.local.archive</code> is registered). For a registered GitHub title, use
-the repository and release tag for the selected build. A local archive is
-read from the path recorded for that build, so it must be reachable from
-this machine.</p></dd>
+<dd><p>Character. A unique archive title registered in the
+checkout or the selected build's configuration. Use <code>"local:reports"</code> or
+<code>"github:reports"</code> when more than one backend registers <code>reports</code>. The
+recorded path or release tag for that build takes precedence. Omit this
+argument to use the one remote whose <code>content</code> lists the labels, or else
+the GitHub release <code>archive</code> (the local <code>archive</code> if registered without a
+GitHub <code>archive</code>). To migrate a bare GitHub tag, register the tag with
+<code><a href="projr_yml_remote_add.html">projr_yml_remote_add_github()</a></code> and supply its title. For a direct
+download, use <code><a href="projr_get.html">projr_get_github()</a></code> with <code>repo</code> and <code>tag</code>.</p></dd>
 
 
 <dt id="arg-verify">verify<a class="anchor" aria-label="anchor" href="#arg-verify"></a></dt>
@@ -157,10 +158,10 @@ against the recorded hashes.</p></dd>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Output Build: Post-Build</span> <span style="color: #00BBBB;">────────────────────────────────────────────────────</span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Copied output from .projr/staging/v0.0.1/output to _output</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> • Recording build metadata</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Updating local destination '/tmp/RtmpTZu3ht/projr-example-restore-check/_archive'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Updating local destination '/tmp/RtmpxLqTxx/projr-example-restore-check/_archive'</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BB00;">✔</span> Build completed successfully</span>
 <span class="r-in"><span><span class="fu">projr_restore_check</span><span class="op">(</span>destination <span class="op">=</span> <span class="st">"archive"</span>, verify <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BB00;">✔</span> raw-data [local:/tmp/RtmpTZu3ht/projr-example-restore-check/_archive]: verified</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BB00;">✔</span> raw-data [local:/tmp/RtmpxLqTxx/projr-example-restore-check/_archive]: verified</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $ok</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
@@ -172,7 +173,7 @@ against the recorded hashes.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $directories</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      label                                                    archive version</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 raw-data local:/tmp/RtmpTZu3ht/projr-example-restore-check/_archive  v0.0.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 raw-data local:/tmp/RtmpxLqTxx/projr-example-restore-check/_archive  v0.0.1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   manifest available verified   status detail</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1     TRUE      TRUE     TRUE verified       </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>

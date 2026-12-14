@@ -1572,15 +1572,16 @@ tells the next build to check its contents before trusting the manifest.
 A release written by an older version of projr receives the same content
 check on its first manifest-based sync.</p>
 <p>To reproduce a checked-out build published to GitHub, run
-<code><a href="../reference/projr_restore.html">projr_restore()</a></code> in the checkout. It uses the release named
-<code>archive</code> by default and restores the declared raw directory
-labels. It reads the checkout’s production version, or the most recent
-completed build record when on the follow-up development commit. Supply
+<code><a href="../reference/projr_restore.html">projr_restore()</a></code> in the checkout. It discovers the archive
+automatically and restores the declared raw directory labels. It reads
+the checkout’s production version, or the most recent completed build
+record when on the follow-up development commit. Supply
 <code>version = "1.2.3"</code> for a specific build or
-<code>destination</code> for another release tag. It verifies every
-selected directory’s paths and hashes before installing any downloads.
-Local changes and extra files stop the restore unless you explicitly
-allow replacement with <code>clear = TRUE</code>.</p>
+<code>destination = "github:reports"</code> for the release registered
+as <code>reports</code> under <code>remotes.github</code>. projr
+verifies every selected directory’s paths and hashes before installing
+any downloads. Local changes and extra files stop the restore unless you
+explicitly allow replacement with <code>clear = TRUE</code>.</p>
 <p>Run <code><a href="../reference/projr_source.html">projr_source()</a></code> to fetch the raw labels from their
 latest builds on the remotes registered under <code>remotes</code>.
 Supply <code>label</code> to fetch other directories and

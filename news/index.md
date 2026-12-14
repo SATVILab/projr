@@ -6,6 +6,15 @@
   `"data/**/*.csv"`. Builds record the matching files, and restores use
   the members recorded for the selected version
   ([\#1369](https://github.com/SATVILab/projr/issues/1369)).
+
+- Restore and reproduction now use the selected archive for inputs and
+  missing manifests. An explicit `destination` must be a registered
+  title, qualified when ambiguous (for example, `"local:reports"`). Omit
+  it for automatic discovery. Register custom GitHub tags under
+  `remotes.github` or download directly with
+  `projr_get_github(repo = ..., tag = ...)`
+  ([\#1384](https://github.com/SATVILab/projr/issues/1384)).
+
 - Build staging under `.projr/staging/` is isolated by checkout and
   branch, including when several projects use a shared cache. Locate
   files with
@@ -19,6 +28,7 @@
   [`projr_use_data()`](https://satvilab.github.io/projr/reference/projr_use_data.md)
   to write directly to final locations
   ([\#1370](https://github.com/SATVILab/projr/issues/1370)).
+
 - Post-output hooks can read staged documents and outputs before
   `clear-output: post` removes unchanged files from the previous build.
 
