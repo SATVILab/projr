@@ -80,8 +80,9 @@ test_that("S3 primitives list, read, write, delete and claim", {
 })
 
 .test_s3_project <- function(target, dest, env = parent.frame()) {
+  # Leave room for both SHA-256 digests in the Windows publication journal path.
   project <- normalizePath(
-    withr::local_tempdir(.local_envir = env),
+    withr::local_tempdir(pattern = "", .local_envir = env),
     winslash = "/"
   )
   withr::local_dir(project, .local_envir = env)
