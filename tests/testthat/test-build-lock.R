@@ -236,6 +236,32 @@ test_that("a build stops before changing anything while another holds the claim"
   expect_false(file.exists(".projr/build.lock"))
 })
 
+test_that("a malformed or unreadable lock still blocks without an owner", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("{}", "_projr.yml")
+  dir.create(".projr")
+  writeLines('{"attempt_id":"unrelated"}', "other.json")
+  writeBin(charToRaw("other.json"), ".projr/build.lock")
+  expect_error(
+    projr_build_dev(project = root),
+    "Owner information unavailable",
+    class = "projr_build_locked"
+  )
+
+  local_mocked_bindings(.build_lock_read = function(path) {
+    warning("Cannot open lock")
+    stop("Read failed")
+  })
+  expect_no_warning(expect_error(
+    projr_build_dev(project = root),
+    "Owner information unavailable",
+    class = "projr_build_locked"
+  ))
+  expect_error(suppressWarnings(projr_build_unlock(root)), "Read failed")
+})
+
 test_that("Git ignores the build claim", {
   skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())

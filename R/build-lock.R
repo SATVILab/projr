@@ -80,6 +80,11 @@
 
 .build_lock_blocked <- function(root, what = NULL) {
   path <- .build_lock_path(root)
+  # A private or disappearing lock still blocks this attempt.
+  contents <- tryCatch(
+    suppressWarnings(.build_lock_read(path)),
+    error = function(e) NULL
+  )
   advice <- if (is.null(what)) {
     paste0(
       "For a nested build, add the steps or a named pipeline to the outer build. ",
@@ -99,7 +104,7 @@
     ". Lock: ",
     path,
     ". ",
-    .build_lock_owner_text(.build_lock_parse(.build_lock_read(path))),
+    .build_lock_owner_text(.build_lock_parse(contents)),
     " ",
     advice,
     class = "projr_build_locked",
@@ -140,7 +145,7 @@
 }
 
 .build_lock_parse <- function(contents) {
-  claim <- tryCatch(jsonlite::fromJSON(contents), error = function(e) NULL)
+  claim <- tryCatch(jsonlite::parse_json(contents), error = function(e) NULL)
   if (is.list(claim)) claim
 }
 
