@@ -27,7 +27,9 @@ the original scripts, documents, data paths and working directories intact.
    Review existing fetches before running. With `if-empty`, sample inputs
    can block a production fetch after a profile switch. Start with available
    inputs and a minimal `projr::projr_build_dev()` in a suitable working copy.
-   Add sourcing if needed. Seek approval before publishing.
+   For an authorised unattended run, confirm the checkout root and run
+   `projr::projr_build_dev(project = ".")` there. This authorises that
+   invocation only. Add sourcing if needed. Publish only when authorised.
 5. **Verify the result.** Compare inputs, analytical outputs and documents
    separately against the original run. Report differences, skipped work,
    lockfile changes and what remains unverified. Check Git status and ignore
