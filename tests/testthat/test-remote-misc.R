@@ -13,7 +13,6 @@
 
 test_that(".remote_ls_dest returns empty when no destinations configured", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project()
   usethis::with_project(
@@ -30,7 +29,6 @@ test_that(".remote_ls_dest returns empty when no destinations configured", {
 
 test_that(".remote_ls_dest returns github when github destination configured", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project()
   usethis::with_project(
@@ -56,7 +54,6 @@ test_that(".remote_ls_dest returns github when github destination configured", {
 
 test_that(".remote_ls_source returns empty when no source remotes configured", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project()
   usethis::with_project(
@@ -73,7 +70,6 @@ test_that(".remote_ls_source returns empty when no source remotes configured", {
 
 test_that(".remote_ls_source returns github when github source configured", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project()
   usethis::with_project(
@@ -94,7 +90,6 @@ test_that(".remote_ls_source returns github when github source configured", {
 
 test_that(".remote_ls_source returns unique remotes from multiple directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test2 <- .test_setup_project(
     git = TRUE,
@@ -128,7 +123,6 @@ test_that(".remote_ls_source returns unique remotes from multiple directories", 
 
 test_that(".remote_ls includes a configured GitHub destination", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test2 <- .test_setup_project(
     git = TRUE,
@@ -157,7 +151,6 @@ test_that(".remote_ls includes a configured GitHub destination", {
 
 test_that(".remote_ls returns unique remotes when duplicates present", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project()
   usethis::with_project(
@@ -186,7 +179,6 @@ test_that(".remote_ls returns unique remotes when duplicates present", {
 
 test_that("Git pushes do not require GitHub API authentication", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test2 <- .test_setup_project(
     git = TRUE,
@@ -213,7 +205,6 @@ test_that("Git pushes do not require GitHub API authentication", {
 
 test_that(".remote_ls filters out empty strings", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test2 <- .test_setup_project(
     git = TRUE,
@@ -245,7 +236,6 @@ test_that(".remote_ls filters out empty strings", {
 
 test_that(".gh_guess_repo reads each supported origin URL format", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   project <- .test_setup_project()
   usethis::with_project(project, {
     urls <- c(
@@ -270,7 +260,6 @@ test_that(".gh_guess_repo reads each supported origin URL format", {
 test_that(".gh_guess_repo throws error when no remotes exist", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
 
   dir_test2 <- .test_setup_project(
     git = FALSE,
@@ -295,7 +284,6 @@ test_that(".gh_guess_repo throws error when no remotes exist", {
 
 test_that(".gh_guess_repo falls back to first remote when origin doesn't exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project()
   usethis::with_project(
@@ -319,7 +307,6 @@ test_that(".gh_guess_repo falls back to first remote when origin doesn't exist",
 test_that(".gh_guess_repo throws error for invalid URL format", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
 
   dir_test2 <- .test_setup_project(
     git = FALSE,
@@ -346,7 +333,6 @@ test_that(".gh_guess_repo throws error for invalid URL format", {
 
 test_that(".gh_guess_repo works with custom path argument", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Create a separate git repo in a subdirectory
   sub_dir <- file.path(tempdir(), "test_gh_guess_repo_subdir")
@@ -375,7 +361,6 @@ test_that(".gh_guess_repo works with custom path argument", {
 
 test_that(".gh_repo_get works in normal git repository", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project()
   usethis::with_project(
@@ -398,7 +383,6 @@ test_that(".gh_repo_get works in normal git repository", {
 
 test_that(".gh_repo_get works in git worktree", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Create a main git repository
   main_repo <- file.path(tempdir(), "main_repo_test")
@@ -440,7 +424,6 @@ test_that(".gh_repo_get works in git worktree", {
 
 test_that(".gh_repo_get throws error when gitdir does not exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test2 <- .test_setup_project(
     git = FALSE,

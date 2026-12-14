@@ -6,7 +6,6 @@
 # ==============================================================================
 
 test_that("clearing checks the real target and never descends through directory links", {
-  skip_if(.is_test_select())
   parent <- withr::local_tempdir()
   project <- file.path(parent, "project")
   dir.create(project)
@@ -35,7 +34,6 @@ test_that("clearing checks the real target and never descends through directory 
 
 test_that(".dir_clear_file works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -71,7 +69,6 @@ test_that(".dir_clear_file works correctly", {
 
 test_that(".dir_clear_dir works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -115,7 +112,6 @@ test_that(".dir_clear_dir works correctly", {
 
 test_that(".dir_copy works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -151,7 +147,6 @@ test_that(".dir_copy works correctly", {
 
 test_that(".dir_copy validates inputs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -177,7 +172,6 @@ test_that(".dir_copy validates inputs", {
 
 test_that(".dir_copy_exact_file works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -208,7 +202,6 @@ test_that(".dir_copy_exact_file works correctly", {
 
 test_that(".dir_copy_file_check works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -238,7 +231,6 @@ test_that(".dir_copy_file_check works correctly", {
 
 test_that(".dir_copy_file_tree works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -264,7 +256,6 @@ test_that(".dir_copy_file_tree works correctly", {
 
 test_that(".dir_copy_tree works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -293,7 +284,6 @@ test_that(".dir_copy_tree works correctly", {
 
 test_that(".dir_filter_exists_single works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -319,7 +309,6 @@ test_that(".dir_filter_exists_single works correctly", {
 
 test_that(".dir_filter_exists_single validates inputs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid input should error
   expect_error(.dir_filter_exists_single(NULL))
@@ -331,7 +320,6 @@ test_that(".dir_filter_exists_single validates inputs", {
 
 test_that(".dir_filter_removable works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -378,7 +366,6 @@ test_that(".dir_filter_removable works correctly", {
 
 test_that(".dir_filter_removable validates inputs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid path should error
   expect_error(.dir_filter_removable(NULL))
@@ -392,7 +379,6 @@ test_that(".dir_filter_removable validates inputs", {
 
 test_that(".dir_get_tmp_random_path generates valid paths", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Should generate a path
   path1 <- .dir_get_tmp_random_path()
@@ -416,7 +402,6 @@ test_that(".dir_get_tmp_random_path generates valid paths", {
 
 test_that(".dir_move_file works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -461,7 +446,6 @@ test_that(".dir_move_file works correctly", {
 
 test_that(".dir_move_dir works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -521,7 +505,6 @@ test_that(".dir_move_dir works correctly", {
 
 test_that(".dir_rm works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -550,7 +533,6 @@ test_that(".dir_rm works correctly", {
 
 test_that(".dir_rm validates inputs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid input should error
   expect_error(.dir_rm(NULL))
@@ -560,7 +542,6 @@ test_that(".dir_rm validates inputs", {
 
 test_that(".dir_rm_single works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -584,7 +565,6 @@ test_that(".dir_rm_single works correctly", {
 
 test_that(".dir_rm_single validates inputs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid input should error
   expect_error(.dir_rm_single(NULL))
@@ -600,7 +580,6 @@ test_that(".dir_rm_single validates inputs", {
 
 test_that(".file_ls_rm_dir works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -637,7 +616,6 @@ test_that(".file_ls_rm_dir works correctly", {
 
 test_that(".file_ls_rm_dir validates inputs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -672,7 +650,6 @@ test_that(".file_ls_rm_dir validates inputs", {
 
 test_that(".filter_filter_non_na works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Numeric vector with NA
   expect_identical(.filter_filter_non_na(c(1, NA, 3)), c(1, 3))
@@ -700,7 +677,6 @@ test_that(".filter_filter_non_na works correctly", {
 
 test_that(".path_force_abs_check works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -730,7 +706,6 @@ test_that(".path_force_abs_check works correctly", {
 
 test_that(".path_force_abs_check validates inputs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid fn should error
   expect_error(.path_force_abs_check(NULL, NULL))
@@ -740,7 +715,6 @@ test_that(".path_force_abs_check validates inputs", {
 })
 
 test_that("copy and move preflight links before clearing or installing files", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   writeLines("{}", file.path(root, "_projr.yml"))
@@ -775,7 +749,6 @@ test_that("copy and move preflight links before clearing or installing files", {
 })
 
 test_that("move cleanup keeps excluded entries and treats directory names literally", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   from <- file.path(root, "input")
   to <- file.path(root, "out")
@@ -791,7 +764,6 @@ test_that("move cleanup keeps excluded entries and treats directory names litera
 })
 
 test_that("an explicit file can be copied into a nested archive without overwriting its source", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   nested <- file.path(root, "archive")
   writeLines("history", file.path(root, "CHANGELOG.md"))

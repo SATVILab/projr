@@ -14,7 +14,6 @@
 }
 
 test_that("writable build output stays separate from a local CAS store", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   store <- "workspace/cas"
@@ -48,7 +47,6 @@ test_that("writable build output stays separate from a local CAS store", {
 })
 
 test_that("the active staging directory stays separate from a local CAS store", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   store <- "scratch/projr/v0.0.0-1"
@@ -93,7 +91,6 @@ test_that("the active staging directory stays separate from a local CAS store", 
 })
 
 test_that("cleanup skips an old build directory containing a local CAS store", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   store <- "scratch/projr/v9.0.0"
@@ -120,7 +117,6 @@ test_that("cleanup skips an old build directory containing a local CAS store", {
 })
 
 test_that("old-stage cleanup keeps unreadable directories and finishes the build", {
-  skip_if(.is_test_select())
   skip_if(Sys.info()[["sysname"]] != "Linux")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -149,7 +145,6 @@ test_that("old-stage cleanup keeps unreadable directories and finishes the build
 })
 
 test_that("a moved CAS store blocks only its own output recovery", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -228,7 +223,6 @@ test_that("a moved CAS store blocks only its own output recovery", {
 })
 
 test_that("an unreadable output blocks only its own recovery", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   fs::dir_create(c("results", "independent"))

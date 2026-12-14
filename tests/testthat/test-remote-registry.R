@@ -1,5 +1,4 @@
 test_that("registered remotes resolve independently of the selected publications", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -153,7 +152,6 @@ test_that("registered remotes resolve independently of the selected publications
 })
 
 test_that("GitHub preparation and asset transfer use the registered destination repository", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -215,7 +213,6 @@ test_that("GitHub preparation and asset transfer use the registered destination 
 })
 
 test_that("a selected registered local remote publishes the chosen content", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -253,7 +250,6 @@ test_that("a selected registered local remote publishes the chosen content", {
 
 
 test_that("registered publishers send assets and metadata to the named repository", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   .test_local_github_releases(
@@ -288,7 +284,6 @@ test_that("registered publishers send assets and metadata to the named repositor
 
 
 test_that("creating an empty release asset preserves the selected target branch", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -330,7 +325,6 @@ test_that("creating an empty release asset preserves the selected target branch"
 })
 
 test_that("build.dest selects registered remotes with overrides", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -427,7 +421,6 @@ test_that("build.dest selects registered remotes with overrides", {
 })
 
 test_that("build.source selects registered remotes with fetch settings", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -523,7 +516,6 @@ test_that("build.source selects registered remotes with fetch settings", {
 })
 
 test_that("one-off archives are registered under remotes", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -550,7 +542,6 @@ test_that("one-off archives are registered under remotes", {
 })
 
 test_that("directory and remote source settings are no longer accepted", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     config <- .yml_get("default")

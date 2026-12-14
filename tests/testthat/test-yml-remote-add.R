@@ -15,7 +15,6 @@
 }
 
 test_that("projr_yml_remote_add_* register a remote without selecting it", {
-  skip_if(.is_test_select())
   .test_remote_add_project()
   projr_yml_remote_add_s3(
     "hf",
@@ -71,7 +70,6 @@ test_that("projr_yml_remote_add_* register a remote without selecting it", {
 })
 
 test_that("projr_yml_dest_add and projr_yml_source_add select registered remotes", {
-  skip_if(.is_test_select())
   .test_remote_add_project()
   projr_yml_remote_add_local("backup", path = "../backup", dest = FALSE)
   projr_yml_dest_add("backup", content = "output", send_strategy = "upload-all")
@@ -108,7 +106,6 @@ test_that("projr_yml_dest_add and projr_yml_source_add select registered remotes
 })
 
 test_that("projr_yml_dest_add_s3 registers and selects in one call", {
-  skip_if(.is_test_select())
   .test_remote_add_project()
   projr_yml_dest_add_s3(
     "archive",
@@ -128,7 +125,6 @@ test_that("projr_yml_dest_add_s3 registers and selects in one call", {
 })
 
 test_that("projr_yml_source_add preserves an existing direct source", {
-  skip_if(.is_test_select())
   .test_remote_add_project()
   direct <- list(mode = "direct", content = list(`raw-data` = "output"))
   yaml::write_yaml(
@@ -151,7 +147,6 @@ test_that("projr_yml_source_add preserves an existing direct source", {
 })
 
 test_that("download and project helpers validate and register sources in profiles", {
-  skip_if(.is_test_select())
   root <- .test_remote_add_project()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     projr_yml_remote_add_local("input", "../data", dest = TRUE)

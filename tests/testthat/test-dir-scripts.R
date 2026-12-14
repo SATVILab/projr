@@ -1,5 +1,4 @@
 test_that("scripts* directories default to git-tracked and rbuild-ignored across profiles", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
 
   usethis::with_project(
@@ -104,7 +103,6 @@ test_that("scripts* directories default to git-tracked and rbuild-ignored across
 })
 
 test_that("projr_ignore_auto covers documents declared only in pipelines", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
 
   usethis::with_project(
@@ -137,7 +135,6 @@ test_that("projr_ignore_auto covers documents declared only in pipelines", {
 })
 
 test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipelines, and stages", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
 
   usethis::with_project(
@@ -244,7 +241,6 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
 })
 
 test_that("undeclared @scripts* references fail clearly and auto-discovery skips scripts*", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
 
   usethis::with_project(
@@ -286,7 +282,6 @@ test_that("undeclared @scripts* references fail clearly and auto-discovery skips
 })
 
 test_that("scripts* directories reject unsupported directory keys and build roles", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
 
   usethis::with_project(

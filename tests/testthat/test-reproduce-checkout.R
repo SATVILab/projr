@@ -1,5 +1,4 @@
 test_that("a fresh clone selects a recorded build and its code on the requested branch", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
   sandbox <- withr::local_tempdir()
   producer <- file.path(sandbox, "producer")
@@ -186,7 +185,6 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
 })
 
 test_that("a build logged at the next pre-build uses its own earlier code", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
   root <- withr::local_tempdir()
   source <- file.path(root, "source")

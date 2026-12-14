@@ -1,5 +1,4 @@
 test_that("format changes preserve recorded releases and restore their inputs", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   configure <- function(format) {
     writeLines(

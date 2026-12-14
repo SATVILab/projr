@@ -1,5 +1,4 @@
 test_that("replay compares individual output files and distinguishes empty, absent and unrecorded directories", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   yaml::write_yaml(
     list(
@@ -72,7 +71,6 @@ test_that("replay compares individual output files and distinguishes empty, abse
 })
 
 test_that("replay reads the exact build's merged directories and recovers matching lists from metadata alone", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   writeLines(
     c("directories:", "  output-new: {path: added}"),
@@ -148,7 +146,6 @@ test_that("replay reads the exact build's merged directories and recovers matchi
 })
 
 test_that("legacy records compare verified files without using a remote", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   writeLines(
     c("directories:", "  output: {path: results}"),
@@ -181,7 +178,6 @@ test_that("legacy records compare verified files without using a remote", {
 })
 
 test_that("an explicit GitHub archive supplies only the requested build's manifest", {
-  skip_if(.is_test_select())
   .test_local_github_releases(c("reports-v1.0.0", "archive"))
   project <- withr::local_tempdir()
   writeLines(

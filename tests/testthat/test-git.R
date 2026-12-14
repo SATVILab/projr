@@ -1,7 +1,6 @@
 test_that(".git_ functions work", {
   # setup
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -71,7 +70,6 @@ test_that(".git_ functions work", {
 
 
 test_that("Git and gert clone, push and fetch from a local bare upstream", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_if(!.git_system_check_git())
   dir_test <- .test_setup_project(set_env_var = FALSE)
@@ -170,7 +168,6 @@ for (backend in c("git", "gert")) {
   test_that(
     paste(backend, "reports repository identity and the latest commit"),
     {
-      skip_if(.is_test_select())
       skip_if_not_installed("gert")
       skip_if(backend == "git" && !.git_system_check_git())
       withr::local_envvar(PROJR_GIT_USE_GERT = as.character(backend == "gert"))
@@ -214,7 +211,6 @@ for (backend in c("git", "gert")) {
   test_that(
     paste(backend, "distinguishes modified, ignored and untracked files"),
     {
-      skip_if(.is_test_select())
       skip_if_not_installed("gert")
       skip_if(backend == "git" && !.git_system_check_git())
       withr::local_envvar(PROJR_GIT_USE_GERT = as.character(backend == "gert"))
@@ -254,7 +250,6 @@ for (backend in c("git", "gert")) {
 
 test_that(".git_add_file_git works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(!.git_system_check_git())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -279,7 +274,6 @@ test_that(".git_add_file_git works", {
 })
 
 test_that("Git identities are written only to the fixture repository", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   config <- withr::local_tempfile()
   writeLines(
@@ -320,7 +314,6 @@ test_that("Git identities are written only to the fixture repository", {
 })
 
 test_that("Git CLI reports rejected writes and can retry without an empty commit", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_if(!.git_system_check_git())
   withr::local_envvar(c(
@@ -386,7 +379,6 @@ test_that("Git CLI reports rejected writes and can retry without an empty commit
 
 
 test_that("a branch without an upstream does not fetch a configured remote", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -401,7 +393,6 @@ test_that("a branch without an upstream does not fetch a configured remote", {
 })
 
 test_that("production builds do not commit credential files", {
-  skip_if(.is_test_select())
   skip_if(!.git_system_check_git())
   dir_test <- .test_setup_project(set_env_var = FALSE)
   usethis::with_project(
@@ -420,7 +411,6 @@ test_that("production builds do not commit credential files", {
 })
 
 test_that("git arguments reach git literally, not through the shell", {
-  skip_if(.is_test_select())
   skip_if(!.git_system_check_git())
   skip_on_os("windows")
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
@@ -449,13 +439,11 @@ test_that("git arguments reach git literally, not through the shell", {
 })
 
 test_that("paths become valid R string literals", {
-  skip_if(.is_test_select())
   path <- "/tmp/it's a \"dir\"\\x"
   expect_identical(eval(parse(text = .r_string(path))[[1L]]), path)
 })
 
 test_that("Git diagnostics redact credentials and signed query strings", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   withr::local_dir(withr::local_tempdir())
   processx::run("git", c("init", "--quiet"))
@@ -471,7 +459,6 @@ test_that("Git diagnostics redact credentials and signed query strings", {
 })
 
 test_that("selective Git commits treat filenames literally", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   for (backend in c("git", "gert")) {
     if (backend == "gert" && !requireNamespace("gert", quietly = TRUE)) {
@@ -506,7 +493,6 @@ test_that("selective Git commits treat filenames literally", {
 })
 
 test_that("gert commits a selected file named through a linked path", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_on_os("windows")
   repo <- withr::local_tempdir()
@@ -525,7 +511,6 @@ test_that("gert commits a selected file named through a linked path", {
 })
 
 test_that("build ignores cover local credentials created after preflight", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   withr::local_dir(withr::local_tempdir())
   processx::run("git", c("init", "--quiet"))
@@ -542,7 +527,6 @@ test_that("build ignores cover local credentials created after preflight", {
 })
 
 test_that("production build preflight stops before scripts when Git ignores build records", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -599,7 +583,6 @@ test_that("production build preflight stops before scripts when Git ignores buil
 })
 
 test_that("preflight handles negation rules, snapshot globs, and disabled Git commits", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -665,7 +648,6 @@ test_that("preflight handles negation rules, snapshot globs, and disabled Git co
 })
 
 test_that("production build preflight checks ignored build records with gert", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   dir_test <- .test_setup_project(
     git = TRUE,

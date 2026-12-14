@@ -5,7 +5,6 @@
 # =============================================================================
 test_that("projr_yml_dest_add_local validates required parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -42,7 +41,6 @@ test_that("projr_yml_dest_add_local validates required parameters", {
 
 test_that("projr_yml_dest_add_local creates local destination with all parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -69,7 +67,6 @@ test_that("projr_yml_dest_add_local creates local destination with all parameter
 
 test_that("projr_yml_dest_add_local with relative path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -92,7 +89,6 @@ test_that("projr_yml_dest_add_local with relative path", {
 
 test_that("projr_yml_dest_add_local with multiple content labels", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -112,7 +108,6 @@ test_that("projr_yml_dest_add_local with multiple content labels", {
 
 test_that("projr_yml_dest_add_local respects overwrite parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -152,7 +147,6 @@ test_that("projr_yml_dest_add_local respects overwrite parameter", {
 
 test_that("projr_yml_dest_add_local with profile parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -180,7 +174,6 @@ test_that("projr_yml_dest_add_local with profile parameter", {
 
 test_that("projr_yml_dest_add_github validates required parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -206,7 +199,6 @@ test_that("projr_yml_dest_add_github validates required parameters", {
 
 test_that("projr_yml_dest_add_github replaces spaces with hyphens in title", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -228,7 +220,6 @@ test_that("projr_yml_dest_add_github replaces spaces with hyphens in title", {
 
 test_that("projr_yml_dest_add_github with all parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -254,7 +245,6 @@ test_that("projr_yml_dest_add_github with all parameters", {
 
 test_that("projr_yml_dest_add_github with code content label", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -272,7 +262,6 @@ test_that("projr_yml_dest_add_github with code content label", {
 
 test_that("projr_yml_dest_add_github with multiple content labels", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -291,7 +280,6 @@ test_that("projr_yml_dest_add_github with multiple content labels", {
 
 test_that("projr_yml_dest_add_github respects overwrite parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -328,7 +316,6 @@ test_that("projr_yml_dest_add_github respects overwrite parameter", {
 
 test_that("projr_yml_dest_add_github with profile parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,

@@ -13,7 +13,6 @@
 test_that("projr_yml_cite_ functions work works", {
   skip_if(.is_test_cran())
   # setup
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -75,7 +74,6 @@ test_that("projr_yml_cite_ functions work works", {
 test_that(".cite_ functions work works", {
   skip_if(.is_test_cran())
   # setup
-  skip_if(.is_test_select())
   .test_cite_local_metadata()
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -96,7 +94,6 @@ test_that(".cite_ functions work works", {
 
 test_that(".cite_citation_set respects create parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_cite_local_metadata()
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -118,7 +115,6 @@ test_that(".cite_citation_set respects create parameter", {
 
 test_that(".cite_citation_inst_write creates valid CITATION file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_cite_local_metadata()
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -149,7 +145,6 @@ test_that(".cite_citation_inst_write creates valid CITATION file", {
 
 test_that(".cite_citation_inst_add_header adds header correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_cite_local_metadata()
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -189,7 +184,6 @@ test_that(".cite_citation_inst_add_header adds header correctly", {
 
 test_that(".cite_codemeta_set respects create parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   paths <- list()
   local_mocked_bindings(
@@ -224,7 +218,6 @@ test_that(".cite_codemeta_set respects create parameter", {
 
 test_that(".cite_cff_set respects create parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   calls <- list()
   local_mocked_bindings(
@@ -263,7 +256,6 @@ test_that(".cite_cff_set respects create parameter", {
 
 test_that(".cite_bibtex_get returns valid bibtex format", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_cite_local_metadata()
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -290,7 +282,6 @@ test_that(".cite_bibtex_get returns valid bibtex format", {
 
 test_that(".cite_citation_set can be called multiple times", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_cite_local_metadata()
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -315,7 +306,6 @@ test_that(".cite_citation_set can be called multiple times", {
 })
 
 test_that("citation readers receive literal data when metadata needs computation", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     original <- desc::description$new(file = "DESCRIPTION")

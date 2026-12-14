@@ -46,7 +46,6 @@
 }
 
 test_that("dev stages never clear final output files", {
-  skip_if(.is_test_select())
   root <- .test_stage_build_project("report.R", "output")
   writeLines(
     c(
@@ -76,7 +75,6 @@ test_that("dev stages never clear final output files", {
 })
 
 test_that("a report-only Quarto edit in a development build reuses the fitted model", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("quarto")
   skip_if_not(quarto::quarto_available())
@@ -113,7 +111,6 @@ test_that("a report-only Quarto edit in a development build reuses the fitted mo
 })
 
 test_that("production stages roll back, publish verified results, and run afresh on replay", {
-  skip_if(.is_test_select())
   root <- .test_stage_build_project("report.R", "output")
   report <- function(title) {
     writeLines(
@@ -177,7 +174,6 @@ test_that("production stages roll back, publish verified results, and run afresh
 })
 
 test_that("projr_reproduce replays the recorded profile's stages in a fresh checkout", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
   producer <- .test_stage_build_project("report.R", "output")
   base <- withr::local_tempdir()
@@ -313,7 +309,6 @@ test_that("projr_reproduce replays the recorded profile's stages in a fresh chec
 })
 
 test_that("stage preflight checks overlaps at the proposed production and dev versions", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines("0.0.1", "VERSION")
@@ -371,7 +366,6 @@ test_that("stage preflight checks overlaps at the proposed production and dev ve
 })
 
 test_that("stage file globs follow membership changes made by a build hook", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   writeLines(

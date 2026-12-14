@@ -1,6 +1,5 @@
 test_that("projr_manifest_changes works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -76,7 +75,6 @@ test_that("projr_manifest_changes works", {
 
 test_that("projr_manifest_range works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -134,7 +132,6 @@ test_that("projr_manifest_range works", {
 
 test_that("projr_manifest_last_change works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -192,7 +189,6 @@ test_that("projr_manifest_last_change works", {
 
 test_that("manifest query functions handle edge cases", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -234,7 +230,6 @@ test_that("manifest query functions handle edge cases", {
 
 test_that("projr_manifest_changes handles version with and without 'v' prefix", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -273,7 +268,6 @@ test_that("projr_manifest_changes handles version with and without 'v' prefix", 
 
 test_that("projr_manifest_range handles version ordering correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -312,7 +306,6 @@ test_that("projr_manifest_range handles version ordering correctly", {
 
 test_that("projr_manifest_last_change handles multiple labels correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -354,7 +347,6 @@ test_that("projr_manifest_last_change handles multiple labels correctly", {
 
 test_that(".manifest_query_compare_versions handles empty and NA hashes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -412,7 +404,6 @@ test_that(".manifest_query_compare_versions handles empty and NA hashes", {
 
 test_that("projr_manifest_file_last_change respects version_end parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -465,7 +456,6 @@ test_that("projr_manifest_file_last_change respects version_end parameter", {
 
 test_that("projr_manifest_file_history tracks hash changes correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -513,7 +503,6 @@ test_that("projr_manifest_file_history tracks hash changes correctly", {
 
 test_that("manifest query functions handle same file in multiple labels", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -561,7 +550,6 @@ test_that("manifest query functions handle same file in multiple labels", {
 
 test_that(".manifest_filter_up_to_version filters correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -610,7 +598,6 @@ test_that(".manifest_filter_up_to_version filters correctly", {
 })
 
 test_that("directory and file queries preserve history when a snapshot recurs", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(
     project,
@@ -712,7 +699,6 @@ test_that("directory and file queries preserve history when a snapshot recurs", 
 })
 
 test_that("last change checks only the snapshots needed by each label", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     projr_version_set("1.10.0")
@@ -752,7 +738,6 @@ test_that("last change checks only the snapshots needed by each label", {
 })
 
 test_that("range compacts repeated snapshots while preserving their order", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     rows <- data.frame(

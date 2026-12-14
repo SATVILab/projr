@@ -1,6 +1,5 @@
 test_that(".change_get_file works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -24,7 +23,6 @@ test_that(".change_get_file works", {
 
 test_that(".change_get works for files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -102,7 +100,6 @@ test_that(".change_get works for files", {
 
 test_that(".change_get_check validates inputs correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -147,7 +144,6 @@ test_that(".change_get_check validates inputs correctly", {
 
 test_that(".change_get_file_dir_local returns remote path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -161,7 +157,6 @@ test_that(".change_get_file_dir_local returns remote path", {
 
 test_that(".change_get_file_dir dispatches correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -176,7 +171,6 @@ test_that(".change_get_file_dir dispatches correctly", {
 
 test_that(".zero_list_manifest_get returns correct structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   expect_identical(
     .zero_list_manifest_get(),
     list(
@@ -190,7 +184,6 @@ test_that(".zero_list_manifest_get returns correct structure", {
 
 test_that(".change_get_manifest_check_nothing detects empty manifests", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -235,7 +228,6 @@ test_that(".change_get_manifest_check_nothing detects empty manifests", {
 
 test_that(".change_get_manifest_get_closest_mismatch_get_manifest_curr works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -288,7 +280,6 @@ test_that(".change_get_manifest_get_closest_mismatch_get_manifest_curr works", {
 
 test_that(".change_get_manifest_get_closest_mismatch finds correct version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -350,7 +341,6 @@ test_that(".change_get_manifest_get_closest_mismatch finds correct version", {
 
 test_that(".change_get_manifest_pre_final handles empty version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -385,7 +375,6 @@ test_that(".change_get_manifest_pre_final handles empty version", {
 
 test_that(".change_get_manifest_pre_final handles non-empty version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -435,7 +424,6 @@ test_that(".change_get_manifest_pre_final handles non-empty version", {
 
 test_that(".change_get_hash handles two empty hash tables", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   hash_empty <- .zero_tbl_get_hash()
   expect_identical(
     .change_get_hash(hash_empty, hash_empty),
@@ -450,7 +438,6 @@ test_that(".change_get_hash handles two empty hash tables", {
 
 test_that(".change_get with unrecognized inspect errors", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -475,7 +462,6 @@ test_that(".change_get with unrecognized inspect errors", {
 
 test_that(".change_get_dir handles empty directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -505,7 +491,6 @@ test_that(".change_get_dir handles empty directories", {
 
 test_that(".change_get_check handles edge cases", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -536,7 +521,6 @@ test_that(".change_get_check handles edge cases", {
 
 test_that(".change_get_file_dir_github resolves @version placeholder", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,

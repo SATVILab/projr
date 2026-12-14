@@ -27,7 +27,6 @@ dir_test <- .test_setup_project(
 
 test_that("Local test remotes are ready", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -51,7 +50,6 @@ test_that("Local test remotes are ready", {
 
 test_that(".remote_get works for local", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   test_path <- file.path(tempdir(), "test", "path")
   expect_identical(
     .remote_get("local", test_path),
@@ -61,7 +59,6 @@ test_that(".remote_get works for local", {
 
 test_that(".remote_get_final works for local", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -108,7 +105,6 @@ test_that(".remote_get_final works for local", {
 
 test_that("adding, listing and removing files works on local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -269,7 +265,6 @@ test_that("adding, listing and removing files works on local remotes", {
 
 test_that("manifest round-trip works for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -307,7 +302,6 @@ test_that("manifest round-trip works for local remotes", {
 
 test_that("VERSION file round-trip works for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -366,7 +360,6 @@ usethis::with_project(
 
 test_that("upload and restore from `latest` local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -551,7 +544,6 @@ test_that("upload and restore from `latest` local remotes", {
 
 test_that("upload and restore from `archive` local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -757,7 +749,6 @@ test_that("upload and restore from `archive` local remotes", {
 
 test_that("upload to archive local remotes using parameter for all content", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip(
     "archive_local parameter needs path imputation - .yml_dest_complete_title_path() should set path='_archive' for local archive titles"
   )
@@ -876,7 +867,6 @@ test_that("upload to archive local remotes using parameter for all content", {
 
 test_that("upload to archive local remotes using parameter for only output content", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip(
     "archive_local parameter needs path imputation - .yml_dest_complete_title_path() should set path='_archive' for local archive titles"
   )
@@ -1013,7 +1003,6 @@ test_that("upload to archive local remotes using parameter for only output conte
 
 test_that("test always vs if-change for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1099,7 +1088,6 @@ test_that("test always vs if-change for local remotes", {
 
 test_that("various upload strategies run", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1308,7 +1296,6 @@ test_that("various upload strategies run", {
 
 test_that("various inspection methods run", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1515,7 +1502,6 @@ test_that("various inspection methods run", {
 
 test_that(".remote_final_rm_if_empty_local handles non-empty directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1545,7 +1531,6 @@ test_that(".remote_final_rm_if_empty_local handles non-empty directories", {
 
 test_that(".remote_final_rm_local handles non-existent directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1562,7 +1547,6 @@ test_that(".remote_final_rm_local handles non-existent directories", {
 
 test_that(".remote_final_empty_local handles non-existent directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1579,7 +1563,6 @@ test_that(".remote_final_empty_local handles non-existent directories", {
 
 test_that(".remote_file_get_local handles empty remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1604,7 +1587,6 @@ test_that(".remote_file_get_local handles empty remotes", {
 
 test_that(".remote_file_rm_local handles empty file list", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1622,7 +1604,6 @@ test_that(".remote_file_rm_local handles empty file list", {
 
 test_that(".remote_file_rm_local handles non-existent files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1644,7 +1625,6 @@ test_that(".remote_file_rm_local handles non-existent files", {
 
 test_that(".remote_file_add_local handles empty file list", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,

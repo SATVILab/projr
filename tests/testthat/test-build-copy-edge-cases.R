@@ -3,7 +3,6 @@
 
 test_that(".build_copy_to_unsafe handles empty safe directories gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -49,7 +48,6 @@ test_that(".build_copy_to_unsafe handles empty safe directories gracefully", {
 
 test_that(".build_copy_to_unsafe handles non-existent safe directories gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -77,7 +75,6 @@ test_that(".build_copy_to_unsafe handles non-existent safe directories gracefull
 
 test_that(".build_copy_to_unsafe successfully copies when files exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -132,7 +129,6 @@ test_that(".build_copy_to_unsafe successfully copies when files exist", {
 
 test_that(".build_copy_to_unsafe shows informative messages when copying", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -159,7 +155,6 @@ test_that(".build_copy_to_unsafe shows informative messages when copying", {
 
 test_that(".build_copy_to_unsafe returns FALSE for dev builds", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(

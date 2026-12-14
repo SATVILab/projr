@@ -57,7 +57,6 @@
 }
 
 test_that("a project remote maps a producer's output build into our raw data", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   .test_project_producer(base)
   consumer <- .test_project_consumer(
@@ -77,7 +76,6 @@ test_that("a project remote maps a producer's output build into our raw data", {
 })
 
 test_that("a dev-stage project remote copies the producer's dev build", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
   consumer <- .test_project_consumer(
@@ -122,7 +120,6 @@ test_that("a dev-stage project remote copies the producer's dev build", {
 })
 
 test_that("a versioned raw label cannot shadow another fetch record", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   .test_project_producer(base)
   consumer <- .test_project_consumer(
@@ -147,7 +144,6 @@ test_that("a versioned raw label cannot shadow another fetch record", {
 })
 
 test_that("development builds read a producer's selected run directly", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
   yaml::write_yaml(
@@ -248,7 +244,6 @@ test_that("development builds read a producer's selected run directly", {
 })
 
 test_that("standalone fetches require a copy setting for direct inputs", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   .test_project_producer(base)
   consumer <- .test_project_consumer(
@@ -275,7 +270,6 @@ test_that("standalone fetches require a copy setting for direct inputs", {
 })
 
 test_that("a dev-stage copy that no longer matches its hashes is not installed", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   .test_project_producer(base)
   consumer <- .test_project_consumer(
@@ -303,7 +297,6 @@ test_that("a dev-stage copy that no longer matches its hashes is not installed",
 })
 
 test_that("a compendium consumer can fetch a producer's first development build", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
   unlink(file.path(producer, "VERSION"))
@@ -328,7 +321,6 @@ test_that("a compendium consumer can fetch a producer's first development build"
 })
 
 test_that("project remotes are validated and read-only", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   consumer <- .test_project_consumer(
     base,
@@ -349,7 +341,6 @@ test_that("project remotes are validated and read-only", {
 })
 
 test_that("dev sync-diff stages and verifies only the files it installs", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
   output <- file.path(producer, ".projr", "v0.1.0-1", "output")

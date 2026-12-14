@@ -1,6 +1,5 @@
 test_that(".retry_with_backoff succeeds on first attempt", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   result <- .retry_with_backoff(
@@ -18,7 +17,6 @@ test_that(".retry_with_backoff succeeds on first attempt", {
 
 test_that(".retry_with_backoff retries until success", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   result <- .retry_with_backoff(
@@ -41,7 +39,6 @@ test_that(".retry_with_backoff retries until success", {
 
 test_that(".retry_with_backoff exhausts all attempts", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   result <- .retry_with_backoff(
@@ -61,7 +58,6 @@ test_that(".retry_with_backoff exhausts all attempts", {
 
 test_that(".retry_with_backoff respects max_total_time", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   start_time <- proc.time()[3]
@@ -88,7 +84,6 @@ test_that(".retry_with_backoff respects max_total_time", {
 
 test_that(".retry_with_backoff calls on_retry callback", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   retry_attempts <- c()
@@ -117,7 +112,6 @@ test_that(".retry_with_backoff calls on_retry callback", {
 
 test_that(".retry_with_backoff uses error_classifier", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   error_types <- c()
@@ -147,7 +141,6 @@ test_that(".retry_with_backoff uses error_classifier", {
 
 test_that(".retry_with_backoff applies exponential backoff", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   delays <- c()
@@ -186,7 +179,6 @@ test_that(".retry_with_backoff applies exponential backoff", {
 
 test_that(".retry_with_backoff respects max_delay", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   delays <- c()
@@ -222,7 +214,6 @@ test_that(".retry_with_backoff respects max_delay", {
 
 test_that(".retry_with_backoff with initial_delay of 0 starts immediately", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   start_time <- proc.time()[3]
@@ -249,7 +240,6 @@ test_that(".retry_with_backoff with initial_delay of 0 starts immediately", {
 
 test_that(".retry_with_backoff returns last result when attempts exhausted", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   result <- .retry_with_backoff(
@@ -270,7 +260,6 @@ test_that(".retry_with_backoff returns last result when attempts exhausted", {
 
 test_that(".retry_with_backoff bounds delay by remaining time", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   result <- .retry_with_backoff(
@@ -294,7 +283,6 @@ test_that(".retry_with_backoff bounds delay by remaining time", {
 
 test_that(".retry_with_backoff check_success defaults to always true", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   result <- .retry_with_backoff(
@@ -314,7 +302,6 @@ test_that(".retry_with_backoff check_success defaults to always true", {
 
 test_that(".retry_with_backoff handles complex check_success conditions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   counter <- 0
   result <- .retry_with_backoff(

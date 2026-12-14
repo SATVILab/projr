@@ -1,5 +1,4 @@
 test_that("projr_get_check distinguishes availability from byte verification and reports file issues", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- file.path(base, "producer")
   fs::dir_create(file.path(project, "inputs"))
@@ -154,7 +153,6 @@ test_that("projr_get_check distinguishes availability from byte verification and
 })
 
 test_that("projr_restore_check reports GitHub archive availability and stays read-only", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   .test_local_github_releases("archive")
   project <- .test_setup_project(rm_engine = TRUE)

@@ -1,5 +1,4 @@
 test_that("local retention previews protect shared and inherited payloads", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   archive <- normalizePath(withr::local_tempdir(), winslash = "/")
@@ -540,7 +539,6 @@ test_that("local retention previews protect shared and inherited payloads", {
 })
 
 test_that("the retention ledger matches completed run identities", {
-  skip_if(.is_test_select())
   archive <- withr::local_tempdir()
   dir.create(file.path(archive, ".projr"))
   path <- file.path(archive, ".projr", "retention.json")

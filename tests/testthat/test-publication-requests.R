@@ -1,6 +1,5 @@
 test_that("a versioned GitHub release can publish package and archive labels together", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
   upstream <- withr::local_tempdir()
@@ -163,7 +162,6 @@ test_that("a versioned GitHub release can publish package and archive labels tog
 })
 
 test_that("a three-label GitHub publication batches metadata and release lookups", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -244,7 +242,6 @@ test_that("a three-label GitHub publication batches metadata and release lookups
 })
 
 test_that("a retried latest sync verifies a payload replaced by an interrupted publication", {
-  skip_if(.is_test_select())
   fail_upload <- .test_local_github_releases("share")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -313,7 +310,6 @@ test_that("a retried latest sync verifies a payload replaced by an interrupted p
 })
 
 test_that("a changed changelog stops publication before payload writes", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -347,7 +343,6 @@ test_that("a changed changelog stops publication before payload writes", {
 })
 
 test_that("a failed local latest publication retains the previous build", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     archive <- withr::local_tempdir()
@@ -396,7 +391,6 @@ test_that("a failed local latest publication retains the previous build", {
 })
 
 test_that("an absent GitHub release has an empty read-only publication baseline", {
-  skip_if(.is_test_select())
   .test_local_github_releases("existing")
   .with_github_repo("fixture/project", {
     prepared <- .pub_prepare("github", c(tag = "absent"))
@@ -408,7 +402,6 @@ test_that("an absent GitHub release has an empty read-only publication baseline"
 })
 
 test_that("GitHub verifies saved assets before replacement and fences rollback", {
-  skip_if(.is_test_select())
   scope <- new.env(parent = emptyenv())
   scope$backups <- list()
   scope$workspace <- withr::local_tempdir()
@@ -458,7 +451,6 @@ test_that("GitHub verifies saved assets before replacement and fences rollback",
 })
 
 test_that("a missing local backup leaves the destination in place", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     root <- withr::local_tempdir()
@@ -482,7 +474,6 @@ test_that("a missing local backup leaves the destination in place", {
 
 test_that("branch-aware Git tags match versioned GitHub releases and survive retries", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
   upstream <- withr::local_tempdir()

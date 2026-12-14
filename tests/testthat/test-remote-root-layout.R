@@ -1,5 +1,4 @@
 test_that("unlabeled local destinations keep manifests separate from their payload", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     source <- projr_path_get_dir("raw-data", safe = FALSE)
@@ -85,7 +84,6 @@ test_that("unlabeled local destinations keep manifests separate from their paylo
 })
 
 test_that("flat local destinations preserve history through an empty build", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {

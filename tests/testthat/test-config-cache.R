@@ -1,5 +1,4 @@
 test_that("merged reads notice content, file location and profile changes", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
   dir.create(".projr/config", recursive = TRUE)
@@ -36,7 +35,6 @@ test_that("merged reads notice content, file location and profile changes", {
 })
 
 test_that("the build snapshot is readable from a renderer directory and isolated by checkout", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
@@ -84,7 +82,6 @@ test_that("the build snapshot is readable from a renderer directory and isolated
 })
 
 test_that("a failed development build releases its configuration snapshot", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   withr::local_envvar(PROJR_RUN_CONFIG = NA)
@@ -102,7 +99,6 @@ test_that("a failed development build releases its configuration snapshot", {
 })
 
 test_that("only another checkout can start a build with its own profile", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   withr::local_envvar(PROJR_PROFILE = "outer", PROJR_RUN_CONFIG = NA)
@@ -137,7 +133,6 @@ test_that("only another checkout can start a build with its own profile", {
 })
 
 test_that("the cache can be disabled between independent reads", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
   writeLines("{}", "_projr.yml")
@@ -158,7 +153,6 @@ test_that("the cache can be disabled between independent reads", {
 })
 
 test_that("configuration files without a final newline read silently", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   withr::local_envvar(PROJR_PROFILE = NA, PROJR_RUN_CONFIG = NA)
   dir.create(".projr/config", recursive = TRUE)

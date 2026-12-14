@@ -1,5 +1,4 @@
 test_that("standalone Quarto HTML embeds its resources unless told otherwise", {
-  skip_if(.is_test_select())
   skip_if_not_installed("quarto")
   skip_if(is.null(quarto::quarto_path()))
   withr::local_dir(withr::local_tempdir())
@@ -38,7 +37,6 @@ test_that("standalone Quarto HTML embeds its resources unless told otherwise", {
 })
 
 test_that("embedding is added only when nothing else sets it", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   yaml::write_yaml(list(directories = list()), "_projr.yml")
   writeLines(c("---", "title: Report", "---"), "plain.qmd")
@@ -56,7 +54,6 @@ test_that("embedding is added only when nothing else sets it", {
 })
 
 test_that("R Markdown self-contained-html helper respects setting, YAML, args_engine and format", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines(c("---", "title: Plain", "---"), "plain.Rmd")
   writeLines(
@@ -118,7 +115,6 @@ test_that("R Markdown self-contained-html helper respects setting, YAML, args_en
 })
 
 test_that("standalone R Markdown and Quarto collect _files/ when self-contained-html is false", {
-  skip_if(.is_test_select())
   skip_if_not_installed("rmarkdown")
   skip_if(!rmarkdown::pandoc_available(), "pandoc not available")
 

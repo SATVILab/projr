@@ -1,5 +1,4 @@
 test_that("build folders live in .projr unless a cache sets projr: true", {
-  skip_if(.is_test_select())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   withr::local_dir(project)
   config <- list(
@@ -46,7 +45,6 @@ test_that("build folders live in .projr unless a cache sets projr: true", {
 })
 
 test_that("clearing old builds in .projr keeps project state", {
-  skip_if(.is_test_select())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   withr::local_dir(project)
   yaml::write_yaml(
@@ -91,7 +89,6 @@ test_that("Git ignores build folders in .projr", {
 })
 
 test_that("refreshing Git ignores keeps legacy .projr/dev outputs ignored", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   gert::git_init(project)

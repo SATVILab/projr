@@ -1,6 +1,5 @@
 test_that(".local_dir_create works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # skips
 
   # setup
@@ -28,7 +27,6 @@ test_that(".local_dir_create works", {
 
 test_that("projr_use_data works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # skips
 
   # setup
@@ -65,7 +63,6 @@ test_that("projr_use_data works", {
 
 test_that(".list_add_list works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   expect_true(
     "a" %in%
       names(
@@ -81,7 +78,6 @@ test_that(".list_add_list works", {
 # Infix operators
 test_that("%||% works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   expect_identical(NULL %||% "default", "default")
   expect_identical("value" %||% "default", "value")
@@ -91,7 +87,6 @@ test_that("%||% works", {
 
 test_that("%@@% works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   expect_identical(stop("error") %@@% "fallback", "fallback")
   expect_identical(5 + 3 %@@% "fallback", 8)
@@ -102,7 +97,6 @@ test_that("%@@% works", {
 # String/utility functions
 test_that(".try_err_msg_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   err <- try(stop("Test error message"), silent = TRUE)
   msg <- .try_err_msg_get(err)
@@ -115,7 +109,6 @@ test_that(".try_err_msg_get works", {
 
 test_that(".newline_append works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   temp_file <- tempfile()
   writeLines(c("line1", "line2"), temp_file)
@@ -133,7 +126,6 @@ test_that(".newline_append works", {
 
 test_that(".dir_count_lvl works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Returns named integer vector
   expect_identical(unname(.dir_count_lvl(".")), 0L)
@@ -151,7 +143,6 @@ test_that(".dir_count_lvl works", {
 # Environment variable functions
 test_that(".env_var_set works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   .env_var_set("TEST_VAR_MISC", "test_value")
   expect_identical(Sys.getenv("TEST_VAR_MISC"), "test_value")
@@ -160,7 +151,6 @@ test_that(".env_var_set works", {
 
 test_that(".env_var_nm_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   expect_identical(.env_var_nm_get("VAR_NAME=value"), "VAR_NAME")
   expect_identical(.env_var_nm_get("MY_VAR = some value"), "MY_VAR")
@@ -169,7 +159,6 @@ test_that(".env_var_nm_get works", {
 
 test_that(".env_var_val_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   expect_identical(.env_var_val_get("VAR=value"), "value")
   expect_identical(
@@ -185,7 +174,6 @@ test_that(".env_var_val_get works", {
 # Dots handling functions
 test_that(".dots_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # .dots_get uses as.list(...) which has quirky behavior
   # It works with unnamed args but not named args
@@ -206,7 +194,6 @@ test_that(".dots_get works", {
 
 test_that(".dots_get_chr works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   test_fn <- function(...) .dots_get_chr(...)
   # Only gets first unnamed arg due to as.list(...) behavior
@@ -221,7 +208,6 @@ test_that(".dots_get_chr works", {
 
 test_that(".dots_get_chr_vec works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   test_fn <- function(...) .dots_get_chr_vec(...)
   # Only gets first unnamed arg, then unlist it
@@ -237,7 +223,6 @@ test_that(".dots_get_chr_vec works", {
 # Path/package utility functions
 test_that(".pkg_nm_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
@@ -255,7 +240,6 @@ test_that(".pkg_nm_get works", {
 
 test_that(".path_rscript_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   rscript_path <- .path_rscript_get()
   expect_true(is.character(rscript_path))
@@ -265,7 +249,6 @@ test_that(".path_rscript_get works", {
 # Bump component function
 test_that(".bump_component_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   expect_identical(.bump_component_get(NULL), "dev")
   expect_identical(.bump_component_get(TRUE), "dev")
@@ -278,7 +261,6 @@ test_that(".bump_component_get works", {
 # with_dir function
 test_that("with_dir works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   original_dir <- getwd()
   temp_dir <- tempdir()
@@ -298,7 +280,6 @@ test_that("with_dir works", {
 # Zip functions
 test_that(".zip_file works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   temp_dir <- tempfile()
   dir.create(temp_dir)
@@ -323,7 +304,6 @@ test_that(".zip_file works", {
 
 test_that(".zip_dir works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   temp_dir <- tempfile()
   dir.create(temp_dir)
@@ -349,7 +329,6 @@ test_that(".zip_dir works", {
 
 test_that(".opt_remote_get_structure works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   structures <- .opt_remote_get_structure()
   expect_identical(structures, c("archive", "latest", "cas"))
@@ -357,7 +336,6 @@ test_that(".opt_remote_get_structure works", {
 
 test_that(".opt_remote_get_type works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   types <- .opt_remote_get_type()
   expect_true("local" %in% types)
@@ -366,7 +344,6 @@ test_that(".opt_remote_get_type works", {
 
 test_that(".opt_dir_get_label works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
@@ -382,7 +359,6 @@ test_that(".opt_dir_get_label works", {
 
 test_that(".opt_cue_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   cues <- .opt_cue_get()
   expect_true("if-change" %in% cues)
@@ -391,7 +367,6 @@ test_that(".opt_cue_get works", {
 
 test_that(".opt_remote_strategy_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   strategies <- .opt_remote_strategy_get()
   expect_true("upload-missing" %in% strategies)
@@ -400,7 +375,6 @@ test_that(".opt_remote_strategy_get works", {
 
 test_that(".opt_remote_conflict_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   conflicts <- .opt_remote_conflict_get()
   expect_true("overwrite" %in% conflicts)
@@ -409,7 +383,6 @@ test_that(".opt_remote_conflict_get works", {
 
 test_that(".opt_remote_inspect_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   inspects <- .opt_remote_inspect_get()
   expect_true("file" %in% inspects)
@@ -418,7 +391,6 @@ test_that(".opt_remote_inspect_get works", {
 
 test_that(".opt_remote_transfer_names_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   names <- .opt_remote_transfer_names_get()
   expect_true("cue" %in% names)
@@ -428,7 +400,6 @@ test_that(".opt_remote_transfer_names_get works", {
 # Init content functions
 test_that(".init_desc_std_contents works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   content <- .init_desc_std_contents()
   expect_true(is.character(content))
@@ -438,7 +409,6 @@ test_that(".init_desc_std_contents works", {
 
 test_that(".init_engine_bookdown_contents_bookdown works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   content <- .init_engine_bookdown_contents_bookdown()
   expect_true(is.character(content))
@@ -453,7 +423,6 @@ test_that(".init_engine_bookdown_contents_bookdown works", {
 
 test_that("init_engine_bookdown_contents_output works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   content <- init_engine_bookdown_contents_output()
   expect_true(is.character(content))
@@ -463,7 +432,6 @@ test_that("init_engine_bookdown_contents_output works", {
 
 test_that("init_engine_bookdown_contents_index works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   content <- init_engine_bookdown_contents_index()
   expect_true(is.character(content))
@@ -478,7 +446,6 @@ test_that("init_engine_bookdown_contents_index works", {
 
 test_that(".init_engine_quarto_projects_content_yml works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   content <- .init_engine_quarto_projects_content_yml()
   expect_true(is.list(content))
@@ -490,7 +457,6 @@ test_that(".init_engine_quarto_projects_content_yml works", {
 # Usethis helper functions
 test_that(".usethis_get_objs_from_dots works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dots <- alist(x, y, z)
   objs <- .usethis_get_objs_from_dots(dots)
@@ -515,7 +481,6 @@ test_that(".usethis_get_objs_from_dots works", {
 
 test_that(".usethis_dots works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   test_fn <- function(...) .usethis_dots(...)
   result <- test_fn(x, y, z)
@@ -525,7 +490,6 @@ test_that(".usethis_dots works", {
 
 test_that(".usethis_proj_desc works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
@@ -539,7 +503,6 @@ test_that(".usethis_proj_desc works", {
 
 test_that("PROJR_AUTO_INSTALL routes through the installer error handler", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   withr::local_envvar(c(PROJR_AUTO_INSTALL = NA_character_))
 
   local_mocked_bindings(
@@ -559,7 +522,6 @@ test_that("PROJR_AUTO_INSTALL routes through the installer error handler", {
 })
 
 test_that("ZIP payload filenames are passed literally", {
-  skip_if(.is_test_select())
   source <- withr::local_tempdir()
   writeLines("data", file.path(source, "-measurements.csv"))
   zip <- .zip_file("-measurements.csv", source, "payload")
@@ -567,7 +529,6 @@ test_that("ZIP payload filenames are passed literally", {
 })
 
 test_that("ZIP publication accepts contained file aliases", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   dir <- withr::local_tempdir()
   writeLines("data", file.path(dir, "source"))

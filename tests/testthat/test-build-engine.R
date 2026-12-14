@@ -5,7 +5,6 @@
 # ===========================================
 
 test_that("Quarto projects and documents finish in the foreground with their renderer options", {
-  skip_if(.is_test_select())
   skip_if_not_installed("quarto")
   local_mocked_bindings(.build_user_call = function(fun, args) {
     do.call(fun, args)
@@ -48,7 +47,6 @@ test_that("Quarto projects and documents finish in the foreground with their ren
 
 test_that(".build_engine works with bookdown projects", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -81,7 +79,6 @@ test_that(".build_engine works with bookdown projects", {
 
 test_that(".build_engine works with quarto documents", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -136,7 +133,6 @@ test_that(".build_engine works with quarto documents", {
 
 test_that(".build_engine works with RMarkdown documents", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -174,7 +170,6 @@ test_that(".build_engine works with RMarkdown documents", {
 
 test_that(".build_engine works with quarto projects", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -218,7 +213,6 @@ test_that(".build_engine works with quarto projects", {
 
 test_that(".build_engine respects scripts parameter for qmd documents", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -270,7 +264,6 @@ test_that(".build_engine respects scripts parameter for qmd documents", {
 
 test_that(".build_engine respects scripts parameter for rmd documents", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -322,7 +315,6 @@ test_that(".build_engine respects scripts parameter for rmd documents", {
 
 test_that(".build_engine handles no documents error", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -366,7 +358,6 @@ test_that(".build_engine handles no documents error", {
 
 test_that(".build_engine_bookdown succeeds with valid project", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -387,7 +378,6 @@ test_that(".build_engine_bookdown succeeds with valid project", {
 
 test_that(".build_engine_bookdown returns error message on failure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -421,7 +411,6 @@ test_that(".build_engine_bookdown returns error message on failure", {
 
 test_that(".build_engine_quarto_project succeeds with valid project", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -456,7 +445,6 @@ test_that(".build_engine_quarto_project succeeds with valid project", {
 
 test_that(".build_engine_qmd succeeds with valid document", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -490,7 +478,6 @@ test_that(".build_engine_qmd succeeds with valid document", {
 
 test_that(".build_engine_qmd returns error message on failure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -525,7 +512,6 @@ test_that(".build_engine_qmd returns error message on failure", {
 
 test_that(".build_engine_qmd renders multiple files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -557,7 +543,6 @@ test_that(".build_engine_qmd renders multiple files", {
 
 test_that(".build_engine_qmd stops on first error when rendering multiple files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -602,7 +587,6 @@ test_that(".build_engine_qmd stops on first error when rendering multiple files"
 
 test_that(".build_engine_rmd succeeds with valid document", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -636,7 +620,6 @@ test_that(".build_engine_rmd succeeds with valid document", {
 
 test_that(".build_engine_rmd returns error message on failure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -671,7 +654,6 @@ test_that(".build_engine_rmd returns error message on failure", {
 
 test_that(".build_engine_rmd renders multiple files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -704,7 +686,6 @@ test_that(".build_engine_rmd renders multiple files", {
 
 test_that(".build_engine_rmd stops on first error when rendering multiple files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -752,7 +733,6 @@ test_that(".build_engine_rmd stops on first error when rendering multiple files"
 
 test_that(".build_engine_error returns TRUE when no error", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   version_run_on_list <- list(
     "desc" = c(
@@ -772,7 +752,6 @@ test_that(".build_engine_error returns TRUE when no error", {
 
 test_that(".build_engine_error stops with error message when error present", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -807,7 +786,6 @@ test_that(".build_engine_error stops with error message when error present", {
 
 test_that(".build_engine_qmd passes args_engine correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -841,7 +819,6 @@ test_that(".build_engine_qmd passes args_engine correctly", {
 
 test_that(".build_engine_rmd passes args_engine correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,

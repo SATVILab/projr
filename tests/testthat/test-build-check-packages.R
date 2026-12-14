@@ -1,6 +1,5 @@
 test_that("projr_build_check_packages returns correct structure when all packages available", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -32,7 +31,6 @@ test_that("projr_build_check_packages returns correct structure when all package
 
 test_that("projr_build_check_packages detects missing quarto package", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(requireNamespace("quarto", quietly = TRUE))
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
@@ -69,7 +67,6 @@ test_that("projr_build_check_packages detects missing quarto package", {
 
 test_that("projr_build_check_packages detects missing rmarkdown package", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(requireNamespace("rmarkdown", quietly = TRUE))
   skip_if(file.exists(.path_get("_bookdown.yml")))
 
@@ -106,7 +103,6 @@ test_that("projr_build_check_packages detects missing rmarkdown package", {
 })
 
 test_that("production preflight includes the separate README render", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -142,7 +138,6 @@ test_that("production preflight includes the separate README render", {
 })
 
 test_that("projr_build_check_packages handles GitHub remote packages", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
@@ -175,7 +170,6 @@ test_that("projr_build_check_packages handles GitHub remote packages", {
 
 test_that("projr_build_check_packages returns proper install commands for CRAN packages", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test the install command format directly
   cmds <- .dep_get_install_cmds(c("somepackage"))
@@ -190,7 +184,6 @@ test_that("projr_build_check_packages returns proper install commands for CRAN p
 
 test_that("projr_build_check_packages returns proper install commands for GitHub packages", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # GitHub package format
   cmds <- .dep_get_install_cmds(c("user/repo"))
@@ -200,7 +193,6 @@ test_that("projr_build_check_packages returns proper install commands for GitHub
 
 test_that("projr_build_check_packages handles mixed CRAN and GitHub packages", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Mixed packages
   cmds <- .dep_get_install_cmds(c("cranpkg", "user/repo"))
@@ -211,7 +203,6 @@ test_that("projr_build_check_packages handles mixed CRAN and GitHub packages", {
 
 test_that("projr_build_check_packages message is informative", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -229,7 +220,6 @@ test_that("projr_build_check_packages message is informative", {
 
 test_that(".build_check_packages_available uses new function", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -249,7 +239,6 @@ test_that(".build_check_packages_available uses new function", {
 
 test_that(".build_check_packages_available respects PROJR_AUTO_INSTALL", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   withr::local_envvar(c(PROJR_AUTO_INSTALL = NA_character_))
 
   install_calls <- list()
@@ -286,7 +275,6 @@ test_that(".build_check_packages_available respects PROJR_AUTO_INSTALL", {
 
 test_that("projr_build_check_packages works with profile parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -305,7 +293,6 @@ test_that("projr_build_check_packages works with profile parameter", {
 
 test_that(".build_check_packages_engine detects bookdown engine", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -323,7 +310,6 @@ test_that(".build_check_packages_engine detects bookdown engine", {
 
 test_that(".build_check_packages_engine detects quarto_project engine", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -344,7 +330,6 @@ test_that(".build_check_packages_engine detects quarto_project engine", {
 
 test_that(".build_check_packages_engine detects quarto_document engine", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -370,7 +355,6 @@ test_that(".build_check_packages_engine detects quarto_document engine", {
 
 test_that(".build_check_packages_engine detects rmd engine", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -399,7 +383,6 @@ test_that(".build_check_packages_engine detects rmd engine", {
 
 test_that(".build_check_packages_engine returns empty for no engine", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -432,7 +415,6 @@ test_that(".build_check_packages_engine returns empty for no engine", {
 # Tests for .build_check_packages_remote
 
 test_that(".build_check_packages_remote detects GitHub remote", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
@@ -456,7 +438,6 @@ test_that(".build_check_packages_remote detects GitHub remote", {
 
 test_that(".build_check_packages_remote returns empty for no remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -474,7 +455,6 @@ test_that(".build_check_packages_remote returns empty for no remotes", {
 
 test_that(".build_check_packages_citations detects cff requirement", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -492,7 +472,6 @@ test_that(".build_check_packages_citations detects cff requirement", {
 
 test_that(".build_check_packages_citations detects codemeta requirement", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -511,7 +490,6 @@ test_that(".build_check_packages_citations detects codemeta requirement", {
 
 test_that(".build_check_packages_citations detects both cff and codemeta", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -531,7 +509,6 @@ test_that(".build_check_packages_citations detects both cff and codemeta", {
 
 test_that(".build_check_packages_citations returns empty when citations disabled", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -547,7 +524,6 @@ test_that(".build_check_packages_citations returns empty when citations disabled
 
 test_that(".build_check_packages_citations returns empty when cite is FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 

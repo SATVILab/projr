@@ -27,7 +27,6 @@ test_that("local archives probe only candidate aliases on the destination filesy
 })
 
 test_that("case-folding destinations keep the previous latest archive after an alias", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     withr::local_options(projr.supervise = FALSE)

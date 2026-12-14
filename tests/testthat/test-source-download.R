@@ -34,7 +34,6 @@
 }
 
 test_that("a url remote downloads, verifies, extracts and records the files", {
-  skip_if(.is_test_select())
   files <- withr::local_tempdir()
   writeLines("a", file.path(files, "a.txt"))
   withr::with_dir(files, utils::zip("data.zip", "a.txt", flags = "-q"))
@@ -74,7 +73,6 @@ test_that("a url remote downloads, verifies, extracts and records the files", {
 })
 
 test_that("a zenodo remote resolves a record, its files and checksums", {
-  skip_if(.is_test_select())
   files <- withr::local_tempdir()
   writeLines("fcs", file.path(files, "x.fcs"))
   writeLines("other", file.path(files, "y.txt"))
@@ -142,7 +140,6 @@ test_that("a zenodo remote resolves a record, its files and checksums", {
 })
 
 test_that("Zenodo credentials stay on the HTTPS API origin", {
-  skip_if(.is_test_select())
   withr::local_envvar(c(
     PROJR_ZENODO_API = "https://records.example.org:8443/api",
     ZENODO_TOKEN = "fixture"
@@ -180,7 +177,6 @@ test_that("Zenodo credentials stay on the HTTPS API origin", {
 })
 
 test_that("Zenodo tokens are available with older libcurl", {
-  skip_if(.is_test_select())
   local_mocked_bindings(
     curl_version = function() list(version = "7.82.0"),
     .package = "curl"
@@ -192,7 +188,6 @@ test_that("Zenodo tokens are available with older libcurl", {
 })
 
 test_that("url and zenodo remotes are validated and read-only", {
-  skip_if(.is_test_select())
   consumer <- .test_download_consumer(list(
     zenodo = list(src = list(record = 1, concept = 2))
   ))
@@ -217,7 +212,6 @@ test_that("url and zenodo remotes are validated and read-only", {
 })
 
 test_that("restoring a Zenodo-sourced build uses its exact verified record", {
-  skip_if(.is_test_select())
   files <- withr::local_tempdir()
   sample <- file.path(files, "data.txt")
   writeLines("original", sample)
@@ -268,7 +262,6 @@ test_that("restoring a Zenodo-sourced build uses its exact verified record", {
 })
 
 test_that("Zenodo drafts are verified on each fetch and historical restore", {
-  skip_if(.is_test_select())
   sample <- withr::local_tempfile()
   writeLines("original", sample)
   consumer <- .test_download_consumer(list(
@@ -367,7 +360,6 @@ test_that("Zenodo drafts are verified on each fetch and historical restore", {
 })
 
 test_that("unverified Zenodo drafts stop before transferring files", {
-  skip_if(.is_test_select())
   withr::local_envvar(c(
     PROJR_ZENODO_API = "https://deposits.example.org/api/",
     ZENODO_TOKEN = NA
@@ -426,7 +418,6 @@ test_that("unverified Zenodo drafts stop before transferring files", {
 })
 
 test_that("a Zenodo source's file selection is recorded and re-applied on restore", {
-  skip_if(.is_test_select())
   files <- withr::local_tempdir()
   writeLines("keep", file.path(files, "keep.txt"))
   writeLines("skip", file.path(files, "skip.txt"))

@@ -1,5 +1,4 @@
 test_that("GitHub reads retry transient errors and honour rate limit headers", {
-  skip_if(.is_test_select())
   statuses <- c(502L, 429L, 403L, 200L)
   calls <- 0L
   delays <- numeric()
@@ -32,7 +31,6 @@ test_that("GitHub reads retry transient errors and honour rate limit headers", {
 })
 
 test_that("a broken GitHub connection retries at most four times", {
-  skip_if(.is_test_select())
   calls <- 0L
   local_mocked_bindings(.gh_read_sleep = function(seconds) NULL)
   .test_github_request(function(req) {
@@ -50,7 +48,6 @@ test_that("a broken GitHub connection retries at most four times", {
 })
 
 test_that("release listings revalidate by ETag and use the resolved credential", {
-  skip_if(.is_test_select())
   calls <- 0L
   .test_github_request(function(req) {
     calls <<- calls + 1L

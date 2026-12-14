@@ -7,7 +7,6 @@ for (point in c(
   test_that(
     paste("retry recovers a publisher killed after writing", point),
     {
-      skip_if(.is_test_select())
       skip_if(.is_test_cran())
       skip_on_os("windows")
       skip_if(Sys.which("git") == "")
@@ -239,7 +238,6 @@ for (point in c(
 }
 
 test_that("a reader staging data before a local publication leaves existing output alone", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   withr::local_dir(project)
   archive <- withr::local_tempdir()

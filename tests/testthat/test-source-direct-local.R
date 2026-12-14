@@ -63,7 +63,6 @@
 }
 
 test_that("direct local archives resolve a pinned build with an older payload", {
-  skip_if(.is_test_select())
   withr::local_envvar(c(PROJR_LOG_DETAILED = "TRUE"))
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")
@@ -119,7 +118,6 @@ test_that("direct local archives resolve a pinned build with an older payload", 
 })
 
 test_that("direct latest sources must use an unpinned label directory", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   report <- .test_direct_local_report(base, "direct", "latest", "latest")
   withr::local_dir(report)
@@ -139,7 +137,6 @@ test_that("direct latest sources must use an unpinned label directory", {
 })
 
 test_that("direct latest sources follow each completed local publication", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")
   payload <- file.path(archive, "output")
@@ -198,7 +195,6 @@ test_that("direct latest sources follow each completed local publication", {
 })
 
 test_that("direct local file inspection rejects changed bytes before building", {
-  skip_if(.is_test_select())
   for (structure in c("archive", "latest")) {
     base <- withr::local_tempdir()
     archive <- file.path(base, "archive")
@@ -257,7 +253,6 @@ test_that("direct local file inspection rejects changed bytes before building", 
 }
 
 test_that("direct inputs reject a publication between reads of the same latest archive", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")
   payload <- file.path(archive, "output")
@@ -312,7 +307,6 @@ test_that("direct inputs reject a publication between reads of the same latest a
 })
 
 test_that("direct inputs can pin different retained versions of one archive", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")
   first <- file.path(archive, "output", "v0.1.0")

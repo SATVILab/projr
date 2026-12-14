@@ -1,5 +1,4 @@
 test_that("the generated changelog can be rebuilt from versioned records", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     project,

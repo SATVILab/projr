@@ -1,5 +1,4 @@
 test_that("a production build commits and archives with gert only", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("gert")
   parent <- withr::local_tempdir()
@@ -64,7 +63,6 @@ test_that("a production build commits and archives with gert only", {
 })
 
 test_that("a collaborator's mid-build push keeps both their commit and the archive intact", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
@@ -134,7 +132,6 @@ test_that("a collaborator's mid-build push keeps both their commit and the archi
 })
 
 test_that("publication pushes just the upstream branch through either Git backend", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
@@ -168,7 +165,6 @@ test_that("publication pushes just the upstream branch through either Git backen
 })
 
 test_that("a pushed build tracks its generated record when new files stay local", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   skip_if_not_installed("gert")
   for (backend in c("false", "true")) {
@@ -258,7 +254,6 @@ test_that("a pushed build tracks its generated record when new files stay local"
 
 test_that("production tags point to the package build and cannot be replaced", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
   upstream <- withr::local_tempdir()
@@ -351,7 +346,6 @@ test_that("production tags point to the package build and cannot be replaced", {
 
 test_that("branch-aware and custom build.git.tag templates isolate same-version builds", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   upstream <- withr::local_tempdir()
   main_dir <- withr::local_tempdir()

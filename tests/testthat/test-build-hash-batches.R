@@ -1,5 +1,4 @@
 test_that("a build shares each file hash batch across its eligible directory labels", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- .yml_get("default")

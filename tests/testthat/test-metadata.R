@@ -3,7 +3,6 @@
 
 test_that(".metadata_get_author_host works with git", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -24,7 +23,6 @@ test_that(".metadata_get_author_host works with git", {
 
 test_that(".metadata_get_author_host works without git", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = FALSE,
@@ -45,7 +43,6 @@ test_that(".metadata_get_author_host works without git", {
 
 test_that(".metadata_get_author_host_non_git works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Should return a character string from environment or system
   author <- .metadata_get_author_host_non_git()
@@ -55,7 +52,6 @@ test_that(".metadata_get_author_host_non_git works", {
 
 test_that(".metadata_get_author_host_env works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Ensure environment variable is set so function returns a non-empty value
   os <- .metadata_get_os()
@@ -85,7 +81,6 @@ test_that(".metadata_get_author_host_env works", {
 
 test_that(".metadata_get_author_sys_info works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Should return a character string
   author <- .metadata_get_author_sys_info()
@@ -112,7 +107,6 @@ test_that(".metadata_get_author_sys_info works", {
 
 test_that(".metadata_get_os works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   os <- .metadata_get_os()
   expect_true(.is_chr(os))
@@ -125,7 +119,6 @@ test_that(".metadata_get_os works", {
 
 test_that(".metadata_get_host works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   host <- .metadata_get_host()
   expect_true(.is_chr(host))
@@ -135,7 +128,6 @@ test_that(".metadata_get_host works", {
 
 test_that(".metadata_get_time works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   time_str <- .metadata_get_time()
   expect_true(.is_chr(time_str))
@@ -157,7 +149,6 @@ test_that(".metadata_get_time works", {
 
 test_that(".metadata_get_date works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   date_str <- .metadata_get_date()
   expect_true(.is_chr(date_str))
@@ -179,7 +170,6 @@ test_that(".metadata_get_date works", {
 
 test_that(".metadata_get_author_host falls back to non_git when git config name is invalid", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -207,7 +197,6 @@ test_that(".metadata_get_author_host falls back to non_git when git config name 
 
 test_that(".metadata_get_author_host falls back to non_git when git config name is empty", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -235,7 +224,6 @@ test_that(".metadata_get_author_host falls back to non_git when git config name 
 
 test_that(".metadata_get_author_host_env errors with unrecognized OS", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Use with_mocked_bindings for proper scoping
   testthat::with_mocked_bindings(
@@ -253,7 +241,6 @@ test_that(".metadata_get_author_host_env errors with unrecognized OS", {
 
 test_that(".metadata_get_author_host_env falls back to Sys.info when env var is empty", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   os <- .metadata_get_os()
 
@@ -273,7 +260,6 @@ test_that(".metadata_get_author_host_env falls back to Sys.info when env var is 
 
 test_that(".metadata_get_author_sys_info handles various fallback scenarios", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # We can test that the function returns a valid result
   # without being able to mock Sys.info
@@ -301,7 +287,6 @@ test_that(".metadata_get_author_sys_info handles various fallback scenarios", {
 
 test_that(".yml_metadata_get_nm works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = FALSE,
@@ -326,7 +311,6 @@ test_that(".yml_metadata_get_nm works", {
 
 test_that(".yml_metadata_set_nm works with non-empty value", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = FALSE,
@@ -349,7 +333,6 @@ test_that(".yml_metadata_set_nm works with non-empty value", {
 
 test_that(".yml_metadata_set_nm works with empty value", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = FALSE,
@@ -375,7 +358,6 @@ test_that(".yml_metadata_set_nm works with empty value", {
 
 test_that(".yml_metadata_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = FALSE,
@@ -395,7 +377,6 @@ test_that(".yml_metadata_get works", {
 
 test_that(".yml_metadata_set works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = FALSE,

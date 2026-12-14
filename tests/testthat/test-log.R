@@ -2,7 +2,6 @@
 
 test_that(".log_dir_get_base returns correct path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -22,7 +21,6 @@ test_that(".log_dir_get_base returns correct path", {
 
 test_that(".log_dir_get_type creates directories correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -43,7 +41,6 @@ test_that(".log_dir_get_type creates directories correctly", {
 
 test_that(".log_dir_get_type without create doesn't create directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -64,7 +61,6 @@ test_that(".log_dir_get_type without create doesn't create directories", {
 
 test_that(".log_file_get_history returns correct path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -90,7 +86,6 @@ test_that(".log_file_get_history returns correct path", {
 
 test_that(".log_dir_get_output_date creates date directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -115,7 +110,6 @@ test_that(".log_dir_get_output_date creates date directories", {
 
 test_that(".log_file_get_output returns correct file path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -140,7 +134,6 @@ test_that(".log_file_get_output returns correct file path", {
 
 test_that(".log_enabled checks environment variable correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Save original value
   original <- Sys.getenv("PROJR_LOG_DETAILED", unset = NA)
@@ -184,7 +177,6 @@ test_that(".log_enabled checks environment variable correctly", {
 
 test_that(".log_build_init creates log file correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -242,7 +234,6 @@ test_that(".log_build_init creates log file correctly", {
 
 test_that(".log_build_init returns NULL when logging disabled", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -268,7 +259,6 @@ test_that(".log_build_init returns NULL when logging disabled", {
 
 test_that(".log_build_append adds messages to log", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -303,7 +293,6 @@ test_that(".log_build_append adds messages to log", {
 
 test_that(".log_build_section adds section headers", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -329,7 +318,6 @@ test_that(".log_build_section adds section headers", {
 
 test_that(".log_build_finalize adds summary", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -359,7 +347,6 @@ test_that(".log_build_finalize adds summary", {
 
 test_that(".log_build_finalize marks failures", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -385,7 +372,6 @@ test_that(".log_build_finalize marks failures", {
 
 test_that(".log_history_add creates history file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -422,7 +408,6 @@ test_that(".log_history_add creates history file", {
 
 test_that(".log_history_add handles multiple entries", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -466,7 +451,6 @@ test_that(".log_history_add handles multiple entries", {
 
 test_that("projr_log_clear clears all logs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -503,7 +487,6 @@ test_that("projr_log_clear clears all logs", {
 
 test_that("projr_log_clear clears only output logs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -534,7 +517,6 @@ test_that("projr_log_clear clears only output logs", {
 
 test_that("projr_log_clear can preserve history", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -560,7 +542,6 @@ test_that("projr_log_clear can preserve history", {
 
 test_that("projr_log_clear with before_date filters correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -599,7 +580,6 @@ test_that("projr_log_clear with before_date filters correctly", {
 
 test_that("log system integrates with build process", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -660,7 +640,6 @@ test_that("log system integrates with build process", {
 
 test_that("PROJR_LOG_DETAILED handles case variations", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   original <- Sys.getenv("PROJR_LOG_DETAILED", unset = NA)
 
@@ -690,7 +669,6 @@ test_that("PROJR_LOG_DETAILED handles case variations", {
 
 test_that("PROJR_LOG_DETAILED default is TRUE when unset", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   original <- Sys.getenv("PROJR_LOG_DETAILED", unset = NA)
 
@@ -708,7 +686,6 @@ test_that("PROJR_LOG_DETAILED default is TRUE when unset", {
 
 test_that("PROJR_LOG_DETAILED controls log file creation", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -733,7 +710,6 @@ test_that("PROJR_LOG_DETAILED controls log file creation", {
 
 test_that("PROJR_LOG_DETAILED doesn't affect history tracking", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -763,7 +739,6 @@ test_that("PROJR_LOG_DETAILED doesn't affect history tracking", {
 
 test_that("Log file paths use correct separators", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -789,7 +764,6 @@ test_that("Log file paths use correct separators", {
 
 test_that("projr_log_clear with before_version filters correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -856,7 +830,6 @@ test_that("projr_log_clear with before_version filters correctly", {
 
 test_that(".log_clear_output_by_version removes old logs and empty directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -896,7 +869,6 @@ test_that(".log_clear_output_by_version removes old logs and empty directories",
 
 test_that(".log_clear_output_by_version handles version with v prefix", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -933,7 +905,6 @@ test_that(".log_clear_output_by_version handles version with v prefix", {
 
 test_that(".log_clear_output_by_version skips unparseable files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -969,7 +940,6 @@ test_that(".log_clear_output_by_version skips unparseable files", {
 
 test_that(".log_clear_history with before_version filters correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1019,7 +989,6 @@ test_that(".log_clear_history with before_version filters correctly", {
 
 test_that(".log_clear_history with both date and version filters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1078,7 +1047,6 @@ test_that(".log_clear_history with both date and version filters", {
 
 test_that(".log_file_get_current with explicit date parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1113,7 +1081,6 @@ test_that(".log_file_get_current with explicit date parameter", {
 
 test_that(".log_file_get_current returns NULL for non-existent build type", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1134,7 +1101,6 @@ test_that(".log_file_get_current returns NULL for non-existent build type", {
 
 test_that("projr_log_view handles invalid log file gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1152,7 +1118,6 @@ test_that("projr_log_view handles invalid log file gracefully", {
 
 test_that("projr_log_view handles empty log file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1176,7 +1141,6 @@ test_that("projr_log_view handles empty log file", {
 
 test_that("projr_log_view with n_lines = 0 or negative", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1201,7 +1165,6 @@ test_that("projr_log_view with n_lines = 0 or negative", {
 
 test_that(".log_clear_output_by_date handles invalid date formats", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1240,7 +1203,6 @@ test_that(".log_clear_output_by_date handles invalid date formats", {
 })
 
 test_that("each build writes to its own log from any working directory", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,

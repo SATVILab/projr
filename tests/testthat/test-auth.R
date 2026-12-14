@@ -1,5 +1,4 @@
 test_that("PAT lookup returns an explicit token and reports missing credentials", {
-  skip_if(.is_test_select())
   withr::local_envvar(c(
     GITHUB_PAT = "fixture-token",
     GH_TOKEN = "",
@@ -11,7 +10,6 @@ test_that("PAT lookup returns an explicit token and reports missing credentials"
 })
 
 test_that(".auth_check_github throws error when no auth", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -30,7 +28,6 @@ test_that(".auth_check_github throws error when no auth", {
 })
 
 test_that(".auth_check_github succeeds when auth available", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   withr::local_envvar(c(GITHUB_PAT = "fixture-token"))
 
@@ -46,7 +43,6 @@ test_that(".auth_check_github succeeds when auth available", {
 })
 
 test_that("GITHUB_PAT and GH_TOKEN environment variables work", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # Save originals
@@ -99,7 +95,6 @@ test_that("GITHUB_PAT and GH_TOKEN environment variables work", {
 })
 
 test_that("Authentication checks handle missing tokens correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # Save originals
@@ -144,7 +139,6 @@ test_that("Authentication checks handle missing tokens correctly", {
 })
 
 test_that("Empty authentication tokens are handled correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   old_github_pat <- Sys.getenv("GITHUB_PAT", unset = "")
@@ -195,7 +189,6 @@ test_that("Empty authentication tokens are handled correctly", {
 })
 
 test_that(".auth_token_normalize handles various inputs correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # Test with NULL
@@ -235,7 +228,6 @@ test_that(".auth_token_normalize handles various inputs correctly", {
 })
 
 test_that(".auth_get_github_pat_find_gitcreds derives correct host from URL", {
-  skip_if(.is_test_select())
   hosts <- character()
   local_mocked_bindings(
     gitcreds_get = function(url, ...) {
@@ -264,7 +256,6 @@ test_that(".auth_get_github_pat_find_gitcreds derives correct host from URL", {
 })
 
 test_that(".auth_get_github_pat handles init parameter correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # Save originals
@@ -314,7 +305,6 @@ test_that(".auth_get_github_pat handles init parameter correctly", {
 })
 
 test_that(".auth_get_github_pat_warn works with init parameter", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # Test warning without init instructions
@@ -331,7 +321,6 @@ test_that(".auth_get_github_pat_warn works with init parameter", {
 })
 
 test_that(".auth_get_github_pat_instr returns character vector", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   instr <- .auth_get_github_pat_instr()
@@ -341,7 +330,6 @@ test_that(".auth_get_github_pat_instr returns character vector", {
 })
 
 test_that(".auth_get_github_pat_instr_init returns appropriate content", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # With init = FALSE, should return NULL
@@ -356,7 +344,6 @@ test_that(".auth_get_github_pat_instr_init returns appropriate content", {
 })
 
 test_that("exported instruction functions work without errors", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # Test that exported functions run without error
@@ -364,7 +351,6 @@ test_that("exported instruction functions work without errors", {
 })
 
 test_that(".auth_get_github_pat_find respects control parameters", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
 
   # Save originals
@@ -413,7 +399,6 @@ test_that(".auth_get_github_pat_find respects control parameters", {
 })
 
 test_that("ambient credentials do not enable live GitHub tests", {
-  skip_if(.is_test_select())
   withr::local_envvar(c(
     PROJR_TEST_LIVE_GITHUB = "false",
     GITHUB_TOKEN = "fixture-token",

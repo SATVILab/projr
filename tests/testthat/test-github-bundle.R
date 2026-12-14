@@ -1,10 +1,8 @@
 test_that("the projr directory label is reserved for release metadata", {
-  skip_if(.is_test_select())
   expect_error(.yml_dir_check_not_project("projr"), "projr is reserved")
 })
 
 test_that("a release lists its bundle's members and hides superseded assets", {
-  skip_if(.is_test_select())
   .test_local_github_releases("meta")
   repo <- .gh_repo_get()
   stage <- withr::local_tempdir()

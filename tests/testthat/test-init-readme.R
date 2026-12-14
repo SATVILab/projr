@@ -17,7 +17,6 @@
 }
 
 test_that("the README has the setupmjr layout", {
-  skip_if(.is_test_select())
   expect_identical(
     .init_readme_lines(.test_readme_answers()),
     c(
@@ -43,7 +42,6 @@ test_that("the README has the setupmjr layout", {
 })
 
 test_that("contacts may be name-only or email-only, and are dropped when blank", {
-  skip_if(.is_test_select())
   lines <- .init_readme_lines(.test_readme_answers(
     contacts = list(
       list(name = "Jo Doe", email = ""),
@@ -80,7 +78,6 @@ test_that("contacts may be name-only or email-only, and are dropped when blank",
 })
 
 test_that("an R Markdown README has the same content under a github_document header", {
-  skip_if(.is_test_select())
   md <- .init_readme_lines(.test_readme_answers())
   rmd <- .init_readme_lines(.test_readme_answers(), rmd = TRUE)
   expect_identical(rmd[1:3], c("---", "output: github_document", "---"))
@@ -88,7 +85,6 @@ test_that("an R Markdown README has the same content under a github_document hea
 })
 
 test_that("README answers default to the project metadata", {
-  skip_if(.is_test_select())
   answers <- .init_readme_answers(list(
     title = "My Project.",
     first = "Jo",
@@ -104,7 +100,6 @@ test_that("README answers default to the project metadata", {
 })
 
 test_that("README answers come from the prompts in an interactive session", {
-  skip_if(.is_test_select())
   replies <- c(
     "",
     "collects survey data.",
@@ -143,7 +138,6 @@ test_that("README answers come from the prompts in an interactive session", {
 })
 
 test_that("the README is never overwritten and installs no Git hook", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   withr::local_dir(dir)
   file.create("_projr.yml")

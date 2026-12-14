@@ -1,5 +1,4 @@
 test_that("local CAS shares immutable objects and binds project references", {
-  skip_if(.is_test_select())
   .test_skip_if_long_windows_path()
   root <- withr::local_tempdir()
   project <- file.path(root, "checkout")
@@ -83,7 +82,6 @@ test_that("local CAS shares immutable objects and binds project references", {
 })
 
 test_that("an interrupted or corrupt CAS write cannot advertise a completed version", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   source <- file.path(root, "source")
   fs::dir_create(source)
@@ -121,7 +119,6 @@ test_that("an interrupted or corrupt CAS write cannot advertise a completed vers
 })
 
 test_that("CAS reads and writes reject links at object and namespace paths", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   store <- file.path(root, "store")
@@ -150,7 +147,6 @@ test_that("CAS reads and writes reject links at object and namespace paths", {
 })
 
 test_that("an explicit CAS id disambiguates recorded versions without bypassing the checkout", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   store <- .cas_store_access(withr::local_tempdir())
   input <- file.path(project, "input")
@@ -182,7 +178,6 @@ test_that("an explicit CAS id disambiguates recorded versions without bypassing 
 })
 
 test_that("local CAS metadata placement follows the snapshot across configuration changes", {
-  skip_if(.is_test_select())
   skip_if(
     .Platform$OS.type == "windows" && getRversion() < "4.2",
     "Windows R < 4.2 has a 260-character path limit"
@@ -240,7 +235,6 @@ test_that("local CAS metadata placement follows the snapshot across configuratio
 })
 
 test_that("the CAS restore size limit counts each materialized copy", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   input <- file.path(root, "input")
   store <- file.path(root, "store")

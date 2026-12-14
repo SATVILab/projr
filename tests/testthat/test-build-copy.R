@@ -3,7 +3,6 @@
 
 test_that(".build_clear_pre and _post works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -51,7 +50,6 @@ test_that(".build_clear_pre and _post works", {
 
 test_that(".build_copy_to_unsafe works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -110,7 +108,6 @@ test_that(".build_copy_to_unsafe works", {
 
 test_that("projr_build_copy_pkg works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -168,7 +165,6 @@ test_that("projr_build_copy_pkg works", {
 
 test_that("projr_build_copy_dir works when outputting", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -433,7 +429,6 @@ test_that("projr_build_copy_dir works when outputting", {
 
 test_that(".build_copy_dir works with non-standard label names", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -488,7 +483,6 @@ test_that(".build_copy_dir works with non-standard label names", {
 
 test_that("projr_build_frontmatter_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -555,7 +549,6 @@ test_that("projr_build_frontmatter_get works", {
 
 test_that(".build_copy_docs_quarto_format_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -610,7 +603,6 @@ test_that(".build_copy_docs_quarto_format_get works", {
 
 test_that(".build_copy_docs_quarto_fn_prefix/suffix/path_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)
@@ -712,7 +704,6 @@ test_that(".build_copy_docs_quarto_fn_prefix/suffix/path_get works", {
 
 test_that(".build_copy_docs_quarto_format_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -756,7 +747,6 @@ test_that(".build_copy_docs_quarto_format_get works", {
 
 test_that(".build_copy_docs_rmd_format_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -810,7 +800,6 @@ test_that(".build_copy_docs_rmd_format_get works", {
 
 test_that(".build_copy_docs_rmd_fn_prefix/suffix/path_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)
@@ -875,7 +864,6 @@ test_that(".build_copy_docs_rmd_fn_prefix/suffix/path_get works", {
 
 test_that(".build_copy_docs_rmd_format_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -919,7 +907,6 @@ test_that(".build_copy_docs_rmd_format_get works", {
 
 test_that(".build_engine works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -979,7 +966,6 @@ test_that(".build_engine works", {
 
 test_that("CHANGELOG.md is excluded from docs copying", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)
@@ -1017,7 +1003,6 @@ test_that("CHANGELOG.md is excluded from docs copying", {
 
 test_that("Rmd with self_contained: false copies _files directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1082,7 +1067,6 @@ plot(1:10)
 
 test_that(".build_copy_docs_rmd_is_html_format correctly identifies HTML formats", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Standard HTML formats
   expect_true(.build_copy_docs_rmd_is_html_format("html_document"))
@@ -1114,7 +1098,6 @@ test_that(".build_copy_docs_rmd_is_html_format correctly identifies HTML formats
 
 test_that(".build_copy_docs_paths_file copies individual files correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1148,7 +1131,6 @@ test_that(".build_copy_docs_paths_file copies individual files correctly", {
 
 test_that(".build_copy_docs_paths_dir copies directories correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1185,7 +1167,6 @@ test_that(".build_copy_docs_paths_dir copies directories correctly", {
 
 test_that(".build_copy_docs_paths_rm_dir removes directories after copying", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1228,7 +1209,6 @@ test_that(".build_copy_docs_paths_rm_dir removes directories after copying", {
 
 test_that(".build_copy_docs_paths orchestrates copying correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1264,7 +1244,6 @@ test_that(".build_copy_docs_paths orchestrates copying correctly", {
 
 test_that(".build_copy_docs_rmd_ind processes individual Rmd files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1302,7 +1281,6 @@ test_that(".build_copy_docs_rmd_ind processes individual Rmd files", {
 
 test_that(".build_copy_docs_quarto_ind processes individual Quarto files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1345,7 +1323,6 @@ test_that(".build_copy_docs_quarto_ind processes individual Quarto files", {
 
 test_that(".build_copy_docs_bookdown_files copies _files directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1378,7 +1355,6 @@ test_that(".build_copy_docs_bookdown_files copies _files directory", {
 
 test_that(".build_copy_docs_bookdown_files handles missing _files directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1400,7 +1376,6 @@ test_that(".build_copy_docs_bookdown_files handles missing _files directory", {
 
 test_that("companion directories always merge for standalone docs and bookdown", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1452,7 +1427,6 @@ test_that("companion directories always merge for standalone docs and bookdown",
 
 test_that(".build_copy returns FALSE when .build_copy_check returns FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1481,7 +1455,6 @@ test_that(".build_copy returns FALSE when .build_copy_check returns FALSE", {
 
 test_that(".build_copy_to_unsafe handles empty directory with subdirs but no files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1519,7 +1492,6 @@ test_that(".build_copy_to_unsafe handles empty directory with subdirs but no fil
 
 test_that(".build_copy_pkg_build_get_path returns correct path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -1548,7 +1520,6 @@ test_that(".build_copy_pkg_build_get_path returns correct path", {
 
 test_that(".build_copy_pkg_build_path_setup removes existing directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(

@@ -165,7 +165,6 @@ test_that("projr_uv_install downloads, verifies and runs uv", {
 })
 
 test_that("a failed uv replacement preserves the installed executable", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("zip") == "")
   root <- withr::local_tempdir()
   withr::local_dir(root)

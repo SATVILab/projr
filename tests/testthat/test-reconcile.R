@@ -49,7 +49,6 @@
 }
 
 test_that("projr_reconcile validates inputs and refuses dirty trees", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
 
   root <- withr::local_tempdir()
@@ -92,7 +91,6 @@ test_that("projr_reconcile validates inputs and refuses dirty trees", {
 })
 
 test_that("projr_reconcile merges disjoint production versions without committing by default", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
 
   root <- withr::local_tempdir()
@@ -175,7 +173,6 @@ test_that("projr_reconcile merges disjoint production versions without committin
 })
 
 test_that("projr_reconcile refuses colliding versions in merge mode and resolves them in ours/theirs modes", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
 
   root <- withr::local_tempdir()
@@ -254,7 +251,6 @@ test_that("projr_reconcile refuses colliding versions in merge mode and resolves
 })
 
 test_that("projr_reconcile supports theirs mode and refuses non-projr merge conflicts", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
 
   root <- withr::local_tempdir()
@@ -315,7 +311,6 @@ test_that("projr_reconcile supports theirs mode and refuses non-projr merge conf
 })
 
 test_that("reconciliation refuses unsupported conflicts before staging any files", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
 
   root <- withr::local_tempdir()
@@ -384,7 +379,6 @@ test_that("reconciliation refuses unsupported conflicts before staging any files
 })
 
 test_that("an invalid merged snapshot leaves the Git merge untouched", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
 
   root <- withr::local_tempdir()

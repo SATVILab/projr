@@ -21,7 +21,6 @@ dir_test <- .test_setup_project(
 
 test_that(".dsl_get_manifest_source filters by label and version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -57,7 +56,6 @@ test_that(".dsl_get_manifest_source filters by label and version", {
 
 test_that(".dsl_gr_gvc_check_nothing returns TRUE for no inspection", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -86,7 +84,6 @@ test_that(".dsl_gr_gvc_check_nothing returns TRUE for no inspection", {
 
 test_that(".dsl_gr_gvc_latest_file returns current version without v", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -114,7 +111,6 @@ test_that(".dsl_gr_gvc_latest_file returns current version without v", {
 # =============================================================================
 
 test_that("upload-all selects the recorded files for this label and version", {
-  skip_if(.is_test_select())
   usethis::with_project(dir_test, {
     project_version <- .version_get_v()
     rows <- data.frame(
@@ -133,7 +129,6 @@ test_that("upload-all selects the recorded files for this label and version", {
 
 test_that(".dsl_get_fn_dest returns empty for NULL remote_comp", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -174,7 +169,6 @@ test_that(".dsl_get_fn_dest returns empty for NULL remote_comp", {
 
 test_that(".dsl_gpa_ua_ensure_exists returns TRUE when adding files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -216,7 +210,6 @@ test_that(".dsl_gpa_ua_ensure_exists returns TRUE when adding files", {
 
 test_that(".dsl_gpa_version_file_check_untrusted detects asterisks", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -249,7 +242,6 @@ test_that(".dsl_gpa_version_file_check_untrusted detects asterisks", {
 
 test_that(".dsl_gpa_version_file_get_use_asterisk handles force flags", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -292,7 +284,6 @@ test_that(".dsl_gpa_version_file_get_use_asterisk handles force flags", {
 
 test_that(".dsl_gpa_d_ensure_exists handles different conditions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -346,7 +337,6 @@ test_that(".dsl_gpa_d_ensure_exists handles different conditions", {
 
 test_that(".dsl_gpa_p_ensure_exists handles purge conditions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -405,7 +395,6 @@ test_that(".dsl_gpa_p_ensure_exists handles purge conditions", {
 
 test_that(".dsl_ip_fr_extract_version extracts version from local remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -430,7 +419,6 @@ test_that(".dsl_ip_fr_extract_version extracts version from local remote", {
 
 test_that(".dsl_ip_fr_extract_version extracts version from github remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -459,7 +447,6 @@ test_that(".dsl_ip_fr_extract_version extracts version from github remote", {
 
 test_that(".dsl_gpa_get_is_remote_dest_empty detects non-empty when adding files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -481,7 +468,6 @@ test_that(".dsl_gpa_get_is_remote_dest_empty detects non-empty when adding files
 
 test_that(".dsl_gpa_get_is_remote_dest_empty detects empty after removing all", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -530,7 +516,6 @@ test_that(".dsl_gpa_get_is_remote_dest_empty detects empty after removing all", 
 # =============================================================================
 
 test_that("send strategies update only the active directory version", {
-  skip_if(.is_test_select())
   usethis::with_project(dir_test, {
     version <- .version_get_v()
     remote <- withr::local_tempdir()
@@ -571,7 +556,6 @@ test_that("send strategies update only the active directory version", {
 })
 
 test_that("archive trust begins at the most recent uninterrupted run of matching snapshots", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     versions <- paste0("v1.0.", 0:3)

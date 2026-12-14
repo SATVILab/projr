@@ -44,7 +44,6 @@
 }
 
 test_that("projr_init_hf registers a remote and names its token after the namespace", {
-  skip_if(.is_test_select())
   .test_init_hf_project()
   state <- new.env()
   state$stored <- list(lab = "tok-1")
@@ -68,7 +67,6 @@ test_that("projr_init_hf registers a remote and names its token after the namesp
 })
 
 test_that("projr_init_hf stops with instructions when not interactive", {
-  skip_if(.is_test_select())
   .test_init_hf_project()
   state <- new.env()
   state$stored <- list()
@@ -88,7 +86,6 @@ test_that("projr_init_hf stops with instructions when not interactive", {
 })
 
 test_that("projr_init_hf stores a new token and creates a private repository", {
-  skip_if(.is_test_select())
   .test_init_hf_project()
   state <- new.env()
   state$stored <- list()
@@ -109,7 +106,6 @@ test_that("projr_init_hf stores a new token and creates a private repository", {
 })
 
 test_that("projr_init_hf refuses a token that cannot write", {
-  skip_if(.is_test_select())
   .test_init_hf_project()
   state <- new.env()
   state$stored <- list(lab = "read-only")
@@ -124,7 +120,6 @@ test_that("projr_init_hf refuses a token that cannot write", {
 })
 
 test_that("named token environment variables follow HF_TOKEN_<NAME>", {
-  skip_if(.is_test_select())
   expect_identical(.hf_token_env_name("my-lab"), "HF_TOKEN_MY_LAB")
   expect_identical(.hf_token_env_name("SATVILab.bot"), "HF_TOKEN_SATVILAB_BOT")
 })

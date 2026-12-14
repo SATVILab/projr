@@ -1,5 +1,4 @@
 test_that("projr's errors carry classes callers can catch", {
-  skip_if(.is_test_select())
   # A plain message keeps its text and call.
   f <- function() stop("Plain failure")
   e <- tryCatch(f(), error = identity)

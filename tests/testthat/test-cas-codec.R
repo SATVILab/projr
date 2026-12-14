@@ -1,5 +1,4 @@
 test_that("tree-v1 metadata has the same identities as projcli", {
-  skip_if(.is_test_select())
   # Golden IDs from projcli's Rust DirectoryTree and TreeSnapshot constructors.
   empty <- "77ce21c1abf5ec80393f45fd16f4c119519bc33195852aff16b578f5fff8c07d"
   file <- "dbada8e50433646218ab917906cb7d5402e83c34fcd9c2ef6fd9069d04fbb494"
@@ -36,7 +35,6 @@ test_that("tree-v1 metadata has the same identities as projcli", {
 })
 
 test_that("CAS rejects unsafe metadata and alias children", {
-  skip_if(.is_test_select())
   hash <- strrep("a", 64L)
   entry <- function(name) list(kind = "file", name = name, hash = hash)
   for (name in c("/", "../escape", "\\host", "a:b", "NUL.txt", "p.", "a\n")) {
@@ -73,7 +71,6 @@ test_that("CAS rejects unsafe metadata and alias children", {
 })
 
 test_that("CAS stage preserves empty directories, reuses fetched objects and verifies copies", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   store <- file.path(base, "store")
   source <- file.path(base, "inputs")
@@ -121,7 +118,6 @@ test_that("CAS stage preserves empty directories, reuses fetched objects and ver
 })
 
 test_that("a directory prefetch groups verified sibling keys", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   source <- fs::dir_create(file.path(base, "input"))
   writeLines("a", file.path(source, "first"))
@@ -152,7 +148,6 @@ test_that("a directory prefetch groups verified sibling keys", {
 })
 
 test_that("CAS copy-and-hash writes a new verified copy in one pass", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   for (size in c(0, 1, 65536, 65537, 200000)) {
     source <- file.path(dir, paste0("source-", size, "-é"))

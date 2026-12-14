@@ -1,5 +1,4 @@
 test_that("Hub CAS batches new objects and publishes one completed snapshot", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(
     repo = "ns/data",
@@ -77,7 +76,6 @@ test_that("Hub CAS batches new objects and publishes one completed snapshot", {
 })
 
 test_that("local CAS publishes through a production build and reads by version", {
-  skip_if(.is_test_select())
   project <- .test_hf_project(list(repo = "ns/data"))
   store <- withr::local_tempdir()
   yml <- yaml::read_yaml("_projr.yml")
@@ -131,7 +129,6 @@ test_that("local CAS publishes through a production build and reads by version",
 })
 
 test_that("GitHub CAS builds retain an exact old snapshot and a verified locator", {
-  skip_if(.is_test_select())
   skip_if(
     .Platform$OS.type == "windows" && getRversion() < "4.2",
     "Windows R < 4.2 has a 260-character path limit"
@@ -174,7 +171,6 @@ test_that("GitHub CAS builds retain an exact old snapshot and a verified locator
 })
 
 test_that("a CAS store and a purged destination cannot contain one another", {
-  skip_if(.is_test_select())
   project <- .test_hf_project(list(repo = "ns/data"))
   settings <- yaml::read_yaml("_projr.yml")
   settings$build$dest <- list(

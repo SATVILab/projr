@@ -1,5 +1,4 @@
 test_that("stage reuse follows verified files and completed builds", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -112,7 +111,6 @@ test_that("stage reuse follows verified files and completed builds", {
 })
 
 test_that("physical staging paths and configured outputs are verified independently", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines(c("directories:", "  output-model: {path: results}"), "_projr.yml")
   writeLines("0.1.0", "VERSION")

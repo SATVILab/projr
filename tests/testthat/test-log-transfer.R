@@ -1,5 +1,4 @@
 test_that("downloads log their start, progress and end without the URL query", {
-  skip_if(.is_test_select())
   log <- withr::local_tempfile(lines = "")
   withr::local_envvar(
     PROJR_BUILD_LOG = log,
@@ -31,7 +30,6 @@ test_that("downloads log their start, progress and end without the URL query", {
 })
 
 test_that("a failed transfer and timed steps are logged", {
-  skip_if(.is_test_select())
   log <- withr::local_tempfile(lines = "")
   withr::local_envvar(
     PROJR_BUILD_LOG = log,
@@ -49,7 +47,6 @@ test_that("a failed transfer and timed steps are logged", {
 })
 
 test_that("transfers are not logged without a log or debug output", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_BUILD_LOG = "", PROJR_OUTPUT_LEVEL = "std")
   handle <- curl::new_handle()
   finish <- .transfer_log_start(handle, "a.zip", "https://h/a")
@@ -57,7 +54,6 @@ test_that("transfers are not logged without a log or debug output", {
 })
 
 test_that("a failed upload is logged as failed", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   log <- withr::local_tempfile(lines = "")
   withr::local_envvar(
@@ -86,7 +82,6 @@ test_that("a failed upload is logged as failed", {
 })
 
 test_that("file uploads close their connection after failures and retries", {
-  skip_if(.is_test_select())
   body <- withr::local_tempfile()
   payload <- charToRaw("upload payload")
   writeBin(payload, body)
@@ -139,7 +134,6 @@ test_that("file uploads close their connection after failures and retries", {
 })
 
 test_that("a logged session writes its own log under .projr/logs", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   withr::local_envvar(PROJR_BUILD_LOG = NA, PROJR_LOG_DETAILED = "FALSE")
   usethis::with_project(project, {

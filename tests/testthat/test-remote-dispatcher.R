@@ -21,7 +21,6 @@ dir_test <- .test_setup_project(
 
 test_that(".remote_final_check_exists works for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -121,7 +120,6 @@ test_that(".remote_final_check_exists works for local remotes", {
 
 test_that(".remote_final_empty_get works for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -176,7 +174,6 @@ test_that(".remote_final_empty_get works for local remotes", {
 
 test_that(".remote_final_get_if_exists returns NULL for non-existent remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -207,7 +204,6 @@ test_that(".remote_final_get_if_exists returns NULL for non-existent remotes", {
 
 test_that(".remote_final_get_if_exists returns remote for existing remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -254,7 +250,6 @@ test_that(".remote_final_get_if_exists returns remote for existing remotes", {
 
 test_that(".remote_final_get_if_exists prefers non-empty over empty variant", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -333,7 +328,6 @@ test_that(".remote_final_get_if_exists prefers non-empty over empty variant", {
 
 test_that(".remote_get_path_rel_hierarchy builds correct paths", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -416,7 +410,6 @@ test_that(".remote_get_path_rel_hierarchy builds correct paths", {
 
 test_that(".remote_get_path_rel_flat builds correct asset names", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -481,7 +474,6 @@ test_that(".remote_get_path_rel_flat builds correct asset names", {
 
 test_that(".remote_get_path_rel dispatches correctly by type", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -520,7 +512,6 @@ test_that(".remote_get_path_rel dispatches correctly by type", {
 
 test_that(".remote_final_rm deletes local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -567,7 +558,6 @@ test_that(".remote_final_rm deletes local remotes", {
 
 test_that(".remote_final_get_info returns NULL for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -597,7 +587,6 @@ test_that(".remote_final_get_info returns NULL for local remotes", {
 
 test_that(".remote_hash calculates hashes for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -655,7 +644,6 @@ test_that(".remote_hash calculates hashes for local remotes", {
 
 test_that(".remote_hash returns empty manifest for empty remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -705,7 +693,6 @@ test_that(".remote_hash returns empty manifest for empty remotes", {
 
 test_that(".remote_check_exists works for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -750,7 +737,6 @@ test_that(".remote_check_exists works for local remotes", {
 
 test_that(".remote_final_check_exists_direct works for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -790,7 +776,6 @@ test_that(".remote_final_check_exists_direct works for local remotes", {
 
 test_that(".remote_create creates local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -829,7 +814,6 @@ test_that(".remote_create creates local remotes", {
 
 test_that(".remote_ls_final lists local final remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -870,7 +854,6 @@ test_that(".remote_ls_final lists local final remotes", {
 
 test_that(".remote_get returns local remote handle", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -899,7 +882,6 @@ test_that(".remote_get returns local remote handle", {
 
 test_that(".remote_final_get composes correct local paths", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -965,7 +947,6 @@ test_that(".remote_final_get composes correct local paths", {
 
 test_that(".remote_final_rm_if_empty removes empty local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1015,7 +996,6 @@ test_that(".remote_final_rm_if_empty removes empty local remotes", {
 
 test_that(".remote_rm removes local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1049,7 +1029,6 @@ test_that(".remote_rm removes local remotes", {
 
 test_that(".remote_final_empty removes contents from local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1091,7 +1070,6 @@ test_that(".remote_final_empty removes contents from local remotes", {
 
 test_that(".remote_file_get_all downloads all files from local remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1140,7 +1118,6 @@ test_that(".remote_file_get_all downloads all files from local remote", {
 
 test_that(".remote_file_get downloads single file from local remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1185,7 +1162,6 @@ test_that(".remote_file_get downloads single file from local remote", {
 
 test_that(".remote_file_ls lists files in local remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1226,7 +1202,6 @@ test_that(".remote_file_ls lists files in local remote", {
 
 test_that(".remote_file_rm removes specific files from local remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -1272,7 +1247,6 @@ test_that(".remote_file_rm removes specific files from local remote", {
 
 test_that(".remote_file_add uploads files to local remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,

@@ -1,5 +1,4 @@
 test_that("engine steps keep explicit order and put the automatic project first", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -40,7 +39,6 @@ for (project in c("quarto_project", "quarto_book", "bookdown")) {
     paste(project, "uses selected chapters through post-output hooks"),
     {
       skip_if(.is_test_cran())
-      skip_if(.is_test_select())
       dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
       usethis::with_project(
@@ -239,7 +237,6 @@ for (project in c("quarto_project", "quarto_book", "bookdown")) {
 }
 
 test_that("unscoped arguments for multiple engines fail before a production build writes files", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -269,7 +266,6 @@ test_that("unscoped arguments for multiple engines fail before a production buil
 
 test_that("a failed render restores project selection and ignores new TeX files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -319,7 +315,6 @@ test_that("a failed render restores project selection and ignores new TeX files"
 })
 
 test_that("explicit empty selections skip all documents and scripts", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -351,7 +346,6 @@ test_that("explicit empty selections skip all documents and scripts", {
 })
 
 test_that("a named profile inherits default development scripts", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -373,7 +367,6 @@ test_that("a named profile inherits default development scripts", {
 })
 
 test_that("a failure during pre-build restores the original project YAML", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -412,7 +405,6 @@ test_that("a failure during pre-build restores the original project YAML", {
 })
 
 test_that("docs path lookups and R-only builds leave the renderer configuration intact", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -456,7 +448,6 @@ test_that("docs path lookups and R-only builds leave the renderer configuration 
 })
 
 test_that("exclusions alone filter the automatic plan from YAML and the scripts argument", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(rm_engine = TRUE, git = FALSE)
   usethis::with_project(
     project,
@@ -506,7 +497,6 @@ for (project_type in c("bookdown", "quarto_book")) {
     ),
     {
       skip_if(.is_test_cran())
-      skip_if(.is_test_select())
       project <- .test_setup_project(rm_engine = TRUE, git = FALSE)
       usethis::with_project(
         project,
@@ -634,7 +624,6 @@ for (project_type in c("bookdown", "quarto_book")) {
 }
 
 test_that("configured Quarto profiles apply after args_engine and QUARTO_PROFILE", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,

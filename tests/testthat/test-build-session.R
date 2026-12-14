@@ -1,5 +1,4 @@
 test_that("a build shares R state across its steps and keeps it out of the caller", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_envvar(c(PROJR_PROFILE = NA, PROJR_TEST_SCRIPT_ENV = "caller"))
   withr::local_options(projr.test.script.option = "caller")
@@ -86,7 +85,6 @@ test_that("a build shares R state across its steps and keeps it out of the calle
 })
 
 test_that("read-only UUID paths leave the session options alone", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   withr::local_options(projr.session_uuid = NULL)

@@ -22,7 +22,6 @@
 }
 
 test_that("comp entries are validated, normalized and replaced by profiles", {
-  skip_if(.is_test_select())
   usethis::with_project(.test_comp(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
     comp <- .comp_get()
@@ -48,7 +47,6 @@ test_that("comp entries are validated, normalized and replaced by profiles", {
 })
 
 test_that("projr_comp_run builds in order and stops at the first failure", {
-  skip_if(.is_test_select())
   root <- .test_comp()
   .build_project_approve(root)
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
@@ -88,7 +86,6 @@ test_that("projr_comp_run builds in order and stops at the first failure", {
 })
 
 test_that("a development override applies to every compendium entry for one run", {
-  skip_if(.is_test_select())
   root <- .test_comp()
   .build_project_approve(root)
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
@@ -107,7 +104,6 @@ test_that("a development override applies to every compendium entry for one run"
 })
 
 test_that("projr_comp_run needs approval and keeps to the compendium", {
-  skip_if(.is_test_select())
   root <- .test_comp()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
@@ -127,7 +123,6 @@ test_that("projr_comp_run needs approval and keeps to the compendium", {
 })
 
 test_that("compendium reports read producer inputs across moves and retries", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   # Leave space for the versioned CAS locator in Windows checks.
   root <- .dir_create_private("", tempdir())

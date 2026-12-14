@@ -3,7 +3,6 @@
 # (HF_TOKEN), and a Python with huggingface_hub and hf_xet (PROJR_PYTHON).
 
 test_that("hf remote settings are validated and registered", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("0.0.1", "VERSION")
   write <- function(settings) {
@@ -46,7 +45,6 @@ test_that("hf remote settings are validated and registered", {
 })
 
 test_that("the helper check explains how to install huggingface_hub", {
-  skip_if(.is_test_select())
   local_mocked_bindings(
     .hf_helper_command = function() list(command = "python3", args = "x.py"),
     .hf_helper_run = function(subcommand, args = list(), ...) {
@@ -72,7 +70,6 @@ test_that("the helper check explains how to install huggingface_hub", {
 })
 
 test_that("the bundled helper is found and reports a missing package", {
-  skip_if(.is_test_select())
   script <- system.file("python", "projr_hf.py", package = "projr")
   expect_true(nzchar(script))
   expect_identical(
@@ -118,7 +115,6 @@ test_that("the bundled helper is found and reports a missing package", {
 })
 
 test_that("the Python download helper preserves sibling payloads and cleans failed copies", {
-  skip_if(.is_test_select())
   python <- .python_find(c("python3", "python"))
   skip_if(!nzchar(python), "Python is not available")
   sdk <- withr::local_tempdir()
@@ -161,7 +157,6 @@ test_that("the Python download helper preserves sibling payloads and cleans fail
 })
 
 test_that("the helper runs with a ready Python, else with uv", {
-  skip_if(.is_test_select())
   ready <- TRUE
   local_mocked_bindings(
     .python_find = function(candidates) "/usr/bin/python3",
@@ -195,7 +190,6 @@ test_that("the helper runs with a ready Python, else with uv", {
 })
 
 test_that("the helper gets no credentials for other services", {
-  skip_if(.is_test_select())
   withr::local_envvar(
     GITHUB_PAT = "gh",
     GH_TOKEN = "gh",
@@ -224,7 +218,6 @@ test_that("the helper gets no credentials for other services", {
 })
 
 test_that("a token in the configuration is refused", {
-  skip_if(.is_test_select())
   expect_error(
     .yml_check_remote_hf(
       list(repo = "ns/data", token = "hf_abc"),
@@ -238,7 +231,6 @@ test_that("a token in the configuration is refused", {
 })
 
 test_that("production builds publish to an hf archive with bookend commits", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   withr::local_envvar(PROJR_HF_COMMIT_FILES = "2")
   project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
@@ -309,7 +301,6 @@ test_that("production builds publish to an hf archive with bookend commits", {
 })
 
 test_that("Hugging Face archives an R package without a Git checkout", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
   config <- yaml::read_yaml("_projr.yml")
@@ -356,7 +347,6 @@ test_that("Hugging Face archives an R package without a Git checkout", {
 })
 
 test_that("a latest hf destination replaces its files in one closing commit", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
   writeLines("x", file.path("_raw_data", "old.txt"))
@@ -381,7 +371,6 @@ test_that("a latest hf destination replaces its files in one closing commit", {
 })
 
 test_that("an outside commit stops an hf publication and leaves the marker", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
   writeLines("b", file.path("_raw_data", "b.txt"))
@@ -421,7 +410,6 @@ test_that("an outside commit stops an hf publication and leaves the marker", {
 })
 
 test_that("a failure before any data commit removes publish.json again", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data"))
   fake$hook <- function(subcommand, args) {
@@ -438,7 +426,6 @@ test_that("a failure before any data commit removes publish.json again", {
 })
 
 test_that("a stale parent at the opening commit is a conflict", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   .test_hf_project(list(repo = "ns/data"))
   target <- list(repo = "ns/data", prefix = "", structure = "archive")
@@ -458,7 +445,6 @@ test_that("a stale parent at the opening commit is a conflict", {
 })
 
 test_that("leftover publish.json and existing archive tags stop the build early", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
   fake$commit_outside("study/.projr/publish.json", "{}")
@@ -486,7 +472,6 @@ test_that("leftover publish.json and existing archive tags stop the build early"
 })
 
 test_that("projr_get, projr_restore and projr_source read plain files from hf", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", prefix = "study"))
   fs::dir_create(file.path("_raw_data", "sub"))
@@ -553,7 +538,6 @@ test_that("projr_get, projr_restore and projr_source read plain files from hf", 
 }
 
 test_that("live: publish to and restore from a Hugging Face repository", {
-  skip_if(.is_test_select())
   target <- .test_hf_live()
   project <- .test_hf_project(target)
   projr_build_patch(msg = "First", project = project)
@@ -595,7 +579,6 @@ test_that("live: publish to and restore from a Hugging Face repository", {
 })
 
 test_that("live: a stale parent commit is refused with HTTP 412", {
-  skip_if(.is_test_select())
   target <- .test_hf_live()
   path <- withr::local_tempfile()
   writeLines("x", path)
@@ -615,7 +598,6 @@ test_that("live: a stale parent commit is refused with HTTP 412", {
 })
 
 test_that("HF detects a legacy VERSION change after preflight and before uploading data", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
   fake$commit_outside("VERSION", "0.0.1")
@@ -635,7 +617,6 @@ test_that("HF detects a legacy VERSION change after preflight and before uploadi
 })
 
 test_that("HF keeps a shared latest archive unpublished if its second title fails", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "latest"))
   config <- yaml::read_yaml("_projr.yml")
@@ -666,7 +647,6 @@ test_that("HF keeps a shared latest archive unpublished if its second title fail
 })
 
 test_that("HF closes and tags one publication across all titles", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(repo = "ns/data", structure = "archive"))
   config <- yaml::read_yaml("_projr.yml")
@@ -689,7 +669,6 @@ test_that("HF closes and tags one publication across all titles", {
 })
 
 test_that("Hugging Face helper failures exclude signed URLs and token text", {
-  skip_if(.is_test_select())
   local_mocked_bindings(
     run = function(...) {
       list(
@@ -711,7 +690,6 @@ test_that("Hugging Face helper failures exclude signed URLs and token text", {
 })
 
 test_that("Hugging Face checks the pinned file size before downloading", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "3")
   fake <- .test_hf_fake()
   fake$commit_outside("data", "sample")

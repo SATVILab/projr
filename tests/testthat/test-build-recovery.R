@@ -30,7 +30,6 @@
 }
 
 test_that("a failure after outputs are copied restores them and the version", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   # The documentation step (renv, roxygen, README) runs after outputs are
   # copied into place and before the post-build commit.
@@ -53,7 +52,6 @@ test_that("a failure after outputs are copied restores them and the version", {
 
 for (layout in c("existing output", "new output")) {
   test_that(paste("rollback preserves fetched raw inputs with", layout), {
-    skip_if(.is_test_select())
     project <- .test_recovery_project()
     producer <- withr::local_tempdir()
     dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
@@ -138,7 +136,6 @@ for (layout in c("existing output", "new output")) {
 }
 
 test_that("rollback keeps fetch records for both versioned raw paths", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   producer <- withr::local_tempdir()
   dev <- file.path(producer, ".projr", "v0.0.0-1", "output")
@@ -194,7 +191,6 @@ test_that("rollback keeps fetch records for both versioned raw paths", {
 })
 
 test_that("a failure after the post-build commit keeps the new state", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   config <- yaml::read_yaml("_projr.yml")
   config$build$hooks <- list(post = "fail.R")
@@ -209,7 +205,6 @@ test_that("a failure after the post-build commit keeps the new state", {
 })
 
 test_that("a failing script restores the cleared outputs", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   writeLines('stop("script failed")', "analysis.R")
   expect_error(projr_build_patch(msg = "Fails", project = project))
@@ -219,7 +214,6 @@ test_that("a failing script restores the cleared outputs", {
 })
 
 test_that("a successful build leaves its new outputs and no snapshot", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   projr_build_patch(msg = "Works", project = project)
   expect_identical(list.files("_output"), "new.txt")
@@ -228,7 +222,6 @@ test_that("a successful build leaves its new outputs and no snapshot", {
 })
 
 test_that("a build nested in another does not restore its snapshot", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   withr::local_envvar(PROJR_BUILD_UUID = "outer")
   .build_recovery_start()
@@ -241,7 +234,6 @@ test_that("a build nested in another does not restore its snapshot", {
 })
 
 test_that("a failed post-build commit restores managed files", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   log <- charToRaw("# BUILDLOG\r\n\r\n## v0.0.1: Old build")
   changes <- charToRaw("Earlier notes\r\n")
@@ -267,7 +259,6 @@ test_that("a failed post-build commit restores managed files", {
 })
 
 test_that("production archives the old history before README rendering", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   fs::dir_create(".projr")
   log <- c("# BUILDLOG", "", "## v0.0.1: Old build")
@@ -300,7 +291,6 @@ test_that("production archives the old history before README rendering", {
 })
 
 test_that("a rejected Git commit restores the selected history paths in the index", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   project <- .test_recovery_project()
@@ -367,7 +357,6 @@ test_that("a rejected Git commit restores the selected history paths in the inde
 })
 
 test_that("nested production snapshots keep each build's recovery files", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   withr::local_envvar(PROJR_BUILD_UUID = "outer")
   .build_recovery_start(project)
@@ -384,7 +373,6 @@ test_that("nested production snapshots keep each build's recovery files", {
 })
 
 test_that("recovery snapshots exclude external outputs and reject project state", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   config <- yaml::read_yaml("_projr.yml")
   outside <- withr::local_tempdir()
@@ -398,7 +386,6 @@ test_that("recovery snapshots exclude external outputs and reject project state"
 })
 
 test_that("a late failure restores manifests, citations, renv.lock and help", {
-  skip_if(.is_test_select())
   project <- .test_recovery_project()
   # Keep renv out: the lockfile is only a file the build must restore.
   .yml_build_set_nm("never", "renv", "default")
@@ -457,7 +444,6 @@ test_that("a late failure restores manifests, citations, renv.lock and help", {
 })
 
 test_that("a failed build leaves no pre-build commit claiming its version", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   project <- .test_recovery_project()
@@ -486,7 +472,6 @@ test_that("a failed build leaves no pre-build commit claiming its version", {
 })
 
 test_that("a killed build leaves its checkout recovery snapshot available", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
   project <- .test_recovery_project()

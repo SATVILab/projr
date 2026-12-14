@@ -1,5 +1,4 @@
 test_that("a clone restores the checked-out build from its implicit GitHub archive", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   .test_local_github_releases("archive")
   project <- .test_setup_project(rm_engine = TRUE)
@@ -63,7 +62,6 @@ test_that("a clone restores the checked-out build from its implicit GitHub archi
 })
 
 test_that("the README can restore and catch a blocked build without disrupting publication", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("rmarkdown")
   skip_if_not(rmarkdown::pandoc_available())
@@ -110,7 +108,6 @@ test_that("the README can restore and catch a blocked build without disrupting p
 })
 
 test_that("restore verifies an earlier matching archive before replacing local files", {
-  skip_if(.is_test_select())
   .test_local_github_releases("artifacts")
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(
@@ -190,7 +187,6 @@ test_that("restore verifies an earlier matching archive before replacing local f
 })
 
 test_that("restore recovers a missing immutable file list and VERSION from recorded metadata", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(
@@ -238,7 +234,6 @@ test_that("restore recovers a missing immutable file list and VERSION from recor
 })
 
 test_that("a later upload restores an older checkout only when its recorded snapshot matches", {
-  skip_if(.is_test_select())
   .test_local_github_releases("repair")
   usethis::with_project(.test_setup_project(git = FALSE), {
     stage <- withr::local_tempdir()
@@ -285,7 +280,6 @@ test_that("a later upload restores an older checkout only when its recorded snap
 })
 
 test_that("a first build archives literal starter paths and restores them into a clone", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   .test_local_github_releases("archive")
   project <- withr::local_tempdir()
@@ -354,7 +348,6 @@ test_that("a first build archives literal starter paths and restores them into a
 })
 
 test_that("existing restore functions can read registered destinations after publishing stops", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -402,7 +395,6 @@ test_that("existing restore functions can read registered destinations after pub
 })
 
 test_that("restore reads a checkout's inputs from a local archive", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,

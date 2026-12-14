@@ -63,7 +63,6 @@
 }
 
 test_that("content selections parse and validate", {
-  skip_if(.is_test_select())
   labels <- c("raw-a", "raw-b", "raw-c")
   from <- .yml_source_content_map(
     list(
@@ -127,7 +126,6 @@ test_that("content selections parse and validate", {
 })
 
 test_that("a selection fetches only its files and strips root", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_select_archive(base)
   project <- .test_select_project(
@@ -230,7 +228,6 @@ test_that("a selection fetches only its files and strips root", {
 })
 
 test_that("labels read folders of one remote label and layers replace whole", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_select_archive(base)
   project <- .test_select_project(
@@ -268,7 +265,6 @@ test_that("labels read folders of one remote label and layers replace whole", {
 })
 
 test_that("projr_source takes a one-off selection for one label", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_select_archive(base)
   project <- .test_select_project(
@@ -299,7 +295,6 @@ test_that("projr_source takes a one-off selection for one label", {
 })
 
 test_that("a targeted fetch leaves an unavailable source and its label alone", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_select_archive(base)
   offline <- file.path(base, "offline")
@@ -368,7 +363,6 @@ test_that("a targeted fetch leaves an unavailable source and its label alone", {
 })
 
 test_that("projr_yml_source_add writes a selection", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_select_archive(base)
   project <- .test_select_project(base, archive, NULL)
@@ -384,7 +378,6 @@ test_that("projr_yml_source_add writes a selection", {
 })
 
 test_that("a GitHub source extracts only the selected files", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   producer <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   .test_local_github_releases("published", repo = "fixture/destination")
@@ -452,7 +445,6 @@ test_that("a GitHub source extracts only the selected files", {
 })
 
 test_that("a url source selects files within its download", {
-  skip_if(.is_test_select())
   files <- withr::local_tempdir()
   fs::dir_create(file.path(files, "data", "keep"))
   writeLines("a", file.path(files, "data", "keep", "a.txt"))
@@ -493,7 +485,6 @@ test_that("a url source selects files within its download", {
 })
 
 test_that("a dev-stage project source copies only the selection", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   producer <- file.path(base, "producer")
   dev <- file.path(producer, ".projr", "v0.1.0-1", "output")

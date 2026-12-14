@@ -1,7 +1,6 @@
 # Paths supplied by remotes and manifests must stay inside their directory.
 
 test_that(".path_rel_is_safe rejects paths that escape their directory", {
-  skip_if(.is_test_select())
   safe <- c("a.csv", "sub/b.txt", "a..b", ".hidden", "x/.y/z", "a\nb")
   unsafe <- c(
     "",
@@ -36,7 +35,6 @@ test_that(".path_rel_is_safe rejects paths that escape their directory", {
 })
 
 test_that("manifests with escaping filenames are refused", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
 
   legacy <- file.path(dir, "manifest.csv")
@@ -77,7 +75,6 @@ test_that("manifests with escaping filenames are refused", {
 })
 
 test_that("local remotes never delete outside the remote", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   remote <- file.path(dir, "archive", "output")
   fs::dir_create(remote)
@@ -106,7 +103,6 @@ test_that("local remotes never delete outside the remote", {
 })
 
 test_that("remote listings cannot write outside the download directory", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   dest <- file.path(dir, "dest")
   fs::dir_create(dest)
@@ -134,7 +130,6 @@ test_that("remote listings cannot write outside the download directory", {
 })
 
 test_that("fetch planning protects project state and both mapped label names", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   writeLines("directories: {}", file.path(root, "_projr.yml"))
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
@@ -150,7 +145,6 @@ test_that("fetch planning protects project state and both mapped label names", {
 })
 
 test_that("local storage and fetch records reject linked parents and leaves", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   writeLines("directories: {}", file.path(root, "_projr.yml"))
@@ -184,7 +178,6 @@ test_that("local storage and fetch records reject linked parents and leaves", {
 })
 
 test_that("release metadata must identify the requested local filename", {
-  skip_if(.is_test_select())
   dest <- file.path(withr::local_tempdir(), "download")
   expect_error(
     .remote_file_get_all_github_httr(
@@ -210,7 +203,6 @@ test_that("release metadata must identify the requested local filename", {
 })
 
 test_that("single-file GitHub reads validate paths and clear staging on failure", {
-  skip_if(.is_test_select())
   dest <- withr::local_tempdir()
   stage <- file.path(withr::local_tempdir(), "stage")
   local_mocked_bindings(

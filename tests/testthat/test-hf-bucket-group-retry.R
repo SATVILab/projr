@@ -1,5 +1,4 @@
 test_that("two bucket titles finish the original grouped publication after partial payload and close", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
   skip_if_not(

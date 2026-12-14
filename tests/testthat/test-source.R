@@ -52,7 +52,6 @@
 }
 
 test_that("both fetch entry points ignore abandoned stages in otherwise empty inputs", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   original <- "nested/.projr-source-abandoned/original.txt"
   archive <- .test_source_archive(
@@ -110,7 +109,6 @@ test_that("both fetch entry points ignore abandoned stages in otherwise empty in
 })
 
 test_that("the first build.source download is ignored while staging", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
@@ -148,7 +146,6 @@ test_that("the first build.source download is ignored while staging", {
 })
 
 test_that("build.source fetches, updates stale files and stops on local edits", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
   project <- .test_source_project(base, archive, "upstream")
@@ -231,7 +228,6 @@ test_that("build.source fetches, updates stale files and stops on local edits", 
 })
 
 test_that("build.source strategies, versions and selections", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
   project <- .test_source_project(
@@ -287,7 +283,6 @@ test_that("build.source strategies, versions and selections", {
 })
 
 test_that("a build fetches inputs before hashing them and logs the source", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
@@ -343,7 +338,6 @@ test_that("a build fetches inputs before hashing them and logs the source", {
 })
 
 test_that("deleting a planned file never expands wildcards", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- .test_source_project(base, base, "upstream")
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
@@ -372,7 +366,6 @@ test_that("deleting a planned file never expands wildcards", {
 })
 
 test_that("build.source fetches from a GitHub release", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   producer <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   .test_local_github_releases("published", repo = "fixture/destination")
@@ -461,7 +454,6 @@ test_that("build.source fetches from a GitHub release", {
 })
 
 test_that("projr_source fetches, discovers remotes and resolves conflicts", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
   project <- .test_source_project(base, archive, NULL)
@@ -530,7 +522,6 @@ test_that("projr_source fetches, discovers remotes and resolves conflicts", {
 })
 
 test_that("a remote's declared content replaces checking it", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
   project <- .test_source_project(base, archive, NULL)
@@ -564,7 +555,6 @@ test_that("a remote's declared content replaces checking it", {
 })
 
 test_that("projr_restore picks its remote from declared content", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- .test_source_project(base, file.path(base, "archive"), NULL)
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
@@ -604,7 +594,6 @@ test_that("projr_restore picks its remote from declared content", {
 })
 
 test_that("a failed source install restores file and directory swaps and the fetch record", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   yaml::write_yaml(
@@ -650,7 +639,6 @@ test_that("a failed source install restores file and directory swaps and the fet
 })
 
 test_that("standalone installs respect the build claim and matching pins remain readable", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
   project <- .test_source_project(base, archive, NULL)
@@ -681,7 +669,6 @@ test_that("standalone installs respect the build claim and matching pins remain 
 })
 
 test_that("restore preserves nested backups and verifies explicitly recorded stages", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   recorded <- "nested/.projr-source-legacy/recorded.txt"
   archive <- .test_source_archive(
@@ -737,7 +724,6 @@ test_that("restore preserves nested backups and verifies explicitly recorded sta
 })
 
 test_that("restore rejects a case alias of a backup parent before moving files", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- .test_source_archive(
     base,

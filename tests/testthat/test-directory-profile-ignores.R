@@ -1,5 +1,4 @@
 test_that("directory ignores are combined per profile, path and ignore type", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   withr::local_envvar(PROJR_PROFILE = "lab")
 
@@ -125,7 +124,6 @@ test_that("directory ignores are combined per profile, path and ignore type", {
 })
 
 test_that("profile directory rules follow current paths and preserve manual ignores", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   withr::local_envvar(PROJR_PROFILE = NA_character_)
 
@@ -204,7 +202,6 @@ test_that("profile directory rules follow current paths and preserve manual igno
 })
 
 test_that("a manual addition refreshes an older projr-managed ignore block", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(dir_test, {
     yaml::write_yaml(
@@ -251,7 +248,6 @@ test_that("a manual addition refreshes an older projr-managed ignore block", {
 })
 
 test_that("manual ignore edits keep a build's nested render and failure rules", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("rmarkdown")
   project <- .test_setup_project(rm_engine = TRUE)
@@ -295,7 +291,6 @@ test_that("manual ignore edits keep a build's nested render and failure rules", 
 })
 
 test_that("templated directories and destinations cover parallel builds from the current YAML", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(dir_test, {
     .yml_set(list(

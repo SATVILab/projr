@@ -1,5 +1,4 @@
 test_that("replay renders production scripts between its hooks using empty outputs", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -76,7 +75,6 @@ test_that("replay renders production scripts between its hooks using empty outpu
 })
 
 test_that("replay refuses directories that escape the clone or contain its inputs", {
-  skip_if(.is_test_select())
   parent <- withr::local_tempdir()
   project <- file.path(parent, "checkout")
   fs::dir_create(c(project, file.path(parent, "external")))
@@ -131,7 +129,6 @@ test_that("replay refuses directories that escape the clone or contain its input
 })
 
 test_that("the isolated analysis session shares hook state, renders nested documents and closes on error", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("rmarkdown")
   skip_if_not(rmarkdown::pandoc_available())
@@ -224,7 +221,6 @@ test_that("the isolated analysis session shares hook state, renders nested docum
 })
 
 test_that("replay recomputes frozen Quarto projects and restores their YAML bytes", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("quarto")
   skip_if_not(quarto::quarto_available())
@@ -276,7 +272,6 @@ test_that("replay recomputes frozen Quarto projects and restores their YAML byte
 })
 
 test_that("replay detects output paths below a linked parent before clearing any directory", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   parent <- withr::local_tempdir()
   project <- file.path(parent, "checkout")
@@ -305,7 +300,6 @@ test_that("replay detects output paths below a linked parent before clearing any
 
 
 test_that("replay protects a managed store inside an analysis cache", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     writeLines(

@@ -20,7 +20,6 @@ dir_test <- .test_setup_project(
 # =============================================================================
 
 test_that("projr_source warns and delegates to projr_source", {
-  skip_if(.is_test_select())
   received <- NULL
   testthat::local_mocked_bindings(
     projr_source = function(label, remote, cue, conflict) {
@@ -60,7 +59,6 @@ test_that("projr_source warns and delegates to projr_source", {
 
 test_that("projr_source reports a remote that is not registered", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -88,7 +86,6 @@ test_that("projr_source reports a remote that is not registered", {
 
 test_that("projr_source conflict setting keeps or replaces local changes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -145,7 +142,6 @@ test_that("projr_source conflict setting keeps or replaces local changes", {
 
 test_that("projr_source can restore single label successfully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -193,7 +189,6 @@ test_that("projr_source can restore single label successfully", {
 
 test_that("projr_source restores from archive structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -244,7 +239,6 @@ test_that("projr_source restores from archive structure", {
 
 test_that("projr_source changes nothing when a label is missing", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -294,7 +288,6 @@ test_that("projr_source changes nothing when a label is missing", {
 
 test_that("projr_source handles latest structure overwrites", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,

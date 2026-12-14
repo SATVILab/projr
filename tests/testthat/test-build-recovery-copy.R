@@ -57,7 +57,6 @@
 }
 
 test_that(".build_recovery_copy_dir matches fs::dir_copy on a mixed tree", {
-  skip_if(.is_test_select())
   tmp <- withr::local_tempdir()
   src <- .test_recovery_copy_tree(file.path(tmp, "src"))
   dst_copy <- file.path(tmp, "dst_copy")
@@ -73,7 +72,6 @@ test_that(".build_recovery_copy_dir matches fs::dir_copy on a mixed tree", {
 })
 
 test_that(".build_recovery_copy_dir isolates snapshot from in-place writes", {
-  skip_if(.is_test_select())
   tmp <- withr::local_tempdir()
   src <- file.path(tmp, "src")
   snap <- file.path(tmp, "snap")
@@ -114,7 +112,6 @@ test_that(".build_recovery_copy_dir isolates snapshot from in-place writes", {
 })
 
 test_that(".build_recovery_copy_dir fallback path matches fs::dir_copy", {
-  skip_if(.is_test_select())
   tmp <- withr::local_tempdir()
   src <- .test_recovery_copy_tree(file.path(tmp, "src"))
   dst_fallback <- file.path(tmp, "dst_fallback")
@@ -131,7 +128,6 @@ test_that(".build_recovery_copy_dir fallback path matches fs::dir_copy", {
 })
 
 test_that("file_clone_cpp does not overwrite an existing destination", {
-  skip_if(.is_test_select())
   tmp <- withr::local_tempdir()
   src <- file.path(tmp, "src.txt")
   dst <- file.path(tmp, "dst.txt")

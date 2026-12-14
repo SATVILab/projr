@@ -5,7 +5,6 @@
 
 test_that(".init_engine_quarto_project_index creates index.qmd", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     set_env_var = TRUE,

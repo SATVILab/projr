@@ -13,7 +13,6 @@ test_that("hf bucket configuration uses a bucket address and rejects revisions",
 })
 
 test_that("a bucket publishes grouped payloads and verifies source and restore", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(
     repo = "ns/data",
@@ -98,7 +97,6 @@ test_that("a bucket publishes grouped payloads and verifies source and restore",
 })
 
 test_that("bucket retry resumes a partial payload and a partial metadata close", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
   fake <- .test_hf_fake()
@@ -180,7 +178,6 @@ test_that("bucket retry resumes a partial payload and a partial metadata close",
 })
 
 test_that("the Python helper passes one Xet batch and reads by listed hashes", {
-  skip_if(.is_test_select())
   python <- .python_find(c("python3", "python"))
   skip_if(!nzchar(python), "Python is not available")
   sdk <- withr::local_tempdir()
@@ -278,7 +275,6 @@ test_that("the Python helper passes one Xet batch and reads by listed hashes", {
 })
 
 test_that("a restore rejects a completed bucket publication between metadata and payload", {
-  skip_if(.is_test_select())
   fake <- .test_hf_fake()
   project <- .test_hf_project(list(
     repo = "ns/data",
@@ -311,7 +307,6 @@ test_that("a restore rejects a completed bucket publication between metadata and
 })
 
 test_that("publication preflight rejects overlapping native and S3 paths to one bucket", {
-  skip_if(.is_test_select())
   .test_hf_project(list(
     repo = "ns/data",
     "repo-type" = "bucket",
@@ -352,7 +347,6 @@ test_that("publication preflight rejects overlapping native and S3 paths to one 
 })
 
 test_that("live: a bucket publishes and restores a verified batch", {
-  skip_if(.is_test_select())
   repo <- Sys.getenv("PROJR_TEST_HF_BUCKET")
   skip_if(!nzchar(repo), "PROJR_TEST_HF_BUCKET is not set")
   skip_if(!nzchar(Sys.getenv("HF_TOKEN")), "HF_TOKEN is not set")

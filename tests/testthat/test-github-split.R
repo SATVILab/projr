@@ -1,5 +1,4 @@
 test_that("split settings group files within their limits", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   sizes <- c(a = 10, b = 10, c = 10, d = 30)
   for (name in names(sizes)) {
@@ -42,7 +41,6 @@ test_that("split settings group files within their limits", {
 })
 
 test_that("split settings resolve per label and validate", {
-  skip_if(.is_test_select())
   split <- list(
     `max-size` = "1KB",
     output = list(`max-files` = 2L, mode = "even"),
@@ -72,7 +70,6 @@ test_that("split settings resolve per label and validate", {
 })
 
 test_that("a release lists a complete set of parts as one archive", {
-  skip_if(.is_test_select())
   part <- function(name, id) list(name = name, id = id, size = 1)
   assets <- list(
     part("out-v1-part02of02.zip", 2),
@@ -94,7 +91,6 @@ test_that("a release lists a complete set of parts as one archive", {
 })
 
 test_that("a split archive is published in parts and restored whole", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   .test_local_github_releases(

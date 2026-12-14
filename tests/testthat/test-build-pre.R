@@ -1,5 +1,4 @@
 # Tests for R/build-pre.R functions
-# These tests are LITE-compatible (skip_if(.is_test_select()) only)
 
 # =============================================================================
 # .build_pre_check tests
@@ -7,7 +6,6 @@
 
 test_that(".build_pre_check runs all checks without error when output_run=TRUE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -23,7 +21,6 @@ test_that(".build_pre_check runs all checks without error when output_run=TRUE",
 
 test_that(".build_pre_check returns FALSE when output_run=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -44,7 +41,6 @@ test_that(".build_pre_check returns FALSE when output_run=FALSE", {
 
 test_that(".build_github_check returns FALSE when output_run=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -59,7 +55,6 @@ test_that(".build_github_check returns FALSE when output_run=FALSE", {
 
 test_that(".build_github_check returns FALSE when no git repo exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -75,7 +70,6 @@ test_that(".build_github_check returns FALSE when no git repo exists", {
 
 test_that(".build_github_check returns FALSE when remote already exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -98,7 +92,6 @@ test_that(".build_github_check returns FALSE when remote already exists", {
 
 test_that(".build_exit_if_behind_upstream returns FALSE when output_run=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -113,7 +106,6 @@ test_that(".build_exit_if_behind_upstream returns FALSE when output_run=FALSE", 
 
 test_that(".build_exit_if_behind_upstream returns FALSE when no git repo", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -129,7 +121,6 @@ test_that(".build_exit_if_behind_upstream returns FALSE when no git repo", {
 
 test_that(".build_exit_if_behind_upstream returns FALSE when not_behind is FALSE in YAML", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -150,7 +141,6 @@ test_that(".build_exit_if_behind_upstream returns FALSE when not_behind is FALSE
 
 test_that(".build_output_get_bump_component returns last component from version format", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -167,7 +157,6 @@ test_that(".build_output_get_bump_component returns last component from version 
 
 test_that(".build_output_get_bump_component returns provided bump_component", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -186,14 +175,12 @@ test_that(".build_output_get_bump_component returns provided bump_component", {
 
 test_that(".build_output_get_msg returns provided message", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   result <- .build_output_get_msg("Test message")
   expect_identical(result, "Test message")
 })
 
 test_that(".build_output_get_msg returns default in non-interactive mode when msg is NULL", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(interactive())
   result <- .build_output_get_msg(NULL)
   expect_identical(result, "Build project")
@@ -205,7 +192,6 @@ test_that(".build_output_get_msg returns default in non-interactive mode when ms
 
 test_that(".build_check_auth_remote returns TRUE when no remotes configured", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -225,7 +211,6 @@ test_that(".build_check_auth_remote returns TRUE when no remotes configured", {
 
 test_that(".build_debug_git_info runs without error when no git repo", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -239,7 +224,6 @@ test_that(".build_debug_git_info runs without error when no git repo", {
 
 test_that(".build_debug_git_info runs without error when git repo exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -262,7 +246,6 @@ test_that(".build_debug_git_info runs without error when git repo exists", {
 
 test_that(".build_version_set_pre sets version correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -283,7 +266,6 @@ test_that(".build_version_set_pre sets version correctly", {
 
 test_that(".build_ignore runs without error", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -302,7 +284,6 @@ test_that(".build_ignore runs without error", {
 
 test_that(".build_pre_document runs without error", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -320,7 +301,6 @@ test_that(".build_pre_document runs without error", {
 
 test_that(".build_pre_document preserves a release version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -341,7 +321,6 @@ test_that(".build_pre_document preserves a release version", {
 
 test_that(".build_pre_setup_for_output_run sets version correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -362,7 +341,6 @@ test_that(".build_pre_setup_for_output_run sets version correctly", {
 
 test_that(".build_pre_setup_for_output_run clears output directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -395,7 +373,6 @@ test_that(".build_pre_setup_for_output_run clears output directories", {
 
 test_that(".build_check_restrictions returns FALSE when output_run=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -411,7 +388,6 @@ test_that(".build_check_restrictions returns FALSE when output_run=FALSE", {
 
 test_that(".build_check_restrictions runs branch check when output_run=TRUE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -431,7 +407,6 @@ test_that(".build_check_restrictions runs branch check when output_run=TRUE", {
 
 test_that(".build_check_packages_available returns FALSE when output_run=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -447,7 +422,6 @@ test_that(".build_check_packages_available returns FALSE when output_run=FALSE",
 
 test_that(".build_check_packages_available returns TRUE when all packages available", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -468,7 +442,6 @@ test_that(".build_check_packages_available returns TRUE when all packages availa
 
 test_that(".build_exit_if_behind_upstream_check returns FALSE when no git repo", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -484,7 +457,6 @@ test_that(".build_exit_if_behind_upstream_check returns FALSE when no git repo",
 
 test_that(".build_exit_if_behind_upstream_check returns FALSE when output_run=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -499,7 +471,6 @@ test_that(".build_exit_if_behind_upstream_check returns FALSE when output_run=FA
 
 test_that(".build_exit_if_behind_upstream_check returns TRUE when git repo and output_run=TRUE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -517,7 +488,6 @@ test_that(".build_exit_if_behind_upstream_check returns TRUE when git repo and o
 # =============================================================================
 
 test_that(".build_github_setup_check_pat returns TRUE when auth available", {
-  skip_if(.is_test_select())
   available <- TRUE
   testthat::local_mocked_bindings(.git_gh_check_auth = function() available)
   expect_true(.build_github_setup_check_pat())
@@ -535,7 +505,6 @@ test_that(".build_github_setup_check_pat returns TRUE when auth available", {
 
 test_that(".build_pre_remotes_prepare returns FALSE when output_run=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -560,7 +529,6 @@ test_that(".build_pre_remotes_prepare returns FALSE when output_run=FALSE", {
 # =============================================================================
 
 test_that(".build_github_setup_user returns user in test mode", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gh")
   user <- "fixture-user"
   testthat::local_mocked_bindings(
@@ -581,7 +549,6 @@ test_that(".build_github_setup_user returns user in test mode", {
 # =============================================================================
 
 test_that(".build_github_setup_repo accepts user parameter", {
-  skip_if(.is_test_select())
   testthat::local_mocked_bindings(
     .init_github_impl_user = function(username, public) {
       expect_identical(username, "fixture-user")
@@ -602,7 +569,6 @@ test_that(".build_github_setup_repo accepts user parameter", {
 
 test_that(".build_check_restrictions with branch restrictions works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -628,7 +594,6 @@ test_that(".build_check_restrictions with branch restrictions works", {
 
 test_that(".build_pre_check runs all checks in sequence", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -643,7 +608,6 @@ test_that(".build_pre_check runs all checks in sequence", {
 })
 
 test_that("a production build checks upstream Git before preparation", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   local_mocked_bindings(

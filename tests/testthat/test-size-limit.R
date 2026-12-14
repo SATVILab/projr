@@ -1,5 +1,4 @@
 test_that("the size limit defaults to 20 GB and can be changed or removed", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = NA)
   expect_identical(.size_limit(), 20 * 1024^3)
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "50GB")
@@ -15,7 +14,6 @@ test_that("the size limit defaults to 20 GB and can be changed or removed", {
 })
 
 test_that("a ZIP archive over the limit is not unpacked", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   writeLines(strrep("x", 5000), file.path(dir, "big.txt"))
   writeLines("v", file.path(dir, "VERSION"))
@@ -31,7 +29,6 @@ test_that("a ZIP archive over the limit is not unpacked", {
 })
 
 test_that("a download over the limit stops with a message naming the setting", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   source <- file.path(dir, "source.bin")
   writeBin(as.raw(rep(1L, 5000)), source)
@@ -51,7 +48,6 @@ test_that("a download over the limit stops with a message naming the setting", {
 })
 
 test_that("whole remote ZIPs validate all member names even without a size limit", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "none")
   destination <- withr::local_tempdir()
   members <- c("valid", "./unexpected")
@@ -70,7 +66,6 @@ test_that("whole remote ZIPs validate all member names even without a size limit
 })
 
 test_that("whole remote ZIPs extract nested files and respect destination links", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   archive <- file.path(dir, "archive.zip")
   input <- file.path(dir, "input")
@@ -92,7 +87,6 @@ test_that("whole remote ZIPs extract nested files and respect destination links"
 })
 
 test_that("GitHub version lookup checks the size of its ZIP member", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   zip <- file.path(dir, "VERSION.zip")
   writeLines("Project: 1.0.0", file.path(dir, "VERSION"))
@@ -109,7 +103,6 @@ test_that("GitHub version lookup checks the size of its ZIP member", {
 })
 
 test_that("libcurl versions with a build suffix are compared by their numbers", {
-  skip_if(.is_test_select())
   expect_true(.curl_version_at_least("8.4.0", "8.14.1-DEV"))
   expect_true(.curl_version_at_least("8.4.0", "8.4.0"))
   expect_false(.curl_version_at_least("8.4.0", "8.3.0"))

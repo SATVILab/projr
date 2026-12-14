@@ -1,5 +1,4 @@
 test_that("a new release targets the remote branch commit and never moves a tag", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project()
   usethis::with_project(dir_test, {
     api <- "https://fixture.invalid"
@@ -89,7 +88,6 @@ test_that("a new release targets the remote branch commit and never moves a tag"
 })
 
 test_that("a local build records its templated archive and restores from the recorded path", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(
     .Platform$OS.type == "windows" && getRversion() < "4.2",

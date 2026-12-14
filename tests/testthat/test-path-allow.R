@@ -1,7 +1,6 @@
 # Where configured directories may be written without approval.
 
 test_that("default write area: checkout, temp and safe siblings (POSIX)", {
-  skip_if(.is_test_select())
   ok <- function(target, root, homes = "/home/u") {
     .path_write_default(target, root, temp = "/tmp/Rtmp1", homes = homes)
   }
@@ -21,7 +20,6 @@ test_that("default write area: checkout, temp and safe siblings (POSIX)", {
 })
 
 test_that("default write area: drive and network-share paths", {
-  skip_if(.is_test_select())
   ok <- function(target, root) {
     .path_write_default(
       target,
@@ -40,7 +38,6 @@ test_that("default write area: drive and network-share paths", {
 })
 
 test_that("approvals cover chosen projects and paths", {
-  skip_if(.is_test_select())
   withr::local_envvar(R_USER_CONFIG_DIR = withr::local_tempdir())
   # Callers resolve paths before checking approval (/private/var on macOS).
   base <- as.character(fs::path_real(withr::local_tempdir()))
@@ -72,7 +69,6 @@ test_that("approvals cover chosen projects and paths", {
 })
 
 test_that("restore and source targets need approval outside the checkout", {
-  skip_if(.is_test_select())
   withr::local_envvar(R_USER_CONFIG_DIR = withr::local_tempdir())
   root <- withr::local_tempdir()
   writeLines("{}", file.path(root, "_projr.yml"))
@@ -101,7 +97,6 @@ test_that("restore and source targets need approval outside the checkout", {
 })
 
 test_that("project environment files cannot move the approvals", {
-  skip_if(.is_test_select())
   withr::local_envvar(R_USER_CONFIG_DIR = NA, XDG_CONFIG_HOME = NA)
   expect_false(.env_var_set_line("R_USER_CONFIG_DIR=/tmp/evil"))
   expect_false(.env_var_set_line("XDG_CONFIG_HOME=/tmp/evil"))
@@ -109,7 +104,6 @@ test_that("project environment files cannot move the approvals", {
 })
 
 test_that("approvals resolve directory links before checking parent components", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   base <- as.character(fs::path_real(withr::local_tempdir()))
   root <- file.path(base, "checkout")

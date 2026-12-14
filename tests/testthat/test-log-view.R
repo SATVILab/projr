@@ -1,7 +1,6 @@
 # Test projr_log_view function
 test_that("projr_log_view displays most recent log by default", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -33,7 +32,6 @@ test_that("projr_log_view displays most recent log by default", {
 
 test_that("projr_log_view can filter by build_type", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -71,7 +69,6 @@ test_that("projr_log_view can filter by build_type", {
 
 test_that("projr_log_view handles n_lines parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -102,7 +99,6 @@ test_that("projr_log_view handles n_lines parameter", {
 
 test_that("projr_log_view works with explicit log_file path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -133,7 +129,6 @@ test_that("projr_log_view works with explicit log_file path", {
 
 test_that("projr_log_view handles missing log gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -148,7 +143,6 @@ test_that("projr_log_view handles missing log gracefully", {
 
 test_that("projr_log_view shows header by default", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -171,7 +165,6 @@ test_that("projr_log_view shows header by default", {
 
 test_that(".log_file_get_most_recent returns most recent across types", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -206,7 +199,6 @@ test_that(".log_file_get_most_recent returns most recent across types", {
 
 test_that("CLI functions write to the initialized log", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -236,7 +228,6 @@ test_that("CLI functions write to the initialized log", {
 
 test_that("Debug messages always logged regardless of output_level", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(

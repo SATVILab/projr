@@ -1,6 +1,5 @@
 test_that("projr_profile_get, _set and _create work", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(.test_unset())
   withr::defer(unlink(dir_test, recursive = TRUE))
@@ -135,7 +134,6 @@ test_that("projr_profile_get, _set and _create work", {
 
 test_that("projr_profile_create_local works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(unlink(dir_test, recursive = TRUE))
 
@@ -183,7 +181,6 @@ test_that("projr_profile_create_local works", {
 
 test_that("projr_profile_create returns correct value", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(unlink(dir_test, recursive = TRUE))
 
@@ -227,7 +224,6 @@ test_that("projr_profile_create returns correct value", {
 
 test_that("projr_profile_create_local returns correct value", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(unlink(dir_test, recursive = TRUE))
 
@@ -271,7 +267,6 @@ test_that("projr_profile_create_local returns correct value", {
 
 test_that(".profile_get returns profile when set", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   withr::defer(Sys.unsetenv("PROJR_PROFILE"))
 
   # Test that .profile_get returns the profile when it's set
@@ -284,7 +279,6 @@ test_that(".profile_get returns profile when set", {
 
 test_that("projr_profile_delete returns correct value", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(unlink(dir_test, recursive = TRUE))
 
@@ -332,7 +326,6 @@ test_that("projr_profile_delete returns correct value", {
 
 test_that(".profile_delete_impl handles non-existent profile", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(unlink(dir_test, recursive = TRUE))
 
@@ -377,7 +370,6 @@ test_that(".profile_delete_impl handles non-existent profile", {
 
 test_that("projr_profile_delete_local works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(unlink(dir_test, recursive = TRUE))
 
@@ -424,7 +416,6 @@ test_that("projr_profile_delete_local works", {
 })
 
 test_that("config directories accept <profile>.yml file names", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -472,7 +463,6 @@ test_that("config directories accept <profile>.yml file names", {
 })
 
 test_that("the profile key selects projr profiles with env precedence", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -518,7 +508,6 @@ test_that("the profile key selects projr profiles with env precedence", {
 })
 
 test_that("invalid profile keys are rejected", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -563,7 +552,6 @@ test_that("invalid profile keys are rejected", {
 })
 
 test_that("profile.always and profile.default are shorthand for profile.projr", {
-  skip_if(.is_test_select())
   expect_identical(
     .profile_config_value(list(always = c("remotes", "directories"))),
     .profile_config_value(list(
@@ -585,7 +573,6 @@ test_that("profile.always and profile.default are shorthand for profile.projr", 
 })
 
 test_that("profile.projr.always merges alongside default and selected profiles", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,

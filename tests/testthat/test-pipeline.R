@@ -21,7 +21,6 @@
 }
 
 test_that("a pipeline combines with inline scripts and hooks by key position", {
-  skip_if(.is_test_select())
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     pipelines <- c(
@@ -131,7 +130,6 @@ test_that("a pipeline combines with inline scripts and hooks by key position", {
 })
 
 test_that("profiles select pipelines, set positions and replace pipeline scripts", {
-  skip_if(.is_test_select())
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     .test_pipeline_config(c(
@@ -167,7 +165,6 @@ test_that("profiles select pipelines, set positions and replace pipeline scripts
 })
 
 test_that("pipeline configuration and selections are validated early", {
-  skip_if(.is_test_select())
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     .test_pipeline_config(c("build:", "  pipeline: missing"))
@@ -193,7 +190,6 @@ test_that("pipeline configuration and selections are validated early", {
 })
 
 test_that("builds run the pipeline's hooks and scripts in order", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -267,7 +263,6 @@ test_that("builds run the pipeline's hooks and scripts in order", {
 })
 
 test_that("several pipelines and globs run in order, and pipelines can be switched off", {
-  skip_if(.is_test_select())
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     pipelines <- c(
@@ -333,7 +328,6 @@ test_that("several pipelines and globs run in order, and pipelines can be switch
 })
 
 test_that("inheriting pipeline scripts suppresses stage hooks", {
-  skip_if(.is_test_select())
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     .test_pipeline_config(c(

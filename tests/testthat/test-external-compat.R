@@ -1,5 +1,4 @@
 test_that("older Quarto wrappers preserve CLI flags and profiles", {
-  skip_if(.is_test_select())
   withr::local_envvar(QUARTO_PROFILE = "previous")
   local_mocked_bindings(
     .build_quarto_path = function() "/fixture/quarto",
@@ -49,7 +48,6 @@ test_that("older Quarto wrappers preserve CLI flags and profiles", {
 })
 
 test_that("a Quarto CLI fallback preserves render settings and renders once", {
-  skip_if(.is_test_select())
   renders <- list()
   input <- "directory with spaces/report.qmd"
   metadata <- list(title = "Report", format = list(html = list(toc = TRUE)))
@@ -145,7 +143,6 @@ test_that("a Quarto CLI fallback preserves render settings and renders once", {
 })
 
 test_that("installed Quarto renders once with the requested metadata and parameters", {
-  skip_if(.is_test_select())
   skip_if_not_installed("quarto")
   skip_if(!nzchar(.build_quarto_path()), "Quarto CLI is unavailable")
   withr::local_dir(withr::local_tempdir())
@@ -181,7 +178,6 @@ test_that("installed Quarto renders once with the requested metadata and paramet
 })
 
 test_that("older S3 clients can omit checksums but cannot publish without a claim", {
-  skip_if(.is_test_select())
   path <- withr::local_tempfile(lines = "payload")
   calls <- character()
   client <- list(
@@ -216,7 +212,6 @@ test_that("older S3 clients can omit checksums but cannot publish without a clai
 })
 
 test_that("older gert status APIs still filter the requested paths", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   local_mocked_bindings(
     git_ls = function() list(path = c("unchanged", "changed", "other")),
@@ -236,7 +231,6 @@ test_that("older gert status APIs still filter the requested paths", {
 })
 
 test_that("uv must support isolated inline scripts before running a helper", {
-  skip_if(.is_test_select())
   help <- "  --no-config\n  --script        Run a Python script\n"
   local_mocked_bindings(
     run = function(command, args, ...) {
@@ -258,7 +252,6 @@ test_that("uv must support isolated inline scripts before running a helper", {
 })
 
 test_that("the installed uv accepts the isolated script flags", {
-  skip_if(.is_test_select())
   uv <- unname(Sys.which("uv"))
   skip_if(!nzchar(uv), "uv CLI is unavailable")
   expect_identical(

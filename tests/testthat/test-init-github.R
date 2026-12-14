@@ -1,6 +1,5 @@
 test_that("GitHub initialization skips disabled, missing and already linked repositories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     expect_false(.init_github(FALSE, NULL, NULL, FALSE))
@@ -16,7 +15,6 @@ test_that("GitHub initialization skips disabled, missing and already linked repo
 
 test_that(".init_git_github stops before creating a repository when authentication fails", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   project <- .test_setup_project()
   testthat::local_mocked_bindings(
     .git_gh_check_auth = function(...) FALSE,
@@ -95,7 +93,6 @@ test_that(".init_git_github stops before creating a repository when authenticati
 
 test_that("projr creates a user repository through the GitHub API and pushes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   project <- .test_setup_project()
   calls <- .test_github_create_mock()
@@ -123,7 +120,6 @@ test_that("projr creates a user repository through the GitHub API and pushes", {
 
 test_that("projr creates an organisation repository through the GitHub API with gert", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
   project <- .test_setup_project()
@@ -150,7 +146,6 @@ test_that("projr creates an organisation repository through the GitHub API with 
 
 test_that("a GitHub API error leaves the project without a remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   project <- .test_setup_project()
   calls <- .test_github_create_mock(status = 422L)
@@ -170,7 +165,6 @@ test_that("a GitHub API error leaves the project without a remote", {
 })
 
 test_that("GitHub setup verifies the owner and visibility before pushing", {
-  skip_if(.is_test_select())
   local_mocked_bindings(
     .auth_check_github = function(...) TRUE,
     .auth_get_github_pat_find = function(...) "fixture",

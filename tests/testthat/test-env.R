@@ -1,6 +1,5 @@
 test_that("projr_env_set works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -55,7 +54,6 @@ test_that("projr_env_set works", {
 
 test_that("projr_env_set handles invalid environment variable lines", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -95,7 +93,6 @@ test_that("projr_env_set handles invalid environment variable lines", {
 
 test_that("projr_env_set handles comments in environment files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -135,7 +132,6 @@ test_that("projr_env_set handles comments in environment files", {
 
 test_that("projr_env_set handles multiple profiles correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -190,7 +186,6 @@ test_that("projr_env_set handles multiple profiles correctly", {
 
 test_that("projr_env_set respects local file precedence", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -227,7 +222,6 @@ test_that("projr_env_set respects local file precedence", {
 
 test_that("projr_env_set only sets unspecified variables", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -261,7 +255,6 @@ test_that("projr_env_set only sets unspecified variables", {
 
 test_that("projr_env_set handles empty environment files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -284,7 +277,6 @@ test_that("projr_env_set handles empty environment files", {
 
 test_that("projr_env_set handles special characters in values", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -324,7 +316,6 @@ test_that("projr_env_set handles special characters in values", {
 
 test_that("projr_env_set handles missing files gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -344,7 +335,6 @@ test_that("projr_env_set handles missing files gracefully", {
 
 test_that("projr_env_set ignores _environment.local in git", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -370,7 +360,6 @@ test_that("projr_env_set ignores _environment.local in git", {
 
 test_that("PROJR_PROFILE handles comma and semicolon separators", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Save original
   old_val <- Sys.getenv("PROJR_PROFILE", unset = "")
@@ -400,7 +389,6 @@ test_that("PROJR_PROFILE handles comma and semicolon separators", {
 
 test_that("PROJR_PROFILE filters out default and local", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_PROFILE", unset = "")
   on.exit(
@@ -422,7 +410,6 @@ test_that("PROJR_PROFILE filters out default and local", {
 
 test_that("PROJR_PROFILE handles whitespace correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_PROFILE", unset = "")
   on.exit(
@@ -448,7 +435,6 @@ test_that("PROJR_PROFILE handles whitespace correctly", {
 
 test_that("QUARTO_PROFILE takes precedence over PROJR_PROFILE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -481,7 +467,6 @@ test_that("QUARTO_PROFILE takes precedence over PROJR_PROFILE", {
 
 test_that("Environment variable name parsing handles edge cases", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -523,7 +508,6 @@ test_that("Environment variable name parsing handles edge cases", {
 
 test_that(".build_env_file_required_check validates required variables", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -568,7 +552,6 @@ test_that(".build_env_file_required_check validates required variables", {
 
 test_that(".build_env_var_required_check validates individual variable", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with unset variable
   Sys.unsetenv("TEST_REQUIRED_VAR")
@@ -590,7 +573,6 @@ test_that(".build_env_var_required_check validates individual variable", {
 
 test_that(".build_env_check validates build environment", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -623,7 +605,6 @@ test_that(".build_env_check validates build environment", {
 })
 
 test_that("nested and failed builds restore their own environment", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   writeLines("{}", file.path(root, "_projr.yml"))
   withr::local_envvar(c(PROJR_TEST_OUTER = NA, PROJR_TEST_INNER = ""))
@@ -652,7 +633,6 @@ test_that("nested and failed builds restore their own environment", {
 
 test_that(".env_file_activate_ind_ignore handles gitignore correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -689,7 +669,6 @@ test_that(".env_file_activate_ind_ignore handles gitignore correctly", {
 
 test_that(".env_profile_get combines profiles correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Save original values
   old_quarto <- Sys.getenv("QUARTO_PROFILE", unset = "")
@@ -748,7 +727,6 @@ test_that(".env_profile_get combines profiles correctly", {
 
 test_that(".env_profile_get_quarto parses QUARTO_PROFILE correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("QUARTO_PROFILE", unset = "")
   on.exit(
@@ -791,7 +769,6 @@ test_that(".env_profile_get_quarto parses QUARTO_PROFILE correctly", {
 
 test_that(".env_profile_get_projr returns PROJR profiles", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_PROFILE", unset = "")
   on.exit(
@@ -823,7 +800,6 @@ test_that(".env_profile_get_projr returns PROJR profiles", {
 
 test_that(".env_file_activate_ind handles non-existent files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     github = FALSE,
@@ -841,7 +817,6 @@ test_that(".env_file_activate_ind handles non-existent files", {
 
 test_that(".env_var_set_line handles edge cases", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with already set variable (should not override)
   Sys.setenv("ALREADY_SET" = "original")

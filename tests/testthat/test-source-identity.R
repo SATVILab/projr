@@ -1,5 +1,4 @@
 test_that("exact pins use the producer identity with and without caching", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- fs::dir_create(file.path(base, "project"))
   for (producer in c("first", "second")) {
@@ -97,7 +96,6 @@ test_that("exact pins use the producer identity with and without caching", {
 })
 
 test_that("a renamed GitHub producer and an unresolved identity invalidate a pin", {
-  skip_if(.is_test_select())
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     remote <- function(repo) {
       yaml::write_yaml(
@@ -146,7 +144,6 @@ test_that("a renamed GitHub producer and an unresolved identity invalidate a pin
 })
 
 test_that("unsafe cache object links fail closed before archive fallback", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     writeLines("settings: {cache-content: true}", "_projr.yml")

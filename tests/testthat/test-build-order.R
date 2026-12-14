@@ -23,7 +23,6 @@
 }
 
 test_that("a missing Git repo stops installation, downloads and hooks", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   config <- yaml::read_yaml("_projr.yml")
   config$build$git <- list(commit = TRUE, push = FALSE)
@@ -72,7 +71,6 @@ test_that("a missing Git repo stops installation, downloads and hooks", {
 })
 
 test_that("a first production build outside Git disables commits", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   expect_true(projr_build_patch(project = project))
@@ -81,7 +79,6 @@ test_that("a first production build outside Git disables commits", {
 })
 
 test_that("Git preflight uses validated settings and the selected library", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   config <- yaml::read_yaml("_projr.yml")
   config$build$git <- list(commmit = FALSE)
@@ -115,7 +112,6 @@ test_that("Git preflight uses validated settings and the selected library", {
 })
 
 test_that("a configured push requires an upstream before the pre-hook", {
-  skip_if(.is_test_select())
   skip_if_not(nzchar(Sys.which("git")))
   project <- .test_order_project()
   processx::run("git", c("init", "--quiet"))
@@ -129,7 +125,6 @@ test_that("a configured push requires an upstream before the pre-hook", {
 })
 
 test_that("Git checks the committer identity before the pre-hook", {
-  skip_if(.is_test_select())
   skip_if_not(nzchar(Sys.which("git")))
   project <- .test_order_project()
   withr::local_envvar(
@@ -150,7 +145,6 @@ test_that("Git checks the committer identity before the pre-hook", {
 })
 
 test_that("a duplicate production version stops before hooks and scripts", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   config <- yaml::read_yaml("_projr.yml")
   config$build$hooks <- list(pre = "pre.R")
@@ -185,7 +179,6 @@ test_that("a duplicate production version stops before hooks and scripts", {
 })
 
 test_that("source and destination conflicts stop package preparation", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   config <- yaml::read_yaml("_projr.yml")
   config$directories[["raw-data"]] <- list(path = "raw")
@@ -208,7 +201,6 @@ test_that("source and destination conflicts stop package preparation", {
 })
 
 test_that("a missing prerequisite fails before raw inputs are fetched", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   planned <- FALSE
   local_mocked_bindings(
@@ -229,7 +221,6 @@ test_that("a missing prerequisite fails before raw inputs are fetched", {
 })
 
 test_that("missing credentials fail before raw inputs are fetched", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   planned <- FALSE
   local_mocked_bindings(
@@ -249,7 +240,6 @@ test_that("missing credentials fail before raw inputs are fetched", {
 })
 
 test_that("the output package is built after help and citation files", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   steps <- character()
   local_mocked_bindings(
@@ -271,7 +261,6 @@ test_that("the output package is built after help and citation files", {
 })
 
 test_that("post-output hooks change outputs before they are hashed", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   writeLines(
     'cat("added by hook\\n", file = projr::projr_path_get("output", "new.txt"), append = TRUE)',
@@ -290,7 +279,6 @@ test_that("post-output hooks change outputs before they are hashed", {
 })
 
 test_that("post hooks run on the completed build with the released version", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   writeLines(
     c(
@@ -306,7 +294,6 @@ test_that("post hooks run on the completed build with the released version", {
 })
 
 test_that("deprecated script helpers use production hook timing for any bump", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   projr_yml_remote_add_local(
     "archive",
@@ -343,7 +330,6 @@ test_that("deprecated script helpers use production hook timing for any bump", {
 })
 
 test_that("a failing post hook keeps the completed build", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   writeLines('stop("notification failed")', "hook-post.R")
   config <- yaml::read_yaml("_projr.yml")
@@ -359,7 +345,6 @@ test_that("a failing post hook keeps the completed build", {
 })
 
 test_that("clear-output post keeps files scripts write to final outputs", {
-  skip_if(.is_test_select())
   project <- .test_order_project()
   config <- yaml::read_yaml("_projr.yml")
   config$build$`clear-output` <- "post"

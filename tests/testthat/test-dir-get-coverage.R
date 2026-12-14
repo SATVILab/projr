@@ -6,7 +6,6 @@
 # ==============================================================================
 
 test_that(".dir_get works for other labels", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -36,7 +35,6 @@ test_that(".dir_get works for other labels", {
 
 test_that(".dir_get_tmp_random generates unique paths", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Generate multiple paths
   path1 <- .dir_get_tmp_random()
@@ -61,7 +59,6 @@ test_that(".dir_get_tmp_random generates unique paths", {
 # ==============================================================================
 
 test_that(".dir_get_label routes to safe and unsafe correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -87,7 +84,6 @@ test_that(".dir_get_label routes to safe and unsafe correctly", {
 })
 
 test_that(".dir_get_label_check_not_root allows special labels", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -110,7 +106,6 @@ test_that(".dir_get_label_check_not_root allows special labels", {
 })
 
 test_that(".dir_get_label_check_not_root errors for root with non-special labels", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -153,7 +148,6 @@ test_that(".dir_get_label_check_not_root errors for root with non-special labels
 
 test_that(".dir_get_label_safe_check_unsafe identifies safe labels", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Labels that should use safe paths
   expect_true(.dir_get_label_safe_check_unsafe("output"))
@@ -168,7 +162,6 @@ test_that(".dir_get_label_safe_check_unsafe identifies safe labels", {
 })
 
 test_that(".dir_get_label_safe works correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -192,7 +185,6 @@ test_that(".dir_get_label_safe works correctly", {
 })
 
 test_that(".dir_get_label_safe_path constructs correct paths", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -219,7 +211,6 @@ test_that(".dir_get_label_safe_path constructs correct paths", {
 })
 
 test_that(".dir_set_docs_safe works for docs label", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -246,7 +237,6 @@ test_that(".dir_set_docs_safe works for docs label", {
 
 test_that(".dir_set_docs_safe_check identifies docs label", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Docs label should return TRUE
   expect_true(.dir_set_docs_safe_check("docs"))
@@ -262,7 +252,6 @@ test_that(".dir_set_docs_safe_check identifies docs label", {
 # ==============================================================================
 
 test_that(".dir_set_docs_quarto_project sets paths correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -296,7 +285,6 @@ test_that(".dir_set_docs_quarto_project sets paths correctly", {
 # ==============================================================================
 
 test_that(".dir_set_docs_bookdown sets paths correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -329,7 +317,6 @@ test_that(".dir_set_docs_bookdown sets paths correctly", {
 # ==============================================================================
 
 test_that(".path_get_cache_auto_dir works correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -366,7 +353,6 @@ test_that(".path_get_cache_auto_dir works correctly", {
 })
 
 test_that(".path_get_cache_auto works correctly for files", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -400,7 +386,6 @@ test_that(".path_get_cache_auto works correctly for files", {
 })
 
 test_that(".dir_get_cache_auto_version works correctly", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -437,7 +422,6 @@ test_that(".dir_get_cache_auto_version works correctly", {
 })
 
 test_that(".path_get_cache_auto_version works correctly for files", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -472,7 +456,6 @@ test_that(".path_get_cache_auto_version works correctly for files", {
 })
 
 test_that(".dir_get_cache_auto_path returns cache directory path", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 

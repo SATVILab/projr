@@ -1,5 +1,4 @@
 test_that("file groups retain names, order and project-relative paths", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -33,7 +32,6 @@ test_that("file groups retain names, order and project-relative paths", {
 })
 
 test_that("file-group validation protects managed paths and physical directories", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   write_config <- function(lines) writeLines(lines, "_projr.yml")
 
@@ -97,7 +95,6 @@ test_that("file-group validation protects managed paths and physical directories
 })
 
 test_that("file ignores follow the active and inactive profiles", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   withr::local_envvar(PROJR_PROFILE = "active")
   writeLines(
@@ -148,7 +145,6 @@ test_that("file ignores follow the active and inactive profiles", {
 })
 
 test_that("file-group shorthand merges paths and policies across profiles", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   withr::local_envvar(PROJR_PROFILE = "active")
 
@@ -170,7 +166,6 @@ test_that("file-group shorthand merges paths and policies across profiles", {
 })
 
 test_that("file-group rules enforce directory classes including nested directories", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   base_dirs <- c(
     "directories:",

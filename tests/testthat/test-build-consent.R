@@ -1,5 +1,4 @@
 test_that("an unapproved unattended build cannot change an implicit checkout", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   user <- withr::local_tempdir()
   withr::local_envvar(c(R_USER_CONFIG_DIR = user, XDG_CONFIG_HOME = user))
@@ -25,7 +24,6 @@ test_that("an unapproved unattended build cannot change an implicit checkout", {
 })
 
 test_that("interactive approval covers one canonical checkout and can be declined", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   user <- withr::local_tempdir()
   other <- withr::local_tempdir()
@@ -86,7 +84,6 @@ test_that("interactive approval covers one canonical checkout and can be decline
 })
 
 test_that("all build entry points accept an unattended project without saving permission", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- withr::local_tempdir()
   caller <- withr::local_tempdir()
@@ -119,7 +116,6 @@ test_that("all build entry points accept an unattended project without saving pe
 })
 
 test_that("files inside a checkout cannot authorize its build", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   # Even an externally chosen R config location can point inside the checkout.
@@ -137,7 +133,6 @@ test_that("files inside a checkout cannot authorize its build", {
 })
 
 test_that("running from an approved legacy config directory restores the original location", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   user <- withr::local_tempdir()
   withr::local_envvar(c(R_USER_CONFIG_DIR = user))
@@ -156,7 +151,6 @@ test_that("running from an approved legacy config directory restores the origina
 })
 
 test_that("interactive projr_init prompts for build approval and respects the answer", {
-  skip_if(.is_test_select())
   user <- withr::local_tempdir()
   withr::local_envvar(c(R_USER_CONFIG_DIR = user, XDG_CONFIG_HOME = user))
   prompts <- character()

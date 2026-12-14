@@ -1,5 +1,4 @@
 test_that("build.readme disables the renderer and checks the usethis Git hook", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   skip_on_os("windows")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
@@ -45,7 +44,6 @@ test_that("build.readme disables the renderer and checks the usethis Git hook", 
 })
 
 test_that("production builds can skip rendering a README with unavailable dependencies", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -71,7 +69,6 @@ test_that("production builds can skip rendering a README with unavailable depend
 })
 
 test_that("README rendering guards the publication and linked figure paths", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   elsewhere <- withr::local_tempdir()

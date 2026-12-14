@@ -1,5 +1,4 @@
 test_that("a local analysis can be read without Git, and older data can come from its archive", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- file.path(base, "producer")
   fs::dir_create(file.path(project, "inputs"))
@@ -130,7 +129,6 @@ test_that("a local analysis can be read without Git, and older data can come fro
 })
 
 test_that("GitHub producer resolution reads JSON from the pinned commit", {
-  skip_if(.is_test_select())
   workspace <- withr::local_tempdir()
   sha <- strrep("a", 40L)
   tree_sha <- strrep("b", 40L)
@@ -250,7 +248,6 @@ test_that("GitHub producer resolution reads JSON from the pinned commit", {
 })
 
 test_that("an unselected local remote serves its recorded build including a flat latest directory", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   fs::dir_create(file.path(base, "store"))
   writeLines(
@@ -311,7 +308,6 @@ test_that("an unselected local remote serves its recorded build including a flat
 })
 
 test_that("GitHub retrieval verifies staged files and protects all selected destinations", {
-  skip_if(.is_test_select())
   .test_local_github_releases("reports")
   base <- withr::local_tempdir()
   withr::local_dir(base)
@@ -389,7 +385,6 @@ test_that("GitHub retrieval verifies staged files and protects all selected dest
 })
 
 test_that("read-only discovery preserves the producer's inputs and materializes empty snapshots", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- file.path(base, "producer")
   fs::dir_create(file.path(project, "docs"))
@@ -432,7 +427,6 @@ test_that("read-only discovery preserves the producer's inputs and materializes 
 })
 
 test_that("the producer branch and completed build select its recorded external release", {
-  skip_if(.is_test_select())
   title <- "reports-v1.0.0-feature_2fa-uuid"
   .test_local_github_releases(title, repo = "fixture/storage")
   base <- withr::local_tempdir()

@@ -11,8 +11,6 @@
 # No external authentication required (local remotes only)
 
 test_that("CRAN workflow: init -> build -> send to local -> restore", {
-  skip_if(.is_test_select())
-
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -90,8 +88,6 @@ test_that("CRAN workflow: init -> build -> send to local -> restore", {
 })
 
 test_that("CRAN workflow: dev build with local remote", {
-  skip_if(.is_test_select())
-
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -137,8 +133,6 @@ test_that("CRAN workflow: dev build with local remote", {
 })
 
 test_that("CRAN workflow: multiple content types to local remote", {
-  skip_if(.is_test_select())
-
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,

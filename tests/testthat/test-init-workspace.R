@@ -1,5 +1,4 @@
 test_that("compendium initialization writes a minimal configuration and replaces lists", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
@@ -26,7 +25,6 @@ test_that("compendium initialization writes a minimal configuration and replaces
 })
 
 test_that("workspaces keep names and settings and use the selected repo list", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     projr_init_compendium("owner/analysis analysis", "analysis", project = root)
@@ -66,7 +64,6 @@ test_that("workspaces keep names and settings and use the selected repo list", {
 })
 
 test_that("workspace folders spelled through a link stay relative", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   link <- file.path(withr::local_tempdir(), "link")
