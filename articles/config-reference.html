@@ -913,6 +913,11 @@ order, or a mapping with <code>steps</code> and optional
 <code>writes</code> (output or cache labels the branch writes
 exclusively). Quarto and Bookdown project documents stay outside
 parallel groups.</li>
+<li>In build or dev lists, a <code>parallel</code> group can instead
+contain only <code>pipeline</code> entries. Each matched pipeline is an
+independent branch. Put shared producers before the group. All branches
+must finish before the next step. See <a href="scripts-and-hooks.html#parallel-pipelines">parallel
+pipelines</a>.</li>
 </ul>
 <p>Exclusions apply within their own list before pipeline expansion. An
 exclusion-only list filters automatic discovery. A pipeline reference
@@ -2220,13 +2225,15 @@ readable.</td>
 <code>true</code>, <code>false</code>
 </td>
 <td><code>false</code></td>
-<td>Runs <code>parallel</code> script branches concurrently.</td>
+<td>Runs explicit script or pipeline branches concurrently.</td>
 </tr>
 <tr class="even">
 <td><code>settings.parallel.workers</code></td>
 <td>Positive whole number</td>
 <td><code>2</code></td>
-<td>Maximum concurrent branches.</td>
+<td>Maximum concurrent steps across pipelines and nested script groups.
+See <a href="scripts-and-hooks.html#choosing-worker-and-thread-limits">CPU
+limits</a>.</td>
 </tr>
 <tr class="odd">
 <td><code>settings.git.ignore-undeclared</code></td>

@@ -178,7 +178,9 @@ projr_build_patch(
   `list("prepare.R", list(pipeline = "fit"), "report.qmd")`. Use
   [`character()`](https://rdrr.io/r/base/character.html) to record a
   build without running steps. Lifecycle hooks remain independent. The
-  default `NULL` uses `build.steps` or automatic discovery.
+  default `NULL` uses `build.steps` or automatic discovery. To group
+  independent pipelines, use a step such as
+  `list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))`.
 
 ## Value
 

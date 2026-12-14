@@ -687,9 +687,12 @@ and <code>writes</code> for exclusive output or cache directory labels.
 <code>settings.parallel.enabled</code> defaults to <code>false</code>.
 With <code>true</code>, <code>settings.parallel.workers</code> limits
 concurrent workers (default two). The hashing worker limit is configured
-separately. A local profile can choose the limit for one machine. See
-the <a href="scripts-and-hooks.html#parallel-script-groups">parallel
-script group example</a>.</p>
+separately. A local profile can choose the limit for one machine. In
+<code>build.steps</code> or <code>dev.steps</code>, a group may instead
+list independent pipelines. They share the same worker limit with any
+script groups inside them. See <a href="scripts-and-hooks.html#parallel-script-groups">parallel
+scripts</a> and <a href="scripts-and-hooks.html#parallel-pipelines">parallel
+pipelines</a>.</p>
 <p>A script selection accepts <code>.R</code>, <code>.py</code>,
 <code>.Rmd</code>, <code>.qmd</code> and <code>.ipynb</code> paths or
 glob patterns. Notebooks use Quarto and follow its native project

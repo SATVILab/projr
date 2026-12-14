@@ -471,6 +471,14 @@ library and restore the calling session on exit.
   allowed), and Quarto/Bookdown project boundaries (rejecting project
   members inside parallel groups) before hooks. Keep the build claim and
   recovery in the parent and terminate worker process trees on failure.
+- In `build.steps` and `dev.steps`, allow a `parallel` group of
+  `pipeline` entries. Keep stage order and stage hooks within each
+  isolated branch, with build-wide pipeline hooks in their usual phases.
+  Reject sibling dependencies and conflicting declared writes before
+  execution, even with one worker. Use one worker budget for pipelines
+  and their nested script groups. Warn when the active worker or hashing
+  limit exceeds the available CPU budget, preserving explicit settings
+  and thread variables.
 - Define named pipelines under top-level `pipelines.<name>` with `steps`
   and optional `hooks` (`pre`, `post-output`, `post`, `both`). Reject
   names containing `:` or `,`. Only build and dev lists can contain

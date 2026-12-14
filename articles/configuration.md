@@ -453,8 +453,12 @@ accepts `steps` and `writes` for exclusive output or cache directory
 labels. `settings.parallel.enabled` defaults to `false`. With `true`,
 `settings.parallel.workers` limits concurrent workers (default two). The
 hashing worker limit is configured separately. A local profile can
-choose the limit for one machine. See the [parallel script group
-example](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#parallel-script-groups).
+choose the limit for one machine. In `build.steps` or `dev.steps`, a
+group may instead list independent pipelines. They share the same worker
+limit with any script groups inside them. See [parallel
+scripts](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#parallel-script-groups)
+and [parallel
+pipelines](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#parallel-pipelines).
 
 A script selection accepts `.R`, `.py`, `.Rmd`, `.qmd` and `.ipynb`
 paths or glob patterns. Notebooks use Quarto and follow its native

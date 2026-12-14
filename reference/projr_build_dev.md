@@ -49,10 +49,10 @@ projr_build_dev(
   every entry is an exclusion, use these automatic rules and skip the
   matching files. In a YAML steps list, use an entry such as
   `- exclude: scratch.R` or a quoted string such as `"!scratch.R"`. A
-  `parallel` list entry groups independent branches of R or Python
-  scripts. Each branch runs its scripts in order. Enable concurrent
-  branches with `settings.parallel.enabled` and set their limit with
-  `settings.parallel.workers`.
+  `parallel` entry groups independent script branches or named
+  pipelines. Each branch retains its order. Enable concurrent branches
+  with `settings.parallel.enabled`. Pipelines and any script groups
+  inside them share one `settings.parallel.workers` limit.
 
   Explicit selections run in order, with each glob expanded
   alphabetically. Listing an R or Python script or standalone document

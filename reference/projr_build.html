@@ -242,7 +242,8 @@ exact pipeline-qualified names such as <code>"primary:fit"</code>. The default
 <dd><p>Character vector or list. Replace the entire configured sequence
 for this build. For example, <code>list("prepare.R", list(pipeline = "fit"), "report.qmd")</code>. Use <code><a href="https://rdrr.io/r/base/character.html" class="external-link">character()</a></code> to record a build without running steps.
 Lifecycle hooks remain independent. The default <code>NULL</code> uses <code>build.steps</code>
-or automatic discovery.</p></dd>
+or automatic discovery. To group independent pipelines, use a step such
+as <code>list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
