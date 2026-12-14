@@ -22,51 +22,17 @@
 # The hooks a build runs in one stage, in order.
 .build_hooks_paths <- function(stage, is_dev_build = FALSE) {
   plan <- .pipeline_plan(if (is_dev_build) "dev" else "build")
-  if (!is.null(plan)) {
-    return(unique(.scripts_expand_dir_ref(as.character(plan[[stage]]))))
+  paths <- if (!is.null(plan)) {
+    plan[[stage]]
+  } else {
+    hooks <- if (is_dev_build) {
+      .yml_dev_get_hooks(NULL)
+    } else {
+      .yml_hooks_get(NULL)
+    }
+    .hook_phase_hooks(hooks, stage)
   }
-  # For dev builds, use dev.hooks and ignore build.hooks
-  # For production builds, use build.hooks and ignore dev.hooks
-  if (is_dev_build) {
-    return(unique(.scripts_expand_dir_ref(
-      .hook_phase_hooks(.yml_dev_get_hooks(NULL), stage)
-    )))
-  }
-
-  # Production builds: use build.hooks
-  # Try new hooks configuration first (build.hooks.pre, build.hooks.post, build.hooks.both)
-  hooks_list <- .yml_hooks_get_stage(stage, NULL)
-  if (length(hooks_list) > 0) {
-    return(unique(.scripts_expand_dir_ref(as.character(hooks_list))))
-  }
-
-  # Fall back to old structure with stage attribute for backward compatibility
-  yml_hooks <- .yml_hooks_get(NULL)
-  if (!.is_len_0(yml_hooks)) {
-    yml_hooks <- Filter(
-      function(x) is.list(x) && !is.null(x[["stage"]]),
-      yml_hooks
-    )
-    return(unique(.scripts_expand_dir_ref(
-      .build_hooks_paths_title(yml_hooks, stage)
-    )))
-  }
-
-  # Fall back to old script configuration for backward compatibility
-  yml_script <- .yml_script_get(NULL)
-  if (!.is_len_0(yml_script)) {
-    return(unique(.scripts_expand_dir_ref(
-      .build_hooks_paths_title(yml_script, stage)
-    )))
-  }
-  character()
-}
-
-.build_hooks_paths_title <- function(x, stage) {
-  paths <- lapply(x, function(hook) {
-    if (.is_opt(hook[["stage"]], stage)) as.character(hook[["path"]])
-  })
-  as.character(unlist(paths, use.names = FALSE))
+  unique(.scripts_expand_dir_ref(as.character(paths)))
 }
 
 # Check Python for selected scripts and hooks or an explicitly configured range.
@@ -129,15 +95,6 @@
 
 .build_pre_hooks_run <- function(is_dev_build = FALSE) {
   .build_hooks_run("pre", is_dev_build)
-}
-
-.build_hooks_run_title <- function(x, stage) {
-  if (!.is_opt(x[["stage"]], stage)) {
-    return(invisible(FALSE))
-  }
-  for (i in seq_along(x[["path"]])) {
-    .hook_run(x[["path"]][i], stage)
-  }
 }
 
 .hook_run <- function(path, stage = NULL) {

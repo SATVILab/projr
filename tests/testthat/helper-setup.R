@@ -458,19 +458,6 @@
   normalizePath(as.character(path), winslash = "/", mustWork = FALSE)
 }
 
-.test_add_legacy_script <- function(
-  path,
-  title,
-  stage,
-  cue = NULL,
-  profile = "default"
-) {
-  scripts <- .yml_script_get(profile)
-  scripts[[title]] <- list(stage = stage, path = path)
-  scripts[[title]][["cue"]] <- cue
-  .yml_script_set(scripts, profile)
-}
-
 .test_git_init_branch <- function(branch, path = ".", bare = FALSE) {
   processx::run("git", c("init", if (bare) "--bare", path))
   processx::run(

@@ -116,7 +116,10 @@ test_that(".yml_hooks_check_config validates hooks structure", {
         pre = list(name = "hook.R")
       )
       .yml_set(yml, "default")
-      expect_error(projr_yml_check(), "character vector")
+      expect_error(
+        projr_yml_check(),
+        "build.hooks.pre must list non-empty strings"
+      )
     },
     force = TRUE,
     quiet = TRUE

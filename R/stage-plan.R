@@ -33,14 +33,11 @@
       stop(field, ".steps must declare the stage's scripts.", call. = FALSE)
     }
     hooks <- stage[["hooks"]]
-    .yml_check_remote_mapping(
+    .hooks_check_phases(
       hooks,
       paste0(field, ".hooks"),
       c("pre", "post", "both")
     )
-    for (phase in names(hooks)) {
-      .stage_strings(hooks[[phase]], paste(field, "hooks", phase, sep = "."))
-    }
     always_run <- stage[["always-run"]] %||% FALSE
     .assert_flag(always_run, nm = paste0(field, ".always-run"))
     outputs <- .stage_strings(stage[["outputs"]], paste0(field, ".outputs"))

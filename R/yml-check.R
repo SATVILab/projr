@@ -1291,43 +1291,16 @@ projr_yml_check <- function(profile = NULL) {
 # ----------------------
 
 .yml_hooks_check_config <- function(profile) {
-  # Check build.hooks structure
-  yml_hooks <- .yml_hooks_get(profile)
-  if (!is.null(yml_hooks)) {
-    # Validate that only valid stage keys exist
-    valid_stages <- .hook_keys
-    .assert_in(names(yml_hooks), valid_stages)
-
-    # Validate that each stage contains character vectors
-    for (stage in names(yml_hooks)) {
-      stage_hooks <- yml_hooks[[stage]]
-      if (!is.null(stage_hooks)) {
-        if (!is.character(stage_hooks)) {
-          stop(paste0("build.hooks.", stage, " must be a character vector"))
-        }
-      }
-    }
-  }
-
-  # Check dev.hooks structure
-  yml_dev_hooks <- .yml_dev_get_hooks(profile)
-  if (!is.null(yml_dev_hooks)) {
-    # Validate that only valid stage keys exist
-    valid_stages <- .hook_keys
-    .assert_in(names(yml_dev_hooks), valid_stages)
-
-    # Validate that each stage contains character vectors
-    for (stage in names(yml_dev_hooks)) {
-      stage_hooks <- yml_dev_hooks[[stage]]
-      if (!is.null(stage_hooks)) {
-        if (!is.character(stage_hooks)) {
-          stop(paste0("dev.hooks.", stage, " must be a character vector"))
-        }
-      }
-    }
-  }
-
+  .hooks_check_phases(.yml_hooks_get(profile), "build.hooks")
+  .hooks_check_phases(.yml_dev_get_hooks(profile), "dev.hooks")
   invisible(TRUE)
+}
+
+.hooks_check_phases <- function(hooks, key, phases = .hook_keys) {
+  .yml_check_remote_mapping(hooks, key, phases)
+  for (phase in names(hooks)) {
+    .stage_strings(hooks[[phase]], paste(key, phase, sep = "."))
+  }
 }
 
 # cite config

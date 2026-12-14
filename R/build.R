@@ -1061,7 +1061,7 @@ projr_build_dev <- function(
   }
   .build_files_check_missing("raw", output_run)
 
-  # run any pre-build hooks (backward compatible with build.script)
+  # run any pre-build hooks
   # For dev builds, use dev.hooks; for production builds, use build.hooks
   .build_pre_hooks_run(.is_dev_build(bump_component))
 
