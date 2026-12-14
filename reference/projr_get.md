@@ -148,7 +148,7 @@ out <- file.path(tempdir(), "projr-example-get-out")
 projr_get_local(path = dir, label = "output", out = out)
 #> ✔ Verified output for build v0.0.1
 #>                                         output 
-#> "/tmp/RtmpCej2mg/projr-example-get-out/output" 
+#> "/tmp/RtmpcWBinO/projr-example-get-out/output" 
 unlink(out, recursive = TRUE)
 # }
 setwd(old_wd)

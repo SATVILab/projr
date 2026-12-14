@@ -629,6 +629,10 @@ library and restore the calling session on exit.
   When using command-line Git with the usethis README hook, check
   whether the staged README files would cause it to reject a commit
   before building. Run those checks before the analysis.
+- Resolve interactive choices during preparation. After source planning,
+  keep execution, publication and post hooks noninteractive. Report a
+  missing package with the failing step and installation guidance. Leave
+  setup commands interactive.
 - Package startup must leave files alone. Before a development or
   production build first mutates a checkout, obtain approval for its
   full root path and the build’s file, script, hook, dependency, Git and
