@@ -106,3 +106,30 @@ test_that("package dependencies and R constraints fail together before hooks", {
   expect_error(projr_build_patch(project = getwd()), "absentHeaders")
   expect_false(file.exists("ran"))
 })
+
+test_that("an external vignette tool is never sent to the R installer", {
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(PROJR_AUTO_INSTALL = "true"))
+  writeLines(
+    c(
+      "directories: {output: {path: out, package: true}}",
+      "build: {git: false, steps: []}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c("Package: study", "Version: 1.0", "VignetteBuilder: knitr, absentEngine"),
+    "DESCRIPTION"
+  )
+  dir.create("vignettes")
+  writeLines("%\\VignetteEngine{knitr::rmarkdown}", "vignettes/demo.Rmd")
+  local_mocked_bindings(
+    .build_package_external = function(tool) FALSE,
+    .build_install_tools = function(...) stop("unexpected install")
+  )
+  result <- projr_build_check_packages()
+  expect_match(result$message, "Install pandoc")
+  expect_true("absentEngine" %in% result$missing)
+  expect_false("pandoc" %in% result$missing)
+  expect_error(.build_check_packages_available(TRUE), "Install pandoc")
+})

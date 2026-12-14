@@ -53,6 +53,7 @@ projr_yml_check <- function(profile = NULL) {
       .yml_check_top_level(value)
       .yml_settings_hashing(profile)
       .yml_settings_git(profile)
+      .build_install_policy(profile)
       .content_cache_default(profile)
       .interpreter_settings("r")
       .interpreter_settings("python")
@@ -85,6 +86,7 @@ projr_yml_check <- function(profile = NULL) {
       names(settings),
       c(
         "hashing",
+        "build-dependencies",
         "parallel",
         "version-format",
         "self-contained-html",
@@ -1353,7 +1355,17 @@ projr_yml_check <- function(profile = NULL) {
 # hooks existence check
 # ----------------------
 
-.yml_hooks_check_exist <- function(profile = NULL) {
+.yml_hooks_check_exist <- function(profile = NULL, mode = NULL) {
+  if (!is.null(mode)) {
+    for (stage in .hook_phases) {
+      for (hook in .build_hooks_paths(stage, mode == "dev")) {
+        if (!file.exists(hook)) {
+          stop("Hook '", hook, "' (stage: ", stage, ") does not exist.")
+        }
+      }
+    }
+    return(invisible(TRUE))
+  }
   # Check hooks (from build.hooks)
   for (stage in .hook_phases) {
     hooks <- .yml_hooks_get_stage(stage, profile)

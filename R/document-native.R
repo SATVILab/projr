@@ -1,5 +1,6 @@
 .build_quarto_pkg_available <- function() {
-  requireNamespace("quarto", quietly = TRUE)
+  length(find.package("quarto", lib.loc = .libPaths(), quiet = TRUE)) > 0L &&
+    requireNamespace("quarto", quietly = TRUE)
 }
 
 .build_quarto_path <- function() {

@@ -35,13 +35,11 @@
   unique(.scripts_expand_dir_ref(as.character(paths)))
 }
 
-# Check Python for selected scripts and hooks or an explicitly configured range.
-.build_python_check <- function(
+.build_uses_python <- function(
   engines,
-  is_dev_build = FALSE,
-  stages = NULL,
-  phases = .hook_phases,
-  require_lock = FALSE
+  is_dev_build,
+  stages,
+  phases = .hook_phases
 ) {
   paths <- c(
     as.character(unlist(engines[names(engines) == "python"])),
@@ -51,10 +49,22 @@
     ),
     unlist(lapply(phases, .build_hooks_paths, is_dev_build))
   )
+  any(.script_is_python(paths))
+}
+
+# Check Python for selected scripts and hooks or an explicitly configured range.
+.build_python_check <- function(
+  engines,
+  is_dev_build = FALSE,
+  stages = NULL,
+  phases = .hook_phases,
+  require_lock = FALSE,
+  prepare = FALSE
+) {
   settings <- .interpreter_settings("python")
   environment <- .python_environment_settings()
   if (
-    any(.script_is_python(paths)) ||
+    .build_uses_python(engines, is_dev_build, stages, phases) ||
       !is.null(settings$version) ||
       !is.null(environment)
   ) {
@@ -74,6 +84,17 @@
       )
     }
     .interpreter_check(version, settings, "Python")
+    if (
+      prepare && identical(environment$manager, "uv") && is.null(.uv_find())
+    ) {
+      .python_environment_lock(environment)
+      return(list(
+        path = python,
+        version = version,
+        environment = environment,
+        check_uv = TRUE
+      ))
+    }
     if (!is.null(environment)) {
       .python_environment_check(
         environment,

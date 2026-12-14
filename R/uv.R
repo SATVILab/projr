@@ -73,7 +73,8 @@
       normalizePath(.uv_managed_path(), winslash = "/", mustWork = FALSE)
     )
   if (
-    .is_interactive_and_not_test() &&
+    is.null(.build_user_state$current) &&
+      .is_interactive_and_not_test() &&
       !.is_env_var_true("PROJR_AUTO_INSTALL") &&
       !managed
   ) {
@@ -154,6 +155,16 @@
   found <- .uv_find()
   if (!is.null(found)) {
     return(found)
+  }
+  if (
+    !is.null(.build_user_state$current) ||
+      !is.null(getOption("projr.reproduce.session"))
+  ) {
+    stop(
+      .uv_missing_message(reason),
+      call. = FALSE,
+      class = "projr_uv_unavailable"
+    )
   }
   if (.is_env_var_true("PROJR_AUTO_INSTALL")) {
     return(.uv_install())

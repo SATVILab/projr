@@ -169,6 +169,7 @@
     )
   }
   testthat::local_mocked_bindings(
+    .hf_python_runner = function(bucket) list(command = "fake"),
     .hf_helper_run = fake$run,
     .hf_helper_check = function() invisible(TRUE),
     .env = env
