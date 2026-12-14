@@ -679,17 +679,17 @@ test_that("profile mappings merge settings and replace whole selections", {
   shared <- list(
     settings = list(parallel = list(enabled = TRUE, workers = 2)),
     build = list(
-      dest = list(first = TRUE, second = TRUE),
-      source = list(incoming = TRUE)
+      dest = list(first = list(), second = list()),
+      source = list(incoming = list())
     ),
     files = list(
       raw = list(paths = list(one = "a", two = "b"), missing = "error")
     )
   )
-  profile <- list(build = list(source = list(backup = TRUE)))
+  profile <- list(build = list(source = list(backup = list())))
   local <- list(
     settings = list(parallel = list(workers = 4)),
-    build = list(dest = list(first = TRUE)),
+    build = list(dest = list(first = list())),
     files = list(raw = list(paths = list(three = "c")))
   )
   merged <- .yml_merge(shared, profile, local)
