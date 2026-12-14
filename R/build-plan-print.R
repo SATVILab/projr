@@ -34,7 +34,12 @@
     line("  Blocked: ", problem)
   }
   line("  Build tool installation: ", plan$install)
-  show("Missing build tools (required before execution)", plan$tools)
+  if (plan$tools_provisional) {
+    show("Missing in the current session", plan$tools)
+    line("  Check the selected renv library during preparation.")
+  } else {
+    show("Missing build tools (required before execution)", plan$tools)
+  }
   show("Separate analysis library", plan$library)
   show("Missing analysis packages", plan$missing_analysis)
   for (operation in names(plan$packages)) {
@@ -214,6 +219,9 @@
       paste(". Push to", plan$git$target %||% "(upstream required)")
     }
   )
+  if (plan$git$readme_check) {
+    line("    Check the README commit hook during approved preparation.")
+  }
   for (type in names(plan$version_checks)) {
     show(
       paste("Check remote version at build time for", type),

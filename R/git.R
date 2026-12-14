@@ -1425,3 +1425,18 @@
   }
   .set_envvar(vars)
 }
+
+
+# Git can run a configured filesystem monitor even for an index read.
+# Append one override so the caller's other Git options keep their indices.
+.git_inspection_env <- function() {
+  count <- as.integer(Sys.getenv("GIT_CONFIG_COUNT", "0"))
+  settings <- c(
+    GIT_OPTIONAL_LOCKS = "0",
+    GIT_NO_LAZY_FETCH = "1",
+    GIT_CONFIG_COUNT = as.character(count + 1L)
+  )
+  settings[[paste0("GIT_CONFIG_KEY_", count)]] <- "core.fsmonitor"
+  settings[[paste0("GIT_CONFIG_VALUE_", count)]] <- "false"
+  .set_envvar(settings)
+}

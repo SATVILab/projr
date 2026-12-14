@@ -37,10 +37,12 @@ projr_build_plan <- function(
   clear_staging = NULL,
   fetch = TRUE
 ) {
+  git_env <- .git_inspection_env()
+  on.exit(.set_envvar(git_env), add = TRUE)
   checkout <- .build_checkout(project)
   root <- checkout$root
   old <- setwd(root)
-  on.exit(setwd(old))
+  on.exit(setwd(old), add = TRUE, after = FALSE)
   restore_context <- .template_context_start()
   on.exit(restore_context(), add = TRUE, after = FALSE)
   if (!is.null(profile)) {
@@ -226,6 +228,8 @@ projr_build_plan <- function(
     },
     library = requirements$library,
     missing_analysis = requirements$missing_analysis,
+    tools_provisional = is.null(requirements$library) &&
+      (!is.null(renv$profile) || .renv_project_has_renv(root)),
     tools = c(
       requirements$missing_tools,
       if (isTRUE(requirements$missing_uv)) "uv"
@@ -260,6 +264,11 @@ projr_build_plan <- function(
     ),
     git = list(
       commit = git,
+      # Comparing a tracked README can run a configured Git clean filter.
+      readme_check = git &&
+        isFALSE(.yml_build_get(NULL)[["readme"]]) &&
+        .git_system_get() == "git" &&
+        file.exists(.path_get("README.md")),
       push = push,
       target = if (push) {
         tryCatch(.git_publication_target()$tracking, error = function(e) NULL)
@@ -318,7 +327,6 @@ projr_build_plan <- function(
     check(.build_docs_check(engines, documents)),
     check(.yml_hooks_check_exist(NULL, if (production) "build" else "dev")),
     check(.build_git_preflight(production)),
-    check(.build_readme_hook_check(production)),
     check(.build_check_restrictions(production)),
     if (production) {
       check(.build_git_check_build_record_ignored(
@@ -469,7 +477,7 @@ projr_build_plan <- function(
         } else if (is.null(records[[stage$id]])) {
           "no successful record"
         } else {
-          "verify the local snapshot and outputs, rerun if verification or restoration fails"
+          "reuse only if the signature and existing outputs still match"
         }
       }
     }

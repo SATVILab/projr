@@ -162,6 +162,7 @@ projr_env_set <- function(file = NULL) {
     isTRUE(attr(previous, "preview")) &&
       !(key %in%
         c(
+          "AWS_SHARED_CREDENTIALS_FILE",
           "PROJR_AUTO_INSTALL",
           "PROJR_CLEAR_OUTPUT",
           "PROJR_PROFILE",

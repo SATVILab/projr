@@ -363,3 +363,83 @@ test_that("preview shows script groups inside a pipeline and GitHub release deta
   expect_true(any(grepl("Parallel scripts .*concurrent", text)))
   expect_false(any(grepl("Check remote version", text)))
 })
+
+test_that("local Git inspection cannot start the checkout file monitor", {
+  skip_if_not(nzchar(Sys.which("git")))
+  skip_on_os("windows")
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(
+    GIT_CONFIG_COUNT = "1",
+    GIT_CONFIG_KEY_0 = "user.name",
+    GIT_CONFIG_VALUE_0 = "Example",
+    GIT_CONFIG_KEY_1 = NA,
+    GIT_CONFIG_VALUE_1 = NA
+  ))
+  processx::run("git", c("init", "-q"))
+  hook <- file.path(getwd(), ".git/hooks/fsmonitor")
+  writeLines(c("#!/bin/sh", "touch ran-monitor"), hook)
+  Sys.chmod(hook, "0700")
+  processx::run("git", c("config", "core.fsmonitor", hook))
+  writeLines("build: {steps: [], git: {push: false}}", "_projr.yml")
+  writeLines("input", "survey.csv")
+  capture.output(projr_build_plan("dev"), projr_build_plan())
+  expect_false(file.exists("ran-monitor"))
+  expect_identical(Sys.getenv("GIT_CONFIG_COUNT"), "1")
+  expect_identical(Sys.getenv("GIT_CONFIG_KEY_1"), "")
+  expect_identical(Sys.getenv("GIT_CONFIG_VALUE_0"), "Example")
+})
+
+test_that("the preview recognises a local credentials file without displaying values", {
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(AWS_SHARED_CREDENTIALS_FILE = NA))
+  writeLines(
+    c(
+      "directories: {output: {path: results}}",
+      "remotes: {s3: {store: {bucket: example, aws-profile: study}}}",
+      "build: {steps: [], git: false, dest: store}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c(
+      "[study]",
+      "aws_access_key_id = sample",
+      "aws_secret_access_key = private-example"
+    ),
+    "credentials"
+  )
+  writeLines(
+    paste0("AWS_SHARED_CREDENTIALS_FILE=", file.path(getwd(), "credentials")),
+    "_environment.local"
+  )
+  text <- capture.output(p <- projr_build_plan())
+  expect_length(p$blocked, 0L)
+  expect_false(any(grepl("private-example", c(text, capture.output(str(p))))))
+  expect_identical(Sys.getenv("AWS_SHARED_CREDENTIALS_FILE"), "")
+})
+
+test_that("preview leaves tracked README comparisons to approved preparation", {
+  skip_if_not(nzchar(Sys.which("git")))
+  skip_on_os("windows")
+  withr::local_dir(withr::local_tempdir())
+  git <- function(...) processx::run("git", c(...))
+  git("init", "-q")
+  writeLines(
+    "build: {steps: [], readme: false, git: {push: false}}",
+    "_projr.yml"
+  )
+  writeLines(
+    c("#!/bin/sh", "# README.md is out of date"),
+    ".git/hooks/pre-commit"
+  )
+  Sys.chmod(".git/hooks/pre-commit", "0700")
+  writeLines("README.md filter=marker", ".gitattributes")
+  writeLines("initial", "README.md")
+  git("add", "README.md")
+  git("commit", "--quiet", "-m", "initial")
+  git("config", "filter.marker.clean", "touch ran-filter && cat")
+  writeLines("changed content", "README.md")
+  expect_output(p <- projr_build_plan(), "README commit hook")
+  expect_true(p$git$readme_check)
+  expect_false(file.exists("ran-filter"))
+})

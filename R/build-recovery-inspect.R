@@ -372,7 +372,7 @@
   }
   old <- setwd(root)
   on.exit(setwd(old))
-  env <- .set_envvar(c(GIT_OPTIONAL_LOCKS = "0", GIT_NO_LAZY_FETCH = "1"))
+  env <- .git_inspection_env()
   on.exit(.set_envvar(env), add = TRUE)
   dirs <- fs::dir_ls(recovery, all = TRUE, type = "directory")
   attempts <- list()
