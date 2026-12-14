@@ -632,12 +632,133 @@ test_that("failed parallel Quarto document kills sibling workers and names the d
   if (!is.null(held)) filelock::unlock(held)
 })
 
+test_that("standalone GitBook keeps explicit formats and library paths", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+  dir.create("reports")
+  path <- "reports/report.Rmd"
+  writeLines(c("---", "output: html_document", "---"), path)
+  writeLines("bookdown::gitbook: default", "reports/_output.yml")
+  options_for <- function(...) {
+    .build_rmd_render(
+      path,
+      list(...),
+      TRUE,
+      launch = function(fun, args, step) args[[1L]]$output_options
+    )
+  }
+  expect_identical(options_for(), list(lib_dir = NULL, split_by = "none"))
+  expect_null(options_for(output_format = "html_document"))
+  expect_null(options_for(output_format = "all"))
+  custom <- list(lib_dir = "private", toc_depth = 4)
+  expect_identical(
+    options_for(output_options = custom),
+    c(custom, list(split_by = "none"))
+  )
+
+  expect_error(
+    options_for(output_options = list(split_by = "section")),
+    "build.docs-collect: false"
+  )
+  writeLines("bookdown::gitbook: {split_by: chapter}", "reports/_output.yml")
+  expect_error(options_for(), "split_by")
+  expect_identical(
+    options_for(output_options = list(split_by = 0)),
+    list(split_by = 0, lib_dir = NULL)
+  )
+  writeLines("bookdown::gitbook: {lib_dir: libs}", "reports/_output.yml")
+  expect_identical(options_for(), list(split_by = "none"))
+  writeLines("bookdown::gitbook: default", "reports/_output.yml")
+  writeLines(
+    c("", "---", "output:", "  bookdown::gitbook: {lib_dir: assets}", "..."),
+    path
+  )
+  expect_identical(options_for(), list(split_by = "none"))
+  unlink("reports/_output.yml")
+  writeLines(c("---", "output: bookdown::gitbook", "---"), path)
+  expect_identical(options_for(), list(lib_dir = NULL, split_by = "none"))
+  expect_identical(
+    options_for(output_format = "all"),
+    list(lib_dir = NULL, split_by = "none")
+  )
+  writeLines(
+    c("bookdown::gitbook: {toc_depth: 3}", "bookdown::pdf_book: default"),
+    "reports/_output.yml"
+  )
+  expect_identical(options_for(), list(lib_dir = NULL, split_by = "none"))
+  writeLines(
+    c("bookdown::gitbook: default", "html_document: {lib_dir: keep}"),
+    "reports/_output.yml"
+  )
+  expect_null(options_for())
+  unlink("reports/_output.yml")
+  writeLines("build: {docs-collect: false}", "_projr.yml")
+  expect_null(options_for())
+  expect_identical(
+    options_for(output_options = list(split_by = "chapter")),
+    list(split_by = "chapter")
+  )
+})
+
+test_that("R Markdown collects notebook stems and positional output names", {
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+  writeLines(c("---", "title: Report", "---", "", "Body."), "report.nb.Rmd")
+  render <- function(...) {
+    output <- .build_rmd_render(
+      "report.nb.Rmd",
+      list(..., output_options = list(self_contained = FALSE), quiet = TRUE),
+      TRUE,
+      launch = function(fun, args, step) do.call(fun, args)
+    )
+    basename(output[file.exists(output)])
+  }
+  expect_identical(render(), c("report.nb.html", "report_files"))
+  expect_identical(
+    render("html_document", "alternate.html"),
+    c("alternate.html", "alternate_files")
+  )
+  expect_identical(
+    render(output_file = "alternate.NB.html"),
+    c("alternate.NB.html", "alternate.NB_files")
+  )
+})
+
+test_that("renamed HTML does not claim an unrelated companion directory", {
+  skip_if_not_installed("bookdown")
+  skip_if_not(rmarkdown::pandoc_available())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+  writeLines(
+    c("---", "title: Report", "---", "", "# Intro", "", "Body."),
+    "report.Rmd"
+  )
+  dir.create("intro_files")
+  writeLines("private", "intro_files/notes.txt")
+  outputs <- .build_rmd_render(
+    "report.Rmd",
+    list(output_format = bookdown::gitbook(), quiet = TRUE),
+    TRUE,
+    launch = function(fun, args, step) do.call(fun, args)
+  )
+  expect_identical(basename(outputs), "intro.html")
+})
+
 test_that("pipelines and stages with parallel documents validate and collect outputs", {
   skip_if_not_installed("rmarkdown")
+  skip_if_not_installed("bookdown")
   skip_if(!rmarkdown::pandoc_available(), "pandoc not available")
 
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   withr::local_dir(project)
+  # Shared output settings select GitBook for these standalone reports.
+  writeLines("bookdown::gitbook: {toc_depth: 3}", "_output.yml")
+  for (folder in c("libs", "introduction_files")) {
+    dir.create(folder)
+    writeLines("private", file.path(folder, "unrelated.txt"))
+  }
   writeLines(
     c(
       "---",
@@ -645,7 +766,13 @@ test_that("pipelines and stages with parallel documents validate and collect out
       "output: html_document",
       "---",
       "",
-      "Stage A body."
+      "# Introduction",
+      "",
+      "Stage A body.",
+      "",
+      "# Conclusion",
+      "",
+      "End of stage A."
     ),
     "stage-a.Rmd"
   )
@@ -663,7 +790,6 @@ test_that("pipelines and stages with parallel documents validate and collect out
   writeLines('writeLines("post", "post.txt")', "after-stage.R")
 
   config <- .yml_get("default")
-  config$settings$parallel <- list(enabled = TRUE, workers = 2)
   config$pipelines <- list(
     reports = list(
       stages = list(
@@ -674,12 +800,33 @@ test_that("pipelines and stages with parallel documents validate and collect out
     )
   )
   config$dev <- list(steps = list(list(pipeline = "reports")))
-  .yml_set(config)
-
-  expect_true(projr_build_dev(project = project))
-  docs_dir <- projr_path_get_dir("docs", staged = TRUE)
-  expect_true(file.exists(file.path(docs_dir, "stage-a.html")))
-  expect_true(file.exists(file.path(docs_dir, "stage-b.html")))
+  for (workers in 1:2) {
+    config$settings$parallel <- list(enabled = TRUE, workers = workers)
+    .yml_set(config)
+    expect_true(projr_build_dev(project = project))
+    docs <- file.path(withr::local_tempdir(), "moved")
+    expect_true(file.rename(projr_path_get_dir("docs", staged = TRUE), docs))
+    for (report in c("stage-a", "stage-b")) {
+      html <- readLines(file.path(docs, paste0(report, ".html")), warn = FALSE)
+      if (report == "stage-a") {
+        expect_true(any(grepl("End of stage A.", html, fixed = TRUE)))
+      }
+      links <- unlist(regmatches(
+        html,
+        gregexpr('(?:src|href)="[^"]+[.](?:js|css)"', html, perl = TRUE)
+      ))
+      files <- sub('"$', '', sub('^.*="', '', links))
+      local <- files[!grepl("^(https?:)?//", files)]
+      expect_gt(length(local), 0L)
+      expect_true(all(startsWith(local, paste0(report, "_files/"))))
+      expect_true(all(file.exists(file.path(docs, local))))
+    }
+    expect_identical(readLines("libs/unrelated.txt"), "private")
+    expect_identical(readLines("introduction_files/unrelated.txt"), "private")
+    expect_false(
+      "unrelated.txt" %in% basename(list.files(docs, recursive = TRUE))
+    )
+  }
 
   # Downstream stage cannot consume rendered docs produced by parallel doc stage
   config$pipelines$reports$stages$consume <- list(

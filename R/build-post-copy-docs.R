@@ -482,6 +482,15 @@
   } else {
     readLines(path, warn = FALSE)
   }
+  if (tolower(tools::file_ext(path)) == "rmd") {
+    # R Markdown accepts leading blank lines or notebook markers and a ... fence.
+    skip <- grepl("^\\s*(<!-- rnb-\\w*-(begin|end) -->)?\\s*$", txt_vec)
+    txt_vec <- txt_vec[cumsum(!skip) > 0L]
+    if (!grepl("^---\\s*$", txt_vec[1L])) {
+      return(list())
+    }
+    txt_vec[grepl("^[.]{3}\\s*$", txt_vec)] <- "---"
+  }
   .build_frontmatter_lines(txt_vec)
 }
 
