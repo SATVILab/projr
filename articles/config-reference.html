@@ -138,6 +138,7 @@ including with an empty list (<code>[]</code>):
 <code>dev.pipeline</code>, <code>pipelines.&lt;name&gt;.scripts</code>,
 <code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.scripts</code>,
 <code>build.dest</code>, <code>build.source</code>,
+<code>dev.clear-staging</code>,
 <code>build.restrictions.not_behind_remote</code>,
 <code>comp.repos</code> and <code>comp.projects</code>. In the tables
 below, these keys are marked <strong>replaced whole</strong>.</p>
@@ -431,7 +432,8 @@ builds.</td>
 </tr>
 <tr class="odd">
 <td><a href="#profile"><code>profile</code></a></td>
-<td>Profiles to activate. Only in the default and local files.</td>
+<td>Select projr, Quarto and renv profiles. Named files can select
+Quarto and renv only.</td>
 </tr>
 </tbody>
 </table>
@@ -2308,9 +2310,10 @@ by <code><a href="../reference/projr_comp_clone.html">projr_comp_clone()</a></co
 <code>profile</code><a class="anchor" aria-label="anchor" href="#profile"></a>
 </h2>
 <p><code>profile</code> selects profiles when neither the build’s
-<code>profile</code> argument nor an environment variable does. It is
-read only from the default and local files; a named profile file that
-sets it is an error.</p>
+<code>profile</code> argument nor an environment variable does. Only the
+default and local files can select projr profiles. A named file can set
+<code>profile.quarto</code> and <code>profile.renv</code>
+independently.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -2355,11 +2358,12 @@ unless overridden, e.g. with <code>always: []</code>). For Quarto, the
 <code>profile</code> option in <code>args_engine</code> and
 <code>QUARTO_PROFILE</code> take precedence over
 <code>profile.quarto</code>. For renv, <code>RENV_PROFILE</code> takes
-precedence over <code>profile.renv</code> in
-<code>_projr-local.yml</code>, then <code>_projr.yml</code>.
-<code>profile.renv</code> selects one renv profile
-(<code>renv/profiles/&lt;name&gt;/renv.lock</code>) for dependency
-checks, snapshots, child R and render sessions, and
+precedence over <code>profile.renv</code> in all files. For either tool
+the local file takes precedence, followed by selected profiles,
+always-loaded profiles and the default file. A layer can set one tool’s
+profile and inherit the other. <code>profile.renv</code> selects one
+renv profile (<code>renv/profiles/&lt;name&gt;/renv.lock</code>) for
+dependency checks, snapshots, child R and render sessions, and
 <code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code>; projr never initializes renv and errors
 before changing files if the profile has no lockfile or activation. See
 <a href="configuration.html#renv-profiles">renv profiles</a>.</p>
@@ -2580,9 +2584,9 @@ to.</td>
 <code>projr</code> is reserved.</td>
 </tr>
 <tr class="even">
-<td>Profile file containing <code>profile</code>
-</td>
-<td>Error. Only the default and local files can set it.</td>
+<td>Named profile selecting another projr profile</td>
+<td>Error. Only the default and local files can select projr
+profiles.</td>
 </tr>
 <tr class="odd">
 <td>Unknown top-level keys</td>

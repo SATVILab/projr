@@ -149,13 +149,14 @@ Key architectural patterns:
     or a mapping with `default` and/or `always`. `always` profiles are
     always merged in below selected profiles (`default`, `PROJR_PROFILE`
     or build `profile`), with `default` and `always` resolved
-    independently across the local and default files. `profile.renv`
-    names a single renv profile (precedence: `RENV_PROFILE`, local file,
-    default file). Precedence for selected profiles: build `profile`
-    argument or `args_engine`, then
-    `PROJR_PROFILE`/`QUARTO_PROFILE`/`RENV_PROFILE`, then the local
-    file, then the default file. A named profile file must not contain
-    `profile`.
+    independently across the local and default files. Resolve projr
+    selection first. A named file can set only `profile.quarto` and
+    `profile.renv` inside `profile`. Resolve each tool independently
+    from the local file, selected profiles, always-loaded profiles, then
+    the base file. Environment overrides take priority over files,
+    one-off arguments take priority over the environment. Quarto accepts
+    multiple profiles and renv accepts one. Keep recorded tool profiles
+    for fresh replay.
 - **Directory paths**: Require a default configuration at the root or in
   `.projr/config/`. On the first build, write the starter at the project
   root if both supported locations lack a base YAML. The starter

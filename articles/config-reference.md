@@ -39,9 +39,10 @@ lower value. The following keys always replace lower layers whole,
 including with an empty list (`[]`): `files.<group>.paths`,
 `build.scripts`, `dev.scripts`, `build.pipeline`, `dev.pipeline`,
 `pipelines.<name>.scripts`, `pipelines.<name>.stages.<stage>.scripts`,
-`build.dest`, `build.source`, `build.restrictions.not_behind_remote`,
-`comp.repos` and `comp.projects`. In the tables below, these keys are
-marked **replaced whole**.
+`build.dest`, `build.source`, `dev.clear-staging`,
+`build.restrictions.not_behind_remote`, `comp.repos` and
+`comp.projects`. In the tables below, these keys are marked **replaced
+whole**.
 
 Profiles are selected by the build’s `profile` argument, then the
 `PROJR_PROFILE` environment variable (comma- or semicolon-separated),
@@ -293,7 +294,7 @@ rejects any other top-level key.
 | [`parameters`](#parameters) | Project-specific values for scripts. |
 | [`metadata`](#metadata) | Project title, description and authors. |
 | [`comp`](#comp) | Projects built together as a compendium. |
-| [`profile`](#profile) | Profiles to activate. Only in the default and local files. |
+| [`profile`](#profile) | Select projr, Quarto and renv profiles. Named files can select Quarto and renv only. |
 
 ## `directories`
 
@@ -753,8 +754,9 @@ order](https://satvilab.github.io/projr/articles/configuration.html#building-sev
 ## `profile`
 
 `profile` selects profiles when neither the build’s `profile` argument
-nor an environment variable does. It is read only from the default and
-local files; a named profile file that sets it is an error.
+nor an environment variable does. Only the default and local files can
+select projr profiles. A named file can set `profile.quarto` and
+`profile.renv` independently.
 
 | Form | Meaning |
 |----|----|
@@ -771,9 +773,11 @@ The local file’s value takes precedence over the default file’s
 keeps the base file’s `always` unless overridden, e.g. with
 `always: []`). For Quarto, the `profile` option in `args_engine` and
 `QUARTO_PROFILE` take precedence over `profile.quarto`. For renv,
-`RENV_PROFILE` takes precedence over `profile.renv` in
-`_projr-local.yml`, then `_projr.yml`. `profile.renv` selects one renv
-profile (`renv/profiles/<name>/renv.lock`) for dependency checks,
+`RENV_PROFILE` takes precedence over `profile.renv` in all files. For
+either tool the local file takes precedence, followed by selected
+profiles, always-loaded profiles and the default file. A layer can set
+one tool’s profile and inherit the other. `profile.renv` selects one
+renv profile (`renv/profiles/<name>/renv.lock`) for dependency checks,
 snapshots, child R and render sessions, and
 [`projr_reproduce()`](https://satvilab.github.io/projr/reference/projr_reproduce.md);
 projr never initializes renv and errors before changing files if the
@@ -829,7 +833,7 @@ for the full list of environment variables.
 | `remotes.<type>.<title>.source` | Error. Select sources with `build.source`. |
 | `build.dest: false`, `build.source: false` | Error. Use `[]` to select no remotes. |
 | `directories.project`, `directories.projr` | Error. `project` always means the project root; `projr` is reserved. |
-| Profile file containing `profile` | Error. Only the default and local files can set it. |
+| Named profile selecting another projr profile | Error. Only the default and local files can select projr profiles. |
 | Unknown top-level keys | Error from [`projr_yml_check()`](https://satvilab.github.io/projr/reference/projr_yml_check.md). |
 | `build.package` | Ignored. Delete it. |
 | `build.restrictions.not_behind` | Still read as `not_behind_git`. |
