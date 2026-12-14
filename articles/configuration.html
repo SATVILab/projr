@@ -640,32 +640,36 @@ phases.</td>
 </tr>
 <tr class="even">
 <td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;</code></td>
-<td>Specify <code>steps</code>, optional stage <code>hooks</code>
-(<code>pre</code>, <code>post</code>, <code>both</code>), and
-<code>inputs</code> and <code>outputs</code> as labels from
-<code>directories</code>. At least one output is required unless
-<code>always-run: true</code>.</td>
+<td>Specify <code>steps</code> and optional stage <code>hooks</code>
+(<code>pre</code>, <code>post</code>, <code>both</code>). Use
+<code>raw</code> for inputs and <code>output</code> for results. Both
+accept directory labels or a mapping with <code>directories</code>
+and/or <code>files</code>.</td>
 </tr>
 <tr class="odd">
-<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.files</code></td>
-<td>File paths or globs from the project root for additional
-dependencies, such as a sourced R file or a parameter file. Each entry
-must match an existing file.</td>
+<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.raw.files</code></td>
+<td>Use a file group name, a project-relative path or a glob. An exact
+group name takes precedence. Use <code>./</code> to force a path.</td>
 </tr>
 <tr class="even">
-<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.always-run</code></td>
-<td>Set to <code>true</code> for work with external effects or
-dependencies that cannot be fingerprinted. Defaults to
-<code>false</code>.</td>
+<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.output.files</code></td>
+<td>Use output group names registered under top-level
+<code>files</code>.</td>
 </tr>
 <tr class="odd">
+<td><code>pipelines.&lt;name&gt;.stages.&lt;stage&gt;.reuse</code></td>
+<td>Defaults to <code>false</code>, so the stage runs on every build.
+Set to <code>true</code> to allow reuse of verified results. This
+requires at least one declared output.</td>
+</tr>
+<tr class="even">
 <td><code>build.readme</code></td>
 <td>Render the root README.Rmd during production builds (default
 <code>true</code>). Set to <code>false</code> to skip rendering. Builds
 that commit with command-line Git check for a stale README when the
 usethis pre-commit hook is installed.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>build.execute-notebooks</code></td>
 <td>Defaults to <code>true</code> in both build modes. Set to
 <code>false</code> to use Quarto’s usual notebook execution settings. A
@@ -718,10 +722,11 @@ Inheriting the production sequence in development skips pipeline and
 stage hooks. For one build, replace the whole sequence with the
 <code>steps</code> argument or use <code>pipeline</code> alone to select
 just the named pipelines.</p>
-<p>For an analysis that feeds a report, declare the analysis output as a
-report input. Pass <code>force_stages = TRUE</code> to run all selected
-stages once, or pass qualified names such as <code>"primary:fit"</code>
-to force specific stages. See the <a href="scripts-and-hooks.html#dependency-aware-stages">worked stage
+<p>Declare stages in execution order. For an analysis that feeds a
+report, put the analysis first and list its output under the report’s
+<code>raw</code> key. Pass <code>force_stages = TRUE</code> to run all
+selected stages once, or pass qualified names such as
+<code>"primary:fit"</code> to force specific stages. See the <a href="scripts-and-hooks.html#dependency-aware-stages">worked stage
 example</a>.</p>
 <p>For example, suppose a Quarto project has the following
 selection.</p>

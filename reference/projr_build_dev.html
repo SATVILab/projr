@@ -169,7 +169,7 @@ may also need approval through <code><a href="projr_path_allow.html">projr_path_
 <dt id="arg-force-stages">force_stages<a class="anchor" aria-label="anchor" href="#arg-force-stages"></a></dt>
 <dd><p>Run all selected stages afresh with <code>TRUE</code>, or supply
 exact pipeline-qualified names such as <code>"primary:fit"</code>. The default
-<code>FALSE</code> reuses stages whose declared inputs and outputs still match.</p></dd>
+<code>FALSE</code> permits reuse only for stages with <code>reuse: true</code> and matching inputs and outputs.</p></dd>
 
 
 <dt id="arg-clear-staging">clear_staging<a class="anchor" aria-label="anchor" href="#arg-clear-staging"></a></dt>

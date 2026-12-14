@@ -530,10 +530,10 @@ hooks. Read the latest production selection with
 selected pipelines’ hooks in selection order. Here
 <code>hooks/setup.R</code> runs before
 <code>hooks/check-inputs.R</code>, even though <code>hooks</code>
-appears below <code>steps</code>. Moving mapping keys has no effect. A
-repeated hook runs once per phase at its first position. Pipeline hooks
-support <code>pre</code>, <code>post-output</code>, <code>post</code>
-and <code>both</code>.</p>
+appears below <code>steps</code>. Moving the <code>hooks</code> key has
+no effect. A repeated hook runs once per phase at its first position.
+Pipeline hooks support <code>pre</code>, <code>post-output</code>,
+<code>post</code> and <code>both</code>.</p>
 <p>Development builds use <code>dev.hooks</code> independently of the
 step selection. Remove <code>dev.steps</code> from the example to
 inherit the full production sequence while skipping production, pipeline
@@ -559,16 +559,18 @@ model, and <code>report.qmd</code> reads it.</p>
 <span id="cb19-8"><a href="#cb19-8" tabindex="-1"></a><span class="at">    </span><span class="fu">stages</span><span class="kw">:</span></span>
 <span id="cb19-9"><a href="#cb19-9" tabindex="-1"></a><span class="at">      </span><span class="fu">fit</span><span class="kw">:</span></span>
 <span id="cb19-10"><a href="#cb19-10" tabindex="-1"></a><span class="at">        </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> fit.R</span></span>
-<span id="cb19-11"><a href="#cb19-11" tabindex="-1"></a><span class="at">        </span><span class="fu">inputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">]</span></span>
-<span id="cb19-12"><a href="#cb19-12" tabindex="-1"></a><span class="at">        </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">R/model.R</span><span class="kw">,</span><span class="at"> parameters.yml</span><span class="kw">]</span></span>
-<span id="cb19-13"><a href="#cb19-13" tabindex="-1"></a><span class="at">        </span><span class="fu">outputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cache-fit</span><span class="kw">]</span></span>
-<span id="cb19-14"><a href="#cb19-14" tabindex="-1"></a><span class="at">      </span><span class="fu">report</span><span class="kw">:</span></span>
-<span id="cb19-15"><a href="#cb19-15" tabindex="-1"></a><span class="at">        </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> report.qmd</span></span>
-<span id="cb19-16"><a href="#cb19-16" tabindex="-1"></a><span class="at">        </span><span class="fu">inputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">cache-fit</span><span class="kw">]</span></span>
-<span id="cb19-17"><a href="#cb19-17" tabindex="-1"></a><span class="at">        </span><span class="fu">outputs</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">docs</span><span class="kw">]</span></span>
-<span id="cb19-18"><a href="#cb19-18" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb19-19"><a href="#cb19-19" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span></span>
-<span id="cb19-20"><a href="#cb19-20" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> primary</span></span></code></pre></div>
+<span id="cb19-11"><a href="#cb19-11" tabindex="-1"></a><span class="at">        </span><span class="fu">raw</span><span class="kw">:</span></span>
+<span id="cb19-12"><a href="#cb19-12" tabindex="-1"></a><span class="at">          </span><span class="fu">directories</span><span class="kw">:</span><span class="at"> raw-data</span></span>
+<span id="cb19-13"><a href="#cb19-13" tabindex="-1"></a><span class="at">          </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">R/model.R</span><span class="kw">,</span><span class="at"> parameters.yml</span><span class="kw">]</span></span>
+<span id="cb19-14"><a href="#cb19-14" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="at"> cache-fit</span></span>
+<span id="cb19-15"><a href="#cb19-15" tabindex="-1"></a><span class="at">        </span><span class="fu">reuse</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb19-16"><a href="#cb19-16" tabindex="-1"></a><span class="at">      </span><span class="fu">report</span><span class="kw">:</span></span>
+<span id="cb19-17"><a href="#cb19-17" tabindex="-1"></a><span class="at">        </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> report.qmd</span></span>
+<span id="cb19-18"><a href="#cb19-18" tabindex="-1"></a><span class="at">        </span><span class="fu">raw</span><span class="kw">:</span><span class="at"> cache-fit</span></span>
+<span id="cb19-19"><a href="#cb19-19" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="at"> docs</span></span>
+<span id="cb19-20"><a href="#cb19-20" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb19-21"><a href="#cb19-21" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span></span>
+<span id="cb19-22"><a href="#cb19-22" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">pipeline</span><span class="kw">:</span><span class="at"> primary</span></span></code></pre></div>
 <p>For a small example, put <code>predictors: [age, baseline]</code> in
 <code>parameters.yml</code> and the columns <code>outcome</code>,
 <code>age</code> and <code>baseline</code> in
@@ -598,13 +600,15 @@ label for an intermediate you want to reuse after build cleanup. Reuse
 requires the expected files to be present for the current build.</p>
 <p>A stage’s <code>steps</code> list can include <a href="#parallel-script-groups">parallel groups</a>. Include every
 branch’s declared <code>writes</code> label in the stage’s
-<code>outputs</code>.</p>
-<p>Each selected stage runs after the stages that produce its input
-labels. Declaration order breaks ties between ready stages. Inline
-scripts and plain pipelines keep their positions. A stage’s
-<code>hooks.pre</code> and <code>hooks.post</code> surround its scripts
-and are skipped with the stage. <code>hooks.both</code> runs in each
-phase. Pipeline and build hooks keep their existing phases.</p>
+<code>output</code>.</p>
+<p>Stages run in declaration order. Put <code>fit</code> before
+<code>report</code> because <code>report</code> reads
+<code>cache-fit</code>. Reversing them fails before any hook runs, even
+if a previous fit is still on disk. Inline scripts and plain pipelines
+keep their positions. A stage’s <code>hooks.pre</code> and
+<code>hooks.post</code> surround its scripts and are skipped with the
+stage. <code>hooks.both</code> runs in each phase. Pipeline and build
+hooks keep their existing phases.</p>
 <p>A stage owns its entire output directory. Give stages separate,
 non-overlapping directories. Place the members of a Quarto or Bookdown
 project in a single stage. Document stages render on every build, and
@@ -612,15 +616,26 @@ projr collects their documents after all stages have finished. Give the
 render stage ownership of <code>docs</code> when declaring that output.
 Raw labels are inputs. Use a cache or output label for material that
 another stage needs during the build.</p>
-<p>List every additional file that affects your result under
-<code>files</code>. A stage that reads the current build version or
-UUID, the clock, a live service, unseeded random numbers or other
-unrecorded state should set <code>always-run: true</code>. R stages need
-a pinned R environment with <code>renv.lock</code> for reuse. Python
-stages need <code>uv.lock</code>. Stage records are local to the
-checkout, build mode and profiles. Use
-<code>projr_build_dev(force_stages = TRUE)</code> to execute all stages
-on the next development build or
+<p>List extra dependencies under <code>raw.files</code>. A name matching
+a group under top-level <code>files</code> selects every member.
+Otherwise projr looks for a path or glob relative to the project root.
+Use <code>./raw-parameters</code> to read a file named
+<code>raw-parameters</code> when a group has that name. Declaring a path
+here does not fetch, archive or ignore it. To pass a managed output file
+to a later stage, register an output group under top-level
+<code>files</code> and use its name in the producer’s
+<code>output.files</code> and the consumer’s <code>raw.files</code>.</p>
+<p>Every stage runs by default. Set <code>reuse: true</code> only when
+the declared inputs account for the result and the stage has at least
+one declared output. Leave reuse off for work that depends on the clock,
+unseeded randomness, a live service or the current build version. With
+<code>clear-output: post</code>, projr reruns a stage if clearing would
+remove its only copy of the result. Use <code><a href="../reference/projr_path_get.html">projr_path_get()</a></code> to
+write staged outputs. R stages need a pinned R environment with
+<code>renv.lock</code> for reuse. Python stages need
+<code>uv.lock</code>. Stage records are local to the checkout, build
+mode and profiles. Use <code>projr_build_dev(force_stages = TRUE)</code>
+to execute all stages on the next development build or
 <code>projr_build_dev(force_stages = "primary:fit")</code> to rerun the
 fit. The production helpers accept the same argument.
 <code><a href="../reference/projr_reproduce.html">projr_reproduce()</a></code> runs every selected stage afresh.</p>

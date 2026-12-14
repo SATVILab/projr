@@ -168,7 +168,8 @@ projr_build_patch(
 
   Run all selected stages afresh with `TRUE`, or supply exact
   pipeline-qualified names such as `"primary:fit"`. The default `FALSE`
-  reuses stages whose declared inputs and outputs still match.
+  permits reuse only for stages with `reuse: true` and matching inputs
+  and outputs.
 
 - steps:
 

@@ -417,7 +417,7 @@ library and restore the calling session on exit.
   for document outputs/intermediates (including unrun documents), are
   never hashed/staged/cleared/archived or used as stage inputs/outputs,
   and can be referenced as `@<label>/...` in `build.steps`, `dev.steps`,
-  `pipelines`, `stages` (`steps`, `hooks`, `files`), and hooks. Keep
+  `pipelines`, `stages` (`steps`, `hooks`, `raw.files`), and hooks. Keep
   each renderer’s default code execution directory and honor its native
   options, including Quarto’s `execute-dir` and R Markdown’s
   `knit_root_dir`. Run Quarto synchronously so output collection and
@@ -459,18 +459,33 @@ library and restore the calling session on exit.
   and optional `hooks` (`pre`, `post-output`, `post`, `both`). Reject
   names containing `:` or `,`. Only build and dev lists can contain
   `- pipeline: name` entries. Expand them in place, preserving scripts
-  and documents before, between and after pipelines. Mapping key order
-  must never affect this sequence.
+  and documents before, between and after pipelines. The position of
+  `hooks` relative to `steps` must never affect this sequence.
 - A pipeline may define `stages.<name>` in place of `steps`. Each stage
-  has ordered `steps`, optional pre/post/both hooks, input/output
-  directory labels, optional project-relative `files` (paths or globs
-  for code and parameters), and an optional `always-run` flag. Require
-  at least one output for a reusable stage. Compile the selected graph
-  before hooks and file changes, ordering producers before consumers and
-  breaking ties by declaration order. Plain pipelines and inline scripts
-  keep their positions. Reject cycles, unknown labels, multiple
-  producers, overlapping paths, a renderer project split across stages,
-  and consumption of a renderer’s collected docs inside the graph.
+  has ordered `steps` and optional pre/post/both hooks. Preserve stage
+  declaration order. Before hooks or writes, reject any producer that
+  does not precede its consumer, naming both stages and the label.
+  Reject cycles, unknown labels, multiple producers, overlapping paths,
+  a renderer project split across stages, and consumption of a
+  renderer’s collected docs inside the graph.
+- Stage `raw` and `output` accept directory labels or mappings of
+  `directories` and `files`. Resolve `raw.files` as exact file groups
+  first, then project-relative paths or globs (`./` forces a path).
+  Require registered output groups for `output.files`. Reject
+  independent file dependencies that collide with managed outputs,
+  including production README intermediates and assets. Check
+  predictable failures before downloads. Recheck file membership after
+  pre-hooks and predecessors, allowing generated inputs from earlier
+  stages.
+- Run every stage by default. Require declared outputs for
+  `reuse: true`. Reuse only successful stages whose complete signatures
+  and available physical outputs match and whose results survive
+  clearing. Commit reusable records under Git-ignored `.projr/stages/`
+  at build success, separately per build mode and profile. Honor the
+  one-build `force_stages` override (true or exact qualified stage IDs).
+  Report each decision, preserve build-wide hooks, always render
+  document stages for the final collection, and rerun all selected
+  stages during reproduction.
 - Top-level `files` groups accept named literal paths and unnamed
   project-relative wildcards. Expand each pattern in byte order and keep
   each member once with its alias. Use `**` for recursion. Exclude
@@ -480,19 +495,6 @@ library and restore the calling session on exit.
   ignore and clearing settings to the actual members. Resolve incoming
   names after source mapping. Use the recorded members for historical
   retrieval, even when today’s matches differ.
-- Before hooks or clearing, reject selected stage files declared as
-  individual outputs. They may also be raw files. Check declared files
-  against the independent production README render’s outputs,
-  intermediates and companion directories even with an empty script
-  selection.
-- Check inputs after outer pre-hooks and predecessors. Reuse only
-  successful stages whose complete signatures and available physical
-  outputs match. Commit reusable records under Git-ignored
-  `.projr/stages/` at build success, separately per build mode and
-  profile. Honor the one-build `force_stages` override (true or exact
-  qualified stage IDs). Report each decision, preserve build-wide hooks,
-  always render document stages for the final collection, and rerun all
-  selected stages during reproduction.
 - Expand pipeline globs in definition order. Run each pipeline once at
   its first match. Reject unknown selections before hooks, scripts or
   file changes. A profile replaces each build, dev, pipeline or stage

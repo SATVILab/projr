@@ -438,9 +438,10 @@ separately in archive `content`.
 | `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/staging/v<version>/`) after it succeeds. Production builds always clear theirs. |
 | `build.hooks`, `dev.hooks` | Each accepts `pre`, `post-output`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
 | `pipelines.<name>` | Define an ordered `steps` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
-| `pipelines.<name>.stages.<stage>` | Specify `steps`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
-| `pipelines.<name>.stages.<stage>.files` | File paths or globs from the project root for additional dependencies, such as a sourced R file or a parameter file. Each entry must match an existing file. |
-| `pipelines.<name>.stages.<stage>.always-run` | Set to `true` for work with external effects or dependencies that cannot be fingerprinted. Defaults to `false`. |
+| `pipelines.<name>.stages.<stage>` | Specify `steps` and optional stage `hooks` (`pre`, `post`, `both`). Use `raw` for inputs and `output` for results. Both accept directory labels or a mapping with `directories` and/or `files`. |
+| `pipelines.<name>.stages.<stage>.raw.files` | Use a file group name, a project-relative path or a glob. An exact group name takes precedence. Use `./` to force a path. |
+| `pipelines.<name>.stages.<stage>.output.files` | Use output group names registered under top-level `files`. |
+| `pipelines.<name>.stages.<stage>.reuse` | Defaults to `false`, so the stage runs on every build. Set to `true` to allow reuse of verified results. This requires at least one declared output. |
 | `build.readme` | Render the root README.Rmd during production builds (default `true`). Set to `false` to skip rendering. Builds that commit with command-line Git check for a stale README when the usethis pre-commit hook is installed. |
 | `build.execute-notebooks` | Defaults to `true` in both build modes. Set to `false` to use Quarto’s usual notebook execution settings. A notebook can also opt out with `execute: {enabled: false}` in its first Markdown or raw cell. |
 
@@ -486,10 +487,11 @@ and stage hooks. For one build, replace the whole sequence with the
 `steps` argument or use `pipeline` alone to select just the named
 pipelines.
 
-For an analysis that feeds a report, declare the analysis output as a
-report input. Pass `force_stages = TRUE` to run all selected stages
-once, or pass qualified names such as `"primary:fit"` to force specific
-stages. See the [worked stage
+Declare stages in execution order. For an analysis that feeds a report,
+put the analysis first and list its output under the report’s `raw` key.
+Pass `force_stages = TRUE` to run all selected stages once, or pass
+qualified names such as `"primary:fit"` to force specific stages. See
+the [worked stage
 example](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#dependency-aware-stages).
 
 For example, suppose a Quarto project has the following selection.
