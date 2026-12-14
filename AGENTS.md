@@ -65,7 +65,8 @@ investigation and review. Prefer Astra 6.3 medium for routine implementation
 where available. Increase effort for complex changes or those spanning
 several parts of the package. Give each review to a fresh independent agent
 at xhigh or ultra. These choices apply to workers. Leave the coordinator's
-own effort unchanged.
+own effort unchanged. When assigning work in an older worktree, pass on any
+newer instructions from the operator or the main branch.
 
 Coordinate local testing across all workers. Keep implementation, review and
 CI moving in parallel. Start independent work as soon as it is ready. Run
@@ -549,7 +550,10 @@ unless they are redundant, obsolete or better addressed by a simpler design.
 Record newly discovered bugs with a short reproducer or other evidence and
 explain the impact. Fix confirmed bugs within the scope of the task when
 appropriate, with a focused regression test. Track unrelated bugs separately.
-Investigate plausible risks in proportion to their impact. Do not let
+Investigate plausible risks in proportion to their impact. If a failure
+could erase research data, expose private files or silently change results,
+probe it even before anyone reports it. For minor concerns, start with a
+quick check and move on unless the evidence warrants more work. Do not let
 speculative edge cases expand the work indefinitely.
 
 Keep scientific assumptions, statistical methods, data transformations
