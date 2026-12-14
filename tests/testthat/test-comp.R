@@ -136,12 +136,18 @@ test_that("compendium reports read producer inputs across moves and retries", {
     R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)
   ))
   package <- getNamespaceInfo(asNamespace("projr"), "path")
-  load_source <- if (file.exists(file.path(package, "R", "comp.R"))) {
+  load_package <- if (file.exists(file.path(package, "R", "comp.R"))) {
     # The child normally loads the package installed in its own project.
     # When testing a source checkout, expose that same version via its profile.
     sprintf(
       "pkgload::load_all(%s, compile = FALSE, quiet = TRUE)",
       encodeString(package, quote = '"')
+    )
+  } else {
+    # The check library may be absent from the child's search path.
+    sprintf(
+      ".libPaths(c(%s, .libPaths()))",
+      encodeString(dirname(package), quote = '"')
     )
   }
   writeLines(
@@ -149,11 +155,11 @@ test_that("compendium reports read producer inputs across moves and retries", {
     file.path(root, ".Rprofile")
   )
   writeLines(
-    c(load_source, "Sys.setenv(COMP_FIXTURE_CHECKOUT = 'Analysis')"),
+    c(load_package, "Sys.setenv(COMP_FIXTURE_CHECKOUT = 'Analysis')"),
     file.path(analysis, ".Rprofile")
   )
   writeLines(
-    c(load_source, "Sys.setenv(COMP_FIXTURE_CHECKOUT = 'Report')"),
+    c(load_package, "Sys.setenv(COMP_FIXTURE_CHECKOUT = 'Report')"),
     file.path(report, ".Rprofile")
   )
   writeLines(
