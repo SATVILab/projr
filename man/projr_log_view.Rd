@@ -53,10 +53,11 @@ writeLines(
   "analysis.R"
 )
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE)}
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+\dontshow{tryCatch(}
 projr_build_dev(project = dir)
+\dontshow{, finally = options(old_opt))}
 projr_log_view()
-\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

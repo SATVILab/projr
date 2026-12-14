@@ -115,9 +115,11 @@ writeLines(
   "make.R"
 )
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE)}
 # Builds take a few seconds
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+\dontshow{tryCatch(}
 projr_build_patch(project = producer)
+\dontshow{, finally = options(old_opt))}
 
 # A consumer project that reads the producer's output as raw data
 consumer <- file.path(tempdir(), "projr-example-consumer")
@@ -133,7 +135,6 @@ projr_source()
 list.files("_raw_data")
 setwd(producer)
 unlink(consumer, recursive = TRUE)
-\dontshow{options(old_opt)}
 }
 setwd(old_wd)
 unlink(producer, recursive = TRUE)

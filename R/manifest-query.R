@@ -70,21 +70,25 @@
 #'   "analysis.R"
 #' )
 #' \donttest{
-#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' # Builds take a few seconds
+#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+#' \dontshow{tryCatch(}
 #' projr_build_patch(msg = "First build", project = dir)
+#' \dontshow{, finally = options(old_opt))}
 #' writeLines(
 #'   'writeLines("changed", projr::projr_path_get("output", "result.txt"))',
 #'   "analysis.R"
 #' )
+#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+#' \dontshow{tryCatch(}
 #' projr_build_patch(msg = "Second build", project = dir)
+#' \dontshow{, finally = options(old_opt))}
 #'
 #' # Files added, modified or removed between the two builds
 #' projr_manifest_changes()
 #' projr_manifest_changes(label = "output")
 #' projr_manifest_range(projr_buildlog()$version)
 #' projr_manifest_last_change()
-#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
@@ -560,15 +564,16 @@ projr_manifest_last_change <- function(version = NULL) {
 #'   "analysis.R"
 #' )
 #' \donttest{
-#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' # Builds take a few seconds
+#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+#' \dontshow{tryCatch(}
 #' projr_build_patch(msg = "First build", project = dir)
+#' \dontshow{, finally = options(old_opt))}
 #' version <- projr_version_get()
 #' projr_manifest_file_last_change("result.txt", label = "output")
 #' projr_manifest_file_history("result.txt", label = "output")
 #' projr_manifest_file_first("result.txt", label = "output")
 #' projr_manifest_file_changed("result.txt", "output", version_from = version)
-#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)

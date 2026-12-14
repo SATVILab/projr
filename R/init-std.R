@@ -71,8 +71,8 @@
 #' dir.create(dir)
 #' old_wd <- setwd(dir)
 #'
-#' # The standard project files, without Git or prompts
-#' projr_init(git = FALSE, interactive = FALSE)
+#' # Use a Markdown README so setup needs no renderer
+#' projr_init(git = FALSE, readme_rmd = FALSE, interactive = FALSE)
 #' list.files(all.files = TRUE, no.. = TRUE)
 #'
 #' setwd(old_wd)

@@ -121,12 +121,13 @@
 #' )
 #'
 #' \donttest{
-#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' # Run analysis.R, bump the patch version and move its output to _output
+#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+#' \dontshow{tryCatch(}
 #' projr_build_patch(msg = "First build", project = dir)
+#' \dontshow{, finally = options(old_opt))}
 #' projr_version_get()
 #' list.files("_output")
-#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
@@ -342,11 +343,12 @@ projr_build_patch <- function(
 #' )
 #'
 #' \donttest{
-#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
 #' # Run analysis.R; the output stays in staging
+#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
+#' \dontshow{tryCatch(}
 #' projr_build_dev(project = dir)
+#' \dontshow{, finally = options(old_opt))}
 #' projr_path_get("output", "result.txt")
-#' \dontshow{options(old_opt)}
 #' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)

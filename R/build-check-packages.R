@@ -49,7 +49,10 @@
 #'   "_projr.yml"
 #' )
 #'
+#' \dontshow{old_opt <- options(repos = character())}
+#' \dontshow{tryCatch(}
 #' projr_build_check_packages()
+#' \dontshow{, finally = options(old_opt))}
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_build_check_packages <- function(
