@@ -18,7 +18,12 @@ instructions outside the markers. The helper stops if the markers are
 duplicated, incomplete or reversed.
 }
 \examples{
-\dontrun{
+dir <- tempfile()
+dir.create(dir)
+old_wd <- setwd(dir)
+file.create("_projr.yml")
 projr_agentsmd_add_projify()
-}
+file.exists("AGENTS.md")
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 }

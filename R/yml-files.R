@@ -13,6 +13,15 @@
 #' @return A character vector of file paths.
 #' @seealso [projr_path_get_dir()]
 #' @export
+#' @examples
+#' dir <- tempfile()
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' writeLines("files: {raw: ['*.csv', {notes: notes.txt}]}", "_projr.yml")
+#' writeLines("value", "survey.csv")
+#' projr_path_get_files("files-raw")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_path_get_files <- function(
   label,
   format = c("auto", "relative", "absolute")

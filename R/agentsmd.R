@@ -9,9 +9,14 @@
 #' @return The path to AGENTS.md, invisibly.
 #' @export
 #' @examples
-#' \dontrun{
+#' dir <- tempfile()
+#' dir.create(dir)
+#' old_wd <- setwd(dir)
+#' file.create("_projr.yml")
 #' projr_agentsmd_add_projify()
-#' }
+#' file.exists("AGENTS.md")
+#' setwd(old_wd)
+#' unlink(dir, recursive = TRUE)
 projr_agentsmd_add_projify <- function() {
   root <- .path_get()
   path <- file.path(root, "AGENTS.md")

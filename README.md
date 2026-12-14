@@ -10,6 +10,11 @@
 Run an R analysis, save the files for each version, and restore the inputs
 when you want to reproduce a result.
 
+Git can tell you which script produced a figure. If the data live outside
+Git and have changed since then, you also need the files that script read.
+projr records file hashes for each build, so you can restore the matching
+inputs from an archive and check whether the new figure matches the original.
+
 ## Build and save a version
 
 In a GitHub project, put the original inputs in `_raw_data/` and have your
@@ -62,6 +67,21 @@ Follow the [worked example](https://satvilab.github.io/projr/articles/get-starte
 to publish and reproduce a small analysis. The [configuration key reference](https://satvilab.github.io/projr/articles/config-reference.html)
 lists the available settings and the [function reference](https://satvilab.github.io/projr/reference/index.html)
 documents the R functions.
+
+## Related tools
+
+| For this task | Consider |
+| --- | --- |
+| Skip work in an R pipeline when its dependencies are unchanged | [targets](https://docs.ropensci.org/targets/) |
+| Record and restore the R packages a project uses | [renv](https://rstudio.github.io/renv/) |
+| Publish versioned analysis results as a website | [workflowr](https://workflowr.github.io/workflowr/) |
+| Version datasets and models alongside Git | [DVC](https://doc.dvc.org/start) |
+| Track inputs, outputs and dependencies between analyses | [orderly](https://mrc-ide.github.io/orderly/) |
+
+Use projr when you want to keep your existing scripts and reports and give
+the whole project a version you can restore and check. For example, an R
+script can run a targets pipeline using your renv library. projr can archive
+the input files and finished report together for that build.
 
 ## Getting help
 

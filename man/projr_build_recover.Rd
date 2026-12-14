@@ -43,6 +43,7 @@ effects cannot be reversed. A completed build must be preserved. Use
 }
 \examples{
 \dontrun{
+# Needs a recovery snapshot from an interrupted build
 preview <- projr_build_recover()
 projr_build_recover(project = ".", confirm = preview$confirm)
 }

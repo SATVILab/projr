@@ -45,10 +45,8 @@
 #' then only `cite: TRUE` or `cite: FALSE` is written to `_projr.yml`.
 #' Default is `TRUE`.
 #' @param simplify_default logical.
-#' If `TRUE`, then if all the settings are the same
-#' and equl to the default (`FALSE`),
-#' then the settings are not recorded in the `projr`
-#' configuration file (as the default will be equal to it).
+#' If `TRUE`, omit the citation settings from the configuration file
+#' when they all have their default value (`FALSE`).
 #' @param profile character.
 #' The profile to write to.
 #' Default is "default", in which case it writes to `_projr.yml`.

@@ -20,6 +20,7 @@
 #' @export
 #' @examples
 #' \dontrun{
+#' # Writes a lockfile for an analysis and can require network access
 #' projr_packages_snapshot()
 #' }
 projr_packages_snapshot <- function(profile = NULL) {

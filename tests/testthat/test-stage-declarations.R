@@ -140,48 +140,57 @@ test_that("only a real earlier step, pre-hook or matching fetch defers missing i
   expect_identical(readLines("runs"), "fit")
 })
 
-test_that("post clearing never loses a directly written stage report", {
+test_that("post clearing keeps a downstream report when the model is reused or forced", {
+  skip_if(.is_test_cran())
+  withr::local_envvar(PROJR_CLEAR_OUTPUT = NA)
   config <- .stage_fixture()
   config$files <- NULL
   config$pipelines <- list(
     study = list(
       stages = list(
-        fit = list(
-          steps = "fit.R",
-          output = "docs"
-        )
+        fit = list(steps = "fit.R", output = "cache-fit"),
+        report = list(steps = "report.R", raw = "cache-fit", output = "docs")
       )
     )
   )
   config$remotes <- list(local = list(store = list(path = "archive")))
   config$build$dest <- list(store = list(content = "docs"))
-  local_mocked_bindings(.stage_software = function(...) list(pinned = TRUE))
+  config$build[["clear-output"]] <- "post"
+  writeLines('{"R":{"Version":"4.1.0"},"Packages":{}}', "renv.lock")
   cat(
-    "dir.create('reports', showWarnings = FALSE)\nwriteLines('correct report', 'reports/report.txt')\n",
+    "dir.create('fit', showWarnings = FALSE)\nwriteLines('correct', 'fit/model')\n",
     file = "fit.R",
     append = TRUE
+  )
+  writeLines(
+    c(
+      "cat('report\\n', file = 'report-runs', append = TRUE)",
+      "dir.create('reports', showWarnings = FALSE)",
+      "writeLines(paste(readLines('fit/model'), 'report'), 'reports/report.txt')"
+    ),
+    "report.R"
   )
   for (i in seq_len(5)) {
     if (i == 3L) {
       config$pipelines$study$stages$fit$reuse <- TRUE
+      config$pipelines$study$stages$report$reuse <- TRUE
     }
     yaml::write_yaml(config, "_projr.yml")
-    expect_true(projr_build_patch(
-      project = getwd(),
-      clear_output = "post",
-      force_stages = i == 5L
-    ))
+    expect_true(projr_build_patch(project = getwd(), force_stages = i == 5L))
+    expect_length(readLines("runs"), c(1, 2, 3, 3, 4)[i])
+    expect_length(readLines("report-runs"), i)
     expect_identical(readLines("reports/report.txt"), "correct report")
+    archived <- projr_get_local(
+      remote = "store",
+      label = "docs",
+      version = projr_version_get(),
+      out = tempfile()
+    )
+    expect_identical(
+      unname(tools::md5sum(file.path(archived[["docs"]], "report.txt"))),
+      unname(tools::md5sum("reports/report.txt"))
+    )
   }
-  expect_length(readLines("runs"), 5L)
-  archived <- list.files(
-    "archive",
-    pattern = "^report[.]txt$",
-    recursive = TRUE,
-    full.names = TRUE
-  )
-  expect_gt(length(archived), 0L)
-  expect_identical(readLines(archived[[1L]]), "correct report")
 })
 
 test_that("cache file dependencies respect producer order with or without old files", {
