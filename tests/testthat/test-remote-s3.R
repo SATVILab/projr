@@ -737,12 +737,20 @@ test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
     python,
     test_path("fixtures", "s3-transfers.py"),
     stdout = "|",
+    stderr = "|",
     cleanup_tree = TRUE
   )
   withr::defer(server$kill(), envir = env)
-  server$poll_io(5000)
-  port <- server$read_output_lines(n = 1)
-  expect_length(port, 1L)
+  # A readable pipe need not contain a complete line yet.
+  deadline <- Sys.time() + 30
+  port <- character()
+  while (!length(port) && server$is_alive() && Sys.time() < deadline) {
+    Sys.sleep(0.05)
+    port <- server$read_output_lines(n = 1)
+  }
+  if (!length(port)) {
+    stop("Local S3 server did not report its port: ", server$read_error())
+  }
   paste0("http://127.0.0.1:", port)
 }
 
