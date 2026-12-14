@@ -13,6 +13,6 @@
 Vector of script paths to build or NULL
 }
 \description{
-Checks dev.scripts first, falls back to build.scripts if not set
+Checks dev.steps first, falls back to build.steps if not set
 }
 \keyword{internal}
