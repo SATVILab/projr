@@ -106,7 +106,7 @@
 }
 
 .build_quarto_project_inspect <- function(profile = NULL) {
-  if (!length(profile) && !nzchar(Sys.getenv("QUARTO_PROFILE"))) {
+  if (is.null(profile) && !nzchar(Sys.getenv("QUARTO_PROFILE"))) {
     profile <- .profile_config("quarto")$profile
   }
   .build_quarto_inspect(.path_get(), profile = profile)

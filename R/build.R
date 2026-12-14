@@ -618,6 +618,8 @@ projr_build_dev <- function(
     python_environment = python$environment
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
+  run <- .build_user_state$current
+  run$quarto_environment <- attr(restore_environment, "quarto")
 
   build_type <- if (output_run) "output" else "dev"
 
@@ -696,7 +698,14 @@ projr_build_dev <- function(
         }
         restore_project <- .build_engines_backup_project(engines)
         on.exit(restore_project(), add = TRUE, after = FALSE)
-        documents <- .build_document_sources(engines)
+        quarto_profiles <- .build_quarto_profiles(
+          names(engines),
+          args_by_engine
+        )
+        documents <- .build_document_sources(
+          engines,
+          quarto_profiles[["quarto_project"]]
+        )
         for (source in direct_sources) {
           for (label in names(source$dirs)) {
             .cli_debug(
@@ -724,6 +733,7 @@ projr_build_dev <- function(
           version_run_on_list,
           sources = sources,
           stages = stages,
+          quarto_profiles = quarto_profiles,
           clear_staging = clear_staging
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
@@ -792,10 +802,7 @@ projr_build_dev <- function(
           restore_project,
           .buildlog_get_pipeline(stage_state$decisions, pipeline_plan),
           stage_files = stage_state$files,
-          quarto_profiles = .build_quarto_profiles(
-            names(engines),
-            args_by_engine
-          )
+          quarto_profiles = quarto_profiles
         )
 
         .stage_save(stage_state)
@@ -968,6 +975,7 @@ projr_build_dev <- function(
   version_run_on_list,
   sources,
   stages,
+  quarto_profiles,
   clear_staging = TRUE
 ) {
   .cli_step("Checking project configuration")
@@ -1011,7 +1019,7 @@ projr_build_dev <- function(
     archive_local = archive_local,
     always_archive = always_archive
   )
-  .build_pre_check_prerequisites(output_run, engines)
+  .build_pre_check_prerequisites(output_run, engines, quarto_profiles)
   if (output_run) {
     .build_preflight_destinations(
       version_run_on_list$desc[["run"]],

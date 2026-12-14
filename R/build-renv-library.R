@@ -153,7 +153,8 @@
 .build_renv_missing_renderers <- function(
   engines,
   output_run = TRUE,
-  inspect = TRUE
+  inspect = TRUE,
+  quarto_profiles = .build_quarto_profiles(names(engines), list())
 ) {
   quarto <- engines[
     names(engines) %in% c("quarto_project", "quarto_document", "notebook")
@@ -196,73 +197,16 @@
       # Some versions of the R wrapper import rmarkdown themselves.
       absent <- c(absent, runtime)
     } else {
-      inputs <- as.character(fs::path_abs(
-        unique(as.character(unlist(quarto, use.names = FALSE))),
-        start = project
-      ))
-      full_project <- "quarto_project" %in%
-        names(quarto) &&
-        is.null(quarto[["quarto_project"]])
-      if (inspect) {
-        # Inspect an explicit member in its native project so its metadata is
-        # inherited and excluded chapters cannot make R a requirement.
-        if (full_project) {
-          excluded <- attr(engines, "excluded_documents", exact = TRUE)
-          members <- if (length(excluded)) {
-            metadata <- .build_quarto_inspect(project)
-            setdiff(as.character(metadata$files$input), excluded)
-          } else {
-            project
-          }
-          inputs <- c(inputs, members)
-        }
-        rmd <- any(vapply(
-          inputs,
-          function(input) {
-            metadata <- .build_quarto_inspect(input)
-            "knitr" %in% c(metadata$engines, metadata$engine)
-          },
-          logical(1)
-        ))
-      } else {
-        # The public package query must leave Quarto's project cache alone.
-        if (full_project) {
-          config <- .yml_quarto_get()
-          render <- unlist(
-            config$project$render %||% config$book$chapters,
-            use.names = FALSE
-          )
-          inputs <- if (length(render)) {
-            unique(.scripts_drop(
-              .scripts_expand_patterns(render[!startsWith(render, "!")]),
-              .scripts_get_exc(render)
-            ))
-          } else {
-            c(
-              list.files(
-                project,
-                pattern = "[.]qmd$",
-                ignore.case = TRUE,
-                full.names = TRUE
-              ),
-              .build_document_sources(quarto)
-            )
-          }
-          rmd <- identical(config$engine, "knitr") || !is.null(config$knitr)
-        }
-        inputs <- setdiff(
-          inputs[file.exists(inputs)],
-          attr(engines, "excluded_documents")
+      excluded <- attr(engines, "excluded_documents", exact = TRUE)
+      for (engine in unique(names(quarto))) {
+        rmd <- .build_renv_quarto_needs_r(
+          quarto[names(quarto) == engine],
+          quarto_profiles[[engine]],
+          project,
+          excluded,
+          inspect
         )
-        if (!rmd && length(inputs)) {
-          rmd <- "rmarkdown" %in%
-            renv::dependencies(
-              inputs,
-              root = project,
-              progress = FALSE,
-              errors = "ignored"
-            )$Package
-        }
+        if (rmd) break
       }
     }
   }
@@ -270,6 +214,59 @@
     absent <- unique(c(absent, runtime))
   }
   absent
+}
+
+.build_renv_quarto_needs_r <- function(
+  selected,
+  profile,
+  project,
+  excluded,
+  inspect
+) {
+  inputs <- as.character(fs::path_abs(
+    unique(as.character(unlist(selected, use.names = FALSE))),
+    start = project
+  ))
+  is_project <- names(selected)[[1L]] == "quarto_project"
+  full_project <- is_project && is.null(selected[[1L]])
+  if (inspect) {
+    # Inspect explicit members in their project to inherit its metadata.
+    if (full_project) {
+      inputs <- if (length(excluded)) {
+        metadata <- .build_quarto_inspect(project, profile)
+        setdiff(as.character(metadata$files$input), excluded)
+      } else {
+        project
+      }
+    }
+    return(any(vapply(
+      inputs,
+      function(input) {
+        metadata <- .build_quarto_inspect(input, profile)
+        "knitr" %in% c(metadata$engines, metadata$engine)
+      },
+      logical(1)
+    )))
+  }
+
+  if (is_project) {
+    config <- .build_quarto_project_config(profile)
+    if (identical(config$engine, "knitr") || !is.null(config$knitr)) {
+      return(TRUE)
+    }
+    if (full_project) {
+      inputs <- .build_quarto_project_files(config)
+    }
+  }
+  inputs <- setdiff(inputs[file.exists(inputs)], excluded)
+  length(inputs) > 0L &&
+    "rmarkdown" %in%
+      renv::dependencies(
+        inputs,
+        root = project,
+        progress = FALSE,
+        errors = "ignored"
+      )$Package
 }
 
 .build_renv_render_status <- function(missing) {

@@ -231,17 +231,67 @@
   if (!is.null(inspected)) {
     return(as.character(inspected))
   }
-  yml <- .yml_quarto_get()
+  .build_quarto_project_files(.build_quarto_project_config(profile))
+}
+
+# Read the fields used for dependency discovery without creating Quarto's cache.
+.build_quarto_project_config <- function(profile = NULL) {
+  config <- .yml_quarto_get()
+  profile <- profile %||% .env_profile_get_quarto()
+  # Quarto appends lists and gives the first active profile precedence for scalars.
+  profiles <- trimws(unlist(strsplit(profile, ",", fixed = TRUE)))
+  for (name in rev(profiles)) {
+    if (grepl("[/\\\\]|[[:cntrl:]]", name)) {
+      stop(
+        "Quarto profile names must be single filename components.",
+        call. = FALSE
+      )
+    }
+    paths <- .path_get(paste0("_quarto-", name, c(".yml", ".yaml")))
+    paths <- paths[file.exists(paths)]
+    if (!length(paths)) {
+      next
+    }
+    layer <- yaml::read_yaml(
+      paths[[1L]],
+      eval.expr = FALSE,
+      readLines.warn = FALSE
+    )
+    config$project$render <- c(config$project$render, layer$project$render)
+    config$book$chapters <- c(config$book$chapters, layer$book$chapters)
+    config$book$appendices <- c(config$book$appendices, layer$book$appendices)
+    config$engine <- layer$engine %||% config$engine
+    config$knitr <- layer$knitr %||% config$knitr
+  }
+  config
+}
+
+.build_quarto_project_files <- function(yml) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
   if (length(render)) {
+    defaults <- yml
+    defaults$project$render <- NULL
+    candidates <- if (any(grepl("**", render, fixed = TRUE))) {
+      .build_quarto_project_files(defaults)
+    }
     expand <- function(patterns) {
-      unique(unlist(
+      if (!length(patterns)) {
+        return(character())
+      }
+      as.character(unique(unlist(
         lapply(patterns, function(p) {
           full <- .path_resolve_root(p)
-          if (file.exists(full)) full else Sys.glob(full)
+          if (file.exists(full)) {
+            return(full)
+          }
+          if (grepl("**", p, fixed = TRUE)) {
+            rel <- fs::path_rel(candidates, start = .path_get())
+            return(candidates[grepl(.source_glob_regex(p), rel)])
+          }
+          Sys.glob(full)
         }),
         use.names = FALSE
-      ))
+      )))
     }
     inc <- expand(render[!startsWith(render, "!")])
     exc <- expand(sub("^!", "", render[startsWith(render, "!")]))
@@ -277,12 +327,16 @@
       )
     ]
   }
-  list.files(
-    directories,
-    pattern = "\\.(qmd|rmd|ipynb|md)$",
-    ignore.case = TRUE,
-    full.names = TRUE,
-    recursive = TRUE
+  c(
+    .scripts_get_inc_all_qmd(),
+    .scripts_get_inc_all_notebooks(),
+    list.files(
+      directories,
+      pattern = "\\.(qmd|rmd|ipynb|md)$",
+      ignore.case = TRUE,
+      full.names = TRUE,
+      recursive = TRUE
+    )
   )
 }
 

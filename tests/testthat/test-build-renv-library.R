@@ -66,3 +66,82 @@ test_that("renv renders keep a populated library from the same checkout", {
     files
   )
 })
+
+test_that("Quarto checks use the profiles that select the project inputs", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  local_mocked_bindings(project = function(...) NULL, .package = "renv")
+  withr::local_envvar(c(
+    PROJR_PROFILE = NA,
+    QUARTO_PROFILE = NA,
+    RENV_PROFILE = NA
+  ))
+  usethis::with_project(
+    withr::local_tempdir(),
+    {
+      writeLines(
+        c(
+          "profile: research",
+          "directories: {docs: {path: docs}}",
+          "build: {git: false}"
+        ),
+        "_projr.yml"
+      )
+      writeLines("profile: {quarto: [extra, draft]}", "_projr-research.yml")
+      writeLines("project: {type: default, render: [index.qmd]}", "_quarto.yml")
+      writeLines("project: {render: [script.qmd]}", "_quarto-draft.yml")
+      writeLines("Hello", "index.qmd")
+      writeLines(c("```{r}", "1 + 1", "```"), "script.qmd")
+      writeLines("{}", "renv.lock")
+
+      loadNamespace("waldo")
+      before <- .libPaths()
+      withr::defer(.libPaths(before, include.site = FALSE))
+      .libPaths(.Library, include.site = FALSE)
+      engines <- list(quarto_project = NULL)
+      runtime <- c("rmarkdown", "knitr")
+      files <- list.files(all.files = TRUE)
+      expect_setequal(projr_build_check_packages()$missing, runtime)
+      withr::with_envvar(c(QUARTO_PROFILE = "plain"), {
+        expect_true(projr_build_check_packages()$available)
+      })
+      writeLines("project: {type: default}", "_quarto.yml")
+      expect_setequal(projr_build_check_packages("default")$missing, runtime)
+      expect_setequal(list.files(all.files = TRUE), files)
+      writeLines("project: {type: default, render: [index.qmd]}", "_quarto.yml")
+
+      expect_setequal(.build_renv_missing_renderers(engines), runtime)
+      excluded <- .engines_get("!script.qmd")
+      expect_length(.build_renv_missing_renderers(excluded), 0L)
+      withr::with_envvar(c(QUARTO_PROFILE = "plain"), {
+        expect_error(
+          projr_build_dev(
+            project = getwd(),
+            args_engine = list(profile = "draft")
+          ),
+          "Missing renv render packages: rmarkdown, knitr"
+        )
+      })
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
+test_that("read-only Quarto input checks understand recursive and negative render lists", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
+  fs::dir_create("reports/deep")
+  writeLines("A", "index.qmd")
+  writeLines("B", "reports/deep/script.qmd")
+  files <- function(patterns) {
+    paths <- .build_quarto_project_files(list(
+      project = list(render = patterns)
+    ))
+    basename(paths)
+  }
+  expect_setequal(files("**/*.qmd"), c("index.qmd", "script.qmd"))
+  expect_identical(files(c("**/*.qmd", "!reports/**/*.qmd")), "index.qmd")
+  expect_identical(files("!index.qmd"), character())
+  expect_false(dir.exists(".quarto"))
+})

@@ -11,8 +11,8 @@
 #' The profiles activated are those set in the `QUARTO_PROFILE`
 #' and the `PROJR_PROFILE` environment variables, with
 #' `QUARTO_PROFILE` priorities.
-#' When a variable is unset, the `profile` key in `_projr-local.yml` or
-#' `_projr.yml` supplies its profiles.
+#' When a variable is unset, projr uses the active configuration.
+#' Named projr profiles can supply `profile.quarto`.
 #' The `QUARTO_PROFILE` variable can specify multiple profiles,
 #' separated by commas.
 #' The `PROJR_PROFILE` variable can also specify multiple profiles,
@@ -56,7 +56,12 @@ projr_env_set <- function(file = NULL) {
   .env_set(file)
 }
 
-.env_set <- function(file = NULL, previous = NULL, ignore = TRUE) {
+.env_set <- function(
+  file = NULL,
+  previous = NULL,
+  ignore = TRUE,
+  quarto = NULL
+) {
   .assert_chr_min(file)
   if (length(file)) {
     .assert_chr(file)
@@ -68,7 +73,7 @@ projr_env_set <- function(file = NULL) {
     return(invisible(TRUE))
   }
   .env_file_activate_ind("_environment.local", previous, ignore)
-  env_profile_vec <- .env_profile_get()
+  env_profile_vec <- .env_profile_get(quarto)
   for (i in seq_along(env_profile_vec)) {
     .env_file_activate_ind(
       paste0("_environment-", env_profile_vec[[i]]),
@@ -80,8 +85,8 @@ projr_env_set <- function(file = NULL) {
   invisible(TRUE)
 }
 
-.env_profile_get <- function() {
-  quarto_profile_vec <- .env_profile_get_quarto()
+.env_profile_get <- function(quarto = NULL) {
+  quarto_profile_vec <- quarto %||% .env_profile_get_quarto()
   profile_vec <- .env_profile_get_projr()
   profiles <- c(quarto_profile_vec, profile_vec)
   if (any(grepl("[/\\\\]|[[:cntrl:]]", profiles))) {
@@ -204,7 +209,11 @@ projr_env_set <- function(file = NULL) {
 
 # Keep each build's cleanup private, including when a nested build starts or
 # activation fails after loading the first file.
-.build_env_start <- function(file = NULL, ignore = TRUE) {
+.build_env_start <- function(
+  file = NULL,
+  ignore = TRUE,
+  quarto = .env_profile_get_quarto()
+) {
   previous <- new.env(parent = emptyenv())
   restore <- function() {
     values <- as.list(previous, all.names = TRUE)
@@ -215,7 +224,15 @@ projr_env_set <- function(file = NULL) {
   }
   complete <- FALSE
   on.exit(if (!complete) restore())
-  .env_set(file, previous, ignore)
+  # Resolve the profile after _environment.local, before profile-specific
+  # files can themselves set QUARTO_PROFILE. Keep the final value separately.
+  .env_set(file, previous, ignore, quarto)
+  if (is.null(file)) {
+    attr(restore, "quarto") <- list(
+      profiles = quarto,
+      variable = Sys.getenv("QUARTO_PROFILE")
+    )
+  }
   complete <- TRUE
   restore
 }

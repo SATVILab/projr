@@ -538,3 +538,64 @@ test_that(".build_check_packages_citations returns empty when cite is FALSE", {
     }
   )
 })
+
+test_that("package checks apply the selected profile before choosing the renv library", {
+  withr::local_envvar(c(PROJR_PROFILE = NA, RENV_PROFILE = NA))
+  usethis::with_project(
+    withr::local_tempdir(),
+    {
+      writeLines("build: {scripts: []}", "_projr.yml")
+      writeLines("profile: {renv: missing}", "_projr-research.yml")
+      expect_error(
+        projr_build_check_packages("research"),
+        "renv profile 'missing'"
+      )
+      expect_identical(Sys.getenv("PROJR_PROFILE"), "")
+
+      writeLines("profile: research", "_projr.yml")
+      writeLines("build: {scripts: []}", "_projr-local.yml")
+      writeLines("build: {scripts: [absent.R]}", "_projr-small.yml")
+      expect_true(projr_build_check_packages("small")$available)
+      expect_identical(Sys.getenv("PROJR_PROFILE"), "")
+      fs::dir_create("renv/profiles/publication")
+      writeLines("{}", "renv/profiles/publication/renv.lock")
+      writeLines("RENV_PROFILE=publication", "_environment")
+      expect_true(projr_build_check_packages()$available)
+      expect_identical(Sys.getenv("RENV_PROFILE"), "")
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
+test_that("checking a notebook in a Quarto profile leaves the checkout untouched", {
+  withr::local_envvar(c(
+    PROJR_PROFILE = NA,
+    QUARTO_PROFILE = NA,
+    RENV_PROFILE = NA
+  ))
+  usethis::with_project(
+    withr::local_tempdir(),
+    {
+      writeLines("build: {scripts: [report.ipynb]}", "_projr.yml")
+      writeLines("profile: {quarto: draft}", "_projr-research.yml")
+      writeLines("project: {type: default, render: [index.qmd]}", "_quarto.yml")
+      writeLines("project: {render: [report.ipynb]}", "_quarto-draft.yml")
+      writeLines("Hello", "index.qmd")
+      writeLines(
+        '{"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}',
+        "report.ipynb"
+      )
+      local_mocked_bindings(
+        .build_quarto_available = function() TRUE,
+        .build_quarto_inspect = function(...) {
+          stop("Unexpected Quarto inspection")
+        }
+      )
+      expect_true(projr_build_check_packages("research")$available)
+      expect_false(dir.exists(".quarto"))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
