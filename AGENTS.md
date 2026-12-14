@@ -547,6 +547,12 @@ Prefer the simplest design that achieves those outcomes. Avoid unnecessary
 coupling, dependencies and failure modes. Preserve deliberate safeguards
 unless they are redundant, obsolete or better addressed by a simpler design.
 
+Record newly discovered bugs with a short reproducer or other evidence and
+explain the impact. Fix confirmed bugs within the scope of the task when
+appropriate, with a focused regression test. Track unrelated bugs separately.
+Investigate plausible risks in proportion to their impact. Do not let
+speculative edge cases expand the work indefinitely.
+
 Keep scientific assumptions, statistical methods, data transformations
 and analytical decisions transparent, independently testable and
 understandable to human researchers.
