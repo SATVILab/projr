@@ -210,7 +210,7 @@
     out <- sub("\r$", "", out)
     out[nzchar(out)]
   } else {
-    gert::git_ls()$path
+    gert::git_ls(repo = .path_get())$path
   }
 }
 
@@ -233,7 +233,10 @@
     if (!"git_ignore_path_is_ignored" %in% getNamespaceExports("gert")) {
       stop("Update gert to 1.9.3 or later, or use the Git CLI.", call. = FALSE)
     }
-    ignored <- paths[gert::git_ignore_path_is_ignored(paths)]
+    ignored <- paths[gert::git_ignore_path_is_ignored(
+      paths,
+      repo = .path_get()
+    )]
     return(data.frame(
       path = ignored,
       rule = rep(NA_character_, length(ignored)),

@@ -170,11 +170,7 @@ test_that("projr_profile_create_local works", {
       expect_true(file.exists("_projr-local.yml"))
       expect_true(result)
       expect_error(.profile_create_local())
-      yml.local <- yaml::read_yaml("_projr-local.yml")
-      expect_true(
-        is.null(yml.local[["directories"]][["raw-data"]][["path"]])
-      )
-      expect_identical(names(yml.local), names(.yml_get_default_raw()))
+      expect_null(yaml::read_yaml("_projr-local.yml"))
       rbuildignore <- readLines(.path_get(".Rbuildignore"))
       expect_true("^_projr-local\\.yml$" %in% rbuildignore)
       gitignore <- readLines(.path_get(".gitignore"))
@@ -690,7 +686,7 @@ test_that("profile.projr.always merges alongside default and selected profiles",
         "_archive_remotes"
       )
 
-      # Null entries in _projr-local.yml (as written by projr_profile_create_local)
+      # Commented examples in _projr-local.yml
       # inherit _projr.yml's always and default.
       unlink("_projr-local.yml")
       projr_profile_create_local()

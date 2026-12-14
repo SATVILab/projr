@@ -313,8 +313,8 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 }
 
 .yml_get_local <- function() {
-  .yml_get_profile_ind("local") |>
-    .yml_get_filter_top_level()
+  # YAML reads a comments-only template as NULL.
+  .yml_get_profile_ind("local") %||% list()
 }
 
 # Top-level keys projr reads; `projr_yml_check()` rejects any other.

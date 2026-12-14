@@ -66,15 +66,17 @@ projr_profile_create <- function(profile) {
 
 #' @title Create a local `projr` profile
 #'
-#' @description Create a `projr` profile with highest precedence
-#' (i.e. its settings overwrite any others) that is
-#' ignored by Git.
+#' @description Create a Git-ignored `_projr-local.yml` with commented examples
+#' for directory and cache paths, R and Python executables and profile selection.
+#' Creation stops if the file exists, Git tracks the path, or an ignore
+#' exception would expose the local file.
 #'
 #' @details
-#' Note that if any setting in `_projr-local.yml` is empty,
-#' then a lower-precendence file's setting
-#' (i.e. from `_projr-<profile>.yml` or `_projr.yml`) is used.
-#' Empty settings are by default indicated by `~`.
+#' The template leaves the active settings unchanged. Remove the leading
+#' `# ` from the setting you want and its parent keys, keeping the indentation.
+#' Edit the value for this machine. Local settings override named profiles
+#' and the base configuration. See `vignette("config-reference", package = "projr")`
+#' for all settings.
 #' @return Invisibly returns `TRUE` if `_projr-local.yml` was created.
 #' @export
 #' @examples
@@ -91,9 +93,10 @@ projr_profile_create <- function(profile) {
 #'   "_projr.yml"
 #' )
 #'
-#' # Settings for this machine only (ignored by Git)
+#' before <- projr_yml_get()
 #' projr_profile_create_local()
-#' file.exists("_projr-local.yml")
+#' readLines("_projr-local.yml")
+#' identical(before, projr_yml_get())
 #' projr_profile_delete_local()
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
@@ -153,50 +156,93 @@ projr_profile_create_local <- function() {
     stop("_projr-local.yml already exists", call. = FALSE)
   }
 
-  # Get the default yml structure and make elements NULL
-  yml_default <- .yml_get_default_raw()
-  yml_local <- .list_elem_as_null(yml_default)
+  config <- projr_yml_get()
+  paths <- config[["directories"]]
+  paths[["data"]] <- NULL
+  if (!any(.yml_dir_label_class_detect_cache(names(paths)))) {
+    paths[["cache"]] <- list(path = "_tmp")
+  }
+  settings <- config[["settings"]]
+  examples <- list(
+    directories = lapply(paths, function(x) list(path = x[["path"]])),
+    settings = list(
+      r = list(path = settings[["r"]][["path"]] %||% "/path/to/Rscript"),
+      python = list(
+        path = settings[["python"]][["path"]] %||% "/path/to/python"
+      )
+    ),
+    profile = config[["profile"]] %||% "cluster"
+  )
+  lines <- strsplit(yaml::as.yaml(examples), "\\R", perl = TRUE)[[1L]]
+  template <- c(
+    "# Uncomment a setting and its parent keys, keeping the indentation.",
+    "# Edit the value for this machine. Commented settings inherit shared values.",
+    paste0("# ", lines)
+  )
 
-  # Write the file
-  yaml::write_yaml(yml_local, .project_write_path(path_file))
-  .config_state$live <- NULL
-
-  # Add to gitignore and rbuildignore
-  .profile_create_local_ignore_git()
-  .profile_create_local_ignore_rbuild()
-
-  invisible(TRUE)
-}
-
-.list_elem_as_null <- function(x) {
-  lapply(x, function(elem) {
-    if (!is.list(elem) || is.null(names(elem))) {
-      return(NULL)
+  .project_write_path(path_file)
+  relative <- as.character(fs::path_rel(path_file, .path_get()))
+  repo <- tryCatch(
+    rprojroot::find_root(rprojroot::is_git_root, path = .path_get()),
+    error = function(e) NULL
+  )
+  if (!is.null(repo)) {
+    # Reject aliases of this reserved name even on a case-sensitive checkout.
+    # The CLI works from the project. gert returns the entire repository index.
+    cli <- .git_system_get() == "git"
+    git_path <- if (cli) {
+      relative
+    } else {
+      as.character(fs::path_rel(path_file, repo))
     }
-    .list_elem_as_null(elem)
-  }) |>
-    stats::setNames(names(x))
-}
+    tracked <- .git_tracked_paths(
+      if (cli) paste0(":(icase,literal)", relative) else git_path,
+      cli = cli
+    )
+    conflict <- match(tolower(git_path), tolower(tracked))
+    if (!is.na(conflict)) {
+      stop(
+        tracked[[conflict]],
+        " is tracked by Git. Check the index before creating local settings.",
+        call. = FALSE
+      )
+    }
+  }
+  projr_ignore_file(relative)
+  if (
+    !is.null(repo) &&
+      !git_path %in% .git_check_ignored(git_path, cli = cli)$path
+  ) {
+    stop(
+      relative,
+      " is not ignored by Git. Check exceptions in .gitignore.",
+      call. = FALSE
+    )
+  }
 
-.profile_create_local_ignore <- function() {
-  projr_ignore_file(as.character(fs::path_rel(
-    .yml_get_path("local"),
-    .path_get()
-  )))
-}
-
-.profile_create_local_ignore_git <- function() {
-  projr_ignore_file_git(as.character(fs::path_rel(
-    .yml_get_path("local"),
-    .path_get()
-  )))
-}
-
-.profile_create_local_ignore_rbuild <- function() {
-  projr_ignore_file_rbuild(as.character(fs::path_rel(
-    .yml_get_path("local"),
-    .path_get()
-  )))
+  con <- file(path_file, open = "wx", encoding = "UTF-8")
+  # A concurrent replacement belongs to its writer, even on failure.
+  identity <- function() {
+    fs::file_info(path_file, follow = FALSE, fail = FALSE)[c(
+      "device_id",
+      "inode"
+    )]
+  }
+  created <- identity()
+  on.exit(if (identical(created, identity())) unlink(path_file, expand = FALSE))
+  tryCatch(
+    withCallingHandlers(
+      writeLines(template, con),
+      warning = function(w) stop(conditionMessage(w), call. = FALSE)
+    ),
+    finally = status <- close(con)
+  )
+  if (isTRUE(status != 0L)) {
+    stop("Could not finish writing ", relative, call. = FALSE)
+  }
+  on.exit(NULL)
+  .config_state$live <- NULL
+  invisible(TRUE)
 }
 
 .profile_check <- function(x) {
