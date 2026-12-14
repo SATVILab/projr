@@ -1530,6 +1530,14 @@ projr_restore_check <- function(
     expected = exp_present,
     only = present
   )
+  if (!identical(names(actual_hashes), present)) {
+    stop(
+      "Files changed during verification of ",
+      label,
+      ". Retry the check.",
+      call. = FALSE
+    )
+  }
   for (i in which(is.na(actual_hashes) | exp_present != actual_hashes)) {
     issues[[length(issues) + 1L]] <- .check_issue_row(
       label,

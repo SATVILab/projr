@@ -244,3 +244,15 @@ test_that("verification reports missing, extra and changed files in the same com
     )
   )
 })
+
+test_that("losing the listed directory before hashing cannot verify a snapshot", {
+  root <- withr::local_tempdir()
+  writeLines("expected", file.path(root, "file"))
+  listed <- .hash_dir_files(root)
+  expected <- .restore_build_hashes(root, list())
+  unlink(root, recursive = TRUE)
+  expect_error(
+    .check_compare_dir(root, expected, list(), "output", files = listed),
+    "changed during verification of output"
+  )
+})
