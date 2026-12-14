@@ -1,3 +1,23 @@
+# Apply the one-run cue before checking for conflicts with direct inputs.
+.build_sources <- function(fetch = TRUE) {
+  sources <- .yml_build_source_get()
+  if (isTRUE(fetch)) {
+    return(sources)
+  }
+  if (isFALSE(fetch)) {
+    # Prefer the configured active source when checking retained files.
+    disabled <- vapply(sources, function(x) x$cue == "never", logical(1L))
+    sources <- sources[order(disabled)]
+    fetch <- "never"
+  }
+  for (ref in names(sources)) {
+    if (!.source_is_direct(sources[[ref]])) {
+      sources[[ref]]$cue <- fetch
+    }
+  }
+  sources
+}
+
 # A source name can point to a different producer after a profile switch.
 # Keep addresses (including signed download URLs) out of the fetch history.
 .source_origin_key <- function(source, label) {

@@ -1060,10 +1060,26 @@ remote's name applies to that remote only.
 | `strategy` | `sync-diff` (default) and `sync-purge` mirror whole labels. File filters protect paths outside the selection. `download-all` never deletes. `download-missing` never overwrites. |
 | `conflict` | `error` (default) stops the build. `local` keeps local edits and `remote` replaces them. |
 
+For a development build, `projr_build_dev(fetch = FALSE)` skips looking up
+and copying remote files. Use `fetch = "if-empty"`, `"if-change"` or
+`"always"` to change the cue for every copy source for one run. Pins,
+file selections and conflict rules still apply. Omit `fetch` or use `TRUE`
+to keep the active profile's settings, including `cue: never`. The override
+leaves direct mappings alone. Scripts and hooks can still download files.
+
 Before any hook or script runs, the build plans every fetch, downloading
 only into a temporary staging folder. It stops on a conflict before changing
 any files, then installs the verified files before hashing raw inputs. A
 complete, unchanged selection at an exact pin needs no network access.
+
+Temporary downloads and rollback backups use private `.projr-source-*`
+directories under `.projr/staging/` in the checkout or its `projr: true`
+cache, outside the version folders. If staging there is unavailable or on
+a different filesystem, projr uses a location near the target. A later
+transfer there can reclaim interrupted downloads when the checkout and
+directory still match and the download lock is free. It leaves older
+unmarked directories and rollback backups alone. If a file changes during
+a failed install, check the warning for the saved original before retrying.
 
 For a group containing `a.csv` and `b.csv`, `if-empty` keeps an edited `a.csv`
 and fetches a missing `b.csv`. With `if-empty` or `never`, a build warns and

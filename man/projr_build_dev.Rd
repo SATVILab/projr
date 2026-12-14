@@ -13,7 +13,8 @@ projr_build_dev(
   clear_output = "never",
   project = NULL,
   force_stages = FALSE,
-  clear_staging = NULL
+  clear_staging = NULL,
+  fetch = TRUE
 )
 }
 \arguments{
@@ -102,6 +103,13 @@ directories. An explicit empty vector clears nothing. The staging
 root, its root-level files and the reserved \code{old} directory are never
 selected. Explicit positive patterns can select \code{docs}. Production
 builds always use their existing staging cleanup.}
+
+\item{fetch}{logical or character. \code{TRUE} keeps the active profile's
+\code{build.source} cues. \code{FALSE} skips discovery and transfer for all copy
+sources. Use \code{"if-empty"}, \code{"if-change"} or \code{"always"} to override their
+cues for one run, retaining pins, selections and conflict checks. Direct
+inputs still resolve in place unless disabled by \code{cue: never}. Hooks and
+scripts can still download files themselves.}
 }
 \value{
 Invisibly returns \code{TRUE} after a successful build.
