@@ -113,6 +113,7 @@ test_that("restore verifies an earlier matching archive before replacing local f
   usethis::with_project(
     project,
     {
+      projr_yml_remote_add_github("artifacts")
       stage <- withr::local_tempdir()
       writeLines("original", file.path(stage, "sample.txt"))
       rows <- data.frame(
@@ -219,7 +220,16 @@ test_that("restore recovers a missing immutable file list and VERSION from recor
       # The build log also supplies the version for a dependency-only DESCRIPTION.
       unlink("VERSION")
       writeBin(charToRaw("Imports: stats"), "DESCRIPTION")
+      expect_error(
+        projr_restore("raw-data", destination = "typo"),
+        "not declared"
+      )
+      expect_error(
+        projr_restore_check("raw-data", destination = "typo"),
+        "not declared"
+      )
       # Empty committed snapshots require no release access.
+      projr_yml_remote_add_github("absent-release")
       expect_true(projr_restore("raw-data", destination = "absent-release"))
       expect_true(dir.exists("inputs/v0.0.2"))
       expect_identical(readLines("VERSION"), version)
@@ -236,6 +246,7 @@ test_that("restore recovers a missing immutable file list and VERSION from recor
 test_that("a later upload restores an older checkout only when its recorded snapshot matches", {
   .test_local_github_releases("repair")
   usethis::with_project(.test_setup_project(git = FALSE), {
+    projr_yml_remote_add_github("repair")
     stage <- withr::local_tempdir()
     writeLines("original", file.path(stage, "sample.txt"))
     original <- data.frame(
@@ -436,4 +447,38 @@ test_that("restore reads a checkout's inputs from a local archive", {
     quiet = TRUE,
     force = TRUE
   )
+})
+
+test_that("a Zenodo transport cannot hide a local archive with the same title", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c(
+      "remotes:",
+      "  local: {reports: {path: shared}}",
+      "  zenodo: {reports: {concept: '42', prefix: demo}}",
+      "build: {dest: ['zenodo:reports', 'local:reports']}"
+    ),
+    "_projr.yml"
+  )
+  for (registry in list(
+    NULL,
+    .restore_recorded_remotes(list(yml = .yml_get(NULL)))
+  )) {
+    expect_error(
+      .restore_destination("output", "reports", registry),
+      "local:reports.*zenodo:reports"
+    )
+    expect_identical(
+      .restore_destination("output", "local:reports", registry)$type,
+      "local"
+    )
+    expect_identical(
+      .restore_destination("output", "zenodo:reports", registry)$type,
+      "github"
+    )
+    expect_error(
+      .restore_destination("output", "github:reports", registry),
+      "not declared"
+    )
+  }
 })

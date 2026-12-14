@@ -14,14 +14,15 @@ projr_restore(label = NULL, version = NULL, destination = NULL, clear = FALSE)
 reads the checkout's version. On the follow-up development commit it uses
 the most recent completed build record in the checkout.}
 
-\item{destination}{Character. A registered remote title (\verb{<type>:<title>}
-when the title is used by both types) or a concrete release tag in the
-checkout's repository. Defaults to the one registered remote whose
-\code{content} lists the labels, or else \code{"archive"} (GitHub unless only
-\code{remotes.local.archive} is registered). For a registered GitHub title, use
-the repository and release tag for the selected build. A local archive is
-read from the path recorded for that build, so it must be reachable from
-this machine.}
+\item{destination}{Character. A unique archive title registered in the
+checkout or the selected build's configuration. Use \code{"local:reports"} or
+\code{"github:reports"} when more than one backend registers \code{reports}. The
+recorded path or release tag for that build takes precedence. Omit this
+argument to use the one remote whose \code{content} lists the labels, or else
+the GitHub release \code{archive} (the local \code{archive} if registered without a
+GitHub \code{archive}). To migrate a bare GitHub tag, register the tag with
+\code{\link[=projr_yml_remote_add_github]{projr_yml_remote_add_github()}} and supply its title. For a direct
+download, use \code{\link[=projr_get_github]{projr_get_github()}} with \code{repo} and \code{tag}.}
 
 \item{clear}{Logical. Allow replacement of existing input files that differ
 from the snapshot, including extra files. The default fills missing files
@@ -34,8 +35,8 @@ directories and file groups, or \code{FALSE} if no labels are selected.
 \description{
 \code{projr_restore()} restores raw inputs from the GitHub release published by
 \code{projr_build_patch(archive_github = TRUE)} and the other production builds,
-or from a local archive registered under \code{remotes.local}.
-Run it inside the checked-out project. It verifies file paths and MD5s before
+or from a registered local, GitHub, S3 or Hugging Face archive.
+Run it inside the checked-out project. It verifies file paths and hashes before
 installing the inputs. Files already matching the recorded snapshot are kept.
 With no explicit destination, it can also retrieve inputs from the exact
 Zenodo record or draft logged by the build. A draft requires a token with

@@ -14,8 +14,12 @@
 #'   version's inputs and expected outputs.
 #' @param path New or empty directory for the clone. By default it is created
 #'   in the R session's temporary directory. Supply a path to keep the results.
-#' @param destination Registered archive name or GitHub release tag for recovering
-#'   missing snapshots and inputs. Defaults to `"archive"`.
+#' @param destination Registered archive title for missing output manifests,
+#'   raw inputs and requested caches. As in [projr_restore()], the title
+#'   must be unique across the checkout and selected build's configurations
+#'   or qualified by type, for example `"local:reports"`. Omit for automatic
+#'   discovery, including the GitHub release `archive`. Register any custom
+#'   release tag under `remotes.github` and pass its title.
 #' @param cache Character vector of cache directory labels to restore from
 #'   `destination` for the selected build. By default (`"none"`), replay clears
 #'   caches before running the production scripts. Every requested label must
@@ -63,7 +67,7 @@ projr_reproduce <- function(
   version = NULL,
   commit = NULL,
   path = tempfile("projr-reproduce-"),
-  destination = "archive",
+  destination = NULL,
   cache = "none"
 ) {
   .reproduce(
@@ -116,7 +120,7 @@ projr_reproduce <- function(
 ) {
   restore_clients <- .s3_client_scope()
   on.exit(restore_clients(), add = TRUE)
-  .assert_string(destination, TRUE)
+  .assert_string(destination)
   .assert_chr(cache, TRUE)
   .assert_directory_labels(cache)
   if (length(cache) == 1L && cache == "none") {
@@ -306,29 +310,30 @@ projr_reproduce <- function(
   if (!length(labels)) {
     return(character())
   }
-  stage <- file.path(scratch, "inputs")
-  # Tracked inputs and configured local archives work offline. The checkout's
-  # GitHub release can supply raw files missing from both.
-  tryCatch(
-    projr_get_local(
-      path = getwd(),
-      label = labels,
-      version = version,
-      out = stage
-    ),
-    error = function(local_error) {
-      .cli_debug("Local input retrieval: {conditionMessage(local_error)}")
-      projr_restore(
+  # Discovery can use tracked files and any configured local archive.
+  if (is.null(destination)) {
+    local <- tryCatch(
+      projr_get_local(
+        path = getwd(),
         label = labels,
         version = version,
-        destination = destination,
-        clear = TRUE
-      )
-      # Restore verified the files in this checkout. They can be used in place
-      # or moved to the selected code worktree.
-      paths
-    }
+        out = file.path(scratch, "inputs")
+      ),
+      error = function(e) {
+        .cli_debug("Local input retrieval: {conditionMessage(e)}")
+        NULL
+      }
+    )
+    if (!is.null(local)) return(local)
+  }
+  # Restore verifies matching files in place and fills gaps from the selected archive.
+  projr_restore(
+    label = labels,
+    version = version,
+    destination = destination,
+    clear = TRUE
   )
+  paths
 }
 
 .reproduce_cache_check <- function(labels, dirs, context) {
@@ -359,7 +364,7 @@ projr_reproduce <- function(
       ref <- .restore_destination(
         labels,
         destination,
-        .buildlog_record(version)$yml$remotes
+        .restore_recorded_remotes(.buildlog_record(version))
       )
       resolved <- .get_resolve(
         ref$type,
@@ -393,8 +398,7 @@ projr_reproduce <- function(
         paste(labels, collapse = ", "),
         " for build ",
         version,
-        " from ",
-        destination,
+        if (!is.null(destination)) paste0(" from ", destination),
         ": ",
         conditionMessage(e),
         call. = FALSE
