@@ -167,7 +167,7 @@
   if (!"quarto" %in% required) {
     return(required)
   }
-  if (!.build_quarto_pkg_available() && nzchar(.build_quarto_path())) {
+  if (!.build_quarto_pkg_available() && .build_quarto_available()) {
     required <- setdiff(required, "quarto")
   }
   # Skip Quarto inspection when the R runtime is already covered. Markdown

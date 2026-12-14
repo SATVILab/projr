@@ -110,16 +110,16 @@
   if (is.na(version)) {
     return(FALSE)
   }
-  target <- sub("^[<>=!]+[[:space:]]*", "", constraint)
-  comparison <- utils::compareVersion(version, target)
+  version <- numeric_version(version)
+  target <- numeric_version(sub("^[<>=!]+[[:space:]]*", "", constraint))
   switch(
     sub("[[:space:]]*[0-9].*$", "", constraint),
-    ">=" = comparison >= 0,
-    "<=" = comparison <= 0,
-    ">" = comparison > 0,
-    "<" = comparison < 0,
-    "==" = comparison == 0,
-    "!=" = comparison != 0,
+    ">=" = version >= target,
+    "<=" = version <= target,
+    ">" = version > target,
+    "<" = version < target,
+    "==" = version == target,
+    "!=" = version != target,
     FALSE
   )
 }

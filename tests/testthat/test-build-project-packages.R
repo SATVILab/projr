@@ -133,3 +133,9 @@ test_that("an external vignette tool is never sent to the R installer", {
   expect_false("pandoc" %in% result$missing)
   expect_error(.build_check_packages_available(TRUE), "Install pandoc")
 })
+
+test_that("DESCRIPTION constraints use R package version ordering", {
+  expect_true(.build_package_satisfies("1.0", ">= 1.0.0"))
+  expect_false(.build_package_satisfies("1.0.0", "> 1.0"))
+  expect_true(.build_package_satisfies("1.0.0-1", "> 1.0.0"))
+})
