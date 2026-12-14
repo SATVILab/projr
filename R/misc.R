@@ -541,6 +541,11 @@ with_dir <- function(new, code) {
   file.path(R.home("bin"), "Rscript")
 }
 
+.dots_have_names <- function(...) {
+  # R 4.1 reports NA for unnamed arguments.
+  any(...names() != "", na.rm = TRUE)
+}
+
 .dots_get <- function(...) {
   tryCatch(as.list(...), error = function(e) list())
 }
@@ -628,7 +633,7 @@ projr_use_data <- function(
   staged = TRUE
 ) {
   .assert_flag(staged, TRUE)
-  if (any(nzchar(...names()))) {
+  if (.dots_have_names(...)) {
     stop("Data objects must be unnamed arguments.", call. = FALSE)
   }
   .use_data_check_paths()

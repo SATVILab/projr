@@ -1,3 +1,16 @@
+test_that("path and data helpers accept only unnamed arguments in dots", {
+  project <- withr::local_tempdir()
+  writeLines("build: {git: false}", file.path(project, "_projr.yml"))
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    item <- 42
+    path <- projr_path_get("data", "item.rda", staged = FALSE)
+    projr_use_data(item, staged = FALSE)
+    expect_true(file.exists(path))
+    expect_error(projr_path_get("data", "x", extra = stop("forced")), "unnamed")
+    expect_error(projr_use_data(item, extra = stop("forced")), "unnamed")
+  })
+})
+
 test_that("a development build accepts an empty YAML script selection", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
