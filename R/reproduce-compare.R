@@ -28,6 +28,9 @@
     labels <- union(labels, index$label[index$version == version])
   }
   labels <- as.character(.reproduce_output_labels(labels))
+  if (isFALSE(yml$build[["docs-collect"]])) {
+    labels <- labels[!.yml_dir_label_class_detect_docs(labels)]
+  }
   snapshots <- lapply(stats::setNames(labels, labels), function(label) {
     .restore_build_snapshot(store, csv, label, version)
   })
@@ -156,7 +159,7 @@
 .reproduce_compare <- function(baseline) {
   groups <- .yml_files_get()
   current <- .reproduce_output_labels(c(
-    names(.yml_dir_get(NULL)),
+    .build_active_labels(names(.yml_dir_get(NULL))),
     names(groups)
   ))
   labels <- as.character(union(names(baseline), current))

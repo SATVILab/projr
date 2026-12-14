@@ -128,6 +128,7 @@ build:
   renv: pre-and-post               # pre | post | pre-and-post | never (also true, false, auto)
   python: false                   # opt in with {manager: uv, snapshot: pre-and-post}
   readme: true                     # default true
+  docs-collect: true               # false leaves rendered files in place
   execute-notebooks: true          # default true
   clear-output: never              # pre | post | never; default never
   cite:                            # or true | false; default false
@@ -332,7 +333,7 @@ See [directory declarations](configuration.html#directory-declarations).
 
 Declare individual raw inputs and outputs where scripts already use them. A
 project that only runs scripts can omit `directories`. Projects that render
-documents still configure a docs directory.
+documents need a docs directory unless `build.docs-collect` is false.
 
 ```yaml
 files:
@@ -434,6 +435,7 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
 | `build.hooks.post` | As `pre` | None | Runs after the build is published, with the project at the completed build version. A failure here is reported but does not fail the build. |
 | `build.hooks.both` | As `pre` | None | Runs in `pre` and `post`. |
+| `build.docs-collect` | `true`, `false` | `true` | Set to `false` to keep native renderer paths in development and production. Skip collection, clearing, includes, hashes and publication for all docs labels. A `post-output` hook can copy selected files into a declared output. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
 | `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final `output` directories. `post` removes pre-existing files that are unchanged after scripts run. Ordinary `cache` directories persist. |

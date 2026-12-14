@@ -1,6 +1,18 @@
 # basic
 # ---------------------------
 
+.build_docs_collect <- function(profile = NULL) {
+  .yml_build_get_nm("docs-collect", profile) %||% TRUE
+}
+
+# Keep the declarations for validation, path lookups and historical reads.
+.build_active_labels <- function(labels, profile = NULL) {
+  if (.build_docs_collect(profile)) {
+    return(labels)
+  }
+  labels[!.yml_dir_label_class_detect_docs(labels)]
+}
+
 .yml_build_get_dev_output_complete <- function(profile) {
   .yml_build_get_dev_output(profile) %||% TRUE
 }

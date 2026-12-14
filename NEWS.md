@@ -1,5 +1,7 @@
 # projr (development version)
 
+- Set `build.docs-collect: false` to leave rendered reports where their renderers write them and select what to archive with a `post-output` hook.
+
 * Top-level `files` groups accept patterns such as `"survey-*.csv"` and
   `"data/**/*.csv"`. Builds record the matching files, and restores use the
   members recorded for the selected version (#1369).

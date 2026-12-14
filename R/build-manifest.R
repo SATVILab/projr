@@ -28,7 +28,10 @@
   matches <- lapply(types, function(type) {
     labels[startsWith(stripped, type)]
   })
-  labels <- as.character(unlist(matches, use.names = FALSE))
+  labels <- .build_active_labels(as.character(unlist(
+    matches,
+    use.names = FALSE
+  )))
   virtual <- .files_labels()
   virtual <- virtual[.files_class(virtual) %in% types]
   c(

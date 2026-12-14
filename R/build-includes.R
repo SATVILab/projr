@@ -98,7 +98,7 @@
     ordered <- c(ordered, plan[ready])
     plan <- plan[!ready]
   }
-  ordered
+  lapply(ordered, .build_active_labels, profile = profile)
 }
 
 .build_include_check_paths <- function(directories, roots) {
@@ -163,6 +163,23 @@
 
 .build_include_check_config <- function() {
   directories <- .yml_get(NULL)[["directories"]]
+  if (!.build_docs_collect()) {
+    for (target in .yml_dir_get_label_output(NULL)) {
+      included <- directories[[target]][["include"]]
+      inactive <- setdiff(included, .build_active_labels(included))
+      if (!length(inactive)) {
+        next
+      }
+      old <- file.path(.dir_resolve_check_path(target), inactive)
+      if (any(file.exists(old))) {
+        stop(
+          "Move the previous docs copy out of the output before building with docs-collect disabled: ",
+          old[file.exists(old)][[1L]],
+          call. = FALSE
+        )
+      }
+    }
+  }
   if (!any(lengths(lapply(directories, `[[`, "include")))) {
     return(invisible(TRUE))
   }

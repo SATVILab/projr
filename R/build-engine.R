@@ -12,6 +12,9 @@
       "Please create either a .qmd or .Rmd file, or specify the file path explicitly."
     )
   } else {
+    if (engine %in% c("bookdown", "quarto_project")) {
+      .build_native_project_check(engine, args_engine, scripts)
+    }
     if (engine %in% c("bookdown", "quarto_project") && length(scripts)) {
       .cli_debug(
         "Selected project documents: {paste(scripts, collapse = ', ')}"
@@ -146,7 +149,8 @@
     on.exit(restore(), add = TRUE)
   }
   if (
-    length(args_engine[["profile"]]) || nzchar(Sys.getenv("QUARTO_PROFILE"))
+    .build_docs_collect() &&
+      (length(args_engine[["profile"]]) || nzchar(Sys.getenv("QUARTO_PROFILE")))
   ) {
     # A profile can override the staging directory set in the root Quarto YAML.
     output_dir <- .yml_quarto_get_output_dir()

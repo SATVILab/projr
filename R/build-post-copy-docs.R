@@ -88,7 +88,10 @@
     return(list(source = source, target = target, label = label))
   }
 
-  project_dir <- if (any(names(engines) %in% c("quarto_project", "bookdown"))) {
+  project_dir <- if (
+    .build_docs_collect() &&
+      any(names(engines) %in% c("quarto_project", "bookdown"))
+  ) {
     .dir_get_label_staged_path("docs")
   }
   in_project <- function(paths) {

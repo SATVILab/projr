@@ -215,7 +215,7 @@
 }
 
 .yml_dir_get_label_docs <- function(profile) {
-  .yml_dir_get_label_nm("docs", profile)
+  .build_active_labels(.yml_dir_get_label_nm("docs", profile), profile)
 }
 
 .yml_dir_get_label_scripts <- function(profile) {

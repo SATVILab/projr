@@ -1311,14 +1311,12 @@ projr_build_dev <- function(
   engines
 ) {
   output_run <- .build_get_output_run(bump_component)
-  docs <- .build_copy_docs_targets(engines)
   .build_copy(
     output_run,
     bump_component,
     version_run_on_list,
     engines,
-    clear_output,
-    docs
+    clear_output
   )
 }
 
