@@ -30,7 +30,7 @@
   .scripts_argument(selection)
 }
 
-.scripts_get_final <- function(scripts, required = TRUE) {
+.scripts_get_final <- function(scripts, required = TRUE, seen = NULL) {
   if (is.null(scripts)) {
     return(NULL)
   }
@@ -44,7 +44,11 @@
     # Only the engine planner knows which project owns the automatic selection.
     return(scripts)
   }
-  scripts_vec_inc <- .scripts_get_inc_specified(scripts, required = required)
+  scripts_vec_inc <- .scripts_get_inc_specified(
+    scripts,
+    required = required,
+    seen = seen
+  )
   scripts_vec_exc <- .scripts_get_exc(scripts)
 
   .scripts_drop(scripts_vec_inc, scripts_vec_exc)
@@ -131,11 +135,12 @@
     sort(method = "radix")
 }
 
-.scripts_get_inc_specified <- function(scripts, required = TRUE) {
+.scripts_get_inc_specified <- function(scripts, required = TRUE, seen = NULL) {
   .scripts_expand_patterns(
     scripts[!startsWith(scripts, "!")],
     required = required,
-    select = TRUE
+    select = TRUE,
+    seen = seen
   )
 }
 
@@ -201,7 +206,8 @@
 .scripts_expand_patterns <- function(
   patterns,
   required = FALSE,
-  select = required
+  select = required,
+  seen = NULL
 ) {
   root <- .path_get()
   patterns <- .scripts_expand_dir_ref(patterns)
@@ -231,7 +237,7 @@
   })
   files <- as.character(unlist(matches, use.names = FALSE))
   branches <- names(patterns)
-  keep <- !duplicated(files)
+  keep <- !duplicated(files) & !files %in% seen$files
   if (!is.null(branches)) {
     names(files) <- rep(branches, lengths(matches))
     grouped <- nzchar(names(files))
@@ -243,6 +249,12 @@
     ))
   }
   explicit <- rep(literal, lengths(matches))
-  keep[explicit] <- keep[explicit] | duplicated(files[explicit])
+  keep[explicit] <- keep[explicit] |
+    duplicated(files[explicit]) |
+    files[explicit] %in% seen$literals
+  if (!is.null(seen)) {
+    seen$files <- union(seen$files, files)
+    seen$literals <- union(seen$literals, files[explicit])
+  }
   files[keep]
 }

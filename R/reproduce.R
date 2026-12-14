@@ -179,17 +179,7 @@ projr_reproduce <- function(
       NA_character_
     }
   }
-  # Preserve step order, including one-off selections. Replay glob matches
-  # by their recorded names so a later pipeline cannot join the build.
-  steps <- record[["steps"]]
-  if (is.null(steps) && length(record$pipeline)) {
-    steps <- list(list(pipeline = record$pipeline))
-  }
-  selection["PROJR_REPRODUCE_PIPELINE"] <- if (is.null(steps)) {
-    NA_character_
-  } else {
-    as.character(jsonlite::toJSON(as.list(steps), auto_unbox = TRUE))
-  }
+  selection["PROJR_REPRODUCE_PIPELINE"] <- .reproduce_steps(record)
   old_selection <- .set_envvar(selection)
   on.exit(.set_envvar(old_selection), add = TRUE)
 
@@ -417,4 +407,20 @@ projr_reproduce <- function(
       snapshot = unname(snapshots %||% rep(NA_character_, length(labels)))
     )
   )
+}
+
+# Reuse resolved names and preserve automatic selection (null), no steps ([])
+# and legacy records that left selection to the checkout.
+.reproduce_steps <- function(record) {
+  steps <- record[["steps"]]
+  if (is.null(steps)) {
+    if ("steps" %in% names(record)) {
+      return("null")
+    }
+    if (!length(record$pipeline)) {
+      return(NA_character_)
+    }
+    steps <- list(list(pipeline = record$pipeline))
+  }
+  as.character(jsonlite::toJSON(as.list(steps), auto_unbox = TRUE))
 }

@@ -22,7 +22,11 @@
   }
   replay <- Sys.getenv("PROJR_REPRODUCE_PIPELINE")
   if (mode == "build" && nzchar(replay)) {
-    return(jsonlite::fromJSON(replay, simplifyVector = FALSE))
+    return(jsonlite::fromJSON(
+      replay,
+      simplifyDataFrame = FALSE,
+      simplifyMatrix = FALSE
+    ))
   }
   yml[[mode]][["steps"]] %||% yml[["build"]][["steps"]]
 }
@@ -70,7 +74,7 @@
     return(NULL)
   }
   key <- paste0(mode, ".steps")
-  inline <- .steps_inline(steps, key)
+  inline <- trimws(.steps_inline(steps, key))
   exclusions <- inline[startsWith(inline, "!")]
   inherited <- mode == "dev" && is.null(override) && is.null(yml$dev[["steps"]])
   replay <- mode == "build" && nzchar(Sys.getenv("PROJR_REPRODUCE_PIPELINE"))
@@ -83,7 +87,7 @@
     if (i > start) {
       chunk <- steps[start:(i - 1L)]
       recorded <- c(recorded, chunk)
-      entries <- .yml_scripts_normalize(chunk, paste0(key, ":", start))
+      entries <- trimws(.yml_scripts_normalize(chunk, paste0(key, ":", start)))
       included <- entries[!startsWith(entries, "!")]
       # An exclusion beside a pipeline never triggers automatic discovery.
       if (length(included)) {

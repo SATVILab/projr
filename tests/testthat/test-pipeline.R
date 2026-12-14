@@ -118,7 +118,7 @@ test_that("exclusions stay inside their own selection with and without stages", 
           paste0(
             "build: {git: false, steps: [{pipeline: study}",
             extra,
-            if (!inside) ", '!scratch.R'" else "",
+            if (!inside) ", ' !scratch.R'" else "",
             "]}"
           )
         ))
@@ -215,5 +215,88 @@ test_that("dev replacement, inheritance and one-off selections keep hooks indepe
       c("begin", "finish")
     )
     expect_length(projr_buildlog()$pipeline$name, 0L)
+  })
+})
+
+test_that("outer globs share matches across pipelines and keep explicit repeats", {
+  project <- .test_pipeline_project()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    file.create("a.R", "b.R", "c.R")
+    .test_pipeline_config(c(
+      "pipelines:",
+      "  middle: {steps: [b.R, a.R]}",
+      "build: {steps: ['a*.R', c.R, {pipeline: middle}, '*a.R', c.R]}"
+    ))
+    nodes <- .stage_plan(.pipeline_plan("build"))
+    expect_identical(
+      basename(unlist(lapply(nodes, `[[`, "scripts"), use.names = FALSE)),
+      c("a.R", "c.R", "b.R", "a.R", "c.R")
+    )
+  })
+})
+
+test_that("replay preserves parallel branch vectors and explicit empty steps", {
+  project <- .test_pipeline_project()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .test_pipeline_config("build: {steps: old.R}")
+    branch <- list(steps = c("a.R", "b.R"), writes = c("cache", "output"))
+    steps <- list(list(parallel = list(branch, "c.R")))
+    replay <- function(value) {
+      text <- jsonlite::toJSON(
+        list(
+          version = "v1",
+          pipeline = list(name = character(), steps = value)
+        ),
+        auto_unbox = TRUE,
+        null = "null"
+      )
+      .reproduce_steps(.buildlog_for_consumer(.buildlog_parse_record(
+        text,
+        "v1"
+      )))
+    }
+    withr::local_envvar(c(PROJR_REPRODUCE_PIPELINE = replay(steps)))
+    expect_identical(.steps_selection("build"), steps)
+    expect_identical(
+      unname(.scripts_get_specified(NULL, "patch", NULL)),
+      c("a.R", "b.R", "c.R")
+    )
+    expect_identical(.reproduce_steps(list()), NA_character_)
+    withr::local_envvar(c(PROJR_REPRODUCE_PIPELINE = replay(NULL)))
+    expect_null(.steps_selection("build"))
+    withr::local_envvar(c(PROJR_REPRODUCE_PIPELINE = replay(character())))
+    expect_identical(.scripts_get_specified(NULL, "patch", NULL), character())
+  })
+})
+
+test_that("plain pipelines keep a project render at its last selected chapter", {
+  project <- .test_pipeline_project()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    file.create("first.qmd", "second.qmd", "fit.R", "scratch.R")
+    writeLines("project: {type: default}", "_quarto.yml")
+    .test_pipeline_config(c(
+      "pipelines:",
+      "  middle: {steps: fit.R}",
+      "build: {steps: [first.qmd, {pipeline: middle}, second.qmd]}"
+    ))
+    plan <- function(steps = NULL) {
+      nodes <- .stage_plan(.pipeline_plan("build", steps))
+      .build_planned_engines(nodes, NULL, "patch", NULL)
+    }
+    expect_identical(
+      plan(),
+      list(
+        r = as.character(.path_get("fit.R")),
+        quarto_project = c("first.qmd", "second.qmd")
+      )
+    )
+    expect_identical(
+      plan(list(
+        list(pipeline = "middle"),
+        list(parallel = "scratch.R"),
+        "!scratch.R"
+      )),
+      list(r = as.character(.path_get("fit.R")))
+    )
   })
 })

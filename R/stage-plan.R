@@ -156,10 +156,16 @@
     }
   }
 
+  # Pipeline references split the outer list without resetting its glob matches.
+  inline <- new.env(parent = emptyenv())
   nodes <- lapply(.stage_order(nodes), function(node) {
-    scripts <- .scripts_get_final(node$scripts)
+    scripts <- .scripts_get_final(
+      node$scripts,
+      seen = if (startsWith(node$id, ":inline")) inline
+    )
     engines <- .engines_get(scripts, quarto_profile, inspect_quarto)
     node$engines <- engines
+    node$selection <- scripts
     if (!node$barrier) {
       for (phase in c("pre", "post")) {
         hooks <- .stage_files(node[[phase]], node$id, glob = FALSE)
@@ -185,17 +191,41 @@
     logical(1)
   )
   if (sum(projects) > 1L) {
-    ids <- vapply(nodes[projects], `[[`, character(1), "id")
-    stop(
-      "A project render cannot be split across stages: ",
-      paste(ids, collapse = ", "),
-      ".",
-      call. = FALSE
-    )
+    span <- seq.int(min(which(projects)), max(which(projects)))
+    # Plain pipelines introduce no stage boundary. Plan an explicit project
+    # selection as one render at the last chapter, just as for a flat list.
+    if (
+      all(vapply(
+        nodes[span],
+        function(node) {
+          node$barrier && !any(startsWith(node$selection, "!"))
+        },
+        logical(1)
+      ))
+    ) {
+      selection <- unlist(lapply(nodes[span], `[[`, "selection"))
+      last <- max(span)
+      nodes[[last]]$engines <- .engines_get(
+        selection,
+        quarto_profile,
+        inspect_quarto
+      )
+      nodes[[last]]$scripts <- as.character(selection)
+      nodes <- nodes[-setdiff(span, last)]
+    } else {
+      ids <- vapply(nodes[projects], `[[`, character(1), "id")
+      stop(
+        "A project render cannot be split across stages: ",
+        paste(ids, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
   }
   # Renderers write these labels even if their stages do not declare them.
   # Collection and its cleanup happen after every stage has finished.
   nodes <- lapply(nodes, function(node) {
+    node$selection <- NULL
     node$docs <- unique(unlist(
       .build_docs_labels(node$engines),
       use.names = FALSE
