@@ -5,11 +5,17 @@ and why (issue #1212).
 
 ## Test modes
 
-| Mode | Activation | Scope | Target runtime (Ubuntu) |
+| Mode | Activation | Scope | Observed test time |
 |------|------------|-------|-------------------------|
-| **CRAN** | Default under `R CMD check` or explicit `R_PKG_TEST_CRAN=true` | Selected offline files including a local build and restore | < 1 min |
-| **LITE** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=true` (`.test_set_lite()`) | All files with per-case skips for exhaustive parameter matrices | ~3–5 min |
-| **Full** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=false` | All available tests, including comprehensive cleanup cases | ~6–8 min (Ubuntu), ~30 min (Windows) |
+| **CRAN** | Default under `R CMD check` or explicit `R_PKG_TEST_CRAN=true` | Selected offline files including a local build and restore | Under 1 min on Ubuntu |
+| **LITE** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=true` (`.test_set_lite()`) | All files with per-case skips for exhaustive parameter matrices | 21 min on Ubuntu |
+| **Full** | `NOT_CRAN=true`, `R_PKG_TEST_LITE=false` | All available tests, including comprehensive cleanup cases | 26 min on Ubuntu, 73 min on Windows release |
+
+These times cover `testthat.R` only. The [Linux LITE](https://github.com/SATVILab/projr/actions/runs/49364690396/job/151935101571)
+and [Linux Full](https://github.com/SATVILab/projr/actions/runs/49362104754/job/151911747534)
+runs used different commits and runners. The [Windows run](https://github.com/SATVILab/projr/actions/runs/49351053641/job/151872150230)
+reported failures after 73 minutes of tests. Allow extra time for setup,
+compilation, examples and vignettes.
 
 [`tests/testthat.R`](../tests/testthat.R) selects files before testthat loads
 setup or evaluates top-level code. An explicit `R_PKG_TEST_CRAN` takes
@@ -120,10 +126,11 @@ so a top-level loop can run other tests. Give each case its own literal
 - The Linux LITE job has 60 minutes, including dependency setup, building
   and checking the package. A slow runner can take more than 30 minutes.
 - Full platform checks run on release PRs, weekly schedules and manual
-  dispatches. The regular matrix has 90 minutes per job. The separate
-  [full version matrix](workflows/R-CMD-check-full.yaml) allows 120 minutes
-  per job. Check the step times before splitting a slow suite. Keep a
-  complete run in one R session to catch tests that affect later cases.
+  dispatches. The regular matrix allows 120 minutes on Windows and 90
+  elsewhere. The [full version matrix](workflows/R-CMD-check-full.yaml)
+  allows 120 minutes per job, with 210 minutes on Windows R 4.1 because
+  that job runs the suite under both i386 and x64. Keep the complete suite
+  in one session per architecture to catch tests that affect later cases.
 - `R-CMD-check.yaml` uploads check outputs and snapshots on failure
   (`upload-snapshots: true`). Weekly runs on all OSes surface platform
   regressions and flakes between releases.
