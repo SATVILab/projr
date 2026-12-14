@@ -193,7 +193,8 @@
       generated <- c(
         generated,
         paths[
-          names(paths) %in% node$outputs & startsWith(names(paths), "cache")
+          names(paths) %in%
+            intersect(node$outputs, .yml_dir_get_label_cache(NULL))
         ]
       )
     }

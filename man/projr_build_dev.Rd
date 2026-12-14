@@ -89,7 +89,7 @@ may also need approval through \code{\link[=projr_path_allow]{projr_path_allow()
 
 \item{force_stages}{Run all selected stages afresh with \code{TRUE}, or supply
 exact pipeline-qualified names such as \code{"primary:fit"}. The default
-\code{FALSE} reuses stages whose declared inputs and outputs still match.}
+\code{FALSE} permits reuse only for stages with \code{reuse: true} and matching inputs and outputs.}
 
 \item{clear_staging}{\code{NULL}, a logical scalar, or a character vector of
 regular expressions matching directory paths relative to the current
