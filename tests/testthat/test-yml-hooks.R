@@ -614,7 +614,7 @@ test_that("projr_yml_check validates hook structure", {
       yml <- .yml_get("default")
       yml[["build"]][["hooks"]][["pre"]] <- list(name = "invalid")
       .yml_set(yml, "default")
-      expect_error(projr_yml_check(), "character vector")
+      expect_error(projr_yml_check(), "build.hooks.pre must list non-empty strings")
 
       # Invalid stage name should fail
       yml <- .yml_get("default")
