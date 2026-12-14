@@ -119,7 +119,7 @@ test_that("include checks reject undeclared labels, cycles and unsafe paths befo
       writeLines("keep", input)
       expect_error(
         projr_build_patch(msg = "Bad layout"),
-        "contains a raw directory"
+        "overlaps"
       )
       expect_identical(readLines(input), "keep")
 

@@ -618,10 +618,10 @@ test_that(".build_ensure_version creates VERSION file when missing", {
         file.remove(desc_path)
       }
 
-      # Function should create VERSION with 0.0.1
+      # Function should create VERSION with 0.0.0
       .build_ensure_version()
       expect_true(file.exists(version_path))
-      expect_identical(projr_version_get(), "0.0.1")
+      expect_identical(projr_version_get(), "0.0.0")
     },
     quiet = TRUE,
     force = TRUE

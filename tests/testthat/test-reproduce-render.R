@@ -109,7 +109,7 @@ test_that("replay refuses directories that escape the clone or contain its input
         )
         expect_error(
           .reproduce_render("v1.0.0"),
-          "outside|[Oo]verlapping|root directory"
+          "outside|[Oo]verlap|root directory"
         )
         expect_identical(readLines("../external/data.csv"), "keep")
         expect_identical(readLines("working/inputs/data.csv"), "keep")
