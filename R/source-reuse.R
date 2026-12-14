@@ -68,85 +68,97 @@
   })
 }
 
-# Read-only decision shared by the build and its offline preview. The absence
-# of a record, or a local edit, says nothing about a change of source.
-.source_reuse <- function(sources) {
-  result <- list()
+# An active source takes precedence over a disabled alternative. Use the same
+# selection for fetch history, file checks, hashing and publication.
+.source_by_label <- function(sources) {
+  selected <- character()
   for (ref in names(sources)) {
     source <- sources[[ref]]
     if (.source_is_direct(source)) {
       next
     }
-    for (label in source$content) {
-      if (source$cue == "never" && !is.null(result[[label]])) {
-        next
-      }
-      decision <- list(
-        configured_remote = ref,
-        requested_version = source$version,
-        cue = source$cue
-      )
-      if (source$cue %in% c("never", "if-empty")) {
-        local <- .source_local_files(label)
-        group <- .source_receiver(source, label)
-        if (!is.null(group)) {
-          local <- intersect(local, group)
-        }
-        decision$present <- local
-        decision$missing <- if (!is.null(group)) setdiff(group, local)
-        record <- .source_reuse_record(label)
-        if (length(local) && !is.null(record)) {
-          identity <- .source_origin_key(source, label)
-          if (is.null(group)) {
-            # One representative is enough for the shared directory origin.
-            prior <- intersect(local, names(record$history))
-            current <- setdiff(
-              intersect(local, names(record$files)),
-              c(prior, record$kept)
-            )
-            local <- c(prior, utils::head(current, 1L))
-          }
-          origins <- .source_origins(record, local)
-          decision$last_fetch <- origins
-          for (file in names(origins)) {
-            origin <- origins[[file]]
-            changed <- !is.null(identity) &&
-              !is.null(origin$identity) &&
-              !identical(identity, origin$identity)
-            pinned <- source$version != "latest" &&
-              !is.null(origin$version) &&
-              !startsWith(
-                paste0(sub("^v", "", origin$version), "."),
-                paste0(source$version, ".")
-              )
-            if (origin$remote != ref || changed || pinned) {
-              what <- if (is.null(group)) {
-                label
-              } else {
-                paste0(label, " (", file, ")")
-              }
-              message <- paste0(
-                what,
-                " was last fetched from ",
-                origin$remote,
-                " at ",
-                origin$version,
-                ". The configured source is now ",
-                ref,
-                if (changed && origin$remote == ref) " at a different location",
-                " (",
-                source$version,
-                "). Using existing files because cue is ",
-                source$cue,
-                "."
-              )
-              decision$mismatch <- unique(c(decision$mismatch, message))
-            }
-          }
-        }
-      }
-      result[[label]] <- decision
+    labels <- source$content
+    if (source$cue == "never") {
+      labels <- setdiff(labels, names(selected))
     }
+    selected[labels] <- ref
+  }
+  selected
+}
+
+# Read-only decision shared by the build and its offline preview. The absence
+# of a record, or a local edit, says nothing about a change of source.
+.source_reuse <- function(sources) {
+  result <- list()
+  selected <- .source_by_label(sources)
+  for (label in names(selected)) {
+    ref <- selected[[label]]
+    source <- sources[[ref]]
+    decision <- list(
+      configured_remote = ref,
+      requested_version = source$version,
+      cue = source$cue
+    )
+    if (source$cue %in% c("never", "if-empty")) {
+      local <- .source_local_files(label)
+      group <- .source_receiver(source, label)
+      if (!is.null(group)) {
+        local <- intersect(local, group)
+      }
+      decision$present <- local
+      decision$missing <- if (!is.null(group)) setdiff(group, local)
+      record <- .source_reuse_record(label)
+      if (length(local) && !is.null(record)) {
+        identity <- .source_origin_key(source, label)
+        if (is.null(group)) {
+          # One representative is enough for the shared directory origin.
+          prior <- intersect(local, names(record$history))
+          current <- setdiff(
+            intersect(local, names(record$files)),
+            c(prior, record$kept)
+          )
+          local <- c(prior, utils::head(current, 1L))
+        }
+        origins <- .source_origins(record, local)
+        decision$last_fetch <- origins
+        for (file in names(origins)) {
+          origin <- origins[[file]]
+          changed <- !is.null(identity) &&
+            !is.null(origin$identity) &&
+            !identical(identity, origin$identity)
+          pinned <- source$version != "latest" &&
+            !is.null(origin$version) &&
+            !startsWith(
+              paste0(sub("^v", "", origin$version), "."),
+              paste0(source$version, ".")
+            )
+          if (origin$remote != ref || changed || pinned) {
+            what <- if (is.null(group)) {
+              label
+            } else {
+              paste0(label, " (", file, ")")
+            }
+            message <- paste0(
+              what,
+              " was last fetched from ",
+              origin$remote,
+              " at ",
+              origin$version,
+              ". The configured source is now ",
+              ref,
+              if (changed && origin$remote == ref) " at a different location",
+              " (",
+              source$version,
+              "). Using existing files because cue is ",
+              source$cue,
+              "."
+            )
+            decision$mismatch <- unique(c(decision$mismatch, message))
+          }
+        }
+      }
+    }
+    result[[label]] <- decision
   }
   result
 }

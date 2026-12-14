@@ -1279,6 +1279,7 @@ projr_source <- function(
   }
   plan[["write"]] <- write
   plan[["delete"]] <- delete
+  plan$before <- local[intersect(c(write, delete), names(local))]
   plan$missing_only <- missing_only
   plan[["status"]] <- if (
     length(write) ||
@@ -1720,6 +1721,35 @@ projr_source <- function(
       .source_move(path, original)
     }
     remember(path, original, virtual)
+    original
+  }
+  # Inspect the actual file moved into the rollback journal, not an earlier
+  # lookup of a path that could change while a large transfer is in progress.
+  save_input <- function(file, target) {
+    original <- save_path(target, backup, virtual)
+    if (is.null(plan$before)) {
+      return()
+    }
+    expected <- plan$before[file]
+    if (is.na(expected)) {
+      if (!is.null(original) && !dir.exists(original)) {
+        stop("An input appeared during the fetch: ", target, ".", call. = FALSE)
+      }
+    } else if (
+      is.null(original) ||
+        fs::is_link(original) ||
+        dir.exists(original) ||
+        !identical(
+          unname(expected),
+          unname(.restore_build_hashes(
+            dirname(original),
+            expected = expected,
+            only = basename(original)
+          ))
+        )
+    ) {
+      stop("An input changed during the fetch: ", target, ".", call. = FALSE)
+    }
   }
   for (plan in plans) {
     if (!plan[["status"]] %in% c("present", "pinned")) {
@@ -1750,7 +1780,7 @@ projr_source <- function(
         if (!file.exists(target)) {
           next
         }
-        save_path(target, backup, virtual)
+        save_input(file, target)
         if (virtual) {
           next
         }
@@ -1790,7 +1820,7 @@ projr_source <- function(
             call. = FALSE
           )
         }
-        save_path(target_for(file), backup, virtual)
+        save_input(file, target)
         source <- file.path(plan[["staging"]], file)
         .source_move(source, target_for(file))
       }
@@ -2011,11 +2041,20 @@ projr_source <- function(
     plan <- plans[[label]]
     fetched <- length(plan$write) > 0L
     group <- .yml_files_get()[[label]]
-    origins <- if (!is.null(group)) {
-      files <- union(decision$present, names(plan$files))
+    # A retained input may predate the most recent request. Do not attribute
+    # another source's snapshot to a group or directory containing it.
+    files <- union(decision$present, names(plan$files))
+    if (length(record$history) && is.null(group)) {
+      files <- .source_local_files(label)
+    }
+    retained <- any(files %in% names(record$history))
+    origins <- if (!is.null(group) || retained) {
       lapply(.source_origins(record, files), function(origin) {
         origin[c("remote", "version")]
       })
+    }
+    if (retained) {
+      record <- NULL
     }
     entries[[label]] <- Filter(
       Negate(is.null),

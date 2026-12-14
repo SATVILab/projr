@@ -12,14 +12,14 @@
 .build_file_groups <- function(class) {
   groups <- .yml_files_get()
   if (class == "raw" && length(groups)) {
-    for (source in .yml_build_source_get()) {
-      for (label in intersect(source$content, names(groups))) {
-        groups[[label]]$paths <- .source_scope(
-          source,
-          label,
-          groups[[label]]$paths
-        )
-      }
+    sources <- .yml_build_source_get()
+    selected <- .source_by_label(sources)
+    for (label in intersect(names(selected), names(groups))) {
+      groups[[label]]$paths <- .source_scope(
+        sources[[selected[[label]]]],
+        label,
+        groups[[label]]$paths
+      )
     }
   }
   groups

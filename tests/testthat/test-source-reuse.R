@@ -239,3 +239,67 @@ test_that("if-empty leaves a file created after planning intact", {
   expect_identical(readLines("a.csv"), "arrived")
   expect_null(.source_record_read("files-raw"))
 })
+
+test_that("disabled alternatives cannot filter a different source's published inputs", {
+  config <- .test_reuse_project()
+  config$files$raw <- c("a.csv", "b.csv")
+  sample <- config$build$source$sample
+  full <- sample
+  sample$cue <- "never"
+  sample$content[["files-raw"]]$files <- "a.csv"
+  full$cue <- "if-change"
+  full$content[["files-raw"]]$files <- "b.csv"
+  config$build$source <- list(sample = sample, full = full)
+  .yml_set(config)
+  expect_true(projr_build_patch(project = getwd()))
+  expect_identical(
+    readLines("published/files-raw/v0.0.1/b.csv"),
+    "second b"
+  )
+  expect_false(file.exists("published/files-raw/v0.0.1/a.csv"))
+  config$build$source <- rev(config$build$source)
+  .yml_set(config)
+  expect_identical(
+    .source_reuse(.yml_build_source_get())[["files-raw"]]$configured_remote,
+    "local:full"
+  )
+  expect_identical(
+    unname(.build_file_groups("raw")[["files-raw"]]$paths),
+    "b.csv"
+  )
+})
+
+test_that("kept directory files retain their actual source in the build record", {
+  config <- .test_reuse_project(group = FALSE)
+  projr_source()
+  names(config$build$source) <- "full"
+  .yml_set(config)
+  for (path in c("inputs/a.csv", "inputs/b.csv")) {
+    writeLines("edited", path)
+  }
+  projr_source(conflict = "local", cue = "if-change")
+  expect_warning(
+    projr_build_patch(project = getwd()),
+    "local:sample.*local:full"
+  )
+  entry <- projr_buildlog()$raw_sources[["raw-data"]]
+  expect_identical(entry$configured_remote, "local:full")
+  expect_identical(entry$file_sources$a.csv$remote, "local:sample")
+  expect_identical(entry$file_sources$b.csv$remote, "local:sample")
+  expect_null(entry$snapshot)
+})
+
+test_that("late edits made during a transfer survive installation and rollback", {
+  config <- .test_reuse_project(group = FALSE)
+  projr_source()
+  names(config$build$source) <- "full"
+  config$build$source$full$cue <- "if-change"
+  .yml_set(config)
+  record <- .pub_file_bytes(.source_record_path("raw-data"))
+  plan <- .source_plan(withr::local_tempdir())
+  writeLines("late edit", "inputs/b.csv")
+  expect_error(.source_install(plan), "changed during the fetch")
+  expect_identical(readLines("inputs/a.csv"), "first a")
+  expect_identical(readLines("inputs/b.csv"), "late edit")
+  expect_identical(.pub_file_bytes(.source_record_path("raw-data")), record)
+})
