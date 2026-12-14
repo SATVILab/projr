@@ -19,7 +19,7 @@ jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
-    timeout-minutes: 120
+    timeout-minutes: ${{ matrix.config.timeout || 120 }}
 
     strategy:
       fail-fast: false
@@ -27,7 +27,8 @@ jobs:
         config:
           - {os: macos-latest, r: 'release'}
           - {os: windows-latest, r: 'release'}
-          - {os: windows-latest, r: '4.1'}
+          # R 4.1 runs the installed suite twice, once per architecture.
+          - {os: windows-latest, r: '4.1', timeout: 210}
           - {os: ubuntu-latest, r: 'devel', http-user-agent: 'release'}
           - {os: ubuntu-latest, r: 'release'}
           - {os: ubuntu-latest, r: 'oldrel-1'}
