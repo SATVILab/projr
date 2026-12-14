@@ -501,3 +501,15 @@ test_that("a new parent link during archive discovery cannot redirect a fetch", 
   expect_error(projr_source(), "link")
   expect_length(list.files(elsewhere, all.files = TRUE, no.. = TRUE), 0L)
 })
+
+test_that("a failed journal rename leaves the public input untouched", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("original", "input.csv")
+  # A missing directory forces rename failure without a second mount.
+  local_mocked_bindings(.source_move = function(...) {
+    stop("unsafe copy fallback")
+  })
+  expect_error(.source_save("input.csv", "missing/backup"), "recovery journal")
+  expect_identical(readLines("input.csv"), "original")
+  expect_false(file.exists("missing/backup"))
+})

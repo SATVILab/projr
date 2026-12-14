@@ -1036,6 +1036,7 @@ projr_source <- function(
           out,
           TRUE,
           workspace,
+          source_staging = TRUE,
           select = if (!is.null(fetch)) stats::setNames(list(fetch), from)
         )
       }
@@ -1615,7 +1616,15 @@ projr_source <- function(
 # while the previous file is being verified.
 .source_save <- function(from, to) {
   if (!suppressWarnings(file.rename(from, to))) {
-    .source_move(from, to)
+    # Copying then unlinking a public name could delete a newer save.
+    stop(
+      "Could not move ",
+      from,
+      " into the recovery journal at ",
+      to,
+      ". Keep the input and journal on the same filesystem.",
+      call. = FALSE
+    )
   }
 }
 
