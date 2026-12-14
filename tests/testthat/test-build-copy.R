@@ -702,7 +702,7 @@ test_that(".build_copy_docs_quarto_fn_prefix/suffix/path_get works", {
 })
 
 
-test_that(".build_copy_docs_quarto_format_get works", {
+test_that("Quarto moves the HTML file and companion assets together", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -862,7 +862,7 @@ test_that(".build_copy_docs_rmd_fn_prefix/suffix/path_get works", {
   )
 })
 
-test_that(".build_copy_docs_rmd_format_get works", {
+test_that("R Markdown moves the HTML file and companion assets together", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
