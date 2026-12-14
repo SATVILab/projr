@@ -7,16 +7,6 @@
   .scripts_get_final(scripts_vec_specified)
 }
 
-.scripts_argument <- function(scripts) {
-  if (is.list(scripts)) {
-    return(.yml_scripts_normalize(scripts, "steps"))
-  }
-  if (!is.null(scripts) && !identical(unname(scripts), character())) {
-    .assert_chr_mid(scripts)
-  }
-  unname(scripts)
-}
-
 .scripts_get_specified <- function(scripts, bump_component, profile) {
   plan <- .pipeline_plan(.pipeline_mode(bump_component), scripts)
   if (!is.null(plan)) {
@@ -27,7 +17,7 @@
     scripts,
     .yml_get(profile)
   )
-  .scripts_argument(selection)
+  .yml_scripts_normalize(selection, "steps")
 }
 
 .scripts_get_final <- function(scripts, required = TRUE, seen = NULL) {

@@ -33,7 +33,7 @@ test_that("stage reuse follows verified files and completed builds", {
     pre = "hook.R",
     post = character(),
     files = c("helper.R", "params.yml"),
-    always_run = FALSE
+    reuse = TRUE
   )
   report <- model
   report$id <- "analysis:report"
@@ -123,7 +123,7 @@ test_that("physical staging paths and configured outputs are verified independen
     inputs = character(),
     outputs = "output-model",
     engines = list(r = "fit.R"),
-    always_run = FALSE
+    reuse = TRUE
   )
   execute <- function(staged, clear_output = "never") {
     state <- .stage_state("build")
@@ -147,16 +147,14 @@ test_that("physical staging paths and configured outputs are verified independen
   expect_equal(execute(FALSE), "run")
   writeLines("0.1.1", "VERSION")
   expect_equal(execute(FALSE), "skip")
-  expect_error(
-    execute(FALSE, clear_output = "post"),
-    "did not produce.*output-model"
-  )
+  expect_equal(execute(FALSE, clear_output = "post"), "run")
+  expect_identical(readLines("results/result"), "payload")
   fs::dir_delete("results")
   expect_equal(execute(TRUE), "run")
   expect_equal(execute(TRUE), "skip")
   writeLines("0.1.2", "VERSION")
   expect_equal(execute(TRUE), "run")
-  stage$always_run <- TRUE
+  stage$reuse <- FALSE
   expect_equal(execute(TRUE), "run")
   expect_equal(execute(TRUE), "run")
 })

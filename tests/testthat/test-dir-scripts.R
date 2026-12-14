@@ -190,8 +190,8 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
                 run = list(
                   steps = list("@scripts/01-main.R"),
                   hooks = list(pre = "@scripts/pre.R"),
-                  files = list("@scripts/helper.R"),
-                  outputs = list("output")
+                  raw = list(files = list("@scripts/helper.R")),
+                  output = list("output")
                 )
               )
             )
@@ -320,8 +320,8 @@ test_that("scripts* directories reject unsupported directory keys and build role
               stages = list(
                 s = list(
                   steps = list("@scripts/a.R"),
-                  inputs = list("scripts"),
-                  outputs = list("output")
+                  raw = list("scripts"),
+                  output = list("output")
                 )
               )
             )

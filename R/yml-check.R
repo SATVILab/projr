@@ -424,7 +424,12 @@ projr_yml_check <- function(profile = NULL) {
       unlist(
         lapply(stages, function(stage) {
           c(
-            as.character(unlist(stage[["files"]], use.names = FALSE)),
+            if (is.list(stage[["raw"]])) {
+              setdiff(
+                stage[["raw"]][["files"]],
+                names(.yml_get(profile)[["files"]])
+              )
+            },
             as.character(unlist(stage[["hooks"]], use.names = FALSE))
           )
         }),
