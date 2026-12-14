@@ -119,7 +119,7 @@
         call. = FALSE
       )
     }
-    names(args)[positional] <- head(slots, sum(positional))
+    names(args)[positional] <- utils::head(slots, sum(positional))
     return(.build_quarto_render_cli(args, check = TRUE))
   }
   profile <- args[["profile"]]
