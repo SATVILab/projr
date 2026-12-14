@@ -123,9 +123,7 @@
   if (!.build_git_check(output_run)) {
     return(invisible(FALSE))
   }
-  if (!.git_repo_check_exists()) {
-    stop("Git commits requested but no Git directory found")
-  }
+  .build_git_require_repo()
 
   initial_head <- Sys.getenv("PROJR_BUILD_HEAD")
   if (
@@ -190,6 +188,16 @@
 
 .build_git_check <- function(output_run) {
   output_run && .yml_git_get_commit(NULL)
+}
+
+.build_git_require_repo <- function() {
+  if (!.git_repo_check_exists()) {
+    stop(
+      "Git commits requested but no Git directory found. ",
+      "Initialise a repository or set build.git: false.",
+      call. = FALSE
+    )
+  }
 }
 
 # commit

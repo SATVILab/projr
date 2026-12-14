@@ -39,105 +39,6 @@ test_that(".build_pre_check returns FALSE when output_run=FALSE", {
 })
 
 # =============================================================================
-# .build_git_check tests
-# =============================================================================
-
-test_that(".build_git_check works with existing git repo", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # When git repo exists, function should not error
-      # Actual return value depends on YAML configuration
-      result <- .build_git_check(output_run = TRUE)
-      expect_true(is.logical(result) || is.null(result))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_git_check returns FALSE when output_run=FALSE", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      result <- .build_git_check(output_run = FALSE)
-      expect_false(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_git_check works when git=FALSE in YAML", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Ensure no git repo
-      expect_false(.git_repo_check_exists())
-
-      # With git=FALSE in YAML, function should not error
-      result <- .build_git_check(output_run = TRUE)
-      expect_true(is.logical(result) || is.null(result))
-
-      # Git should remain disabled in YAML
-      yml_git <- .yml_git_get(NULL)
-      expect_false(yml_git)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
-# .build_git_check_required tests
-# =============================================================================
-
-test_that(".build_git_check_required returns TRUE when git.commit=TRUE", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      # Need to set commit explicitly and have other values NULL or FALSE
-      # to trigger the explicit requirement
-      projr_yml_git_set(commit = TRUE, push = FALSE, add_untracked = FALSE)
-      result <- .build_git_check_required()
-      expect_true(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_git_check_required returns FALSE when git=FALSE", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      projr_yml_git_set(FALSE)
-      result <- .build_git_check_required()
-      expect_false(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
 # .build_github_check tests
 # =============================================================================
 
@@ -612,125 +513,6 @@ test_that(".build_exit_if_behind_upstream_check returns TRUE when git repo and o
 })
 
 # =============================================================================
-# .build_git_check_depends tests
-# =============================================================================
-
-test_that(".build_git_check_depends returns FALSE when git=FALSE in YAML", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      projr_yml_git_set(FALSE)
-      result <- .build_git_check_depends()
-      expect_false(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_git_check_depends returns FALSE when commit=FALSE in YAML", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      projr_yml_git_set(commit = FALSE)
-      result <- .build_git_check_depends()
-      expect_false(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-test_that(".build_git_check_depends returns TRUE in non-interactive test mode", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  skip_if(interactive())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      projr_yml_git_set(commit = TRUE, push = FALSE)
-      result <- .build_git_check_depends()
-      expect_true(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
-# .build_git_depends_disable tests
-# =============================================================================
-
-test_that(".build_git_depends_disable sets git to FALSE in YAML", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      .build_git_depends_disable()
-      yml_git <- .yml_git_get(NULL)
-      expect_false(yml_git)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
-# .build_git_depends_setup tests
-# =============================================================================
-
-test_that(".build_git_depends_setup creates git repository", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      expect_false(.git_repo_check_exists())
-      .build_git_depends_setup()
-      expect_true(.git_repo_check_exists())
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
-# .build_git_required_setup tests
-# =============================================================================
-
-test_that(".build_git_required_setup creates git repository when required", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      expect_false(.git_repo_check_exists())
-      .build_git_required_setup()
-      expect_true(.git_repo_check_exists())
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
 # .build_github_setup_check_pat tests
 # =============================================================================
 
@@ -844,26 +626,6 @@ test_that(".build_check_restrictions with branch restrictions works", {
   )
 })
 
-test_that(".build_git_check handles git repo that already exists", {
-  skip_if(.is_test_cran())
-  skip_if(.is_test_select())
-  dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      # When git repo exists, function returns FALSE
-      # (no need to set up git)
-      result <- .build_git_check(output_run = TRUE)
-      # Result depends on git config - if git is disabled, may return TRUE
-      # from .build_git_depends_disable. Just verify it doesn't error.
-      expect_true(is.logical(result))
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
 test_that(".build_pre_check runs all checks in sequence", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
@@ -880,7 +642,7 @@ test_that(".build_pre_check runs all checks in sequence", {
   )
 })
 
-test_that("a production build checks upstream Git before fetching inputs", {
+test_that("a production build checks upstream Git before preparation", {
   skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
@@ -888,6 +650,8 @@ test_that("a production build checks upstream Git before fetching inputs", {
     .build_exit_if_behind_upstream = function(output_run) {
       stop("behind upstream", call. = FALSE)
     },
+    .build_pre_check_prerequisites = function(...) stop("prepared packages"),
+    .build_pre_remotes_prepare = function(...) stop("prepared remotes"),
     .source_plan = function(...) stop("fetched inputs", call. = FALSE)
   )
   usethis::with_project(project, {

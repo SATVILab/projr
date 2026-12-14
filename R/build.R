@@ -506,7 +506,10 @@ projr_build_dev <- function(
   }
   clear_output <- .build_get_clear_output(clear_output, output_run)
   clear_staging <- .build_get_clear_staging(clear_staging, output_run)
-  sources <- .yml_build_source_get(NULL)
+  sources <- Filter(
+    function(source) source[["cue"]] != "never",
+    .yml_build_source_get(NULL)
+  )
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
     lapply(direct_sources, `[[`, "dirs"),
@@ -585,6 +588,10 @@ projr_build_dev <- function(
       "The project version or configuration changed during preflight. Retry the build.",
       call. = FALSE
     )
+  }
+  if (output_run) {
+    completed <- .version_v_add(version_run_on_list$desc[["success"]])
+    .buildlog_new_record_path(completed)
   }
   restore_planning()
   restore_planning <- function() NULL
@@ -966,16 +973,14 @@ projr_build_dev <- function(
   .yml_hooks_check_exist(NULL)
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
+  .build_git_preflight(output_run)
   .build_readme_hook_check(output_run)
-  had_git <- .git_repo_check_exists()
   if (output_run) {
     .build_git_check_build_record_ignored(
       output_run,
       version_run_on_list$desc[["run"]]
     )
     .build_check_restrictions(output_run)
-    # Before any slow work, such as raw-input downloads.
-    .build_exit_if_behind_upstream(output_run)
     Sys.setenv(
       PROJR_BUILD_GIT_TAG = if (.yml_git_get_tag(NULL)) {
         .git_tag_resolve()
@@ -984,7 +989,17 @@ projr_build_dev <- function(
       }
     )
   }
-  # Read-only prerequisites and credentials, also before slow work.
+  .build_include_check_config()
+  .source_check_paths(sources)
+  .dest_check_overlap(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
+  if (output_run) {
+    .build_exit_if_behind_upstream(output_run)
+  }
   .build_pre_check_prerequisites(output_run, engines)
   .build_pre_remotes_prepare(
     bump_component = bump_component,
@@ -1019,19 +1034,13 @@ projr_build_dev <- function(
     projr_version_set(initial_dev)
   }
 
-  # renv pre snapshot, and Git and Git remote setup
+  # Dependency snapshots and Git remote setup
   .build_pre_check(output_run)
 
   .build_pre_register_archives(output_run, archive_github, archive_local)
 
   # update reng, ignore files, doc directory and version
   .build_pre_document(output_run, archive_local, documents)
-  if (output_run && !had_git) {
-    .build_git_check_build_record_ignored(
-      output_run,
-      version_run_on_list$desc[["run"]]
-    )
-  }
 
   .source_install(source_plan)
   .build_files_check_missing("raw", output_run)

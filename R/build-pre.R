@@ -2,9 +2,8 @@
 # Pre-build
 # ==========================
 
-# Checks that change nothing in the project: renderers, packages, required
-# environment variables and remote credentials. They run before raw-input
-# downloads, so a missing prerequisite fails a build quickly.
+# Check renderers, packages, environment variables and credentials before
+# raw-input downloads. Package checks can offer installation.
 .build_pre_check_prerequisites <- function(output_run, engines = NULL) {
   missing <- .build_renv_missing_renderers(engines, output_run)
   if (length(missing)) {
@@ -30,7 +29,6 @@
   }
   .build_renv_snapshot(output_run)
   .build_python_snapshot(output_run, "pre")
-  .build_git_check(output_run)
   .build_github_check(output_run)
 }
 
@@ -57,94 +55,28 @@
   invisible(TRUE)
 }
 
-.build_git_check <- function(output_run) {
-  if (!output_run) {
+.build_git_preflight <- function(output_run) {
+  if (!.build_git_check(output_run)) {
     return(invisible(FALSE))
   }
-  if (.git_repo_check_exists()) {
-    return(invisible(FALSE))
+  .build_git_require_repo()
+  if (.yml_git_get_push(NULL)) {
+    .git_publication_target()
   }
-  # force setup if explicitly required
-  if (.build_git_check_required()) {
-    return(.build_git_required_setup())
+  if (.git_system_get() == "git") {
+    # Let Git resolve identity overrides without logging personal details.
+    for (key in c("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT")) {
+      result <- processx::run("git", c("var", key), error_on_status = FALSE)
+      if (result$status != 0L) {
+        stop(
+          "Git could not resolve ",
+          key,
+          ". Check user.name and user.email before building.",
+          call. = FALSE
+        )
+      }
+    }
   }
-  if (.build_git_check_depends()) {
-    return(.build_git_depends_setup())
-  } else {
-    return(.build_git_depends_disable())
-  }
-}
-
-.build_git_check_required <- function() {
-  # only return TRUE if explicitly required
-  yml_git <- .yml_git_get(NULL)
-  if (is.null(yml_git) || isFALSE(yml_git)) {
-    return(FALSE)
-  }
-  if (isTRUE(yml_git)) {
-    return(TRUE)
-  }
-  if (is.null(yml_git[["commit"]])) {
-    return(FALSE)
-  }
-  yml_git[["commit"]]
-}
-
-.build_git_required_setup <- function() {
-  cli::cli_alert_info(
-    "Git is explicitly required but no Git repository was found."
-  )
-  cli::cli_alert_info("Creating a new Git repository...")
-  projr_init_git(TRUE)
-}
-
-.build_git_check_depends <- function() {
-  # check if we need to set up Git
-  yml_git <- .yml_git_get(NULL)
-  # do nothing if explicitly not requested
-  if (isFALSE(yml_git)) {
-    return(FALSE)
-  }
-  if (!is.null(yml_git[["commit"]]) && !yml_git[["commit"]]) {
-    return(FALSE)
-  }
-  # check if it's an option
-  if (.is_interactive_and_not_test()) {
-    cli::cli_alert_warning("Git repository not found.")
-    cli::cli_alert_info(
-      "It is not required, but recommended, and projr will handle setup and (by default) commits for you."
-    )
-    cli::cli_alert_info(
-      "If you choose not to create one now, then Git handling by projr will be disabled."
-    )
-    choice <- utils::menu(
-      c("Yes", "No"),
-      title = "Do you want to create a new Git repository?"
-    )
-    choice == 1
-  } else {
-    cli::cli_alert_warning("Git repository not found.")
-    cli::cli_alert_info(
-      "Git repository will be created automatically, as in non-interactive mode."
-    )
-    TRUE
-  }
-}
-
-.build_git_depends_setup <- function() {
-  cli::cli_alert_info("Git repository setup requested.")
-  cli::cli_alert_info("Creating a new Git repository...")
-  projr_init_git(TRUE)
-}
-
-.build_git_depends_disable <- function() {
-  cli::cli_alert_info("Git repository setup not requested.")
-  cli::cli_alert_info("Disabling Git handling by projr.")
-  cli::cli_alert_info(
-    "You can re-enable it by running `projr_yml_git_set(TRUE)`."
-  )
-  projr_yml_git_set(FALSE)
-  .config_update_run(list(build = list(git = FALSE)))
   invisible(TRUE)
 }
 

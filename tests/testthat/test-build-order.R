@@ -22,6 +22,191 @@
   project
 }
 
+test_that("a missing Git repo stops installation, downloads and hooks", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE)
+  config$build$hooks <- list(pre = "pre.R")
+  config$build$source <- "src"
+  config$directories[["raw-data"]] <- list(path = "raw")
+  payload <- charToRaw("data")
+  config$remotes$url$src <- list(
+    url = "https://example.org/data.csv",
+    sha256 = digest::digest(payload, algo = "sha256", serialize = FALSE)
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  dir.create("_output")
+  writeLines("old", "_output/old.txt")
+  downloads <- 0L
+  prepared <- FALSE
+  local_mocked_bindings(
+    .download_file = function(url, dest, ...) {
+      downloads <<- downloads + 1L
+      writeBin(payload, dest)
+    },
+    .build_check_packages_available = function(...) {
+      prepared <<- TRUE
+    }
+  )
+
+  expect_error(
+    projr_build_patch(project = project, clear_output = "pre"),
+    "Git commits requested but no Git directory found"
+  )
+  expect_false(prepared)
+  expect_identical(downloads, 0L)
+  expect_false(file.exists("hook-marker"))
+  expect_false(file.exists(".git"))
+  expect_identical(readLines("VERSION"), "0.0.1")
+  expect_identical(list.files("_output"), "old.txt")
+  expect_identical(readLines("_output/old.txt"), "old")
+
+  config$build$git <- FALSE
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch(project = project))
+  expect_true(prepared)
+  expect_identical(downloads, 1L)
+  expect_true(file.exists("hook-marker"))
+})
+
+test_that("a first production build outside Git disables commits", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  expect_true(projr_build_patch(project = project))
+  expect_false(yaml::read_yaml("_projr.yml")$build$git)
+  expect_false(file.exists(".git"))
+})
+
+test_that("Git preflight uses validated settings and the selected library", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commmit = FALSE)
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    projr_build_patch(project = project),
+    class = "projr_config_error"
+  )
+
+  skip_if_not(nzchar(Sys.which("git")))
+  processx::run("git", c("init", "--quiet"))
+  config$build$git <- TRUE
+  yaml::write_yaml(config, "_projr.yml")
+  selected <- FALSE
+  local_mocked_bindings(
+    .build_renv_library_start = function(...) {
+      selected <<- TRUE
+      function() NULL
+    },
+    .git_publication_target = function(...) {
+      if (!selected) {
+        stop("project library unavailable")
+      }
+      stop("push lookup with selected library")
+    }
+  )
+  expect_error(
+    projr_build_patch(project = project),
+    "push lookup with selected library"
+  )
+})
+
+test_that("a configured push requires an upstream before the pre-hook", {
+  skip_if(.is_test_select())
+  skip_if_not(nzchar(Sys.which("git")))
+  project <- .test_order_project()
+  processx::run("git", c("init", "--quiet"))
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- TRUE
+  config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  expect_error(projr_build_patch(project = project), "No upstream remote")
+  expect_false(file.exists("hook-marker"))
+})
+
+test_that("Git checks the committer identity before the pre-hook", {
+  skip_if(.is_test_select())
+  skip_if_not(nzchar(Sys.which("git")))
+  project <- .test_order_project()
+  withr::local_envvar(
+    PROJR_GIT_USE_GERT = "false",
+    GIT_COMMITTER_NAME = NA,
+    GIT_COMMITTER_EMAIL = NA
+  )
+  processx::run("git", c("init", "--quiet"))
+  processx::run("git", c("config", "user.useConfigOnly", "true"))
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE)
+  config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+
+  expect_error(projr_build_patch(project = project), "GIT_COMMITTER_IDENT")
+  expect_false(file.exists("hook-marker"))
+})
+
+test_that("a duplicate production version stops before hooks and scripts", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  writeLines('writeLines("ran", "script-marker")', "analysis.R")
+  expect_true(projr_build_patch(project = project))
+  record <- ".projr/builds/v0.0.2.json"
+  markers <- c("hook-marker", "script-marker")
+  expect_true(all(file.exists(markers)))
+  unlink(markers)
+  writeLines("0.0.1", "VERSION")
+  version <- .pub_file_bytes("VERSION")
+
+  for (path in c(record, .buildlog_legacy_paths)) {
+    if (path != record) {
+      fs::dir_create(dirname(path))
+      writeLines("## v0.0.2: Old build", path)
+    }
+    original <- .pub_file_bytes(path)
+    expect_error(
+      projr_build_patch(project = project),
+      "A build record already exists for v0.0.2",
+      fixed = TRUE
+    )
+    expect_false(any(file.exists(markers)))
+    expect_identical(file.exists(record), path == record)
+    expect_identical(.pub_file_bytes(path), original)
+    expect_identical(.pub_file_bytes("VERSION"), version)
+    unlink(path)
+  }
+})
+
+test_that("source and destination conflicts stop package preparation", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$directories[["raw-data"]] <- list(path = "raw")
+  config$remotes$local$src <- list(path = "upstream")
+  config$build$source <- "src"
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("keep", "raw")
+  local_mocked_bindings(.build_check_packages_available = function(...) {
+    stop("unexpected package preparation")
+  })
+
+  expect_error(projr_build_patch(project = project), "is a file or link")
+  config$build$source <- list(src = list(cue = "never"))
+  config$remotes$local$store <- list(path = "_output/archive")
+  config$build$dest <- list(store = list(content = "output"))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_build_patch(project = project), "directories[.]output")
+  expect_identical(readLines("raw"), "keep")
+  expect_false(dir.exists("_output/archive"))
+})
+
 test_that("a missing prerequisite fails before raw inputs are fetched", {
   skip_if(.is_test_select())
   project <- .test_order_project()

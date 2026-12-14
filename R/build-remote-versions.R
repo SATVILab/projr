@@ -28,12 +28,6 @@
   }
   # Capture the publication baseline before checking versions. A writer that
   # finishes between the two reads is detected here or under the publish claim.
-  .dest_check_overlap(
-    bump_component,
-    archive_github,
-    archive_local,
-    always_archive
-  )
   .pub_check_destinations(
     bump_component,
     archive_github,
