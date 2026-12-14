@@ -164,7 +164,7 @@ build:
   hooks, Quarto, R Markdown and Bookdown renders, then restores the calling
   session's `RENV_PROFILE` and library paths on exit.
 - **Build record and reproduction:** production builds record `renv_profile` in
-  `.projr/builds/v<version>.json`. `projr_reproduce()` reads that recorded
+  `.projr/builds/v<version>.json`. `projr_reproduce(repo = ".")` reads that recorded
   profile (or falls back to `profile.renv` in the checkout), restores packages
   from `renv/profiles/<name>/renv.lock` into an isolated library, and runs the
   replay with `RENV_PROFILE` set.
@@ -821,7 +821,7 @@ snapshot describes the environment at the end of the build. Keep dependencies
 fixed throughout the analysis for reproducible builds.
 
 A production record stores the lockfile's name and SHA-256 (with normalized
-line endings). `projr_reproduce()` verifies that lock in its checkout and
+line endings). `projr_reproduce(repo = ".")` verifies that lock in the clone and
 creates a fresh `.venv` before running the analysis. For requirements
 projects, replay uses uv to create the virtual environment when available,
 or Python's built-in `venv` otherwise. The replay base interpreter follows
