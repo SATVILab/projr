@@ -59,7 +59,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.1: runner (2026-12-14 08:30:57)
+#> #### v0.0.1: runner (2026-12-14 13:41:40)
 #> 
 #> **Description**
 #> 
@@ -151,6 +151,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #>   pkgbuild: 1.4.8
 #>   sessioninfo: 1.2.4
 #>   whisker: 0.4.1
+#>   brio: 1.1.5
 #>   ps: 1.9.3
 #>   httr: 1.4.9
 #>   purrr: 1.2.2
@@ -196,6 +197,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #>   quarto: 1.5.1
 #>   htmltools: 0.5.9
 #>   rmarkdown: '2.32'
+#>   testthat: 3.3.2
 #>   compiler: 4.6.2
 #>   downlit: 0.4.5
 #>   askpass: 1.2.1

@@ -3,6 +3,89 @@
 Configuration for autonomous coding agents (e.g., Google Jules, GitHub
 Copilot) working on the `projr` R package.
 
+## Using projr with an existing analysis
+
+Read the [project
+guidance](https://satvilab.github.io/projr/inst/templates/projr-agents.md)
+before editing a research workflow. This file is also the source for the
+opt-in
+[`projr_agentsmd_add_projify()`](https://satvilab.github.io/projr/reference/projr_agentsmd_add_projify.md)
+helper. Keep its examples executable with the package that ships them.
+Keep the researcher’s instructions outside the managed section. Leave
+release, issue and PR procedures here.
+
+## Working towards 1.0
+
+Use [the release epic](https://github.com/SATVILab/projr/issues/1406)
+for scope and sequencing. Check the active issue, installed version and
+source. The reference below describes the checkout. Change its
+instructions alongside the implementation. A roadmap example can
+describe a future interface.
+
+- Prove the smallest useful workflow first. Run existing code with local
+  inputs, check the result, then add fetching, publication and a cold
+  restore separately. Count generated configuration, manual changes,
+  code edits and overrides separately. Never equate a completed command
+  with a verified result.
+- Keep one completed build per version within a selected project
+  history. Two independent archives can use the same version. Refuse an
+  ambiguous lookup or conflicting records in one history. Distinguish
+  checkout locks, a publication run ID, commits, and hashes of bytes.
+  Keep old records readable. Do not infer ownership or permission from
+  an ID or prefix.
+- Let build and dev selections say what runs. Settings say how. Ordinary
+  mappings merge, whole selections replace, and an explicit empty
+  selection differs from omission. Preserve these rules through
+  profiles, generated YAML and one-off arguments. Prefer a single
+  spelling for a new interface.
+- Keep inspection read-only. Detect predictable failures before
+  downloads, writes and hooks. Recheck changing inputs at the point of
+  use. Keep optional metadata failures distinct from missing required
+  tools or failed verification. Preserve the last good evidence on
+  failure.
+- Verify the working tree and Git index separately. Distinguish recovery
+  before the build commit from publication retry afterwards. A post hook
+  cannot undo a completed publication. Test one worker and several with
+  the same inputs. Optimise only after measuring and comparing results.
+
+### Coordinating implementation
+
+Use one linked worktree per independent issue or closely related family,
+under the **primary checkout’s** ignored `.worktrees/<issue>-<slug>/`.
+Find that checkout with `git worktree list`. Avoid sibling directories
+and nested worktrees inside workers. Keep each change on a task branch.
+Remove only finished, clean worktrees you created once their work is
+preserved.
+
+The coordinator assigns distinct changes, tracks dependencies, checks
+reviews and integrates on the current base. For the 1.0 programme use
+`ponytail-task-to-pr` per change family with a fresh independent local
+`ponytail-review`. Follow the operator’s publication and merge
+permissions. Run focused regression tests and relevant format,
+generated-file and package checks for each change. Run broader CI on
+combined changes while independent work continues. Check integration
+results and address regressions before calling a phase complete. Respect
+required checks and release gates.
+
+### Task records
+
+For substantive work, keep a private handoff in the primary checkout
+under `.comp/notes/<UTC-start>/<issue-or-task>/notes.md`. Use UTC
+timestamps like `2026-12-14T132800Z`. Continue the same task in its
+original folder. Identify the workspace, branch, starting commit and
+existing changes. Record decisions and reasons, authors of parallel
+work, tests and gaps, issue and PR links, merged commits and remaining
+work. Put larger selected evidence under `.comp/artefacts/` with the
+same suffix. Exclude credentials, private data and raw conversations.
+Verify ignored paths before writing. Keep secrets and private planning
+out of PRs and package distributions.
+
+Start with current code and the issue. Look up earlier notes only to
+answer a specific question. For off-machine backup use only the
+project’s verified private destination, preserve the task path, check
+uploaded files, and record the link and date. Keep a local copy if no
+destination is configured.
+
 ------------------------------------------------------------------------
 
 ## Core Philosophy / Project Context
@@ -899,17 +982,18 @@ Full mode runs ~452 tests and is used for pre-release validation.
 
 ### Debug a specific test
 
+Choose a file with `testthat::test_local(filter = "^build-hooks$")`.
+With testthat 3.2.0 or newer, select an exact test by description. Check
+that the expected case ran and that LITE or CRAN mode did not skip it.
+
 ``` r
 
-devtools::load_all()
-.test_unset_lite()   # Disable LITE mode so the target test runs
-.test_set_select()   # Skip all other tests
-
-# Temporarily comment out skip_if(.is_test_select()) in the target test file
-devtools::test()
-
-# Restore when done:
-.test_unset_select()
+pkgload::load_all(".")
+testthat::test_file(
+  "tests/testthat/test-build-hooks.R",
+  desc = ".build_hooks_run executes pre hooks for production builds",
+  package = "projr", load_package = "source"
+)
 ```
 
 ### R CMD check
@@ -1057,10 +1141,9 @@ Internal functions (`.` prefix) must **not** have `@export`.
 
 - Make **minimal, surgical changes** — change as few lines as possible.
 
-- Run
-  [`devtools::document()`](https://devtools.r-lib.org/reference/document.html),
-  [`devtools::test()`](https://devtools.r-lib.org/reference/test.html)
-  (LITE), and `air format --check R tests` before committing.
+- Run the relevant tests and Air checks before committing. Regenerate
+  documentation for changes to help or exports. Run LITE and broader
+  checks on integrated changes.
 
 - Update `_pkgdown.yml` when adding or removing exported functions, then
   verify with

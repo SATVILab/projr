@@ -88,6 +88,8 @@ Functions for getting project paths
 
 Helper functions for project initialisation
 
+- [`projr_agentsmd_add_projify()`](https://satvilab.github.io/projr/reference/projr_agentsmd_add_projify.md)
+  : Add projr guidance to a research project's AGENTS.md
 - [`projr_init_compendium()`](https://satvilab.github.io/projr/reference/projr_init_compendium.md)
   : Initialize a compendium
 - [`projr_init_workspace()`](https://satvilab.github.io/projr/reference/projr_init_workspace.md)

@@ -46,7 +46,30 @@
 <div id="agentsmd" class="section level1">
 
 <p>Configuration for autonomous coding agents (e.g., Google Jules, GitHub Copilot) working on the <code>projr</code> R package.</p>
-<hr><div class="section level2">
+<div class="section level2">
+<h2 id="using-projr-with-an-existing-analysis">Using projr with an existing analysis<a class="anchor" aria-label="anchor" href="#using-projr-with-an-existing-analysis"></a></h2>
+<p>Read the <a href="inst/templates/projr-agents.html">project guidance</a> before editing a research workflow. This file is also the source for the opt-in <code><a href="reference/projr_agentsmd_add_projify.html">projr_agentsmd_add_projify()</a></code> helper. Keep its examples executable with the package that ships them. Keep the researcher’s instructions outside the managed section. Leave release, issue and PR procedures here.</p>
+</div>
+<div class="section level2">
+<h2 id="working-towards-10">Working towards 1.0<a class="anchor" aria-label="anchor" href="#working-towards-10"></a></h2>
+<p>Use <a href="https://github.com/SATVILab/projr/issues/1406" class="external-link">the release epic</a> for scope and sequencing. Check the active issue, installed version and source. The reference below describes the checkout. Change its instructions alongside the implementation. A roadmap example can describe a future interface.</p>
+<ul><li>Prove the smallest useful workflow first. Run existing code with local inputs, check the result, then add fetching, publication and a cold restore separately. Count generated configuration, manual changes, code edits and overrides separately. Never equate a completed command with a verified result.</li>
+<li>Keep one completed build per version within a selected project history. Two independent archives can use the same version. Refuse an ambiguous lookup or conflicting records in one history. Distinguish checkout locks, a publication run ID, commits, and hashes of bytes. Keep old records readable. Do not infer ownership or permission from an ID or prefix.</li>
+<li>Let build and dev selections say what runs. Settings say how. Ordinary mappings merge, whole selections replace, and an explicit empty selection differs from omission. Preserve these rules through profiles, generated YAML and one-off arguments. Prefer a single spelling for a new interface.</li>
+<li>Keep inspection read-only. Detect predictable failures before downloads, writes and hooks. Recheck changing inputs at the point of use. Keep optional metadata failures distinct from missing required tools or failed verification. Preserve the last good evidence on failure.</li>
+<li>Verify the working tree and Git index separately. Distinguish recovery before the build commit from publication retry afterwards. A post hook cannot undo a completed publication. Test one worker and several with the same inputs. Optimise only after measuring and comparing results.</li>
+</ul><div class="section level3">
+<h3 id="coordinating-implementation">Coordinating implementation<a class="anchor" aria-label="anchor" href="#coordinating-implementation"></a></h3>
+<p>Use one linked worktree per independent issue or closely related family, under the <strong>primary checkout’s</strong> ignored <code>.worktrees/&lt;issue&gt;-&lt;slug&gt;/</code>. Find that checkout with <code>git worktree list</code>. Avoid sibling directories and nested worktrees inside workers. Keep each change on a task branch. Remove only finished, clean worktrees you created once their work is preserved.</p>
+<p>The coordinator assigns distinct changes, tracks dependencies, checks reviews and integrates on the current base. For the 1.0 programme use <code>ponytail-task-to-pr</code> per change family with a fresh independent local <code>ponytail-review</code>. Follow the operator’s publication and merge permissions. Run focused regression tests and relevant format, generated-file and package checks for each change. Run broader CI on combined changes while independent work continues. Check integration results and address regressions before calling a phase complete. Respect required checks and release gates.</p>
+</div>
+<div class="section level3">
+<h3 id="task-records">Task records<a class="anchor" aria-label="anchor" href="#task-records"></a></h3>
+<p>For substantive work, keep a private handoff in the primary checkout under <code>.comp/notes/&lt;UTC-start&gt;/&lt;issue-or-task&gt;/notes.md</code>. Use UTC timestamps like <code>2026-12-14T132800Z</code>. Continue the same task in its original folder. Identify the workspace, branch, starting commit and existing changes. Record decisions and reasons, authors of parallel work, tests and gaps, issue and PR links, merged commits and remaining work. Put larger selected evidence under <code>.comp/artefacts/</code> with the same suffix. Exclude credentials, private data and raw conversations. Verify ignored paths before writing. Keep secrets and private planning out of PRs and package distributions.</p>
+<p>Start with current code and the issue. Look up earlier notes only to answer a specific question. For off-machine backup use only the project’s verified private destination, preserve the task path, check uploaded files, and record the link and date. Keep a local copy if no destination is configured.</p>
+<hr></div>
+</div>
+<div class="section level2">
 <h2 id="core-philosophy--project-context">Core Philosophy / Project Context<a class="anchor" aria-label="anchor" href="#core-philosophy--project-context"></a></h2>
 <p><code>projr</code> is an R package that facilitates reproducible and archived research projects. Its primary goal is to automate the full lifecycle of a research build: rendering documents, bumping versions, committing to Git, and archiving outputs to remote destinations (local directories, GitHub Releases, S3, Hugging Face or Zenodo).</p>
 <p>Key architectural patterns:</p>
@@ -297,16 +320,14 @@
 </div>
 <div class="section level3">
 <h3 id="debug-a-specific-test">Debug a specific test<a class="anchor" aria-label="anchor" href="#debug-a-specific-test"></a></h3>
+<p>Choose a file with <code>testthat::test_local(filter = "^build-hooks$")</code>. With testthat 3.2.0 or newer, select an exact test by description. Check that the expected case ran and that LITE or CRAN mode did not skip it.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="fu">.test_unset_lite</span><span class="op">(</span><span class="op">)</span>   <span class="co"># Disable LITE mode so the target test runs</span></span>
-<span><span class="fu">.test_set_select</span><span class="op">(</span><span class="op">)</span>   <span class="co"># Skip all other tests</span></span>
-<span></span>
-<span><span class="co"># Temporarily comment out skip_if(.is_test_select()) in the target test file</span></span>
-<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/test.html" class="external-link">test</a></span><span class="op">(</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Restore when done:</span></span>
-<span><span class="fu">.test_unset_select</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">pkgload</span><span class="fu">::</span><span class="fu"><a href="https://pkgload.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="st">"."</span><span class="op">)</span></span>
+<span><span class="fu">testthat</span><span class="fu">::</span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_file.html" class="external-link">test_file</a></span><span class="op">(</span></span>
+<span>  <span class="st">"tests/testthat/test-build-hooks.R"</span>,</span>
+<span>  desc <span class="op">=</span> <span class="st">".build_hooks_run executes pre hooks for production builds"</span>,</span>
+<span>  package <span class="op">=</span> <span class="st">"projr"</span>, load_package <span class="op">=</span> <span class="st">"source"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="r-cmd-check">R CMD check<a class="anchor" aria-label="anchor" href="#r-cmd-check"></a></h3>
@@ -395,7 +416,7 @@
 <h3 id="commits--prs">Commits / PRs<a class="anchor" aria-label="anchor" href="#commits--prs"></a></h3>
 <ul><li><p>For a stable package release, merge its three-part <code>DESCRIPTION</code> version into <code>main</code>. The release workflow publishes the matching <code>vX.Y.Z</code> GitHub Release with the <code>R CMD build</code> source tarball. Tag pushes and the manual version/bump workflow also support publication. Keep released version tags fixed.</p></li>
 <li><p>Make <strong>minimal, surgical changes</strong> — change as few lines as possible.</p></li>
-<li><p>Run <code><a href="https://devtools.r-lib.org/reference/document.html" class="external-link">devtools::document()</a></code>, <code><a href="https://devtools.r-lib.org/reference/test.html" class="external-link">devtools::test()</a></code> (LITE), and <code>air format --check R tests</code> before committing.</p></li>
+<li><p>Run the relevant tests and Air checks before committing. Regenerate documentation for changes to help or exports. Run LITE and broader checks on integrated changes.</p></li>
 <li><p>Update <code>_pkgdown.yml</code> when adding or removing exported functions, then verify with <code><a href="https://pkgdown.r-lib.org/reference/check_pkgdown.html" class="external-link">pkgdown::check_pkgdown()</a></code>.</p></li>
 <li><p>Ensure files end with a <strong>single newline</strong> and have <strong>no trailing whitespace</strong>.</p></li>
 <li><p>Never leave <code><a href="https://rdrr.io/r/base/browser.html" class="external-link">browser()</a></code> or unguarded interactive debugging calls in committed code.</p></li>
