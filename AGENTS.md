@@ -56,6 +56,34 @@ checks for each change. Run broader CI on combined changes while independent
 work continues. Check integration results and address regressions before
 calling a phase complete. Respect required checks and release gates.
 
+### Agent assignments and local resources
+
+For this programme, use subagents freely for independent implementation,
+investigation and review. Prefer Astra 6.3 medium for routine implementation
+where available. Increase effort for complex changes or those spanning
+several parts of the package. Give each review to a fresh independent agent
+at xhigh or ultra. These choices apply to workers. Leave the coordinator's
+own effort unchanged.
+
+The coordinator manages one shared local test budget across all worktrees.
+Keep the operator's machine responsive. Assign a single local test slot and
+tell every worker who holds it. Other workers can edit and review in parallel.
+Use short, focused, low-priority checks with one compute thread and a memory
+limit covering child processes. Check available host memory, swap, CPU and
+disk pressure before and during local runs, including the host outside WSL
+when available. Back off as other activity rises. Stop only our own jobs if
+necessary. Use CI for costly tests or when local headroom is uncertain.
+Continue independent work while CI runs. Record interruptions and skips.
+
+### Release boundary for this programme
+
+Release publication is on hold while CI capacity is needed for testing.
+Do not bump DESCRIPTION to a new release on main, push release tags or
+dispatch a release during the hold. When publication resumes, use occasional
+0.x milestones. Keep 1.0.0 for a separate maintainer decision informed by
+CRAN, rOpenSci review and feedback from researchers. R orders 1.0-1 after
+1.0.0. Analysis project versions are independent of the package version.
+
 ### Task records
 
 For substantive work, keep a private handoff in the primary checkout under
