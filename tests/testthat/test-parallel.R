@@ -96,6 +96,7 @@ test_that("explicit groups run serially or with bounded R and Python children", 
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   withr::local_dir(project)
   config <- .yml_get("default")
+  config$settings$r$session <- "shared"
   config$build$steps <- list(
     "prepare.R",
     list(
@@ -190,7 +191,7 @@ test_that("explicit groups run serially or with bounded R and Python children", 
     expect_false(as.integer(readLines("prepare.pid")) == Sys.getpid())
     expect_identical(
       readLines("first.pid") == readLines("prepare.pid"),
-      !overlap
+      FALSE
     )
     expect_identical(Sys.getenv("WORKER_TEST_ENV"), "caller")
     expect_identical(readLines("libraries.txt"), .libPaths())

@@ -144,11 +144,11 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
       dir.create("eda", recursive = TRUE, showWarnings = FALSE)
 
       writeLines(
-        'writeLines("pre", file.path(projr_path_get_dir("cache"), "pre.txt"))',
+        'writeLines("pre", file.path(projr::projr_path_get_dir("cache"), "pre.txt"))',
         "analysis/scripts/pre.R"
       )
       writeLines(
-        'writeLines("main", file.path(projr_path_get_dir("output"), "main.txt"))',
+        'writeLines("main", file.path(projr::projr_path_get_dir("output"), "main.txt"))',
         "analysis/scripts/01-main.R"
       )
       writeLines(
@@ -156,7 +156,7 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
         "analysis/scripts/scratch.R"
       )
       writeLines(
-        'writeLines("eda", file.path(projr_path_get_dir("output"), "eda.txt"))',
+        'writeLines("eda", file.path(projr::projr_path_get_dir("output"), "eda.txt"))',
         "eda/02-eda.R"
       )
       writeLines("x <- 1", "analysis/scripts/helper.R")
@@ -251,7 +251,7 @@ test_that("undeclared @scripts* references fail clearly and auto-discovery skips
         "analysis/scripts/unrun.R"
       )
       writeLines(
-        'writeLines("root", file.path(projr_path_get_dir("output"), "root.txt"))',
+        'writeLines("root", file.path(projr::projr_path_get_dir("output"), "root.txt"))',
         "run.R"
       )
       yaml::write_yaml(

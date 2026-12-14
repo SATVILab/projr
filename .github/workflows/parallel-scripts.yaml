@@ -6,6 +6,10 @@ on:
       - 'R/parallel.R'
       - 'R/engines.R'
       - 'R/build-engines.R'
+      - 'R/build-engine.R'
+      - 'R/build-session.R'
+      - 'R/build-script.R'
+      - 'R/document-native.R'
       - 'R/scripts.R'
       - 'R/yml-scripts.R'
       - 'R/build-stages.R'
@@ -35,10 +39,16 @@ jobs:
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
           use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
+        with:
+          tinytex: false
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
-          extra-packages: any::devtools, any::decor
+          extra-packages: any::devtools, any::decor, any::quarto, any::rmarkdown
           needs: check
       - name: Test script groups
         shell: Rscript {0}
-        run: devtools::test(filter = "^parallel(-stages)?$", reporter = "summary", stop_on_failure = TRUE)
+        run: |
+          stopifnot(rmarkdown::pandoc_available(), requireNamespace("quarto"), nzchar(Sys.which("quarto")))
+          devtools::test(filter = "^parallel(-stages|-docs)?$", reporter = "summary", stop_on_failure = TRUE)

@@ -150,14 +150,15 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
     c(
       "---",
       "title: Report A",
-      "output:",
-      "  html_document:",
-      "    self_contained: false",
+      "output: html_document",
       "params:",
       "  tag: default",
       "---",
       "",
       "```{r}",
+      'source("helper.R")',
+      'plot_colours <- c(Control = "red")',
+      'stopifnot(plot_colour() == "red")',
       'writeLines(as.character(Sys.getpid()), "a.pid")',
       'if (Sys.getenv("OVERLAP") == "yes") {',
       '  deadline <- Sys.time() + 20',
@@ -229,6 +230,10 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
     "combine.R"
   )
 
+  config$settings[["self-contained-html"]] <- FALSE
+  writeLines("plot_colour <- function() plot_colours[[1L]]", "helper.R")
+  # The fixture also ships a Bookdown output format. Test standalone HTML.
+  unlink("_output.yml")
   # Ignore prediction covers parallel documents
   .yml_set(config)
   projr_ignore_auto()
@@ -236,7 +241,11 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
   expect_true(any(grepl("report-a\\.html", gitignore)))
   expect_true(any(grepl("dir-a/shared\\.html", gitignore)))
 
-  for (policy in list(NULL, list(enabled = TRUE, workers = 2))) {
+  for (policy in list(
+    NULL,
+    list(enabled = TRUE, workers = 1),
+    list(enabled = TRUE, workers = 2)
+  )) {
     config$settings$parallel <- policy
     .yml_set(config)
     overlap <- identical(policy$workers, 2)
@@ -258,7 +267,15 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
 
     docs_dir <- projr_path_get_dir("docs", staged = TRUE)
     expect_true(file.exists(file.path(docs_dir, "report-a.html")))
-    expect_true(dir.exists(file.path(docs_dir, "report-a_files")))
+    for (report in c("report-a", "report-b")) {
+      assets <- paste0(report, "_files")
+      expect_true(dir.exists(file.path(docs_dir, assets)))
+      html <- readLines(
+        file.path(docs_dir, paste0(report, ".html")),
+        warn = FALSE
+      )
+      expect_true(any(grepl(paste0(assets, "/"), html, fixed = TRUE)))
+    }
     expect_true(file.exists(file.path(docs_dir, "report-b.html")))
     expect_true(file.exists(file.path(docs_dir, "dir-a", "shared.html")))
     expect_true(file.exists(file.path(docs_dir, "dir-b", "shared.html")))
@@ -278,6 +295,45 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
       "DIR_B custom-tag",
       readLines(file.path(docs_dir, "dir-b", "shared.html"), warn = FALSE)
     )))
+  }
+})
+
+test_that("default R Markdown embedding preserves explicit render environments", {
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "directories: {docs: {path: docs}}",
+      "dev: {steps: [one.Rmd, {parallel: [two.Rmd]}]}"
+    ),
+    "_projr.yml"
+  )
+  for (doc in c("one", "two")) {
+    writeLines(
+      c(
+        "---",
+        "output: html_document",
+        "---",
+        "```{r}",
+        'stopifnot(identical(render_marker, "given"))',
+        'plot(1:3)',
+        "```"
+      ),
+      paste0(doc, ".Rmd")
+    )
+  }
+  envir <- list2env(list(render_marker = "given"), parent = globalenv())
+  projr_build_dev(
+    project = root,
+    args_engine = list(envir = envir, quiet = TRUE)
+  )
+  docs <- projr_path_get_dir("docs", staged = TRUE)
+  for (doc in c("one", "two")) {
+    html <- readLines(file.path(docs, paste0(doc, ".html")), warn = FALSE)
+    expect_true(any(grepl("data:image/png", html, fixed = TRUE)))
+    expect_false(dir.exists(file.path(docs, paste0(doc, "_files"))))
   }
 })
 
@@ -339,8 +395,12 @@ test_that("failed parallel Rmd document kills sibling workers and names the docu
   if (!is.null(held)) filelock::unlock(held)
 })
 
-test_that("standalone Quarto documents render sequentially and in parallel with assets, options and collection", {
-  skip_if_not_installed("quarto")
+.test_parallel_quarto <- function(cli) {
+  if (cli) {
+    local_mocked_bindings(.build_quarto_pkg_available = function() FALSE)
+  } else {
+    skip_if_not_installed("quarto")
+  }
   skip_if(!nzchar(Sys.which("quarto")), "quarto CLI not available")
 
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
@@ -455,7 +515,11 @@ test_that("standalone Quarto documents render sequentially and in parallel with 
   expect_true(any(grepl("doc-a\\.html", gitignore)))
   expect_true(any(grepl("sub-a/note\\.html", gitignore)))
 
-  for (policy in list(NULL, list(enabled = TRUE, workers = 2))) {
+  for (policy in list(
+    NULL,
+    list(enabled = TRUE, workers = 1),
+    list(enabled = TRUE, workers = 2)
+  )) {
     config$settings$parallel <- policy
     .yml_set(config)
     overlap <- identical(policy$workers, 2)
@@ -500,6 +564,14 @@ test_that("standalone Quarto documents render sequentially and in parallel with 
       readLines(file.path(docs_dir, "sub-b", "note.html"), warn = FALSE)
     )))
   }
+}
+
+test_that("standalone Quarto documents use the wrapper at every worker count", {
+  .test_parallel_quarto(FALSE)
+})
+
+test_that("standalone Quarto documents use the CLI at every worker count", {
+  .test_parallel_quarto(TRUE)
 })
 
 test_that("failed parallel Quarto document kills sibling workers and names the document", {

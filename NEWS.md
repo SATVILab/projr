@@ -10,6 +10,15 @@
   qualified when ambiguous (for example, `"local:reports"`). Omit it for
   automatic discovery. Register custom GitHub tags under `remotes.github`
   or download directly with `projr_get_github(repo = ..., tag = ...)` (#1384).
+* Standalone reports use the same Quarto wrapper or command line and the
+  same R Markdown embedding options at every worker count (#1381).
+* Each R script, hook and standalone R Markdown document now starts in a
+  fresh R process and uses its global environment. Load dependencies in each
+  step or set `settings.r.session: shared` to carry state between sequential
+  steps. Parallel branches stay separate at every worker count. Set
+  `settings.r.startup: exclude-user` to skip home startup files. Build
+  records include the package versions observed in the analysis processes
+  (#1352, #1360, #1361).
 
 * Build staging under `.projr/staging/` is isolated by checkout and branch,
   including when several projects use a shared cache. Locate files with

@@ -656,7 +656,7 @@ test_that("hooks can access project functions and paths", {
       dir.create("hooks", showWarnings = FALSE)
       writeLines(
         c(
-          "output_path <- projr_path_get_dir('output', staged = FALSE)",
+          "output_path <- projr::projr_path_get_dir('output', staged = FALSE)",
           "writeLines(output_path, 'path-log.txt')"
         ),
         "hooks/path-hook.R"

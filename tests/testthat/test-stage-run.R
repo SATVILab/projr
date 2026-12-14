@@ -154,6 +154,14 @@ test_that("physical staging paths and configured outputs are verified independen
   expect_equal(execute(TRUE), "skip")
   writeLines("0.1.2", "VERSION")
   expect_equal(execute(TRUE), "run")
+  close <- .build_user_start(r = .r_interpreter(list(session = "shared")))
+  tryCatch(
+    {
+      expect_equal(execute(TRUE), "run")
+      expect_equal(execute(TRUE), "run")
+    },
+    finally = close()
+  )
   stage$reuse <- FALSE
   expect_equal(execute(TRUE), "run")
   expect_equal(execute(TRUE), "run")

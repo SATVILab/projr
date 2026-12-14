@@ -196,7 +196,10 @@
   variables <- unique(grep("^[A-Za-z_][A-Za-z0-9_]*$", variables, value = TRUE))
   files <- c(env_files, file.path(root, c(locks, ".Renviron", ".Rprofile")))
   pinned <- all(file.exists(file.path(root, locks)))
-  session <- .build_user_context()
+  session <- list(
+    libraries = .build_user_state$current$libraries %||% .libPaths(),
+    env = Sys.getenv()
+  )
   packages <- if (r && pinned) {
     utils::installed.packages(
       lib.loc = session$libraries,
@@ -309,7 +312,10 @@
     },
     add = TRUE
   )
-  reuse <- isTRUE(stage$reuse)
+  policy <- .build_user_state$current$r[c("session", "startup")]
+  shared <- identical(policy$session, "shared")
+  reuse <- isTRUE(stage$reuse) && !shared
+  stage$reuse <- reuse
   inputs <- .stage_directories(stage$inputs, fingerprint = reuse)
   if (length(inputs$missing)) {
     stop(
@@ -341,6 +347,7 @@
         stage$output_files
       )],
       context = context,
+      r = policy,
       software = software
     ))
   }
@@ -353,6 +360,8 @@
   outputs <- NULL
   reason <- if (force) {
     "forced"
+  } else if (shared) {
+    "shared R session"
   } else if (!reuse) {
     "reuse not requested"
   } else if (post && length(stage$output_files)) {

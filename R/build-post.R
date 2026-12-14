@@ -153,21 +153,16 @@
   # A hook or script may have created README.Rmd after preflight.
   readme <- .build_readme_render_path(stage_files)
   .cli_step("Rendering README.Rmd")
-  if (!.build_readme_rmd_render_detect_pkg_use()) {
-    return(invisible(.build_user_call(
-      .build_readme_rmd_render_impl,
-      list(readme)
-    )))
+  package <- .build_readme_rmd_render_detect_pkg_use()
+  if (package) {
+    .dep_install_only("pkgbuild")
   }
-
-  .dep_install_only("pkgbuild")
-  # Use the project's new version even if the caller already loaded an older one.
-  render <- .build_readme_rmd_render_impl
-  environment(render) <- baseenv()
-  invisible(.rscript_call(
-    render,
-    list(readme, .libPaths()),
-    vanilla = TRUE
+  # The installed project package must be fresh even in a shared build.
+  invisible(.build_user_call(
+    .build_readme_rmd_render_impl,
+    list(readme, if (package) .libPaths()),
+    step = list(type = "rmd", path = "README.Rmd"),
+    private = package
   ))
 }
 
@@ -321,7 +316,12 @@
       )
     }
   }
-  rmarkdown::render(readme, output_format = "md_document", quiet = TRUE)
+  rmarkdown::render(
+    readme,
+    output_format = "md_document",
+    envir = globalenv(),
+    quiet = TRUE
+  )
   invisible(TRUE)
 }
 

@@ -59,6 +59,7 @@
     quarto_environment = .build_user_state$current$quarto_environment,
     renv_profile = .profile_renv_record(),
     interpreter_versions = .build_user_state$current$versions,
+    r_analysis = .build_user_state$current$analysis,
     python_environment = .python_environment_record(),
     pipeline = pipeline_log,
     destinations = destinations,

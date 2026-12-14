@@ -139,7 +139,7 @@ test_that("the isolated analysis session shares hook state, renders nested docum
   analysis <- NULL
   call <- .build_user_call
   testthat::local_mocked_bindings(.build_user_call = function(...) {
-    on.exit(analysis <<- .build_user_state$current$session)
+    on.exit(analysis <<- .build_user_state$current$session$process)
     call(...)
   })
   project <- withr::local_tempdir()
@@ -170,6 +170,7 @@ test_that("the isolated analysis session shares hook state, renders nested docum
       )
       writeLines(
         c(
+          "settings: {r: {session: shared}}",
           "directories:",
           "  cache: {path: scratch}",
           "  docs: {path: _docs}",
@@ -204,6 +205,7 @@ test_that("the isolated analysis session shares hook state, renders nested docum
       writeLines("stop('renderer failed')", "fail.R")
       writeLines(
         c(
+          "settings: {r: {session: shared}}",
           "directories:",
           "  cache: {path: scratch}",
           "build: {steps: fail.R}"

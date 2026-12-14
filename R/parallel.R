@@ -131,9 +131,7 @@
   unique(paths)
 }
 
-# R, Python, and standalone document renders run from the checkout in the
-# parent's build environment. Replay can use a different R library from the
-# orchestration process.
+# Branches have the same boundaries whether scheduled serially or concurrently.
 .parallel_run <- function(engines, workers, args_by_engine = list()) {
   scripts <- as.character(unlist(engines, use.names = FALSE))
   engine_names <- names(engines)
@@ -144,124 +142,87 @@
     .dep_install("rmarkdown")
   }
   if ("quarto_document" %in% engine_names) {
-    .dep_install("quarto")
+    .build_quarto_require()
   }
+
   context <- .build_user_context()
-  libraries <- context$libraries
-  libs <- paste(libraries, collapse = .Platform$path.sep)
-  # Share the frozen configuration but keep the claim in the parent.
-  # Export libraries so child processes such as Quarto's knitr engine see them.
-  overrides <- c(
-    PROJR_BUILD_LOCK = "",
-    PROJR_PARALLEL_WORKER = "true",
-    R_LIBS = libs,
-    R_LIBS_USER = libs,
-    R_LIBS_SITE = "NULL"
-  )
-  env <- context$env %||% "current"
-  env[names(overrides)] <- overrides
-  rscript <- .r_child()$rscript
-  source_script <- paste(
-    "args <- commandArgs(TRUE)",
-    ".libPaths(args[-1L], include.site = FALSE)",
-    "source(args[[1L]], local = new.env(parent = .GlobalEnv))",
-    sep = "; "
-  )
+  context$env["PROJR_PARALLEL_WORKER"] <- "true"
+  shared <- identical(.r_child()$session, "shared")
+  branches <- vapply(engines, attr, character(1), "parallel_branch")
   folder <- tempfile("projr-workers-")
-  dir.create(folder)
+  dir.create(folder, mode = "0700")
   logs <- file.path(folder, seq_along(scripts))
-  has_docs <- any(engine_names %in% c("rmd", "quarto_document"))
-  doc_runner <- NULL
-  if (has_docs) {
-    doc_runner <- file.path(folder, "render.R")
-    writeLines(
-      c(
-        "options(rlang_backtrace_on_error = 'none')",
-        "payload <- readRDS(commandArgs(TRUE)[[1L]])",
-        ".libPaths(payload$libraries, include.site = FALSE)",
-        "if (identical(payload$engine, 'rmd')) {",
-        "  output <- (function(args) do.call(rmarkdown::render, args))(payload$args)",
-        "  assets <- paste0(",
-        "    tools::file_path_sans_ext(sub('[.]nb[.]html$', '.html', output)),",
-        "    getOption('rmarkdown.files.suffix', payload$suffix),",
-        "    recycle0 = TRUE",
-        "  )",
-        "  saveRDS(unique(c(output, assets)), payload$result_path)",
-        "} else if (identical(payload$engine, 'quarto_document')) {",
-        "  args <- payload$args",
-        "  if ('as_job' %in% names(formals(quarto::quarto_render))) {",
-        "    args$as_job <- FALSE",
-        "  }",
-        "  do.call(quarto::quarto_render, args)",
-        "}"
-      ),
-      doc_runner
-    )
-  }
   results <- vector("list", length(scripts))
   active <- list()
+  idle <- list()
   on.exit(suspendInterrupts({
-    errors <- lapply(active, function(child) {
-      tryCatch(.parallel_stop(child), error = identity)
+    errors <- lapply(c(active, idle), function(session) {
+      tryCatch(.analysis_close(session), error = identity)
     })
     unlink(folder, recursive = TRUE)
     for (error in errors) {
       if (inherits(error, "error")) stop(error)
     }
   }))
-  branches <- vapply(engines, attr, character(1), "parallel_branch")
+
   pending <- seq_along(scripts)
   while (length(pending) || length(active)) {
-    done <- names(active)[
-      !vapply(active, function(child) child$is_alive(), logical(1))
-    ]
+    done <- names(active)[vapply(active, .analysis_ready, logical(1))]
     if (length(done)) {
-      # Check all observed failures before lengthy successful output, then
-      # poll again before launching anything after that output has printed.
-      failed <- vapply(
-        active[done],
-        function(child) !identical(child$get_exit_status(), 0L),
-        logical(1)
-      )
-      done <- c(done[failed], done[!failed])
       for (key in done) {
         i <- as.integer(key)
-        .parallel_print(paste0(logs[[i]], ".out"), labels[[i]], stdout())
-        detail <- .parallel_print(
-          paste0(logs[[i]], ".err"),
-          labels[[i]],
-          stderr()
-        )
-        status <- active[[key]]$get_exit_status()
-        if (!identical(status, 0L)) {
-          kind <- if (engine_names[[i]] %in% c("rmd", "quarto_document")) {
-            "document"
-          } else {
-            "script"
-          }
-          stop(
-            "Parallel ",
-            kind,
-            " '",
+        session <- active[[key]]
+        engine <- engine_names[[i]]
+        branch <- branches[[i]]
+        if (engine == "python") {
+          .parallel_print(paste0(logs[[i]], ".out"), labels[[i]], stdout())
+          detail <- .parallel_print(
+            paste0(logs[[i]], ".err"),
             labels[[i]],
-            "' failed with exit status ",
-            status,
-            if (length(detail)) paste0(":\n", paste(detail, collapse = "\n")),
-            call. = FALSE
+            stderr()
           )
-        }
-        if (identical(engine_names[[i]], "rmd")) {
-          results[[i]] <- readRDS(paste0(logs[[i]], ".result.rds"))
-        } else if (identical(engine_names[[i]], "quarto_document")) {
-          results[[i]] <- .build_copy_docs_quarto_paths_get(
-            .build_frontmatter_get(scripts[[i]]),
-            scripts[[i]],
-            args_by_engine[["quarto_document"]] %||% list()
+          status <- session$process$get_exit_status()
+          if (!identical(status, 0L)) {
+            stop(
+              "Parallel script '",
+              labels[[i]],
+              "' failed with exit status ",
+              status,
+              if (length(detail)) paste0(":\n", paste(detail, collapse = "\n")),
+              call. = FALSE
+            )
+          }
+        } else {
+          output <- tryCatch(
+            .analysis_collect(session, labels[[i]]),
+            error = function(e) {
+              kind <- if (engine == "r") "script" else "document"
+              stop(
+                "Parallel ",
+                kind,
+                " '",
+                labels[[i]],
+                "' failed: ",
+                conditionMessage(e),
+                call. = FALSE
+              )
+            }
           )
+          if (engine == "rmd") {
+            results[[i]] <- unique(output)
+          } else if (engine == "quarto_document") {
+            results[[i]] <- .build_copy_docs_quarto_paths_get(
+              .build_frontmatter_get(scripts[[i]]),
+              scripts[[i]],
+              args_by_engine[["quarto_document"]] %||% list()
+            )
+          }
         }
-        # A script can exit after spawning a child. Reap the whole process
-        # tree before freeing its slot or allowing its successor to start.
-        active[[key]]$kill_tree()
+        if (session$shared && branch %in% branches[pending]) {
+          idle[[branch]] <- session
+        } else {
+          .analysis_close(session)
+        }
         active[[key]] <- NULL
       }
       next
@@ -273,69 +234,69 @@
     ]
     if (length(ready) && length(active) < workers) {
       i <- ready[[1L]]
+      branch <- branches[[i]]
       engine <- engine_names[[i]]
-      if (identical(engine, "r")) {
-        cmd <- rscript
-        args <- c("--vanilla", "-e", source_script, scripts[[i]], libraries)
-        .cli_step("Starting {labels[[i]]}")
-      } else if (identical(engine, "python")) {
-        cmd <- python
-        args <- scripts[[i]]
-        .cli_step("Starting {labels[[i]]}")
-      } else if (identical(engine, "rmd")) {
-        payload_path <- paste0(logs[[i]], ".payload.rds")
-        result_path <- paste0(logs[[i]], ".result.rds")
-        doc_args <- c(
-          list(input = scripts[[i]]),
-          args_by_engine[["rmd"]] %||% list()
+      path <- scripts[[i]]
+      launch <- function(fun, args, step = NULL, cleanup = NULL) {
+        if (!is.null(step)) {
+          step$branch <- branch
+        }
+        session <- .analysis_submit(
+          fun,
+          args,
+          step,
+          cleanup,
+          idle[[branch]],
+          shared,
+          context
         )
-        saveRDS(
-          list(
-            engine = "rmd",
-            args = doc_args,
-            libraries = libraries,
-            suffix = getOption("rmarkdown.files.suffix", "_files"),
-            result_path = result_path
-          ),
-          payload_path
-        )
-        cmd <- rscript
-        args <- c("--vanilla", doc_runner, payload_path)
-        .cli_step("Rendering R Markdown document {labels[[i]]}")
-      } else if (identical(engine, "quarto_document")) {
-        payload_path <- paste0(logs[[i]], ".payload.rds")
-        doc_args <- .build_quarto_embed_args(
-          scripts[[i]],
-          c(
-            list(input = scripts[[i]]),
-            args_by_engine[["quarto_document"]] %||% list()
-          )
-        )
-        saveRDS(
-          list(
-            engine = "quarto_document",
-            args = doc_args,
-            libraries = libraries
-          ),
-          payload_path
-        )
-        cmd <- rscript
-        args <- c("--vanilla", doc_runner, payload_path)
-        .cli_step("Rendering Quarto document {labels[[i]]}")
+        idle[[branch]] <<- NULL
+        session
       }
-      active[[as.character(i)]] <- processx::process$new(
-        cmd,
-        args,
-        wd = root,
-        env = env,
-        stdout = paste0(logs[[i]], ".out"),
-        stderr = paste0(logs[[i]], ".err"),
-        cleanup_tree = TRUE,
-        supervise = TRUE
+      args <- args_by_engine[[engine]] %||% list()
+      .cli_step("Starting {labels[[i]]}")
+      active[[as.character(i)]] <- switch(
+        engine,
+        r = .build_source(path, launch = launch),
+        rmd = .build_rmd_render(path, args, TRUE, launch),
+        quarto_document = .build_quarto_render(
+          .build_qmd_args(path, args),
+          launch
+        ),
+        python = {
+          env <- context$env
+          if (!is.null(idle[[branch]])) {
+            previous <- idle[[branch]]
+            .analysis_submit(
+              function() Sys.getenv(),
+              list(),
+              NULL,
+              NULL,
+              previous,
+              TRUE,
+              context
+            )
+            while (!.analysis_ready(previous)) {
+              previous$process$wait(25L)
+            }
+            env <- .analysis_collect(previous)
+          }
+          child <- processx::process$new(
+            python,
+            path,
+            wd = root,
+            env = env,
+            stdout = paste0(logs[[i]], ".out"),
+            stderr = paste0(logs[[i]], ".err"),
+            cleanup_tree = TRUE,
+            supervise = TRUE
+          )
+          list(process = child, shared = FALSE)
+        }
       )
       pending <- pending[pending != i]
     } else {
-      active[[1L]]$wait(timeout = 50L)
+      active[[1L]]$process$wait(timeout = 25L)
     }
   }
   results
@@ -386,16 +347,22 @@
 }
 
 # File-backed output keeps busy workers from blocking each other on full pipes.
-.parallel_print <- function(path, label, stream) {
-  con <- file(path, "r")
+.parallel_print <- function(path, label, stream, offset = 0) {
+  con <- file(path, "rb")
   on.exit(close(con))
+  if (offset) {
+    seek(con, offset)
+  }
   tail <- character()
   repeat {
     lines <- readLines(con, n = 256L, warn = FALSE)
     if (!length(lines)) {
       break
     }
-    cat(paste0("[", label, "] ", lines), sep = "\n", file = stream)
+    if (!is.null(label)) {
+      lines <- paste0("[", label, "] ", lines)
+    }
+    cat(lines, sep = "\n", file = stream)
     tail <- utils::tail(c(tail, lines), 12L)
   }
   tail
