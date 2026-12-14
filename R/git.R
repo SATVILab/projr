@@ -30,6 +30,15 @@
   invisible(TRUE)
 }
 
+.git_directory <- function(root) {
+  git_dir <- file.path(root, ".git")
+  if (!dir.exists(git_dir)) {
+    pointer <- readLines(git_dir, n = 1L, warn = FALSE)
+    git_dir <- fs::path_abs(sub("^gitdir: ", "", pointer), start = root)
+  }
+  git_dir
+}
+
 .git_repo_rm <- function() {
   if (.git_repo_check_exists()) {
     unlink(.path_get(".git"), recursive = TRUE)
@@ -113,7 +122,7 @@
   .git_run_write(c("add", "--", file), stdout = TRUE, ..., literal_paths = TRUE)
 }
 
-.git_index_entries <- function(paths) {
+.git_index_entries <- function(paths = character()) {
   .git_run_write(
     c("ls-files", "--stage", "--", paths),
     stdout = TRUE,
@@ -121,29 +130,134 @@
   )
 }
 
-# Keep the original staged blobs of selected paths across a rejected commit.
-.git_index_snapshot <- function(paths) {
-  before <- .git_index_entries(paths)
-  function() {
-    after <- .git_index_entries(paths)
-    changed <- union(setdiff(before, after), setdiff(after, before))
-    if (!length(changed)) {
-      return(invisible(FALSE))
+# ls-files --stage cannot distinguish git add -N from an empty staged file.
+.git_index_intent <- function() {
+  files <- function(flag) {
+    .git_run_write(
+      c("diff", "--cached", "--name-status", "--no-renames", flag),
+      stdout = TRUE
+    )
+  }
+  visible <- files("--ita-visible-in-index")
+  invisible <- files("--ita-invisible-in-index")
+  # An old tracked path can change from a modification to a deletion.
+  changed <- union(setdiff(visible, invisible), setdiff(invisible, visible))
+  unique(sub("^[^\t]*\t", "", changed))
+}
+
+.git_index_check_intent <- function() {
+  pending <- .git_index_intent()
+  if (length(pending)) {
+    stop(
+      "Stage or unstage files marked with intent to add before building: ",
+      paste(pending, collapse = ", ")
+    )
+  }
+}
+
+.git_index_read <- function(path) {
+  if (is.null(path)) {
+    return(.git_index_entries())
+  }
+  .path_check_no_links(dirname(path), basename(path))
+  .path_check_write_type(path)
+  if (file.exists(path)) .pub_file_bytes(path)
+}
+
+# gert has no per-entry index writer. Without the CLI, replace its index only
+# under Git's lock and only if it still contains exactly what we staged.
+.git_index_restore_gert <- function(path, before, staged) {
+  lock <- paste0(path, ".lock")
+  .path_check_no_links(dirname(path), c("index", "index.lock"))
+  if (!claim_file_create(lock, "")) {
+    stop("Git index is locked: ", lock)
+  }
+  on.exit(unlink(lock, expand = FALSE))
+  current <- .git_index_read(path)
+  if (identical(current, before)) {
+    return(invisible(NULL))
+  }
+  if (is.null(staged) || !identical(current, staged)) {
+    stop(
+      "Cannot confirm the current index belongs to this attempt. Inspect Git staging before committing."
+    )
+  }
+  if (is.null(before)) {
+    unlink(path, expand = FALSE)
+  } else {
+    writeBin(before, lock)
+    if (!identical(.pub_file_bytes(lock), before)) {
+      stop("Could not write the saved Git index")
     }
-    # Add the zero object ID using the repository's hash length.
-    hash <- strsplit(changed[[1L]], " ", fixed = TRUE)[[1L]][[2L]]
-    index_paths <- function(records) sub("^[^\t]*\t", "", records)
-    changed_paths <- unique(index_paths(changed))
-    reset <- paste0("0 ", strrep("0", nchar(hash)), "\t", changed_paths)
-    restore <- before[index_paths(before) %in% changed_paths]
+    fs::file_move(lock, path)
+    on.exit(NULL)
+  }
+  if (!identical(.git_index_read(path), before)) {
+    stop("Git staging differs from the saved index")
+  }
+}
+
+.git_index_restore <- function(snapshot) {
+  before <- snapshot$before
+  if (!is.null(snapshot$path)) {
+    return(.git_index_restore_gert(snapshot$path, before, snapshot$staged))
+  }
+  current <- .git_index_entries()
+  staged <- snapshot$staged %||% current
+  index_paths <- function(records) sub("^[^\t]*\t", "", records)
+  differences <- function(a, b) {
+    unique(index_paths(union(setdiff(a, b), setdiff(b, a))))
+  }
+  # Preserve edits made after staging, for example by a rejecting Git hook.
+  changed <- intersect(
+    differences(before, staged),
+    differences(before, current)
+  )
+  later <- union(differences(staged, current), .git_index_intent())
+  edited <- intersect(changed, later)
+  # update-index silently replaces a staged file with a directory or vice versa.
+  # Strip Git's outer quotes for the prefix comparison only.
+  unquote <- function(paths) sub('^"(.*)"$', "\\1", paths)
+  keep <- unquote(intersect(later, index_paths(current)))
+  if (length(keep)) {
+    original <- intersect(changed, index_paths(before))
+    collision <- vapply(
+      unquote(original),
+      function(path) {
+        any(
+          startsWith(keep, paste0(path, "/")) |
+            startsWith(path, paste0(keep, "/"))
+        )
+      },
+      logical(1L)
+    )
+    edited <- union(edited, original[collision])
+  }
+  paths <- setdiff(changed, edited)
+  if (length(paths)) {
+    hash <- strsplit(c(before, current)[[1L]], " ", fixed = TRUE)[[1L]][[2L]]
+    reset <- paste0("0 ", strrep("0", nchar(hash)), "\t", paths)
+    restore <- before[index_paths(before) %in% paths]
     input <- tempfile()
     on.exit(unlink(input))
-    # Git reads --index-info lines up to LF only. A text-mode file on
-    # Windows ends them with CRLF, which would add "\r" to every path.
+    # --index-info requires LF even on Windows.
     con <- file(input, open = "wb")
     writeLines(c(reset, restore), con, sep = "\n")
     close(con)
-    .git_run_write(c("update-index", "--index-info"), stdin = input)
+    .git_run_write(
+      c("update-index", "--index-info"),
+      stdin = input,
+      stderr = TRUE,
+      stdout = TRUE
+    )
+    expected <- c(current[!index_paths(current) %in% paths], restore)
+    edited <- union(edited, differences(expected, .git_index_entries()))
+  }
+  if (length(edited)) {
+    stop(
+      "Inspect changed staging before committing: ",
+      paste(edited, collapse = ", ")
+    )
   }
 }
 
@@ -470,10 +584,17 @@
   invisible(TRUE)
 }
 
-.git_commit_all <- function(msg = NULL, add_untracked = TRUE) {
+.git_commit_all <- function(
+  msg = NULL,
+  add_untracked = TRUE,
+  on_staged = NULL
+) {
   if (.git_system_get() == "git") {
     # Let Git stage paths directly, including deletions and filenames with spaces.
     .git_run_write(c("add", if (add_untracked) "--all" else "--update"))
+    if (!is.null(on_staged)) {
+      on_staged()
+    }
     return(.git_commit_staged_git(msg))
   }
   add_vec <- .git_modified_get()
@@ -482,6 +603,9 @@
   }
   if (length(add_vec)) {
     .git_add_file_gert(add_vec)
+  }
+  if (!is.null(on_staged)) {
+    on_staged()
   }
   if (!nrow(gert::git_status(staged = TRUE))) {
     return(invisible(FALSE))
