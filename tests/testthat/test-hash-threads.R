@@ -113,3 +113,22 @@ test_that("cpp hashing with multiple cores does not spawn R worker processes", {
     "process-based hashing should not be called"
   )
 })
+
+test_that("hash and copy encoders preserve known 16 and 32 byte digests", {
+  source <- withr::local_tempfile()
+  copy <- withr::local_tempfile()
+  writeBin(charToRaw("abc"), source)
+  expect_identical(
+    hash_files_cpp(source, "md5", 1L),
+    "900150983cd24fb0d6963f7d28e17f72"
+  )
+  expected <- c(
+    "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85",
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  )
+  expect_identical(
+    unname(.cas_copy_hash(source, copy, sha256 = TRUE)),
+    expected
+  )
+  expect_identical(readBin(copy, "raw", 4L), charToRaw("abc"))
+})

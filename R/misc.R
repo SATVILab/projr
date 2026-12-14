@@ -292,34 +292,6 @@ par_nm_vec <- c("parameters", "parameter", "param", "params", "par", "pars")
   cmds[seq_len(cmd_idx)]
 }
 
-.dep_install_only_rscript <- function(dep) {
-  do.call(
-    renv::install,
-    args = list(dep, prompt = FALSE)
-  )
-  # cmd_txt <- paste0(
-  #   "-e '",
-  #   "renv::install(",
-  #   paste0('"', dep, '"'),
-  #   ", prompt = FALSE)'"
-  # )
-  # system2(
-  #   .path_rscript_get(),
-  #   args = cmd_txt, stdout = FALSE
-  # )
-}
-
-.dep_rm <- function(dep) {
-  path_dep <- .path_get("_dependencies.R")
-  dep_vec <- .dep_read(path_dep)
-  for (i in seq_along(dep)) {
-    dep_txt <- paste0("library(", basename(dep[[i]]), ")", collapse = "")
-    dep_vec <- dep_vec[!grepl(dep_txt, dep_vec)]
-  }
-  writeLines(dep_vec, path_dep)
-  .newline_append(path_dep)
-  invisible(TRUE)
-}
 
 .dep_in_renv <- function(dep) {
   dep %in% names(.renv_lockfile_read()$Packages)

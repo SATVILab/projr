@@ -34,9 +34,6 @@
   .yml_bd_get()[["output_dir"]]
 }
 
-.yml_bd_get_nm <- function(nm) {
-  .yml_bd_get()[[nm]]
-}
 
 .yml_bd_get_book_filename <- function() {
   book_filename <- .yml_bd_get()[["book_filename"]]

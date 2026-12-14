@@ -1,4 +1,5 @@
 #include <cpp11.hpp>
+#include "digest-hex.h"
 #include <R_ext/Utils.h>
 #include <algorithm>
 #include <atomic>
@@ -61,16 +62,6 @@ std::FILE* open_binary_native(const NativePath& path) {
 #endif
 }
 
-std::string to_hex(const unsigned char* digest, size_t len) {
-  const char hex[] = "0123456789abcdef";
-  std::string out(len * 2, '0');
-  for (size_t j = 0; j < len; ++j) {
-    out[j * 2] = hex[digest[j] >> 4];
-    out[j * 2 + 1] = hex[digest[j] & 15];
-  }
-  return out;
-}
-
 template <typename CheckInterrupt>
 bool hash_one_file(
     const NativePath& path,
@@ -95,7 +86,7 @@ bool hash_one_file(
     if (std::ferror(file.get())) return false;
     unsigned char digest[32];
     projr_blake3_final(&hasher, digest);
-    out_hex = to_hex(digest, sizeof(digest));
+    out_hex = projr_digest_hex(digest, sizeof(digest));
     return true;
   } else if (algo == Algo::Sha256) {
     PROJR_SHA256_CTX context;
@@ -109,7 +100,7 @@ bool hash_one_file(
     if (std::ferror(file.get())) return false;
     unsigned char digest[32];
     projr_sha256_final(digest, &context);
-    out_hex = to_hex(digest, sizeof(digest));
+    out_hex = projr_digest_hex(digest, sizeof(digest));
     return true;
   } else {
     MD5_CTX context;
@@ -123,7 +114,7 @@ bool hash_one_file(
     if (std::ferror(file.get())) return false;
     unsigned char digest[16];
     projr_md5_final(digest, &context);
-    out_hex = to_hex(digest, sizeof(digest));
+    out_hex = projr_digest_hex(digest, sizeof(digest));
     return true;
   }
 }
