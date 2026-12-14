@@ -700,6 +700,28 @@ test_that("standalone GitBook keeps explicit formats and library paths", {
   )
 })
 
+test_that("R Markdown collects notebook stems and positional output names", {
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+  writeLines(c("---", "title: Report", "---", "", "Body."), "report.nb.Rmd")
+  render <- function(...) {
+    output <- .build_rmd_render(
+      "report.nb.Rmd",
+      list(..., output_options = list(self_contained = FALSE), quiet = TRUE),
+      TRUE,
+      launch = function(fun, args, step) do.call(fun, args)
+    )
+    basename(output[file.exists(output)])
+  }
+  expect_identical(render(), c("report.nb.html", "report_files"))
+  expect_identical(
+    render("html_document", "alternate.html"),
+    c("alternate.html", "alternate_files")
+  )
+})
+
 test_that("renamed HTML does not claim an unrelated companion directory", {
   skip_if_not_installed("bookdown")
   skip_if_not(rmarkdown::pandoc_available())

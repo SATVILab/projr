@@ -330,11 +330,19 @@
         return(output)
       }
       stem <- function(path) {
-        tools::file_path_sans_ext(sub("[.]nb[.]html$", ".html", path))
+        tools::file_path_sans_ext(sub(
+          "[.]nb[.](html|rmd)$",
+          ".html",
+          path,
+          ignore.case = TRUE
+        ))
       }
       # A format can rename its HTML after rendering. Its new basename does
       # not establish ownership of an existing companion directory.
-      requested <- args[["output_file"]]
+      requested <- match.call(
+        rmarkdown::render,
+        as.call(c(list(quote(render)), args))
+      )[["output_file"]]
       if (is.null(requested) || anyNA(requested)) {
         input <- gsub("[ <>()|:&;#?*']", "-", basename(args[["input"]]))
         requested <- c(requested, input)
