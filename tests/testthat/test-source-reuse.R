@@ -409,3 +409,95 @@ test_that("a failed install keeps concurrent edits and its rollback backup", {
   expect_length(backups, 1L)
   expect_identical(readLines(backups), "first a")
 })
+
+test_that("saves during input verification survive both install and rollback", {
+  for (phase in c("install", "rollback")) {
+    local({
+      config <- .test_reuse_project(group = FALSE)
+      projr_source()
+      names(config$build$source) <- "full"
+      config$build$source$full$cue <- "if-change"
+      .yml_set(config)
+      plan <- .source_plan(withr::local_tempdir())
+      check <- .source_file_matches
+      trigger <- if (phase == "install") "first a" else "second a"
+      local_mocked_bindings(
+        .source_file_matches = function(path, expected) {
+          matches <- check(path, expected)
+          if (identical(readLines(path), trigger)) {
+            writeLines("saved meanwhile", "inputs/a.csv")
+          }
+          matches
+        },
+        .source_record_write = function(plan) stop("record failed")
+      )
+      expect_warning(
+        expect_error(
+          .source_install(plan),
+          if (phase == "install") "inputs/a.csv" else "record failed"
+        ),
+        "Original retained"
+      )
+      expect_identical(readLines("inputs/a.csv"), "saved meanwhile")
+      expect_identical(readLines("inputs/b.csv"), "first b")
+      backups <- list.files(
+        ".projr/staging",
+        all.files = TRUE,
+        recursive = TRUE,
+        full.names = TRUE
+      )
+      expect_length(backups, 1L)
+      expect_identical(readLines(backups), "first a")
+    })
+  }
+})
+
+test_that("a replaced input directory cannot redirect installation or rollback", {
+  skip_on_os("windows")
+  config <- .test_reuse_project(group = FALSE)
+  elsewhere <- withr::local_tempdir()
+  plan <- .source_plan(withr::local_tempdir())
+  expect_true(file.symlink(elsewhere, "inputs"))
+  expect_error(.source_install(plan), "link")
+  expect_length(list.files(elsewhere), 0L)
+  unlink("inputs")
+
+  projr_source()
+  names(config$build$source) <- "full"
+  config$build$source$full$cue <- "if-change"
+  .yml_set(config)
+  plan <- .source_plan(withr::local_tempdir())
+  local_mocked_bindings(.source_record_write = function(plan) {
+    expect_true(file.rename("inputs", "previous"))
+    expect_true(all(file.copy(
+      list.files("previous", full.names = TRUE),
+      elsewhere
+    )))
+    expect_true(file.symlink(elsewhere, "inputs"))
+    stop("record failed")
+  })
+  expect_warning(
+    expect_warning(
+      expect_error(.source_install(plan), "record failed"),
+      "Original retained"
+    ),
+    "Original retained"
+  )
+  expect_identical(readLines(file.path(elsewhere, "a.csv")), "second a")
+  expect_identical(readLines(file.path(elsewhere, "b.csv")), "second b")
+})
+
+test_that("a new parent link during archive discovery cannot redirect a fetch", {
+  skip_on_os("windows")
+  config <- .test_reuse_project(group = FALSE)
+  config$directories$`raw-data`$path <- "nested/inputs"
+  .yml_set(config)
+  elsewhere <- withr::local_tempdir()
+  resolve <- .source_archive_resolve
+  local_mocked_bindings(.source_archive_resolve = function(...) {
+    expect_true(file.symlink(elsewhere, "nested"))
+    resolve(...)
+  })
+  expect_error(projr_source(), "link")
+  expect_length(list.files(elsewhere, all.files = TRUE, no.. = TRUE), 0L)
+})
