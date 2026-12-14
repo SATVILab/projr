@@ -81,9 +81,6 @@
   } else {
     "session"
   }
-  if (method == "renv") {
-    .packages_renv_paths(root)
-  }
   libs <- .libPaths()
   driver <- getNamespaceInfo(asNamespace("projr"), "path")
   library <- file.path(scratch, "library")
@@ -137,7 +134,9 @@
     stats::setNames(rep(NA_character_, length(clear)), clear)
   ))
   on.exit(.set_envvar(old))
-  if (method == "renv") .packages_renv_paths(root)
+  if (method == "renv") {
+    .packages_renv_paths(root)
+  }
 
   # Development checkouts have no installed namespace for child renderers.
   if (!file.exists(file.path(driver, "Meta", "package.rds"))) {
