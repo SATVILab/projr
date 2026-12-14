@@ -32,6 +32,7 @@ versions come from the study and system libraries.
 }
 \examples{
 \dontrun{
+# Writes a lockfile for an analysis and can require network access
 projr_packages_snapshot()
 }
 }

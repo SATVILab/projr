@@ -1,26 +1,84 @@
-# rOpenSci Packaging & Review Standards Audit
+# rOpenSci software review of projr
 
-Audit of `projr` against the [rOpenSci Packages Guide](https://devguide.ropensci.org/)
-(issue #1213).
+[Issue #1252](https://github.com/SATVILab/projr/issues/1252) tracks the
+inquiry, candidate evidence and review. No candidate or results are
+assumed here. CRAN has a [separate checklist](../cran-comments.md).
+The [author guide](https://devguide.ropensci.org/softwarereview_author.html)
+recommends seeking software review before CRAN publication. Avoid concurrent
+review at another venue.
 
-## Summary of findings
+## Pre-submission inquiry
 
-| Area | Status | Action / Rationale |
-|------|--------|--------------------|
-| **Function naming (`projr_*`)** | Pass | All 133 exported functions use the `projr_` `snake_case` prefix. |
-| **Argument naming consistency** | Pass | Shared arguments are consistent across the API (`profile`, `overwrite`, `label`, `title`, `path`, `project`, `version`). |
-| **Package-level help page** | Pass | `R/projr-package.R` and `man/projr-package.Rd` present. |
-| **Vignettes & pkgdown site** | Pass | 15 vignettes in `vignettes/` and `_pkgdown.yml` reference index. |
-| **README badges & install** | Pass | R-CMD-check, Codecov, repostatus (`active`), and Zenodo DOI badges present. Added Contributing and Code of Conduct sections. |
-| **Citation & metadata** | Pass | `inst/CITATION`, `CITATION.cff`, and `codemeta.json` all present; `DESCRIPTION` includes ORCID, `URL`, and `BugReports`. |
-| **`NEWS.md` format** | Pass | Standard `# projr X.Y.Z` headings with bulleted entries. |
-| **Community files (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue templates)** | **Fixed** | Added `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `.github/ISSUE_TEMPLATE/bug_report.md`, and `.github/ISSUE_TEMPLATE/feature_request.md`; ignored top-level community docs in `.Rbuildignore`. |
-| **Exported `@return` (`\value{}`)** | **Fixed** | Added missing `@return` tags to all 33 exported functions (15 roxygen blocks) and fixed 7 malformed roxygen tags (`@seealso.*`, stray backticks). All 133 exports now document `\value{}`. |
-| **Exported `@examples`** | **Planned** | 48 of 133 exports currently lack `\examples{}` (and 85 use `\dontrun{}` because builds mutate project files/Git). Follow-up: add runnable `\dontrun{}` or tempdir-scoped examples for the remaining 48 exports. |
-| **Parameter doc style (`@param`)** | **Planned** | Across 597 `@param` tags, styles are split: 135 use lowercase type prefixes (`character.`, `logical.`, matching `AGENTS.md`), 192 use capitalized type prefixes (`Character.`, `Logical.`), and 270 lead with prose (`Optional ...`, `Whether ...`). Default phrasing is split across `Default is ...` (70), `Defaults to ...` (22), and `The default ...` (22). Follow-up: standardize exported `@param` blocks to `@param <name> <type>. <Description>. Default is <value>.` |
-| **Dependencies (`Imports` / `Suggests`)** | Pass | 17 `Imports` (below rOpenSci's 20-package threshold), all actively used. All 25 `Suggests` packages called in `R/` are conditionally guarded via `requireNamespace()` or `.dep_install*()`. |
-| **User files & global state** | Pass | Package startup performs no writes; builds require explicit interactive approval (or `project =` argument) and confine writes to the checkout, configured paths, or `tempdir()`. `setwd()` calls in `R/` restore via `on.exit()`. |
-| **Console output (`cli`)** | Pass (with noted exceptions) | Routine output routes through `.cli_*()` (`cli`), silenced via `PROJR_OUTPUT_LEVEL=none`. Direct `cat()` calls are confined to file writes (`log.R`, `init-helper.R`), interactive prompts before `readline()` (`git.R`), explicit stdout/stderr forwarding of user build scripts (`build-script.R`), and explicit print helpers (`projr_cat_changelog()`, `projr_log_view()`). |
-| **Automated `pkgcheck` / `goodpractice`** | **Added** | Added manual `.github/workflows/pkgcheck.yaml` (`workflow_dispatch`) to run `pkgcheck::pkgcheck()` and `goodpractice::gp()` on Ubuntu without adding heavy review dependencies to the devcontainer. |
-| **Tests, coverage, and cross-OS CI** | **Tracked in #1212** | Full cross-OS R-version sweep added in `R-CMD-check-full.yaml` (#1214); PR/release/scheduled CI tiers and coverage automation addressed in #1212. |
-| **Code hygiene (`sapply`, `1:length`, `T/F`, `browser`, `:::`)** | **Fixed** | Zero `1:length()`, zero `T`/`F`, zero `browser()`. Replaced `projr:::.gha_restore_dependencies()` in `R/comp.R` with `get(..., envir = asNamespace("projr"))()` to eliminate the `R CMD check --as-cran` `:::` NOTE. One intentional `sapply()` in `R/build-post-copy.R` (`.build_copy_pkg_get_label()`) is retained because the helper may return zero-length character vectors. |
+Use the [current inquiry form](https://github.com/ropensci/software-review/issues/new?template=B-submit-a-presubmission-inquiry.md).
+Keep its bot markers, fill in the authors and repository, and paste the
+complete candidate DESCRIPTION. Adapt the following draft after checking
+the [scope and overlap policy](https://devguide.ropensci.org/softwarereview_policies.html).
+
+**Workflow automation and version control.** Would projr fit these categories?
+It runs an existing analysis and records which inputs, results and reports
+belong to each project version. Researchers revisiting a published figure
+can restore the exact input files, rerun the analysis and compare the results.
+
+**Overlap.** A project can use targets to update individual tasks and renv
+to restore its R library. workflowr publishes versioned analysis websites,
+DVC tracks data and models, and orderly records dependencies between
+analyses. projr gives a whole checkout a build version. The same version
+identifies the files to retrieve from an archive and the hashes to check
+when repeating the analysis. Authors can keep their scripts and file layout.
+
+**Data and consent.** A build can change files, run user code, push Git
+commits and archive data. An interactive build asks for checkout approval
+once. Unattended runs need saved approval or the explicit project root.
+[Path rules](../R/path-allow.R) separately govern configured directories
+during setup, restore, fetch and cleanup. Archives can be local, GitHub
+Releases, S3-compatible storage, Hugging Face or Zenodo drafts. Teams must
+check permission to share the selected files and who can read the archive.
+The package cannot determine whether research data are safe to publish.
+
+**Review scope.** The package has over 100 exports, native file operations
+and several remote backends. Would a local build, restore and reproduction
+using synthetic data, with offline fixtures for remote behaviour and
+separate evidence for live services, be a useful focus for review?
+
+**Generative AI.** Codex assisted with the review checklist, inquiry draft,
+documentation examples and check workflow. The repository includes
+[agent instructions](../AGENTS.md). Before sending either form, describe
+other uses in the submitted code, tests and documentation, link the relevant
+changes and explain the authors' own work. The authors must review generated
+material themselves before affirming that review in the
+[AI disclosure](https://ropensci.org/blog/2026/02/26/ropensci-ai-policy/).
+
+## Full submission after a positive scope decision
+
+Use a tested 0.x version. Record the inquiry link, version, commit and
+repository or review branch URL in the
+[submission form](https://github.com/ropensci/software-review/issues/new?template=A-submit-software-for-review.md).
+
+- [ ] Review the [packaging guide](https://devguide.ropensci.org/pkg_building.html).
+  Check DESCRIPTION authors, licence, optional tools and dependencies against
+  [bundled code credits](../inst/COPYRIGHTS) and the release citations.
+  Confirm service terms, data handling and redistribution rights.
+- [ ] Check the [README](../README.md) installation steps, comparison and
+  use case, the [worked example](../vignettes/get-started.Rmd), package help,
+  argument defaults, return values and examples for each exported topic.
+  Regenerate help, run `pkgdown::check_pkgdown()` and inspect the site.
+  Explain skipped examples with the [CRAN notes](../cran-comments.md).
+- [ ] Run [pkgcheck](workflows/pkgcheck.yaml) on the candidate. Resolve any
+  required failures, review goodpractice suggestions and explain exceptions.
+  Check [CI](test-strategy.md) for that commit separately. The report can
+  include recent push results from other commits.
+- [ ] Link the [coverage run](workflows/test-coverage.yaml) and report the
+  percentage and untested paths. Add tests or explain gaps below 75%.
+  Ordinary checks mock hosted services. [Local and S3 fixtures](live-remotes.md)
+  need no hosted credentials. Live Hugging Face writes need a scratch dataset
+  and token, Zenodo needs a Sandbox token, and live GitHub release writes need
+  a [dedicated fixture repository](live-release-fixture.md). Report which
+  actually ran, the commit tested and any skipped checks.
+- [ ] Confirm the [contribution guide](../CONTRIBUTING.md), [code of
+  conduct](../CODE_OF_CONDUCT.md), issue templates and [NEWS](../NEWS.md)
+  match the candidate. Confirm the API is stable enough to review, availability
+  for responses, a two-year maintenance plan or successor, and the author's
+  agreement to rOpenSci's code of conduct.
+- [ ] Submit only after maintainer approval. Track findings separately,
+  respond with links to changes and NEWS, and deprecate changed interfaces
+  across releases. A 1.0.0 decision is separate.

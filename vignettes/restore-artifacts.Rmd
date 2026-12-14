@@ -148,11 +148,10 @@ projr_restore(destination = "local:archive")
 
 ### When builds share the same inputs
 
-For example, the Tutu analysis used the same four raw input files in
-v0.2.0 and v0.6.1. Its checkout records v0.2.0 as the first build with
-that file list. Its GitHub archive first recorded the list at v0.6.1.
-You can see both records in the [checkout’s version history](https://github.com/MiguelRodo/comp-upskilling/blob/8d9e476fa7d73794a882f39a7f3b22d2e74172d0/.projr/manifests/raw-data/versions.csv)
-and the [release’s `manifest.zip`](https://github.com/MiguelRodo/comp-upskilling/releases/tag/archive).
+Suppose you use the same four raw input files in v0.2.0 and v0.6.1,
+but only start archiving them on GitHub at v0.6.1. The checkout's
+`.projr/manifests/raw-data/versions.csv` first records that file list at
+v0.2.0. The archive's history starts at v0.6.1.
 
 In a checkout containing those builds, this comparison returns zero changed files.
 
