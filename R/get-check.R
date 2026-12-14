@@ -499,7 +499,6 @@ projr_restore_check <- function(
   expected_snap <- NULL
   checked_archives <- character()
   best_failure <- NULL
-  has_mismatch <- FALSE
 
   for (source in ordered) {
     if (
@@ -656,14 +655,12 @@ projr_restore_check <- function(
         issues = list()
       ))
     }
-    if (is.null(best_failure) || (!has_mismatch && length(attempt$issues))) {
+    if (
+      is.null(best_failure) ||
+        (length(attempt$issues) && !.check_has_mismatch(best_failure$issues))
+    ) {
       best_failure <- attempt
       best_failure$archive <- arch
-      has_mismatch <- any(vapply(
-        attempt$issues,
-        function(row) row$issue == "hash_mismatch",
-        logical(1)
-      ))
     }
   }
 
@@ -962,6 +959,12 @@ projr_restore_check <- function(
   )
 }
 
+# Keep searching for a valid copy. If none works, report changed bytes
+# ahead of an absent copy, both across sources and within one archive.
+.check_has_mismatch <- function(issues) {
+  any(vapply(issues, function(row) row$issue == "hash_mismatch", logical(1)))
+}
+
 .check_local_payload <- function(
   source,
   producer,
@@ -1090,7 +1093,10 @@ projr_restore_check <- function(
     if (!length(issues)) {
       return(list(ok = TRUE, available = TRUE, verified = TRUE, path = path))
     }
-    if (is.null(best)) {
+    if (
+      is.null(best) ||
+        (.check_has_mismatch(issues) && !.check_has_mismatch(best$issues))
+    ) {
       best <- list(
         ok = FALSE,
         available = all(expected_names %in% files),
@@ -1318,7 +1324,10 @@ projr_restore_check <- function(
     if (!length(issues)) {
       return(list(ok = TRUE, available = TRUE, verified = TRUE))
     }
-    if (is.null(best)) {
+    if (
+      is.null(best) ||
+        (.check_has_mismatch(issues) && !.check_has_mismatch(best$issues))
+    ) {
       best <- list(
         ok = FALSE,
         available = TRUE,
