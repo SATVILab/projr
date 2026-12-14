@@ -196,7 +196,7 @@ test_that("rollback keeps fetch records for both versioned raw paths", {
   expect_identical(readLines(pending), "new input")
 })
 
-test_that("a failure after the post-build commit keeps the new state", {
+test_that("a post hook failure keeps the completed build with commits disabled", {
   project <- .test_recovery_project()
   config <- yaml::read_yaml("_projr.yml")
   config$build$hooks <- list(post = "fail.R")
@@ -206,6 +206,18 @@ test_that("a failure after the post-build commit keeps the new state", {
     projr_build_patch(msg = "Fails late", project = project),
     "hook failed"
   )
+  expect_identical(list.files("_output"), "new.txt")
+  expect_false(dir.exists(".projr/recovery"))
+})
+
+test_that("a publication failure keeps the build with commits disabled", {
+  project <- .test_recovery_project()
+  local_mocked_bindings(.build_post_send_dest = function(...) {
+    stop("publication failed")
+  })
+  expect_error(projr_build_patch(project = project), "publication failed")
+  expect_identical(projr_version_get(), "0.0.2")
+  expect_identical(.buildlog_last_version(), "v0.0.2")
   expect_identical(list.files("_output"), "new.txt")
   expect_false(dir.exists(".projr/recovery"))
 })
@@ -296,7 +308,7 @@ test_that("production archives the old history before README rendering", {
   expect_identical(.pub_file_bytes(".projr/builds/v0.0.2.json"), record)
 })
 
-test_that("a rejected Git commit restores the selected history paths in the index", {
+.test_rejected_build_commit <- function(add_untracked) {
   skip_if(Sys.which("git") == "")
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   project <- .test_recovery_project()
@@ -306,14 +318,22 @@ test_that("a rejected Git commit restores the selected history paths in the inde
   git("config", "--local", "user.email", "projr@example.org")
   git("config", "--local", "core.hooksPath", ".git/hooks")
   config <- yaml::read_yaml("_projr.yml")
-  config$build$git <- list(commit = TRUE, push = FALSE, `add-untracked` = FALSE)
+  config$directories$output$`ignore-git` <- FALSE
+  config$build$git <- list(
+    commit = TRUE,
+    push = FALSE,
+    `add-untracked` = add_untracked
+  )
   yaml::write_yaml(config, "_projr.yml")
   writeLines("## v0.0.1: Old build", "BUILDLOG.md")
   writeLines("Earlier notes", "CHANGELOG.md")
   writeLines("original", "notes.txt")
+  writeLines("original", "_output/report.txt")
   cat(
     'writeLines("staged by the analysis", "notes.txt")\n',
     'processx::run("git", c("add", "notes.txt"))\n',
+    'writeLines("unstaged", "notes.txt")\n',
+    'writeLines("updated", projr::projr_path_get("output", "report.txt"))\n',
     file = "analysis.R",
     append = TRUE
   )
@@ -324,14 +344,19 @@ test_that("a rejected Git commit restores the selected history paths in the inde
     "VERSION",
     "BUILDLOG.md",
     "CHANGELOG.md",
-    "notes.txt"
+    "notes.txt",
+    "_output"
   )
   git("commit", "-m", "Initial")
+  writeLines("pre-build edit", "_output/report.txt")
   hook <- file.path(".git", "hooks", "pre-commit")
   writeLines(
     c(
       "#!/bin/sh",
       'if test -n "$(git diff --cached --name-only -- .projr/builds)"; then',
+      "  git diff --cached --name-status -- _output > .git/rejected",
+      "  echo later > later.txt",
+      "  git add later.txt",
       "  exit 1",
       "fi"
     ),
@@ -355,11 +380,173 @@ test_that("a rejected Git commit restores the selected history paths in the inde
     "git commit failed"
   )
   expect_identical(indexed_history(), before)
+  expect_identical(git("log", "-1", "--format=%s"), "Snapshot pre-build")
+  expect_setequal(
+    readLines(".git/rejected"),
+    c(
+      "M\t_output/report.txt",
+      "D\t_output/old.txt",
+      if (add_untracked) "A\t_output/new.txt"
+    )
+  )
+  expect_identical(
+    git("diff", "--cached", "--name-only"),
+    "later.txt\nnotes.txt"
+  )
   expect_identical(git("show", ":notes.txt"), "staged by the analysis")
+  expect_identical(readLines("notes.txt"), "unstaged")
+  expect_identical(readLines("VERSION"), "0.0.1")
+  expect_identical(readLines("_output/report.txt"), "pre-build edit")
+  expect_identical(readLines("_output/old.txt"), "old")
+  expect_false(file.exists("_output/new.txt"))
+  expect_false(dir.exists(".projr/recovery"))
   expect_identical(readLines("BUILDLOG.md"), "## v0.0.1: Old build")
   expect_identical(readLines("CHANGELOG.md"), "Earlier notes")
   expect_false(dir.exists(".projr/builds"))
   expect_false(dir.exists(".projr/legacy"))
+}
+
+test_that("a rejected Git commit restores staging separately from the working tree", {
+  .test_rejected_build_commit(TRUE)
+})
+
+test_that("a rejected tracked-only commit preserves partially staged edits", {
+  .test_rejected_build_commit(FALSE)
+})
+
+test_that("an index edited after staging blocks only the changed entry", {
+  skip_if(Sys.which("git") == "")
+  project <- .test_recovery_project()
+  git <- function(...) trimws(processx::run("git", c(...))$stdout)
+  git("init")
+  git("add", "VERSION")
+  .build_recovery_start(project, version = "0.0.2")
+  staged <- .build_recovery_git_index("post")
+  writeLines("0.0.2", "VERSION")
+  writeLines("failed build", "notes.txt")
+  git("add", "VERSION", "notes.txt")
+  staged()
+  writeLines("edited later", "notes.txt")
+  git("add", "notes.txt")
+  expect_message(
+    expect_false(.build_recovery_restore()),
+    "Git staging.*notes.txt"
+  )
+  expect_identical(git("show", ":VERSION"), "0.0.1")
+  expect_identical(readLines("VERSION"), "0.0.1")
+  expect_identical(git("show", ":notes.txt"), "edited later")
+  expect_length(
+    list.files(".projr/recovery", "post-index.rds", recursive = TRUE),
+    1L
+  )
+})
+
+test_that("gert without Git restores an unchanged index and protects later staging", {
+  skip_if_not_installed("gert")
+  project <- .test_recovery_project()
+  withr::local_envvar(c(
+    PATH = withr::local_tempdir(),
+    PROJR_GIT_USE_GERT = "TRUE"
+  ))
+  gert::git_init()
+  gert::git_add("VERSION")
+  index <- ".git/index"
+  before <- .pub_file_bytes(index)
+  .build_recovery_start(project)
+  staged <- .build_recovery_git_index("post")
+  writeLines("0.0.2", "VERSION")
+  gert::git_add("VERSION")
+  staged()
+  expect_false(identical(.pub_file_bytes(index), before))
+  expect_true(.build_recovery_restore())
+  expect_identical(.pub_file_bytes(index), before)
+
+  .build_recovery_start(project)
+  staged <- .build_recovery_git_index("post")
+  writeLines("0.0.2", "VERSION")
+  gert::git_add("VERSION")
+  staged()
+  writeLines("edit", "notes.txt")
+  gert::git_add("notes.txt")
+  later <- .pub_file_bytes(index)
+  expect_message(expect_false(.build_recovery_restore()), "Inspect Git staging")
+  expect_identical(.pub_file_bytes(index), later)
+  expect_false(file.exists(".git/index.lock"))
+  expect_identical(readLines("VERSION"), "0.0.1")
+  expect_true(dir.exists(".projr/recovery"))
+})
+
+test_that("a replacement metadata link blocks only its own rollback", {
+  skip_on_os("windows")
+  project <- .test_recovery_project()
+  writeLines("before", "CITATION.cff")
+  writeLines("untouched", "sentinel")
+  local_mocked_bindings(.build_post_commit_git = function(...) {
+    unlink("CITATION.cff")
+    fs::link_create("sentinel", "CITATION.cff")
+    writeLines("failed", "codemeta.json")
+    stop("commit failed")
+  })
+
+  expect_message(
+    expect_error(projr_build_patch(project = project), "commit failed"),
+    "CITATION.cff.*link"
+  )
+  expect_true(fs::link_exists("CITATION.cff"))
+  expect_identical(readLines("sentinel"), "untouched")
+  expect_false(file.exists("codemeta.json"))
+  expect_identical(projr_version_get(), "0.0.1")
+  expect_identical(list.files("_output"), "old.txt")
+  expect_length(
+    list.files(".projr/recovery", pattern = "state.rds", recursive = TRUE),
+    1L
+  )
+})
+
+test_that("rollback removes new files and empty directories but preserves unexpected contents", {
+  project <- .test_recovery_project()
+  .build_recovery_start(project, version = "0.0.2")
+  writeLines("new", "CITATION.cff")
+  dir.create("codemeta.json")
+  expect_true(.build_recovery_restore())
+  expect_false(file.exists("CITATION.cff"))
+  expect_false(file.exists("codemeta.json"))
+  expect_false(dir.exists(".projr/recovery"))
+
+  .build_recovery_start(project, version = "0.0.2")
+  dir.create("CITATION.cff")
+  writeLines("unexpected", "CITATION.cff/keep.txt")
+  writeLines("new", "codemeta.json")
+  expect_message(
+    expect_false(.build_recovery_restore()),
+    "CITATION.cff.*directory"
+  )
+  expect_identical(readLines("CITATION.cff/keep.txt"), "unexpected")
+  expect_false(file.exists("codemeta.json"))
+  expect_true(dir.exists(".projr/recovery"))
+})
+
+test_that("a failed copy keeps its backup and allows other files to recover", {
+  project <- .test_recovery_project()
+  .build_recovery_start(project, version = "0.0.2")
+  writeLines("0.0.2", "VERSION")
+  writeLines("failed build", "_output/old.txt")
+  local_mocked_bindings(.build_recovery_copy_dir = function(from, to, ...) {
+    fs::dir_create(to)
+    writeLines("short copy", file.path(to, "old.txt"))
+  })
+  expect_message(
+    expect_false(.build_recovery_restore()),
+    "_output.*differs from the backup"
+  )
+  expect_identical(projr_version_get(), "0.0.1")
+  backup <- list.files(
+    ".projr/recovery",
+    "old.txt",
+    full.names = TRUE,
+    recursive = TRUE
+  )
+  expect_identical(readLines(backup), "old")
 })
 
 test_that("nested production snapshots keep each build's recovery files", {
@@ -487,7 +674,7 @@ test_that("a killed build leaves its checkout recovery snapshot available", {
   child <- callr::r_bg(
     function(package, project, marker) {
       if (file.exists(file.path(package, "R", "build-lock.R"))) {
-        devtools::load_all(package, quiet = TRUE, compile = FALSE)
+        pkgload::load_all(package, quiet = TRUE, compile = FALSE)
       } else {
         library("projr", lib.loc = dirname(package))
       }

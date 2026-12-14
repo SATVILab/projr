@@ -94,12 +94,7 @@
   if (is.null(root)) {
     return("")
   }
-  git_dir <- file.path(root, ".git")
-  if (!dir.exists(git_dir)) {
-    pointer <- readLines(git_dir, n = 1L, warn = FALSE)
-    git_dir <- fs::path_abs(sub("^gitdir: ", "", pointer), start = root)
-  }
-  path <- file.path(git_dir, "HEAD")
+  path <- file.path(.git_directory(root), "HEAD")
   if (!file.exists(path)) {
     return("")
   }

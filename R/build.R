@@ -1131,8 +1131,11 @@ projr_build_dev <- function(
 
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
-  .build_post_commit_git(bump_component, version_run_on_list, msg)
+  committed <- .build_post_commit_git(bump_component, version_run_on_list, msg)
   .build_recovery_discard()
+  if (!isFALSE(committed)) {
+    .cli_info("Created Git commit for the post stage")
+  }
 
   pushing <- output_run && .yml_git_get_push(NULL)
   pending <- NULL
