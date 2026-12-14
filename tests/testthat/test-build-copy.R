@@ -1398,7 +1398,7 @@ test_that(".build_copy_docs_bookdown_files handles missing _files directory", {
   )
 })
 
-test_that("clear-output never merges companion directories for standalone docs and bookdown", {
+test_that("companion directories always merge for standalone docs and bookdown", {
   skip_if(.is_test_cran())
   skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
@@ -1408,51 +1408,39 @@ test_that("clear-output never merges companion directories for standalone docs a
     code = {
       docs_dir <- projr_path_get_dir("docs", safe = FALSE)
 
-      # Standalone document companion directory
+      # Standalone document companion directory (move and keep/copy)
       dest_comp <- file.path(docs_dir, "report_files")
       dir.create(dest_comp, recursive = TRUE, showWarnings = FALSE)
-      writeLines("keep", file.path(dest_comp, "keep.txt"))
+      writeLines("direct", file.path(dest_comp, "direct.txt"))
 
       src_comp <- file.path(dir_test, "report_files")
       dir.create(src_comp, recursive = TRUE, showWarnings = FALSE)
       writeLines("new", file.path(src_comp, "plot.png"))
 
-      .build_copy_docs_paths_dir(
-        src_comp,
-        output_run = TRUE,
-        clear_output = "never"
-      )
-      expect_identical(readLines(file.path(dest_comp, "keep.txt")), "keep")
+      .build_copy_docs_paths_dir(src_comp, output_run = TRUE, keep = FALSE)
+      expect_identical(readLines(file.path(dest_comp, "direct.txt")), "direct")
       expect_identical(readLines(file.path(dest_comp, "plot.png")), "new")
+
+      dir.create(src_comp, recursive = TRUE, showWarnings = FALSE)
+      writeLines("copied", file.path(src_comp, "extra.png"))
+      .build_copy_docs_paths_dir(src_comp, output_run = TRUE, keep = TRUE)
+      expect_identical(readLines(file.path(dest_comp, "direct.txt")), "direct")
+      expect_identical(readLines(file.path(dest_comp, "extra.png")), "copied")
 
       # Bookdown _files directory
       writeLines('book_filename: "mybook"', "_bookdown.yml")
       dest_bd <- file.path(docs_dir, "mybook_files")
       dir.create(dest_bd, recursive = TRUE, showWarnings = FALSE)
-      writeLines("keep-bd", file.path(dest_bd, "keep.txt"))
+      writeLines("keep-bd", file.path(dest_bd, "direct.txt"))
 
       cache_dir <- .dir_get_cache_auto_version(profile = NULL)
       src_bd <- file.path(cache_dir, "mybook_files")
       dir.create(src_bd, recursive = TRUE, showWarnings = FALSE)
       writeLines("fig", file.path(src_bd, "figure.png"))
 
-      .build_copy_docs_bookdown_files(
-        output_run = TRUE,
-        clear_output = "never"
-      )
-      expect_identical(readLines(file.path(dest_bd, "keep.txt")), "keep-bd")
+      .build_copy_docs_bookdown_files(output_run = TRUE)
+      expect_identical(readLines(file.path(dest_bd, "direct.txt")), "keep-bd")
       expect_identical(readLines(file.path(dest_bd, "figure.png")), "fig")
-
-      # clear_output = "post" still replaces companion directory contents
-      dir.create(src_comp, recursive = TRUE, showWarnings = FALSE)
-      writeLines("fresh", file.path(src_comp, "fresh.png"))
-      .build_copy_docs_paths_dir(
-        src_comp,
-        output_run = TRUE,
-        clear_output = "post"
-      )
-      expect_false(file.exists(file.path(dest_comp, "keep.txt")))
-      expect_identical(readLines(file.path(dest_comp, "fresh.png")), "fresh")
     },
     force = TRUE,
     quiet = TRUE

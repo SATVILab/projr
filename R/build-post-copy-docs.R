@@ -1,8 +1,7 @@
 .build_copy_docs <- function(
   output_run,
   engines = .engines_get(),
-  collected = .build_copy_docs_targets(engines),
-  clear_output = "never"
+  collected = .build_copy_docs_targets(engines)
 ) {
   force(collected)
   source <- fs::path_abs(collected$source, start = .path_get())
@@ -35,7 +34,7 @@
 
   # Move project output before the standalone documents sharing its destination.
   if ("bookdown" %in% names(engines)) {
-    .build_copy_docs_bookdown(output_run, clear_output = clear_output)
+    .build_copy_docs_bookdown(output_run)
   }
   if ("quarto_project" %in% names(engines)) {
     .build_copy_docs_quarto_project(output_run)
@@ -47,23 +46,14 @@
       output_run,
       collected$target[matches],
       label,
-      keep[matches],
-      clear_output = clear_output
+      keep[matches]
     )
   }
   for (index in seq_along(engines)) {
     switch(
       names(engines)[[index]],
-      "quarto_document" = .build_copy_docs_quarto(
-        output_run,
-        engines[[index]],
-        clear_output = clear_output
-      ),
-      "rmd" = .build_copy_docs_rmd(
-        output_run,
-        engines[[index]],
-        clear_output = clear_output
-      )
+      "quarto_document" = .build_copy_docs_quarto(output_run, engines[[index]]),
+      "rmd" = .build_copy_docs_rmd(output_run, engines[[index]])
     )
   }
 }
@@ -135,11 +125,7 @@
 # copy docs - rmd
 # ------------------
 
-.build_copy_docs_rmd <- function(
-  output_run,
-  scripts = NULL,
-  clear_output = "never"
-) {
+.build_copy_docs_rmd <- function(output_run, scripts = NULL) {
   fn_vec_rmd <- if (is.null(scripts)) {
     list.files(pattern = "\\.rmd$", ignore.case = TRUE)
   } else {
@@ -147,18 +133,18 @@
   }
 
   for (fn in fn_vec_rmd) {
-    .build_copy_docs_rmd_ind(fn, output_run, clear_output = clear_output)
+    .build_copy_docs_rmd_ind(fn, output_run)
   }
 
   invisible(TRUE)
 }
 
-.build_copy_docs_rmd_ind <- function(fn, output_run, clear_output = "never") {
+.build_copy_docs_rmd_ind <- function(fn, output_run) {
   frontmatter_vec <- .build_frontmatter_get(fn)
   format <- .build_copy_docs_rmd_format_get(frontmatter_vec)
   fn_output_prefix <- .build_copy_docs_rmd_fn_prefix_get(fn)
   path_vec <- .build_copy_docs_rmd_path_get(format, fn_output_prefix)
-  .build_copy_docs_paths(path_vec, output_run, clear_output = clear_output)
+  .build_copy_docs_paths(path_vec, output_run)
   invisible(TRUE)
 }
 
@@ -282,11 +268,7 @@
 # copy docs - quarto
 # ------------------
 
-.build_copy_docs_quarto <- function(
-  output_run,
-  scripts = NULL,
-  clear_output = "never"
-) {
+.build_copy_docs_quarto <- function(output_run, scripts = NULL) {
   fn_vec_qmd <- if (is.null(scripts)) {
     list.files(pattern = "\\.qmd$", ignore.case = TRUE)
   } else {
@@ -294,22 +276,17 @@
   }
 
   for (fn in fn_vec_qmd) {
-    .build_copy_docs_quarto_ind(fn, output_run, clear_output = clear_output)
+    .build_copy_docs_quarto_ind(fn, output_run)
   }
 
   invisible(TRUE)
 }
 
-.build_copy_docs_quarto_ind <- function(
-  fn,
-  output_run,
-  clear_output = "never"
-) {
+.build_copy_docs_quarto_ind <- function(fn, output_run) {
   frontmatter_vec <- .build_frontmatter_get(fn)
   .build_copy_docs_paths(
     .build_copy_docs_quarto_paths_get(frontmatter_vec, fn),
-    output_run,
-    clear_output = clear_output
+    output_run
   )
   invisible(TRUE)
 }
@@ -420,7 +397,7 @@
 # copy docs - bookdown
 # ------------------
 
-.build_copy_docs_bookdown <- function(output_run, clear_output = "never") {
+.build_copy_docs_bookdown <- function(output_run) {
   if (!output_run) {
     # no copying required as we build directly to the
     # temporary location, which is final if
@@ -444,16 +421,13 @@
 
   # Copy the <book_filename>_files directory if it exists
   # This contains knitr cache files (figures, etc.) from the working directory
-  .build_copy_docs_bookdown_files(output_run, clear_output = clear_output)
+  .build_copy_docs_bookdown_files(output_run)
 
   .cli_info("Copied bookdown output from {source_dir} to {dest_dir}")
   invisible(TRUE)
 }
 
-.build_copy_docs_bookdown_files <- function(
-  output_run,
-  clear_output = "never"
-) {
+.build_copy_docs_bookdown_files <- function(output_run) {
   # Get the book filename from _bookdown.yml
   book_filename <- .yml_bd_get_book_filename()
   files_dir_name <- paste0(book_filename, "_files")
@@ -471,13 +445,9 @@
   dest_dir <- projr_path_get_dir("docs", safe = !output_run)
   dest_files_dir <- file.path(dest_dir, files_dir_name)
 
-  # Copy the _files directory
+  # Merge the _files directory; configured clearing already ran before collection.
   .files_check_docs(dest_files_dir)
-  .dir_move(
-    source_files_dir,
-    dest_files_dir,
-    clear = !identical(clear_output, "never")
-  )
+  .dir_move(source_files_dir, dest_files_dir)
 
   invisible(TRUE)
 }
@@ -550,8 +520,7 @@
   output_run,
   target = basename(path),
   label = "docs",
-  keep = rep(FALSE, length(path)),
-  clear_output = "never"
+  keep = rep(FALSE, length(path))
 ) {
   count <- 0L
   for (i in seq_along(path)) {
@@ -568,8 +537,7 @@
       output_run,
       target[[i]],
       label,
-      keep[[i]],
-      clear_output = clear_output
+      keep[[i]]
     )
   }
   if (count > 0L) {
@@ -620,8 +588,7 @@
   output_run,
   target = basename(path),
   label = "docs",
-  keep = FALSE,
-  clear_output = "never"
+  keep = FALSE
 ) {
   if (!file.exists(path) || !fs::is_dir(path)) {
     return(invisible(FALSE))
@@ -635,11 +602,11 @@
     return(invisible(TRUE))
   }
 
-  clear <- !identical(clear_output, "never")
+  # Merge companion directories; configured clearing already ran before collection.
   if (keep) {
-    .dir_copy(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = clear)
+    .dir_copy(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = FALSE)
   } else {
-    .dir_move(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = clear)
+    .dir_move(path, path_dir_to, fn_exc = "CHANGELOG.md", clear = FALSE)
     .build_copy_docs_paths_rm_dir(path)
   }
   invisible(TRUE)

@@ -615,3 +615,30 @@ test_that("Bookdown preflight protects rmd_subdir sources inside docs", {
   )
   expect_identical(readLines("chapters/part.Rmd"), "# Part")
 })
+
+test_that("project preflight ignores documents excluded by script selection", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("chapters")
+  writeLines("# Book", "index.Rmd")
+  writeLines("# Old", "chapters/old.Rmd")
+  writeLines("rmd_subdir: [chapters]", "_bookdown.yml")
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: chapters}",
+      "  output: {path: results}",
+      "build:",
+      "  scripts:",
+      '    - "!chapters/old.Rmd"'
+    ),
+    "_projr.yml"
+  )
+
+  engines <- .engines_get(.scripts_get(NULL, "patch", NULL))
+  expect_true(is.null(.build_docs_check(engines)))
+  sources <- .build_document_sources(engines)
+  expect_true(any(basename(sources) == "index.Rmd"))
+  expect_false(any(basename(sources) == "old.Rmd"))
+})

@@ -291,19 +291,32 @@
     engines[!names(engines) %in% c("r", "python")],
     use.names = FALSE
   ))
+  project_docs <- character()
   if (
     "quarto_project" %in% names(engines) && is.null(engines[["quarto_project"]])
   ) {
-    documents <- c(
-      documents,
+    project_docs <- c(
+      project_docs,
       .build_quarto_project_sources(quarto_profile)
     )
   }
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {
-    documents <- c(
-      documents,
+    project_docs <- c(
+      project_docs,
       unique(unlist(.build_bookdown_sources(), use.names = FALSE))
     )
+  }
+  if (length(project_docs)) {
+    root <- .path_get()
+    project_docs <- as.character(fs::path_abs(project_docs, start = root))
+    excluded <- attr(engines, "excluded_documents", exact = TRUE)
+    if (length(excluded)) {
+      project_docs <- .scripts_drop(
+        project_docs,
+        as.character(fs::path_abs(excluded, start = root))
+      )
+    }
+    documents <- c(documents, project_docs)
   }
   documents
 }
