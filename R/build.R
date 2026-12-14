@@ -641,6 +641,8 @@ projr_build_dev <- function(
   run <- .build_user_state$current
   run$quarto_environment <- attr(restore_environment, "quarto")
   run$check_uv <- python$check_uv
+  git_prompt <- .build_git_unattended()
+  on.exit(.set_envvar(git_prompt), add = TRUE, after = FALSE)
 
   build_type <- if (output_run) "output" else "dev"
 
@@ -1064,6 +1066,9 @@ projr_build_dev <- function(
     .build_recovery_start(version = version_run_on_list$desc[["run"]])
   }
 
+  .build_github_check(output_run)
+  .build_pre_clear_approval(output_run, clear_output)
+
   # Plan raw-input fetches (downloads into staging only) before any changes.
   source_workspace <- .dir_create_tmp_random()
   on.exit(unlink(source_workspace, recursive = TRUE), add = TRUE)
@@ -1075,6 +1080,10 @@ projr_build_dev <- function(
   }
   source_plan <- .source_plan(source_workspace, sources)
   on.exit(.source_stages_clear(source_plan), add = TRUE)
+
+  # Source conflicts are the last decision for an interactive caller. The
+  # same boundary covers snapshots, hooks, publication and failure cleanup.
+  run$executing <- TRUE
 
   if (output_run) {
     .build_ensure_version()

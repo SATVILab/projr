@@ -101,6 +101,7 @@
       result$status,
       if (nzchar(stderr_lines)) ":\n",
       stderr_lines,
+      .python_missing_help(stderr_lines),
       call. = FALSE
     )
   }
@@ -116,4 +117,12 @@
     list(path),
     step = list(type = phase, path = as.character(fs::path_rel(path)))
   )
+}
+
+.python_missing_help <- function(stderr) {
+  if (
+    any(grepl("ModuleNotFoundError: No module named", stderr, fixed = TRUE))
+  ) {
+    "\nInstall the package providing this module in the selected Python environment or sync the project lockfile before rebuilding."
+  }
 }

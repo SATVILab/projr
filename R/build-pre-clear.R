@@ -71,6 +71,23 @@
   invisible(NULL)
 }
 
+.build_pre_clear_approval <- function(output_run, clear_output) {
+  stage <- .path_resolve_root(.dir_get_staging(profile = NULL))
+  if (output_run || .yml_dev_get_clear_old_builds(NULL)) {
+    .path_write_require(dirname(stage), "clear build folders in")
+  } else if (dir.exists(stage)) {
+    .path_write_require(stage, "clear build folders in")
+  }
+  if (output_run && clear_output != "never") {
+    for (label in .yml_dir_get_label_clear(NULL)) {
+      path <- projr_path_get_dir(label, staged = FALSE, create = FALSE)
+      # Declining leaves an external directory uncleared, as before.
+      if (dir.exists(path)) .path_write_allowed(path, "clear")
+    }
+  }
+  invisible(NULL)
+}
+
 .build_clear_pre <- function(output_run, clear_output, clear_staging = TRUE) {
   .dir_check_overlaps()
   .files_check()
