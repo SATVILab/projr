@@ -26,54 +26,57 @@ test_that("GitHub remote names include the selected release and archive version"
   })
 })
 
-for (labels in list("raw-data", c("raw-data", "output-figures"))) {
-  test_that(
-    paste("a GitHub archive round-trips", paste(labels, collapse = " and ")),
+.test_github_archive_round_trip <- function(labels) {
+  .test_local_github_releases("archive")
+  project <- withr::local_tempdir()
+  input <- as.raw(c(0, 10, 128, 255))
+  usethis::with_project(
+    project,
     {
-      .test_local_github_releases("archive")
-      project <- withr::local_tempdir()
-      input <- as.raw(c(0, 10, 128, 255))
-      usethis::with_project(
-        project,
-        {
-          directories <- list(
-            `raw-data` = list(path = "inputs"),
-            cache = list(path = "_cache")
-          )
-          dir.create("inputs")
-          writeBin(input, "inputs/sample.bin")
-          if ("output-figures" %in% labels) {
-            directories[["output-figures"]] <- list(path = "figures")
-            writeLines(
-              'writeBin(rev(readBin("inputs/sample.bin", "raw", 4L)), "figures/sample.bin")',
-              "analysis.R"
-            )
-          }
-          yaml::write_yaml(
-            list(directories = directories, build = list(git = FALSE)),
-            "_projr.yml"
-          )
-          projr_build(archive_github = TRUE, project = project)
-        },
-        quiet = TRUE,
-        force = TRUE
+      directories <- list(
+        `raw-data` = list(path = "inputs"),
+        cache = list(path = "_cache")
       )
-
-      out <- withr::local_tempdir()
-      fetched <- projr_get_github(
-        repo = "fixture/project",
-        tag = "archive",
-        out = out
-      )
-      expect_setequal(names(fetched), labels)
-      for (label in labels) {
-        file <- file.path(out, label, "sample.bin")
-        expected <- if (label == "raw-data") input else rev(input)
-        expect_identical(readBin(file, "raw", file.size(file)), expected)
+      dir.create("inputs")
+      writeBin(input, "inputs/sample.bin")
+      if ("output-figures" %in% labels) {
+        directories[["output-figures"]] <- list(path = "figures")
+        writeLines(
+          'writeBin(rev(readBin("inputs/sample.bin", "raw", 4L)), "figures/sample.bin")',
+          "analysis.R"
+        )
       }
-    }
+      yaml::write_yaml(
+        list(directories = directories, build = list(git = FALSE)),
+        "_projr.yml"
+      )
+      projr_build(archive_github = TRUE, project = project)
+    },
+    quiet = TRUE,
+    force = TRUE
   )
+
+  out <- withr::local_tempdir()
+  fetched <- projr_get_github(
+    repo = "fixture/project",
+    tag = "archive",
+    out = out
+  )
+  expect_setequal(names(fetched), labels)
+  for (label in labels) {
+    file <- file.path(out, label, "sample.bin")
+    expected <- if (label == "raw-data") input else rev(input)
+    expect_identical(readBin(file, "raw", file.size(file)), expected)
+  }
 }
+
+test_that("a GitHub archive round-trips raw-data", {
+  .test_github_archive_round_trip("raw-data")
+})
+
+test_that("a GitHub archive round-trips raw-data and output-figures", {
+  .test_github_archive_round_trip(c("raw-data", "output-figures"))
+})
 
 test_that("a failed second upload preserves the previous completed release version", {
   fail_upload <- .test_local_github_releases("archive")

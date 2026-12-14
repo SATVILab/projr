@@ -140,66 +140,80 @@ test_that("rechecking a declared file refuses a replaced parent symlink", {
   expect_identical(readLines(file.path(outside, "table.csv")), "outside file")
 })
 
-for (backend in c("github", "hf", "s3", "zenodo")) {
-  test_that(paste("file groups round-trip through", backend), {
-    skip_if(.is_test_cran())
-    root <- withr::local_tempdir()
-    withr::local_dir(root)
-    remote <- switch(
-      backend,
-      github = {
-        .test_local_github_releases("archive")
-        list(repo = "fixture/project", tag = "archive")
-      },
-      hf = {
-        .test_hf_fake()
-        list(repo = "fixture/project")
-      },
-      s3 = {
-        target <- .test_s3_bucket()
-        c(
-          target[setdiff(names(target), "scope")],
-          list(prefix = .test_s3_k(target, "files"))
-        )
-      },
-      zenodo = {
-        zenodo <- .test_local_zenodo()
-        list(concept = 100L, prefix = "study")
-      }
-    )
-    yaml::write_yaml(
-      list(
-        files = list(raw = "data/input.txt", output = "data/output.txt"),
-        remotes = stats::setNames(list(list(archive = remote)), backend),
-        build = list(
-          dest = "archive",
-          git = FALSE,
-          renv = "never",
-          scripts = list()
-        )
-      ),
-      "_projr.yml"
-    )
-    dir.create("data")
-    writeLines("input", "data/input.txt")
-    writeLines("output", "data/output.txt")
-    writeLines("keep", "data/unrelated.txt")
-    expect_true(projr_build_patch(project = root))
-    if (backend == "zenodo") {
-      zenodo$record <- zenodo$draft
-      zenodo$draft <- NULL
+.test_file_group_round_trip <- function(backend) {
+  skip_if(.is_test_cran())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  remote <- switch(
+    backend,
+    github = {
+      .test_local_github_releases("archive")
+      list(repo = "fixture/project", tag = "archive")
+    },
+    hf = {
+      .test_hf_fake()
+      list(repo = "fixture/project")
+    },
+    s3 = {
+      target <- .test_s3_bucket()
+      c(
+        target[setdiff(names(target), "scope")],
+        list(prefix = .test_s3_k(target, "files"))
+      )
+    },
+    zenodo = {
+      zenodo <- .test_local_zenodo()
+      list(concept = 100L, prefix = "study")
     }
-    unlink(c("data/input.txt", "data/output.txt"))
-    projr_restore(
-      c("files-raw", "files-output"),
-      destination = "archive",
-      clear = TRUE
-    )
-    expect_identical(readLines("data/input.txt"), "input")
-    expect_identical(readLines("data/output.txt"), "output")
-    expect_identical(readLines("data/unrelated.txt"), "keep")
-  })
+  )
+  yaml::write_yaml(
+    list(
+      files = list(raw = "data/input.txt", output = "data/output.txt"),
+      remotes = stats::setNames(list(list(archive = remote)), backend),
+      build = list(
+        dest = "archive",
+        git = FALSE,
+        renv = "never",
+        scripts = list()
+      )
+    ),
+    "_projr.yml"
+  )
+  dir.create("data")
+  writeLines("input", "data/input.txt")
+  writeLines("output", "data/output.txt")
+  writeLines("keep", "data/unrelated.txt")
+  expect_true(projr_build_patch(project = root))
+  if (backend == "zenodo") {
+    zenodo$record <- zenodo$draft
+    zenodo$draft <- NULL
+  }
+  unlink(c("data/input.txt", "data/output.txt"))
+  projr_restore(
+    c("files-raw", "files-output"),
+    destination = "archive",
+    clear = TRUE
+  )
+  expect_identical(readLines("data/input.txt"), "input")
+  expect_identical(readLines("data/output.txt"), "output")
+  expect_identical(readLines("data/unrelated.txt"), "keep")
 }
+
+test_that("file groups round-trip through github", {
+  .test_file_group_round_trip("github")
+})
+
+test_that("file groups round-trip through hf", {
+  .test_file_group_round_trip("hf")
+})
+
+test_that("file groups round-trip through s3", {
+  .test_file_group_round_trip("s3")
+})
+
+test_that("file groups round-trip through zenodo", {
+  .test_file_group_round_trip("zenodo")
+})
 
 test_that("a local latest destination checks only its selected file payloads", {
   root <- withr::local_tempdir()
