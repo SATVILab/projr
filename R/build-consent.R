@@ -57,15 +57,12 @@
           call. = FALSE
         )
       }
-      prompt <- paste0(
-        "Allow projr builds in ",
-        root,
-        "?\n",
-        "Builds run configured scripts and hooks, may modify or clear files, ",
-        "install dependencies when enabled, push Git commits, or publish to remotes ",
-        "(external paths are approved separately)."
-      )
-      if (!isTRUE(utils::askYesNo(prompt, default = FALSE))) {
+      if (
+        !isTRUE(utils::askYesNo(
+          .build_project_consent_prompt(root),
+          default = FALSE
+        ))
+      ) {
         stop("Build cancelled.", call. = FALSE)
       }
       .build_project_approve(root)
@@ -83,6 +80,17 @@
 
 # Consent depends on the R session, independently of testing or project settings.
 .build_is_interactive <- base::interactive
+
+.build_project_consent_prompt <- function(root) {
+  paste0(
+    "Allow projr builds in ",
+    root,
+    "?\n",
+    "Builds run configured scripts and hooks, may modify or clear files, ",
+    "install dependencies when enabled, push Git commits, or publish to remotes ",
+    "(some external paths require separate approval)."
+  )
+}
 
 .build_project_approval_file <- function(root) {
   root <- as.character(fs::path_real(root))

@@ -283,8 +283,19 @@
       }
     }
   }
-  if (!existing && interactive && .build_is_interactive()) {
-    .build_project_approve(root)
+  if (interactive && .build_is_interactive()) {
+    root_real <- as.character(fs::path_real(root))
+    marker <- .build_project_approval_file(root_real)
+    if (
+      !is.null(marker) &&
+        !utils::file_test("-f", marker) &&
+        isTRUE(utils::askYesNo(
+          .build_project_consent_prompt(root_real),
+          default = FALSE
+        ))
+    ) {
+      .build_project_approve(root_real)
+    }
   }
   invisible(TRUE)
 }

@@ -56,7 +56,11 @@ test_that("interactive approval covers one canonical checkout and can be decline
   expect_true(grepl("dependencies", prompts[[1]], fixed = TRUE))
   expect_true(grepl("Git commits", prompts[[1]], fixed = TRUE))
   expect_true(grepl("remotes", prompts[[1]], fixed = TRUE))
-  expect_true(grepl("external paths", prompts[[1]], fixed = TRUE))
+  expect_true(grepl(
+    "some external paths require separate approval",
+    prompts[[1]],
+    fixed = TRUE
+  ))
 
   answer <- TRUE
   expect_true(projr_build_dev(scripts = character()))
@@ -151,63 +155,65 @@ test_that("running from an approved legacy config directory restores the origina
   expect_true(file.exists(file.path(project, ".projr", "config", "_projr.yml")))
 })
 
-test_that("interactive projr_init approves a new project but not existing or non-interactive checkouts", {
+test_that("interactive projr_init prompts for build approval and respects the answer", {
   skip_if(.is_test_select())
   user <- withr::local_tempdir()
   withr::local_envvar(c(R_USER_CONFIG_DIR = user, XDG_CONFIG_HOME = user))
-  withr::local_options(askYesNo = function(...) stop("unexpected prompt"))
+  prompts <- character()
+  answer <- FALSE
+  withr::local_options(askYesNo = function(msg, default, ...) {
+    prompts <<- c(prompts, msg)
+    expect_false(default)
+    answer
+  })
 
-  # Interactive init of a new project saves build approval for that checkout.
+  # Declining during interactive init still finishes init and does not save approval,
+  # even in a directory with existing scripts and no _projr.yml.
+  untrusted <- withr::local_tempdir()
+  writeLines("stop('should not run')", file.path(untrusted, "report.R"))
+  local_mocked_bindings(.build_is_interactive = function() TRUE)
+  withr::with_dir(untrusted, {
+    expect_true(projr_init(git = FALSE, readme = FALSE, interactive = TRUE))
+    expect_true(file.exists("_projr.yml"))
+  })
+  expect_length(prompts, 1L)
+  expect_identical(list.files(user, all.files = TRUE, no.. = TRUE), character())
+  local_mocked_bindings(.build_is_interactive = function() FALSE)
+  withr::with_dir(
+    untrusted,
+    expect_error(projr_build_dev(), "no saved build approval")
+  )
+
+  # Accepting during interactive init saves approval so the first build runs without prompting.
   fresh <- withr::local_tempdir()
+  answer <- TRUE
   local_mocked_bindings(.build_is_interactive = function() TRUE)
   withr::with_dir(fresh, {
-    projr_init(
-      git = FALSE,
-      readme = FALSE,
-      interactive = TRUE
-    )
+    expect_true(projr_init(git = FALSE, readme = FALSE, interactive = TRUE))
     expect_true(projr_build_dev(scripts = character()))
+    # Re-running init in an already-approved checkout does not prompt again.
+    expect_true(projr_init(git = FALSE, readme = FALSE, interactive = TRUE))
   })
+  expect_length(prompts, 2L)
   expect_length(list.files(user, recursive = TRUE), 1L)
 
-  # Interactive init inside an existing configured checkout does not auto-approve.
-  cloned <- withr::local_tempdir()
-  writeLines(
-    "directories: {cache: {path: cache}}",
-    file.path(cloned, "_projr.yml")
-  )
-  withr::with_dir(cloned, {
-    projr_init(
-      git = FALSE,
-      readme = FALSE,
-      interactive = TRUE
-    )
-    expect_error(projr_build_dev(scripts = character()), "unexpected prompt")
-  })
-
-  # interactive = FALSE does not save build approval even in an interactive session.
+  # interactive = FALSE does not prompt or save approval even in an interactive session.
   silent_proj <- withr::local_tempdir()
   withr::with_dir(silent_proj, {
-    projr_init(
-      git = FALSE,
-      readme = FALSE,
-      interactive = FALSE
-    )
-    expect_error(projr_build_dev(scripts = character()), "unexpected prompt")
+    expect_true(projr_init(git = FALSE, readme = FALSE, interactive = FALSE))
   })
+  expect_length(prompts, 2L)
+  expect_length(list.files(user, recursive = TRUE), 1L)
 
-  # Non-interactive init never writes user-level build approvals.
+  # Non-interactive init never prompts or writes user-level build approvals.
   batch <- withr::local_tempdir()
   local_mocked_bindings(.build_is_interactive = function() FALSE)
   withr::with_dir(batch, {
-    projr_init(
-      git = FALSE,
-      readme = FALSE,
-      interactive = TRUE
-    )
+    expect_true(projr_init(git = FALSE, readme = FALSE, interactive = TRUE))
     expect_error(
       projr_build_dev(scripts = character()),
       "no saved build approval"
     )
   })
+  expect_length(prompts, 2L)
 })
