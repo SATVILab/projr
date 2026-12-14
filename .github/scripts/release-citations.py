@@ -28,10 +28,10 @@ def note(field, text):
 
 
 cff = Path("CITATION.cff")
-text = replace(f"{cff} version", cff.read_text(), r"^version: (\S+)")
+text = replace(f"{cff} version", cff.read_text(), r"^version: (\d+(?:\.\d+)+)(?:[ \t]+#.*)?[ \t]*$")
 field = f"{cff} preferred-citation.notes"
 text = replace(field, text, r"^preferred-citation:\n((?: .+\n)+)",
-               lambda name, block: replace(name, block, r"^  notes: (.+)$", note))
+               lambda name, block: replace(name, block, r"^  notes: ([^#\n]+)(?:#.*)?$", note))
 
 meta = Path("codemeta.json")
 data = json.loads(meta.read_text())

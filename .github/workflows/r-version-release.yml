@@ -115,39 +115,54 @@ jobs:
         id: precedence
         working-directory: project
         run: bash ../release-tools/scripts/update-floating-release-tags.sh --check "$TAG" >> "$GITHUB_OUTPUT"
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
-        id: publish
-        if: needs.build.outputs.release == ''
-        with:
-          overwrite_files: false
-          target_commitish: ${{ needs.build.outputs.commit }}
-          tag_name: ${{ env.TAG }}
-          generate_release_notes: true
-          make_latest: ${{ steps.precedence.outputs.latest }}
-          files: ${{ runner.temp }}/source-package/projr_${{ needs.build.outputs.version }}.tar.gz
-          fail_on_unmatched_files: true
-      - name: Verify the package and repair floating tags when necessary
+      - name: Publish or verify the package and repair floating tags when necessary
         working-directory: project
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISHED: ${{ steps.publish.outputs.id }}
+          LATEST: ${{ steps.precedence.outputs.latest }}
         run: |
           set -euo pipefail
+          verify_tag() {
+            git fetch --no-tags origin "refs/tags/$TAG"
+            [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$(git rev-parse HEAD)" ]] ||
+              { echo "Cannot verify stable tag $TAG." >&2; exit 1; }
+          }
           state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG")
-          if [[ -n "$RELEASE" && -z "$ASSET" ]]; then
-            # Append only to the verified release ID. Never edit its metadata.
+          if [[ -z "$ASSET" ]]; then
             [[ "$state" == "$RELEASE:" ]] ||
               { echo "Release or package for $TAG changed before upload." >&2; exit 1; }
+            endpoint="repos/$GITHUB_REPOSITORY/releases"
+            draft=
+            if [[ -z "$RELEASE" ]]; then
+              # Never adopt a draft that appeared after selection.
+              verify_tag
+              draft=$(gh api -X POST "$endpoint" -f tag_name="$TAG" -f target_commitish="$(git rev-parse HEAD)" \
+                -F draft=true -F generate_release_notes=true --jq .id)
+              [[ "$draft" =~ ^[1-9][0-9]*$ ]] ||
+                { echo "Missing draft ID for $TAG. Inspect the release." >&2; exit 1; }
+              RELEASE=$draft
+              state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG" "$draft")
+              [[ "$state" == "$draft:" ]] ||
+                { echo "Cannot verify empty draft $draft for $TAG." >&2; exit 1; }
+            fi
+            verify_tag
             package="projr_${TAG#v}.tar.gz"
             ASSET=$(curl --fail --silent --show-error -H "Authorization: Bearer $GH_TOKEN" \
               -H "Content-Type: application/gzip" --data-binary "@$RUNNER_TEMP/source-package/$package" \
               "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE/assets?name=$package" |
               python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
-            [[ "$ASSET" =~ ^[1-9][0-9]*$ ]] || exit 1
+            [[ "$ASSET" =~ ^[1-9][0-9]*$ ]] ||
+              { echo "Missing asset ID for $package. Inspect the release." >&2; exit 1; }
+            if [[ -n "$draft" ]]; then
+              state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG" "$draft")
+              [[ "$state" == "$draft:$ASSET" ]] ||
+                { echo "Cannot verify the draft package for $TAG." >&2; exit 1; }
+              verify_tag
+              gh api -X PATCH "$endpoint/$draft" -F draft=false -f make_latest="$LATEST" --silent
+            fi
             state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG")
           fi
-          [[ -n "${state#*:}" && "${state%:*}" == "${RELEASE:-$PUBLISHED}" &&
-            ( -z "$ASSET" || "${state#*:}" == "$ASSET" ) ]] ||
+          [[ "$state" == "$RELEASE:$ASSET" ]] ||
             { echo "Cannot verify the published package for $TAG." >&2; exit 1; }
 
           current() {
@@ -157,10 +172,8 @@ jobs:
                 '$1 == sha && ($2 == name || $2 == name "^{}") { found=1 } END { exit !found }' <<< "$refs" || return 1
             done
           }
-          git fetch --no-tags origin "refs/tags/$TAG"
-          [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$(git rev-parse HEAD)" ]] ||
-            { echo "Cannot verify stable tag $TAG before tag repair." >&2; exit 1; }
-          if [[ "${{ steps.precedence.outputs.latest }}" == true ]] && ! current; then
+          verify_tag
+          if [[ "$LATEST" == true ]] && ! current; then
             bash ../release-tools/scripts/update-floating-release-tags.sh "$TAG"
             current || { echo "Could not verify release tags for $TAG." >&2; exit 1; }
           fi

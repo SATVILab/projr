@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 tag = sys.argv[1]
+draft = sys.argv[2] if len(sys.argv) > 2 else ""
 package = f"projr_{tag[1:]}.tar.gz"
 
 
@@ -30,12 +31,16 @@ if not matches:
     sys.exit()
 
 release = matches[0]
-if release.get("draft") is not False or release.get("prerelease") is not False:
+if draft and (release.get("draft") is not True or str(release.get("id")) != draft):
+    fail("expected the draft created by this run")
+if (not draft and release.get("draft") is not False) or release.get("prerelease") is not False:
     fail("expected a published stable release")
 if not positive_integer(release.get("id")) or not isinstance(release.get("assets"), list):
     fail("missing release ID or assets")
 
 assets = [a for a in release["assets"] if a["name"] == package]
+if draft and len(assets) != len(release["assets"]):
+    fail("unexpected assets in the new draft")
 asset_id = ""
 if assets:
     asset = assets[0]

@@ -6,14 +6,14 @@ trap 'rm -rf "$tmp"' EXIT
 export GIT_ALLOW_PROTOCOL=file GITHUB_REPOSITORY=fixture/projr
 export GITHUB_OUTPUT="$tmp/output" GITHUB_EVENT_NAME=workflow_dispatch
 export GITHUB_REF_TYPE=branch GITHUB_REF_NAME=main
-export RUNNER_TEMP="$tmp" TAG=v9.1.2 RELEASE= ASSET= PUBLISHED= GH_TOKEN=fixture
+export RUNNER_TEMP="$tmp" TAG=v9.1.2 RELEASE= ASSET= LATEST=true GH_TOKEN=fixture
 scripts="$PWD/.github/scripts"
 workflow=.github/workflows/r-version-release.yml
 # Exercise the actual write-job guards and floating tag repair.
 sed -n '/^      - name: Create or verify/,/^      - name: Check whether/p' "$workflow" |
   sed '1,/^        run: |$/d; $d; s/^          //' > "$tmp/prepare"
-sed -n '/^      - name: Verify the package/,$p' "$workflow" |
-  sed '1,/^        run: |$/d; s/^          //; s/\${{ steps.precedence.outputs.latest }}/true/g' > "$tmp/finish"
+sed -n '/^      - name: Publish or verify/,$p' "$workflow" |
+  sed '1,/^        run: |$/d; s/^          //' > "$tmp/finish"
 grep -q 'ensure-release-tag.sh' "$tmp/prepare"
 grep -q 'update-floating-release-tags.sh' "$tmp/finish"
 
@@ -23,15 +23,43 @@ cat > "$tmp/gh" <<'STUB'
 import json
 import os
 import sys
+from pathlib import Path
 
-assert sys.argv[1:] == ["api", "--paginate", "--slurp", "repos/fixture/projr/releases"]
 case = os.environ["FIXTURE"]
-if case == "missing" and os.path.exists(os.environ["RUNNER_TEMP"] + "/uploaded"):
+root = Path(os.environ["RUNNER_TEMP"])
+created = root / "created"
+published = root / "published"
+uploaded = (root / "uploaded").exists()
+endpoint = "repos/fixture/projr/releases"
+if sys.argv[1:4] == ["api", "-X", "POST"]:
+    assert case.startswith("new-") and not created.exists()
+    assert sys.argv[4] == endpoint and "draft=true" in sys.argv and "tag_name=v9.1.2" in sys.argv
+    created.touch()
+    print(7)
+    sys.exit()
+if sys.argv[1:4] == ["api", "-X", "PATCH"]:
+    assert created.exists() and uploaded and not published.exists()
+    assert sys.argv[4] == endpoint + "/7" and "draft=false" in sys.argv and "make_latest=true" in sys.argv
+    published.touch()
+    sys.exit()
+assert sys.argv[1:] == ["api", "--paginate", "--slurp", endpoint]
+if case == "missing" and uploaded:
     case = "complete"
 asset = dict(id=42, name="projr_9.1.2.tar.gz", state="uploaded", size=1234)
 release = dict(id=7, tag_name="v9.1.2", draft=False, prerelease=False,
                immutable=False, assets=[asset])
-if case in ("draft", "prerelease"):
+if case.startswith("new-"):
+    if not created.exists():
+        case = "absent"
+    else:
+        release["draft"] = not published.exists()
+        if case == "new-competing":
+            release["id"] = 8
+        if not uploaded:
+            release["assets"] = []
+        elif case == "new-wrong-draft-asset" or (case == "new-replaced" and published.exists()):
+            asset["id"] = 43
+elif case in ("draft", "prerelease"):
     release[case] = True
 elif case in ("missing", "immutable"):
     release.update(assets=[], immutable=case == "immutable")
@@ -56,7 +84,8 @@ cat > "$tmp/curl" <<'STUB'
 set -eu
 [[ "${!#}" == "https://uploads.github.com/repos/fixture/projr/releases/7/assets?name=projr_9.1.2.tar.gz" ]]
 [[ "$*" == *"--data-binary @$RUNNER_TEMP/source-package/projr_9.1.2.tar.gz"* ]]
-[[ "$FIXTURE" == missing && ! -e "$RUNNER_TEMP/uploaded" ]]
+[[ "$FIXTURE" == missing || -e "$RUNNER_TEMP/created" ]]
+[[ ! -e "$RUNNER_TEMP/uploaded" ]]
 touch "$RUNNER_TEMP/uploaded"
 echo '{"id":42}'
 STUB
@@ -99,6 +128,12 @@ for file in CITATION.cff codemeta.json; do
     git restore "$file"
   done
 done
+sed -i 's/^version: .*/version: 9.1.2 old/' CITATION.cff
+reject 'CITATION.cff version.*9.1.2' python3 "$scripts/release-citations.py"
+git restore CITATION.cff
+sed -i 's/^  notes: R package/  notes: Manual # R package/' CITATION.cff
+reject 'preferred-citation.notes.*9.1.2' python3 "$scripts/release-citations.py"
+git restore CITATION.cff
 
 select_release
 grep -qx 'release=' "$GITHUB_OUTPUT"
@@ -148,11 +183,29 @@ bash "$tmp/finish"
 [[ $(git rev-parse "$TAG") == "$tag_object" ]]
 [[ ! -e "$tmp/uploaded" ]]
 ASSET= reject 'changed before upload' bash "$tmp/finish"
+git tag -f "$TAG" main
+FIXTURE=missing ASSET= reject 'Cannot verify stable tag' bash "$tmp/finish"
+git tag -d "$TAG" >/dev/null
+FIXTURE=missing ASSET= reject 'refs/tags/v9.1.2' bash "$tmp/finish"
+[[ ! -e "$tmp/uploaded" ]]
+git update-ref "refs/tags/$TAG" "$tag_object"
 FIXTURE=missing ASSET= bash "$tmp/finish"
 [[ -e "$tmp/uploaded" ]]
-# New publication must verify the returned release ID.
-RELEASE= ASSET= PUBLISHED=7 bash "$tmp/finish"
-RELEASE= ASSET= PUBLISHED=8 reject 'Cannot verify the published package' bash "$tmp/finish"
+rm "$tmp/uploaded"
+(
+  export RELEASE= ASSET=
+  FIXTURE=draft reject 'published stable release' bash "$tmp/finish"
+  FIXTURE=new-competing reject 'draft created by this run' bash "$tmp/finish"
+  [[ ! -e "$tmp/uploaded" && ! -e "$tmp/published" ]]
+  rm "$tmp/created"
+  FIXTURE=new-wrong-draft-asset reject 'Cannot verify the draft package' bash "$tmp/finish"
+  [[ ! -e "$tmp/published" ]]
+  rm "$tmp/created" "$tmp/uploaded"
+  FIXTURE=new-replaced reject 'Cannot verify the published package' bash "$tmp/finish"
+  rm "$tmp/created" "$tmp/uploaded" "$tmp/published"
+  FIXTURE=new-release bash "$tmp/finish"
+  [[ -e "$tmp/published" ]]
+)
 git tag v9.2.0
 select_release
 [[ ! -s "$GITHUB_OUTPUT" ]]
