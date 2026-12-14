@@ -33,6 +33,10 @@
 
 - Set `build.docs-collect: false` to leave rendered reports where their renderers write them and select what to archive with a `post-output` hook.
 
+* Production builds now check for undeclared root files before each Git
+  commit that stages new files. By default, CSVs and PDFs created by
+  hooks and analysis steps stay out of Git (#1477).
+
 * Top-level `files` groups accept patterns such as `"survey-*.csv"` and
   `"data/**/*.csv"`. Builds record the matching files, and restores use the
   members recorded for the selected version (#1369).

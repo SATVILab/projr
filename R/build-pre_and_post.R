@@ -32,6 +32,10 @@
     )
   }
 
+  add_untracked <- .yml_git_get_add_untracked(NULL)
+  if (add_untracked) {
+    .ignore_refresh_git(announce = TRUE)
+  }
   on_staged <- .build_recovery_git_index(stage)
   if (stage == "post") {
     .git_stage_build_record(version_run_on_list$desc[["run"]])
@@ -41,7 +45,7 @@
   # commit
   result <- .git_commit_all(
     msg = msg,
-    add_untracked = .yml_git_get_add_untracked(NULL),
+    add_untracked = add_untracked,
     on_staged = on_staged
   )
   if (!is.null(on_staged)) {
@@ -78,6 +82,7 @@
       call. = FALSE
     )
   }
+  .ignore_check_git_file(.path_get(".gitignore"))
 }
 
 # commit

@@ -300,3 +300,158 @@ test_that("a filename cannot supply a second rule exposing private files", {
     quiet = TRUE
   )
 })
+
+test_that("both build commits keep newly generated root data out of Git", {
+  skip_if(.is_test_cran())
+  skip_if_not(nzchar(Sys.which("git")))
+  withr::local_envvar(c(PROJR_OUTPUT_LEVEL = "std"))
+  project <- withr::local_tempdir()
+  usethis::with_project(
+    project,
+    {
+      git <- function(...) {
+        strsplit(processx::run("git", c(...))$stdout, "\n")[[1L]]
+      }
+      git("init", "--quiet")
+      writeLines("original", "tracked.csv")
+      git("add", "tracked.csv")
+      git("commit", "-qm", "Track input")
+      writeLines(
+        c(
+          "files:",
+          "  output: {paths: ['public-*.csv'], ignore-git: false}",
+          "build:",
+          "  git: {push: false}",
+          "  r-packages: {snapshot: false}",
+          "  steps: [analyse.R]",
+          "  hooks: {pre: pre.R, post-output: finish.R}"
+        ),
+        "_projr.yml"
+      )
+      writeLines(
+        c(
+          "manual.csv",
+          "# Start of projr section",
+          "# End of projr section",
+          "!keep.csv"
+        ),
+        ".gitignore"
+      )
+      writeLines("input", "initial.csv")
+      writeLines("writeLines('pre', '.hook.csv')", "pre.R")
+      writeLines(
+        c(
+          "writeLines('changed', 'tracked.csv')",
+          "file.create('generated.csv', 'generated.pdf', 'extension.csv.R')",
+          "file.create('manual.csv', 'keep.csv', 'report.knit.md')"
+        ),
+        "analyse.R"
+      )
+      writeLines("file.create('public-data.csv', 'last.csv')", "finish.R")
+      build <- function() {
+        output <- capture_messages(projr_build_patch(project = project))
+        messages <- grep("Keeping .*out of Git", output, value = TRUE)
+        trimws(sub("^.*Keeping ", "Keeping ", messages))
+      }
+      expect_identical(
+        build(),
+        c(
+          "Keeping initial.csv out of Git.",
+          "Keeping .hook.csv out of Git.",
+          "Keeping generated.csv, generated.pdf and last.csv out of Git."
+        )
+      )
+      private <- c(
+        "initial.csv",
+        ".hook.csv",
+        "generated.csv",
+        "generated.pdf",
+        "manual.csv",
+        "report.knit.md",
+        "last.csv"
+      )
+      expect_true(all(file.exists(private)))
+      expect_setequal(git("check-ignore", "--", private), private)
+      expect_length(
+        intersect(private, git("ls-tree", "--name-only", "HEAD^")),
+        0L
+      )
+      visible <- c(
+        "extension.csv.R",
+        "keep.csv",
+        "tracked.csv",
+        "public-data.csv"
+      )
+      for (paths in list(
+        git("ls-files"),
+        git("ls-tree", "--name-only", "HEAD")
+      )) {
+        expect_length(intersect(private, paths), 0L)
+        expect_true(all(visible %in% paths))
+      }
+      expect_identical(git("show", "HEAD:tracked.csv"), "changed")
+      expect_length(build(), 0L)
+
+      cat(
+        "settings: {git: {ignore-undeclared: false}}\n",
+        file = "_projr.yml",
+        append = TRUE
+      )
+      writeLines("file.create('opt-out.csv')", "pre.R")
+      expect_length(build(), 0L)
+      expect_true("opt-out.csv" %in% git("ls-tree", "--name-only", "HEAD^"))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
+test_that("a linked .gitignore cannot silently expose generated data", {
+  skip_if(.is_test_cran())
+  skip_if_not(nzchar(Sys.which("git")))
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  git <- function(...) processx::run("git", c(...))$stdout
+  git("init", "--quiet")
+  writeLines("manual.csv", "shared-ignore")
+  skip_if_not(suppressWarnings(file.symlink("shared-ignore", ".gitignore")))
+  writeLines(
+    c(
+      "build:",
+      "  git: {push: false}",
+      "  steps: []",
+      "  hooks: {pre: pre.R}",
+      "  r-packages: {snapshot: false}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("writeLines('data', 'private.csv')", "pre.R")
+  git("add", "_projr.yml", "pre.R", "shared-ignore")
+  git("commit", "-qm", "Initial")
+  initial <- git("rev-parse", "HEAD")
+  expect_error(
+    projr_build_patch(project = project),
+    "symbolic link at .gitignore"
+  )
+  expect_false(file.exists("private.csv"))
+  expect_true(fs::link_exists(".gitignore"))
+  expect_identical(readLines("shared-ignore"), "manual.csv")
+
+  unlink(".gitignore")
+  writeLines(
+    c(
+      "unlink('.gitignore')",
+      "stopifnot(file.symlink('shared-ignore', '.gitignore'))",
+      "writeLines('data', 'private.csv')"
+    ),
+    "pre.R"
+  )
+  expect_error(
+    projr_build_patch(project = project),
+    "symbolic link at .gitignore"
+  )
+  expect_true(file.exists("private.csv"))
+  expect_identical(git("rev-parse", "HEAD"), initial)
+  expect_identical(git("ls-files", "--", "private.csv"), "")
+  expect_identical(readLines("shared-ignore"), "manual.csv")
+})
