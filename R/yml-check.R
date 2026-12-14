@@ -714,6 +714,7 @@ projr_yml_check <- function(profile = NULL) {
       "source",
       "clear-output",
       "readme",
+      "docs-collect",
       "execute-notebooks"
     )
   )
@@ -722,6 +723,9 @@ projr_yml_check <- function(profile = NULL) {
     c("pre", "post", "never"),
     nm = "build.clear-output"
   )
+  if ("docs-collect" %in% nm_vec) {
+    .assert_flag(yml_build[["docs-collect"]], nm = "build.docs-collect")
+  }
   if ("readme" %in% nm_vec) {
     .assert_flag(yml_build[["readme"]], nm = "build.readme")
   }

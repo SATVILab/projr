@@ -684,11 +684,12 @@
     title,
     archive_type
   )
-  if (is_param_content) {
+  content <- if (is_param_content) {
     .dest_send_title_get_content_param(archive_type)
   } else {
     .dest_send_title_get_content_yml(title, type)
   }
+  .build_active_labels(content)
 }
 
 # GitHub serves the build's source from its tag and attaches the package to

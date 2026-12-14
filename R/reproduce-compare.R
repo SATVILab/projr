@@ -28,6 +28,9 @@
     labels <- union(labels, index$label[index$version == version])
   }
   labels <- as.character(.reproduce_output_labels(labels))
+  if (isFALSE(yml$build[["docs-collect"]])) {
+    labels <- labels[!.yml_dir_label_class_detect_docs(labels)]
+  }
   snapshots <- lapply(stats::setNames(labels, labels), function(label) {
     .restore_build_snapshot(store, csv, label, version)
   })

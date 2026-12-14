@@ -6,10 +6,11 @@
   clear_output = "never",
   docs = .build_copy_docs_targets(engines)
 ) {
-  # Hooks see all rendered documents in staging, alongside script outputs.
-  .build_copy_docs(FALSE, engines, docs)
-  if (output_run && "bookdown" %in% names(engines)) {
-    .build_copy_docs_bookdown_files(FALSE)
+  if (.build_docs_collect()) {
+    .build_copy_docs(FALSE, engines, docs)
+    if (output_run && "bookdown" %in% names(engines)) {
+      .build_copy_docs_bookdown_files(FALSE)
+    }
   }
   # Outputs are still where the scripts wrote them. Changes made here are
   # moved, included and hashed with the rest of the build.
@@ -30,7 +31,7 @@
   directories <- .yml_get(NULL)[["directories"]]
   plan <- .yml_dir_include_plan(directories, NULL, legacy = copy_output)
   for (target in names(plan)) {
-    sources <- directories[[target]][["include"]]
+    sources <- .build_active_labels(directories[[target]][["include"]])
     if (!length(sources)) {
       next
     }
@@ -241,5 +242,5 @@
   # Return all directory labels that can be copied
   # Excludes "code" and "project" which are not meant for copying
   # The actual filtering by output configuration happens in .build_copy_dir()
-  .opt_dir_get_label_get(NULL)
+  .build_active_labels(.opt_dir_get_label_get(NULL))
 }

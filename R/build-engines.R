@@ -138,6 +138,9 @@
 # output tree, including navigation and assets, and always collect into docs.
 .build_docs_labels <- function(engines) {
   labels <- vector("list", length(engines))
+  if (!.build_docs_collect()) {
+    return(labels)
+  }
   labels[names(engines) %in% c("quarto_project", "bookdown")] <- list("docs")
   standalone <- which(names(engines) %in% .standalone_document_engines())
   labels[standalone] <- list("docs")
@@ -436,7 +439,9 @@
       return(engines[names(engines) != project])
     }
   }
-  .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
+  if (.build_docs_collect()) {
+    .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
+  }
   if (!is.null(engines[["quarto_project"]])) {
     scripts <- as.list(engines[["quarto_project"]])
     config <- .yml_quarto_get()

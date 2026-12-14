@@ -146,7 +146,8 @@
     on.exit(restore(), add = TRUE)
   }
   if (
-    length(args_engine[["profile"]]) || nzchar(Sys.getenv("QUARTO_PROFILE"))
+    .build_docs_collect() &&
+      (length(args_engine[["profile"]]) || nzchar(Sys.getenv("QUARTO_PROFILE")))
   ) {
     # A profile can override the staging directory set in the root Quarto YAML.
     output_dir <- .yml_quarto_get_output_dir()

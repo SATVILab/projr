@@ -98,7 +98,7 @@
     ordered <- c(ordered, plan[ready])
     plan <- plan[!ready]
   }
-  ordered
+  lapply(ordered, .build_active_labels, profile = profile)
 }
 
 .build_include_check_paths <- function(directories, roots) {
