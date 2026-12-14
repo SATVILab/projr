@@ -175,7 +175,7 @@ projr_path_get <- function(
 }
 
 .assert_unnamed_paths <- function(...) {
-  if (any(nzchar(...names()))) {
+  if (.dots_have_names(...)) {
     stop("Path components must be unnamed.", call. = FALSE)
   }
 }
