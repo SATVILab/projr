@@ -5,10 +5,13 @@ test_that("first builds detect renv and Quarto roots inside a repository", {
   fs::dir_create("analysis/nested")
 
   writeLines("{}", "analysis/renv.lock")
-  expect_identical(.build_checkout("analysis/nested")$root, getwd())
+  expect_identical(
+    .build_checkout("analysis/nested")$root,
+    .test_path_real(repo)
+  )
 
   writeLines('{"Packages": {}}', "analysis/renv.lock")
-  root <- file.path(getwd(), "analysis")
+  root <- .test_path_real("analysis")
   expect_identical(.build_checkout("analysis/nested")$root, root)
 
   file.remove("analysis/renv.lock")
@@ -166,6 +169,21 @@ test_that("running from an approved legacy config directory restores the origina
     expect_true(projr_build_dev(steps = character()))
     expect_identical(normalizePath(getwd()), normalizePath(old))
   })
+  expect_true(file.exists(file.path(project, ".projr", "config", "_projr.yml")))
+})
+
+test_that("migration preserves a caller directory reached through an alias", {
+  project <- .test_path_real(withr::local_tempdir())
+  old <- file.path(project, "_projr", "config")
+  fs::dir_create(old)
+  writeLines("build: {git: false}", file.path(old, "_projr.yml"))
+  alias <- file.path(project, "caller")
+  if (!suppressWarnings(file.symlink(old, alias))) {
+    skip("directory links unavailable")
+  }
+  withr::defer(fs::link_delete(alias))
+  expect_true(.project_state_upgrade(project, preserve = alias))
+  expect_true(dir.exists(alias))
   expect_true(file.exists(file.path(project, ".projr", "config", "_projr.yml")))
 })
 
