@@ -1485,8 +1485,11 @@ projr_restore_check <- function(
     issues[[length(issues) + 1L]] <- .check_issue_row(label, f, "missing_hash")
   }
   expected_names <- unique(c(names(snap$files), snap$missing_hash))
-  for (f in sort(setdiff(expected_names, actual_files), method = "radix")) {
-    exp_hash <- if (f %in% names(snap$files)) snap$files[[f]] else NA_character_
+  missing <- sort(setdiff(expected_names, actual_files), method = "radix")
+  hashes <- snap$files[match(missing, names(snap$files))]
+  for (i in seq_along(missing)) {
+    f <- missing[[i]]
+    exp_hash <- hashes[[i]]
     issues[[length(issues) + 1L]] <- .check_issue_row(
       label,
       f,
@@ -1519,19 +1522,22 @@ projr_restore_check <- function(
     return(issues)
   }
   exp_present <- expected[present]
-  actual_hashes <- .restore_build_hashes(path, hashing, expected = exp_present)
-  for (f in present) {
-    act <- unname(actual_hashes[[f]])
-    exp <- unname(exp_present[[f]])
-    if (!identical(act, exp)) {
-      issues[[length(issues) + 1L]] <- .check_issue_row(
-        label,
-        f,
-        "hash_mismatch",
-        expected = exp,
-        actual = act
-      )
-    }
+  # The caller may have selected just a few files in an entire checkout.
+  # Both vectors follow the same sorted names. Only differences need rows.
+  actual_hashes <- .restore_build_hashes(
+    path,
+    hashing,
+    expected = exp_present,
+    only = present
+  )
+  for (i in which(is.na(actual_hashes) | exp_present != actual_hashes)) {
+    issues[[length(issues) + 1L]] <- .check_issue_row(
+      label,
+      present[[i]],
+      "hash_mismatch",
+      expected = exp_present[[i]],
+      actual = actual_hashes[[i]]
+    )
   }
   issues
 }
@@ -1541,8 +1547,13 @@ projr_restore_check <- function(
     lapply(snap$missing_hash, function(f) {
       .check_issue_row(label, f, "missing_hash")
     }),
-    lapply(names(snap$files), function(f) {
-      .check_issue_row(label, f, "missing_file", expected = snap$files[[f]])
+    lapply(seq_along(snap$files), function(i) {
+      .check_issue_row(
+        label,
+        names(snap$files)[[i]],
+        "missing_file",
+        expected = snap$files[[i]]
+      )
     })
   )
 }

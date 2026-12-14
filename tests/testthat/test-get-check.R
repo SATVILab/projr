@@ -198,3 +198,49 @@ test_that("projr_restore_check reports GitHub archive availability and stays rea
     expect_identical(readLines("_raw_data/data.txt"), "local-edit")
   })
 })
+
+test_that("verification reads only recorded project group members and rejects selected links", {
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  fs::dir_create("unrelated")
+  writeLines("a", "a.csv")
+  if (!suppressWarnings(file.symlink("../a.csv", "unrelated/link"))) {
+    skip("no symlinks")
+  }
+  writeLines(
+    c("files: {raw: a.csv}", "build: {git: false, steps: []}"),
+    "_projr.yml"
+  )
+  expect_true(projr_build_patch(project = project))
+  check <- function() {
+    projr_get_check("local", path = project, label = "files-raw", verify = TRUE)
+  }
+  expect_true(check()$ok)
+  file.rename("a.csv", "original.csv")
+  expect_true(file.symlink("original.csv", "a.csv"))
+  expect_false(tryCatch(check()$ok, error = function(e) FALSE))
+})
+
+test_that("verification reports missing, extra and changed files in the same comparison", {
+  root <- withr::local_tempdir()
+  writeLines("expected", file.path(root, "ok"))
+  writeLines("edited", file.path(root, "changed"))
+  writeLines("surplus", file.path(root, "extra"))
+  hash <- unname(tools::md5sum(file.path(root, "ok")))
+  expected <- c(ok = hash, missing = hash, changed = hash)
+  issues <- do.call(rbind, .check_compare_dir(root, expected, list(), "raw"))
+  expect_identical(issues$file, c("missing", "extra", "changed"))
+  expect_identical(
+    issues$issue,
+    c("missing_file", "extra_file", "hash_mismatch")
+  )
+  expect_identical(issues$expected, c(hash, NA_character_, hash))
+  expect_identical(
+    issues$actual,
+    c(
+      NA_character_,
+      NA_character_,
+      unname(tools::md5sum(file.path(root, "changed")))
+    )
+  )
+})
