@@ -29,6 +29,9 @@ test_that("a build shares each file hash batch across its eligible directory lab
     original <- .hash_file
     batches <- list()
     testthat::local_mocked_bindings(
+      # Recovery also hashes individual files to detect edits after a crash.
+      # Count the build manifest batches independently of those checkpoints.
+      .recovery_checkpoint = function(...) invisible(NULL),
       .hash_file = function(fn, engine, cores, ...) {
         # A recovery snapshot with no output files has no work to batch.
         if (!length(fn)) {
