@@ -82,7 +82,11 @@
 
 # Bind only selected nodes to this checkout. Existing paths are read here;
 # stage inputs may arrive from build.source, hooks or a producer later.
-.stage_plan <- function(plan, quarto_profile = NULL) {
+.stage_plan <- function(
+  plan,
+  quarto_profile = NULL,
+  sources = .yml_build_source_get()
+) {
   nodes <- plan[["stages"]]
   if (!length(nodes)) {
     return(NULL)
@@ -156,7 +160,9 @@
     }
   }
 
-  nodes <- lapply(.stage_order(nodes), function(node) {
+  ordered <- .stage_order(nodes)
+  nodes <- lapply(seq_along(ordered), function(i) {
+    node <- ordered[[i]]
     scripts <- .scripts_get_final(node$scripts)
     engines <- .engines_get(scripts, quarto_profile)
     node$engines <- engines
@@ -169,7 +175,14 @@
         node[[phase]] <- hooks
       }
       node$file_patterns <- node$files
-      node$files <- .stage_files(node$files, node$id, glob = TRUE)
+      # A fetch, build hook or earlier stage can supply a declared input.
+      # Keep its path for overlap checks. .stage_run() requires it at use.
+      node$files <- .stage_files(
+        node$files,
+        node$id,
+        glob = TRUE,
+        required = i == 1L && !length(plan$pre) && !length(sources)
+      )
     }
     node$scripts <- as.character(.path_get(as.character(unlist(
       engines,
@@ -236,13 +249,16 @@
   nodes
 }
 
-.stage_files <- function(entries, id, glob) {
+.stage_files <- function(entries, id, glob, required = TRUE) {
   expanded <- .scripts_expand_dir_ref(entries)
   matches <- lapply(seq_along(entries), function(i) {
     path <- as.character(.path_get(path.expand(expanded[[i]])))
     files <- if (glob && !file.exists(path)) Sys.glob(path) else path
     files <- files[file.exists(files) & fs::is_file(files)]
     if (!length(files)) {
+      if (!required) {
+        return(path)
+      }
       stop(id, ": missing declared file '", entries[[i]], "'.", call. = FALSE)
     }
     sort(files, method = "radix")

@@ -2,14 +2,8 @@
 # Pre-build
 # ==========================
 
-# Checks that change nothing in the project: renderers, packages, required
-# environment variables and remote credentials. They run before raw-input
-# downloads, so a missing prerequisite fails a build quickly.
-.build_pre_check_prerequisites <- function(output_run, engines = NULL) {
-  missing <- .build_renv_missing_renderers(engines, output_run)
-  if (length(missing)) {
-    stop(.build_renv_render_status(missing)$message, call. = FALSE)
-  }
+# These checks must not install packages or run project code.
+.build_pre_check_prerequisites <- function(output_run) {
   if (!output_run) {
     return(invisible(FALSE))
   }
@@ -18,7 +12,6 @@
     stop("build.git.tag requires the Git executable.", call. = FALSE)
   }
   .cli_debug("Checking production build prerequisites")
-  .build_check_packages_available(output_run, engines)
   .build_env_check(output_run)
   invisible(TRUE)
 }
@@ -30,7 +23,6 @@
   }
   .build_renv_snapshot(output_run)
   .build_python_snapshot(output_run, "pre")
-  .build_git_check(output_run)
   .build_github_check(output_run)
 }
 
@@ -54,97 +46,6 @@
     strict = TRUE
   )
 
-  invisible(TRUE)
-}
-
-.build_git_check <- function(output_run) {
-  if (!output_run) {
-    return(invisible(FALSE))
-  }
-  if (.git_repo_check_exists()) {
-    return(invisible(FALSE))
-  }
-  # force setup if explicitly required
-  if (.build_git_check_required()) {
-    return(.build_git_required_setup())
-  }
-  if (.build_git_check_depends()) {
-    return(.build_git_depends_setup())
-  } else {
-    return(.build_git_depends_disable())
-  }
-}
-
-.build_git_check_required <- function() {
-  # only return TRUE if explicitly required
-  yml_git <- .yml_git_get(NULL)
-  if (is.null(yml_git) || isFALSE(yml_git)) {
-    return(FALSE)
-  }
-  if (isTRUE(yml_git)) {
-    return(TRUE)
-  }
-  if (is.null(yml_git[["commit"]])) {
-    return(FALSE)
-  }
-  yml_git[["commit"]]
-}
-
-.build_git_required_setup <- function() {
-  cli::cli_alert_info(
-    "Git is explicitly required but no Git repository was found."
-  )
-  cli::cli_alert_info("Creating a new Git repository...")
-  projr_init_git(TRUE)
-}
-
-.build_git_check_depends <- function() {
-  # check if we need to set up Git
-  yml_git <- .yml_git_get(NULL)
-  # do nothing if explicitly not requested
-  if (isFALSE(yml_git)) {
-    return(FALSE)
-  }
-  if (!is.null(yml_git[["commit"]]) && !yml_git[["commit"]]) {
-    return(FALSE)
-  }
-  # check if it's an option
-  if (.is_interactive_and_not_test()) {
-    cli::cli_alert_warning("Git repository not found.")
-    cli::cli_alert_info(
-      "It is not required, but recommended, and projr will handle setup and (by default) commits for you."
-    )
-    cli::cli_alert_info(
-      "If you choose not to create one now, then Git handling by projr will be disabled."
-    )
-    choice <- utils::menu(
-      c("Yes", "No"),
-      title = "Do you want to create a new Git repository?"
-    )
-    choice == 1
-  } else {
-    cli::cli_alert_warning("Git repository not found.")
-    cli::cli_alert_info(
-      "Git repository will be created automatically, as in non-interactive mode."
-    )
-    TRUE
-  }
-}
-
-.build_git_depends_setup <- function() {
-  cli::cli_alert_info("Git repository setup requested.")
-  cli::cli_alert_info("Creating a new Git repository...")
-  projr_init_git(TRUE)
-}
-
-.build_git_depends_disable <- function() {
-  cli::cli_alert_info("Git repository setup not requested.")
-  cli::cli_alert_info("Disabling Git handling by projr.")
-  cli::cli_alert_info(
-    "You can re-enable it by running `projr_yml_git_set(TRUE)`."
-  )
-  projr_yml_git_set(FALSE)
-  .config_update_run(list(build = list(git = FALSE)))
   invisible(TRUE)
 }
 
@@ -333,41 +234,6 @@
   msg
 }
 
-.build_check_auth_remote <- function() {
-  remote_vec <- .remote_ls()
-  if (length(remote_vec) == 0L) {
-    return(invisible(TRUE))
-  }
-  if (!any(nzchar(remote_vec))) {
-    return(invisible(TRUE))
-  }
-  for (i in seq_along(remote_vec)) {
-    switch(remote_vec[[i]], "github" = {
-      yml <- .yml_get(NULL)
-      titles <- names(yml[["build"]][["github"]])
-      zenodo <- vapply(
-        titles,
-        function(title) {
-          identical(yml[["remotes"]][["github"]][[title]]$transport, "zenodo")
-        },
-        logical(1L)
-      )
-      for (title in titles[zenodo]) {
-        token <- yml[["remotes"]][["github"]][[title]]$token
-        if (is.null(.zenodo_token(token))) {
-          stop(
-            "Set ZENODO_TOKEN to send to Zenodo (",
-            title,
-            ").",
-            call. = FALSE
-          )
-        }
-      }
-      if (!all(zenodo) && !.git_gh_check_auth()) stop()
-    })
-  }
-}
-
 # check we are not missing upstream commits
 .build_exit_if_behind_upstream <- function(output_run) {
   if (!.build_exit_if_behind_upstream_check(output_run)) {
@@ -501,29 +367,37 @@
 # ==============================
 
 .build_check_packages_available <- function(output_run, engines = NULL) {
-  if (!output_run) {
+  if (!output_run && is.null(engines)) {
     return(invisible(FALSE))
   }
 
-  pkg_status <- if (is.null(engines)) {
-    projr_build_check_packages()
-  } else {
-    .build_check_packages(NULL, names(engines))
+  check <- function() {
+    if (is.null(engines)) {
+      return(projr_build_check_packages())
+    }
+    .build_check_packages(
+      NULL,
+      names(engines),
+      .build_renv_missing_renderers(engines, output_run),
+      output_run
+    )
   }
-
+  pkg_status <- check()
+  if (
+    !pkg_status$available &&
+      (.is_env_var_true("PROJR_AUTO_INSTALL") || .is_interactive_and_not_test())
+  ) {
+    .dep_install_only(pkg_status$missing)
+    # Verify the renderer in the selected library, including its dependencies.
+    pkg_status <- check()
+  }
   if (pkg_status$available) {
     return(invisible(TRUE))
   }
 
-  # Auto-install if PROJR_AUTO_INSTALL=TRUE, or prompt user in interactive mode
-  if (
-    .is_env_var_true("PROJR_AUTO_INSTALL") || .is_interactive_and_not_test()
-  ) {
-    .dep_install_only(pkg_status$missing)
-    return(invisible(TRUE))
+  if (!output_run) {
+    stop(pkg_status$message, call. = FALSE)
   }
-
-  # Non-interactive without PROJR_AUTO_INSTALL: error with build-specific message
   msg <- paste0(
     pkg_status$message,
     "\n\nFor programmatic access to installation commands, use:\n",

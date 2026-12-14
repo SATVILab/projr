@@ -51,7 +51,7 @@ test_that("the build snapshot is readable from a renderer directory and isolated
   expect_identical(projr_yml_get("default")$directories$output$path, "edited")
   # Startup's own Git change must reach children without incorporating
   # unrelated edits to the default layer.
-  .build_git_depends_disable()
+  .config_update_run(list(build = list(git = FALSE)))
   expect_identical(projr_yml_get()$build$git, FALSE)
   # Drop the in-memory copy to exercise the reader used in a fresh R process.
   dir.create("report")

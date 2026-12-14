@@ -636,8 +636,12 @@ collects their documents after all stages have finished. Give the render stage
 ownership of `docs` when declaring that output. Raw labels are inputs. Use a cache or
 output label for material that another stage needs during the build.
 
-List every additional file that affects your result under `files`. A stage
-that reads the current build version or UUID, the clock, a live service,
+List every additional file that affects your result under `files`. A fetch,
+a pre-build hook or an earlier step can supply these files. projr checks them
+when the stage starts, before deciding whether to reuse its results. If a
+required file is missing, the error names the stage and the file.
+
+A stage that reads the current build version or UUID, the clock, a live service,
 unseeded random numbers or other
 unrecorded state should set `always-run: true`. R stages need a pinned R
 environment with `renv.lock` for reuse. Python stages need `uv.lock`.

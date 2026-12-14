@@ -22,6 +22,152 @@
   project
 }
 
+test_that("a required Git commit fails before installation, downloads or hooks", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE)
+  config$build$hooks <- list(pre = "pre.R")
+  config$build$source <- "src"
+  config$directories[["raw-data"]] <- list(path = "raw")
+  payload <- charToRaw("data")
+  config$remotes$url$src <- list(
+    url = "https://example.org/data.csv",
+    sha256 = digest::digest(payload, algo = "sha256", serialize = FALSE)
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  dir.create("_output")
+  writeLines("old", "_output/old.txt")
+  downloads <- 0L
+  prepared <- FALSE
+  local_mocked_bindings(
+    .download_file = function(url, dest, ...) {
+      downloads <<- downloads + 1L
+      writeBin(payload, dest)
+    },
+    .build_check_packages_available = function(...) {
+      prepared <<- TRUE
+    }
+  )
+
+  expect_error(
+    projr_build_patch(project = project, clear_output = "pre"),
+    "Git commits requested but no Git directory found"
+  )
+  expect_false(prepared)
+  expect_identical(downloads, 0L)
+  expect_false(file.exists("hook-marker"))
+  expect_false(file.exists(".git"))
+  expect_identical(readLines("VERSION"), "0.0.1")
+  expect_identical(list.files("_output"), "old.txt")
+  expect_identical(readLines("_output/old.txt"), "old")
+
+  config$build$git <- FALSE
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch(project = project))
+  expect_identical(downloads, 1L)
+  expect_true(file.exists("hook-marker"))
+})
+
+test_that("a first production build outside Git disables commits", {
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  expect_true(projr_build_patch(project = project))
+  expect_false(yaml::read_yaml("_projr.yml")$build$git)
+  expect_false(file.exists(".git"))
+})
+
+test_that("a configured push requires an upstream before the pre-hook", {
+  skip_if(.is_test_select())
+  skip_if_not(nzchar(Sys.which("git")))
+  project <- .test_order_project()
+  processx::run("git", c("init", "--quiet"))
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- TRUE
+  config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  expect_error(projr_build_patch(project = project), "No upstream remote")
+  expect_false(file.exists("hook-marker"))
+})
+
+test_that("a duplicate production version stops before hooks and scripts", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  writeLines('writeLines("ran", "script-marker")', "analysis.R")
+  expect_true(projr_build_patch(project = project))
+  record <- ".projr/builds/v0.0.2.json"
+  original <- readLines(record)
+  expect_true(all(file.exists(c("hook-marker", "script-marker"))))
+  unlink(c("hook-marker", "script-marker"))
+  writeLines("0.0.1", "VERSION")
+
+  expect_error(
+    projr_build_patch(project = project),
+    "A build record already exists for v0.0.2",
+    fixed = TRUE
+  )
+  expect_false(file.exists("hook-marker"))
+  expect_false(file.exists("script-marker"))
+  expect_identical(readLines(record), original)
+  expect_identical(readLines("VERSION"), "0.0.1")
+})
+
+test_that("both build modes verify a prepared renderer in the active library", {
+  skip_if(.is_test_select())
+  .test_order_project()
+  withr::local_envvar(PROJR_AUTO_INSTALL = "TRUE")
+  installed <- FALSE
+  succeeds <- FALSE
+  local_mocked_bindings(
+    .build_quarto_available = function() installed,
+    .dep_install_only = function(dep) {
+      expect_identical(dep, "quarto")
+      installed <<- succeeds
+      invisible(TRUE)
+    }
+  )
+  engines <- list(quarto_document = "report.qmd")
+  for (output_run in c(FALSE, TRUE)) {
+    installed <- succeeds <- FALSE
+    expect_error(.build_check_packages_available(output_run, engines), "quarto")
+    succeeds <- TRUE
+    expect_true(.build_check_packages_available(output_run, engines))
+    expect_true(installed)
+  }
+})
+
+test_that("publication checks use only the credentials of selected destinations", {
+  skip_if(.is_test_select())
+  project <- .test_order_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$remotes <- list(
+    github = list(unused = list(repo = "team/project", token = "unused")),
+    zenodo = list(deposit = list(concept = 100L, prefix = "team"))
+  )
+  config$build$dest <- list(
+    unused = list(content = character()),
+    deposit = list(content = "output")
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  local_mocked_bindings(
+    .auth_get_github_pat_find = function(...) {
+      stop("unexpected GitHub token lookup")
+    },
+    .zenodo_token = function(...) NULL,
+    .build_check_packages_available = function(...) {
+      stop("unexpected package preparation")
+    }
+  )
+  expect_error(projr_build_patch(project = project), "Set ZENODO_TOKEN")
+})
+
 test_that("a missing prerequisite fails before raw inputs are fetched", {
   skip_if(.is_test_select())
   project <- .test_order_project()

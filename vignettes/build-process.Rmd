@@ -152,19 +152,24 @@ that session.
 
 ### Validation
 
-The build validates the environment before starting:
+Development and production builds check the active configuration, selected
+scripts, hooks, interpreters and rendering packages before running project
+code. Each script selected by name must exist and each inclusion pattern must
+match a file. If you authorise a missing package installation, projr checks
+that the selected build can use it before continuing.
 
-1. `projr_yml_check()` validates `_projr.yml`
-2. Each script selected by name must exist, each inclusion pattern must match a file, and configured hooks must exist
-3. Required rendering packages must be installed
-4. GitHub publication requires credentials for the destination repository
-5. Automatic commits require a Git repository. You can build locally with `build.git: false`
-6. For a push, the local branch needs an upstream. By default, projr also checks that the local branch is up to date
-7. For each archive selected for publication, projr shows its last successful upload alongside the local base and proposed build version. An empty archive passes. By default the local base must be at least as recent as the upload, and the proposed version must be newer. See [archive version checks](configuration.html#archive-version-checks) to change the rule or the selection.
+Production builds also check the following prerequisites.
 
-These checks change nothing in the project. They run before projr fetches
-`build.source` inputs, so a missing package, environment variable or token
-stops the build before any download.
+1. The proposed version must have no existing record in this checkout's
+   `.projr/builds/`. A build cannot replace a previous record.
+2. Automatic commits require a Git repository. You can build locally with `build.git: false`.
+3. For a push, the local branch needs an upstream. By default, projr also checks that the local branch is up to date.
+4. GitHub and Zenodo publication require credentials for the selected destinations.
+5. For each archive selected for publication, projr shows its last successful upload alongside the local base and proposed build version. An empty archive passes. By default the local base must be at least as recent as the upload, and the proposed version must be newer. See [archive version checks](configuration.html#archive-version-checks) to change the rule or the selection.
+
+projr checks the local Git requirements and publication credentials before
+installing packages. It checks the archives before fetching `build.source`
+inputs and checks the required raw files before running pre-build hooks.
 
 Run `projr_build_check_packages()` at any time to check package requirements.
 Production builds also check for `rmarkdown` when the project contains

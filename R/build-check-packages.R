@@ -53,25 +53,15 @@ projr_build_check_packages <- function(profile = NULL) {
 .build_check_packages <- function(
   profile,
   engines,
-  render_missing = character()
+  render_missing = character(),
+  output_run = TRUE
 ) {
-  # Collect all packages that will be needed during the build
-  pkg_required <- character(0)
-
-  # Check for packages needed by build engines
-  pkg_required <- c(
-    pkg_required,
-    .build_check_packages_engine(profile, engines)
-  )
-
-  # Check for packages needed by remote destinations
-  pkg_required <- c(pkg_required, .build_check_packages_remote(profile))
-
-  # Check packages required for citations
-  pkg_required <- c(pkg_required, .build_check_packages_citations(profile))
-
-  # Remove duplicates
-  pkg_required <- unique(pkg_required)
+  pkg_required <- unique(c(
+    .build_check_packages_engine(profile, engines, output_run),
+    if (.build_copy_check(output_run) && .build_copy_pkg_check()) "pkgbuild",
+    if (output_run) .build_check_packages_remote(profile),
+    if (output_run) .build_check_packages_citations(profile)
+  ))
 
   # return if no packages are required
   if (length(pkg_required) == 0L) {
@@ -157,7 +147,8 @@ projr_build_check_packages <- function(profile = NULL) {
 
 .build_check_packages_engine <- function(
   profile = NULL,
-  engines = .engine_get_auto()
+  engines = .engine_get_auto(),
+  output_run = TRUE
 ) {
   packages <- c(
     bookdown = "bookdown",
@@ -167,7 +158,7 @@ projr_build_check_packages <- function(profile = NULL) {
     rmd = "rmarkdown"
   )
   required <- unname(packages[intersect(engines, names(packages))])
-  if (.build_readme_rmd_render_check(output_run = TRUE)) {
+  if (.build_readme_rmd_render_check(output_run)) {
     required <- c(required, "rmarkdown")
     if (.build_readme_rmd_render_detect_pkg_use()) {
       required <- c(required, "pkgbuild")

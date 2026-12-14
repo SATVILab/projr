@@ -45,6 +45,49 @@
   root
 }
 
+test_that("a cycle fails before either build mode runs a pre-hook", {
+  skip_if(.is_test_select())
+  root <- .test_stage_build_project("report.R", "output")
+  config <- yaml::read_yaml("_projr.yml")
+  config$pipelines$primary$stages$fit$inputs <- "output"
+  config$dev$hooks <- config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+  file.create("report.R")
+  for (build in list(projr_build_dev, projr_build_patch)) {
+    expect_error(build(project = root), "Stage dependency cycle")
+    expect_false(file.exists("hook-marker"))
+  }
+})
+
+test_that("each stage requires its declared files after earlier producers run", {
+  skip_if(.is_test_select())
+  root <- .test_stage_build_project("report.R", "output")
+  config <- yaml::read_yaml("_projr.yml")
+  config$dev$hooks <- config$build$hooks <- list(pre = "pre.R")
+  config$pipelines$primary$stages$fit$files <- "parameters.yml"
+  config$pipelines$primary$stages$report$files <- "fit/model.txt"
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("model: small", "parameters.yml")', "pre.R")
+  writeLines(
+    'writeLines(readLines("fit/model.txt"), projr::projr_path_get("output", "report.txt"))',
+    "report.R"
+  )
+
+  expect_true(projr_build_dev(project = root))
+  expect_identical(
+    readLines(projr_path_get("output", "report.txt")),
+    "analysis result"
+  )
+  unlink("parameters.yml")
+  writeLines("# no parameters", "pre.R")
+  expect_error(
+    projr_build_patch(project = root),
+    "primary:fit: missing declared file 'parameters.yml'"
+  )
+  expect_identical(readLines("fit-runs"), "fit")
+})
+
 test_that("dev stages never clear final output files", {
   skip_if(.is_test_select())
   root <- .test_stage_build_project("report.R", "output")

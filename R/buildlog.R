@@ -41,10 +41,7 @@
   quarto_profiles = NULL
 ) {
   version <- .version_v_add(version_run_on_list[["desc"]][["success"]])
-  path <- .project_write_path(.buildlog_record_path(version))
-  if (file.exists(path) || fs::link_exists(path)) {
-    stop("A build record already exists for ", version, ".", call. = FALSE)
-  }
+  path <- .buildlog_new_record_path(version)
 
   record <- list(
     version = version,
@@ -93,6 +90,14 @@
 .buildlog_record_path <- function(version) {
   .assert_detect_single(version, .buildlog_version_pattern, required = TRUE)
   .path_get(.buildlog_record_dir, paste0(version, ".json"))
+}
+
+.buildlog_new_record_path <- function(version) {
+  path <- .project_write_path(.buildlog_record_path(version))
+  if (file.exists(path) || fs::link_exists(path)) {
+    stop("A build record already exists for ", version, ".", call. = FALSE)
+  }
+  path
 }
 
 .buildlog_sort_versions <- function(filenames) {
