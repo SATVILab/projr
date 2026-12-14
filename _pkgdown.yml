@@ -88,6 +88,7 @@ reference:
 - title: Initialisation helpers
   desc: Helper functions for project initialisation
   contents:
+  - projr_agentsmd_add_projify
   - projr_init_compendium
   - projr_init_workspace
   - projr_init_devcontainer

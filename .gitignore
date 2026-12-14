@@ -34,3 +34,8 @@ projr.Rproj
 /src/*.o
 /src/*.so
 /src/*.dll
+
+# Local agent workspaces and private records
+/.worktrees/
+/.comp/notes/
+/.comp/artefacts/
