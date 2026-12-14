@@ -765,44 +765,6 @@
 # Get the most recent remote
 # ==========================
 
-#' @title Retrieve metadata for the most recently modified remote asset
-#' @description Delegates to backend-specific helpers that locate the newest
-#'   remote object when multiple candidates exist.
-#' @param remote_final Backend-specific final remote handle.
-#' @param type Remote backend identifier.
-#' @return Backend-specific object describing the newest remote.
-#' @keywords internal
-#' @noRd
-.remote_get_recent <- function(remote_final, type) {
-  switch(
-    type,
-    "local" = ,
-    "s3" = ,
-    "hf" = .remote_get_recent_local(remote_final),
-    "github" = .remote_get_recent_github(remote_final)
-  )
-}
-
-#' @title Placeholder for local recent-remote detection
-#' @description Currently unimplemented; calling will throw an error.
-#' @param remote_final Backend-specific remote handle.
-#' @return No return value; always errors.
-#' @keywords internal
-#' @noRd
-.remote_get_recent_local <- function(remote_final) {
-  stop("Not defined yet")
-}
-
-#' @title Placeholder for GitHub recent-remote detection
-#' @description Currently unimplemented; calling will throw an error.
-#' @param remote_final Backend-specific remote handle.
-#' @return No return value; always errors.
-#' @keywords internal
-#' @noRd
-.remote_get_recent_github <- function(remote_final) {
-  stop("Not defined yet")
-}
-
 # ========================
 # Detect whether a remote is version or latest
 # based on the remote itself
