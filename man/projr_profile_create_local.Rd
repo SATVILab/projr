@@ -10,15 +10,16 @@ projr_profile_create_local()
 Invisibly returns \code{TRUE} if \verb{_projr-local.yml} was created.
 }
 \description{
-Create a \code{projr} profile with highest precedence
-(i.e. its settings overwrite any others) that is
-ignored by Git.
+Create a Git-ignored \verb{_projr-local.yml} with commented examples
+for directory and cache paths, R and Python executables and profile selection.
+An existing local file is left untouched and raises an error.
 }
 \details{
-Note that if any setting in \verb{_projr-local.yml} is empty,
-then a lower-precendence file's setting
-(i.e. from \verb{_projr-<profile>.yml} or \verb{_projr.yml}) is used.
-Empty settings are by default indicated by \code{~}.
+The template leaves the active settings unchanged. Remove the leading
+\verb{# } from the setting you want and its parent keys, keeping the indentation.
+Edit the value for this machine. Local settings override named profiles
+and the base configuration. See \code{vignette("config-reference", package = "projr")}
+for all settings.
 }
 \examples{
 # A minimal project in the temporary directory
@@ -34,9 +35,10 @@ writeLines(
   "_projr.yml"
 )
 
-# Settings for this machine only (ignored by Git)
+before <- projr_yml_get()
 projr_profile_create_local()
-file.exists("_projr-local.yml")
+readLines("_projr-local.yml")
+identical(before, projr_yml_get())
 projr_profile_delete_local()
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
