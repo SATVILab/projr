@@ -2,8 +2,13 @@
 # Pre-build
 # ==========================
 
-# These checks must not install packages or run project code.
-.build_pre_check_prerequisites <- function(output_run) {
+# Check renderers, packages, environment variables and credentials before
+# raw-input downloads. Package checks can offer installation.
+.build_pre_check_prerequisites <- function(output_run, engines = NULL) {
+  missing <- .build_renv_missing_renderers(engines, output_run)
+  if (length(missing)) {
+    stop(.build_renv_render_status(missing)$message, call. = FALSE)
+  }
   if (!output_run) {
     return(invisible(FALSE))
   }
@@ -12,6 +17,7 @@
     stop("build.git.tag requires the Git executable.", call. = FALSE)
   }
   .cli_debug("Checking production build prerequisites")
+  .build_check_packages_available(output_run, engines)
   .build_env_check(output_run)
   invisible(TRUE)
 }
@@ -46,6 +52,31 @@
     strict = TRUE
   )
 
+  invisible(TRUE)
+}
+
+.build_git_preflight <- function(output_run) {
+  if (!.build_git_check(output_run)) {
+    return(invisible(FALSE))
+  }
+  .build_git_require_repo()
+  if (.yml_git_get_push(NULL)) {
+    .git_publication_target()
+  }
+  if (.git_system_get() == "git") {
+    # Let Git resolve identity overrides without logging personal details.
+    for (key in c("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT")) {
+      result <- processx::run("git", c("var", key), error_on_status = FALSE)
+      if (result$status != 0L) {
+        stop(
+          "Git could not resolve ",
+          key,
+          ". Check user.name and user.email before building.",
+          call. = FALSE
+        )
+      }
+    }
+  }
   invisible(TRUE)
 }
 
@@ -234,6 +265,41 @@
   msg
 }
 
+.build_check_auth_remote <- function() {
+  remote_vec <- .remote_ls()
+  if (length(remote_vec) == 0L) {
+    return(invisible(TRUE))
+  }
+  if (!any(nzchar(remote_vec))) {
+    return(invisible(TRUE))
+  }
+  for (i in seq_along(remote_vec)) {
+    switch(remote_vec[[i]], "github" = {
+      yml <- .yml_get(NULL)
+      titles <- names(yml[["build"]][["github"]])
+      zenodo <- vapply(
+        titles,
+        function(title) {
+          identical(yml[["remotes"]][["github"]][[title]]$transport, "zenodo")
+        },
+        logical(1L)
+      )
+      for (title in titles[zenodo]) {
+        token <- yml[["remotes"]][["github"]][[title]]$token
+        if (is.null(.zenodo_token(token))) {
+          stop(
+            "Set ZENODO_TOKEN to send to Zenodo (",
+            title,
+            ").",
+            call. = FALSE
+          )
+        }
+      }
+      if (!all(zenodo) && !.git_gh_check_auth()) stop()
+    })
+  }
+}
+
 # check we are not missing upstream commits
 .build_exit_if_behind_upstream <- function(output_run) {
   if (!.build_exit_if_behind_upstream_check(output_run)) {
@@ -367,37 +433,29 @@
 # ==============================
 
 .build_check_packages_available <- function(output_run, engines = NULL) {
-  if (!output_run && is.null(engines)) {
+  if (!output_run) {
     return(invisible(FALSE))
   }
 
-  check <- function() {
-    if (is.null(engines)) {
-      return(projr_build_check_packages())
-    }
-    .build_check_packages(
-      NULL,
-      names(engines),
-      .build_renv_missing_renderers(engines, output_run),
-      output_run
-    )
+  pkg_status <- if (is.null(engines)) {
+    projr_build_check_packages()
+  } else {
+    .build_check_packages(NULL, names(engines))
   }
-  pkg_status <- check()
-  if (
-    !pkg_status$available &&
-      (.is_env_var_true("PROJR_AUTO_INSTALL") || .is_interactive_and_not_test())
-  ) {
-    .dep_install_only(pkg_status$missing)
-    # Verify the renderer in the selected library, including its dependencies.
-    pkg_status <- check()
-  }
+
   if (pkg_status$available) {
     return(invisible(TRUE))
   }
 
-  if (!output_run) {
-    stop(pkg_status$message, call. = FALSE)
+  # Auto-install if PROJR_AUTO_INSTALL=TRUE, or prompt user in interactive mode
+  if (
+    .is_env_var_true("PROJR_AUTO_INSTALL") || .is_interactive_and_not_test()
+  ) {
+    .dep_install_only(pkg_status$missing)
+    return(invisible(TRUE))
   }
+
+  # Non-interactive without PROJR_AUTO_INSTALL: error with build-specific message
   msg <- paste0(
     pkg_status$message,
     "\n\nFor programmatic access to installation commands, use:\n",

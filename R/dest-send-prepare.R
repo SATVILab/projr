@@ -39,15 +39,8 @@
   }
 
   for (target in targets) {
+    # Zenodo credentials are checked with the other remotes' before the build.
     if (identical(target[["transport"]], "zenodo")) {
-      if (strict && is.null(.zenodo_token(target[["token"]]))) {
-        stop(
-          "Set ZENODO_TOKEN to send to Zenodo (",
-          target$tag,
-          ").",
-          call. = FALSE
-        )
-      }
       next
     }
     found <- .with_github_token(

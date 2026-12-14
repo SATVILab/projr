@@ -532,7 +532,7 @@ projr_build_dev <- function(
       args_engine[["profile"]]
     }
   }
-  stages <- .stage_plan(pipeline_plan, quarto_profile, sources)
+  stages <- .stage_plan(pipeline_plan, quarto_profile)
   .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
@@ -593,6 +593,7 @@ projr_build_dev <- function(
     completed <- .version_v_add(version_run_on_list$desc[["success"]])
     .buildlog_new_record_path(completed)
   }
+  .build_git_preflight(output_run)
   restore_planning()
   restore_planning <- function() NULL
   if (!is.null(starter)) {
@@ -973,12 +974,6 @@ projr_build_dev <- function(
   .yml_hooks_check_exist(NULL)
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)
-  if (.build_git_check(output_run)) {
-    .build_git_require_repo()
-    if (.yml_git_get_push(NULL)) {
-      .git_publication_target()
-    }
-  }
   .build_readme_hook_check(output_run)
   if (output_run) {
     .build_git_check_build_record_ignored(
@@ -994,8 +989,6 @@ projr_build_dev <- function(
       }
     )
   }
-  # Resolve hard failures before installation, fetching or project code.
-  .build_pre_check_prerequisites(output_run)
   .build_include_check_config()
   .source_check_paths(sources)
   .dest_check_overlap(
@@ -1004,15 +997,17 @@ projr_build_dev <- function(
     archive_local,
     always_archive
   )
+  if (output_run) {
+    .build_exit_if_behind_upstream(output_run)
+  }
+  .build_pre_check_prerequisites(output_run, engines)
   .build_pre_remotes_prepare(
     bump_component = bump_component,
     archive_github = archive_github,
     archive_local = archive_local,
     always_archive = always_archive
   )
-  .build_check_packages_available(output_run, engines)
   if (output_run) {
-    .build_exit_if_behind_upstream(output_run)
     .build_preflight_destinations(
       version_run_on_list$desc[["run"]],
       bump_component,

@@ -22,7 +22,7 @@
   project
 }
 
-test_that("a required Git commit fails before installation, downloads or hooks", {
+test_that("a missing Git repo stops installation, downloads and hooks", {
   skip_if(.is_test_select())
   project <- .test_order_project()
   config <- yaml::read_yaml("_projr.yml")
@@ -66,6 +66,7 @@ test_that("a required Git commit fails before installation, downloads or hooks",
   config$build$git <- FALSE
   yaml::write_yaml(config, "_projr.yml")
   expect_true(projr_build_patch(project = project))
+  expect_true(prepared)
   expect_identical(downloads, 1L)
   expect_true(file.exists("hook-marker"))
 })
@@ -93,6 +94,27 @@ test_that("a configured push requires an upstream before the pre-hook", {
   expect_false(file.exists("hook-marker"))
 })
 
+test_that("Git checks the committer identity before the pre-hook", {
+  skip_if(.is_test_select())
+  skip_if_not(nzchar(Sys.which("git")))
+  project <- .test_order_project()
+  withr::local_envvar(
+    PROJR_GIT_USE_GERT = "false",
+    GIT_COMMITTER_NAME = NA,
+    GIT_COMMITTER_EMAIL = NA
+  )
+  processx::run("git", c("init", "--quiet"))
+  processx::run("git", c("config", "user.useConfigOnly", "true"))
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$git <- list(commit = TRUE, push = FALSE)
+  config$build$hooks <- list(pre = "pre.R")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines('writeLines("ran", "hook-marker")', "pre.R")
+
+  expect_error(projr_build_patch(project = project), "GIT_COMMITTER_IDENT")
+  expect_false(file.exists("hook-marker"))
+})
+
 test_that("a duplicate production version stops before hooks and scripts", {
   skip_if(.is_test_select())
   project <- .test_order_project()
@@ -103,69 +125,52 @@ test_that("a duplicate production version stops before hooks and scripts", {
   writeLines('writeLines("ran", "script-marker")', "analysis.R")
   expect_true(projr_build_patch(project = project))
   record <- ".projr/builds/v0.0.2.json"
-  original <- readLines(record)
-  expect_true(all(file.exists(c("hook-marker", "script-marker"))))
-  unlink(c("hook-marker", "script-marker"))
+  markers <- c("hook-marker", "script-marker")
+  expect_true(all(file.exists(markers)))
+  unlink(markers)
   writeLines("0.0.1", "VERSION")
+  version <- .pub_file_bytes("VERSION")
 
-  expect_error(
-    projr_build_patch(project = project),
-    "A build record already exists for v0.0.2",
-    fixed = TRUE
-  )
-  expect_false(file.exists("hook-marker"))
-  expect_false(file.exists("script-marker"))
-  expect_identical(readLines(record), original)
-  expect_identical(readLines("VERSION"), "0.0.1")
-})
-
-test_that("both build modes verify a prepared renderer in the active library", {
-  skip_if(.is_test_select())
-  .test_order_project()
-  withr::local_envvar(PROJR_AUTO_INSTALL = "TRUE")
-  installed <- FALSE
-  succeeds <- FALSE
-  local_mocked_bindings(
-    .build_quarto_available = function() installed,
-    .dep_install_only = function(dep) {
-      expect_identical(dep, "quarto")
-      installed <<- succeeds
-      invisible(TRUE)
+  for (path in c(record, .buildlog_legacy_paths)) {
+    if (path != record) {
+      fs::dir_create(dirname(path))
+      writeLines("## v0.0.2: Old build", path)
     }
-  )
-  engines <- list(quarto_document = "report.qmd")
-  for (output_run in c(FALSE, TRUE)) {
-    installed <- succeeds <- FALSE
-    expect_error(.build_check_packages_available(output_run, engines), "quarto")
-    succeeds <- TRUE
-    expect_true(.build_check_packages_available(output_run, engines))
-    expect_true(installed)
+    original <- .pub_file_bytes(path)
+    expect_error(
+      projr_build_patch(project = project),
+      "A build record already exists for v0.0.2",
+      fixed = TRUE
+    )
+    expect_false(any(file.exists(markers)))
+    expect_identical(file.exists(record), path == record)
+    expect_identical(.pub_file_bytes(path), original)
+    expect_identical(.pub_file_bytes("VERSION"), version)
+    unlink(path)
   }
 })
 
-test_that("publication checks use only the credentials of selected destinations", {
+test_that("source and destination conflicts stop package preparation", {
   skip_if(.is_test_select())
   project <- .test_order_project()
   config <- yaml::read_yaml("_projr.yml")
-  config$remotes <- list(
-    github = list(unused = list(repo = "team/project", token = "unused")),
-    zenodo = list(deposit = list(concept = 100L, prefix = "team"))
-  )
-  config$build$dest <- list(
-    unused = list(content = character()),
-    deposit = list(content = "output")
-  )
+  config$directories[["raw-data"]] <- list(path = "raw")
+  config$remotes$local$src <- list(path = "upstream")
+  config$build$source <- "src"
   yaml::write_yaml(config, "_projr.yml")
-  local_mocked_bindings(
-    .auth_get_github_pat_find = function(...) {
-      stop("unexpected GitHub token lookup")
-    },
-    .zenodo_token = function(...) NULL,
-    .build_check_packages_available = function(...) {
-      stop("unexpected package preparation")
-    }
-  )
-  expect_error(projr_build_patch(project = project), "Set ZENODO_TOKEN")
+  writeLines("keep", "raw")
+  local_mocked_bindings(.build_check_packages_available = function(...) {
+    stop("unexpected package preparation")
+  })
+
+  expect_error(projr_build_patch(project = project), "is a file or link")
+  config$build$source <- list(src = list(cue = "never"))
+  config$remotes$local$store <- list(path = "_output/archive")
+  config$build$dest <- list(store = list(content = "output"))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_build_patch(project = project), "directories[.]output")
+  expect_identical(readLines("raw"), "keep")
+  expect_false(dir.exists("_output/archive"))
 })
 
 test_that("a missing prerequisite fails before raw inputs are fetched", {

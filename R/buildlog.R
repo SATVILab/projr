@@ -94,7 +94,8 @@
 
 .buildlog_new_record_path <- function(version) {
   path <- .project_write_path(.buildlog_record_path(version))
-  if (file.exists(path) || fs::link_exists(path)) {
+  legacy <- unlist(lapply(.buildlog_legacy_paths, .buildlog_legacy_versions))
+  if (file.exists(path) || fs::link_exists(path) || version %in% legacy) {
     stop("A build record already exists for ", version, ".", call. = FALSE)
   }
   path

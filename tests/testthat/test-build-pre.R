@@ -200,6 +200,26 @@ test_that(".build_output_get_msg returns default in non-interactive mode when ms
 })
 
 # =============================================================================
+# .build_check_auth_remote tests
+# =============================================================================
+
+test_that(".build_check_auth_remote returns TRUE when no remotes configured", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  usethis::with_project(
+    path = dir_test,
+    code = {
+      .init()
+      result <- .build_check_auth_remote()
+      expect_true(result)
+    },
+    quiet = TRUE,
+    force = TRUE
+  )
+})
+
+# =============================================================================
 # .build_debug_git_info tests
 # =============================================================================
 
@@ -622,7 +642,7 @@ test_that(".build_pre_check runs all checks in sequence", {
   )
 })
 
-test_that("a production build checks upstream Git before fetching inputs", {
+test_that("a production build checks upstream Git before preparation", {
   skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
@@ -630,6 +650,8 @@ test_that("a production build checks upstream Git before fetching inputs", {
     .build_exit_if_behind_upstream = function(output_run) {
       stop("behind upstream", call. = FALSE)
     },
+    .build_pre_check_prerequisites = function(...) stop("prepared packages"),
+    .build_pre_remotes_prepare = function(...) stop("prepared remotes"),
     .source_plan = function(...) stop("fetched inputs", call. = FALSE)
   )
   usethis::with_project(project, {
