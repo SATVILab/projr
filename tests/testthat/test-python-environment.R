@@ -178,7 +178,7 @@ test_that("the post snapshot records Python dependencies and rolls back on failu
       key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
       expect_true(all(
         c("requirements.txt", "requirements.lock") %in%
-          .recovery_state[[key]]$index
+          .recovery_state[[key]]$index_paths
       ))
       stop("README failure")
     }
