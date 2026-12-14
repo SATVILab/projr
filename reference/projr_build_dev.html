@@ -74,7 +74,8 @@ staged outputs for this checkout and branch.</p>
 <span>  clear_output <span class="op">=</span> <span class="st">"never"</span>,</span>
 <span>  project <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  force_stages <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  clear_staging <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  clear_staging <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fetch <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -183,6 +184,15 @@ directories. An explicit empty vector clears nothing. The staging
 root, its root-level files and the reserved <code>old</code> directory are never
 selected. Explicit positive patterns can select <code>docs</code>. Production
 builds always use their existing staging cleanup.</p></dd>
+
+
+<dt id="arg-fetch">fetch<a class="anchor" aria-label="anchor" href="#arg-fetch"></a></dt>
+<dd><p>logical or character. <code>TRUE</code> keeps the active profile's
+<code>build.source</code> cues. <code>FALSE</code> skips discovery and transfer for all copy
+sources. Use <code>"if-empty"</code>, <code>"if-change"</code> or <code>"always"</code> to override their
+cues for one run, retaining pins, selections and conflict checks. Direct
+inputs still resolve in place unless disabled by <code>cue: never</code>. Hooks and
+scripts can still download files themselves.</p></dd>
 
 </dl></div>
     <div class="section level2">

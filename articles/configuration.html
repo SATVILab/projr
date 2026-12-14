@@ -1692,11 +1692,29 @@ keeps local edits and <code>remote</code> replaces them.</td>
 </tr>
 </tbody>
 </table>
+<p>For a development build, <code>projr_build_dev(fetch = FALSE)</code>
+skips looking up and copying remote files. Use
+<code>fetch = "if-empty"</code>, <code>"if-change"</code> or
+<code>"always"</code> to change the cue for every copy source for one
+run. Pins, file selections and conflict rules still apply. Omit
+<code>fetch</code> or use <code>TRUE</code> to keep the active profile’s
+settings, including <code>cue: never</code>. The override leaves direct
+mappings alone. Scripts and hooks can still download files.</p>
 <p>Before any hook or script runs, the build plans every fetch,
 downloading only into a temporary staging folder. It stops on a conflict
 before changing any files, then installs the verified files before
 hashing raw inputs. A complete, unchanged selection at an exact pin
 needs no network access.</p>
+<p>Temporary downloads and rollback backups use private
+<code>.projr-source-*</code> directories under
+<code>.projr/staging/</code> in the checkout or its
+<code>projr: true</code> cache, outside the version folders. If staging
+there is unavailable or on a different filesystem, projr uses a location
+near the target. A later transfer there can reclaim interrupted
+downloads when the checkout and directory still match and the download
+lock is free. It leaves older unmarked directories and rollback backups
+alone. If a file changes during a failed install, check the warning for
+the saved original before retrying.</p>
 <p>For a group containing <code>a.csv</code> and <code>b.csv</code>,
 <code>if-empty</code> keeps an edited <code>a.csv</code> and fetches a
 missing <code>b.csv</code>. With <code>if-empty</code> or

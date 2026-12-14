@@ -296,6 +296,11 @@ settings live under `remotes.<type>.<title>.get` and can be overridden
 for all of `build.source` or per remote: `version`, `cue` (`if-empty` in
 builds), `inspect`, `strategy` and `conflict`.
 
+- `projr_build_dev(fetch = TRUE)` keeps the active profile’s copy cues.
+  Use `FALSE` to skip discovery and transfer, or `"if-empty"`,
+  `"if-change"` or `"always"` to override all copy cues once. Resolve
+  direct inputs independently. Keep pre-hooks active even when no
+  sources are selected.
 - Plan every fetch before any hook or script, downloading only into
   staging. Stop on conflicts before changing files, then install
   verified files before hashing raw inputs. `if-empty` skips populated
@@ -303,6 +308,12 @@ builds), `inspect`, `strategy` and `conflict`.
   receiver selection at an exact pin. Keep a complete unchanged
   selection usable offline. Leave unselected files on disk and omit
   excluded members from the group’s build payload.
+- Keep private `.projr-source-*` transfers under the build root
+  (`.projr/staging/` in the checkout or its `projr: true` cache) on the
+  target filesystem. Fall back near the target otherwise. Reclaim only
+  verified downloads for this checkout with a released lock. Leave
+  rollback backups and unknown stages alone. On failure, preserve edits
+  to newly installed files and report retained originals.
 - A conflict is a local edit since the last fetch. Keep fetch records in
   the Git-ignored, machine-local `.projr/source/<label>.json`; without
   one, differing files conflict. A projr-written raw `LICENSE` is not a

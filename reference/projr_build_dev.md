@@ -20,7 +20,8 @@ projr_build_dev(
   clear_output = "never",
   project = NULL,
   force_stages = FALSE,
-  clear_staging = NULL
+  clear_staging = NULL,
+  fetch = TRUE
 )
 ```
 
@@ -136,6 +137,15 @@ projr_build_dev(
   and the reserved `old` directory are never selected. Explicit positive
   patterns can select `docs`. Production builds always use their
   existing staging cleanup.
+
+- fetch:
+
+  logical or character. `TRUE` keeps the active profile's `build.source`
+  cues. `FALSE` skips discovery and transfer for all copy sources. Use
+  `"if-empty"`, `"if-change"` or `"always"` to override their cues for
+  one run, retaining pins, selections and conflict checks. Direct inputs
+  still resolve in place unless disabled by `cue: never`. Hooks and
+  scripts can still download files themselves.
 
 ## Value
 
