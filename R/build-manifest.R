@@ -10,7 +10,7 @@
 }
 
 .build_manifest_pre_path_get <- function() {
-  .dir_get_cache_auto_version("manifest.csv", profile = NULL)
+  .dir_get_staging("manifest.csv", profile = NULL)
 }
 
 .build_manifest_pre_get_manifest <- function() {
@@ -91,5 +91,5 @@
   if (output_run) {
     return(.path_get(".projr", "manifests"))
   }
-  .dir_get_cache_auto_version("manifest.csv", profile = NULL)
+  .dir_get_staging("manifest.csv", profile = NULL)
 }

@@ -4,7 +4,7 @@
 # Core license generation
 # -----------------------
 
-.license_dir_create <- function(label, safe, profile = NULL) {
+.license_dir_create <- function(label, staged, profile = NULL) {
   if (label %in% names(.config_direct_inputs())) {
     return(invisible(FALSE))
   }
@@ -15,7 +15,7 @@
   }
 
   # Get directory path
-  path_dir <- projr_path_get_dir(label, safe = safe)
+  path_dir <- projr_path_get_dir(label, staged = staged)
   if (!dir.exists(path_dir)) {
     # Create directory if it doesn't exist
     dir.create(path_dir, recursive = TRUE, showWarnings = FALSE)
@@ -173,13 +173,13 @@
   # Get input labels (raw-data, cache)
   label_vec <- .yml_dir_get_label_in(profile)
 
-  # For input directories, always use unsafe (final) directories
+  # For input directories, always use final directories
   # Only create/update licenses if a license config exists in YAML
   # This allows users to manually create and edit licenses without them being overwritten
   for (label in label_vec) {
     # Only create if config exists
     if (!is.null(.yml_dir_get_license(label, profile))) {
-      .license_dir_create(label, safe = FALSE, profile)
+      .license_dir_create(label, staged = FALSE, profile)
     }
   }
 
@@ -194,12 +194,12 @@
   # Get output labels (output, docs, data)
   label_vec <- .yml_dir_get_label_out(profile)
 
-  # For output directories, use safe for dev builds, unsafe for production builds
-  # This matches the manifest hashing logic: safe = !output_run
-  safe_val <- !output_run
+  # For output directories, use staged for dev builds, final for production builds
+  # This matches the manifest hashing logic: staged = !output_run
+  staged_val <- !output_run
 
   for (label in label_vec) {
-    .license_dir_create(label, safe = safe_val, profile)
+    .license_dir_create(label, staged = staged_val, profile)
   }
 
   invisible(TRUE)

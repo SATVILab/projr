@@ -138,7 +138,7 @@ test_that("Quarto CLI fallback renders standalone qmd, notebook, and project wit
         )
       ))
       out_html <- file.path(
-        projr_path_get_dir("docs", safe = TRUE),
+        projr_path_get_dir("docs", staged = TRUE),
         "custom-report.html"
       )
       expect_true(file.exists(out_html))
@@ -188,7 +188,7 @@ test_that("Quarto CLI fallback renders standalone qmd, notebook, and project wit
         args_engine = list(quiet = TRUE)
       ))
       out_nb <- file.path(
-        projr_path_get_dir("docs", safe = TRUE),
+        projr_path_get_dir("docs", staged = TRUE),
         "analysis.html"
       )
       expect_true(file.exists(out_nb))
@@ -241,7 +241,7 @@ test_that("Quarto CLI fallback renders standalone qmd, notebook, and project wit
         args_engine = list(profile = "alt", quiet = TRUE)
       ))
       out_proj <- file.path(
-        projr_path_get_dir("docs", safe = TRUE),
+        projr_path_get_dir("docs", staged = TRUE),
         "index.html"
       )
       expect_true(file.exists(out_proj))

@@ -92,19 +92,23 @@
 
 .stage_directories <- function(labels, staged_only = character()) {
   snapshots <- lapply(labels, function(label) {
-    path <- function(safe) {
+    path <- function(staged) {
       as.character(projr_path_get_dir(
         label,
-        safe = safe,
+        staged = staged,
         format = "absolute",
         create = FALSE
       ))
     }
     configured <- path(FALSE)
-    safe <- path(TRUE)
+    staged <- path(TRUE)
     # The staged location can change with the version. Keep its role in the
     # fingerprint and compare the actual files available to this build.
-    paths <- if (label %in% staged_only) safe else unique(c(configured, safe))
+    paths <- if (label %in% staged_only) {
+      staged
+    } else {
+      unique(c(configured, staged))
+    }
     values <- lapply(paths, function(path) {
       exclude <- .content_cache_protect(
         path,

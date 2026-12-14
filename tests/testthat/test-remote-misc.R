@@ -197,7 +197,7 @@ test_that("Git pushes do not require GitHub API authentication", {
       for (push in c(TRUE, FALSE)) {
         projr_yml_git_set(push = push, simplify_default = FALSE)
         expect_false("github" %in% .remote_ls())
-        expect_true(.build_check_auth_remote())
+        expect_true(.build_pre_remotes_prepare("patch", FALSE, FALSE, FALSE))
       }
     }
   )

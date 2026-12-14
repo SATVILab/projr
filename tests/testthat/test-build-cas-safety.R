@@ -49,7 +49,8 @@ test_that("writable build output stays separate from a local CAS store", {
 test_that("the active staging directory stays separate from a local CAS store", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  store <- "scratch/projr/v0.0.0-1"
+  writeLines("directories: {cache: {path: scratch, projr: true}}", "_projr.yml")
+  store <- projr_path_get_staging_dir()
   snapshot <- .test_cas_build_store(store)
   writeLines("writeLines('ran', 'hook-marker')", "hook.R")
   writeLines("writeLines('ran', 'script-marker')", "report.R")
@@ -79,7 +80,7 @@ test_that("the active staging directory stays separate from a local CAS store", 
 
   unlink(c(store, "script-marker"), recursive = TRUE)
   writeLines(
-    "stopifnot(file.rename('scratch/cas', 'scratch/projr/v0.0.0-1'))",
+    "stopifnot(file.rename('scratch/cas', projr::projr_path_get_staging_dir()))",
     "hook.R"
   )
   expect_error(
@@ -93,9 +94,11 @@ test_that("the active staging directory stays separate from a local CAS store", 
 test_that("cleanup skips an old build directory containing a local CAS store", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  store <- "scratch/projr/v9.0.0"
+  writeLines("directories: {cache: {path: scratch, projr: true}}", "_projr.yml")
+  root <- dirname(projr_path_get_staging_dir())
+  store <- file.path(root, "v9.0.0")
   snapshot <- .test_cas_build_store(store)
-  stale <- "scratch/projr/v8.0.0"
+  stale <- file.path(root, "v8.0.0")
   yaml::write_yaml(
     list(
       directories = list(cache = list(path = "scratch", projr = TRUE)),
@@ -120,8 +123,8 @@ test_that("old-stage cleanup keeps unreadable directories and finishes the build
   skip_if(Sys.info()[["sysname"]] != "Linux")
   project <- withr::local_tempdir()
   withr::local_dir(project)
-  blocked <- ".projr/v0.0.0/locked"
-  stale <- ".projr/v0.0.1"
+  blocked <- ".projr/staging/v0.0.0/locked"
+  stale <- ".projr/staging/v0.0.1"
   fs::dir_create(c(blocked, stale))
   writeLines("previous bytes", file.path(blocked, "data"))
   withr::defer(if (dir.exists(blocked)) Sys.chmod(blocked, "0700"))

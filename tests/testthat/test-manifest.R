@@ -20,13 +20,13 @@ test_that(".manifest_hash_label works", {
       expect_identical(manifest$hash, "")
 
       # test hashing non-empty directories
-      path_dir <- .test_content_setup_label("output", safe = FALSE)
+      path_dir <- .test_content_setup_label("output", staged = FALSE)
       manifest <- .manifest_hash_label("output", TRUE)
       expect_identical(nrow(manifest), 4L)
       expect_identical(length(unique(manifest$hash)), 1L)
 
       # test hashing non-empty directories - non-output run
-      path_dir <- .test_content_setup_label("output", safe = TRUE)
+      path_dir <- .test_content_setup_label("output", staged = TRUE)
       manifest <- .manifest_hash_label("output", FALSE)
       expect_identical(nrow(manifest), 4L)
       expect_identical(length(unique(manifest$hash)), 1L)
@@ -46,10 +46,10 @@ test_that(".build_manifest_* works", {
       # no content, except for an ignored label (output)
       label_vec <- c("cache", "raw-data", "output")[-3]
       for (x in label_vec) {
-        .dir_rm(projr_path_get_dir(x, safe = TRUE, create = FALSE))
-        projr_path_get_dir(x, safe = TRUE, create = TRUE)
+        .dir_rm(projr_path_get_dir(x, staged = TRUE, create = FALSE))
+        projr_path_get_dir(x, staged = TRUE, create = TRUE)
       }
-      .test_content_setup_label("output", safe = TRUE)
+      .test_content_setup_label("output", staged = TRUE)
       expect_false(.build_manifest_pre(FALSE))
       path_manifest <- .build_manifest_pre(TRUE)
       manifest <- .manifest_read(path_manifest)
@@ -57,7 +57,7 @@ test_that(".build_manifest_* works", {
       expect_identical(nrow(manifest), 1L)
 
       # content, but ignore cache by default
-      invisible(.test_content_setup_label(label_vec, safe = TRUE))
+      invisible(.test_content_setup_label(label_vec, staged = TRUE))
       expect_false(.build_manifest_pre(FALSE))
       path_manifest <- .build_manifest_pre(TRUE)
       manifest <- .manifest_read(path_manifest)
@@ -65,7 +65,7 @@ test_that(".build_manifest_* works", {
 
       # content, but now explicitly version cache
       .yml_dir_nm_set_hash(TRUE, "cache", "default")
-      invisible(.test_content_setup_label(label_vec, safe = TRUE))
+      invisible(.test_content_setup_label(label_vec, staged = TRUE))
       path_manifest <- .build_manifest_pre(TRUE)
       manifest <- .manifest_read(path_manifest)
       expect_identical(nrow(manifest), 8L)
@@ -78,19 +78,19 @@ test_that(".build_manifest_* works", {
       expect_identical(nrow(.manifest_read(path_manifest)), 10L)
 
       # now add output content
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       path_manifest <- .build_manifest_post(TRUE)
       # The retried version replaces the empty output snapshot.
       expect_identical(nrow(.manifest_read(path_manifest)), 13L)
 
-      .test_content_setup_label("docs", safe = FALSE)
+      .test_content_setup_label("docs", staged = FALSE)
       path_manifest <- .build_manifest_post(TRUE)
       expect_identical(nrow(.manifest_read(path_manifest)), 16L)
 
       # return table with empty directories
       invisible(.file_rm(.build_manifest_pre_path_get()))
-      .dir_rm(projr_path_get_dir("docs", safe = FALSE))
-      .dir_rm(projr_path_get_dir("output", safe = FALSE))
+      .dir_rm(projr_path_get_dir("docs", staged = FALSE))
+      .dir_rm(projr_path_get_dir("output", staged = FALSE))
       .dir_rm(.path_get(".projr", "manifests"))
       path_manifest <- .build_manifest_post(TRUE)
       # Empty docs (1) + empty output (1) = 2
@@ -109,8 +109,8 @@ test_that("manifest tracks changes across multiple builds", {
       initial_version <- projr_version_get()
 
       # Setup: Create initial content in raw-data and output
-      .test_content_setup_label("raw-data", safe = FALSE)
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("raw-data", staged = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
 
       # First build - with initial version
       .build_manifest_pre(TRUE)
@@ -138,7 +138,7 @@ test_that("manifest tracks changes across multiple builds", {
       expect_true("v0.0.1" %in% versions)
 
       # Add new file to output
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       file.create(file.path(output_dir, "new_file.txt"))
 
       # Bump version to 0.0.2
@@ -534,7 +534,7 @@ test_that(".manifest_get_add_project gets version-specific additions", {
     path = dir_test,
     code = {
       # Setup: Create files and build manifest
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
 
@@ -756,7 +756,7 @@ test_that(".manifest_get_version_earliest_match finds earliest matching version"
     path = dir_test,
     code = {
       # Setup: Create files and build manifest across multiple versions
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
 
       # Version 0.0.1 - initial files
       projr_version_set("0.0.1")
@@ -780,7 +780,7 @@ test_that(".manifest_get_version_earliest_match finds earliest matching version"
 
       # Now modify a file in v0.0.4
       projr_version_set("0.0.4")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("modified content", file.path(output_dir, "abc.txt"))
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
@@ -820,7 +820,7 @@ test_that(".manifest_get_version_earliest_match handles edge cases", {
       expect_true(length(as.character(earliest_empty)) > 0)
 
       # Setup: Create files for one version only
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       projr_version_set("0.0.1")
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)

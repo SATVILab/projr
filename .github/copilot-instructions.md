@@ -109,7 +109,7 @@ See detailed guidelines in `.github/instructions/`:
 ### YAML Configuration
 ```r
 # Get directory path
-projr_path_get_dir("output", safe = TRUE)
+projr_path_get_dir("output", staged = TRUE)
 
 # Set Git options
 projr_yml_git_set(commit = TRUE, push = TRUE, add_untracked = TRUE)
@@ -157,9 +157,9 @@ if (!file.exists(path)) {
 
 ## Key Concepts
 
-**Safe vs Unsafe directories:**
-- Safe (`safe = TRUE`): Cache build dir (e.g., `_tmp/projr/v0.0.1/output`)
-- Unsafe (`safe = FALSE`): Actual dir (e.g., `_output`)
+**Staged vs Final directories:**
+- Staged (`staged = TRUE`): Build location (e.g., `.projr/staging/v0.0.1/output` on main)
+- Final (`staged = FALSE`): Actual dir (e.g., `_output`)
 
 **Test modes:**
 - LITE: Core tests (~364, ~2.5 min) - for development

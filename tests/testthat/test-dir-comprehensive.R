@@ -31,7 +31,7 @@ test_that("projr_path_get_dir works with different labels", {
       .yml_set(config)
       expect_error(projr_path_get_dir("code"), "not found")
       expect_identical(
-        projr_path_get_dir("data", safe = FALSE, create = FALSE),
+        projr_path_get_dir("data", staged = FALSE, create = FALSE),
         "data"
       )
 
@@ -43,7 +43,7 @@ test_that("projr_path_get_dir works with different labels", {
   )
 })
 
-test_that("projr_path_get_dir works with safe parameter", {
+test_that("projr_path_get_dir works with staged parameter", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
@@ -53,24 +53,28 @@ test_that("projr_path_get_dir works with safe parameter", {
     code = {
       .init()
 
-      # Test safe vs unsafe paths for output
-      path_safe <- projr_path_get_dir("output", safe = TRUE, create = FALSE)
-      path_unsafe <- projr_path_get_dir("output", safe = FALSE, create = FALSE)
+      # Test staged vs final paths for output
+      path_staged <- projr_path_get_dir("output", staged = TRUE, create = FALSE)
+      path_final <- projr_path_get_dir("output", staged = FALSE, create = FALSE)
 
-      expect_false(identical(path_safe, path_unsafe))
-      expect_true(grepl("projr", path_safe))
-      expect_false(grepl("projr", path_unsafe))
+      expect_false(identical(path_staged, path_final))
+      expect_true(grepl("projr", path_staged))
+      expect_false(grepl("projr", path_final))
 
-      # Test safe vs unsafe paths for docs
-      path_safe_docs <- projr_path_get_dir("docs", safe = TRUE, create = FALSE)
-      path_unsafe_docs <- projr_path_get_dir(
+      # Test staged vs final paths for docs
+      path_staged_docs <- projr_path_get_dir(
         "docs",
-        safe = FALSE,
+        staged = TRUE,
+        create = FALSE
+      )
+      path_final_docs <- projr_path_get_dir(
+        "docs",
+        staged = FALSE,
         create = FALSE
       )
 
-      expect_false(identical(path_safe_docs, path_unsafe_docs))
-      expect_true(grepl("projr", path_safe_docs))
+      expect_false(identical(path_staged_docs, path_final_docs))
+      expect_true(grepl("projr", path_staged_docs))
     },
     force = TRUE,
     quiet = TRUE
@@ -222,19 +226,19 @@ test_that("directory creation works", {
       .init()
 
       # Test directory creation using projr_path_get_dir with create = TRUE
-      path_raw_safe <- projr_path_get_dir(
+      path_raw_staged <- projr_path_get_dir(
         "raw-data",
-        safe = TRUE,
+        staged = TRUE,
         create = TRUE
       )
-      expect_true(dir.exists(path_raw_safe))
+      expect_true(dir.exists(path_raw_staged))
 
-      path_raw_unsafe <- projr_path_get_dir(
+      path_raw_final <- projr_path_get_dir(
         "raw-data",
-        safe = FALSE,
+        staged = FALSE,
         create = TRUE
       )
-      expect_true(dir.exists(path_raw_unsafe))
+      expect_true(dir.exists(path_raw_final))
 
       # Test cache directory creation
       path_cache <- projr_path_get_dir("cache", create = TRUE)
@@ -253,7 +257,7 @@ test_that("directory creation works", {
   )
 })
 
-test_that("projr_path_get_cache_build_dir works", {
+test_that("projr_path_get_staging_dir works", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
@@ -263,17 +267,17 @@ test_that("projr_path_get_cache_build_dir works", {
     code = {
       .init()
 
-      # Test basic cache build directory
-      path_cache_build <- projr_path_get_cache_build_dir(
+      # Test basic staging directory
+      path_staging <- projr_path_get_staging_dir(
         create = FALSE,
         profile = NULL
       )
-      expect_true(is.character(path_cache_build))
-      expect_true(grepl("projr", path_cache_build))
-      expect_true(grepl("v0\\.0\\.0-1", path_cache_build))
+      expect_true(is.character(path_staging))
+      expect_true(grepl("projr", path_staging))
+      expect_true(grepl("v0\\.0\\.0-1", path_staging))
 
       # Test with subdirectory
-      path_cache_sub <- projr_path_get_cache_build_dir(
+      path_cache_sub <- projr_path_get_staging_dir(
         "output",
         create = FALSE,
         profile = NULL
@@ -281,7 +285,7 @@ test_that("projr_path_get_cache_build_dir works", {
       expect_true(grepl("output", path_cache_sub))
 
       # Test creation
-      path_create <- projr_path_get_cache_build_dir(
+      path_create <- projr_path_get_staging_dir(
         "testdir",
         create = TRUE,
         profile = NULL
@@ -293,7 +297,7 @@ test_that("projr_path_get_cache_build_dir works", {
   )
 })
 
-test_that("projr_path_get_cache_build works for files", {
+test_that("projr_path_get_staging works for files", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
@@ -303,15 +307,15 @@ test_that("projr_path_get_cache_build works for files", {
     code = {
       .init()
 
-      # Test basic cache build path
-      path_cache_build <- projr_path_get_cache_build(
+      # Test basic staging path
+      path_staging <- projr_path_get_staging(
         create = FALSE,
         profile = NULL
       )
-      expect_true(is.character(path_cache_build))
+      expect_true(is.character(path_staging))
 
       # Test with subdirectory and file
-      path_file <- projr_path_get_cache_build(
+      path_file <- projr_path_get_staging(
         "output",
         "test.txt",
         create = FALSE,
@@ -321,7 +325,7 @@ test_that("projr_path_get_cache_build works for files", {
       expect_true(grepl("test\\.txt", path_file))
 
       # Test parent directory creation
-      path_create_file <- projr_path_get_cache_build(
+      path_create_file <- projr_path_get_staging(
         "newdir",
         "file.txt",
         create = TRUE,
@@ -381,17 +385,21 @@ test_that("directory functions handle edge cases", {
       path_project <- projr_path_get_dir("project", create = FALSE)
       expect_identical(path_project, ".")
 
-      # Test data label with safe = TRUE (default) uses cache build dir
-      path_data_safe <- projr_path_get_dir("data", create = FALSE, safe = TRUE)
-      expect_true(grepl("projr", path_data_safe))
-
-      # Test data label with safe = FALSE
-      path_data_unsafe <- projr_path_get_dir(
+      # Test data label with staged = TRUE (default) uses staging dir
+      path_data_staged <- projr_path_get_dir(
         "data",
         create = FALSE,
-        safe = FALSE
+        staged = TRUE
       )
-      expect_identical(path_data_unsafe, "data")
+      expect_true(grepl("projr", path_data_staged))
+
+      # Test data label with staged = FALSE
+      path_data_final <- projr_path_get_dir(
+        "data",
+        create = FALSE,
+        staged = FALSE
+      )
+      expect_identical(path_data_final, "data")
     },
     force = TRUE,
     quiet = TRUE

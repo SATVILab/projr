@@ -51,7 +51,7 @@
   for (label in labels) {
     path <- projr_path_get_dir(
       label,
-      safe = FALSE,
+      staged = FALSE,
       create = FALSE,
       format = "absolute"
     )

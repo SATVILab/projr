@@ -145,6 +145,9 @@
       if (!length(path)) {
         next
       }
+      if (ignored && isTRUE(directory[["projr"]])) {
+        paths <- c(paths, file.path(path, .staging_subtree))
+      }
       keep <- directory[["ignore-even-if-inactive"]] %||% TRUE
       .assert_flag(keep, TRUE)
       if (

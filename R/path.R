@@ -564,7 +564,7 @@
   if (nzchar(Sys.readlink(path_dir))) {
     stop("Refusing to clear through the link ", path_dir, call. = FALSE)
   }
-  # Build folders (`.projr/v<version>/`) may be cleared; project state may not.
+  # Build folders (`.projr/staging/v<version>/`) may be cleared; project state may not.
   protected <- .path_get(c(
     ".git",
     file.path(

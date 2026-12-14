@@ -118,7 +118,7 @@ The first interactive build asks for approval in this new checkout, too.
 library(projr)
 projr_restore()
 projr_build_dev()
-readLines(projr_path_get("output", "mean.txt", safe = TRUE))
+readLines(projr_path_get("output", "mean.txt", staged = TRUE))
 # [1] "4"
 ```
 

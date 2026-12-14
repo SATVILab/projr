@@ -67,7 +67,7 @@ test_that("a build shares each file hash batch across its eligible directory lab
           file = projr_path_get(
             "output-second",
             "result-two.txt",
-            safe = FALSE
+            staged = FALSE
           ),
           algo = "blake3",
           serialize = FALSE

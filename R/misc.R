@@ -596,11 +596,9 @@ with_dir <- function(new, code) {
 #'   the default format from R 1.4.0 to 3.5.3. Version 3 became the default from
 #'   R 3.6.0 and can only be read by R versions 3.5.0 and higher.
 #' @inheritParams base::save
-#' @param safe logical.
-#' Whether to save data to a temporary directory
-#' (in `.projr/v<version>/data/`)
-#' or directly to the package directory.
-#' Default is the temporary directory (TRUE).
+#' @param staged logical.
+#' Use the staging directory for this build by default. Set to `FALSE` to
+#' write directly into the package. See [projr_path_get_staging_dir()].
 #'
 #' @details
 #' Taken directly from the documentation for the original
@@ -623,7 +621,7 @@ with_dir <- function(new, code) {
 #'
 #' x <- 1:10
 #' # Outside a build, write straight to data/
-#' projr_use_data(x, safe = FALSE)
+#' projr_use_data(x, staged = FALSE)
 #' list.files("data")
 #'
 #' setwd(old_wd)
@@ -635,16 +633,17 @@ projr_use_data <- function(
   compress = "bzip2",
   version = 2,
   ascii = FALSE,
-  safe = TRUE
+  staged = TRUE
 ) {
-  # copied across from usethis::use_data,
-  # except that we adjust output directory
-  # based on whether it's an output run or not
+  .assert_flag(staged, TRUE)
+  if (any(nzchar(...names()))) {
+    stop("Data objects must be unnamed arguments.", call. = FALSE)
+  }
   .use_data_check_paths()
   objs <- .usethis_get_objs_from_dots(.usethis_dots(...))
   if (internal) {
-    directory <- if (safe) {
-      .path_resolve_root(.dir_get_cache_auto_version("R", profile = NULL))
+    directory <- if (staged) {
+      .path_resolve_root(.dir_get_staging("R", profile = NULL))
     } else {
       .path_get("R")
     }
@@ -654,20 +653,20 @@ projr_use_data <- function(
     .assert_directory_labels(unname(objs))
     directory <- projr_path_get_dir(
       "data",
-      safe = safe,
+      staged = staged,
       format = "absolute",
       create = FALSE
     )
     paths_project <- as.character(fs::path(directory, objs, ext = "rda"))
   }
-  root <- if (safe) {
+  root <- if (staged) {
     .path_resolve_root(.dir_get_build_root(NULL))
   } else {
     .path_get()
   }
   relative <- as.character(fs::path_rel(paths_project, root))
   .path_check_write_type(.path_join_remote(root, relative))
-  if (!safe && !internal && file.exists(.path_get("DESCRIPTION"))) {
+  if (!staged && !internal && file.exists(.path_get("DESCRIPTION"))) {
     .project_write_path(.path_get("DESCRIPTION"))
     desc <- .usethis_proj_desc()
     if (!desc$has_fields("LazyData")) {

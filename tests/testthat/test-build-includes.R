@@ -49,7 +49,7 @@ test_that("output includes collect rendered docs and nested outputs before archi
         "output-tables/.table",
         "output-tables/raw-data/.sample"
       )
-      dev <- projr_path_get_dir("output-bundle", safe = TRUE, create = FALSE)
+      dev <- projr_path_get_dir("output-bundle", staged = TRUE, create = FALSE)
       expect_true(all(file.exists(file.path(dev, files))))
       expect_false(dir.exists("bundle"))
       expect_false(dir.exists("tables"))
@@ -123,7 +123,7 @@ test_that("include checks reject undeclared labels, cycles and unsafe paths befo
 
       yml$directories[["raw-data"]]$path <- "_input"
       .yml_set(yml, "default")
-      occupied <- projr_path_get("output", "raw-data", safe = FALSE)
+      occupied <- projr_path_get("output", "raw-data", staged = FALSE)
       writeLines("keep", occupied)
       expect_error(.build_include_check_config(), "file or link conflicts")
       expect_identical(readLines(occupied), "keep")

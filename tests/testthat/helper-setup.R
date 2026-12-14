@@ -282,13 +282,13 @@
 
 .test_content_setup_label <- function(
   label,
-  safe = FALSE,
+  staged = FALSE,
   dir_sub_lvl = 2,
   dir_sub_prefix = "subdir"
 ) {
   path_vec <- vapply(
     label,
-    function(x) projr_path_get(x, safe = safe),
+    function(x) projr_path_get(x, staged = staged),
     character(1L)
   )
   for (x in path_vec) {
@@ -303,7 +303,7 @@
 
 .test_content_adjust_dir <- function(
   path_dir = NULL,
-  safe = FALSE,
+  staged = FALSE,
   dir_sub_lvl = 2,
   dir_sub_prefix = "subdir"
 ) {
@@ -337,13 +337,13 @@
 
 .test_content_adjust_label <- function(
   label,
-  safe = FALSE,
+  staged = FALSE,
   dir_sub_lvl = 2,
   dir_sub_prefix = "subdir"
 ) {
   .test_content_adjust_dir(
-    path_dir = projr_path_get(label, safe = safe),
-    safe = safe,
+    path_dir = projr_path_get(label, staged = staged),
+    staged = staged,
     dir_sub_lvl = dir_sub_lvl,
     dir_sub_prefix = dir_sub_prefix
   )

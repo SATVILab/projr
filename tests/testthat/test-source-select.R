@@ -392,7 +392,7 @@ test_that("a GitHub source extracts only the selected files", {
     config$build$dest <- list(share = list(content = "raw-data"))
     .yml_set(config)
     projr_version_set("0.1.0-1")
-    raw <- projr_path_get_dir("raw-data", safe = FALSE)
+    raw <- projr_path_get_dir("raw-data", staged = FALSE)
     unlink(raw, recursive = TRUE)
     fs::dir_create(file.path(raw, "keep"))
     writeLines("a", file.path(raw, "keep", "a.txt"))
@@ -487,7 +487,7 @@ test_that("a url source selects files within its download", {
 test_that("a dev-stage project source copies only the selection", {
   base <- withr::local_tempdir()
   producer <- file.path(base, "producer")
-  dev <- file.path(producer, ".projr", "v0.1.0-1", "output")
+  dev <- file.path(producer, ".projr/staging", "v0.1.0-1", "output")
   fs::dir_create(file.path(dev, "keep"))
   writeLines(
     "directories:\n  output: {path: _output}",

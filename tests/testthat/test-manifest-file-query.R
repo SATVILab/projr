@@ -6,7 +6,7 @@ test_that("projr_manifest_file_last_change works", {
     code = {
       # Create initial files
       initial_version <- projr_version_get()
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
 
@@ -25,7 +25,7 @@ test_that("projr_manifest_file_last_change works", {
 
       # Bump version and modify the file
       projr_version_set("0.0.1")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("modified content", file.path(output_dir, "abc.txt"))
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
@@ -73,13 +73,13 @@ test_that("projr_manifest_file_changed works", {
     code = {
       # Create initial files
       initial_version <- projr_version_get()
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
 
       # Bump version and modify a file
       projr_version_set("0.0.1")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("modified", file.path(output_dir, "abc.txt"))
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
@@ -165,13 +165,13 @@ test_that("projr_manifest_file_history works", {
     code = {
       # Create initial files
       initial_version <- projr_version_get()
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
 
       # Bump version and modify the file
       projr_version_set("0.0.1")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("modified v1", file.path(output_dir, "abc.txt"))
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
@@ -223,7 +223,7 @@ test_that("projr_manifest_file_first works", {
     code = {
       # Create initial files
       initial_version <- projr_version_get()
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
 
@@ -237,7 +237,7 @@ test_that("projr_manifest_file_first works", {
 
       # Bump version and add a new file
       projr_version_set("0.0.1")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       file.create(file.path(output_dir, "new.txt"))
       writeLines("new content", file.path(output_dir, "new.txt"))
       .build_manifest_pre(TRUE)
@@ -298,7 +298,7 @@ test_that("file query functions handle edge cases", {
       expect_identical(nrow(empty_first), 0L)
 
       # Create a single version
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
 
@@ -334,13 +334,13 @@ test_that("file query functions work without label parameter", {
     path = dir_test,
     code = {
       # Create files in multiple directories
-      .test_content_setup_label(c("output", "raw-data"), safe = FALSE)
+      .test_content_setup_label(c("output", "raw-data"), staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
 
       # Create a file with same name in both directories
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
 
       writeLines("output data", file.path(output_dir, "data.txt"))
       writeLines("raw data", file.path(raw_data_dir, "data.txt"))
@@ -385,8 +385,8 @@ test_that("projr_manifest_file_changed handles label parameter correctly", {
     path = dir_test,
     code = {
       # Create same filename in different directories
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
 
       writeLines("output v1", file.path(output_dir, "test.txt"))
       writeLines("raw v1", file.path(raw_data_dir, "test.txt"))
@@ -441,7 +441,7 @@ test_that("projr_manifest_file_history handles single version correctly", {
     path = dir_test,
     code = {
       # Create file in single version
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
       v1 <- projr_version_get()
@@ -464,8 +464,8 @@ test_that("projr_manifest_file_first handles multiple labels correctly", {
     path = dir_test,
     code = {
       # Create same filename in different directories at different times
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
-      raw_data_dir <- projr_path_get_dir("raw-data", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
+      raw_data_dir <- projr_path_get_dir("raw-data", staged = FALSE)
 
       # Create in output first
       writeLines("output", file.path(output_dir, "data.txt"))
@@ -506,7 +506,7 @@ test_that("manifest file query functions handle nonexistent files gracefully", {
     path = dir_test,
     code = {
       # Create some files but query for nonexistent ones
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
       v1 <- projr_version_get()
@@ -562,14 +562,14 @@ test_that("projr_manifest_file_changed handles file not in both versions", {
     path = dir_test,
     code = {
       # Create initial files
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
       v1 <- projr_version_get()
 
       # Add a new file in v2
       projr_version_set("0.0.1")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("new", file.path(output_dir, "new.txt"))
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
@@ -627,12 +627,12 @@ test_that("projr_manifest_file_history tracks all hash changes", {
     path = dir_test,
     code = {
       # Create file and modify it multiple times
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
       .build_manifest_pre(TRUE)
       .build_manifest_post(TRUE)
       v1 <- projr_version_get()
 
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
 
       # Modify in v2
       projr_version_set("0.0.1")

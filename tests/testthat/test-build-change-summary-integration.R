@@ -14,7 +14,7 @@ test_that("build change summary integrates correctly into full build workflow", 
 
       # First build with initial content
       projr_version_set("0.0.1")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("initial content", file.path(output_dir, "file1.txt"))
       .build_manifest_post(TRUE)
 
@@ -84,8 +84,8 @@ test_that("change summary handles mixed input and output changes", {
 
       # First version with both raw-data and output
       projr_version_set("0.0.1")
-      raw_dir <- projr_path_get_dir("raw-data", safe = FALSE)
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      raw_dir <- projr_path_get_dir("raw-data", staged = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
 
       writeLines("raw data 1", file.path(raw_dir, "data1.csv"))
       writeLines("output 1", file.path(output_dir, "report1.html"))
@@ -143,7 +143,7 @@ test_that("change summary respects hashing configuration", {
 
       # Second version with output changes
       projr_version_set("0.0.2")
-      output_dir <- projr_path_get_dir("output", safe = FALSE)
+      output_dir <- projr_path_get_dir("output", staged = FALSE)
       writeLines("content", file.path(output_dir, "file.txt"))
       .build_manifest_post(TRUE)
 

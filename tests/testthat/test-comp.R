@@ -220,7 +220,13 @@ test_that("compendium reports read producer inputs across moves and retries", {
     ),
     file.path(report, "report.R")
   )
-  observed <- file.path(report, ".projr", "v0.0.0-1", "output", "report.txt")
+  observed <- file.path(
+    report,
+    ".projr/staging",
+    "v0.0.0-1",
+    "output",
+    "report.txt"
+  )
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     cwd <- getwd()
     store <- file.path(root, "Store")
@@ -254,9 +260,10 @@ test_that("compendium reports read producer inputs across moves and retries", {
       expect_identical(getwd(), cwd)
       payload <- file.path(
         analysis,
-        cache,
-        "projr",
-        withr::with_dir(analysis, .version_get_v()),
+        withr::with_dir(
+          analysis,
+          projr_path_get_staging_dir(profile = "scratch")
+        ),
         "output",
         "sample.txt"
       )

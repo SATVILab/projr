@@ -209,7 +209,7 @@ test_that("retention and the store location configure independently", {
     )
     expect_false(.content_cache_enabled("raw")[[1L]])
     expect_null(.content_cache_root())
-    expect_identical(.dir_get_build_root(NULL), ".projr")
+    expect_identical(.dir_get_build_root(NULL), ".projr/staging")
     expect_false(dir.exists("_tmp"))
 
     writeLines(
@@ -242,7 +242,7 @@ test_that("retention and the store location configure independently", {
       .content_cache_root(),
       as.character(.path_get("_tmp/.projr/cache"))
     )
-    expect_identical(.dir_get_build_root(NULL), "_tmp/projr")
+    expect_identical(.dir_get_build_root(NULL), "_tmp/.projr/staging")
 
     config <- "directories: {cache: {path: _tmp, projr: true}, cache-storage: {path: disk, cache-store: true}}"
     writeLines(c("settings: {cache-content: true}", config), "_projr.yml")
@@ -263,7 +263,7 @@ test_that("retention and the store location configure independently", {
       .content_cache_root(),
       as.character(.path_get("local-disk/.projr/cache"))
     )
-    expect_identical(.dir_get_build_root(NULL), "_tmp/projr")
+    expect_identical(.dir_get_build_root(NULL), "_tmp/.projr/staging")
 
     writeLines("directories: {cache: {cache-store: true}}", "_projr-local.yml")
     expect_error(
@@ -288,7 +288,7 @@ test_that("retention and the store location configure independently", {
     )
     expect_error(projr_yml_check(), "directories.raw.cache")
     writeLines(
-      "directories: {cache-storage: {path: _tmp/projr/v1}}",
+      "directories: {cache-storage: {path: _tmp/.projr/staging/v1}}",
       "_projr-local.yml"
     )
     expect_error(projr_yml_check(), "overlaps the managed content cache")
@@ -301,7 +301,7 @@ test_that("retention and the store location configure independently", {
     expect_error(projr_yml_check(), "directories.cache.path")
     writeLines("directories: {cache: {projr: true, path: work}}", "_projr.yml")
     projr_yml_check()
-    expect_identical(.dir_get_build_root(NULL), "work/projr")
+    expect_identical(.dir_get_build_root(NULL), "work/.projr/staging")
     writeLines("directories: {raw: {path: input, cache: true}}", "_projr.yml")
     expect_null(.content_cache_root())
     expect_false(.content_cache_enabled("raw")[[1L]])
@@ -395,10 +395,14 @@ test_that("builds, publication, replay and ordinary restores preserve the store"
     .content_cache_put(root, ".", c(seed.txt = hash))
     object <- .content_cache_object(root, hash)
 
-    fs::dir_create("scratch/projr/v0.0.1")
+    legacy <- "scratch/projr/v0.0.1"
+    other <- "scratch/.projr/staging/another-checkout/v0.0.1/output"
+    fs::dir_create(c(legacy, other))
+    writeLines("private", file.path(other, "private.txt"))
     projr_build_patch("Build with cached analysis files", project = getwd())
     version <- .buildlog_last_version()
-    expect_false(dir.exists("scratch/projr/v0.0.1"))
+    expect_true(dir.exists(legacy))
+    expect_identical(readLines(file.path(other, "private.txt")), "private")
     expect_identical(readLines(object), "retained raw input")
     sig <- .stage_directory(
       "scratch",
@@ -463,6 +467,7 @@ test_that("builds, publication, replay and ordinary restores preserve the store"
     expect_true(.reproduce_render(version))
     expect_false(file.exists("scratch/analysis.txt"))
     expect_false(file.exists("scratch/.projr/content/analysis.txt"))
+    expect_identical(readLines(file.path(other, "private.txt")), "private")
     expect_identical(readLines(object), "retained raw input")
 
     writeLines("settings: {cache-content: false}", "_projr-local.yml")

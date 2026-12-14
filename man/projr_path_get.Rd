@@ -9,7 +9,7 @@ projr_path_get(
   ...,
   create = TRUE,
   format = c("auto", "relative", "absolute"),
-  safe = TRUE
+  staged = TRUE
 )
 }
 \arguments{
@@ -33,9 +33,9 @@ is inherited from the format of the path specified in \code{_projr.yml}.
 If \code{"relative"}, then the path returned is relative to the current working directory.
 If \code{"absolute"}, then the path returned is absolute.}
 
-\item{safe}{logical.
+\item{staged}{logical.
 When \code{TRUE} (the default), stage outputs, documentation and package data under
-the configured cache for the current build version. When \code{FALSE}, return
+\code{\link[=projr_path_get_staging_dir]{projr_path_get_staging_dir()}} for the current build version. When \code{FALSE}, return
 their configured final paths. Both settings use the resolved source directory
 for direct inputs in a development build and leave that directory untouched.
 Other input and cache directories use their configured paths.}
@@ -46,7 +46,7 @@ Path to directory requested.
 }
 \description{
 Returns path to \code{projr} profile-specific directory.
-Differs from \code{projr_dir_get} in that it does not assume
+Differs from \code{\link[=projr_path_get_dir]{projr_path_get_dir()}} in that it does not assume
 that the path is to a directory.
 
 Will create the parent directory of the specified
@@ -66,7 +66,7 @@ writeLines(
 # Staging path during a build
 projr_path_get("output", "table.csv")
 # Final path
-projr_path_get("output", "table.csv", safe = FALSE)
+projr_path_get("output", "table.csv", staged = FALSE)
 
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

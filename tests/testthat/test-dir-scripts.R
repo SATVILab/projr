@@ -53,11 +53,11 @@ test_that("scripts* directories default to git-tracked and rbuild-ignored across
       )
 
       expect_identical(
-        projr_path_get_dir("scripts", create = FALSE, safe = TRUE),
+        projr_path_get_dir("scripts", create = FALSE, staged = TRUE),
         "analysis/scripts"
       )
       expect_identical(
-        projr_path_get("scripts", "01.R", create = FALSE, safe = TRUE),
+        projr_path_get("scripts", "01.R", create = FALSE, staged = TRUE),
         "analysis/scripts/01.R"
       )
       expect_identical(
@@ -219,8 +219,8 @@ test_that("@<label>/... expands declared scripts* dirs in scripts, hooks, pipeli
 
       # Run dev build with inline scripts + hooks using @scripts and @scripts-eda.
       projr_build_dev(project = dir_test)
-      out_dir <- projr_path_get_dir("output", safe = TRUE, create = FALSE)
-      cache_dir <- projr_path_get_dir("cache", safe = TRUE, create = FALSE)
+      out_dir <- projr_path_get_dir("output", staged = TRUE, create = FALSE)
+      cache_dir <- projr_path_get_dir("cache", staged = TRUE, create = FALSE)
       expect_true(file.exists(file.path(cache_dir, "pre.txt")))
       expect_true(file.exists(file.path(out_dir, "main.txt")))
       expect_true(file.exists(file.path(out_dir, "eda.txt")))
@@ -274,7 +274,7 @@ test_that("undeclared @scripts* references fail clearly and auto-discovery skips
       )
 
       projr_build_dev(project = dir_test)
-      out_dir <- projr_path_get_dir("output", safe = TRUE, create = FALSE)
+      out_dir <- projr_path_get_dir("output", staged = TRUE, create = FALSE)
       expect_true(file.exists(file.path(out_dir, "root.txt")))
     },
     quiet = TRUE

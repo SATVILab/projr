@@ -446,6 +446,7 @@ projr_source <- function(
   }
   .cli_step("Checking raw-input sources")
   .source_check_paths(sources)
+  .source_check_download_tokens(sources)
   .ignore_source_staging()
   stages <- character()
   complete <- FALSE
@@ -534,7 +535,7 @@ projr_source <- function(
     labels,
     function(label) {
       as.character(fs::path_abs(
-        projr_path_get_dir(label, create = FALSE, safe = FALSE)
+        projr_path_get_dir(label, create = FALSE, staged = FALSE)
       ))
     },
     character(1L)
@@ -561,6 +562,33 @@ projr_source <- function(
     )
   }
   labels
+}
+
+# Check required tokens before any source starts a transfer. A satisfied
+# offline cue must still work without credentials.
+.source_check_download_tokens <- function(sources) {
+  for (ref in names(sources)) {
+    source <- sources[[ref]]
+    if (source$type != "zenodo" || source$cue == "never") {
+      next
+    }
+    def <- .yml_remote_definition("zenodo", source$title)
+    if (is.null(def$draft) && is.null(def$token)) {
+      next
+    }
+    # Zenodo only supports latest. Its offline cue checks presence, so
+    # leave hashing to the fetch itself.
+    if (
+      is.null(.source_offline_status(
+        source,
+        ref,
+        lapply(source$content, .source_local_files)
+      ))
+    ) {
+      .zenodo_download_token(def)
+    }
+  }
+  invisible(NULL)
 }
 
 .source_hashes <- function(source) {
@@ -1305,11 +1333,12 @@ projr_source <- function(
         dir <- projr_path_get_dir(
           label,
           create = FALSE,
-          safe = TRUE,
+          staged = TRUE,
           format = "absolute"
         )
         resolved <- .path_resolve_links(dir, allow_broken = TRUE)
-        if (!.path_within(resolved, root)) {
+        # Only staged labels can use the producer's external staging cache.
+        if (!.dir_label_is_staged(label) && !.path_within(resolved, root)) {
           stop(
             "build.source: the producer's ",
             label,
@@ -1716,16 +1745,24 @@ projr_source <- function(
   invisible(TRUE)
 }
 
-# Local file hashes, without the LICENSE projr writes into a licensed folder.
-.source_local_hashes <- function(label, expected = NULL, path = NULL) {
+# Exclude source staging and any LICENSE written by projr.
+.source_local_files <- function(label, path = .source_input_path(label)) {
   group <- .yml_files_get()[[label]]
-  hashes <- .restore_build_hashes(
-    path %||% .source_input_path(label),
+  files <- if (is.null(group)) {
+    .hash_dir_files(path, .source_stage_exclude, allow_links = FALSE)
+  } else {
+    .build_files_present(unname(group$paths))
+  }
+  setdiff(files, .source_managed_files(label))
+}
+
+.source_local_hashes <- function(label, expected = NULL, path = NULL) {
+  path <- path %||% .source_input_path(label)
+  .restore_build_hashes(
+    path,
     expected = expected,
-    dir_exc = .source_stage_exclude,
-    only = if (!is.null(group)) .build_files_present(unname(group$paths))
+    only = .source_local_files(label, path)
   )
-  hashes[setdiff(names(hashes), .source_managed_files(label))]
 }
 
 .source_local_for <- function(label, local, target) {
@@ -1755,7 +1792,7 @@ projr_source <- function(
       gregexpr(.template_token_pattern, template, perl = TRUE)
     )[[1L]]
     if ("@version" %in% tokens) {
-      path <- path %||% .path_resolve_root(.dir_get(label, safe = FALSE))
+      path <- path %||% .path_resolve_root(.dir_get(label, staged = FALSE))
       path <- .path_resolve_links(as.character(fs::path_abs(path)))
       if (.path_within(path, root)) {
         path <- as.character(fs::path_rel(path, start = root))
@@ -1782,7 +1819,7 @@ projr_source <- function(
   record <- jsonlite::read_json(record_path, simplifyVector = TRUE)
   record[["files"]] <- unlist(record[["files"]]) %||% character()
   if (fallback) {
-    path <- path %||% .path_resolve_root(.dir_get(label, safe = FALSE))
+    path <- path %||% .path_resolve_root(.dir_get(label, staged = FALSE))
     if (
       !dir.exists(path) ||
         !identical(
@@ -1868,7 +1905,7 @@ projr_source <- function(
   if (label %in% names(.yml_files_get())) {
     return(.path_get())
   }
-  projr_path_get_dir(label, create = FALSE, safe = FALSE)
+  projr_path_get_dir(label, create = FALSE, staged = FALSE)
 }
 
 .source_check_file_collisions <- function(plans) {

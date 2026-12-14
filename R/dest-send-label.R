@@ -9,7 +9,7 @@
 #'   remote block currently being processed.
 #' @param type Remote type identifier (`local` or `github`).
 #' @param output_run Logical flag indicating whether the content directory is in
-#'   the safe cache or the unsafe project root (controls path selection).
+#'   staging or the configured final directory (controls path selection).
 #' @param archive_type Logical/character directive returned by
 #'   `.dest_send_get_archive_type()` describing whether this title is an archive
 #'   destination and, if so, which content labels are relevant.
@@ -33,7 +33,7 @@
   force(title)
 
   # where they should go to
-  path_dir_local <- .pub_payload_dir(label, safe = !output_run)
+  path_dir_local <- .pub_payload_dir(label, staged = !output_run)
 
   yml_title <- .yml_dest_get_title_complete(
     # nolint
