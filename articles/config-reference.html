@@ -629,14 +629,25 @@ project-relative paths. For example, restoring
 <code>files-output-model</code> puts <code>figures/model.png</code> back
 in <code>figures/</code> alongside any unrelated files. Raw groups can
 receive files through <code>build.source</code> at matching paths.</p>
-<p>A group accepts a literal path, a sequence of paths or a mapping with
-<code>paths</code> and settings. Inside <code>paths</code>, use a
-name-to-path mapping or a sequence mixing paths and single-entry
-mappings. <code>projr_path_get_files("files-raw")</code> returns the
-paths in order and retains their optional names, including paths that do
-not exist yet. From a nested working directory it returns paths relative
-to that directory. Use <code>format = "absolute"</code> for absolute
-paths.</p>
+<p>For a flat project, quote patterns in YAML and keep them relative to
+the project root.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">files</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="at">  </span><span class="fu">raw</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"survey-*.csv"</span><span class="kw">]</span></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="at">  </span><span class="fu">output</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"stats_*.csv"</span><span class="kw">]</span></span></code></pre></div>
+<p><code>*.csv</code> selects root files. <code>data/*.csv</code>
+selects files directly in <code>data/</code>. Within a name,
+<code>*</code> matches any number of characters and <code>?</code>
+matches one. Use <code>data/**/*.csv</code> to include subdirectories.
+Each pattern expands in place in byte order. A file appears once per
+group, at its first matching position.</p>
+<p>A group accepts a single entry, a sequence or a mapping with
+<code>paths</code> and settings. Name individual paths with a mapping or
+mix names and unnamed patterns in a sequence such as
+<code>[{survey: survey.csv}, "wave-*.csv"]</code>.
+<code>projr_path_get_files("files-raw")</code> retains literal paths and
+their names even before they exist. It returns current matches relative
+to the working directory. Use <code>format = "absolute"</code> for
+absolute paths.</p>
 <table class="table">
 <colgroup>
 <col width="25%">
@@ -653,7 +664,7 @@ paths.</p>
 <tbody>
 <tr class="odd">
 <td><code>files.&lt;group&gt;.paths</code></td>
-<td>Project-relative path, sequence or named mapping</td>
+<td>Project-relative path or pattern, sequence or named mapping</td>
 <td>Required in the merged configuration</td>
 <td>
 <strong>Replaced whole</strong>. A profile that sets only
@@ -694,16 +705,38 @@ before hooks, and on missing outputs after <code>post-output</code>
 hooks. Development builds warn and can overwrite shared outputs where
 scripts write them. A group can set <code>missing: error</code>,
 <code>missing: warn</code> or <code>missing: ignore</code> for both
-build modes. Production <code>clear-output</code> applies to the
-declared files. Development builds keep shared outputs when clearing
-staging.</p>
-<p>Declared paths must be literal paths inside the project. Keep project
-configuration, build records, scripts and hooks outside these groups. A
-file can belong to two groups with compatible roles. Use the applicable
-<code>docs</code> label for rendered documents. Document collection can
-move a renderer-generated file to its docs directory, so the paths used
-to render or collect it cannot also be declared in a file group. Missing
-files in partial dev builds still follow each group’s policy.</p>
+build modes. A pattern with no eligible matches follows the same policy.
+One match satisfies a pattern. List each file by name when all of them
+are required.</p>
+<p>Patterns skip hidden files and folders, <code>README.md</code> and
+<code>README.Rmd</code> in any case, project configuration and
+environment files, managed metadata, scripts, hooks and renderer
+products. They also skip local archives, docs and caches at paths
+matching their configured templates, including earlier versions. Keep
+literal paths inside the project and outside protected paths. Use the
+applicable <code>docs</code> label for rendered documents. A file can
+belong to two groups with compatible roles.</p>
+<p>With <code>build.clear-output: never</code> (the default), even an
+unchanged matching file can be published. The same clearing rules apply
+to patterns and individual files. Development builds leave final files
+in place when clearing staging. Check
+<code>projr_path_get_files("files-output")</code> before enabling
+clearing.</p>
+<p>If a production build fails before its final commit, projr restores
+the files that matched the output patterns when it took the recovery
+snapshot. New matches can remain on disk. Check them before the next
+build, since a script or hook may have left partial results.</p>
+<p>For a raw group, projr matches incoming filenames after the source’s
+<code>root</code> and <code>files</code> selection. With
+<code>cue: if-empty</code>, it keeps existing files and fetches missing
+matches. A complete request at an unchanged exact pin works offline. A
+new pattern can use a verified cached manifest for that pin and matching
+source selection if the required objects are available. Otherwise projr
+reads the source to discover matches, including when requesting the
+latest version. <code>cue: never</code> skips this lookup. Narrowing a
+pattern leaves old files on disk and omits them from this group’s next
+manifest and archive. Restoring a build uses its recorded members. Extra
+matches in the checkout stay in place.</p>
 <p>The <code>ignore</code>, <code>ignore-git</code>,
 <code>ignore-rbuild</code> and <code>ignore-even-if-inactive</code>
 settings work as for directories. Both ignore types default to enabled

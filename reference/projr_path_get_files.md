@@ -1,8 +1,12 @@
 # Look up the paths declared for a file group
 
 A group such as `files.raw` is looked up as `"files-raw"`. The vector
-retains declaration order and optional names, even for paths that do not
-exist yet. Named and unnamed entries can be mixed.
+retains literal paths and their optional names, even if the files do not
+exist yet. Unnamed wildcards expand in place to current matches in byte
+order, once per path. Use `*.csv` for root files and `data/**/*.csv` for
+files in `data/` and its subdirectories. See
+[`vignette("config-reference")`](https://satvilab.github.io/projr/articles/config-reference.md)
+for exclusions and missing-file policies.
 
 ## Usage
 

@@ -2,6 +2,10 @@
 
 ## projr (development version)
 
+- Top-level `files` groups accept patterns such as `"survey-*.csv"` and
+  `"data/**/*.csv"`. Builds record the matching files, and restores use
+  the members recorded for the selected version
+  ([\#1369](https://github.com/SATVILab/projr/issues/1369)).
 - Build staging under `.projr/staging/` is isolated by checkout and
   branch, including when several projects use a shared cache. Locate
   files with

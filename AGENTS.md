@@ -456,6 +456,15 @@ library and restore the calling session on exit.
   keep their positions. Reject cycles, unknown labels, multiple
   producers, overlapping paths, a renderer project split across stages,
   and consumption of a renderer’s collected docs inside the graph.
+- Top-level `files` groups accept named literal paths and unnamed
+  project-relative wildcards. Expand each pattern in byte order and keep
+  each member once with its alias. Use `**` for recursion. Exclude
+  hidden paths, README files, configuration and environment files,
+  managed metadata, scripts, hooks and renderer outputs. Check missing
+  patterns after fetching raw inputs or running post-output hooks. Apply
+  ignore and clearing settings to the actual members. Resolve incoming
+  names after source mapping. Use the recorded members for historical
+  retrieval, even when today’s matches differ.
 - Before hooks or clearing, reject selected stage files declared as
   individual outputs. They may also be raw files. Check declared files
   against the independent production README render’s outputs,
