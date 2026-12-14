@@ -147,7 +147,6 @@ suppressWarnings(.git_commit_file(deleted_files, "message"))
 
 ```r
 test_that("git function works", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
