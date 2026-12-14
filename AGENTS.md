@@ -482,6 +482,8 @@ Internal functions (`.` prefix) must **not** have `@export`.
 - Give each top-level `test_that()` a unique literal description within its file. Share repeated work in functions called inside named tests.
 - Add `skip_if(.is_test_lite())` to comprehensive / exhaustive-parameter tests.
 - Add `skip_if(.is_test_cran())` to any test that is slow or hits the network.
+- Keep the installed CRAN check offline and under one minute. Its file selection
+  lives in `tests/testthat.R`. LITE and Full discover all test files.
 - Keep Git test identities in temporary fixture repositories and scope author and committer environment variables to the test session. When project initialization needs a Git identity, write it to the project repository.
 - Wrap tests that need a temporary project in `usethis::with_project()`.
 

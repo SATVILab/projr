@@ -38,23 +38,13 @@ withr::local_envvar(
   .local_envir = teardown_env()
 )
 
-# Run the fast offline suite under a standard R CMD check. CI can select its
-# own test mode or use NOT_CRAN=true to run the full suite.
-if (
-  !nzchar(Sys.getenv("R_PKG_TEST_CRAN")) &&
-    nzchar(Sys.getenv("_R_CHECK_PACKAGE_NAME_")) &&
-    !.is_env_var_true("NOT_CRAN")
-) {
-  withr::local_envvar(
-    c(R_PKG_TEST_CRAN = "true"),
-    .local_envir = teardown_env()
-  )
-}
-
-# The ordinary package check stays offline even on a live-test machine.
+# Pass the selected mode to child sessions and disable live fixtures.
 if (.is_test_cran()) {
+  # renv probes the configured package indexes on first load under R CMD check.
+  withr::local_options(list(repos = character()), .local_envir = teardown_env())
   withr::local_envvar(
     c(
+      R_PKG_TEST_CRAN = "true",
       PROJR_TEST_HF_REPO = NA,
       PROJR_TEST_HF_BUCKET = NA,
       PROJR_TEST_S3_ENDPOINT = NA,

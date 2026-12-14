@@ -1,14 +1,5 @@
-# CRAN Mode Workflow Tests
-# =========================
-#
-# Fast, focused tests for CRAN submission covering essential workflows:
-# - Project initialization
-# - Building projects
-# - Sending to local remote
-# - Restoring from local remote
-#
-# Target: <1 minute total
-# No external authentication required (local remotes only)
+# These historical CRAN fixtures use Bookdown and run in LITE and Full.
+# The installed CRAN check uses test-workflow-single.R without a renderer.
 
 test_that("CRAN workflow: init -> build -> send to local -> restore", {
   dir_test <- .test_setup_project(
