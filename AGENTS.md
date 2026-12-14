@@ -713,7 +713,11 @@ including stage reuse, package preparation and remote deletion.
   Collect standalone outputs and their companion assets together in the
   configured documentation directory. When names collide, keep the
   affected documents in their project-relative subdirectories and report
-  any remaining conflicts before collecting outputs.
+  any remaining conflicts before collecting outputs. For collected
+  standalone GitBook reports, default to a single page with the
+  document’s own `_files/` folder for dependencies. Preserve explicit
+  `lib_dir` and leave shared library folders in place. Reject explicit
+  multi-page splitting before rendering a collected standalone GitBook.
 
 ### Compendiums
 
@@ -724,10 +728,11 @@ including stage reuse, package preparation and remote deletion.
   `profile` and `build`: `dev` (default), `patch`, `minor` or `major`).
   A profile replaces either list whole.
   [`projr_comp_run()`](https://satvilab.github.io/projr/reference/projr_comp_clone.md)
-  builds them sequentially, each through `callr` in its own directory
-  with `PROJR_PROFILE` and `PROJR_RUN_CONFIG` cleared, passing
-  `project = <root>`. Inputs between projects come from each project’s
-  `build.source` (`R/comp.R`).
+  builds them sequentially, starting `Rscript` in each project’s
+  directory so its `.Rprofile` can select its libraries. Clear
+  `PROJR_PROFILE` and `PROJR_RUN_CONFIG` and pass `project = <root>`.
+  Inputs between projects come from each project’s `build.source`
+  (`R/comp.R`).
 
 ### Including directories in an output
 

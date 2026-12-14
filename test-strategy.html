@@ -51,24 +51,25 @@
 <table class="table"><colgroup><col width="12%"><col width="24%"><col width="14%"><col width="50%"></colgroup><thead><tr><th>Mode</th>
 <th>Activation</th>
 <th>Scope</th>
-<th>Target runtime (Ubuntu)</th>
+<th>Observed test time</th>
 </tr></thead><tbody><tr><td><strong>CRAN</strong></td>
 <td>Default under <code>R CMD check</code> or explicit <code>R_PKG_TEST_CRAN=true</code>
 </td>
 <td>Selected offline files including a local build and restore</td>
-<td>&lt; 1 min</td>
+<td>Under 1 min on Ubuntu</td>
 </tr><tr><td><strong>LITE</strong></td>
 <td>
 <code>NOT_CRAN=true</code>, <code>R_PKG_TEST_LITE=true</code> (<code>.test_set_lite()</code>)</td>
 <td>All files with per-case skips for exhaustive parameter matrices</td>
-<td>~3–5 min</td>
+<td>21 min on Ubuntu</td>
 </tr><tr><td><strong>Full</strong></td>
 <td>
 <code>NOT_CRAN=true</code>, <code>R_PKG_TEST_LITE=false</code>
 </td>
 <td>All available tests, including comprehensive cleanup cases</td>
-<td>~6–8 min (Ubuntu), ~30 min (Windows)</td>
-</tr></tbody></table><p><a href="../tests/testthat.R"><code>tests/testthat.R</code></a> selects files before testthat loads setup or evaluates top-level code. An explicit <code>R_PKG_TEST_CRAN</code> takes precedence over <code>NOT_CRAN</code>. Both LITE and Full leave file selection open. Direct calls to <code>test_local()</code> and <code>test_file()</code> keep their own selection in every mode. Individual tests may still skip based on mode or platform.</p>
+<td>26 min on Ubuntu, 73 min on Windows release</td>
+</tr></tbody></table><p>These times cover <code>testthat.R</code> only. The <a href="https://github.com/SATVILab/projr/actions/runs/49364690396/job/151935101571" class="external-link">Linux LITE</a> and <a href="https://github.com/SATVILab/projr/actions/runs/49362104754/job/151911747534" class="external-link">Linux Full</a> runs used different commits and runners. The <a href="https://github.com/SATVILab/projr/actions/runs/49351053641/job/151872150230" class="external-link">Windows run</a> reported failures after 73 minutes of tests. Allow extra time for setup, compilation, examples and vignettes.</p>
+<p><a href="../tests/testthat.R"><code>tests/testthat.R</code></a> selects files before testthat loads setup or evaluates top-level code. An explicit <code>R_PKG_TEST_CRAN</code> takes precedence over <code>NOT_CRAN</code>. Both LITE and Full leave file selection open. Direct calls to <code>test_local()</code> and <code>test_file()</code> keep their own selection in every mode. Individual tests may still skip based on mode or platform.</p>
 <p>The installed-package CRAN check runs <code>workflow-single</code> through a development build, two production versions, local retrieval and a cold restore. It checks that a corrupt archive leaves local edits intact. Other selected files cover configuration, consent, cleanup, hashing, manifests and offline safeguards. Keep this set fast and independent of renderers, credentials and network access. Time the installed tests when adding a file.</p>
 <p>PR checks run LITE for broader integration and rendering coverage, including the Bookdown fixtures in <code>workflow-cran</code> and the dedicated package lockfile tests in <code>packages-snapshot</code>. Weekly and release checks run Full for the exhaustive cases. The offline workflow also runs Full without networking.</p>
 </div>
@@ -169,7 +170,8 @@
 <h2 id="long-running-tests-caching-and-flaky-tests">Long-running tests, caching, and flaky tests<a class="anchor" aria-label="anchor" href="#long-running-tests-caching-and-flaky-tests"></a></h2>
 <ul><li>
 <code>r-lib/actions/setup-r-dependencies</code> caches R packages automatically across runs.</li>
-<li>Slow full runs (notably Windows, ~30 min) are kept out of ordinary PRs and run on release PRs, weekly schedules, and manual dispatches with a 90-minute timeout. Suite sharding is deferred until a single full OS run exceeds ~60 minutes.</li>
+<li>The Linux LITE job has 60 minutes, including dependency setup, building and checking the package. A slow runner can take more than 30 minutes.</li>
+<li>Full platform checks run on release PRs, weekly schedules and manual dispatches. The regular matrix allows 120 minutes on Windows and 90 elsewhere. The <a href="workflows/R-CMD-check-full.yaml">full version matrix</a> allows 120 minutes per job, with 210 minutes on Windows R 4.1 because that job runs the suite under both i386 and x64. Keep the complete suite in one session per architecture to catch tests that affect later cases.</li>
 <li>
 <code>R-CMD-check.yaml</code> uploads check outputs and snapshots on failure (<code>upload-snapshots: true</code>). Weekly runs on all OSes surface platform regressions and flakes between releases.</li>
 <li>Coverage is reported to Codecov from <code>main</code> and weekly runs using <code>.github/codecov.yml</code> (<code>target: auto</code>, <code>threshold: 1%</code>, <code>informational: true</code>).</li>

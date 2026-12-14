@@ -778,6 +778,15 @@ basenames collide, projr preserves the affected documents’
 project-relative subdirectories. Renderer intermediates such as
 generated TeX files receive project-relative ignore rules, including for
 nested source documents.</p>
+<p>When a standalone R Markdown report uses
+<code><a href="https://pkgs.rstudio.com/bookdown/reference/gitbook.html" class="external-link">bookdown::gitbook</a></code>, including through
+<code>_output.yml</code>, projr defaults to a single page and collects
+its generated scripts and styles in <code>&lt;name&gt;_files/</code>. If
+you set <code>lib_dir</code> to a separate directory or link your own
+CSS, supply those files alongside the report at the paths its HTML uses.
+Projr leaves shared folders such as <code>libs/</code> in place. To
+split a report into several pages, use a Bookdown project or set
+<code>build.docs-collect: false</code> to keep the native layout.</p>
 </div>
 <div class="section level2">
 <h2 id="builds-dependencies-and-versions">Builds, dependencies and versions<a class="anchor" aria-label="anchor" href="#builds-dependencies-and-versions"></a>

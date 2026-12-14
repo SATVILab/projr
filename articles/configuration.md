@@ -545,6 +545,16 @@ project-relative subdirectories. Renderer intermediates such as
 generated TeX files receive project-relative ignore rules, including for
 nested source documents.
 
+When a standalone R Markdown report uses
+[`bookdown::gitbook`](https://pkgs.rstudio.com/bookdown/reference/gitbook.html),
+including through `_output.yml`, projr defaults to a single page and
+collects its generated scripts and styles in `<name>_files/`. If you set
+`lib_dir` to a separate directory or link your own CSS, supply those
+files alongside the report at the paths its HTML uses. Projr leaves
+shared folders such as `libs/` in place. To split a report into several
+pages, use a Bookdown project or set `build.docs-collect: false` to keep
+the native layout.
+
 ## Builds, dependencies and versions
 
 | Setting | Values and effect |

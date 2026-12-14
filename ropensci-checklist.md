@@ -47,13 +47,14 @@ reproduction using synthetic data, with offline fixtures for remote
 behaviour and separate evidence for live services, be a useful focus for
 review?
 
-**Generative AI.** Codex assisted with the review checklist, inquiry
-draft, documentation examples and check workflow. The repository
-includes [agent instructions](https://satvilab.github.io/AGENTS.md).
-Before sending either form, describe other uses in the submitted code,
-tests and documentation, link the relevant changes and explain the
-authors’ own work. The authors must review generated material themselves
-before affirming that review in the [AI
+**Generative AI.** Codex assisted with implementation, regression tests,
+code review, documentation, CI workflows and this inquiry draft. The
+repository includes [agent
+instructions](https://satvilab.github.io/AGENTS.md). Before sending
+either form, describe other uses in the submitted code, tests and
+documentation, link the relevant changes and explain the authors’ own
+work. The authors must review generated material themselves before
+affirming that review in the [AI
 disclosure](https://ropensci.org/blog/2026/02/26/ropensci-ai-policy/).
 
 ## Full submission after a positive scope decision
@@ -107,3 +108,29 @@ rOpenSci’s code of conduct.
 Submit only after maintainer approval. Track findings separately,
 respond with links to changes and NEWS, and deprecate changed interfaces
 across releases. A 1.0.0 decision is separate.
+
+## Development evidence for selecting a candidate
+
+Recheck these results on the chosen revision. The following checks ran
+on different development commits.
+
+- The [coverage
+  run](https://github.com/SATVILab/projr/actions/runs/49354632646) at
+  `f35d9ddd` reported 87.57% coverage with 13,901 passing assertions, 42
+  skips and 43 warnings. The warnings concerned the environment keyring
+  backend, optional dependency snapshots and a download without a
+  checksum.
+- The [local rehearsal](https://satvilab.github.io/cran-comments.md) at
+  `447788d6` also passed 688 focused assertions under
+  UndefinedBehaviorSanitizer. These covered native hashing, archive
+  handling, manifests and checkout locking. The archive trial with
+  projcli used the shared subset of the configuration ([remaining
+  difference](https://github.com/SATVILab/projr/issues/994#issuecomment-7709556033)).
+- Two examples of independent comparisons are the [six-script archive
+  and
+  replay](https://github.com/SATVILab/projr/issues/1312#issuecomment-7708850640)
+  and [standalone R Markdown
+  render](https://github.com/SATVILab/projr/issues/1352#issuecomment-7709987285).
+  Both used preinstalled study dependencies. They test agreement with
+  direct execution. Scientific interpretation belongs to the
+  researchers.
