@@ -10,8 +10,8 @@ baseline=${2:-$(git tag --sort=-version:refname | sed -nE '/^v[0-9]+\.[0-9]+\.[0
 : "${baseline:?Fetch release tags or supply a baseline ref}"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-report="_tmp/benchmarks/$size"
-mkdir -p "$report"
+report="$scratch/report"
+mkdir "$report"
 for role in baseline candidate; do
   ref=HEAD
   if [[ $role == baseline ]]; then ref=$baseline; fi
@@ -22,3 +22,7 @@ for role in baseline candidate; do
   R CMD INSTALL --no-docs --no-help --library="$scratch/$role-lib" "$scratch/$role"
   Rscript --vanilla .github/scripts/benchmark.R "$scratch/$role-lib" "$revision" "$size" "$role" "$report"
 done
+# Leave the last good comparison intact if either run fails.
+destination="_tmp/benchmarks/$size"
+mkdir -p "$destination"
+mv "$report"/{baseline.csv,candidate.csv,comparison.md} "$destination/"

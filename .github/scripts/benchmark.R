@@ -93,8 +93,10 @@ tree <- function(name, count, size) {
   paths <- sprintf("group%03d/file%06d", index %% 100, index)
   fs::dir_create(file.path("inputs", unique(dirname(paths))))
   payload <- raw(size)
-  for (path in paths) {
-    writeBin(payload, file.path("inputs", path))
+  samples <- c(1L, ceiling(count / 2), count)
+  for (i in index) {
+    payload[1] <- as.raw(match(i, samples[-1], nomatch = 0L))
+    writeBin(payload, file.path("inputs", paths[i]))
   }
   total <- sum(file.size(file.path("inputs", paths)))
   stopifnot(total == count * size)
@@ -106,11 +108,15 @@ tree <- function(name, count, size) {
     total
   )
   manifest <- projr:::.manifest_store_read(label = "raw-data")
+  hashes <- unname(projr:::.hash_file(file.path("inputs", paths[samples])))
+  expected <- rep(hashes[1], count)
+  expected[samples] <- hashes
   stopifnot(
     isTRUE(ok),
     nrow(manifest) == count,
     setequal(manifest$fn, paths),
-    all(manifest$hash == projr:::.hash_file(file.path("inputs", paths[1])))
+    length(unique(hashes)) == length(samples),
+    all(manifest$hash == expected[match(manifest$fn, paths)])
   )
   rm(manifest)
   verified <- measure(paste0(name, "-verify"), verify("raw-data"), count, total)
@@ -119,6 +125,7 @@ tree <- function(name, count, size) {
   failure <- verify("raw-data")
   stopifnot(
     identical(failure$ok, FALSE),
+    identical(failure$issues$issue, "hash_mismatch"),
     identical(failure$issues$file, paths[count])
   )
 }
@@ -178,18 +185,39 @@ archive <- function(count) {
   writeLines(version, "VERSION")
   fs::dir_create(".projr/builds")
   jsonlite::write_json(
-    list(version = version, yml = projr:::.yml_get(NULL)),
+    list(version = version, yml = list(files = projr:::.yml_get(NULL)$files)),
     ".projr/builds/v0.1.0.json",
     auto_unbox = TRUE
   )
   check(measure("verify-one", verify("files-raw-one"), 1L, 0), "files-raw-one")
-  check(measure("verify-all", verify("raw-data"), count, 0), "raw-data")
-  writeLines("corrupt", selected)
-  corrupt <- verify("files-raw-one")
-  failed <- verify("raw-data")
+  verify_archive <- function() {
+    projr_get_check(
+      "local",
+      remote = "archive",
+      label = "raw-data",
+      version = version,
+      verify = TRUE
+    )
+  }
+  all_files <- measure("verify-all", verify_archive(), count, 0)
+  check(all_files, "raw-data")
+  stopifnot(startsWith(all_files$directories$archive, "local:"))
+  other <- file.path(path, files[count])
+  writeLines("unselected", other)
+  check(verify("files-raw-one"), "files-raw-one")
+  failed <- verify_archive()
   stopifnot(
     identical(failed$ok, FALSE),
-    identical(failed$issues$file, files[1]),
+    identical(failed$issues$issue, "hash_mismatch"),
+    identical(failed$issues$file, files[count])
+  )
+  writeLines("corrupt", selected)
+  # Isolate this negative check. The old release otherwise replaces the
+  # mismatch with a missing-file diagnostic from the fallback archive.
+  writeLines(paste0("files: {raw-one: ", selected, "}"), "_projr.yml")
+  corrupt <- verify("files-raw-one")
+  stopifnot(
+    identical(corrupt$issues$issue, "hash_mismatch"),
     identical(corrupt$ok, FALSE),
     identical(corrupt$issues$file, selected),
     identical(corrupt$issues$expected, hash)
@@ -319,13 +347,11 @@ post <- function(mode, count) {
       }
     },
     .script_run = function(path) {
-      files <- list.files(
-        c(".projr/recovery", store),
-        all.files = TRUE,
-        recursive = TRUE,
-        full.names = TRUE
-      )
-      disk <<- sum(file.size(files))
+      # The saved output files are empty. Avoid retaining their paths
+      # or traversing them during the measured build.
+      metadata <- Sys.glob(".projr/recovery/*/state.rds")
+      stopifnot(length(metadata) == 1L)
+      disk <<- sum(file.size(c(metadata, list.files(store, full.names = TRUE))))
       measure(
         paste0(mode, "-script"),
         script(path),
