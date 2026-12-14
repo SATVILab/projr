@@ -130,6 +130,11 @@
   ) {
     return()
   }
+  if (.is_windows()) {
+    # A busy filelock 1.0.3 probe leaks a Windows handle. An in-place
+    # rename fails immediately while the owner denies delete access.
+    fs::file_move(lock, lock)
+  }
   guard <- filelock::lock(lock, timeout = 0)
   if (is.null(guard)) {
     return()
