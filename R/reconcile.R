@@ -381,7 +381,7 @@ projr_reconcile <- function(
     ours,
     theirs[!theirs$version %in% ours$version, , drop = FALSE]
   )
-  .manifest_store_versions(combined)
+  .manifest_store_checked_versions(combined, path)
 }
 
 .reconcile_strategy_merge <- function(root, unmerged) {

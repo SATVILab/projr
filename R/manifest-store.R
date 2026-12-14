@@ -23,23 +23,39 @@
   )
 }
 
-.manifest_store_read_index <- function(path) {
-  index <- .manifest_store_read_csv(path, names(.manifest_store_empty_index()))
+.manifest_store_checked_versions <- function(index, path) {
   if (!nrow(index)) {
     return(index)
+  }
+  invalid <- function(reason) {
+    stop(
+      "Invalid directory manifest index in ",
+      path,
+      ": ",
+      reason,
+      call. = FALSE
+    )
   }
   labels <- unique(index$label)
   if (
     length(labels) != 1L ||
       !nzchar(labels) ||
-      .path_encode_component(labels) != basename(dirname(path)) ||
-      anyDuplicated(index$version) ||
-      any(!nzchar(index$version)) ||
-      any(!grepl("^[a-f0-9]{64}$", index$snapshot))
+      .path_encode_component(labels) != basename(dirname(path))
   ) {
-    stop("Invalid directory manifest index in ", path, call. = FALSE)
+    invalid("label must match the directory")
   }
-  expected <- .manifest_store_versions(index)
+  if (anyDuplicated(index$version) || any(!nzchar(index$version))) {
+    invalid("version must be unique and non-empty")
+  }
+  if (any(!grepl("^[a-f0-9]{64}$", index$snapshot))) {
+    invalid("snapshot must contain 64 lowercase hexadecimal digits")
+  }
+  .manifest_store_versions(index)
+}
+
+.manifest_store_read_index <- function(path) {
+  index <- .manifest_store_read_csv(path, names(.manifest_store_empty_index()))
+  expected <- .manifest_store_checked_versions(index, path)
   if (
     !identical(
       index$directory_version,

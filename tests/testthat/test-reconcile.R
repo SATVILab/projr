@@ -382,3 +382,53 @@ test_that("reconciliation refuses unsupported conflicts before staging any files
     quiet = TRUE
   )
 })
+
+test_that("an invalid merged snapshot leaves the Git merge untouched", {
+  skip_if(.is_test_select())
+  skip_if(!nzchar(Sys.which("git")))
+
+  root <- withr::local_tempdir()
+  .test_reconcile_init_repo(root)
+  usethis::with_project(
+    root,
+    {
+      git <- function(...) .reconcile_git(root, c(...))$stdout
+      path <- ".projr/manifests/output/versions.csv"
+      index <- .manifest_store_read_index(path)
+      commit <- function(version, snapshot) {
+        writeLines(version, "VERSION")
+        writeLines(version, "base.R")
+        row <- data.frame(
+          label = "output",
+          version = version,
+          directory_version = version,
+          snapshot = snapshot
+        )
+        .manifest_store_write_csv(rbind(index, row), path)
+        git("commit", "-am", version)
+      }
+      git("checkout", "-b", "feature")
+      commit("v0.1.0", "invalid")
+      git("checkout", "main")
+      commit("v0.0.2", strrep("a", 64))
+      expect_equal(.test_reconcile_git(root, c("merge", "feature"))$status, 1L)
+      writeLines("resolved", "base.R")
+      git("add", "--", "base.R")
+      expect_setequal(.reconcile_git_unmerged(root), c("VERSION", path))
+
+      state <- function() {
+        list(
+          head = git("rev-parse", "HEAD"),
+          index = git("ls-files", "--stage"),
+          files = tools::md5sum(c("VERSION", path, "base.R"))
+        )
+      }
+      before <- state()
+      error <- expect_error(projr_reconcile(commit = TRUE))
+      expect_match(conditionMessage(error), path, fixed = TRUE)
+      expect_match(conditionMessage(error), "snapshot")
+      expect_identical(state(), before)
+    },
+    quiet = TRUE
+  )
+})
