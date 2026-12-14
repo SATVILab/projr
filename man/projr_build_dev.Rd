@@ -38,9 +38,10 @@ Without a project, scripts are detected in the project root and run
 alphabetically. When every entry is an exclusion, use these automatic rules
 and skip the matching files. In a YAML steps list, use an entry such
 as \code{- exclude: scratch.R} or a quoted string such as \code{"!scratch.R"}.
-A \code{parallel} list entry groups independent branches of R or Python scripts.
-Each branch runs its scripts in order. Enable concurrent branches with
-\code{settings.parallel.enabled} and set their limit with \code{settings.parallel.workers}.
+A \code{parallel} entry groups independent script branches or named pipelines.
+Each branch retains its order. Enable concurrent branches with
+\code{settings.parallel.enabled}. Pipelines and any script groups inside them
+share one \code{settings.parallel.workers} limit.
 
 Explicit selections run in order, with each glob expanded alphabetically. Listing an R or Python
 script or standalone document twice runs it twice. A repeated project document is an error.

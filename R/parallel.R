@@ -131,8 +131,113 @@
   unique(paths)
 }
 
+# Put stage boundaries in the queue so the parent checks inputs only once
+# earlier work in that pipeline has completed. Hooks use the branch session.
+.parallel_stage_steps <- function(stage) {
+  if (stage$barrier) {
+    return(stage$engines)
+  }
+  hooks <- function(phase) {
+    paths <- stage[[phase]]
+    if (!length(paths)) {
+      return(list())
+    }
+    types <- ifelse(.script_is_python(paths), "python", "r")
+    stats::setNames(
+      lapply(paths, function(path) {
+        structure(path, hook = paste0(phase, "-stage-build hook"))
+      }),
+      types
+    )
+  }
+  c(
+    list(begin = .path_get()),
+    hooks("pre"),
+    stage$engines,
+    hooks("post"),
+    list(finish = .path_get())
+  )
+}
+
+# Start one waiting step per branch, and only at the first unfinished
+# position in each pipeline. A nested script group shares one position.
+.parallel_ready <- function(pending, active, pipelines, groups, branches) {
+  remaining <- sort(c(active, pending))
+  first <- remaining[match(pipelines[pending], pipelines[remaining])]
+  ready <- pending[
+    pending == first |
+      (nzchar(groups[pending]) & groups[pending] == groups[first])
+  ]
+  ready <- ready[
+    !branches[ready] %in% branches[active] & !duplicated(branches[ready])
+  ]
+  # Give sibling pipelines a turn before filling every slot with a nested group.
+  free <- ready[!pipelines[ready] %in% pipelines[active]]
+  if (length(free)) free else ready
+}
+
+.parallel_context <- function(previous, context) {
+  if (is.null(previous)) {
+    return(context)
+  }
+  .analysis_submit(
+    function() list(env = Sys.getenv(), libraries = .libPaths()),
+    list(),
+    NULL,
+    NULL,
+    previous,
+    TRUE,
+    context
+  )
+  while (!.analysis_ready(previous)) {
+    previous$process$wait(25L)
+  }
+  result <- .analysis_collect(previous)
+  result$changes <- .analysis_changes(Sys.getenv(), result$env)
+  result
+}
+
 # Branches have the same boundaries whether scheduled serially or concurrently.
-.parallel_run <- function(engines, workers, args_by_engine = list()) {
+.parallel_run <- function(
+  engines,
+  workers,
+  args_by_engine = list(),
+  collected,
+  stages = NULL,
+  run_stage = NULL,
+  check_owners = NULL
+) {
+  if (length(stages)) {
+    steps <- lapply(stages, .parallel_stage_steps)
+    engines <- do.call(c, steps)
+    stage_index <- rep(seq_along(stages), lengths(steps))
+    pipelines <- vapply(stages, `[[`, character(1), "parallel_branch")[
+      stage_index
+    ]
+  } else {
+    pipelines <- rep("", length(engines))
+  }
+  if (!length(engines)) {
+    return(list())
+  }
+  groups <- .parallel_groups(engines)
+  branches <- pipelines
+  nested <- nzchar(groups)
+  branches[nested] <- vapply(
+    engines[nested],
+    attr,
+    character(1),
+    "parallel_branch"
+  )
+  if (length(stages) && any(nested)) {
+    # A pipeline or stage name may itself contain dots from another YAML path.
+    groups[nested] <- paste(pipelines[nested], groups[nested], sep = ":")
+    branches[nested] <- paste(pipelines[nested], branches[nested], sep = ":")
+  }
+  hooks <- vapply(engines, function(x) attr(x, "hook") %||% "", character(1))
+  keep <- !nzchar(hooks) & !names(engines) %in% c("begin", "finish")
+  finishing <- list()
+  contexts <- list()
   scripts <- as.character(unlist(engines, use.names = FALSE))
   engine_names <- names(engines)
   root <- as.character(.path_get())
@@ -145,10 +250,9 @@
     .build_quarto_require()
   }
 
-  context <- .build_user_context()
-  context$env["PROJR_PARALLEL_WORKER"] <- "true"
+  outer <- .build_user_context()
+  outer$env["PROJR_PARALLEL_WORKER"] <- "true"
   shared <- identical(.r_child()$session, "shared")
-  branches <- vapply(engines, attr, character(1), "parallel_branch")
   folder <- tempfile("projr-workers-")
   dir.create(folder, mode = "0700")
   logs <- file.path(folder, seq_along(scripts))
@@ -160,6 +264,9 @@
       tryCatch(.analysis_close(session), error = identity)
     })
     unlink(folder, recursive = TRUE)
+    for (id in names(finishing)) {
+      .log_build_append(paste("Stage", id, "did not complete."), "error")
+    }
     for (error in errors) {
       if (inherits(error, "error")) stop(error)
     }
@@ -167,6 +274,16 @@
 
   pending <- seq_along(scripts)
   while (length(pending) || length(active)) {
+    # Python and nested workers inherit the shared R process's cleanup
+    # marker. Keep that process alive until all inheriting steps finish.
+    unfinished <- c(pending, as.integer(names(active)))
+    for (branch in setdiff(
+      names(idle),
+      c(branches[unfinished], pipelines[unfinished])
+    )) {
+      .analysis_close(idle[[branch]])
+      idle[[branch]] <- NULL
+    }
     done <- names(active)[vapply(active, .analysis_ready, logical(1))]
     if (length(done)) {
       for (key in done) {
@@ -218,7 +335,7 @@
             )
           }
         }
-        if (session$shared && branch %in% branches[pending]) {
+        if (session$shared) {
           idle[[branch]] <- session
         } else {
           .analysis_close(session)
@@ -227,15 +344,43 @@
       }
       next
     }
-    # The first waiting script of each unoccupied branch is ready to start.
-    busy <- branches[as.integer(names(active))]
-    ready <- pending[
-      !branches[pending] %in% busy & !duplicated(branches[pending])
-    ]
+    ready <- .parallel_ready(
+      pending,
+      as.integer(names(active)),
+      pipelines,
+      groups,
+      branches
+    )
     if (length(ready) && length(active) < workers) {
       i <- ready[[1L]]
+      pending <- pending[pending != i]
       branch <- branches[[i]]
       engine <- engine_names[[i]]
+      if (engine %in% c("begin", "finish")) {
+        stage <- stages[[stage_index[[i]]]]
+        if (engine == "begin") {
+          finish <- run_stage(stage)
+          if (is.null(finish)) {
+            keep[stage_index == stage_index[[i]]] <- FALSE
+            pending <- pending[stage_index[pending] != stage_index[[i]]]
+          } else {
+            finishing[[stage$id]] <- finish
+          }
+        } else {
+          finishing[[stage$id]]()
+          finishing[[stage$id]] <- NULL
+          check_owners()
+        }
+        next
+      }
+      context <- outer
+      if (nested[[i]] && length(stages)) {
+        group <- groups[[i]]
+        if (is.null(contexts[[group]])) {
+          contexts[[group]] <- .parallel_context(idle[[pipelines[[i]]]], outer)
+        }
+        context <- contexts[[group]]
+      }
       path <- scripts[[i]]
       launch <- function(fun, args, step = NULL, cleanup = NULL) {
         if (!is.null(step)) {
@@ -257,30 +402,18 @@
       .cli_step("Starting {labels[[i]]}")
       active[[as.character(i)]] <- switch(
         engine,
-        r = .build_source(path, launch = launch),
+        r = .build_source(
+          path,
+          if (nzchar(hooks[[i]])) hooks[[i]] else "script",
+          launch
+        ),
         rmd = .build_rmd_render(path, args, TRUE, launch),
         quarto_document = .build_quarto_render(
           .build_qmd_args(path, args),
           launch
         ),
         python = {
-          env <- context$env
-          if (!is.null(idle[[branch]])) {
-            previous <- idle[[branch]]
-            .analysis_submit(
-              function() Sys.getenv(),
-              list(),
-              NULL,
-              NULL,
-              previous,
-              TRUE,
-              context
-            )
-            while (!.analysis_ready(previous)) {
-              previous$process$wait(25L)
-            }
-            env <- .analysis_collect(previous)
-          }
+          env <- .parallel_context(idle[[branch]], context)$env
           child <- processx::process$new(
             python,
             path,
@@ -294,12 +427,19 @@
           list(process = child, shared = FALSE)
         }
       )
-      pending <- pending[pending != i]
     } else {
       active[[1L]]$process$wait(timeout = 25L)
     }
   }
-  results
+  docs <- .build_docs_labels(engines)
+  for (i in which(engine_names %in% .standalone_document_engines())) {
+    script <- engines[[i]]
+    engines[[i]] <- setdiff(results[[i]], collected[[script]])
+    attr(engines[[i]], "docs") <- docs[[i]]
+    collected[[script]] <- union(collected[[script]], results[[i]])
+    names(engines)[[i]] <- "document_output"
+  }
+  engines[keep]
 }
 
 # Some ordinary subprocesses replace their inherited environment. Freeze the

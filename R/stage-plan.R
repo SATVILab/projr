@@ -155,10 +155,21 @@
   # Pipeline references split the outer list without resetting its glob matches.
   inline <- new.env(parent = emptyenv())
   nodes <- .stage_order(nodes, paths)
+  groups <- .pipeline_groups(nodes)
   prior <- length(plan$pre) > 0L
   generated <- character()
   for (i in seq_along(nodes)) {
     node <- nodes[[i]]
+    if (nzchar(groups[[i]]) && (i == 1L || groups[[i]] != groups[[i - 1L]])) {
+      before_group <- prior
+    }
+    if (
+      nzchar(groups[[i]]) &&
+        (i == 1L ||
+          !identical(node$parallel_branch, nodes[[i - 1L]]$parallel_branch))
+    ) {
+      branch_prior <- before_group
+    }
     scripts <- .scripts_get_final(
       node$scripts,
       seen = if (startsWith(node$id, ":inline")) inline
@@ -175,7 +186,12 @@
         node[[phase]] <- hooks
       }
       node$file_patterns <- setdiff(node$files, node$input_files)
-      node$files <- .stage_dependencies(node, prior, sources, generated)
+      node$files <- .stage_dependencies(
+        node,
+        if (nzchar(groups[[i]])) branch_prior else prior,
+        sources,
+        generated
+      )
       generated <- c(
         generated,
         paths[
@@ -184,12 +200,19 @@
         ]
       )
     }
-    prior <- prior || length(engines) || length(node$pre) || length(node$post)
+    executable <- length(engines) || length(node$pre) || length(node$post)
+    prior <- prior || executable
+    if (nzchar(groups[[i]])) {
+      branch_prior <- branch_prior || executable
+    }
     node$scripts <- as.character(.path_get(as.character(unlist(
       engines,
       use.names = FALSE
     ))))
     nodes[[i]] <- node
+  }
+  for (group in unique(groups[nzchar(groups)])) {
+    .parallel_pipeline_validate(group, nodes[groups == group])
   }
   projects <- vapply(
     nodes,
@@ -206,7 +229,9 @@
       all(vapply(
         nodes[span],
         function(node) {
-          node$barrier && !any(startsWith(node$selection, "!"))
+          node$barrier &&
+            is.null(node$parallel_group) &&
+            !any(startsWith(node$selection, "!"))
         },
         logical(1)
       ))
@@ -272,6 +297,54 @@
     }
   }
   nodes
+}
+
+.parallel_pipeline_validate <- function(group, nodes) {
+  branches <- vapply(nodes, `[[`, character(1), "parallel_branch")
+  engines <- lapply(nodes, `[[`, "engines")
+  flat <- do.call(c, engines)
+  if (length(flat)) {
+    .parallel_validate(
+      group,
+      unlist(flat, use.names = FALSE),
+      names(flat),
+      rep(branches, lengths(engines))
+    )
+  }
+  # Stage ownership is checked in .stage_order(). Include exclusive writes
+  # from ordinary pipelines when comparing those to their siblings.
+  for (node in nodes) {
+    if (!length(node$writes)) {
+      next
+    }
+    writes <- .parallel_write_paths(node$writes, node$id)
+    for (peer in nodes[branches != node$parallel_branch]) {
+      paths <- .stage_directory_paths(c(peer$inputs, peer$outputs, peer$writes))
+      for (path in c(
+        paths,
+        peer$files,
+        if (length(peer$file_patterns)) {
+          .path_get(.scripts_expand_dir_ref(peer$file_patterns))
+        }
+      )) {
+        path <- .path_resolve_links(path, allow_broken = TRUE)
+        if (
+          any(vapply(writes, .path_resolved_overlap, logical(1), other = path))
+        ) {
+          stop(
+            "Exclusive writes in parallel pipeline ",
+            node$id,
+            " overlap ",
+            peer$id,
+            " at ",
+            path,
+            ".",
+            call. = FALSE
+          )
+        }
+      }
+    }
+  }
 }
 
 .stage_files <- function(entries, id, glob, required = TRUE) {
@@ -409,6 +482,22 @@
     }
     for (label in intersect(c(node$inputs, dependencies), labels)) {
       j <- producer[[label]]
+      if (
+        !is.null(node$parallel_group) &&
+          identical(node$parallel_group, nodes[[j]]$parallel_group) &&
+          !identical(node$parallel_branch, nodes[[j]]$parallel_branch)
+      ) {
+        stop(
+          "Stage ",
+          node$id,
+          " needs ",
+          label,
+          " from ",
+          nodes[[j]]$id,
+          " in a sibling parallel pipeline. Declare the producer before the group.",
+          call. = FALSE
+        )
+      }
       if (j >= i) {
         stop(
           "Stage ",
