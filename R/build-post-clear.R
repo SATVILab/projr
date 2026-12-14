@@ -7,21 +7,21 @@
     return(invisible(FALSE))
   }
 
+  key <- .build_clear_post_key()
   label_vec <- .yml_dir_get_label_clear(NULL)
 
   for (x in label_vec) {
     path_to_clear <- projr_path_get_dir(x, staged = FALSE, create = FALSE)
     .cli_debug("Clearing {path_to_clear}")
     .build_clear_post_dir(x, path_to_clear)
+    .build_clear_post_state[[key]][[x]] <- NULL
   }
-  before <- .build_clear_post_state[[.build_clear_post_key()]][[
-    "files-output-stamps"
-  ]]
+  before <- .build_clear_post_state[[key]][["files-output-stamps"]]
   now <- .build_files_stamps(names(before) %||% character())
   .build_files_clear(
     names(now)[which(now == before[names(now)])] %||% character()
   )
-  .build_clear_post_state[[.build_clear_post_key()]] <- NULL
+  .build_clear_post_forget(key)
 
   invisible(TRUE)
 }
@@ -31,6 +31,12 @@
 
 .build_clear_post_key <- function() {
   paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
+}
+
+.build_clear_post_forget <- function(key) {
+  if (exists(key, envir = .build_clear_post_state, inherits = FALSE)) {
+    rm(list = key, envir = .build_clear_post_state)
+  }
 }
 
 # Use metadata to select candidates and compare links by their targets.
