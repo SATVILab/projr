@@ -125,12 +125,7 @@
   invisible(NULL)
 }
 
-# A native site or book renderer can replace its entire output directory.
-# Validate that target before hooks and again just before handing it over.
-.build_native_project_check <- function(engine, options, inputs = character()) {
-  if (.build_docs_collect()) {
-    return(invisible(NULL))
-  }
+.build_native_project_output <- function(engine, options) {
   if (engine == "bookdown") {
     path <- options$output_dir %||% .yml_bd_get_output_dir() %||% "_book"
   } else {
@@ -151,6 +146,16 @@
       }
     }
   }
+  path
+}
+
+# A native site or book renderer can replace its entire output directory.
+# Validate that target before hooks and again just before handing it over.
+.build_native_project_check <- function(engine, options, inputs = character()) {
+  if (.build_docs_collect()) {
+    return(invisible(NULL))
+  }
+  path <- .build_native_project_output(engine, options)
   if (is.null(path)) {
     return(invisible(NULL))
   }

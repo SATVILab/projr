@@ -225,3 +225,28 @@ test_that("the plan shows barriers, effective workers and unresolved recovery", 
   expect_null(plan$steps[[3L]]$parallel_group)
   expect_output(projr_build_plan(), "Following steps wait")
 })
+
+test_that("automatic Quarto previews use local project files without running inspect", {
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(QUARTO_PROFILE = NA))
+  writeLines(
+    c(
+      "profile: {quarto: paper}",
+      "build: {git: false, docs-collect: false}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("project: {type: website}", "_quarto.yml")
+  writeLines("project: {output-dir: web}", "_quarto-paper.yml")
+  writeLines("# Start", "index.qmd")
+  calls <- 0L
+  local_mocked_bindings(.build_quarto_project_inspect = function(...) {
+    calls <<- calls + 1L
+    stop("Unexpected Quarto invocation")
+  })
+  expect_output(p <- projr_build_plan("dev"), "index.qmd")
+  expect_identical(calls, 0L)
+  expect_identical(p$native_outputs, "web")
+  expect_length(p$ignored, 0L)
+  expect_false(dir.exists("web"))
+})

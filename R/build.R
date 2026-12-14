@@ -983,7 +983,7 @@ projr_build_dev <- function(
   .cli_step("Checking project configuration")
 
   projr_yml_check(NULL)
-  .build_docs_check(engines)
+  .build_docs_check(engines, documents)
   .yml_hooks_check_exist(NULL, .pipeline_mode(bump_component))
   # whether it's an output run  or not
   output_run <- .build_get_output_run(bump_component)

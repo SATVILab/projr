@@ -162,7 +162,10 @@
   labels
 }
 
-.build_docs_check <- function(engines) {
+.build_docs_check <- function(
+  engines,
+  documents = .build_document_sources(engines)
+) {
   for (engine in intersect(names(engines), c("typst", "latex", "pandoc"))) {
     .build_native_document_command(engine)
   }
@@ -170,7 +173,7 @@
   for (label in labels) {
     .yml_dir_get_path(label, NULL)
   }
-  .dir_check_overlaps(scripts = .build_document_sources(engines))
+  .dir_check_overlaps(scripts = documents)
   if (!length(labels)) {
     return(invisible(NULL))
   }

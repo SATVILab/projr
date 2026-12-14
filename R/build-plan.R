@@ -157,9 +157,16 @@ projr_build_plan <- function(
     always_archive,
     stages = stages
   )
+  documents <- .build_document_sources(
+    engines,
+    profiles[["quarto_project"]],
+    inspect_quarto = FALSE
+  )
+  projects <- intersect(names(engines), c("quarto_project", "bookdown"))
   blocked <- .plan_blockers(
     versions,
     engines,
+    documents,
     sources,
     requirements,
     destinations
@@ -218,6 +225,15 @@ projr_build_plan <- function(
     clear_staging = clean,
     clear_output = clear,
     docs_collect = .build_docs_collect(),
+    native_outputs = if (!.build_docs_collect()) {
+      unlist(
+        lapply(projects, function(engine) {
+          .build_native_project_output(engine, args[[engine]])
+        }),
+        use.names = FALSE
+      )
+    },
+    documents = .path_force_rel(documents, root),
     directories = .plan_directories(clear),
     files = .plan_files(clear),
     ignored = ignore,
@@ -250,6 +266,7 @@ projr_build_plan <- function(
 .plan_blockers <- function(
   versions,
   engines,
+  documents,
   sources,
   requirements,
   destinations
@@ -280,7 +297,7 @@ projr_build_plan <- function(
       "Calling R"
     )),
     check(.build_renv_profile_validate()),
-    check(.build_docs_check(engines)),
+    check(.build_docs_check(engines, documents)),
     check(.yml_hooks_check_exist(NULL, if (production) "build" else "dev")),
     check(.build_git_preflight(production)),
     check(.build_env_check(production)),

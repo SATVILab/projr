@@ -887,6 +887,9 @@ projr_ignore_auto <- function() {
 .ignore_undeclared <- function(paths, generated = character()) {
   # Configured groups and renderer rules have their own reasons to be ignored.
   candidates <- setdiff(paths, .ignore_files_paths("git", TRUE))
+  if (!length(candidates)) {
+    return(character())
+  }
   candidates <- candidates[!paste0("/", candidates) %in% generated]
   intermediates <- paste(
     .regex_escape(.ignore_auto_document_suffixes()),

@@ -80,6 +80,7 @@
   )
   if (!plan$docs_collect) {
     line("  Leave documents at native paths.")
+    show("Native project output", plan$native_outputs)
   }
   policy <- function(clear) {
     switch(
@@ -167,7 +168,14 @@
         "      ",
         names(step$engines)[i],
         " ",
-        paste(step$engines[[i]], collapse = ", ")
+        if (is.null(step$engines[[i]])) {
+          paste(
+            "project selection at render time. Local candidates",
+            paste(plan$documents, collapse = ", ")
+          )
+        } else {
+          paste(step$engines[[i]], collapse = ", ")
+        }
       )
     }
     show("    Post hooks", step$post)
