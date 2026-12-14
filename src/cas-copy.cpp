@@ -71,12 +71,22 @@ struct Copy {
   int from = -1;
   int to = -1;
   native_path destination;
+#ifndef _WIN32
+  struct stat opened{};
+#endif
   bool created = false;
   bool done = false;
   ~Copy() {
     if (from >= 0) close_fd(from);
     if (to >= 0) close_fd(to);
-    if (created && !done) remove_path(destination);
+    if (!created || done) return;
+#ifndef _WIN32
+    // Another writer can rename a replacement over our open file.
+    struct stat current;
+    if (lstat(destination.c_str(), &current) != 0 ||
+        current.st_dev != opened.st_dev || current.st_ino != opened.st_ino) return;
+#endif
+    remove_path(destination);
   }
 };
 
@@ -111,7 +121,12 @@ cpp11::strings copy_hash_cpp(cpp11::strings from_path, cpp11::strings to_path, b
     if (errno == EEXIST) cpp11::stop("Destination already exists: %s", to_label);
     cpp11::stop("Could not create file: %s", to_label);
   }
+#ifdef _WIN32
   copy.created = true;
+#else
+  // If we cannot establish ownership, leave the name alone on failure.
+  copy.created = fstat(copy.to, &copy.opened) == 0;
+#endif
 
   blake3_hasher blake3;
   projr_blake3_init(&blake3);
