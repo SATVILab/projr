@@ -125,15 +125,64 @@ prevents removal. Coordinate with anyone else using the checkout before
 confirming. A client that bypasses the unlock guard can replace the lock
 between the final check and deletion.
 
-For a killed production build, preserve `.projr/recovery/` and inspect
-`git status`, the current version and any changed outputs before
-rebuilding. Each new complete snapshot includes a `state.rds` with its
-attempt, the directory copy locations, the original file bytes and the
-staged entries reported by command-line Git when available. Unlocking
-leaves these files and the working tree as they are. Check the Git
-history before restoring files. If the post-build commit landed, keep
-the committed build state. A crash immediately after the commit can
-leave a snapshot of the old state.
+#### Recover an interrupted build
+
+Unlocking leaves files, staging and recovery status untouched. After the
+writer and its children stop, inspect the checkout from its root.
+
+``` r
+
+preview <- projr_build_recover()
+# For several attempts, pass the attempt shown in the report.
+# preview <- projr_build_recover(attempt = "attempt-...")
+```
+
+For multiple attempts, supply the same `attempt` on confirmation. The
+preview reports the intended version, last recorded phase and evidence
+for completion. A commit can land before the old backup is removed. Keep
+completed builds. If the outcome is unknown, compare Git history, the
+build record, version and results before resolving the attempt manually.
+An interrupted or damaged snapshot cannot be applied automatically. With
+commits disabled, the completion checkpoint is written before cleanup.
+Recovery relies on local records in this checkout. Only confirm changes
+in a checkout you trust.
+
+For an interruption before completion, check the proposed changes to
+files and staging. Each output directory is compared as a unit. Without
+the Git command line the entire index must match before restoration.
+Inspect the index of a linked worktree manually in that case.
+
+Keep a separate copy of later edits. Moving an edited directory such as
+`reports/` aside can still leave recovery blocked. To retry, put back
+the contents and permissions recorded at the last checkpoint. If you
+cannot reconstruct that state, finish recovery manually and acknowledge
+it as shown below. Inspect again after fixing any blocker and confirm
+the fresh preview.
+
+``` r
+
+preview <- projr_build_recover()
+projr_build_recover(project = ".", confirm = preview$confirm)
+```
+
+The retry restores outstanding verified paths. It cannot undo arbitrary
+script writes or external effects. If you have instead finished the work
+manually, acknowledge that attempt without changing files or Git
+staging.
+
+``` r
+
+preview <- projr_build_recover()
+projr_build_recover(project = ".", action = "resolve", confirm = preview$confirm)
+```
+
+Both actions retain the backup in `.projr/recovery/`. Keep it until you
+have verified the results. While recovery remains unresolved,
+development builds warn and continue. Interactive production asks
+whether to continue once and defaults to stopping. An unattended
+production build stops even with prior checkout approval or an explicit
+`project`. Continuing can overwrite affected files and publish
+incomplete results. It leaves the backup and recovery warning in place.
 
 Publishing takes a separate claim at the archive. See
 [Collaboration](https://satvilab.github.io/projr/articles/collaboration.html#recover-when-a-collaborator-gets-there-first)

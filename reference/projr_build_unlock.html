@@ -90,7 +90,8 @@ or <code>NULL</code> if there is no lock or the preview finds an active owner.</
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Recovery snapshots and pending publications stay in the checkout. Check
+    <p>Recovery snapshots and pending publications stay in the checkout. Use
+<code><a href="projr_build_recover.html">projr_build_recover()</a></code> to inspect unresolved attempts. Check
 whether the build commit landed before restoring files from a snapshot.
 A crash after the commit can leave a snapshot of the old state.
 Use the archive recovery instructions in <code><a href="../articles/collaboration.html">vignette("collaboration")</a></code> for

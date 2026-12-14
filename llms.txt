@@ -125,6 +125,8 @@ Main functions for project workflow
   : Build dev project
 - [`projr_build_unlock()`](https://satvilab.github.io/projr/reference/projr_build_unlock.md)
   : Inspect or remove a checkout's build lock
+- [`projr_build_recover()`](https://satvilab.github.io/projr/reference/projr_build_recover.md)
+  : Inspect or recover an interrupted production build
 - [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
   : Retry publication of a pushed build
 - [`projr_remote_prune()`](https://satvilab.github.io/projr/reference/projr_remote_prune.md)

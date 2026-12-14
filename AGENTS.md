@@ -206,6 +206,15 @@ Key architectural patterns:
   snapshot after incomplete recovery. Once the final commit succeeds or
   the equivalent step finishes with commits disabled, keep the completed
   build even if publication fails.
+- Preview interrupted production attempts with
+  [`projr_build_recover()`](https://satvilab.github.io/projr/reference/projr_build_recover.md).
+  Check the last recorded phase, Git HEAD, build history, working files
+  and staging. Require an explicit checkout and matching preview token
+  to retry or acknowledge manual resolution. Keep backups and preserve
+  later edits. Unlocking alone never resolves recovery. Warn in
+  development, ask once with a default of no in interactive production
+  and stop unattended production before changes when a rollback remains
+  unresolved.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and

@@ -34,10 +34,12 @@ Invisibly, the confirmation token on preview, `TRUE` after removal, or
 
 ## Details
 
-Recovery snapshots and pending publications stay in the checkout. Check
-whether the build commit landed before restoring files from a snapshot.
-A crash after the commit can leave a snapshot of the old state. Use the
-archive recovery instructions in
+Recovery snapshots and pending publications stay in the checkout. Use
+[`projr_build_recover()`](https://satvilab.github.io/projr/reference/projr_build_recover.md)
+to inspect unresolved attempts. Check whether the build commit landed
+before restoring files from a snapshot. A crash after the commit can
+leave a snapshot of the old state. Use the archive recovery instructions
+in
 [`vignette("collaboration")`](https://satvilab.github.io/projr/articles/collaboration.md)
 for a destination's publication claim.
 
