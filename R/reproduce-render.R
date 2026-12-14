@@ -174,7 +174,8 @@
   python_environment = NULL,
   quarto = NULL,
   input_baseline = NULL,
-  interpreter_root = getwd()
+  interpreter_root = getwd(),
+  study = NULL
 ) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
@@ -198,7 +199,7 @@
     context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
     on.exit(.set_envvar(context), add = TRUE, after = FALSE)
   }
-  libraries <- .libPaths()
+  libraries <- .analysis_library_paths(study)
   if (.is_env_var_true("PROJR_REPRODUCE_ISOLATED")) {
     libs <- strsplit(Sys.getenv("R_LIBS"), .Platform$path.sep, fixed = TRUE)[[
       1L
@@ -223,6 +224,7 @@
   }
   child_r <- with_dir(interpreter_root, .r_interpreter(settings))
   if (is.null(version)) {
+    child_r$library <- study
     .interpreter_check(child_r$version, settings, "Child R")
   }
   restore_session <- .build_user_start(libraries, r = child_r)

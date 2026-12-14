@@ -87,7 +87,8 @@ The replay creates no version, commit or release.
 }
 \details{
 A local replay reads the active project configuration, uses the
-installed R libraries and any managed Python environment, and leaves the
+study library selected by \code{settings.r.library} or the usual installed
+R libraries, and honours any managed Python environment. It leaves the
 current version in place. It runs on a private temporary copy of the
 working files and local inputs. The copy excludes Git history, production
 outputs, caches, archive directories and installed project libraries.

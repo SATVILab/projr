@@ -260,7 +260,10 @@
   if (!is.null(run)) {
     return(run$libraries)
   }
-  study <- .analysis_library()
+  .analysis_library_paths(.analysis_library())
+}
+
+.analysis_library_paths <- function(study) {
   if (is.null(study)) .libPaths() else c(study, .Library)
 }
 

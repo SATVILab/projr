@@ -591,11 +591,7 @@ projr_build_dev <- function(
   restore_library <- .build_renv_library_start()
   on.exit(restore_library(), add = TRUE, after = FALSE)
   restore_session <- .build_user_start(
-    libraries = if (is.null(child_r$library)) {
-      .libPaths()
-    } else {
-      c(child_r$library, .Library)
-    },
+    libraries = .analysis_library_paths(child_r$library),
     r = child_r,
     python = python$path,
     versions = list(
