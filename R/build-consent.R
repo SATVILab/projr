@@ -84,7 +84,9 @@
 }
 
 # Consent depends on the R session, independently of testing or project settings.
-.build_is_interactive <- base::interactive
+.build_is_interactive <- function() {
+  interactive() && !isTRUE(.build_user_state$current$executing)
+}
 
 .build_project_consent_prompt <- function(root) {
   paste0(

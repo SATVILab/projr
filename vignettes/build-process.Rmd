@@ -77,6 +77,15 @@ when the job starts at the root, `projr_build(project = ".", archive_github = TR
 authorizes that build. See the [configuration reference](configuration.html#choosing-the-checkout-for-a-build)
 for how interactive approval is remembered.
 
+Interactive builds settle checkout approval, installation of build tools,
+external directory access and source conflicts during preparation. After
+preparation, scripts, renderers and hooks run without console input. This
+includes post-build hooks and parallel branches. Pass answers through files
+or environment variables. Set up credentials before starting a long job.
+Projr does not install a package discovered during execution or automatically
+rerun a failed step. Install the missing package in the analysis library and
+check the failure message before deciding whether to rerun the build.
+
 If a production build fails before its post-build Git commit, projr puts back
 what it manages as it was before the build: `VERSION` and `DESCRIPTION`, the
 final output and docs directories inside the project, package `data/` and

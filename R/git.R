@@ -61,9 +61,17 @@
 
 # Run git with each argument quoted, so filenames, branch names, URLs and
 # messages reach git literally rather than through the shell.
-.git_run_write <- function(args, ..., literal_paths = FALSE) {
+.git_run_write <- function(args, ..., literal_paths = FALSE, stdin = "") {
   command <- c(if (literal_paths) "--literal-pathspecs", args)
-  result <- suppressWarnings(system2("git", args = shQuote(command), ...))
+  if (isTRUE(.build_user_state$current$executing) && missing(stdin)) {
+    stdin <- if (.is_windows()) "NUL" else "/dev/null"
+  }
+  result <- suppressWarnings(system2(
+    "git",
+    args = shQuote(command),
+    stdin = stdin,
+    ...
+  ))
   status <- if (is.character(result)) attr(result, "status") %||% 0L else result
   if (status != 0L) {
     detail <- if (is.character(result) && length(result)) {
@@ -701,6 +709,9 @@
 .git_msg_get <- function(msg) {
   if (!is.null(msg)) {
     return(msg)
+  }
+  if (isTRUE(.build_user_state$current$executing)) {
+    return("Build project")
   }
   cat("Please enter a one-line description of change", "\n")
   msg <- readline(prompt = ">> ")

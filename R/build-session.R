@@ -299,6 +299,23 @@
       warning(condition)
     }
   }
+  if (
+    inherits(response$failure, "packageNotFoundError") && !is.null(session$step)
+  ) {
+    stop(
+      "Missing R package in ",
+      session$step$type,
+      " ",
+      session$step$path,
+      ": ",
+      conditionMessage(response$failure),
+      ". Install it before building with ",
+      "install.packages(",
+      encodeString(response$failure$package, quote = '"'),
+      ").",
+      call. = FALSE
+    )
+  }
   if (!is.null(response$failure)) {
     stop(response$failure)
   }
