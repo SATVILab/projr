@@ -302,6 +302,38 @@
   unique(as.character(unlist(matches, use.names = FALSE)))
 }
 
+.stage_check_owners <- function(files, groups, produced = character()) {
+  owned <- character()
+  for (key in files) {
+    members <- .files_targets(unname(groups[[key]]$paths))
+    # Equal patterns conflict even before the first matching file exists.
+    patterns <- names(groups[[key]]$matches)
+    members <- c(members, patterns)
+    for (path in members) {
+      owner <- c(
+        owned[path == names(owned)],
+        if (length(produced) && !path %in% patterns) {
+          names(produced)[.path_within(path, produced)]
+        }
+      )
+      if (length(owner)) {
+        stop(
+          "Overlapping stage output ",
+          path,
+          " in ",
+          owner[[1L]],
+          " and ",
+          key,
+          ".",
+          call. = FALSE
+        )
+      }
+    }
+    owned <- c(owned, stats::setNames(rep(key, length(members)), members))
+  }
+  invisible(NULL)
+}
+
 # Dependencies validate the researcher's order. They never rearrange it.
 .stage_order <- function(nodes, paths) {
   groups <- .yml_files_get()
@@ -334,29 +366,7 @@
   producer <- stats::setNames(rep(seq_along(nodes), lengths(outputs)), labels)
   produced <- paths[names(paths) %in% labels]
   files <- intersect(labels, names(groups))
-  owned <- character()
-  for (key in files) {
-    members <- .files_targets(unname(groups[[key]]$paths))
-    for (path in members) {
-      owner <- c(
-        owned[path == names(owned)],
-        names(produced)[.path_within(path, produced)]
-      )
-      if (length(owner)) {
-        stop(
-          "Overlapping stage output ",
-          path,
-          " in ",
-          owner[[1L]],
-          " and ",
-          key,
-          ".",
-          call. = FALSE
-        )
-      }
-    }
-    owned <- c(owned, stats::setNames(rep(key, length(members)), members))
-  }
+  .stage_check_owners(files, groups, produced)
   cache <- produced[names(produced) %in% .yml_dir_get_label_cache(NULL)]
   for (i in seq_along(nodes)) {
     node <- nodes[[i]]
@@ -420,7 +430,10 @@
     }
     for (label in source$content) {
       if (startsWith(label, "files-")) {
-        group <- .yml_files_get()[[label]]
+        # Include the requested relative path as a possible incoming member
+        # even when a file wildcard has no matches in a new checkout.
+        relative <- as.character(fs::path_rel(path, .path_get()))
+        group <- .yml_files_get(candidates = relative)[[label]]
         possible <- .source_scope(source, label, group$paths)
         if (any(grepl(utils::glob2rx(path), .path_get(unname(possible))))) {
           return(TRUE)

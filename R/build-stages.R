@@ -69,6 +69,7 @@
   # configuration stays in effect through post-build hooks, as on a flat build.
   collected <- new.env(parent = emptyenv())
   rendered <- list()
+  outputs <- unlist(lapply(stages, `[[`, "output_files"), use.names = FALSE)
   for (stage in stages) {
     run <- function() {
       for (path in stage$pre) {
@@ -104,6 +105,10 @@
       force = stage$id %in% forced,
       clear_output = clear_output
     )
+    # Different patterns can begin matching the same file after a producer runs.
+    if (length(outputs) > 1L && length(stage$output_files)) {
+      .stage_check_owners(paste0("files-", outputs), .yml_files_get())
+    }
     rendered <- c(rendered, result)
   }
   rendered

@@ -314,3 +314,49 @@ test_that("reusable stages see wildcard members added by an earlier step", {
   expect_true(projr_build_dev(project = getwd()))
   expect_identical(readLines("runs"), c("fit", "fit"))
 })
+
+test_that("a literal stage input can arrive through a wildcard source group", {
+  withr::local_dir(withr::local_tempdir())
+  dir.create("producer/data", recursive = TRUE)
+  writeLines("files: {output: data/survey.csv}", "producer/_projr.yml")
+  writeLines("survey", "producer/data/survey.csv")
+  dir.create("consumer")
+  withr::local_dir("consumer")
+  writeLines(
+    "writeLines(readLines('data/survey.csv'), 'observed.txt')",
+    "fit.R"
+  )
+  writeLines(
+    c(
+      "files: {raw: 'data/*.csv'}",
+      "remotes: {project: {survey: {path: ../producer, stage: dev}}}",
+      "build: {git: false, source: {survey: {content: {files-raw: files-output}}}, steps: [{pipeline: study}]}",
+      "pipelines: {study: {stages: {fit: {steps: fit.R, raw: {files: data/survey.csv}}}}}"
+    ),
+    "_projr.yml"
+  )
+  expect_true(projr_build_dev(project = getwd()))
+  expect_identical(readLines("observed.txt"), "survey")
+})
+
+test_that("new wildcard matches cannot be overwritten by a second producer", {
+  withr::local_dir(withr::local_tempdir())
+  config <- c(
+    "files: {output-first: 'stats-*.csv', output-second: 'stats-*.csv'}",
+    "build: {git: false, steps: [{pipeline: study}]}",
+    "pipelines: {study: {stages:",
+    "  {first: {steps: fit.R, output: {files: output-first}},",
+    "   second: {steps: fit2.R, output: {files: output-second}}}}}"
+  )
+  writeLines(config, "_projr.yml")
+  writeLines("writeLines('first', 'stats-a.csv')", "fit.R")
+  writeLines("writeLines('second', 'stats-a.csv')", "fit2.R")
+  expect_error(projr_build_dev(project = getwd()), "Overlapping stage output")
+  expect_false(file.exists("stats-a.csv"))
+  writeLines(
+    sub("output-second: 'stats-", "output-second: 'stat", config, fixed = TRUE),
+    "_projr.yml"
+  )
+  expect_error(projr_build_dev(project = getwd()), "Overlapping stage output")
+  expect_identical(readLines("stats-a.csv"), "first")
+})
