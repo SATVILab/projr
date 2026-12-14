@@ -66,7 +66,7 @@
 <td>
 <code>NOT_CRAN=true</code>, <code>R_PKG_TEST_LITE=false</code>
 </td>
-<td>Entire offline suite (~2,100 tests across 179 files)</td>
+<td>All available tests, including comprehensive cleanup cases</td>
 <td>~6–8 min (Ubuntu), ~30 min (Windows)</td>
 </tr></tbody></table><p>CRAN mode intentionally skips ~1,565 slow/integration tests to stay well within CRAN’s check-time budget. Because CRAN mode is not representative of full package behaviour, CI runs <strong>LITE</strong> or <strong>Full</strong> (<code>NOT_CRAN=true</code>) rather than CRAN mode, reserving CRAN mode for explicit <code>--as-cran</code> validation via manual dispatch.</p>
 </div>
@@ -173,9 +173,32 @@
 <li>Coverage is reported to Codecov from <code>main</code> and weekly runs using <code>.github/codecov.yml</code> (<code>target: auto</code>, <code>threshold: 1%</code>, <code>informational: true</code>).</li>
 </ul></div>
 <div class="section level2">
+<h2 id="package-release-verification">Package release verification<a class="anchor" aria-label="anchor" href="#package-release-verification"></a></h2>
+<p>Publication is on hold. Once authorised, run <strong>Prepare release branch</strong> on <code>main</code>, open the pull request from its summary and review the version, citations, NEWS and <a href="#build-and-verification-benchmarks">benchmark comparison</a>. Investigate unexpected changes in elapsed time, memory and disk use. There is no time-based performance threshold. Merging a three-part version change starts <strong>R Version and Release</strong>. A matching stable tag push also starts it. The publication job uses R package tools directly. Only the tests and benchmarks run projr builds in their own fixtures.</p>
+<div class="section level3">
+<h3 id="before-upload">Before upload<a class="anchor" aria-label="anchor" href="#before-upload"></a></h3>
+<p>The release run selects the exact commit and checks its citations. A retry with an existing stable tag uses the tagged commit even if <code>main</code> advanced. The following read-only checks block a new package upload.</p>
+<ul><li>
+<a href="workflows/R-CMD-check-full.yaml">Full package checks</a> cover supported R versions on Ubuntu, Windows and macOS as shown above. The <a href="workflows/external-compatibility.yaml">compatibility matrix</a> also checks the pinned historical dependencies on R 4.1.1 and current dependencies.</li>
+<li>
+<a href="workflows/offline-tests.yaml">Offline tests</a> install dependencies first. The tests run without credentials in a fresh network namespace with loopback only. The full testthat job sets <code>NOT_CRAN=true</code>, <code>R_PKG_TEST_LITE=false</code> and <code>R_PKG_TEST_CRAN=false</code> and uses no filters. It requires all 12 cases in <code>test-build-pre-clear-comprehensive.R</code> to run. The job summary and <code>offline-testthat-results/full-totals.json</code> report flags and totals. The artifact’s <code>full.csv</code> identifies each skipped case. The separate installed-package check keeps its reduced test mode.</li>
+<li>
+<a href="workflows/benchmarks.yaml">Benchmarks</a> compare this commit with the preceding stable version. The release run summary links the report.</li>
+<li>The build job runs <code>R CMD build</code> once for publication, installs that tarball in a fresh library, loads projr and checks its version. The summary records the commit and SHA-256. The write job checks the downloaded workflow artifact against that digest before touching any tag or release.</li>
+</ul><p>For a transient check failure, rerun failed jobs in the same Actions run to reuse successful jobs for that commit. A release PR check on a different commit cannot substitute for these checks. If code changes, start a fresh run for the corrected commit. Never move an existing stable tag.</p>
+</div>
+<div class="section level3">
+<h3 id="after-upload">After upload<a class="anchor" aria-label="anchor" href="#after-upload"></a></h3>
+<p>The write job checks the published release and asset IDs, downloads the package by asset ID and verifies its SHA-256. It verifies <code>vX.Y.Z</code> against the selected commit and, for the newest release, updates and verifies <code>vX.Y</code>, <code>vX</code> and <code>latest</code>. A failure here can leave a published release.</p>
+<ul><li>If publication is uncertain, inspect the release, drafts, tag and asset IDs first. Stop for any incomplete upload, conflicting record or wrong bytes. Never delete or replace the asset. For a download failure, compare a fresh download with the original run’s digest before repairing tags.</li>
+<li>After a verified upload and failed tag update, start a <strong>new</strong> manual <strong>R Version and Release</strong> run on the stable tag or on <code>main</code> while it still names that version. A complete asset selects tag repair only. It skips candidate checks, rebuilding, uploading and download verification. A missing asset on a mutable release goes through all candidate checks.</li>
+</ul><p>Run <code>bash .github/scripts/test-release.sh</code> on Linux with R, Git and Python 3 to exercise the safeguards in a disposable repository with local API stubs.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="build-and-verification-benchmarks">Build and verification benchmarks<a class="anchor" aria-label="anchor" href="#build-and-verification-benchmarks"></a></h2>
 <p>From the repository root, run <code>bash .github/scripts/benchmark.sh smoke</code> to check the fixtures at small sizes. Use <code>bash .github/scripts/benchmark.sh full</code> for measurements. Both commands install the newest local <code>vX.Y.Z</code> tag and committed <code>HEAD</code> in separate temporary R libraries, then use the same harness on the same machine. Fetch tags first or pass a baseline as a second argument, for example <code>full v0.26.0</code>. Use a checkout with Git, Bash, tar, the R package build tools, projr’s required dependencies, testthat and withr. The harness uses internal functions available in v0.26.0 and current source. It runs local projects with Git and renv disabled.</p>
-<p>The <a href="workflows/benchmarks.yaml">benchmark workflow</a> runs the full comparison on the first of each month, on PRs from <code>release/*</code> to <code>main</code> and on manual dispatch. Review the job summary before merging a release PR. Download the artifact or look under <code>_tmp/benchmarks/&lt;size&gt;/</code> locally for <code>comparison.md</code>, <code>baseline.csv</code> and <code>candidate.csv</code>. Repeat a surprising measurement on a quiet machine. Runner times have no pass threshold. The fixtures live under <code>.github/</code>, outside package checks.</p>
+<p>The <a href="workflows/benchmarks.yaml">benchmark workflow</a> runs the full comparison on the first of each month, on PRs from <code>release/*</code> to <code>main</code>, for release candidates and on manual dispatch. Review the job summary before merging a release PR. Download the artifact or look under <code>_tmp/benchmarks/&lt;size&gt;/</code> locally for <code>comparison.md</code>, <code>baseline.csv</code> and <code>candidate.csv</code>. Repeat a surprising measurement on a quiet machine. Runner times have no pass threshold. The fixtures live under <code>.github/</code>, outside package checks.</p>
 <ul><li>Full builds record and verify 100,000 64-byte files in 100 directories and three 128 MiB files. A separate archive has 40,000 empty files. The explicit file group selects one path in that archive. Full verification uses its directory manifest. Corruption checks follow the timed reads.</li>
 <li>After warmup, three development builds in one session count completed <code><a href="https://fs.r-lib.org/reference/file_move.html" class="external-link">fs::file_move()</a></code> calls replacing ignore files. A generated history has 250 completed builds sharing a 10,000-file snapshot until one file changes in the last build. Default and explicit comparisons must agree.</li>
 <li>Two failures after capturing output lists and a successful retry share one session, with 5,000 files in each of three directories. Separate <code>clear-output: post</code> builds start with 20,000 files per directory. <code>memory</code> runs the installed code. The benchmark-only <code>disk</code> variant saves each list as uncompressed RDS and reads it back just before its comparison. Each script rewrites one file per directory. The harness checks that only the fresh results survive.</li>

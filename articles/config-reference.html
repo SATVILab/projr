@@ -2099,6 +2099,26 @@ pipeline hooks in selection order. Each hook runs once per phase.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td><code>settings.r.session</code></td>
+<td>
+<code>isolated</code> or <code>shared</code>
+</td>
+<td><code>isolated</code></td>
+<td>Start a process for each R script, hook and standalone R Markdown
+document. Sharing keeps one process per sequence and disables stage
+reuse. See <a href="scripts-and-hooks.html#r-sessions">R
+sessions</a>.</td>
+</tr>
+<tr class="even">
+<td><code>settings.r.startup</code></td>
+<td>
+<code>normal</code> or <code>exclude-user</code>
+</td>
+<td><code>normal</code></td>
+<td>Use ordinary site, project and home startup files. To keep only site
+and project files, choose <code>exclude-user</code>. See <a href="scripts-and-hooks.html#startup-files">startup files</a>.</td>
+</tr>
+<tr class="odd">
 <td><code>settings.r.version</code></td>
 <td>Quoted, comma-separated numeric version comparisons</td>
 <td>Unset</td>

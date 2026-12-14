@@ -1,16 +1,21 @@
 # Check if required packages for build are available
 
-Checks if all packages required for the current project build are
-installed. Returns structured information about missing packages and
-installation commands.
-
-This is particularly useful in CI/CD environments where the installation
-commands need to be captured and executed programmatically.
+Check the selected build steps without installing software, fetching
+inputs or contacting publication destinations. The check uses the active
+project library, including the selected renv profile and any locked tool
+versions. Inspection uses the calling R version and looks for Python and
+uv on disk. Only an approved build runs configured executables to check
+the child R version, Python modules and uv. During development, missing
+production-only requirements are optional. Actual builds use
+`settings.build-dependencies.install` to ask interactively (the
+default), always install or never install missing build tools.
+`PROJR_AUTO_INSTALL=TRUE` or `FALSE` overrides that policy in both
+modes.
 
 ## Usage
 
 ``` r
-projr_build_check_packages(profile = NULL)
+projr_build_check_packages(profile = NULL, dev = FALSE, all_remotes = FALSE)
 ```
 
 ## Arguments
@@ -20,18 +25,27 @@ projr_build_check_packages(profile = NULL)
   character. `projr` profile to use. Default is NULL (use current
   profile).
 
+- dev:
+
+  logical. Check development steps and include a separate production
+  preview. The default checks the configured production build.
+
+- all_remotes:
+
+  logical. Include clients for unused registered remotes and the
+  optional GitHub client in this check.
+
 ## Value
 
 A list with the following elements:
 
 - available:
 
-  Logical. TRUE if all required packages are installed, FALSE otherwise.
+  Logical. TRUE when selected requirements are satisfied.
 
 - missing:
 
-  Character vector of missing package names. Empty if all packages are
-  available.
+  Character vector of missing or incompatible R packages.
 
 - install_cmds:
 
@@ -40,7 +54,11 @@ A list with the following elements:
 
 - message:
 
-  Character. Human-readable message about package status.
+  Character. Package status and any missing external tools.
+
+- production:
+
+  With `dev = TRUE`, the corresponding result for production.
 
 ## Examples
 
@@ -69,7 +87,7 @@ projr_build_check_packages()
 #> character(0)
 #> 
 #> $message
-#> [1] "No additional packages are required for the build."
+#> [1] "All required packages are installed."
 #> 
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

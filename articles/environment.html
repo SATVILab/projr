@@ -325,9 +325,14 @@ clearing. It takes precedence over <code>build.clear-output</code> in
 <p><code>PROJR_LOG_DETAILED</code> controls detailed <code>.qmd</code>
 log files under <code>.projr/logs/</code> at the project root. Build
 history (<code>builds.md</code>) is always maintained.</p>
-<p><code>PROJR_AUTO_INSTALL</code> auto-installs missing R packages, and
-uv when projr needs it, without prompting. When unset, interactive
-sessions prompt the user; non-interactive sessions error.</p>
+<p><code>PROJR_AUTO_INSTALL</code> overrides
+<code>settings.build-dependencies.install</code> in development and
+production. <code>TRUE</code> installs missing build requirements,
+including uv when needed. <code>FALSE</code> disables installation. When
+unset, builds follow the YAML policy, which defaults to asking once
+during interactive preparation. Unattended builds under that default
+stop with instructions for required tools. Production-only tools remain
+optional during development.</p>
 <p><code>PROJR_PYTHON</code> names the Python that runs <code>.py</code>
 build scripts and hooks. It overrides <code>settings.python.path</code>
 in your Git-ignored <code>_projr-local.yml</code>. With neither set,

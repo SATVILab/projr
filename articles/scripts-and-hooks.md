@@ -33,6 +33,65 @@ dev:
     - quick-test.qmd
 ```
 
+### R sessions
+
+By default each R script, hook and standalone R Markdown document starts
+a fresh noninteractive R process. Load the packages and source the
+helpers each file uses. Call package functions such as
+[`projr::projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md)
+with the package name, or use
+[`library(projr)`](https://satvilab.github.io/projr/) in the script. The
+process inherits the prepared build environment and library paths. Your
+console objects and attached packages stay in the console.
+
+Scripts and hooks run in the analysis process’s global environment.
+Standalone R Markdown uses that same environment for chunks unless you
+pass `envir` through `args_engine`. A helper defined by
+`source("helpers.R")` can therefore read objects created in a setup
+chunk. The build resets the working directory to the project root before
+each step. Document engines retain their own execution directories.
+
+If an existing project relies on objects, options, attached packages or
+[`Sys.setenv()`](https://rdrr.io/r/base/Sys.setenv.html) from earlier R
+steps, enable sharing explicitly.
+
+``` yaml
+settings:
+  r:
+    session: shared
+```
+
+Sequential R steps then share one analysis process across stages. Every
+stage runs because a skipped stage could leave the workspace incomplete.
+Each parallel branch gets its own process for its sequential R steps,
+even with scheduling disabled. All branches start with a copy of the
+environment variables and library paths at group entry. They receive no
+R objects or attached packages from that workspace. The original R
+process resumes after the group and receives no changes from the
+branches. Pass results between branches and the main sequence through
+files.
+
+Python always starts a new process. In shared mode it inherits
+environment changes from earlier R steps in the same sequence, including
+changes made before entering a parallel group. It cannot see R objects
+or options. Changes in Python do not propagate to later steps.
+
+### Startup files
+
+`settings.r.startup: normal` uses R’s usual site files and chooses a
+project or home file separately for `.Renviron` and `.Rprofile`. A
+nonempty `R_ENVIRON_USER` or `R_PROFILE_USER` selects that file
+explicitly. Empty selectors, including those inherited from
+`R --vanilla`, allow normal lookup.
+
+Set `settings.r.startup: exclude-user` to keep site files and use only
+the checkout’s `.Renviron` and `.Rprofile` for the two user files. This
+replaces explicit user-file paths, skips home fallbacks and retains
+project renv activation. It cannot remove settings or environment
+variables already inherited from your launching session. Quarto and
+Bookdown manage their own rendering processes and may apply additional
+startup rules.
+
 ### Parallel script groups
 
 Suppose your analysis fits two models and summarises each. Group their
@@ -290,12 +349,10 @@ production builds. Unlike scripts, there is no fallback between them.
 
 ### Execution details
 
-Hooks within a stage run in the order listed. R hooks and scripts share
-the build’s R process, with a fresh evaluation environment for each
-file. Options, loaded packages and objects placed in that process’s
-global workspace can be used by later R steps in the same build. Each
-Python hook runs in its own Python process. Use files to pass data
-between processes.
+Hooks within a stage run in the order listed. The [R session
+policy](#r-sessions) applies to hooks as well as scripts. Each Python
+hook runs in its own Python process. Use files to pass data between
+processes.
 
 Where hooks run in the build flow:
 

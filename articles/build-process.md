@@ -207,10 +207,21 @@ into a temporary library for that render. Call
 to preview optional defaults for your R environment file. In an
 interactive session, confirm the indicated path to append the entries.
 
-Build hooks, R scripts and standalone R Markdown renders share a
-separate R session for each build. Load packages and source helpers in
-project code. Changes to the build session’s objects, options and
-library paths stay in that session.
+Each R hook, script and standalone R Markdown render starts in a fresh R
+session by default. Load packages and source helpers in each file.
+Projects that rely on state across sequential steps can enable
+[`settings.r.session: shared`](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#r-sessions).
+
+The production record keeps `session_info` for the process running projr
+and `r_analysis` for the R processes running these steps. Each entry in
+`r_analysis$steps` identifies a step and gives one-based indices into
+`inventories` and `changes`. The inventory lists R and loaded package
+versions before the step. The changes list records packages loaded,
+unloaded or changed in version by the end of the step. Packages loaded
+and unloaded within one step can go undetected. These observations
+cannot replace a dependency lockfile. The detailed run log includes
+observations for later steps such as the post-build hook, after the
+build record is complete.
 
 ### Stage 1: Pre-Build
 
@@ -247,12 +258,16 @@ configuration outside Git, it disables automatic commits.
 
 Run
 [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
-at any time to check package requirements. Production builds also check
-for `rmarkdown` when the project contains `README.Rmd`, even if the
-selected scripts are all R files or the list is empty. A README that
-uses the project package also requires `pkgbuild`. Set
-`build.readme: false` to skip the README render and its dependency
-checks.
+to inspect the configured production build. Use `dev = TRUE` to check
+development requirements and preview production tools separately.
+Installations follow the [build requirements
+policy](https://satvilab.github.io/projr/articles/configuration.html#build-requirements).
+A build verifies required installations before the first hook.
+Production builds also check for `rmarkdown` when the project contains
+`README.Rmd`, even if the selected scripts are all R files or the list
+is empty. A README that uses the project package also requires
+`pkgbuild`. Set `build.readme: false` to skip the README render and its
+dependency checks.
 
 #### Remote destination preparation
 
@@ -505,9 +520,9 @@ with that CLI.
 
 #### Script execution
 
-R build scripts and hooks are sourced in the build’s separate R session,
-not in your own. Use
-[`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
+R scripts and hooks run in the global environment of their analysis
+process. Use
+[`projr::projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
 inside a script to write to the correct output directories. Python
 scripts and hooks run in a separate Python process from the project
 root, using `PROJR_PYTHON`, `python3` or `python`, and inherit the
@@ -516,7 +531,7 @@ build’s environment variables such as `PROJR_BUILD_VERSION`. See
 
 ``` r
 
-out_dir <- projr_path_get_dir("output", staged = TRUE)
+out_dir <- projr::projr_path_get_dir("output", staged = TRUE)
 write.csv(results, file.path(out_dir, "results.csv"))
 ```
 

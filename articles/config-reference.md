@@ -751,6 +751,8 @@ pipeline hooks in selection order. Each hook runs once per phase.
 
 | Key | Values | Default | Notes |
 |----|----|----|----|
+| `settings.r.session` | `isolated` or `shared` | `isolated` | Start a process for each R script, hook and standalone R Markdown document. Sharing keeps one process per sequence and disables stage reuse. See [R sessions](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#r-sessions). |
+| `settings.r.startup` | `normal` or `exclude-user` | `normal` | Use ordinary site, project and home startup files. To keep only site and project files, choose `exclude-user`. See [startup files](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#startup-files). |
 | `settings.r.version` | Quoted, comma-separated numeric version comparisons | Unset | Both the calling and child R must satisfy every comparison. `"4.4"` includes all 4.4 patches. `"4.4.0"` pins one patch. |
 | `settings.r.path` | Path to Rscript | Calling R installation | Put in your Git-ignored `_projr-local.yml`. Selects the installation for child R sessions, including Bookdown and reproduction. |
 | `settings.python.version` | Quoted, comma-separated numeric version comparisons | Unset | Checked for every build when set. Quote `"3.10"` to select any 3.10 patch. |

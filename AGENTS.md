@@ -429,6 +429,19 @@ library and restore the calling session on exit.
   `quarto` on `PATH`) via `processx`, mapping `args_engine` options to
   CLI flags and accepting either the package or the CLI in dependency
   checks.
+- Start a noninteractive Rscript process for each R script, hook and
+  standalone R Markdown document by default
+  (`settings.r.session: isolated`). Evaluate user code in its global
+  environment unless `args_engine` supplies a render environment.
+  `shared` keeps one analysis process per sequence across stages and
+  disables reuse. Copy environment variables and library paths once on
+  entry to a parallel group, isolate each branch at every worker count
+  and resume the outer process afterwards. Keep stage checks independent
+  of analysis state. Use normal R startup by default.
+  `settings.r.startup: exclude-user` selects only project user files,
+  retaining site files and project renv. Record deduplicated package
+  inventories and changes under `r_analysis`, and use the detailed log
+  for steps after recording.
 - Keep `args_engine` as the public build argument. Count distinct
   selected build engines. One engine accepts flat options even across
   repeated documents. With several engines, require named option lists
@@ -595,8 +608,23 @@ library and restore the calling session on exit.
   a development build that starts on the version of the last completed
   production build first sets its development successor. They may use
   the version in `@version` templates.
-- Production package checks include `rmarkdown` for a root `README.Rmd`,
-  and `pkgbuild` when it uses its own project package.
+- Use the selected steps, active hooks and effective source and
+  destination cues to check build requirements in both modes. Check
+  physical packages in the selected library even when the caller has
+  already loaded them. Inspect production-only dependencies during
+  development without requiring credentials or contacting destinations.
+  Keep those extras optional. Obey `settings.build-dependencies.install`
+  (`ask`, `always` or `never`) with `PROJR_AUTO_INSTALL` taking
+  precedence. Ask once during preparation, use the selected renv
+  lockfile for pinned installations and verify the results. Never
+  auto-install during replay. Record production tool versions under
+  `build_tools` and leave `_dependencies.R` alone during builds.
+- Generate roxygen documentation only for a named package with tagged R
+  sources. Check Depends, Imports, LinkingTo and the selected Suggests
+  for documentation, output packages and temporary README packages.
+  Check vignette builders, engines and executables only when building
+  vignettes. Production package checks include `rmarkdown` for a root
+  `README.Rmd`, and `pkgbuild` when it uses its own project package.
   `build.readme: false` skips the README render and those dependencies.
   When using command-line Git with the usethis README hook, check
   whether the staged README files would cause it to reject a commit
@@ -985,11 +1013,11 @@ default ordinary archive layout and its existing histories readable.
 | Package | Purpose |
 |----|----|
 | `renv` | Reproducible dependency management |
-| `callr` | Run replayed scripts and hooks in an R session with the analysis libraries |
+| `callr` | Run isolated setup, replay and Bookdown processes |
 | `yaml` ≥ 2.3.4 | Read/write `_projr.yml` |
 | `jsonlite` | JSON serialisation |
 | `curl` | All GitHub API and release-asset requests, through [`.gh_request()`](https://satvilab.github.io/projr/reference/dot-gh_request.md) (`R/github-request.R`), including reads from a restored renv library |
-| `processx` | Run external commands (git, Python, uv) |
+| `processx` | Run analysis R sessions and external commands (git, Python, uv) |
 | `gitcreds` | Read GitHub tokens from git’s credential store |
 | `askpass` | Hidden token prompts |
 | `rprojroot` | Reliable project-root detection |
@@ -1260,11 +1288,12 @@ Internal functions (`.` prefix) must **not** have `@export`.
 
 ### Commits / PRs
 
-- For a stable package release, merge its three-part `DESCRIPTION`
-  version into `main`. The release workflow publishes the matching
-  `vX.Y.Z` GitHub Release with the `R CMD build` source tarball. Tag
-  pushes and the manual version/bump workflow also support publication.
-  Keep released version tags fixed.
+- When publication resumes, follow [package release
+  verification](https://satvilab.github.io/projr/test-strategy.html#package-release-verification).
+  A stable three-part version change on `main` or a matching tag push
+  starts candidate checks. Publish only the tested tarball, keep
+  released version tags fixed and use a fresh manual run for tag-only
+  repair.
 
 - Make **minimal, surgical changes** — change as few lines as possible.
 
@@ -1286,7 +1315,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 
 | Variable | Values | Purpose |
 |----|----|----|
-| `PROJR_AUTO_INSTALL` | `TRUE` / `FALSE` | Auto-install missing R packages without prompting |
+| `PROJR_AUTO_INSTALL` | `TRUE` / `FALSE` | Override build tool installation policy with always or never |
 | `PROJR_OUTPUT_LEVEL` | `none` / `std` / `debug` | Console verbosity |
 | `PROJR_CLEAR_OUTPUT` | `pre` / `post` / `never` | When to clear output dirs (overrides `build.clear-output`; default `never`) |
 | `PROJR_LOG_DETAILED` | `TRUE` / `FALSE` | Create detailed log files |

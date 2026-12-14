@@ -143,9 +143,13 @@ skips clearing. It takes precedence over `build.clear-output` in
 `.projr/logs/` at the project root. Build history (`builds.md`) is
 always maintained.
 
-`PROJR_AUTO_INSTALL` auto-installs missing R packages, and uv when projr
-needs it, without prompting. When unset, interactive sessions prompt the
-user; non-interactive sessions error.
+`PROJR_AUTO_INSTALL` overrides `settings.build-dependencies.install` in
+development and production. `TRUE` installs missing build requirements,
+including uv when needed. `FALSE` disables installation. When unset,
+builds follow the YAML policy, which defaults to asking once during
+interactive preparation. Unattended builds under that default stop with
+instructions for required tools. Production-only tools remain optional
+during development.
 
 `PROJR_PYTHON` names the Python that runs `.py` build scripts and hooks.
 It overrides `settings.python.path` in your Git-ignored
