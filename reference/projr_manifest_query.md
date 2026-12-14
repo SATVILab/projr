@@ -24,13 +24,15 @@ projr_manifest_last_change(version = NULL)
 
 - version_from:
 
-  character. Starting version (e.g., "0.0.1" or "v0.0.1"). If NULL, uses
-  the earliest version in the manifest.
+  character. Starting version with an optional `v` prefix, `"first"`,
+  `"latest"` or `"previous"` (the default). Here `"previous"` selects
+  the completed build immediately before `version_to`.
 
 - version_to:
 
-  character. Ending version (e.g., "0.0.2" or "v0.0.2"). If NULL, uses
-  the current project version.
+  character. Ending version with an optional `v` prefix, `"first"`,
+  `"latest"` (the default) or `"previous"`. Here `"previous"` selects
+  the completed build before the latest.
 
 - label:
 
@@ -118,6 +120,25 @@ inspect. Production builds record each directory's history under
 `.projr/manifests/`. Builds with identical filenames and file contents
 share one file list for that directory. Older projects can also be
 queried from their root `manifest.csv`.
+
+`projr_manifest_changes()` and
+[`projr_manifest_file_changed()`](https://satvilab.github.io/projr/reference/projr_manifest_file_query.md)
+now compare the two highest completed production versions in this
+checkout by default. Resolve the end first, then its predecessor, before
+filtering by label or filename. A build that reused a snapshot still
+counts. Without a preceding build the comparison stops with an error.
+Identical snapshots yield no changes and matching files are reported as
+unchanged. To compare the full history, use
+`projr_manifest_changes(version_from = "first", version_to = "latest")`.
+
+The checkout's
+[`projr_version_get()`](https://satvilab.github.io/projr/reference/projr_version_get.md)
+can be lower than the highest completed version.
+[`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
+uses the checkout's stable version by default, falling back to the build
+log for a development version.
+[`projr_buildlog()`](https://satvilab.github.io/projr/reference/projr_buildlog.md)
+selects the highest numbered JSON record by default.
 
 To retrieve the files recorded for a build, use
 [`projr_get_local()`](https://satvilab.github.io/projr/reference/projr_get.md)

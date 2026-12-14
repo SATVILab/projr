@@ -222,11 +222,18 @@ Key architectural patterns:
   [`projr_build_patch()`](https://satvilab.github.io/projr/reference/projr_build.md)).
 
 The public `projr_manifest_*()` functions read the current checkout’s
-history. A destination’s history reflects the builds it received. The
-same list of files can therefore have a different first recorded version
-in the checkout and in an archive. Compare the snapshot identifiers and
-verify the files when retrieving a build. Keep manifest queries local
-and use the retrieval and restore APIs for archive reads.
+history. Resolve both endpoints for
+[`projr_manifest_changes()`](https://satvilab.github.io/projr/reference/projr_manifest_query.md)
+and
+[`projr_manifest_file_changed()`](https://satvilab.github.io/projr/reference/projr_manifest_file_query.md)
+before filtering by label or file. Default to the two highest completed
+production versions, counting repeated snapshots. Report a missing
+predecessor and compare each path within its label. A destination’s
+history reflects the builds it received. The same list of files can
+therefore have a different first recorded version in the checkout and in
+an archive. Compare the snapshot identifiers and verify the files when
+retrieving a build. Keep manifest queries local and use the retrieval
+and restore APIs for archive reads.
 
 [`projr_reconcile()`](https://satvilab.github.io/projr/reference/projr_reconcile.md)
 (`R/reconcile.R`) resolves Git merge conflicts in projr’s own

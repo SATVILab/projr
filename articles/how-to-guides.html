@@ -435,9 +435,16 @@ profile.</p>
 implementation. Both approaches produce the same hashes at any core
 count, so changing either setting preserves the directory version for
 unchanged files.</p>
-<p>Compare two versions:</p>
+<p>By default, <code><a href="../reference/projr_manifest_query.html">projr_manifest_changes()</a></code> and
+<code><a href="../reference/projr_manifest_file_query.html">projr_manifest_file_changed()</a></code> now compare the two highest
+completed production versions in this checkout. With builds 1.0.0, 1.2.0
+and 2.0.0, the default compares 1.2.0 with 2.0.0. Setting only
+<code>version_to = "1.2.0"</code> compares 1.0.0 with 1.2.0. A missing
+predecessor raises an error. Comparing two identical snapshots returns
+zero changes.</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span><span class="st">"0.0.1"</span>, <span class="st">"0.0.2"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span>version_from <span class="op">=</span> <span class="st">"first"</span>, version_to <span class="op">=</span> <span class="st">"latest"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span><span class="st">"0.0.1"</span>, <span class="st">"0.0.2"</span>, label <span class="op">=</span> <span class="st">"output"</span><span class="op">)</span></span></code></pre></div>
 <p>Track files across a range of versions:</p>
 <div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
@@ -450,9 +457,7 @@ can include builds that reused earlier files.</p>
 <span><span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_last_change</a></span><span class="op">(</span><span class="st">"0.0.3"</span><span class="op">)</span></span></code></pre></div>
 <p>Practical example — detect raw data changes since a release:</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">raw_changes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span></span>
-<span>  <span class="st">"0.1.0"</span>, <span class="fu"><a href="../reference/projr_version_get.html">projr_version_get</a></span><span class="op">(</span><span class="op">)</span>, label <span class="op">=</span> <span class="st">"raw-data"</span></span>
-<span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">raw_changes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/projr_manifest_query.html">projr_manifest_changes</a></span><span class="op">(</span>version_from <span class="op">=</span> <span class="st">"0.1.0"</span>, label <span class="op">=</span> <span class="st">"raw-data"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">raw_changes</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="st">"Raw data has changed - outputs may need regeneration"</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>

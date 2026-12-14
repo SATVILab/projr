@@ -440,11 +440,20 @@ Set `approach: legacy` to use the historical R implementation. Both
 approaches produce the same hashes at any core count, so changing either
 setting preserves the directory version for unchanged files.
 
-Compare two versions:
+By default,
+[`projr_manifest_changes()`](https://satvilab.github.io/projr/reference/projr_manifest_query.md)
+and
+[`projr_manifest_file_changed()`](https://satvilab.github.io/projr/reference/projr_manifest_file_query.md)
+now compare the two highest completed production versions in this
+checkout. With builds 1.0.0, 1.2.0 and 2.0.0, the default compares 1.2.0
+with 2.0.0. Setting only `version_to = "1.2.0"` compares 1.0.0 with
+1.2.0. A missing predecessor raises an error. Comparing two identical
+snapshots returns zero changes.
 
 ``` r
 
-projr_manifest_changes("0.0.1", "0.0.2")
+projr_manifest_changes()
+projr_manifest_changes(version_from = "first", version_to = "latest")
 projr_manifest_changes("0.0.1", "0.0.2", label = "output")
 ```
 
@@ -469,9 +478,7 @@ Practical example — detect raw data changes since a release:
 
 ``` r
 
-raw_changes <- projr_manifest_changes(
-  "0.1.0", projr_version_get(), label = "raw-data"
-)
+raw_changes <- projr_manifest_changes(version_from = "0.1.0", label = "raw-data")
 if (nrow(raw_changes) > 0) {
   message("Raw data has changed - outputs may need regeneration")
 }
