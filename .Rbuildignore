@@ -45,3 +45,5 @@
 ^SECURITY\.md$
 ^CONTRIBUTING\.md$
 ^CODE_OF_CONDUCT\.md$
+^\.worktrees$
+^\.comp$
