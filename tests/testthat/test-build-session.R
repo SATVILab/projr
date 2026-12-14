@@ -85,6 +85,35 @@ test_that("a build shares R state across its steps and keeps it out of the calle
   expect_false(file.exists(file.path(project, ".projr/build.lock")))
 })
 
+test_that("R step handoffs retry only the open of a temporarily busy file", {
+  path <- withr::local_tempfile()
+  saveRDS(42L, path)
+  read_step <- .analysis_read
+  environment(read_step) <- environment()
+  attempts <- 0L
+  gzfile <- function(...) {
+    attempts <<- attempts + 1L
+    if (attempts == 1L) {
+      warning("Permission denied")
+      stop("cannot open the connection")
+    }
+    base::gzfile(...)
+  }
+  expect_identical(read_step(path), 42L)
+  expect_identical(attempts, 2L)
+
+  writeLines("invalid", path)
+  expect_error(read_step(path))
+  expect_identical(attempts, 3L)
+
+  gzfile <- function(...) {
+    warning("Permission denied")
+    stop("cannot open the connection")
+  }
+  error <- expect_error(read_step(path), "Permission denied")
+  expect_match(conditionMessage(error), path, fixed = TRUE)
+})
+
 test_that("read-only UUID paths leave the session options alone", {
   project <- withr::local_tempdir()
   withr::local_dir(project)
