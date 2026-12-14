@@ -213,9 +213,23 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
     }),
     task
   )
-  # Empty selectors inherited from --vanilla suppress ordinary .Renviron lookup.
   env <- Sys.getenv()
-  env <- env[!names(env) %in% c("R_ENVIRON", "R_ENVIRON_USER") | nzchar(env)]
+  # callr::rscript() and R CMD check can leave callr's temporary files
+  # selecting the parent's profile again, even without CALLR_IS_RUNNING.
+  wrappers <- c(R_ENVIRON = "sev", R_ENVIRON_USER = "uev", R_PROFILE = "spr")
+  is_wrapper <- function(key, path = env[key]) {
+    pattern <- paste0("^callr-", wrappers[[key]], "-[[:xdigit:]]+$")
+    grepl(pattern, basename(path))
+  }
+  generated <- vapply(names(wrappers), is_wrapper, logical(1))
+  if (Sys.getenv("CALLR_IS_RUNNING") == "true" || sum(generated) >= 2L) {
+    for (key in names(wrappers)[generated]) {
+      backup <- Sys.getenv(paste0("CALLR_", key, "_BAK"))
+      env[key] <- if (is_wrapper(key, backup)) "" else backup
+    }
+  }
+  # Empty selectors inherited from --vanilla suppress ordinary startup lookup.
+  env <- env[!names(env) %in% names(wrappers) | nzchar(env)]
   overrides <- c(
     callr::rcmd_safe_env(),
     R_PROFILE_USER = startup,
