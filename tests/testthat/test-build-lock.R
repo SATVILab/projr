@@ -24,6 +24,21 @@ test_that("a build claim is exclusive and released by its owner only", {
   expect_true(file.exists(path))
 })
 
+test_that("claim release leaves a replacement directory link and its target alone", {
+  withr::local_envvar(PROJR_BUILD_LOCK = NA)
+  root <- withr::local_tempdir()
+  state <- dirname(.build_lock_path(root))
+  moved <- file.path(root, "moved")
+  release <- .build_lock_acquire(root)
+  expect_true(file.rename(state, moved))
+  if (!suppressWarnings(file.symlink(moved, state))) {
+    skip("directory links unavailable")
+  }
+  release()
+  expect_true(fs::link_exists(state))
+  expect_true(file.exists(file.path(moved, "build.lock")))
+})
+
 test_that("only helpers can reuse a build claim in the same session", {
   withr::local_envvar(PROJR_BUILD_LOCK = NA)
   root <- withr::local_tempdir()
