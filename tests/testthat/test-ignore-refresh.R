@@ -310,7 +310,7 @@ test_that("both build commits keep newly generated root data out of Git", {
     project,
     {
       git <- function(...) {
-        strsplit(processx::run("git", c(...))$stdout, "\n")[[1L]]
+        strsplit(processx::run("git", c(...))$stdout, "\r?\n")[[1L]]
       }
       git("init", "--quiet")
       writeLines("original", "tracked.csv")
@@ -437,7 +437,7 @@ test_that("a linked .gitignore cannot silently expose generated data", {
   expect_true(fs::link_exists(".gitignore"))
   expect_identical(readLines("shared-ignore"), "manual.csv")
 
-  unlink(".gitignore")
+  fs::link_delete(".gitignore")
   writeLines(
     c(
       "unlink('.gitignore')",
@@ -450,6 +450,7 @@ test_that("a linked .gitignore cannot silently expose generated data", {
     projr_build_patch(project = project),
     "symbolic link at .gitignore"
   )
+  fs::link_delete(".gitignore")
   expect_true(file.exists("private.csv"))
   expect_identical(git("rev-parse", "HEAD"), initial)
   expect_identical(git("ls-files", "--", "private.csv"), "")
