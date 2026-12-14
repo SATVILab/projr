@@ -87,6 +87,12 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     elem_default <- yml_projr_root_default[[nm]]
     elem_profile <- yml_projr_profile[[nm]]
     elem_local <- yml_projr_local[[nm]]
+    top <- elem_local %||% elem_profile %||% elem_default
+    # Only mappings have keys to combine. Whole selections below can also
+    # be mappings, or an explicit empty list overriding inherited values.
+    if (!is.list(top) || (length(top) && is.null(names(top)))) {
+      return(top)
+    }
     if (
       nm == "scripts" &&
         ((length(parents) == 1L && parents %in% c("build", "dev")) ||
@@ -96,7 +102,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
             parents[[3L]] == "stages"))
     ) {
       # A profile chooses one ordered script sequence, including an explicit [].
-      return(elem_local %||% elem_profile %||% elem_default)
+      return(top)
     }
     if (
       (nm == "not_behind_remote" &&
@@ -109,58 +115,14 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
           length(parents) == 1L &&
           parents %in% c("build", "dev"))
     ) {
-      # A profile selects the complete set of archive titles to check.
-      return(elem_local %||% elem_profile %||% elem_default)
-    }
-    # A YAML sequence of mappings has no names to merge by: the
-    # highest-precedence one replaces the others whole, as for plain lists.
-    top <- elem_local %||% elem_profile %||% elem_default
-    if (is.list(top) && length(top) && is.null(names(top))) {
       return(top)
     }
-    # return early if highest-precedence element
-    # is not a list.
-    # Otherwise, make any lower-precedence elements
-    # NULL.
-    # if local is a list, then make others
-    # empty lists if not lists
-    if (is.list(elem_local)) {
-      if (!is.list(elem_profile)) {
-        elem_profile <- list()
-      }
-      if (!is.list(elem_default)) {
-        elem_default <- list()
-      }
-    } else {
-      # if elem_local is not a list and is not NULL,
-      # then simply return elem_local
-      if (!is.null(elem_local)) {
-        return(elem_local)
-      } else {
-        # if elem_local is not a list and is NULL,
-        # then consider what elem_profile is
-        if (is.list(elem_profile)) {
-          if (!is.list(elem_default)) {
-            elem_default <- list()
-          }
-        } else {
-          # if elem_profile is not a list and is not NULL,
-          # then simply return elem_profile
-          if (!is.null(elem_profile)) {
-            return(elem_profile)
-          } else {
-            # if elem_profile is not a list and is NULL,
-            # then it must be that elem_default is not NULL
-            # (otherwise we would not have a name entry here)
-            if (!is.list(elem_default)) {
-              return(elem_default)
-            }
-          }
-        }
-      }
+    if (!is.list(elem_default)) {
+      elem_default <- NULL
     }
-    # carry on if no return has been made
-    # because the highest-precedence element was not a list
+    if (!is.list(elem_profile)) {
+      elem_profile <- NULL
+    }
     .yml_merge(elem_default, elem_profile, elem_local, c(parents, nm))
   }) |>
     stats::setNames(nm_vec)

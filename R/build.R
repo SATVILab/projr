@@ -707,6 +707,14 @@ projr_build_dev <- function(
             )
           }
         }
+        if (output_run && clear_output == "post") {
+          clear_key <- .build_clear_post_key()
+          on.exit(
+            .build_clear_post_forget(clear_key),
+            add = TRUE,
+            after = FALSE
+          )
+        }
         .build_pre(
           bump_component,
           msg,

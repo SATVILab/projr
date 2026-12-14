@@ -304,6 +304,57 @@ test_that("interpreter ranges use numeric versions and validate configuration", 
   expect_warning(projr_yml_check(), "Git-ignored _projr-local.yml.*_projr.yml")
 })
 
+test_that("version comparisons use the precision supplied in each condition", {
+  check <- function(version, range) {
+    settings <- list(
+      version = range,
+      rules = .interpreter_rules(range, "version")
+    )
+    .interpreter_check(version, settings, "Interpreter")
+  }
+  for (range in c("4", "4.4", "=4.4", "==4.4", ">=4.4", "<=4.4", ">4.4.0")) {
+    expect_no_error(check("4.4.3", range))
+  }
+  for (range in c("4.4.0", "!=4.4", ">4.4", "<4.4", ">=4.2, !=4.4, <4.6")) {
+    expect_error(check("4.4.3", range), "required range")
+  }
+  expect_no_error(check("4.4.0", "4.4.0"))
+  expect_no_error(check("4.5.0", ">4.4"))
+  expect_no_error(check("4.5.1", ">=4.2, !=4.4, <4.6"))
+  expect_error(check("4.40.0", "4.4"), "required range")
+  expect_error(check("5.0.0", "4"), "required range")
+  expect_no_error(check("3.10.12", "3.10"))
+  expect_error(check("3.1.9", "3.10"), "required range")
+})
+
+test_that("a configured child R outside the caller's minor series stops before writes", {
+  project <- .test_python_project(build = list(hooks = list(pre = "hook.R")))
+  withr::local_dir(project)
+  writeLines("stop('hook executed')", "hook.R")
+  current <- as.character(getRversion()[1L, 1:2])
+  yaml::write_yaml(
+    list(
+      settings = list(
+        r = list(
+          version = current,
+          path = .r_interpreter(list())$rscript
+        )
+      )
+    ),
+    "_projr-local.yml"
+  )
+  child <- .r_interpreter
+  local_mocked_bindings(.r_interpreter = function(settings) {
+    result <- child(settings)
+    result$version <- "99.0.1"
+    result
+  })
+  before <- list.files(all.files = TRUE)
+  expect_error(projr_build_patch(project = project), "Child R version 99.0.1")
+  expect_identical(list.files(all.files = TRUE), before)
+  expect_identical(readLines("VERSION"), "0.0.1")
+})
+
 test_that("local interpreter paths and Python environment overrides take precedence", {
   project <- .test_python_project()
   withr::local_dir(project)
