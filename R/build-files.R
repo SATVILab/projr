@@ -76,7 +76,13 @@
   stats::setNames(stamps, paths)
 }
 
-.build_files_preflight <- function(engines, stages, is_dev, args) {
+.build_files_preflight <- function(
+  engines,
+  stages,
+  is_dev,
+  args,
+  readme = FALSE
+) {
   if (inherits(engines, "error")) {
     return(invisible(NULL))
   }
@@ -97,10 +103,13 @@
     use.names = FALSE
   )
   .dir_check_overlaps(scripts = c(scripts, stage_files))
+  if (readme) {
+    .files_check_docs(.readme_render_outputs(), "README.Rmd", stage_files)
+  }
   if (!length(.yml_files_get())) {
     return(invisible(NULL))
   }
-  .files_check(scripts = scripts)
+  .files_check(scripts = scripts, stage_files = stage_files)
   root <- .path_get()
   for (i in which(names(engines) %in% .standalone_document_engines())) {
     engine <- names(engines)[[i]]
@@ -136,19 +145,24 @@
   invisible(NULL)
 }
 
-.files_check_docs <- function(targets) {
-  paths <- .files_paths(.yml_files_get())
+.files_check_docs <- function(
+  targets,
+  producer = "Rendered output",
+  inputs = NULL
+) {
+  paths <- c(.files_paths(.yml_files_get()), inputs)
   if (!length(paths) || !length(targets)) {
     return(invisible(NULL))
   }
-  paths <- tolower(file.path(.path_get(), paths))
+  absolute <- tolower(fs::path_abs(paths, start = .path_get()))
   for (target in tolower(fs::path_abs(targets, start = .path_get()))) {
-    if (
-      any(.path_within(paths, target) | startsWith(target, paste0(paths, "/")))
-    ) {
+    conflict <- .path_within(absolute, target) |
+      startsWith(target, paste0(absolute, "/"))
+    if (any(conflict)) {
       stop(
-        "Rendered output conflicts with a declared file: ",
-        target,
+        producer,
+        " conflicts with a declared file: ",
+        paths[conflict][[1L]],
         call. = FALSE
       )
     }

@@ -170,15 +170,16 @@
   ))
 }
 
+.readme_render_outputs <- function() {
+  .path_get(paste0(
+    "README",
+    c(".md", ".knit.md", ".utf8.md", "_files", "_cache")
+  ))
+}
+
 .readme_render_path <- function() {
   root <- .path_get()
-  paths <- file.path(
-    root,
-    paste0(
-      "README",
-      c(".Rmd", ".md", ".knit.md", ".utf8.md", "_files", "_cache")
-    )
-  )
+  paths <- c(file.path(root, "README.Rmd"), .readme_render_outputs())
   .project_write_path(paths, root)
   for (dir in paths[dir.exists(paths)]) {
     links <- fs::dir_ls(dir, recurse = TRUE, all = TRUE, type = "symlink")

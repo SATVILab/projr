@@ -553,6 +553,81 @@ test_that("build preflight protects declared stage input files inside docs or ou
   expect_identical(readLines("docs/params.txt"), "alpha")
 })
 
+test_that("stage parameters can be raw files but not declared outputs", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("writeLines('ran', 'marker')", "pre.R")
+  writeLines("writeLines(readLines('params.txt'), 'fit/estimate')", "run.R")
+  dir.create("fit")
+  input <- charToRaw("alpha\r\n")
+  writeBin(input, "params.txt")
+  config <- c(
+    "directories: {cache-fit: {path: fit}}",
+    "pipelines:",
+    "  study:",
+    "    stages:",
+    "      estimate: {scripts: run.R, files: [params.txt], outputs: [cache-fit]}",
+    "build:",
+    "  git: false",
+    "  renv: never",
+    "  pipeline: study",
+    "  hooks: {pre: pre.R}"
+  )
+  writeLines(
+    c(config, "files: {output: {paths: [params.txt], missing: ignore}}"),
+    "_projr.yml"
+  )
+  for (policy in c("pre", "post")) {
+    expect_error(
+      projr_build_patch(project = root, clear_output = policy),
+      "Stage input.*params[.]txt.*output"
+    )
+    expect_false(file.exists("marker"))
+    expect_false(file.exists("VERSION"))
+    expect_identical(readBin("params.txt", "raw", 100), input)
+  }
+
+  writeLines(c(config, "files: {raw: params.txt}"), "_projr.yml")
+  expect_true(projr_build_patch(project = root, clear_output = "post"))
+  expect_identical(readLines("fit/estimate"), "alpha")
+  expect_identical(readBin("params.txt", "raw", 100), input)
+})
+
+test_that("only an active README render reserves intermediates and assets", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("writeLines('ran', 'marker')", "pre.R")
+  writeLines("# Study", "README.Rmd")
+  dir.create("README_cache")
+  input <- charToRaw("original\r\n")
+  config <- c(
+    "build:",
+    "  git: false",
+    "  renv: never",
+    "  scripts: []",
+    "  hooks: {pre: pre.R}"
+  )
+  for (path in c("README_cache/model.rds", "README.knit.md")) {
+    writeBin(input, path)
+    lines <- c(config, paste("files: {raw:", path, "}"))
+    writeLines(lines, "_projr.yml")
+    expect_error(
+      projr_build_patch(project = root),
+      paste0("README.Rmd.*", path)
+    )
+    expect_false(file.exists("marker"))
+    expect_false(file.exists("VERSION"))
+    expect_identical(readBin(path, "raw", 100), input)
+  }
+
+  expect_true(projr_build_dev(project = root))
+  writeLines(append(lines, "  readme: false", after = 1), "_projr.yml")
+  expect_true(projr_build_patch(project = root))
+  expect_identical(readBin("README.knit.md", "raw", 100), input)
+})
+
 test_that("Quarto preflight ignores unselected markdown files inside docs", {
   skip_if(.is_test_select())
   root <- withr::local_tempdir()

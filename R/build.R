@@ -550,7 +550,8 @@ projr_build_dev <- function(
     engines,
     stages,
     !output_run,
-    if (!inherits(engines, "error")) args_by_engine
+    if (!inherits(engines, "error")) args_by_engine,
+    readme = .build_readme_rmd_render_check(output_run)
   )
   if (!output_run && length(.build_files_outputs())) {
     .cli_info(

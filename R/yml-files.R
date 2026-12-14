@@ -219,7 +219,7 @@ projr_path_get_files <- function(
   unique(c(unlist(selected, use.names = FALSE), hooks))
 }
 
-.files_check <- function(profile = NULL, scripts = NULL) {
+.files_check <- function(profile = NULL, scripts = NULL, stage_files = NULL) {
   groups <- .yml_files_get(profile)
   if (!length(groups)) {
     return(invisible(NULL))
@@ -269,6 +269,18 @@ projr_path_get_files <- function(
   output <- .files_paths(groups[.files_class(labels) == "output"])
   if (any(raw %in% output)) {
     stop("A file is declared as both raw and output.", call. = FALSE)
+  }
+  if (length(stage_files) && length(output)) {
+    inputs <- vapply(stage_files, .path_resolve_links, "", allow_broken = TRUE)
+    conflict <- tolower(file.path(root, output)) %in% tolower(inputs)
+    if (any(conflict)) {
+      stop(
+        "Stage input ",
+        output[conflict][[1L]],
+        " is also a declared output file.",
+        call. = FALSE
+      )
+    }
   }
   if (is.null(scripts)) {
     scripts <- .files_configured_scripts(profile)
