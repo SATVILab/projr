@@ -353,7 +353,7 @@ test_that("YAML rejects raw paths that resolve to the project root", {
 
   alias <- file.path(scratch, "v0.0.2")
   if (suppressWarnings(file.symlink(project, alias))) {
-    withr::defer(unlink(alias))
+    withr::defer(fs::link_delete(alias))
     config$directories[["raw-data"]]$path <- alias
     yaml::write_yaml(config, "_projr.yml")
     expect_error(projr_yml_check(), message, class = "projr_config_error")
@@ -376,7 +376,7 @@ test_that("raw paths are checked through symlinks to reserved directories", {
     suppressWarnings(file.symlink(fs::path_abs("man"), alias)),
     "Directory symlink unavailable"
   )
-  withr::defer(unlink(alias))
+  withr::defer(if (fs::link_exists(alias)) fs::link_delete(alias))
   writeLines("0.0.1", "VERSION")
   yaml::write_yaml(
     list(
@@ -413,7 +413,7 @@ test_that("raw paths are checked through symlinks to reserved directories", {
   proposed <- .version_run_onwards_get("patch", initial = "0.0.1")
   version_alias <- .version_v_add(proposed$desc[["run"]])
   expect_true(file.symlink(fs::path_abs("man"), version_alias))
-  withr::defer(unlink(version_alias))
+  withr::defer(fs::link_delete(version_alias))
   config <- yaml::read_yaml("_projr.yml")
   config$directories[["raw-data"]]$path <- "@version/input"
   yaml::write_yaml(config, "_projr.yml")
@@ -438,7 +438,7 @@ test_that("unversioned dev builds check expanded raw paths before fetching", {
     suppressWarnings(file.symlink(fs::path_abs("man"), alias)),
     "Directory symlink unavailable"
   )
-  withr::defer(unlink(alias))
+  withr::defer(if (fs::link_exists(alias)) fs::link_delete(alias))
 
   producer <- fs::dir_create(file.path(scratch, "producer"))
   staged <- fs::dir_create(file.path(
@@ -960,7 +960,7 @@ test_that("directory overlap checks protect sources, scripts, hooks, and managed
 
   # Symlink overlap is detected through link resolution
   if (suppressWarnings(file.symlink(fs::path_abs("data"), "linked-out"))) {
-    withr::defer(unlink("linked-out"))
+    withr::defer(fs::link_delete("linked-out"))
     writeLines(
       c(
         "directories:",
