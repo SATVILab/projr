@@ -42,7 +42,7 @@
       cached,
       interpreter_versions,
       python_environment,
-      quarto_profiles
+      quarto
     ) {
       .gha_check_python_environment(python_environment)
       .gha_reproduce_plan(
@@ -50,7 +50,7 @@
         baseline,
         renv_profile,
         interpreter_versions,
-        quarto_profiles
+        quarto
       )
     }
   )
@@ -61,7 +61,7 @@
   baseline,
   renv_profile,
   interpreter_versions,
-  quarto_profiles = NULL
+  quarto = NULL
 ) {
   env <- Sys.getenv()
   env <- env[grepl(
@@ -74,7 +74,7 @@
       baseline = baseline,
       renv_profile = renv_profile,
       interpreter_versions = interpreter_versions,
-      quarto_profiles = quarto_profiles,
+      quarto = quarto,
       env = stats::setNames(as.character(env), names(env))
     ),
     "/plan/build.rds"
@@ -196,7 +196,7 @@
       tempdir(),
       renv_profile = plan$renv_profile,
       interpreter_versions = plan$interpreter_versions,
-      quarto_profiles = plan$quarto_profiles,
+      quarto = plan$quarto,
       cellar = "/replay/cellar"
     )
     return(invisible(NULL))

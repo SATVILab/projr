@@ -788,3 +788,51 @@ test_that("named profiles select Quarto and renv independently without recursion
     })
   }
 })
+
+test_that("Quarto profile overrides keep rendered pages in the configured docs directory", {
+  skip_if(.is_test_cran())
+  skip_if_not(.build_quarto_available())
+  project <- withr::local_tempdir()
+  withr::local_envvar(c(
+    PROJR_PROFILE = NA,
+    PROJR_RUN_CONFIG = NA,
+    QUARTO_PROFILE = "publication"
+  ))
+  usethis::with_project(
+    project,
+    {
+      writeLines(
+        c(
+          "profile: research",
+          "directories: {docs: {path: docs}}",
+          "build: {git: false, scripts: index.qmd}"
+        ),
+        "_projr.yml"
+      )
+      writeLines("profile: {quarto: draft}", "_projr-research.yml")
+      writeLines("project: {type: website}", "_quarto.yml")
+      writeLines("website: {title: DraftPage}", "_quarto-draft.yml")
+      writeLines(
+        c(
+          "project: {output-dir: published}",
+          "website: {title: PublishedPage}"
+        ),
+        "_quarto-publication.yml"
+      )
+      writeLines("# A page", "index.qmd")
+      expect_true(projr_build_patch(project = project))
+      expect_identical(
+        projr_buildlog()$quarto_profiles$quarto_project,
+        "publication"
+      )
+      expect_false(file.exists("published/index.html"))
+      expect_true(any(grepl(
+        "PublishedPage",
+        readLines("docs/index.html", warn = FALSE),
+        fixed = TRUE
+      )))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})

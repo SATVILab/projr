@@ -222,23 +222,32 @@ test_that("the isolated analysis session shares hook state, renders nested docum
 
 test_that("replay recomputes frozen Quarto projects and restores their YAML bytes", {
   skip_if(.is_test_cran())
-  skip_if_not_installed("quarto")
-  skip_if_not(quarto::quarto_available())
+  skip_if_not(.build_quarto_available())
+  withr::local_envvar(c(QUARTO_PROFILE = "caller", PROJR_TEST_MARKER = NA))
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
     {
       writeLines(
         c(
+          "profile: {quarto: draft}",
           "directories:",
           "  cache: {path: cache}",
           "  docs: {path: site}",
-          "build: {scripts: report.qmd}"
+          "build: {scripts: [before.R, report.qmd]}"
         ),
         "_projr.yml"
       )
       contents <- "# keep this comment\r\nproject: {type: website}\r\nexecute: {freeze: true}\r\n"
       writeBin(charToRaw(contents), "_quarto.yml")
+      writeLines("website: {title: RecordedProfile}", "_quarto-report.yml")
+      writeLines("website: {title: DraftPage}", "_quarto-draft.yml")
+      writeLines("PROJR_TEST_MARKER=published", "_environment-publication")
+      writeLines("PROJR_TEST_MARKER=draft", "_environment-draft")
+      writeLines(
+        'writeLines(Sys.getenv(c("QUARTO_PROFILE", "PROJR_TEST_MARKER")), "selection")',
+        "before.R"
+      )
       writeLines(
         c(
           "---",
@@ -253,7 +262,30 @@ test_that("replay recomputes frozen Quarto projects and restores their YAML byte
       )
       for (value in c("first-run-data", "second-run-data")) {
         writeLines(value, "input.txt")
-        .reproduce_render("v1.2.3")
+        recorded <- identical(value, "first-run-data")
+        .reproduce_render(
+          "v1.2.3",
+          quarto = list(
+            profiles = list(
+              quarto_project = if (recorded) "report" else list()
+            ),
+            environment = list(
+              profiles = if (recorded) "publication" else list(),
+              variable = if (recorded) "publication" else ""
+            )
+          )
+        )
+        expect_identical(Sys.getenv("QUARTO_PROFILE"), "caller")
+        expect_identical(
+          readLines("selection"),
+          if (recorded) c("publication", "published") else c("", "")
+        )
+        page <- readLines("site/report.html", warn = FALSE)
+        expect_identical(
+          any(grepl("RecordedProfile", page, fixed = TRUE)),
+          recorded
+        )
+        expect_false(any(grepl("DraftPage", page, fixed = TRUE)))
         expect_true(any(grepl(
           value,
           readLines("site/report.html", warn = FALSE),
