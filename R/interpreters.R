@@ -40,11 +40,15 @@
   if (is.null(rules)) {
     return(invisible(NULL))
   }
-  actual <- numeric_version(version)
+  installed <- numeric_version(version)
+  components <- length(unclass(installed)[[1L]])
   ok <- vapply(
     seq_along(rules$operator),
     function(i) {
       target <- rules$version[i]
+      # Compare only the requested components, including explicit zeroes.
+      precision <- min(components, length(unclass(target)[[1L]]))
+      actual <- installed[1L, seq_len(precision)]
       switch(
         rules$operator[[i]],
         ">=" = actual >= target,
