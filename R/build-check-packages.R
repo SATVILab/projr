@@ -232,6 +232,11 @@ projr_build_check_packages <- function(
 
 .build_package_status <- function(plan) {
   versions <- .build_package_versions(plan$packages)
+  # A broken wrapper can still have a DESCRIPTION on disk. The renderer
+  # already selected the CLI instead when it could run without the wrapper.
+  if ("quarto" %in% plan$renderer && !.build_quarto_pkg_available()) {
+    versions[["quarto"]] <- NA_character_
+  }
   missing <- names(versions)[is.na(versions)]
   constraints <- plan$constraints
   issues <- character()
