@@ -435,8 +435,18 @@ test_that("overlapping sources must agree even when only one producer changes", 
     ),
     "_projr.yml"
   )
-  projr_source()
+  projr_source(cue = "if-empty")
   labels <- c("files-raw-a", "files-raw-b")
+  expect_identical(readLines("survey.csv"), "original")
+  expect_true(all(vapply(
+    labels,
+    function(label) {
+      !is.null(.source_record_read(label))
+    },
+    logical(1)
+  )))
+  unlink("survey.csv")
+  projr_source()
   before <- lapply(labels, .source_record_read)
   writeLines("changed", "../b/survey.csv")
   expect_error(projr_source(), "Sources disagree.*survey[.]csv")

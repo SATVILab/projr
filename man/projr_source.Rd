@@ -34,8 +34,8 @@ Development project, URL and Zenodo sources accept only \code{"latest"}.
 Pin a URL by checksum or a Zenodo download by record in the remote definition.}
 
 \item{cue}{Character. \code{"if-change"} (the default here), \code{"always"},
-\code{"if-empty"} or \code{"never"}. With \code{version = "current"}, \code{"if-empty"} fills
-missing file group members and skips populated directories. \code{"never"}
+\code{"if-empty"} or \code{"never"}. \code{"if-empty"} fills missing file group members,
+preserves existing members and skips populated directories. \code{"never"}
 skips the request before remote discovery.}
 
 \item{strategy}{Character. \code{"sync-diff"}, \code{"sync-purge"}, \code{"download-all"}
@@ -55,7 +55,9 @@ label. \code{from} is the remote's label (default: the configured one, else
 \code{label}). \code{root} is a folder inside it whose contents are installed
 without the \code{root} prefix. \code{files} lists globs relative to \code{root}: \code{*}
 and \verb{?} match within a folder, \verb{**} across folders, and a leading \code{!}
-excludes. See the \code{content} settings in \code{vignette("configuration")}.
+excludes. Files outside the selection stay on disk. Changing a pattern
+or the receiving group can require a new manifest lookup at the same
+version. See the \code{content} settings in \code{vignette("configuration")}.
 With \code{version = "current"}, \code{files} filters one file group using the
 checkout's manifest. Only matching files can be replaced. This restore
 keeps recorded paths and rejects \code{from}, \code{root}, directory filters and

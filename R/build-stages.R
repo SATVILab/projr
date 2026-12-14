@@ -4,12 +4,14 @@
   scripts,
   bump_component,
   profile,
-  quarto_profile = NULL
+  quarto_profile = NULL,
+  inspect_quarto = TRUE
 ) {
   if (!length(stages)) {
     return(.engines_get(
       .scripts_get(scripts, bump_component, profile),
-      quarto_profile
+      quarto_profile,
+      inspect_quarto
     ))
   }
   do.call(c, lapply(stages, `[[`, "engines")) %||% list()

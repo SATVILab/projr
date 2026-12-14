@@ -81,7 +81,8 @@ projr_reproduce <- function(
       renv_profile,
       cached,
       interpreter_versions,
-      python_environment
+      python_environment,
+      quarto
     ) {
       dependencies <- .reproduce_run(
         build$version,
@@ -89,7 +90,8 @@ projr_reproduce <- function(
         renv_profile = renv_profile,
         cached = cached,
         interpreter_versions = interpreter_versions,
-        python_environment = python_environment
+        python_environment = python_environment,
+        quarto = quarto
       )
       c(
         .reproduce_compare(baseline),
@@ -164,7 +166,19 @@ projr_reproduce <- function(
   on.exit(restore_context(), add = TRUE)
   Sys.setenv(PROJR_BUILD_HEAD = paste0("ref: refs/heads/", build$branch))
   record <- .buildlog_record(build$version)
+  quarto <- list(
+    profiles = record[["quarto_profiles"]],
+    environment = record[["quarto_environment"]]
+  )
   selection <- c(PROJR_PROFILE = paste(record$profile, collapse = ","))
+  if (length(quarto$environment) || length(quarto$profiles)) {
+    variable <- quarto$environment$variable %||% ""
+    selection["QUARTO_PROFILE"] <- if (nzchar(variable)) {
+      variable
+    } else {
+      NA_character_
+    }
+  }
   # Preserve step order, including one-off selections. Replay glob matches
   # by their recorded names so a later pipeline cannot join the build.
   steps <- record[["steps"]]
@@ -182,7 +196,9 @@ projr_reproduce <- function(
   baseline <- .reproduce_baseline(build$version, destination)
   check_dirs <- function() {
     if (inspect_sources) {
-      .reproduce_check_dirs()
+      .reproduce_check_dirs(.reproduce_sources(
+        quarto_profile = quarto$profiles[["quarto_project"]]
+      ))
     } else {
       .reproduce_check_dirs(sources = character())
     }
@@ -284,7 +300,8 @@ projr_reproduce <- function(
     renv_profile = renv_profile,
     cached = cached,
     interpreter_versions = record$interpreter_versions,
-    python_environment = record$python_environment
+    python_environment = record$python_environment,
+    quarto = quarto
   )
 }
 

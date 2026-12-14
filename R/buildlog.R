@@ -54,12 +54,16 @@
     yml = .buildlog_get_projr_yml(),
     profile = projr_profile_get(),
     quarto_profiles = quarto_profiles,
+    # Engine options can override the rendering profile without changing
+    # the selection used for _environment files or ordinary R scripts.
+    quarto_environment = .build_user_state$current$quarto_environment,
     renv_profile = .profile_renv_record(),
     interpreter_versions = .build_user_state$current$versions,
     python_environment = .python_environment_record(),
     pipeline = pipeline_log,
     destinations = destinations,
-    raw_sources = .buildlog_get_sources(),
+    raw_sources = .build_user_state$current$raw_sources %||%
+      .buildlog_get_sources(),
     system_resources = .buildlog_get_system_resources(),
     session_info = .buildlog_get_session_info()
   )

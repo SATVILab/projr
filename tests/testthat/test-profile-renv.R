@@ -168,8 +168,7 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
       before_libs <- .libPaths()
       writeLines(
         c(
-          "profile:",
-          "  renv: analysis",
+          "profile: research",
           "directories:",
           "  raw-data: {path: _raw_data}",
           "  cache: {path: _tmp}",
@@ -183,6 +182,7 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
         ),
         "_projr.yml"
       )
+      writeLines("profile: {renv: analysis}", "_projr-research.yml")
       .git_init()
       # Initialize a real renv profile ("analysis") with no root renv.lock
       withr::with_envvar(c(RENV_PROFILE = NA), {
@@ -224,6 +224,7 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
         "analysis"
       )
       record <- projr_buildlog()
+      expect_identical(record$profile, "research")
       expect_identical(record$renv_profile, "analysis")
 
       # Reproduce from the committed repo; caller RENV_PROFILE must stay unchanged

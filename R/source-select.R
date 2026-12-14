@@ -115,7 +115,13 @@
 
 # Select `paths` (relative to the remote label) under `root` and matching
 # `files`. Returns the remote paths, named by their installed paths.
-.source_select <- function(paths, root = NULL, files = NULL, context = "") {
+.source_select <- function(
+  paths,
+  root = NULL,
+  files = NULL,
+  context = "",
+  require_match = TRUE
+) {
   if (!is.null(root)) {
     under <- startsWith(paths, paste0(root, "/"))
     if (!any(under)) {
@@ -135,7 +141,7 @@
         relative,
         perl = TRUE
       )
-      if (!exclude && !any(matched)) {
+      if (require_match && !exclude && !any(matched)) {
         stop(
           context,
           ": ",
@@ -160,6 +166,45 @@
   if (!is.null(select[["root"]]) || !is.null(select[["files"]])) {
     select
   }
+}
+
+# On the receiving side the root has already been stripped. A pattern may
+# match a missing file, so require matches only against the source manifest.
+.source_scope <- function(source, label, paths) {
+  patterns <- .source_select_for(source, label)$files
+  if (is.null(patterns) || !length(paths)) {
+    return(paths)
+  }
+  selected <- .source_select(
+    unname(paths),
+    files = patterns,
+    require_match = FALSE
+  )
+  paths[paths %in% selected]
+}
+
+.source_receiver <- function(source, label) {
+  group <- .yml_files_get()[[label]]
+  if (!is.null(group)) {
+    .source_scope(source, label, unname(group$paths))
+  }
+}
+
+.source_selection_matches <- function(record, source, label) {
+  identical(record$from %||% label, .source_from(source, label)) &&
+    identical(record$selection, .source_selection_digest(source, label)) &&
+    identical(
+      unlist(record$receiver, use.names = FALSE),
+      .source_receiver(source, label)
+    )
+}
+
+.source_present <- function(source, label, local) {
+  paths <- .source_receiver(source, label)
+  if (is.null(paths)) {
+    return(length(local) > 0L)
+  }
+  all(paths %in% (names(local) %||% local))
 }
 
 # Identifies a selection in fetch records, so changing it counts as a change.
@@ -236,14 +281,12 @@
   list(type = type, definition = def, address = address)
 }
 
-.source_identity_key <- function(source, label, version) {
+.source_identity <- function(source) {
   type <- source$type
-  if (
-    type %in%
-      c("url", "zenodo") ||
-      identical(.source_project_def(source)$stage, "dev")
-  ) {
-    return(NULL)
+  if (type %in% c("url", "zenodo")) {
+    def <- .yml_get(NULL)$remotes[[type]][[source$title]]
+    def[c("get", "send", "token")] <- NULL
+    return(list(type = type, definition = def))
   }
   # Archive history is resolved in the consumer's current context. The pin
   # selects a producer version within that concrete archive.
@@ -253,7 +296,7 @@
       tryCatch(.restore_build_version(NULL), error = function(e) NULL)
   }
   def <- .yml_remote_definition(type, source$title)
-  identity <- tryCatch(
+  tryCatch(
     .source_remote_identity(
       type,
       source$title,
@@ -263,6 +306,17 @@
     ),
     error = function(e) NULL
   )
+}
+
+.source_identity_key <- function(source, label, version) {
+  if (
+    source$type %in%
+      c("url", "zenodo") ||
+      identical(.source_project_def(source)$stage, "dev")
+  ) {
+    return(NULL)
+  }
+  identity <- .source_identity(source)
   if (!is.null(identity)) {
     .stage_digest(list(
       identity,
@@ -271,4 +325,28 @@
       .source_selection_digest(source, label)
     ))
   }
+}
+
+# A verified unfiltered listing for the same root resolves a new pattern
+# without remote discovery. Never expand one filtered list into another.
+.source_cached_subset <- function(source, label, version) {
+  patterns <- .source_select_for(source, label)$files
+  if (is.null(patterns)) {
+    return(NULL)
+  }
+  source$select[[label]]$files <- NULL
+  key <- .source_identity_key(source, label, version)
+  record <- .content_cache_record_read(.content_cache_record("source", key))
+  if (is.null(record) || isTRUE(record$cas)) {
+    return(NULL)
+  }
+  paths <- .source_select(
+    names(record$files),
+    files = patterns,
+    context = label
+  )
+  record$files <- record$files[unname(paths)]
+  record$label_snapshot <- record$label_snapshot %||% record$snapshot
+  record$snapshot <- .source_files_snapshot(record$files)
+  record
 }

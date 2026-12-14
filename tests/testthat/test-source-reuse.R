@@ -1,0 +1,305 @@
+.test_reuse_project <- function(cache = FALSE, group = TRUE) {
+  root <- withr::local_tempdir(.local_envir = parent.frame())
+  withr::local_dir(root, .local_envir = parent.frame())
+  for (name in c("first", "second")) {
+    dir <- fs::dir_create(file.path(name, "output/v1.0.0/bundle"))
+    files <- file.path(dir, c("a.csv", "b.csv"))
+    writeLines(paste(name, "a"), files[1])
+    writeLines(paste(name, "b"), files[2])
+    .manifest_store_write(
+      data.frame(
+        label = "output",
+        version = "v1.0.0",
+        fn = file.path("bundle", basename(files)),
+        hash = unname(tools::md5sum(files))
+      ),
+      file.path(name, "manifests"),
+      NULL
+    )
+    writeLines("v1.0.0", file.path(name, "VERSION"))
+  }
+  label <- if (group) "files-raw" else "raw-data"
+  selection <- list(
+    version = "1.0.0",
+    content = stats::setNames(
+      list(list(from = "output", root = "bundle")),
+      label
+    )
+  )
+  config <- list(
+    remotes = list(
+      local = list(
+        sample = list(path = "first"),
+        full = list(path = "second"),
+        archive = list(path = "published")
+      )
+    ),
+    settings = list(`cache-content` = cache),
+    build = list(
+      git = FALSE,
+      steps = list(),
+      source = list(sample = selection),
+      dest = "archive"
+    )
+  )
+  if (group) {
+    config$files <- list(raw = "a.csv")
+  } else {
+    config$directories <- list(`raw-data` = list(path = "inputs"))
+  }
+  yaml::write_yaml(config, "_projr.yml")
+  config
+}
+
+.test_reuse_pin <- function(cache) {
+  config <- .test_reuse_project(cache)
+  projr_source()
+  expect_identical(readLines("a.csv"), "first a")
+  expect_false(file.exists("b.csv"))
+  config$files$raw <- c("a.csv", "b.csv")
+  .yml_set(config)
+  if (cache) {
+    expect_true(file.rename("first", "offline"))
+  }
+  projr_source()
+  expect_identical(readLines("b.csv"), "first b")
+  record <- .source_record_read("files-raw")
+  expect_identical(unlist(record$receiver), c("a.csv", "b.csv"))
+  expect_identical(unlist(record$written), "b.csv")
+  expect_setequal(names(record$files), config$files$raw)
+  if (!cache) {
+    expect_true(file.rename("first", "offline"))
+  }
+  expect_true(projr_source())
+  expect_true(file.rename("offline", "first"))
+
+  config$files$raw <- "a.csv"
+  .yml_set(config)
+  projr_source()
+  expect_identical(readLines("b.csv"), "first b")
+  expect_identical(names(.source_record_read("files-raw")$files), "a.csv")
+  config$files$raw <- c("a.csv", "b.csv")
+  config$build$source$sample$content$`files-raw`$files <- c("*.csv", "!a.csv")
+  config$build$source$sample$cue <- "if-change"
+  .yml_set(config)
+  writeLines("local edit", "a.csv")
+  if (cache) {
+    expect_true(file.rename("first", "offline"))
+  }
+  projr_build_patch(project = getwd())
+  expect_identical(readLines("a.csv"), "local edit")
+  expect_identical(list.files("published/files-raw/v0.0.1"), "b.csv")
+  first <- projr_manifest_file_history("b.csv", label = "files-raw")
+  expect_identical(first$fn, "b.csv")
+  config$build$source$sample$content$`files-raw`$files <- "a*.csv"
+  .yml_set(config)
+  expect_error(projr_source(), "local changes")
+  projr_source(conflict = "remote")
+  expect_identical(readLines("a.csv"), "first a")
+  expect_identical(readLines("b.csv"), "first b")
+  projr_build_patch(project = getwd())
+  expect_identical(list.files("published/files-raw/v0.0.2"), "a.csv")
+  expect_identical(list.files("published/files-raw/v0.0.1"), "b.csv")
+}
+
+test_that("a pinned file group tracks both selectors and publishes only selected files", {
+  .test_reuse_pin(FALSE)
+})
+
+test_that("cached source manifests can fill an expanded group offline", {
+  .test_reuse_pin(TRUE)
+})
+
+test_that("partial fetches preserve the previous origin and baseline for kept files", {
+  config <- .test_reuse_project()
+  projr_source()
+  writeLines("local edit", "a.csv")
+  config$files$raw <- c("a.csv", "b.csv")
+  names(config$build$source) <- "full"
+  .yml_set(config)
+  read_label <- .get_local_label
+  fetched <- NULL
+  local_mocked_bindings(.get_local_label = function(
+    source,
+    producer,
+    label,
+    version,
+    snap,
+    ...
+  ) {
+    fetched <<- snap$fetch
+    read_label(source, producer, label, version, snap, ...)
+  })
+  expect_warning(
+    projr_build_patch(project = getwd()),
+    "a.csv.*local:sample.*local:full.*if-empty"
+  )
+  expect_identical(readLines("a.csv"), "local edit")
+  expect_identical(readLines("b.csv"), "second b")
+  expect_identical(fetched, "bundle/b.csv")
+  fetch <- .source_record_read("files-raw")
+  expect_identical(unlist(fetch$written), "b.csv")
+  sources <- projr_buildlog()$raw_sources$`files-raw`
+  expect_true(sources$fetched)
+  expect_identical(unlist(sources$written), "b.csv")
+  expect_identical(unlist(sources$reused), "a.csv")
+  expect_identical(sources$configured_remote, "local:full")
+  expect_identical(sources$file_sources$a.csv$remote, "local:sample")
+  expect_identical(sources$file_sources$b.csv$remote, "local:full")
+  expect_match(sources$mismatch, "a.csv")
+  record <- .pub_file_bytes(.source_record_path("files-raw"))
+  expect_warning(
+    projr_build_dev(project = getwd()),
+    "a.csv.*local:sample.*local:full"
+  )
+  expect_identical(.pub_file_bytes(.source_record_path("files-raw")), record)
+  expect_error(projr_source(), "local changes")
+  writeLines("first a", "a.csv")
+  expect_true(projr_source())
+  expect_identical(readLines("a.csv"), "second a")
+})
+
+test_that("a manual group member has unknown history after a partial fetch", {
+  config <- .test_reuse_project()
+  config$files$raw <- c("a.csv", "b.csv")
+  .yml_set(config)
+  writeLines("manual", "a.csv")
+  expect_no_warning(projr_build_dev(project = getwd()))
+  expect_identical(readLines("a.csv"), "manual")
+  expect_identical(readLines("b.csv"), "first b")
+  config$build$source$sample$cue <- "never"
+  config$build$source$sample$version <- "2.0.0"
+  .yml_set(config)
+  expect_warning(
+    projr_build_patch(project = getwd()),
+    "b.csv.*v1.0.0.*2.0.0.*never"
+  )
+  sources <- projr_buildlog()$raw_sources$`files-raw`
+  expect_false(sources$fetched)
+  expect_identical(sources$skip_reason, "never")
+  expect_identical(sources$requested_version, "2.0.0")
+  expect_null(sources$file_sources$a.csv)
+  expect_false(any(grepl("a.csv", sources$mismatch)))
+})
+
+test_that("profile changes warn only for the same resolved input location", {
+  config <- .test_reuse_project(group = FALSE)
+  expect_no_warning(projr_build_dev(project = getwd()))
+  writeLines("edit", "inputs/a.csv")
+  expect_no_warning(projr_build_patch(project = getwd()))
+  record <- .pub_file_bytes(.source_record_path("raw-data"))
+  writeLines("remotes: {local: {sample: {path: second}}}", "_projr-other.yml")
+  writeLines(
+    c(
+      "directories: {raw-data: {path: manual}}",
+      "remotes: {local: {sample: {path: second}}}"
+    ),
+    "_projr-manual.yml"
+  )
+  dir.create("manual")
+  writeLines("untracked", "manual/a.csv")
+  expect_no_warning(projr_build_dev(
+    project = getwd(),
+    profile = "manual"
+  ))
+  expect_warning(
+    projr_build_dev(project = getwd(), profile = "other"),
+    "different location.*if-empty"
+  )
+  expect_warning(
+    projr_build_patch(project = getwd(), profile = "other"),
+    "different location.*if-empty"
+  )
+  expect_identical(readLines("inputs/a.csv"), "edit")
+  expect_identical(.pub_file_bytes(.source_record_path("raw-data")), record)
+  expect_identical(
+    projr_buildlog()$raw_sources$`raw-data`$skip_reason,
+    "if-empty"
+  )
+  config$build$source$sample$version <- "1.2"
+  .yml_set(config)
+  local_mocked_bindings(
+    .get_resolve = function(...) stop("unexpected remote read"),
+    .hash_file = function(...) stop("unexpected hash"),
+    .source_local_hashes = function(...) stop("unexpected hashes")
+  )
+  source <- .yml_build_source_get()
+  expect_match(.source_reuse(source)$`raw-data`$mismatch, "v1.0.0.*1.2")
+  expect_identical(
+    .source_plan(withr::local_tempdir())$`raw-data`$status,
+    "present"
+  )
+})
+
+test_that("if-empty leaves a file created after planning intact", {
+  .test_reuse_project()
+  plan <- .source_plan(withr::local_tempdir())
+  writeLines("arrived", "a.csv")
+  expect_error(.source_install(plan), "appeared during the fetch")
+  expect_identical(readLines("a.csv"), "arrived")
+  expect_null(.source_record_read("files-raw"))
+})
+
+test_that("disabled alternatives cannot filter a different source's published inputs", {
+  config <- .test_reuse_project()
+  config$files$raw <- c("a.csv", "b.csv")
+  sample <- config$build$source$sample
+  full <- sample
+  sample$cue <- "never"
+  sample$content[["files-raw"]]$files <- "a.csv"
+  full$cue <- "if-change"
+  full$content[["files-raw"]]$files <- "b.csv"
+  config$build$source <- list(sample = sample, full = full)
+  .yml_set(config)
+  expect_true(projr_build_patch(project = getwd()))
+  expect_identical(
+    readLines("published/files-raw/v0.0.1/b.csv"),
+    "second b"
+  )
+  expect_false(file.exists("published/files-raw/v0.0.1/a.csv"))
+  config$build$source <- rev(config$build$source)
+  .yml_set(config)
+  expect_identical(
+    .source_reuse(.yml_build_source_get())[["files-raw"]]$configured_remote,
+    "local:full"
+  )
+  expect_identical(
+    unname(.build_file_groups("raw")[["files-raw"]]$paths),
+    "b.csv"
+  )
+})
+
+test_that("kept directory files retain their actual source in the build record", {
+  config <- .test_reuse_project(group = FALSE)
+  projr_source()
+  names(config$build$source) <- "full"
+  .yml_set(config)
+  for (path in c("inputs/a.csv", "inputs/b.csv")) {
+    writeLines("edited", path)
+  }
+  projr_source(conflict = "local", cue = "if-change")
+  expect_warning(
+    projr_build_patch(project = getwd()),
+    "local:sample.*local:full"
+  )
+  entry <- projr_buildlog()$raw_sources[["raw-data"]]
+  expect_identical(entry$configured_remote, "local:full")
+  expect_identical(entry$file_sources$a.csv$remote, "local:sample")
+  expect_identical(entry$file_sources$b.csv$remote, "local:sample")
+  expect_null(entry$snapshot)
+})
+
+test_that("late edits made during a transfer survive installation and rollback", {
+  config <- .test_reuse_project(group = FALSE)
+  projr_source()
+  names(config$build$source) <- "full"
+  config$build$source$full$cue <- "if-change"
+  .yml_set(config)
+  record <- .pub_file_bytes(.source_record_path("raw-data"))
+  plan <- .source_plan(withr::local_tempdir())
+  writeLines("late edit", "inputs/b.csv")
+  expect_error(.source_install(plan), "changed during the fetch")
+  expect_identical(readLines("inputs/a.csv"), "first a")
+  expect_identical(readLines("inputs/b.csv"), "late edit")
+  expect_identical(.pub_file_bytes(.source_record_path("raw-data")), record)
+})

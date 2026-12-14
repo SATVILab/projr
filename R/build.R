@@ -488,10 +488,7 @@ projr_build_dev <- function(
   }
   clear_output <- .build_get_clear_output(clear_output, output_run)
   clear_staging <- .build_get_clear_staging(clear_staging, output_run)
-  sources <- Filter(
-    function(source) source[["cue"]] != "never",
-    .yml_build_source_get(NULL)
-  )
+  sources <- .yml_build_source_get(NULL)
   direct_sources <- .source_direct_inputs(sources, output_run)
   direct_inputs <- unlist(
     lapply(direct_sources, `[[`, "dirs"),
@@ -501,8 +498,8 @@ projr_build_dev <- function(
     config$direct_inputs <- direct_inputs
     restore_planning()
     restore_planning <- .config_scope(config)
-    sources <- Filter(Negate(.source_is_direct), sources)
   }
+  sources <- Filter(Negate(.source_is_direct), sources)
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   pipeline_plan <- .pipeline_plan(mode)
@@ -604,6 +601,8 @@ projr_build_dev <- function(
     python_environment = python$environment
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
+  run <- .build_user_state$current
+  run$quarto_environment <- attr(restore_environment, "quarto")
 
   build_type <- if (output_run) "output" else "dev"
 
@@ -682,7 +681,14 @@ projr_build_dev <- function(
         }
         restore_project <- .build_engines_backup_project(engines)
         on.exit(restore_project(), add = TRUE, after = FALSE)
-        documents <- .build_document_sources(engines)
+        quarto_profiles <- .build_quarto_profiles(
+          names(engines),
+          args_by_engine
+        )
+        documents <- .build_document_sources(
+          engines,
+          quarto_profiles[["quarto_project"]]
+        )
         for (source in direct_sources) {
           for (label in names(source$dirs)) {
             .cli_debug(
@@ -710,6 +716,7 @@ projr_build_dev <- function(
           version_run_on_list,
           sources = sources,
           stages = stages,
+          quarto_profiles = quarto_profiles,
           clear_staging = clear_staging
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
@@ -778,10 +785,7 @@ projr_build_dev <- function(
           restore_project,
           .buildlog_get_pipeline(stage_state$decisions, pipeline_plan),
           stage_files = stage_state$files,
-          quarto_profiles = .build_quarto_profiles(
-            names(engines),
-            args_by_engine
-          )
+          quarto_profiles = quarto_profiles
         )
 
         .stage_save(stage_state)
@@ -954,6 +958,7 @@ projr_build_dev <- function(
   version_run_on_list,
   sources,
   stages,
+  quarto_profiles,
   clear_staging = TRUE
 ) {
   .cli_step("Checking project configuration")
@@ -980,7 +985,7 @@ projr_build_dev <- function(
     )
   }
   .build_include_check_config()
-  .source_check_paths(sources)
+  .source_check_paths(Filter(function(source) source$cue != "never", sources))
   .dest_check_overlap(
     bump_component,
     archive_github,
@@ -997,7 +1002,7 @@ projr_build_dev <- function(
     archive_local = archive_local,
     always_archive = always_archive
   )
-  .build_pre_check_prerequisites(output_run, engines)
+  .build_pre_check_prerequisites(output_run, engines, quarto_profiles)
   if (output_run) {
     .build_preflight_destinations(
       version_run_on_list$desc[["run"]],
@@ -1012,6 +1017,12 @@ projr_build_dev <- function(
   # Plan raw-input fetches (downloads into staging only) before any changes.
   source_workspace <- .dir_create_tmp_random()
   on.exit(unlink(source_workspace, recursive = TRUE), add = TRUE)
+  reuse <- .source_reuse(sources)
+  for (decision in reuse) {
+    for (message in decision$mismatch) {
+      warning(message, call. = FALSE)
+    }
+  }
   source_plan <- .source_plan(source_workspace, sources)
   on.exit(.source_stages_clear(source_plan), add = TRUE)
 
@@ -1034,6 +1045,10 @@ projr_build_dev <- function(
   .build_pre_document(output_run, archive_local, documents)
 
   .source_install(source_plan)
+  if (output_run) {
+    run <- .build_user_state$current
+    run$raw_sources <- .buildlog_get_sources(reuse, source_plan)
+  }
   .build_files_check_missing("raw", output_run)
 
   # run any pre-build hooks (backward compatible with build.script)

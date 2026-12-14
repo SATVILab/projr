@@ -9,8 +9,24 @@
   paths[file.exists(targets)]
 }
 
-.build_files_check_missing <- function(class, output_run) {
+.build_file_groups <- function(class) {
   groups <- .yml_files_get()
+  if (class == "raw" && length(groups)) {
+    sources <- .yml_build_source_get()
+    selected <- .source_by_label(sources)
+    for (label in intersect(names(selected), names(groups))) {
+      groups[[label]]$paths <- .source_scope(
+        sources[[selected[[label]]]],
+        label,
+        groups[[label]]$paths
+      )
+    }
+  }
+  groups
+}
+
+.build_files_check_missing <- function(class, output_run) {
+  groups <- .build_file_groups(class)
   labels <- names(groups)
   for (label in labels[.files_class(labels) == class]) {
     group <- groups[[label]]
@@ -30,7 +46,7 @@
 }
 
 .build_files_stage <- function(class) {
-  groups <- .yml_files_get()
+  groups <- .build_file_groups(class)
   labels <- names(groups)
   root <- .path_get()
   for (label in labels[.files_class(labels) == class]) {
