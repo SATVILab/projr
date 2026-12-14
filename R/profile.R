@@ -182,8 +182,19 @@ projr_profile_create_local <- function() {
 
   .project_write_path(path_file)
   relative <- as.character(fs::path_rel(path_file, .path_get()))
-  repo <- .git_repo_check_exists()
-  if (repo && relative %in% .git_tracked_paths(relative)) {
+  repo <- tryCatch(
+    rprojroot::find_root(rprojroot::is_git_root, path = .path_get()),
+    error = function(e) NULL
+  )
+  # The CLI runs in the project, while gert takes repository-relative paths.
+  git_path <- if (!is.null(repo)) {
+    if (.git_system_get() == "git") {
+      relative
+    } else {
+      as.character(fs::path_rel(path_file, repo))
+    }
+  }
+  if (!is.null(git_path) && git_path %in% .git_tracked_paths(git_path)) {
     stop(
       relative,
       " is tracked by Git. Check the index before creating local settings.",
@@ -191,7 +202,7 @@ projr_profile_create_local <- function() {
     )
   }
   projr_ignore_file(relative)
-  if (repo && !relative %in% .git_check_ignored(relative)$path) {
+  if (!is.null(git_path) && !git_path %in% .git_check_ignored(git_path)$path) {
     stop(
       relative,
       " is not ignored by Git. Check exceptions in .gitignore.",
