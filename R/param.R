@@ -1,13 +1,13 @@
 #' @title Get project parameters
 #'
 #' @description
-#' Get project parameters from `param` key
+#' Get project parameters from `parameters` key
 #' in `projr` configuration.
 #'
 #' @param ... character.
 #' Sequential names to specify path in list.
-#' For example, `projr_param_get("a", "b")`
-#' returns the value of `projr$param$a$b`.
+#' For example, `projr_par_get("a", "b")`
+#' returns the value of `projr$parameters$a$b`.
 #' @param profile character.
 #' If `NULL`, then the active profile is used.
 #' Default is `NULL`.
@@ -38,7 +38,7 @@
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_par_get <- function(..., profile = NULL) {
-  yml_projr_param <- .par_get_list(profile)
+  yml_projr_param <- .yml_get(profile)[["parameters"]]
   if (is.null(yml_projr_param)) {
     return(NULL)
   }
@@ -49,29 +49,10 @@ projr_par_get <- function(..., profile = NULL) {
   .par_get_option(yml_projr_param, par_vec)
 }
 
-.par_get_list <- function(profile) {
-  yml_projr <- .yml_get(profile)
-  par_vec_in <- which(par_nm_vec %in% names(yml_projr))
-  if (length(par_vec_in) > 1) {
-    stop(paste0(
-      "Multiple `parameters` keys found in `projr` configuration: ",
-      paste0(par_nm_vec[par_vec_in], collapse = ", ")
-    ))
-  }
-  if (length(par_vec_in) == 0) {
-    return(NULL)
-  }
-  yml_projr[[par_nm_vec[par_vec_in]]]
-}
-
 .par_get_option <- function(par_list, par_vec) {
   .assert_chr_min(par_vec, TRUE)
   tryCatch(par_list[[par_vec]], error = function(e) NULL)
 }
-
-#' @rdname projr_par_get
-#' @export
-projr_param_get <- projr_par_get
 
 #' @title Add the `parameters` key
 #'
@@ -110,14 +91,11 @@ projr_yml_par_add <- function(profile = "default") {
 
 .yml_par_add_empty <- function(profile) {
   yml_projr <- .yml_get(profile)
-  if (!.yml_par_add_empty_check(yml_projr)) {
+  if ("parameters" %in% names(yml_projr)) {
     return(invisible(FALSE))
   }
   yml_projr[["parameters"]] <- list()
   .yml_order(yml_projr) |>
     .yml_set(profile)
   invisible(TRUE)
-}
-.yml_par_add_empty_check <- function(yml) {
-  !any(par_nm_vec %in% names(yml))
 }

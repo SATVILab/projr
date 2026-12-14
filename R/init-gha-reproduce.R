@@ -83,7 +83,8 @@
   saveRDS(
     list(
       build = build,
-      baseline = baseline,
+      baseline = baseline[!.reproduce_raw(names(baseline))],
+      inputs = .reproduce_compare(baseline, raw = TRUE),
       renv_profile = renv_profile,
       lockfile = lockfile,
       interpreter_versions = interpreter_versions,
@@ -248,7 +249,7 @@
     return(invisible(NULL))
   }
   .reproduce_check_dirs(sources = character())
-  result <- .reproduce_compare(plan$baseline)
+  result <- .reproduce_comparison(plan$baseline, plan$inputs)
   writeLines(
     utils::capture.output(print(result$directories, row.names = FALSE)),
     stderr()

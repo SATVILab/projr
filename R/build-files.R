@@ -34,6 +34,10 @@
 }
 
 .build_files_check_missing <- function(class, output_run) {
+  # A replay reports an absent output as a difference after collection.
+  if (class == "output" && isTRUE(.build_user_state$current$replay)) {
+    return(invisible(NULL))
+  }
   groups <- .build_file_groups(class)
   labels <- names(groups)
   for (label in labels[.files_class(labels) == class]) {
@@ -161,6 +165,9 @@
   }
   .assert_string(path, TRUE)
   target <- .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  if (isTRUE(.build_user_state$current$replay)) {
+    .reproduce_check_paths(target)
+  }
   .build_check_clear_raw_overlap(target, "native document output")
   .files_check_docs(target, "Native document output", resolve = TRUE)
   protected <- c(
@@ -214,7 +221,8 @@
     .build_readme_render_path(stage_files)
   }
   config <- .config_current()
-  if (!length(config$merged$files)) {
+  replay <- isTRUE(.build_user_state$current$replay)
+  if (!replay && !length(config$merged$files)) {
     return(invisible(NULL))
   }
   outputs <- character()
@@ -227,6 +235,12 @@
         .build_files_document_paths(script, engine, options)
       )
     }
+  }
+  if (replay && length(outputs)) {
+    .reproduce_check_paths(as.character(fs::path_abs(
+      outputs,
+      start = .path_get()
+    )))
   }
   # A one-off renderer override can reserve paths outside the usual docs folder.
   config$files_excluded <- c(scripts, outputs)

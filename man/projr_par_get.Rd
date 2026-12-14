@@ -2,18 +2,15 @@
 % Please edit documentation in R/param.R
 \name{projr_par_get}
 \alias{projr_par_get}
-\alias{projr_param_get}
 \title{Get project parameters}
 \usage{
 projr_par_get(..., profile = NULL)
-
-projr_param_get(..., profile = NULL)
 }
 \arguments{
 \item{...}{character.
 Sequential names to specify path in list.
-For example, \code{projr_param_get("a", "b")}
-returns the value of \code{projr$param$a$b}.}
+For example, \code{projr_par_get("a", "b")}
+returns the value of \code{projr$parameters$a$b}.}
 
 \item{profile}{character.
 If \code{NULL}, then the active profile is used.
@@ -24,7 +21,7 @@ The requested parameter value, a list of all parameters when \code{...}
 is empty, or \code{NULL} if not found.
 }
 \description{
-Get project parameters from \code{param} key
+Get project parameters from \code{parameters} key
 in \code{projr} configuration.
 }
 \examples{

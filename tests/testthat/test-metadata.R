@@ -300,11 +300,6 @@ test_that(".yml_metadata_get_nm works", {
       # Test with non-existent key
       result <- .yml_metadata_get_nm("nonexistent", "default")
       expect_null(result)
-
-      # Test with version-format (common metadata key)
-      version_format <- .yml_metadata_get_nm("version-format", "default")
-      # Should be NULL or a string
-      expect_true(is.null(version_format) || .is_string(version_format))
     }
   )
 })

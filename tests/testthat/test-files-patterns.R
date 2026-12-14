@@ -230,7 +230,7 @@ test_that("builds check wildcard matches after fetching raw and collecting outpu
     "stats-other.csv"
   )
   writeLines("# no output", "finish.R")
-  expect_true(projr_build_dev(project = root, clear_output = "pre"))
+  expect_true(projr_build_dev(project = root))
   expect_identical(readLines("stats-other.csv"), "old")
   expect_error(
     projr_build_patch(project = root, clear_output = "pre"),

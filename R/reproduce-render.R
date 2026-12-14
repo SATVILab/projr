@@ -110,6 +110,9 @@
 
 # Keep the checkout's byte-level formatting when temporarily changing its version.
 .reproduce_at_version <- function(version, code) {
+  if (is.null(version)) {
+    return(force(code))
+  }
   read_text <- function(path) rawToChar(readBin(path, "raw", file.size(path)))
   version <- .version_v_add(version)
   path <- .path_get("VERSION")
@@ -169,7 +172,9 @@
   cached = character(),
   interpreter_versions = NULL,
   python_environment = NULL,
-  quarto = NULL
+  quarto = NULL,
+  input_baseline = NULL,
+  interpreter_root = getwd()
 ) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
@@ -184,12 +189,15 @@
     ))
     on.exit(.set_envvar(caller_quarto), add = TRUE)
   }
-  restore_environment <- .build_env_start(
-    quarto = quarto$environment$profiles
-  )
-  on.exit(restore_environment(), add = TRUE, after = FALSE)
-  context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
-  on.exit(.set_envvar(context), add = TRUE, after = FALSE)
+  # Current replay already selected the environment before planning inputs.
+  if (!is.null(version)) {
+    restore_environment <- .build_env_start(
+      quarto = quarto$environment$profiles
+    )
+    on.exit(restore_environment(), add = TRUE, after = FALSE)
+    context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
+    on.exit(.set_envvar(context), add = TRUE, after = FALSE)
+  }
   libraries <- .libPaths()
   if (.is_env_var_true("PROJR_REPRODUCE_ISOLATED")) {
     libs <- strsplit(Sys.getenv("R_LIBS"), .Platform$path.sep, fixed = TRUE)[[
@@ -207,8 +215,25 @@
   args <- lapply(quarto$profiles, function(profile) list(profile = profile))
   args <- .build_args_quarto_profile(args, setdiff(names(engines), names(args)))
   .build_docs_check(engines)
+  # Resolve project-relative tools in the real checkout after _environment
+  # and selection. The private copy deliberately excludes .venv.
+  settings <- .interpreter_settings("r")
+  if (is.null(version)) {
+    .interpreter_check(as.character(getRversion()), settings, "Calling R")
+  }
+  child_r <- with_dir(interpreter_root, .r_interpreter(settings))
+  if (is.null(version)) {
+    .interpreter_check(child_r$version, settings, "Child R")
+  }
+  restore_session <- .build_user_start(libraries, r = child_r)
+  on.exit(restore_session(), add = TRUE, after = FALSE)
+  run <- .build_user_state$current
+  run$replay <- TRUE
+  run$executing <- TRUE
   .build_files_preflight(engines, stages, FALSE, args)
-  .build_files_check_missing("raw", TRUE)
+  if (!is.null(version)) {
+    .build_files_check_missing("raw", TRUE)
+  }
   sources <- .reproduce_sources(engines, stages, quarto_profile)
   project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
   if (
@@ -226,25 +251,30 @@
   labels <- names(cached)
   .reproduce_cache_check(labels, dirs, "replay configuration")
   cache_paths <- dirs[labels]
-  .python_environment_restore(python_environment)
-  python <- .build_python_check(
-    engines,
-    stages = stages,
-    phases = c("pre", "post-output"),
-    require_lock = !is.null(python_environment)
+  if (!is.null(version)) {
+    .python_environment_restore(python_environment)
+  }
+  python <- with_dir(
+    interpreter_root,
+    .build_python_check(
+      engines,
+      stages = stages,
+      phases = c("pre", "post-output"),
+      require_lock = !is.null(python_environment)
+    )
   )
-  child_r <- .r_interpreter()
+  if (length(python$path)) {
+    python$path <- as.character(fs::path_abs(
+      python$path,
+      start = interpreter_root
+    ))
+  }
+  run$python <- python$path
+  run$python_environment <- python$environment
   .interpreter_report_differences(
     interpreter_versions,
     list(r_child = child_r$version, python = python$version)
   )
-  restore_session <- .build_user_start(
-    libraries,
-    r = child_r,
-    python = python$path,
-    python_environment = python$environment
-  )
-  on.exit(restore_session(), add = TRUE, after = FALSE)
   for (label in labels) {
     target <- cache_paths[[label]]
     .path_assert_length(file.path(target, .hash_dir_files(cached[[label]])))
@@ -263,6 +293,9 @@
     dirs <- .reproduce_check_dirs(sources, native_cache)
     if (length(labels) && !identical(dirs[labels], cache_paths)) {
       stop("A pre-build hook changed the restored cache paths.", call. = FALSE)
+    }
+    if (!is.null(input_baseline)) {
+      inputs <- .reproduce_compare(input_baseline, raw = TRUE)
     }
     outputs <- setdiff(
       c(
@@ -322,7 +355,18 @@
     # reproduction, which publishes nothing, skips them.
     .build_post_finalise_artefacts("patch", NULL, "pre", rendered)
   })
-  invisible(TRUE)
+  if (is.null(input_baseline)) {
+    return(invisible(TRUE))
+  }
+  list(
+    inputs = inputs,
+    interpreter_versions = list(
+      r = as.character(getRversion()),
+      r_child = child_r$version,
+      python = python$version
+    ),
+    r_analysis = .build_user_state$current$analysis
+  )
 }
 
 

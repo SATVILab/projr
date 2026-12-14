@@ -119,14 +119,14 @@ test_that(".build_exit_if_behind_upstream returns FALSE when no git repo", {
   )
 })
 
-test_that(".build_exit_if_behind_upstream returns FALSE when not_behind is FALSE in YAML", {
+test_that(".build_exit_if_behind_upstream returns FALSE when not_behind_git is FALSE in YAML", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
     code = {
       .init()
-      projr_yml_restrictions_set(not_behind = FALSE)
+      projr_yml_restrictions_set(not_behind_git = FALSE)
       result <- .build_exit_if_behind_upstream(output_run = TRUE)
       expect_false(result)
     },

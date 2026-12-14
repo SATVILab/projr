@@ -190,7 +190,7 @@ projr_get_local(remote = "backup", label = "raw-data", version = "1.2.3", out = 
 ```
 
 To update configured directories in place from their latest available files,
-use `projr_source()`. It replaces the deprecated `projr_content_update()`.
+use `projr_source()`.
 
 ```{r eval=FALSE}
 projr_source(label = "raw-data")
@@ -486,4 +486,3 @@ Key variables:
 
 See `?projr_env_set` and the [Environment Variables article](environment.html)
 for full details.
-

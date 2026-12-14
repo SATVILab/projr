@@ -401,12 +401,12 @@ test_that("build.dest selects registered remotes with overrides", {
     expect_error(.yml_get(NULL), "build.dest.backup")
     config$build$dest <- "backup"
     config$build$local <- list(backup = NULL)
-    expect_error(.yml_set(config), "build.local is no longer supported")
+    expect_error(.yml_set(config), "Unknown setting build.local")
     yaml::write_yaml(config, "_projr.yml")
-    expect_error(.yml_get(NULL), "build.local is no longer supported")
+    expect_error(.yml_get(NULL), "Unknown setting build.local")
     expect_error(
       projr_yml_check("default"),
-      "build.local is no longer supported"
+      "Unknown setting build.local"
     )
 
     config$build$local <- NULL
@@ -547,10 +547,16 @@ test_that("directory and remote source settings are no longer accepted", {
     config <- .yml_get("default")
     config$directories$`raw-data`$source <- list(github = "archive")
     .yml_set(config)
-    expect_error(projr_yml_check(), "directories.raw-data.source")
+    expect_error(
+      projr_yml_check(),
+      "directories.raw-data must be one of.*source"
+    )
     config$directories$`raw-data`$source <- NULL
     config$remotes <- list(github = list(archive = list(source = TRUE)))
     .yml_set(config)
-    expect_error(projr_yml_check(), "remotes.github.archive.source")
+    expect_error(
+      projr_yml_check(),
+      "remotes.github.archive must be one of.*source"
+    )
   })
 })

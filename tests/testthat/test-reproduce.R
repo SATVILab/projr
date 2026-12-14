@@ -57,6 +57,9 @@ test_that("reproduction restores the selected inputs and compares an independent
         summary = character(),
         destinations = character()
       )
+      # A local archive normally lives outside Git. The clone retrieves its
+      # data relative to the producer, never relative to the requested path.
+      writeLines("/history/", ".gitignore")
       git("add", ".")
       git("commit", "-qm", "Completed first build")
       first <- git("rev-parse", "HEAD")
@@ -74,6 +77,7 @@ test_that("reproduction restores the selected inputs and compares an independent
       )
       expect_true(replay$exact)
       expect_identical(replay$replay_mode, "cold")
+      expect_false(dir.exists(file.path(replay$path, "history")))
       expect_identical(replay$code_commit, first)
       expect_identical(replay$files$status, "identical")
       expect_identical(replay$dependencies$method, "session")
@@ -90,6 +94,7 @@ test_that("reproduction restores the selected inputs and compares an independent
         producer,
         commit = changed,
         version = "1.0.0",
+        destination = "storage",
         path = file.path(base, "other")
       )
       expect_false(alternate$exact)

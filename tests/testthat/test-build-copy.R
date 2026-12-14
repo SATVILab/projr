@@ -133,11 +133,7 @@ test_that("projr_build_copy_pkg works", {
 
       # don't build
       # ---------------------
-      yml.error <- yml_projr_init
-      yml.error[["build"]][["package"]] <- FALSE
-      .yml_set(yml.error)
       expect_false(.build_copy_pkg(TRUE))
-      .yml_set(yml_projr_init)
 
       # build
       # ----------------------
@@ -1428,37 +1424,6 @@ test_that("companion directories always merge for standalone docs and bookdown",
       .build_copy_docs_bookdown_files(output_run = TRUE)
       expect_identical(readLines(file.path(dest_bd, "direct.txt")), "keep-bd")
       expect_identical(readLines(file.path(dest_bd, "figure.png")), "fig")
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
-# Tests for increasing coverage of R/build-post-copy.R
-# ======================================================
-
-test_that(".build_copy returns FALSE when .build_copy_check returns FALSE", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Set dev-output to FALSE in YAML to make .build_copy_check return FALSE
-      yml_projr <- .yml_get(NULL)
-      yml_projr[["build"]][["dev-output"]] <- FALSE
-      .yml_set(yml_projr)
-
-      # Call .build_copy with output_run = FALSE (dev build)
-      # When dev-output is FALSE and output_run is FALSE, .build_copy_check returns FALSE
-      result <- .build_copy(
-        output_run = FALSE,
-        bump_component = "patch",
-        version_run_on_list = list()
-      )
-
-      # Should return FALSE (early return at line 12)
-      expect_false(result)
     },
     force = TRUE,
     quiet = TRUE

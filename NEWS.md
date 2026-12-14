@@ -3,6 +3,18 @@
 * Inspect a development or production build offline before approving it with
   `projr_build_plan()` (#1359).
 
+* Breaking change (#1401). Use `projr_init_full()`, `projr_source()` and
+  `projr_par_get()` for initialisation, fetching inputs and reading parameters.
+  Use `parameters`, `settings.version-format`, `settings.hashing.approach` and
+  `build.restrictions.not_behind_git` in YAML. Development builds manage their
+  own version and leave final outputs in place. Use `clear_staging` to control
+  development cleanup.
+
+* `projr_reproduce()` now runs the edited analysis with local inputs and the
+  current project environment. Supply `repo = "."`, `path` or `commit` for a
+  fresh clone. Compare inputs, outputs and documents separately. An input
+  change now prevents an overall exact match even if outputs agree (#1376).
+
 * Run independent pipelines together with a `parallel` group of `pipeline`
   entries in `build.steps` or `dev.steps`. Nested script groups share the worker
   limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).

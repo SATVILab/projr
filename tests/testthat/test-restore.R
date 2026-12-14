@@ -1,7 +1,6 @@
 # Dedicated Restore Tests
 #
-# This file tests restoring directories with projr_source() and the deprecated
-# projr_content_update() wrapper
+# This file tests restoring directories with projr_source().
 # All tests use local remotes and run in LITE mode for fast iteration
 # Tests focus on parameter validation, edge cases, and error handling
 
@@ -14,44 +13,6 @@ dir_test <- .test_setup_project(
   github = FALSE,
   set_env_var = TRUE
 )
-
-# =============================================================================
-# Deprecated wrapper
-# =============================================================================
-
-test_that("projr_source warns and delegates to projr_source", {
-  received <- NULL
-  testthat::local_mocked_bindings(
-    projr_source = function(label, remote, cue, conflict) {
-      received <<- list(label, remote, cue, conflict)
-      invisible(TRUE)
-    }
-  )
-  expect_warning(
-    result <- projr_content_update(
-      "raw-data",
-      pos = "dest",
-      type = "local",
-      title = "archive",
-      clear = TRUE
-    ),
-    "deprecated.*`pos` is ignored"
-  )
-  expect_true(result)
-  expect_identical(
-    received,
-    list("raw-data", "local:archive", "always", "remote")
-  )
-  expect_warning(projr_content_update(title = "archive"), "deprecated")
-  expect_identical(received, list(NULL, "archive", "always", "error"))
-  suppressWarnings({
-    expect_error(projr_content_update(type = "local"), "Name one with `title`")
-    expect_error(
-      projr_content_update(destination = "v1"),
-      "no longer supported"
-    )
-  })
-})
 
 # =============================================================================
 # Edge Case Tests

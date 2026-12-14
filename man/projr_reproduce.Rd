@@ -5,32 +5,39 @@
 \title{Rebuild an analysis and compare its files with a completed build}
 \usage{
 projr_reproduce(
-  repo,
+  repo = NULL,
   branch = NULL,
   version = NULL,
   commit = NULL,
-  path = tempfile("projr-reproduce-"),
+  path = NULL,
   destination = NULL,
-  cache = "none"
+  cache = "none",
+  project = NULL
 )
 }
 \arguments{
-\item{repo}{A GitHub repository in \code{owner/repo} form, optionally followed by \verb{@branch}, or a local Git repository.}
+\item{repo}{A GitHub repository in \code{owner/repo} form, optionally followed
+by \verb{@branch}, or a local Git repository. Previously required.
+Even \code{repo = "."} makes a fresh clone.}
 
-\item{branch}{Branch to search. Defaults to the repository's default branch.}
+\item{branch}{Branch to search in a clone. Defaults to the repository's
+default branch. A local replay uses the current branch.}
 
-\item{version}{Exact completed build version, with or without a leading v.}
+\item{version}{Exact completed build version, with or without a leading v.
+Defaults to the latest completed production build. On its own this
+changes only the reference for the current working files.}
 
 \item{commit}{Full or abbreviated commit SHA on the selected branch. Alone,
 it selects the last completed build at or before this commit and runs that
 build's code. With \code{version}, it selects the code to run against that
 version's inputs and expected outputs.}
 
-\item{path}{New or empty directory for the clone. By default it is created
-in the R session's temporary directory. Supply a path to keep the results.}
+\item{path}{New or empty directory for the clone. With \code{path} or \code{commit}
+alone, clone the current repository. Omit \code{path} to make any requested
+clone in the R session's temporary directory.}
 
-\item{destination}{Registered archive title for missing output manifests,
-raw inputs and requested caches. As in \code{\link[=projr_restore]{projr_restore()}}, the title
+\item{destination}{Registered archive title for missing reference manifests,
+a clone's raw inputs and requested caches. As in \code{\link[=projr_restore]{projr_restore()}}, the title
 must be unique across the checkout and selected build's configurations
 or qualified by type, for example \code{"local:reports"}. Omit for automatic
 discovery, including the GitHub release \code{archive}. Register any custom
@@ -43,14 +50,24 @@ be available in the archive and pass filename and hash verification
 before the replay runs. Cache-assisted reproduction can reuse results
 from earlier steps. An exact output match in this mode establishes
 agreement with those cached results available.}
+
+\item{project}{Explicit checkout root for one unattended local run without
+saved build approval, as in \code{\link[=projr_build]{projr_build()}}. Omit for clones.}
 }
 \value{
-A list with \code{exact} for the whole comparison, a \code{directories} data
-frame with one row per output or documentation directory and counts of
-identical, changed, missing and extra files, and a \code{files} data frame
-with each label, relative path and status. The result also identifies the
-checkout path, version, code commit, build record commit, archive metadata
-commit and dependency method. \code{dependencies$packages} lists package names and versions,
+A list with overall \code{exact} and separate \code{inputs}, \code{outputs} and
+\code{documents} comparisons. Each has \code{exact} (\code{NA} when no labels apply),
+\code{directories} with counts per label and \code{files} with statuses
+\code{identical}, \code{changed}, \code{missing} or \code{extra} per path. An \code{unrecorded}
+label lacks reference evidence. Differences return a result. Failures
+to restore required files or run the analysis raise errors.
+Top-level \code{directories} and \code{files} cover outputs and documents together.
+\code{checkout} is \code{"current"} or \code{"clone"}. \code{path} identifies that checkout,
+\code{version} the reference, and \code{code_commit} the code revision (the base
+HEAD for working files when available). A clone also reports the build
+and metadata commits. \code{dependencies$method} identifies the environment,
+\code{dependencies$interpreter_versions} the runtimes and \code{dependencies$r_analysis}
+the packages observed in R steps. \code{dependencies$packages} lists available versions,
 \code{dependencies$pinned} indicates whether the R dependencies used a lockfile, and
 \code{dependencies$renv_profile} records any renv profile used.
 \code{dependencies$python_environment} identifies any verified Python lockfile.
@@ -58,18 +75,29 @@ A missing baseline cannot produce an exact match. \code{replay_mode} is
 \code{"cold"} or \code{"cache-assisted"}. \code{restored_cache} has one row per restored
 cache, with columns \code{label} and \code{snapshot} (the verified manifest snapshot
 ID or CAS tree ID, or \code{NA} if unavailable). Cold results have zero rows.
-\code{exact} describes the output comparison in either mode.
+Overall \code{exact} requires recorded results and matching inputs and results.
 }
 \description{
-Clone a trusted analysis, restore its recorded inputs and run its production
-scripts from empty output folders. projr compares the resulting files with
-the build's recorded filenames and hashes. The scripts and hooks run with
-your usual R permissions. The replay itself creates no version or release.
+Run every selected production stage and compare raw inputs, analytical
+outputs and documents with one completed build. By default use the current
+working files, including uncommitted edits. Supply \code{repo}, \code{path} or
+\code{commit} for a fresh clone with restored inputs and dependencies.
+Use only trusted analyses. Scripts and hooks run with your usual permissions.
+The replay creates no version, commit or release.
 }
 \details{
-With neither selector, reproduce the latest completed build on the
-branch. A version on its own selects that build and its code.
-Replay verifies the recorded R snapshot and restores it with renv or
+A local replay reads the active project configuration, uses the
+installed R libraries and any managed Python environment, and leaves the
+current version in place. It runs on a private temporary copy of the
+working files and local inputs. The copy excludes Git history, production
+outputs, caches, archive directories and installed project libraries.
+The working copy size is subject to \code{PROJR_MAX_DOWNLOAD_SIZE}.
+Use project-relative directories and regular files. A replay cannot
+protect you from code that explicitly writes outside its working directory.
+
+A fresh clone runs the reference build's code unless both \code{commit} and
+\code{version} select different code. It restores the recorded inputs, verifies
+the recorded R snapshot and restores it with renv or
 pak. A failed snapshot cannot select a stale lockfile. For older builds
 projr checks the active renv lockfile, including a recorded profile
 under \verb{renv/profiles/<name>/renv.lock}. With only
@@ -78,11 +106,20 @@ unpinned. With neither file, the analysis uses the available R libraries.
 When the build recorded a Python environment, replay verifies the lockfile
 and restores its dependencies into the clone's \code{.venv} before running hooks
 or scripts.
-The input, output and cache paths used during replay must be inside the
-clone. Archives can be stored elsewhere.
+Input, output and cache paths must stay inside the replay directory.
+Archives can be stored elsewhere. When cloning a local repository,
+resolve relative local archive paths from that repository.
+
+For a comparison of recorded files without running scripts, use
+\code{\link[=projr_manifest_changes]{projr_manifest_changes()}} or \code{\link[=projr_manifest_file_changed]{projr_manifest_file_changed()}}.
 }
 \examples{
 \dontrun{
+edited <- projr_reproduce()
+subset(edited$inputs$files, status != "identical")
+edited$outputs$exact
+edited$documents$exact
+clean <- projr_reproduce(repo = ".")
 # Needs Git and network access to GitHub
 result <- projr_reproduce("owner/study", branch = "analysis", version = "1.2.3")
 result$exact

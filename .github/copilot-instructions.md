@@ -81,7 +81,7 @@ See detailed guidelines in `.github/instructions/`:
 
 **Git:** Auto-commits/pushes via `build.git` settings; uses Git CLI or `gert`
 
-**Remotes:** Local, GitHub, S3, Hugging Face and Zenodo destinations; restore: `projr_content_update()`, `projr_restore_repo()`
+**Remotes:** Local, GitHub, S3, Hugging Face and Zenodo destinations; restore: `projr_source()`, `projr_restore()`, `projr_restore_repo()`
 
 **Directory licenses:** Per-directory LICENSE files; YAML (auto-regenerated) or manual (`projr_license_create_manual()`); templates: CC-BY, CC0, Apache-2.0, MIT, Proprietary
 

@@ -117,9 +117,7 @@ projr_version_set <- function(version, only_if_exists = TRUE) {
 
 projr_name_get <- function() basename(.path_get())
 
-# A stable release can parse as a development version under a shorter format.
-# Compare the recorded release names before interpreting the current version.
-.version_history_check <- function() {
+.version_history_releases <- function() {
   store <- .manifest_project_dir()
   rows <- if (.manifest_store_ready(store)) {
     .manifest_store_index(store)
@@ -128,7 +126,13 @@ projr_name_get <- function() basename(.path_get())
   }
   legacy <- lapply(.buildlog_legacy_paths, .buildlog_legacy_versions)
   versions <- unique(c(.buildlog_versions(), unlist(legacy), rows$version))
-  versions <- grep("^v?[0-9]+([.][0-9]+)*$", versions, value = TRUE)
+  grep("^v?[0-9]+([.][0-9]+)*$", versions, value = TRUE)
+}
+
+# A stable release can parse as a development version under a shorter format.
+# Compare the recorded release names before interpreting the current version.
+.version_history_check <- function() {
+  versions <- .version_history_releases()
   if (!length(versions)) {
     return(invisible(NULL))
   }

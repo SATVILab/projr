@@ -438,48 +438,16 @@ test_that(".yml_merge_list_add adds profiles to existing merge", {
   expect_equal(result$z, 4)
 })
 
-test_that(".yml_get_filter_top_level filters to allowed keys", {
-  skip_if(.is_test_cran())
-
-  yml_input <- list(
-    directories = list(output = "_output"),
-    build = list(git = TRUE),
-    invalid_key = "should_be_removed",
-    metadata = list(version = "0.0.1"),
-    another_invalid = 123
-  )
-
-  result <- .yml_get_filter_top_level(yml_input)
-  expect_true(is.list(result))
-  expect_false("invalid_key" %in% names(result))
-  expect_false("another_invalid" %in% names(result))
-  expect_true("directories" %in% names(result))
-  expect_true("build" %in% names(result))
-  expect_true("metadata" %in% names(result))
-})
-
-test_that(".yml_get_filter_top_level_ind matches individual keys", {
-  skip_if(.is_test_cran())
-
-  yml_input <- list(
-    first = 1,
-    directories = list(output = "_output"),
-    build = list(git = TRUE),
-    last = 999
-  )
-
-  # Test finding "directories"
-  pos_dirs <- .yml_get_filter_top_level_ind(yml_input, "directories")
-  expect_equal(pos_dirs, 2)
-
-  # Test finding non-existent key
-  pos_none <- .yml_get_filter_top_level_ind(yml_input, "nonexistent")
-  expect_null(pos_none)
-
-  # Test finding first match when multiple exist
-  yml_dup <- list(test = 1, test = 2, other = 3)
-  pos_dup <- .yml_get_filter_top_level_ind(yml_dup, "test")
-  expect_equal(pos_dup, 1)
+test_that("a YAML setter cannot discard unsupported parameter keys", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {steps: []}", "_projr.yml")
+  for (profile in c("default", "local", "study")) {
+    path <- .yml_get_path(profile)
+    writeLines("params: {seed: 11}", path)
+    original <- readBin(path, "raw", file.size(path))
+    expect_error(projr_yml_par_add(profile), "Unknown top-level key.*params")
+    expect_identical(readBin(path, "raw", file.size(path)), original)
+  }
 })
 
 test_that(".yml_get_path resolves profile paths correctly", {
