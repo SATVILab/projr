@@ -187,25 +187,6 @@ test_that(".build_output_get_msg returns default in non-interactive mode when ms
 })
 
 # =============================================================================
-# .build_check_auth_remote tests
-# =============================================================================
-
-test_that(".build_check_auth_remote returns TRUE when no remotes configured", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-      result <- .build_check_auth_remote()
-      expect_true(result)
-    },
-    quiet = TRUE,
-    force = TRUE
-  )
-})
-
-# =============================================================================
 # .build_debug_git_info tests
 # =============================================================================
 

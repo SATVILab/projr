@@ -1007,13 +1007,14 @@ projr_build_dev <- function(
   if (output_run) {
     .build_exit_if_behind_upstream(output_run)
   }
-  .build_pre_check_prerequisites(output_run, engines)
+  .source_check_download_tokens(sources)
   .build_pre_remotes_prepare(
     bump_component = bump_component,
     archive_github = archive_github,
     archive_local = archive_local,
     always_archive = always_archive
   )
+  .build_pre_check_prerequisites(output_run, engines)
   if (output_run) {
     .build_preflight_destinations(
       version_run_on_list$desc[["run"]],

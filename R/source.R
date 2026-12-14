@@ -446,6 +446,7 @@ projr_source <- function(
   }
   .cli_step("Checking raw-input sources")
   .source_check_paths(sources)
+  .source_check_download_tokens(sources)
   .ignore_source_staging()
   stages <- character()
   complete <- FALSE
@@ -561,6 +562,25 @@ projr_source <- function(
     )
   }
   labels
+}
+
+# Check required tokens before any source starts a transfer. A satisfied
+# offline cue must still work without credentials.
+.source_check_download_tokens <- function(sources) {
+  for (ref in names(sources)) {
+    source <- sources[[ref]]
+    if (source$type != "zenodo" || source$cue == "never") {
+      next
+    }
+    def <- .yml_remote_definition("zenodo", source$title)
+    if (is.null(def$draft) && is.null(def$token)) {
+      next
+    }
+    if (is.null(.source_offline_status(source, ref, .source_hashes(source)))) {
+      .zenodo_download_token(def)
+    }
+  }
+  invisible(NULL)
 }
 
 .source_hashes <- function(source) {
