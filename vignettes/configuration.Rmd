@@ -566,8 +566,16 @@ settings:
     path: /opt/python/3.11/bin/python3
 ```
 
-A range is a quoted, comma-separated set of comparisons. Use `>`, `>=`,
-`<`, `<=`, `==`, or `!=`. A bare version or a single `=` tests equality.
+Quote versions so YAML preserves every component, especially `"3.10"`.
+Use `"4"` for any R 4 release, `"4.4"` for any 4.4 patch and `"4.4.0"` for
+that exact version. A leading `=` or `==` is optional. Combine comparisons
+with commas, as in `">=4.2, !=4.4, <4.6"`, to allow 4.2, 4.3 and 4.5.
+
+Each comparison uses the precision you supply. This changes earlier
+configurations that treated an omitted patch as zero. For instance,
+`">4.4"` now starts at 4.5.0 and `"<=4.4"` includes the whole 4.4 series.
+Use `">4.4.0"` to include 4.4.1 and later patches.
+
 All comparisons must pass. Builds check the calling R and the R selected for
 child processes. A configured Python range is checked even when no Python
 script or hook is selected. For Python, `PROJR_PYTHON` overrides the configured
