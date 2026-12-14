@@ -64,6 +64,16 @@
 
 .s3_new_client <- function(config) {
   .dep_install_only("paws.storage")
+  # Older clients always use path style for custom endpoints. Keep plain
+  # HTTP on the loopback host allowed by the endpoint check.
+  if (
+    !is.null(config$endpoint) &&
+      startsWith(config$endpoint, "https://") &&
+      !config$s3_force_path_style &&
+      "s3_virtual_address" %in% names(formals(paws.storage::config))
+  ) {
+    config$s3_virtual_address <- TRUE
+  }
   paws.storage::s3(config = config)
 }
 
@@ -79,7 +89,7 @@
     # Older paws clients default to legacy signing for presigned URLs.
     signature_version = "s3v4",
     # Hugging Face and most S3-compatible services need path-style requests.
-    s3_force_path_style = !isFALSE(target[["path-style"]]) &&
+    s3_force_path_style = target[["path-style"]] %||%
       !is.null(target[["endpoint"]])
   )
   if (!is.null(target[["endpoint"]])) {
@@ -288,13 +298,12 @@
 # Download objects concurrently to `paths`, owned and removed by the caller.
 .s3_get_many <- function(keys, paths) {
   client <- .s3_client()
-  urls <- vapply(keys, function(key) .s3_presign("get_object", key, client), "")
-  .download_many(urls, paths, keys, .s3_concurrency())
+  sign <- function(i) .s3_presign("get_object", keys[[i]], client)
+  .download_many(sign, paths, keys, .s3_concurrency())
   invisible(paths)
 }
 
-# Only install completed downloads. Sign one batch at a time so URLs do not
-# expire waiting in the queue on large or slow transfers.
+# Only install completed downloads, in bounded batches.
 .s3_get_files <- function(prefix, files, dest) {
   if (!length(files)) {
     return(invisible(dest))
@@ -362,13 +371,11 @@
       )
     }
     md5 <- vapply(md5, .hex_base64, character(1L), USE.NAMES = FALSE)
-    urls <- vapply(
-      seq_along(batch_keys),
-      function(i) .s3_presign("put_object", batch_keys[[i]], client, md5[[i]]),
-      ""
-    )
+    sign <- function(i) {
+      .s3_presign("put_object", batch_keys[[i]], client, md5[[i]])
+    }
     .http_transfer_many(
-      urls,
+      sign,
       batch_paths,
       batch_keys,
       .s3_concurrency(),

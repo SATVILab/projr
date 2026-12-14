@@ -664,7 +664,7 @@ A one-off `archive_github` build registers `remotes.github.archive`.
 | `remotes.s3.<title>.endpoint` | `https://` URL | AWS | `http://` only for `localhost`, `127.0.0.1` or `[::1]`. No query or fragment. |
 | `remotes.s3.<title>.region` | Region | `us-east-1` | |
 | `remotes.s3.<title>.aws-profile` | AWS credentials profile | None | Takes precedence over `AWS_*` variables. |
-| `remotes.s3.<title>.path-style` | `true`, `false` | `true` when `endpoint` is set | |
+| `remotes.s3.<title>.path-style` | `true`, `false` | `true` with `endpoint`, SDK default otherwise | `false` requests a bucket hostname where supported. See `vignette("send-to-remotes")`. |
 
 ### `remotes.hf`
 

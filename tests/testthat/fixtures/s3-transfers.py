@@ -5,7 +5,7 @@ from collections import Counter
 from hashlib import md5
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-from threading import Lock
+from threading import Event, Lock
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -15,7 +15,9 @@ class Handler(BaseHTTPRequestHandler):
     active = Counter()
     peak = Counter()
     objects = {}
+    clock = 0
     lock = Lock()
+    uploading = Event()
 
     def log_message(self, *_args):
         pass
@@ -43,6 +45,17 @@ class Handler(BaseHTTPRequestHandler):
                 signed = parse_qs(url.query).get("signature")
                 if signed != [checksum] or self.headers.get("Content-MD5") != checksum:
                     return self.respond(400)
+                if key == "slow":
+                    self.uploading.set()
+                    time.sleep(0.4)
+                elif key == "quick":
+                    self.uploading.wait(3)
+            # A sequential attempt can outlast the next queued URL.
+            expires = parse_qs(url.query).get("expires")
+            if expires:
+                if int(expires[0]) <= Handler.clock:
+                    return self.respond(403)
+                Handler.clock += 901
             status, payload = 200, b""
             if key == "forbidden":
                 status = 403
@@ -62,8 +75,10 @@ class Handler(BaseHTTPRequestHandler):
     do_PUT = transfer
 
     def do_GET(self):
-        if self.path == "/stats":
-            stats = {"counts": self.counts, "peak": self.peak}
+        if self.path == "/clock":
+            self.respond(200, str(Handler.clock).encode())
+        elif self.path == "/stats":
+            stats = {"counts": self.counts, "peak": self.peak, "active": self.active}
             self.respond(200, json.dumps(stats).encode())
         else:
             self.transfer()
