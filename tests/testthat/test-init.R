@@ -41,6 +41,51 @@ test_that("projr_init works", {
   )
 })
 
+test_that("the Bookdown starter renders a staged HTML book and preserves custom formats", {
+  skip_if(.is_test_cran())
+  skip_if_not_installed("bookdown")
+  skip_if_not(rmarkdown::pandoc_available())
+
+  usethis::with_project(
+    path = withr::local_tempdir(),
+    code = {
+      setup_book <- function() {
+        projr_init(
+          git = FALSE,
+          github = FALSE,
+          readme = FALSE,
+          lit_doc = "bookdown",
+          interactive = FALSE,
+          renv = FALSE
+        )
+      }
+      expect_true(setup_book())
+      expect_identical(
+        yaml::read_yaml("_output.yml"),
+        list(`bookdown::gitbook` = "default")
+      )
+      expect_true(projr_build_dev(project = getwd()))
+      docs <- projr_path_get("docs", create = FALSE)
+      html <- readLines(file.path(docs, "index.html"), warn = FALSE)
+      expect_true(any(grepl("Introduction", html)))
+      assets <- unlist(regmatches(
+        html,
+        gregexpr('(?<=")libs/[^"]+\\.(css|js)', html, perl = TRUE)
+      ))
+      expect_true(any(endsWith(assets, ".css")))
+      expect_true(any(endsWith(assets, ".js")))
+      expect_true(all(file.size(file.path(docs, assets)) > 0))
+
+      custom <- c("# Keep this comment", "bookdown::gitbook:", "  toc_depth: 2")
+      writeLines(custom, "_output.yml")
+      expect_true(setup_book())
+      expect_identical(readLines("_output.yml"), custom)
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
 test_that(".init_yml works", {
   skip_if(.is_test_cran())
   dir_test <- .dir_get_tmp_random_path()

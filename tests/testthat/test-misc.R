@@ -421,15 +421,6 @@ test_that(".init_engine_bookdown_contents_bookdown works", {
   expect_true(any(grepl("testuser", content_meta)))
 })
 
-test_that("init_engine_bookdown_contents_output works", {
-  skip_if(.is_test_cran())
-
-  content <- init_engine_bookdown_contents_output()
-  expect_true(is.character(content))
-  expect_true(any(grepl("book_filename", content)))
-  expect_true(any(grepl("output_dir", content)))
-})
-
 test_that("init_engine_bookdown_contents_index works", {
   skip_if(.is_test_cran())
 

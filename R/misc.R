@@ -966,19 +966,6 @@ projr_use_data <- function(
   )
 }
 
-init_engine_bookdown_contents_output <- function(nm_list = NULL) {
-  c(
-    "book_filename: docs",
-    "delete_merged_file: yes",
-    "language:",
-    "  ui:",
-    "    chapter_name: 'Chapter '",
-    "rmd_files:",
-    "- index.Rmd",
-    "output_dir: docs"
-  )
-}
-
 init_engine_bookdown_contents_index <- function(nm_list = NULL) {
   # Extract metadata with fallback to placeholders
   title <- if (!is.null(nm_list)) nm_list[["pkg"]] else "Project Title"
