@@ -22,8 +22,9 @@ test_that("parallel groups survive stage, flat pipeline, inline and argument sel
       "  model:",
       "    stages:",
       "      fit:",
-      "        files: probe.R",
-      "        outputs: [cache-left, cache-right]",
+      "        raw: {files: probe.R}",
+      "        output: [cache-left, cache-right]",
+      "        reuse: true",
       "        steps:",
       "          - parallel:",
       "            - {steps: stage-left.R, writes: cache-left}",
@@ -90,7 +91,7 @@ test_that("parallel groups survive stage, flat pipeline, inline and argument sel
   expect_identical(readLines("right/fit.txt"), "right")
 
   config <- yaml::read_yaml("_projr.yml")
-  config$pipelines$model$stages$fit$outputs <- "cache-left"
+  config$pipelines$model$stages$fit$output <- "cache-left"
   yaml::write_yaml(config, "_projr.yml")
   expect_error(
     projr_build_dev(project = root),

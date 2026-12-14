@@ -547,8 +547,8 @@ test_that("build preflight protects declared stage input files inside docs or ou
       "    stages:",
       "      fit:",
       "        steps: fit.R",
-      "        files: [docs/params.txt]",
-      "        outputs: [output]"
+      "        raw: {files: [docs/params.txt]}",
+      "        output: [output]"
     ),
     "_projr.yml"
   )
@@ -574,7 +574,7 @@ test_that("stage parameters can be raw files but not declared outputs", {
     "pipelines:",
     "  study:",
     "    stages:",
-    "      estimate: {steps: run.R, files: [params.txt], outputs: [cache-fit]}",
+    "      estimate: {steps: run.R, raw: {files: [params.txt]}, output: [cache-fit]}",
     "build:",
     "  git: false",
     "  renv: never",
@@ -675,8 +675,7 @@ test_that("README preflight resolves stage input aliases before hooks", {
       "    stages:",
       "      estimate:",
       "        steps: run.R",
-      "        files: [alias/README.knit.md]",
-      "        always-run: true",
+      "        raw: {files: [alias/README.knit.md]}",
       "build:",
       "  git: false",
       "  renv: never",
@@ -705,11 +704,10 @@ test_that("stage globs follow files supplied by hooks and earlier stages", {
     "pipelines:",
     "  study:",
     "    stages:",
-    "      prepare: {steps: prepare.R, always-run: true}",
+    "      prepare: {steps: prepare.R}",
     "      estimate:",
     "        steps: run.R",
-    "        files: ['params*.txt']",
-    "        always-run: true",
+    "        raw: {files: ['params*.txt']}",
     "build:",
     "  git: false",
     "  renv: never",

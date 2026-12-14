@@ -596,7 +596,6 @@ test_that("pipelines and stages with parallel documents validate and collect out
     reports = list(
       stages = list(
         render = list(
-          `always-run` = TRUE,
           steps = list(list(parallel = c("stage-a.Rmd", "stage-b.Rmd")))
         )
       )
@@ -612,8 +611,7 @@ test_that("pipelines and stages with parallel documents validate and collect out
 
   # Downstream stage cannot consume rendered docs produced by parallel doc stage
   config$pipelines$reports$stages$consume <- list(
-    `always-run` = TRUE,
-    inputs = "docs",
+    raw = "docs",
     steps = "after-stage.R"
   )
   .yml_set(config)

@@ -1,4 +1,4 @@
-# Plain pipelines and inline scripts retain their place between dependency graphs.
+# Plain pipelines and inline steps keep their position between named stages.
 .stage_barrier <- function(id, scripts) {
   list(id = id, barrier = TRUE, scripts = scripts %||% character())
 }
@@ -27,7 +27,7 @@
     .yml_check_remote_mapping(
       stage,
       field,
-      c("steps", "hooks", "inputs", "outputs", "files", "always-run")
+      c("steps", "hooks", "raw", "output", "reuse")
     )
     if (is.null(stage[["steps"]])) {
       stop(field, ".steps must declare the stage's scripts.", call. = FALSE)
@@ -38,11 +38,12 @@
       paste0(field, ".hooks"),
       c("pre", "post", "both")
     )
-    always_run <- stage[["always-run"]] %||% FALSE
-    .assert_flag(always_run, nm = paste0(field, ".always-run"))
-    outputs <- .stage_strings(stage[["outputs"]], paste0(field, ".outputs"))
-    if (!length(outputs) && !always_run) {
-      stop(field, " requires output labels or always-run: true.", call. = FALSE)
+    reuse <- stage[["reuse"]] %||% FALSE
+    .assert_flag(reuse, nm = paste0(field, ".reuse"))
+    raw <- .stage_selection(stage[["raw"]], paste0(field, ".raw"))
+    output <- .stage_selection(stage[["output"]], paste0(field, ".output"))
+    if (reuse && !length(c(output$directories, output$files))) {
+      stop(field, " requires declared output with reuse: true.", call. = FALSE)
     }
     list(
       id = paste(name, nm, sep = ":"),
@@ -50,16 +51,31 @@
       scripts = .yml_scripts_normalize(
         stage[["steps"]],
         paste0(field, ".steps"),
-        stage_outputs = outputs
+        stage_outputs = output$directories
       ),
-      inputs = .stage_strings(stage[["inputs"]], paste0(field, ".inputs")),
-      outputs = outputs,
-      files = .stage_strings(stage[["files"]], paste0(field, ".files")),
+      inputs = raw$directories,
+      outputs = output$directories,
+      files = raw$files,
+      output_files = output$files,
       pre = unique(.hook_phase_hooks(hooks, "pre")),
       post = unique(.hook_phase_hooks(hooks, "post")),
-      always_run = always_run
+      reuse = reuse
     )
   })
+}
+
+.stage_selection <- function(value, key) {
+  if (is.null(names(value))) {
+    value <- list(directories = value)
+  }
+  .yml_check_remote_mapping(value, key, c("directories", "files"))
+  list(
+    directories = .stage_strings(
+      value[["directories"]],
+      paste0(key, ".directories")
+    ),
+    files = .stage_strings(value[["files"]], paste0(key, ".files"))
+  )
 }
 
 .stage_strings <- function(entries, key) {
@@ -79,7 +95,12 @@
 
 # Bind only selected nodes to this checkout. Existing paths are read here;
 # stage inputs may arrive from build.source, hooks or a producer later.
-.stage_plan <- function(plan, quarto_profile = NULL, inspect_quarto = TRUE) {
+.stage_plan <- function(
+  plan,
+  quarto_profile = NULL,
+  inspect_quarto = TRUE,
+  sources = .yml_build_source_get()
+) {
   nodes <- plan[["stages"]]
   if (!length(nodes)) {
     return(NULL)
@@ -100,7 +121,7 @@
   bad_stage <- intersect(c(inputs, outputs), scripts_labels)
   if (length(bad_stage)) {
     stop(
-      "Scripts directories cannot be stage inputs or outputs (use 'files' instead): ",
+      "Scripts directories cannot be stage inputs or outputs (use 'raw.files' instead): ",
       paste(bad_stage, collapse = ", "),
       call. = FALSE
     )
@@ -112,30 +133,8 @@
       call. = FALSE
     )
   }
-  if (anyDuplicated(outputs)) {
-    stop(
-      "Multiple stages produce ",
-      outputs[[anyDuplicated(outputs)]],
-      ".",
-      call. = FALSE
-    )
-  }
   # Validate configured publication directories and the build's staged paths.
-  paths <- unlist(lapply(c(FALSE, TRUE), function(staged) {
-    vapply(
-      labels,
-      function(label) {
-        path <- projr_path_get_dir(
-          label,
-          staged = staged,
-          format = "absolute",
-          create = FALSE
-        )
-        .path_resolve_links(path)
-      },
-      character(1)
-    )
-  }))
+  paths <- .stage_directory_paths(labels)
   for (i in which(names(paths) %in% outputs)) {
     label <- names(paths)[[i]]
     others <- paths[names(paths) != label]
@@ -155,7 +154,11 @@
 
   # Pipeline references split the outer list without resetting its glob matches.
   inline <- new.env(parent = emptyenv())
-  nodes <- lapply(.stage_order(nodes), function(node) {
+  nodes <- .stage_order(nodes, paths)
+  prior <- length(plan$pre) > 0L
+  generated <- character()
+  for (i in seq_along(nodes)) {
+    node <- nodes[[i]]
     scripts <- .scripts_get_final(
       node$scripts,
       seen = if (startsWith(node$id, ":inline")) inline
@@ -171,15 +174,23 @@
         }
         node[[phase]] <- hooks
       }
-      node$file_patterns <- node$files
-      node$files <- .stage_files(node$files, node$id, glob = TRUE)
+      node$file_patterns <- setdiff(node$files, node$input_files)
+      node$files <- .stage_dependencies(node, prior, sources, generated)
+      generated <- c(
+        generated,
+        paths[
+          names(paths) %in%
+            intersect(node$outputs, .yml_dir_get_label_cache(NULL))
+        ]
+      )
     }
+    prior <- prior || length(engines) || length(node$pre) || length(node$post)
     node$scripts <- as.character(.path_get(as.character(unlist(
       engines,
       use.names = FALSE
     ))))
-    node
-  })
+    nodes[[i]] <- node
+  }
   projects <- vapply(
     nodes,
     function(node) {
@@ -277,37 +288,239 @@
   unique(as.character(unlist(matches, use.names = FALSE)))
 }
 
-# Take the earliest currently ready node, including newly ready predecessors
-# of later declarations. Barriers depend on earlier nodes and block later ones.
-.stage_order <- function(nodes) {
-  producer <- rep(seq_along(nodes), lengths(lapply(nodes, `[[`, "outputs")))
-  names(producer) <- unlist(lapply(nodes, `[[`, "outputs"), use.names = FALSE)
-  barriers <- which(vapply(nodes, `[[`, logical(1), "barrier"))
-  dependencies <- lapply(seq_along(nodes), function(i) {
-    before <- if (i %in% barriers) seq_len(i - 1L) else barriers[barriers < i]
-    upstream <- producer[intersect(nodes[[i]]$inputs, names(producer))]
-    c(before, upstream)
-  })
-  order <- integer()
-  remaining <- seq_along(nodes)
-  while (length(remaining)) {
-    ready <- vapply(
-      dependencies[remaining],
-      function(deps) all(deps %in% order),
-      logical(1)
+.stage_directory_paths <- function(labels) {
+  unlist(lapply(c(FALSE, TRUE), function(staged) {
+    vapply(
+      labels,
+      function(label) {
+        path <- projr_path_get_dir(
+          label,
+          staged = staged,
+          format = "absolute",
+          create = FALSE
+        )
+        .path_resolve_links(path)
+      },
+      character(1)
     )
-    if (!any(ready)) {
-      ids <- vapply(nodes[remaining], `[[`, character(1), "id")
+  }))
+}
+
+.stage_check_owners <- function(files, groups, produced = character()) {
+  owned <- character()
+  for (key in files) {
+    members <- .files_targets(unname(groups[[key]]$paths))
+    # Equal patterns conflict even before the first matching file exists.
+    patterns <- names(groups[[key]]$matches)
+    members <- c(members, patterns)
+    for (path in members) {
+      owner <- c(
+        owned[path == names(owned)],
+        if (length(produced) && !path %in% patterns) {
+          names(produced)[.path_within(path, produced)]
+        }
+      )
+      if (length(owner)) {
+        stop(
+          "Overlapping stage output ",
+          path,
+          " in ",
+          owner[[1L]],
+          " and ",
+          key,
+          ".",
+          call. = FALSE
+        )
+      }
+    }
+    owned <- c(owned, stats::setNames(rep(key, length(members)), members))
+  }
+  invisible(NULL)
+}
+
+# Dependencies validate the researcher's order. They never rearrange it.
+.stage_order <- function(nodes, paths) {
+  groups <- .yml_files_get()
+  keys <- substring(names(groups) %||% character(), 7L)
+  outputs <- lapply(nodes, function(node) {
+    bad <- setdiff(node$output_files, keys[.files_class(keys) == "output"])
+    if (length(bad)) {
       stop(
-        "Stage dependency cycle or conflicting ordered barrier involving ",
-        paste(ids, collapse = ", "),
+        node$id,
+        ": unknown output file group ",
+        bad[[1L]],
         ".",
         call. = FALSE
       )
     }
-    next_node <- remaining[which(ready)[[1L]]]
-    order <- c(order, next_node)
-    remaining <- remaining[remaining != next_node]
+    c(
+      node$outputs,
+      if (length(node$output_files)) paste0("files-", node$output_files)
+    )
+  })
+  labels <- unlist(outputs, use.names = FALSE)
+  if (anyDuplicated(labels)) {
+    stop(
+      "Multiple stages produce ",
+      labels[[anyDuplicated(labels)]],
+      ".",
+      call. = FALSE
+    )
   }
-  nodes[order]
+  producer <- stats::setNames(rep(seq_along(nodes), lengths(outputs)), labels)
+  produced <- paths[names(paths) %in% labels]
+  files <- intersect(labels, names(groups))
+  .stage_check_owners(files, groups, produced)
+  cache <- produced[names(produced) %in% .yml_dir_get_label_cache(NULL)]
+  for (i in seq_along(nodes)) {
+    node <- nodes[[i]]
+    dependencies <- intersect(as.character(node$files), keys)
+    nodes[[i]]$input_files <- dependencies
+    dependencies <- if (length(dependencies)) paste0("files-", dependencies)
+    missing <- setdiff(
+      dependencies[.files_class(dependencies) == "output"],
+      labels
+    )
+    if (length(missing)) {
+      stop(
+        node$id,
+        ": output file group ",
+        missing[[1L]],
+        " needs an earlier producer.",
+        call. = FALSE
+      )
+    }
+    # A parameter under a produced cache is a generated dependency, even
+    # when a stale file is already in the checkout.
+    if (length(cache)) {
+      for (entry in setdiff(node$files, nodes[[i]]$input_files)) {
+        matches <- .stage_files(entry, node$id, glob = TRUE, required = FALSE)
+        if (!length(matches)) {
+          matches <- .path_get(.scripts_expand_dir_ref(entry))
+        }
+        for (file in matches) {
+          resolved <- .path_resolve_links(file, allow_broken = TRUE)
+          dependencies <- c(
+            dependencies,
+            names(cache)[.path_within(resolved, cache)]
+          )
+        }
+      }
+    }
+    for (label in intersect(c(node$inputs, dependencies), labels)) {
+      j <- producer[[label]]
+      if (j >= i) {
+        stop(
+          "Stage ",
+          node$id,
+          " needs ",
+          label,
+          " from ",
+          nodes[[j]]$id,
+          ". Declare the producer before the consumer. Check for a dependency cycle.",
+          call. = FALSE
+        )
+      }
+    }
+  }
+  nodes
+}
+
+# A missing parameter can wait only if the selected work can supply it.
+.stage_can_fetch <- function(path, sources) {
+  for (source in sources) {
+    if (source$cue == "never" || .source_is_direct(source)) {
+      next
+    }
+    for (label in source$content) {
+      if (startsWith(label, "files-")) {
+        # Include the requested relative path as a possible incoming member
+        # even when a file wildcard has no matches in a new checkout.
+        relative <- as.character(fs::path_rel(path, .path_get()))
+        group <- .yml_files_get(candidates = relative)[[label]]
+        possible <- .source_scope(source, label, group$paths)
+        if (any(grepl(utils::glob2rx(path), .path_get(unname(possible))))) {
+          return(TRUE)
+        }
+      } else {
+        root <- projr_path_get_dir(
+          label,
+          staged = FALSE,
+          format = "absolute",
+          create = FALSE
+        )
+        if (.path_within(path, root)) {
+          relative <- as.character(fs::path_rel(path, root))
+          if (length(.source_scope(source, label, relative))) {
+            return(TRUE)
+          }
+          if (grepl("[*?[]", relative)) {
+            patterns <- .source_select_for(source, label)$files
+            includes <- patterns[!startsWith(patterns, "!")]
+            # An exact remote selection can satisfy a broader stage glob.
+            # Two globs cannot always be resolved until the download.
+            if (
+              any(grepl("[*?[]", includes)) ||
+                any(grepl(
+                  utils::glob2rx(relative),
+                  .source_scope(source, label, includes)
+                ))
+            ) {
+              return(TRUE)
+            }
+          }
+        }
+      }
+    }
+  }
+  FALSE
+}
+
+.stage_dependencies <- function(node, prior, sources, generated) {
+  entries <- node$file_patterns
+  if (!length(entries)) {
+    return(character())
+  }
+  paths <- unlist(
+    lapply(entries, function(entry) {
+      path <- .scripts_expand_dir_ref(entry)
+      if (
+        fs::is_absolute_path(path) || any(fs::path_split(path)[[1L]] == "..")
+      ) {
+        stop(
+          node$id,
+          ": expected a project-relative file, got ",
+          entry,
+          ".",
+          call. = FALSE
+        )
+      }
+      path <- as.character(fs::path_abs(path, start = .path_get()))
+      matches <- .stage_files(entry, node$id, glob = TRUE, required = FALSE)
+      if (!length(matches)) {
+        .files_check_stage_outputs(path)
+        if (!prior && !.stage_can_fetch(path, sources)) {
+          stop(node$id, ": missing declared file '", entry, "'.", call. = FALSE)
+        }
+        return(character())
+      }
+      .files_check_stage_outputs(matches)
+      # A cache file created by an earlier producer will be recreated on replay.
+      # Independent parameters stay protected during checkout preparation.
+      if (length(generated)) {
+        matches <- matches[
+          !vapply(
+            matches,
+            function(file) {
+              any(.path_within(.path_resolve_links(file), generated))
+            },
+            logical(1)
+          )
+        ]
+      }
+      matches
+    }),
+    use.names = FALSE
+  )
+  unique(as.character(paths))
 }

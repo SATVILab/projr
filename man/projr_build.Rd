@@ -158,7 +158,7 @@ may also need approval through \code{\link[=projr_path_allow]{projr_path_allow()
 
 \item{force_stages}{Run all selected stages afresh with \code{TRUE}, or supply
 exact pipeline-qualified names such as \code{"primary:fit"}. The default
-\code{FALSE} reuses stages whose declared inputs and outputs still match.}
+\code{FALSE} permits reuse only for stages with \code{reuse: true} and matching inputs and outputs.}
 
 \item{steps}{Character vector or list. Replace the entire configured sequence
 for this build. For example, \code{list("prepare.R", list(pipeline = "fit"), "report.qmd")}. Use \code{character()} to record a build without running steps.
