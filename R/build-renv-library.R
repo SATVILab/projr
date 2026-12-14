@@ -176,28 +176,37 @@
 }
 
 # Resolve the study library without activating renv or adding it to the driver.
-.analysis_library <- function(library = .interpreter_settings("r")$library) {
+.analysis_library <- function(
+  library = .interpreter_settings("r")$library,
+  validate = TRUE
+) {
   if (is.null(library)) {
     return(NULL)
   }
   project <- as.character(.path_get())
   if (identical(library, "renv")) {
     info <- .profile_renv_resolve()
-    .build_renv_profile_validate(project, info)
     if (!is.null(info$profile)) {
       previous <- .set_envvar(c(RENV_PROFILE = info$profile))
       on.exit(.set_envvar(previous))
     }
-    if (!.packages_managed()) {
-      stop(
-        "settings.r.library: renv needs an existing renv project.",
-        call. = FALSE
-      )
+    if (validate) {
+      .build_renv_profile_validate(project, info)
+      if (!.packages_managed()) {
+        stop(
+          "settings.r.library: renv needs an existing renv project.",
+          call. = FALSE
+        )
+      }
     }
     selection <- .renv_library_selection(project, info$profile)
     path <- selection$chosen %||% selection$canonical
   } else {
     path <- as.character(.path_get(path.expand(library)))
+  }
+  # Wildcards and file lookup also work before the library is populated.
+  if (!validate) {
+    return(.path_resolve_links(path, allow_broken = TRUE))
   }
   if (!dir.exists(path)) {
     stop("Missing settings.r.library directory: ", path, call. = FALSE)
@@ -228,7 +237,7 @@
   if (is.null(study)) {
     return(invisible(NULL))
   }
-  labels <- .yml_dir_get_label_nm_raw("^(output|docs|raw)", NULL)
+  labels <- .yml_dir_get_label_nm_raw("^(output|docs|raw|cache)", NULL)
   protected <- c(
     .path_resolve_links(
       .path_resolve_root(.dir_get_build_root(NULL)),

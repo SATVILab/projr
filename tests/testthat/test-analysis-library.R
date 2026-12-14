@@ -397,3 +397,58 @@ test_that("study libraries stay out of Git and package archives", {
     )
   })
 })
+
+test_that("raw and output file groups cannot use the analysis library", {
+  .with_study_project({
+    dir.create("study")
+    writeLines("settings: {r: {library: study}}", "_projr-local.yml")
+    fs::dir_copy(find.package("filelock"), "study/filelock")
+    paths <- list.files("study", recursive = TRUE, full.names = TRUE)
+    before <- tools::md5sum(paths)
+    build <- "build: {git: false, steps: [run.R], r-packages: {snapshot: false}}"
+    for (kind in c("raw", "output")) {
+      writeLines(
+        c(
+          build,
+          paste0("files: {", kind, ": study/filelock/Meta/package.rds}")
+        ),
+        "_projr.yml"
+      )
+      expect_error(
+        projr_build_patch(project = getwd(), clear_output = "pre"),
+        "settings.r.library"
+      )
+    }
+    writeLines(
+      c(build, "directories: {cache: {path: study, hash: true}}"),
+      "_projr.yml"
+    )
+    expect_error(
+      projr_build_patch(project = getwd()),
+      "settings.r.library overlaps"
+    )
+    expect_false(file.exists("ran"))
+    writeLines(
+      c(build, "files: {output: {paths: ['**/*.rds'], missing: ignore}}"),
+      "_projr.yml"
+    )
+    writeLines("saveRDS(42, 'result.rds')", "run.R")
+    expect_true(projr_build_patch(project = getwd(), clear_output = "pre"))
+    expect_equal(.build_files_outputs(), "result.rds")
+    expect_identical(tools::md5sum(paths), before)
+  })
+})
+
+test_that("file lookup does not need an installed or separate analysis library", {
+  .with_study_project({
+    writeLines("files: {raw: ['*.csv']}", "_projr.yml")
+    writeLines("settings: {r: {library: renv}}", "_projr-local.yml")
+    writeLines('{"Packages":{}}', "renv.lock")
+    writeLines("value", "survey.csv")
+    expect_equal(basename(projr_path_get_files("files-raw")), "survey.csv")
+    path <- renv::paths$library(project = getwd())
+    fs::dir_create(path)
+    withr::local_libpaths(path, action = "prefix")
+    expect_equal(basename(projr_path_get_files("files-raw")), "survey.csv")
+  })
+})
