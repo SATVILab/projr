@@ -630,12 +630,15 @@ test_that("original output links are restored as links without following them", 
   project <- .test_recovery_project()
   fs::link_create("old.txt", "_output/link")
   fs::link_create("absent", "_output/dangling")
+  expect_true(file.symlink("old.txt/", "_output/trailing"))
   .build_recovery_start(project)
   unlink("_output", recursive = TRUE)
   expect_true(.build_recovery_restore())
   expect_identical(readLines("_output/old.txt"), "old")
   expect_identical(Sys.readlink("_output/link"), "old.txt")
   expect_identical(Sys.readlink("_output/dangling"), "absent")
+  expect_identical(Sys.readlink("_output/trailing"), "old.txt/")
+  expect_false(file.exists("_output/trailing"))
   expect_false(dir.exists(".projr/recovery"))
 })
 
@@ -848,4 +851,90 @@ test_that("a killed build leaves its checkout recovery snapshot available", {
   expect_message(projr_build_unlock(project, confirm = token), "Removed")
   expect_true(file.exists(state_path))
   expect_false(file.exists(.build_lock_path(project)))
+})
+
+test_that("an output cannot replace a separately managed file during recovery", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("writeLines('ran', 'started')", "analysis.R")
+  for (path in c("inst", "CITATION.cff")) {
+    yaml::write_yaml(
+      list(
+        directories = list(output = list(path = path)),
+        build = list(git = FALSE, scripts = "analysis.R")
+      ),
+      "_projr.yml"
+    )
+    expect_error(
+      projr_build_patch(project = root),
+      "overlaps managed project state"
+    )
+    expect_false(file.exists("started"))
+    expect_false(file.exists(path))
+  }
+})
+
+test_that("rollback restores private directory and file modes without touching link targets", {
+  skip_on_os("windows")
+  project <- .test_recovery_project()
+  old <- Sys.umask("022")
+  withr::defer(Sys.umask(old))
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "report")
+  yaml::write_yaml(config, "_projr.yml")
+  dir.create("_output/private")
+  writeLines("private", "_output/private/data")
+  writeLines("report", "report")
+  writeLines("sentinel", "target")
+  paths <- c(
+    "_output",
+    "_output/private",
+    "_output/private/data",
+    "report",
+    "VERSION",
+    "target"
+  )
+  modes <- as.octmode(c("0700", "0700", "0600", "0660", "0600", "0640"))
+  Sys.chmod(paths, modes, use_umask = FALSE)
+  expect_true(file.symlink("../../target", "_output/private/link"))
+  .build_recovery_start(project, "0.0.2")
+  unlink("_output", recursive = TRUE)
+  unlink(c("report", "VERSION"))
+  expect_true(.build_recovery_restore())
+  expect_identical(file.mode(paths), modes)
+  expect_identical(readLines("_output/private/data"), "private")
+  expect_identical(Sys.readlink("_output/private/link"), "../../target")
+})
+
+test_that("changed backup permissions block a restore even with identical bytes", {
+  skip_on_os("windows")
+  project <- .test_recovery_project()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "report")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("private", "report")
+  Sys.chmod(c("_output/old.txt", "report"), "0600")
+  ordinary <- .stage_directory("_output")
+  .build_recovery_start(project, "0.0.2")
+  state <- readRDS(list.files(
+    ".projr/recovery",
+    "state.rds",
+    full.names = TRUE,
+    recursive = TRUE
+  ))
+  output <- Filter(function(x) basename(x$path) == "_output", state$dirs)[[1L]]
+  Sys.chmod(
+    c(file.path(output$copy, "old.txt"), state$output_files[["report"]]),
+    "0755"
+  )
+  expect_identical(.stage_directory(output$copy), ordinary)
+  writeLines("current", "_output/old.txt")
+  writeLines("current", "report")
+  expect_message(
+    expect_false(.build_recovery_restore()),
+    "_output.*backup.*report.*backup"
+  )
+  expect_identical(readLines("_output/old.txt"), "current")
+  expect_identical(readLines("report"), "current")
+  expect_true(dir.exists(".projr/recovery"))
 })

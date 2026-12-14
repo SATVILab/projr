@@ -50,6 +50,24 @@
     .path_check_no_links(root, .build_recovery_generated_dirs)
     file.path(root, .build_recovery_generated_dirs)
   }
+  # Restoring an output tree must not replace a separately managed file
+  # before that file can be checked for unexpected contents.
+  managed <- c(files, state_dirs)
+  for (path in dirs) {
+    overlap <- managed[
+      .path_within(managed, path) | .path_within(path, managed)
+    ]
+    if (length(overlap)) {
+      stop(
+        "Build output ",
+        path,
+        " overlaps managed project state at ",
+        overlap[[1L]],
+        ". Use a separate output directory.",
+        call. = FALSE
+      )
+    }
+  }
   raw <- vapply(
     .yml_dir_get_label_raw(NULL),
     function(label) {
@@ -113,6 +131,7 @@
     if (!file_clone_cpp(from, to) && !file.copy(from, to, copy.date = TRUE)) {
       stop("Cannot back up output file ", from, ".", call. = FALSE)
     }
+    .build_recovery_set_modes(to, file.mode(from))
     Sys.setFileTime(to, file.mtime(from))
     output_copies[[i]] <- to
   }
@@ -139,6 +158,10 @@
     dir = dir,
     dirs = snapshot,
     files = contents,
+    modes = if (!.is_windows()) {
+      paths <- c(files, output_targets)
+      stats::setNames(as.integer(file.mode(paths)), paths)
+    },
     metadata = metadata,
     output_files = output_copies,
     output_hashes = .hash_file(
@@ -268,7 +291,7 @@
     "cpp",
     1L,
     exclude = if (length(reserved)) reserved,
-    preserve_links = TRUE
+    recovery = TRUE
   )
   if (is.null(signature) || is.na(signature)) {
     stop("missing or unsafe directory: ", path)
@@ -353,6 +376,7 @@
   if (dir.exists(path)) {
     stop("expected a file, found a directory")
   }
+  mode <- state$modes[[path]]
   if (!is.null(copy)) {
     .path_check_no_links(state$dir, basename(copy))
     matches <- function(file) {
@@ -361,28 +385,47 @@
         state$output_hashes[[path]]
       )
     }
-    if (!isTRUE(fs::is_file(copy, follow = FALSE)) || !matches(copy)) {
+    if (
+      !isTRUE(fs::is_file(copy, follow = FALSE)) ||
+        (!.is_windows() && !identical(as.integer(file.mode(copy)), mode)) ||
+        !matches(copy)
+    ) {
       stop("missing, unsafe or changed file backup")
     }
-    fs::dir_create(dirname(path))
-    if (
-      !file.copy(
-        copy,
-        path,
-        overwrite = TRUE,
-        copy.mode = TRUE,
-        copy.date = TRUE
-      ) ||
-        !matches(path)
-    ) {
-      stop("could not restore the saved output")
+  } else if (file.exists(path) && identical(bytes, .pub_file_bytes(path))) {
+    if (!.is_windows() && !identical(as.integer(file.mode(path)), mode)) {
+      .build_recovery_set_modes(path, mode)
     }
-  } else if (!file.exists(path) || !identical(bytes, .pub_file_bytes(path))) {
-    fs::dir_create(dirname(path))
-    writeBin(bytes, path)
-    if (!identical(bytes, .pub_file_bytes(path))) {
+    return(invisible(NULL))
+  }
+  # Keep private bytes private even when replacing a more permissive file.
+  fs::dir_create(dirname(path))
+  tmp <- tempfile(tmpdir = dirname(path))
+  on.exit(unlink(tmp, expand = FALSE))
+  fs::file_create(tmp, mode = "0600")
+  if (is.null(copy)) {
+    writeBin(bytes, tmp)
+    if (!identical(bytes, .pub_file_bytes(tmp))) {
       stop("restored file differs from the backup")
     }
+  } else if (
+    !file.copy(copy, tmp, overwrite = TRUE, copy.date = TRUE) || !matches(tmp)
+  ) {
+    stop("could not restore the saved output")
+  }
+  .build_recovery_set_modes(tmp, mode)
+  fs::file_move(tmp, path)
+}
+
+.build_recovery_set_modes <- function(paths, modes) {
+  if (.is_windows() || !length(paths)) {
+    return(invisible(NULL))
+  }
+  if (
+    !all(Sys.chmod(paths, modes, use_umask = FALSE)) ||
+      !identical(as.integer(file.mode(paths)), as.integer(modes))
+  ) {
+    stop("could not restore original permissions")
   }
 }
 
@@ -486,6 +529,24 @@
   invisible(TRUE)
 }
 
+# POSIX link text is significant, including a trailing slash. fs normalizes
+# it as a path, which can turn a dangling link into a working one.
+.build_recovery_link_targets <- function(paths) {
+  if (.is_windows()) {
+    return(as.character(fs::link_path(paths)))
+  }
+  unname(Sys.readlink(paths))
+}
+
+.build_recovery_copy_links <- function(from, to) {
+  if (.is_windows()) {
+    return(fs::link_copy(from, to))
+  }
+  if (!all(file.symlink(.build_recovery_link_targets(from), to))) {
+    stop("Could not copy recovery links.", call. = FALSE)
+  }
+}
+
 # Copy a directory tree like fs::dir_copy(), using copy-on-write reflinks or
 # in-kernel copies per regular file when available and falling back to
 # fs::file_copy() otherwise.
@@ -493,19 +554,21 @@
   from <- fs::path_norm(from)
   to <- fs::path_norm(to)
   if (length(reserved)) {
-    fs::dir_create(to)
+    fs::dir_create(to, mode = "0700")
     for (entry in .content_cache_entries(from, reserved)) {
       src <- file.path(from, entry)
       dst <- file.path(to, entry)
-      fs::dir_create(dirname(dst))
+      fs::dir_create(dirname(dst), mode = "0700")
       if (fs::link_exists(src)) {
-        fs::link_copy(src, dst)
+        .build_recovery_copy_links(src, dst)
       } else if (dir.exists(src)) {
         .build_recovery_copy_dir(src, dst)
       } else {
         fs::file_copy(src, dst)
+        .build_recovery_set_modes(dst, file.mode(src))
       }
     }
+    .build_recovery_set_modes(to, file.mode(from))
     return(invisible(to))
   }
   # Windows R < 4.2 cannot list long paths reliably; copy plainly there.
@@ -513,11 +576,8 @@
     fs::dir_copy(from, to)
     return(invisible(to))
   }
-  fs::dir_create(to)
+  fs::dir_create(to, mode = "0700")
   entries <- fs::dir_info(from, all = TRUE, recurse = TRUE)
-  if (!nrow(entries)) {
-    return(invisible(to))
-  }
   if (anyNA(entries$type)) {
     fs::dir_copy(from, to)
     return(invisible(to))
@@ -526,11 +586,11 @@
   dst <- fs::path(to, rel)
   is_dir <- entries$type == "directory"
   if (any(is_dir)) {
-    fs::dir_create(dst[is_dir])
+    fs::dir_create(dst[is_dir], mode = "0700")
   }
   is_link <- entries$type == "symlink"
   if (any(is_link)) {
-    fs::link_copy(entries$path[is_link], dst[is_link])
+    .build_recovery_copy_links(entries$path[is_link], dst[is_link])
   }
   is_file <- entries$type == "file"
   if (any(is_file)) {
@@ -545,5 +605,12 @@
       fs::file_copy(src_files[fallback], dst_files[fallback])
     }
   }
+  # Apply directory modes last, after creating all their children.
+  managed <- is_file | is_dir
+  .build_recovery_set_modes(
+    dst[managed],
+    bitwAnd(as.integer(entries$permissions[managed]), 4095L)
+  )
+  .build_recovery_set_modes(to, file.mode(from))
   invisible(to)
 }

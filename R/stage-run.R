@@ -56,7 +56,7 @@
   engine = .yml_settings_hash_engine(),
   cores = .yml_settings_hash_cores(),
   exclude = NULL,
-  preserve_links = FALSE
+  recovery = FALSE
 ) {
   if (!dir.exists(path)) {
     if (file.exists(path) || fs::is_link(path)) {
@@ -75,8 +75,9 @@
     c(top, if (length(dirs)) fs::dir_ls(dirs, recurse = TRUE, all = TRUE))
   }
   entries <- sort(as.character(entries), method = "radix")
-  types <- as.character(fs::file_info(entries, follow = FALSE)$type)
-  if (!all(types %in% c("file", "directory", if (preserve_links) "symlink"))) {
+  info <- fs::file_info(entries, follow = FALSE)
+  types <- as.character(info$type)
+  if (!all(types %in% c("file", "directory", if (recovery) "symlink"))) {
     return(NA_character_)
   }
   signature <- list(
@@ -89,9 +90,15 @@
       cores = cores
     ))
   )
-  # Only checkout recovery copies symlinks. Keep existing stage digests stable.
+  # Keep ordinary stage digests independent of checkout permissions and links.
+  if (recovery && !.is_windows()) {
+    signature$modes <- c(
+      as.integer(file.mode(path)),
+      as.integer(info$permissions[types != "symlink"])
+    )
+  }
   if (any(types == "symlink")) {
-    signature$links <- as.character(fs::link_path(entries[types == "symlink"]))
+    signature$links <- .build_recovery_link_targets(entries[types == "symlink"])
   }
   .stage_digest(signature)
 }
