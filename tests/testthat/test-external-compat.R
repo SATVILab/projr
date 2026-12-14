@@ -1,3 +1,12 @@
+test_that("a development build accepts an empty YAML script selection", {
+  project <- withr::local_tempdir()
+  withr::local_dir(project)
+  writeLines("build: {git: false, renv: never, scripts: []}", "_projr.yml")
+  writeLines('stop("unexpected script execution")', "analysis.R")
+
+  expect_true(projr_build_dev(project = project))
+})
+
 test_that("older Quarto wrappers preserve CLI flags and profiles", {
   withr::local_envvar(QUARTO_PROFILE = "previous")
   local_mocked_bindings(

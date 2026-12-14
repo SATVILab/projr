@@ -189,7 +189,7 @@
       "@type": "SoftwareApplication",
       "identifier": "testthat",
       "name": "testthat",
-      "version": ">= 3.0.0",
+      "version": ">= 3.1.7",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",
@@ -368,6 +368,7 @@
       "@type": "SoftwareApplication",
       "identifier": "yaml",
       "name": "yaml",
+      "version": ">= 2.3.4",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",

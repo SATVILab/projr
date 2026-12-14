@@ -94,6 +94,7 @@ references:
     given-names: Kirill
   year: '2025'
   doi: 10.32614/CRAN.package.yaml
+  version: '>= 2.3.4'
 - type: software
   title: 'rprojroot: Finding Files in Project Subdirectories'
   notes: Imports
@@ -492,7 +493,7 @@ references:
     email: hadley@posit.co
   year: '2026'
   doi: 10.32614/CRAN.package.testthat
-  version: '>= 3.0.0'
+  version: '>= 3.1.7'
 - type: software
   title: 'devtools: Tools to Make Developing R Packages Easier'
   notes: Suggests

@@ -10,6 +10,9 @@ for (spec in specs) {
   }
 }
 cat(R.version.string, "\n")
+expected_r <- Sys.getenv("PROJR_COMPAT_R", "release")
+stopifnot(expected_r == "release" || getRversion() == expected_r)
+stopifnot(requireNamespace("gitcreds", quietly = TRUE))
 cat("libcurl", curl::curl_version()$version, "\n")
 stopifnot(all(nzchar(Sys.which(c("quarto", "pandoc", "git", "uv")))))
 testthat::test_local(
