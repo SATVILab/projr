@@ -108,6 +108,80 @@ test_that("group patterns reject matching links and never walk a linked director
   expect_identical(readLines(file.path(other, "file.csv")), "precious")
 })
 
+test_that("wildcards leave renderer files beside unselected documents alone", {
+  withr::local_dir(withr::local_tempdir())
+  fs::dir_create(c("scripts/report_files", "scripts/report_cache", "reports"))
+  files <- c(
+    "scripts/report.Rmd",
+    "scripts/report.html",
+    "scripts/report.knit.md",
+    "scripts/report_files/plot.png",
+    "scripts/report_cache/data.csv",
+    "reports/extra.qmd",
+    "reports/extra.html",
+    "scripts/result.csv"
+  )
+  file.create(files)
+  writeLines(
+    c(
+      "files: {output: '**'}",
+      "directories: {scripts: {path: scripts}}",
+      "pipelines: {optional: {scripts: reports/extra.qmd}}"
+    ),
+    "_projr.yml"
+  )
+  expect_identical(projr_path_get_files("files-output"), "scripts/result.csv")
+  expect_identical(
+    .yml_files_get(candidates = files)$`files-output`$paths,
+    "scripts/result.csv"
+  )
+})
+
+test_that("output wildcards never clear or republish an earlier local archive", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines(
+    c(
+      "files: {output: '**/*.csv'}",
+      "remotes: {local: {archive: {path: 'archives/@version'}}}",
+      "build: {git: false, dest: archive, hooks: {post-output: finish.R}}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("writeLines('initial', 'out.csv')", "finish.R")
+  expect_true(projr_build_patch(project = root))
+  files <- list.files("archives/v0.0.1", recursive = TRUE, full.names = TRUE)
+  expect_true("archives/v0.0.1/files-output/v0.0.1/out.csv" %in% files)
+  before <- tools::md5sum(files)
+  writeLines("writeLines('updated', 'out.csv')", "finish.R")
+  expect_true(projr_build_patch(project = root, clear_output = "pre"))
+  expect_identical(tools::md5sum(files), before)
+  expect_identical(projr_path_get_files("files-output"), "out.csv")
+  expect_identical(
+    .yml_files_get(candidates = c(files, "out.csv"))$`files-output`$paths,
+    "out.csv"
+  )
+})
+
+test_that("archive templates exclude directories without hiding ordinary files", {
+  withr::local_dir(withr::local_tempdir())
+  fs::dir_create("archive/old")
+  files <- c("archive/old/out.csv", "archive/results")
+  file.create(files)
+  writeLines(
+    c(
+      "files: {output: '**'}",
+      "remotes: {local: {archive: {path: 'archive/@branch'}}}"
+    ),
+    "_projr.yml"
+  )
+  expect_identical(projr_path_get_files("files-output"), "archive/results")
+  expect_identical(
+    .yml_files_get(candidates = files)$`files-output`$paths,
+    "archive/results"
+  )
+})
+
 test_that("Git exemptions apply to wildcard matches only", {
   skip_if_not(nzchar(Sys.which("git")))
   withr::local_dir(withr::local_tempdir())
@@ -168,6 +242,16 @@ test_that("builds check wildcard matches after fetching raw and collecting outpu
   expect_false(any(file.exists(c("stats-model.csv", "stats-other.csv"))))
   expect_identical(readLines("stats-today.csv"), "fresh")
   expect_identical(readLines("survey-one.csv"), "raw")
+  writeLines(
+    "writeLines('partial', 'stats-new.csv'); stop('failed')",
+    "finish.R"
+  )
+  expect_error(
+    projr_build_patch(project = root, clear_output = "pre"),
+    "failed"
+  )
+  expect_identical(readLines("stats-today.csv"), "fresh")
+  expect_identical(readLines("stats-new.csv"), "partial")
 })
 
 test_that("historical retrieval and restore ignore new matches, current comparison reports them", {

@@ -42,12 +42,14 @@
   walk <- function(dir) {
     entries <- as.character(fs::dir_ls(dir))
     paths <- .path_force_rel(entries, root)
-    paths <- paths[!.files_excluded(paths, protected)]
+    type <- fs::file_info(entries, follow = FALSE)$type
+    keep <- !.files_excluded(paths, protected, type == "directory")
+    paths <- paths[keep]
     if (!length(paths)) {
       return(character())
     }
-    children <- file.path(root, paths)
-    type <- fs::file_info(children, follow = FALSE)$type
+    children <- entries[keep]
+    type <- type[keep]
     descend <- length(parents) > 0L & grepl(folders, paths, perl = TRUE)
     selected <- type != "directory" & grepl(files, paths, perl = TRUE)
     if (any(type == "symlink" & (selected | descend))) {
@@ -62,7 +64,7 @@
   walk(root)
 }
 
-.files_excluded <- function(paths, protected) {
+.files_excluded <- function(paths, protected = NULL, directory = FALSE) {
   lower <- tolower(paths)
   excluded <- .files_reserved(paths) |
     grepl(
@@ -75,8 +77,17 @@
       ),
       lower
     )
-  while (length(protected) && any(!excluded)) {
-    excluded <- excluded | lower %in% protected
+  if (length(protected$templates)) {
+    # A template such as @branch can match an ordinary file name.
+    dirs <- dirname(lower)
+    dirs[directory] <- lower[directory]
+    for (template in protected$templates) {
+      excluded <- excluded |
+        (dirs != "." & grepl(template, dirs, ignore.case = TRUE))
+    }
+  }
+  while (length(protected$paths) && any(!excluded)) {
+    excluded <- excluded | lower %in% protected$paths
     parent <- dirname(lower)
     if (identical(lower, parent)) {
       break
@@ -97,8 +108,22 @@
   protected <- vapply(labels, .dir_resolve_check_path, "", profile = profile)
   archives <- vapply(
     yml$remotes$local,
-    function(remote) {
-      path <- remote$path %||% "_archive"
+    function(remote) remote$path %||% "_archive",
+    ""
+  )
+  # A later build must not collect or clear earlier archives, docs or caches.
+  templates <- c(
+    archives,
+    vapply(labels, .yml_dir_get_path_raw, "", profile = profile)
+  )
+  templates <- templates[grepl(.template_token_pattern, templates, perl = TRUE)]
+  templates <- unlist(
+    lapply(templates, .ignore_project_relative, root),
+    use.names = FALSE
+  )
+  archives <- vapply(
+    archives,
+    function(path) {
       tryCatch(.template_expand(path), error = function(e) path)
     },
     ""
@@ -118,6 +143,11 @@
   scripts <- unique(as.character(fs::path_abs(
     c(
       .files_configured_scripts(profile),
+      .scripts_expand_patterns(
+        .ignore_auto_configured_scripts(),
+        select = TRUE
+      ),
+      .ignore_auto_scripts_documents(git_only = FALSE),
       .scripts_get_inc_all_qmd(),
       .scripts_get_inc_all_rmd(),
       .scripts_get_inc_all_notebooks()
@@ -150,8 +180,16 @@
     ),
     start = root
   )
-  tolower(.path_force_rel(
-    paths[paths != root & fs::path_has_parent(paths, root)],
-    root
-  ))
+  list(
+    paths = tolower(.path_force_rel(
+      paths[paths != root & fs::path_has_parent(paths, root)],
+      root
+    )),
+    templates = vapply(
+      templates,
+      .ignore_directory_pattern,
+      "",
+      type = "rbuild"
+    )
+  )
 }

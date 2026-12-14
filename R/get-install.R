@@ -807,7 +807,7 @@
   }
   paths <- unname(.yml_files_paths(group$paths, key))
   recorded <- recorded %||% character()
-  candidates <- recorded[!.files_excluded(recorded, character())]
+  candidates <- recorded[!.files_excluded(recorded)]
   paths <- .files_expand(list(paths = paths), candidates)$paths
   paths <- intersect(recorded, paths)
   targets <- .files_targets(paths, source$root)

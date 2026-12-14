@@ -384,14 +384,21 @@ satisfies a pattern. List each file by name when all of them are required.
 
 Patterns skip hidden files and folders, `README.md` and `README.Rmd` in any
 case, project configuration and environment files, managed metadata, scripts,
-hooks and renderer products. Keep literal paths inside the project and outside
-protected paths. Use the applicable `docs` label for rendered documents.
+hooks and renderer products. They also skip local archives, docs and caches
+at paths matching their configured templates, including earlier versions.
+Keep literal paths inside the project and outside protected paths.
+Use the applicable `docs` label for rendered documents.
 A file can belong to two groups with compatible roles.
 
 With `build.clear-output: never` (the default), even an unchanged matching
 file can be published. The same clearing rules apply to patterns and individual
 files. Development builds leave final files in place when clearing staging.
 Check `projr_path_get_files("files-output")` before enabling clearing.
+
+If a production build fails before its final commit, projr restores the files
+that matched the output patterns when it took the recovery snapshot. New
+matches can remain on disk. Check them before the next build, since a script
+or hook may have left partial results.
 
 For a raw group, projr matches incoming filenames after the source's `root`
 and `files` selection. With `cue: if-empty`, it keeps existing files and fetches
