@@ -33,7 +33,7 @@
 # builder here would execute its code before we have checked its dependencies.
 .build_project_dependencies <- function(output_run) {
   document <- .build_roxygenise_check(output_run)
-  output <- .build_copy_check(output_run) && .build_copy_pkg_check()
+  output <- .build_copy_pkg_check()
   readme <- .build_readme_rmd_render_check(output_run) &&
     .build_readme_rmd_render_detect_pkg_use()
   if (!document && !output && !readme) {

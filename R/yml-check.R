@@ -737,7 +737,6 @@ projr_yml_check <- function(profile = NULL) {
     .assert_flag(yml_build[["readme"]], nm = "build.readme")
   }
   .assert_flag(yml_build[["execute-notebooks"]], nm = "build.execute-notebooks")
-  .assert_flag(.yml_build_get_dev_output(profile))
 }
 
 # build: git

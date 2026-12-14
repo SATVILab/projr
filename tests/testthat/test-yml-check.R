@@ -1007,6 +1007,8 @@ test_that("unsupported profile settings fail before development hooks", {
   writeLines("file.create('ran')", "hook.R")
   invalid <- c(
     package = "build: {package: false}",
+    `dev-output` = "build: {dev-output: false}",
+    script = "build: {script: hook.R}",
     not_behind = "build: {restrictions: {not_behind: false}}",
     `hash-engine` = "settings: {hash-engine: legacy}",
     `version-format` = "metadata: {version-format: major.minor-dev}",
