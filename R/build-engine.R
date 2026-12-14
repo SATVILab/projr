@@ -331,10 +331,9 @@
       }
       stem <- function(path) {
         tools::file_path_sans_ext(sub(
-          "[.]nb[.](html|rmd)$",
+          "[.]nb[.](html|[Rr][Mm][Dd])$",
           ".html",
-          path,
-          ignore.case = TRUE
+          path
         ))
       }
       # A format can rename its HTML after rendering. Its new basename does

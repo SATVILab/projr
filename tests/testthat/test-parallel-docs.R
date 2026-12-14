@@ -720,6 +720,10 @@ test_that("R Markdown collects notebook stems and positional output names", {
     render("html_document", "alternate.html"),
     c("alternate.html", "alternate_files")
   )
+  expect_identical(
+    render(output_file = "alternate.NB.html"),
+    c("alternate.NB.html", "alternate.NB_files")
+  )
 })
 
 test_that("renamed HTML does not claim an unrelated companion directory", {
