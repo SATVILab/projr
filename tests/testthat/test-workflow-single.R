@@ -1,5 +1,4 @@
 test_that("a single checkout can build again after moving its input and output directories", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- fs::dir_create(file.path(base, "analysis"))
   withr::local_dir(project)

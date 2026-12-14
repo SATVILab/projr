@@ -1,5 +1,4 @@
 test_that("threaded C++ hashing matches sequential across algorithms, sizes and Unicode paths", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   files <- file.path(
     root,
@@ -51,7 +50,6 @@ test_that("threaded C++ hashing matches sequential across algorithms, sizes and 
 })
 
 test_that("threaded C++ hashing reports the lowest failing index identically to sequential", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   f1 <- file.path(root, "first.bin")
   f2 <- file.path(root, "third.bin")
@@ -87,7 +85,6 @@ test_that("threaded C++ hashing reports the lowest failing index identically to 
 })
 
 test_that("cpp hashing with multiple cores does not spawn R worker processes", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   files <- file.path(root, c("a.txt", "b.txt", "c.txt", "d.txt"))
   for (i in seq_along(files)) {

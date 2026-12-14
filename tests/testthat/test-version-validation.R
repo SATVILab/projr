@@ -2,7 +2,6 @@
 
 test_that(".version_check_error_free returns correct values", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -28,7 +27,6 @@ test_that(".version_check_error_free returns correct values", {
 
 test_that(".version_v_rm validates input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Valid input
   expect_identical(.version_v_rm("v1.2.3"), "1.2.3")
@@ -45,7 +43,6 @@ test_that(".version_v_rm validates input", {
 
 test_that(".version_v_add validates input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Valid input
   expect_identical(.version_v_add("1.2.3"), "v1.2.3")
@@ -60,7 +57,6 @@ test_that(".version_v_add validates input", {
 
 test_that(".version_get_earliest validates input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Valid input
   expect_identical(
@@ -80,7 +76,6 @@ test_that(".version_get_earliest validates input", {
 
 test_that(".version_get_latest validates input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Valid input
   expect_identical(
@@ -100,7 +95,6 @@ test_that(".version_get_latest validates input", {
 
 test_that(".version_append validates input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -123,7 +117,6 @@ test_that(".version_append validates input", {
 
 test_that(".version_read_file validates VERSION file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -174,7 +167,6 @@ test_that(".version_read_file validates VERSION file", {
 
 test_that(".version_concat validates input and handles edge cases", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Valid inputs with numeric vectors (common usage)
   expect_identical(.version_concat(c(1, 2, 3), c(".", ".")), "1.2.3")
@@ -200,7 +192,6 @@ test_that(".version_concat validates input and handles edge cases", {
 
 test_that(".version_format_list_get validates version format", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -225,7 +216,6 @@ test_that(".version_format_list_get validates version format", {
 
 test_that("version functions handle edge cases in version parsing", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -255,7 +245,6 @@ test_that("version functions handle edge cases in version parsing", {
 
 test_that(".yml_version_format_set_check validates version formats correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Valid formats with "dev" suffix should pass
   expect_true(.yml_version_format_set_check("major.minor.patch-dev"))
@@ -312,7 +301,6 @@ test_that(".yml_version_format_set_check validates version formats correctly", {
 
 test_that(".version_format_list_get handles error cases correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -353,7 +341,6 @@ test_that(".version_format_list_get handles error cases correctly", {
 
 test_that(".version_normalize pads versions correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Single component versions should be padded to major.minor
   expect_identical(.version_normalize("1"), "1.0")
@@ -386,7 +373,6 @@ test_that(".version_normalize pads versions correctly", {
 
 test_that(".version_get_earliest works with variable-length versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Mix of single, two, and three component versions
   expect_identical(
@@ -415,7 +401,6 @@ test_that(".version_get_earliest works with variable-length versions", {
 
 test_that(".version_get_latest works with variable-length versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Mix of single, two, and three component versions
   expect_identical(
@@ -444,7 +429,6 @@ test_that(".version_get_latest works with variable-length versions", {
 
 test_that(".version_is_earlier works with variable-length versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Single component vs two component
   expect_true(.version_is_earlier("v1", "v1.5"))
@@ -571,7 +555,6 @@ test_that("unsupported bumps stop before changing a major-only project", {
 })
 
 test_that("major-only builds reuse unchanged local archive files", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines(
     c(

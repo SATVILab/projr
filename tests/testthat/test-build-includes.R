@@ -1,5 +1,4 @@
 test_that("output includes collect rendered docs and nested outputs before archiving", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
@@ -80,7 +79,6 @@ test_that("output includes collect rendered docs and nested outputs before archi
 })
 
 test_that("include checks reject undeclared labels, cycles and unsafe paths before cleaning", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,

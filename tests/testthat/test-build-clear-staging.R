@@ -1,5 +1,4 @@
 test_that("development staging retention is configurable and overridable", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   config <- list(
@@ -55,7 +54,6 @@ test_that("development staging retention is configurable and overridable", {
 })
 
 test_that("staging exclusions protect nested directories and their contents", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(
@@ -111,7 +109,6 @@ test_that("staging exclusions protect nested directories and their contents", {
 })
 
 test_that("selective staging clearing never traverses directory links", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -129,7 +126,6 @@ test_that("selective staging clearing never traverses directory links", {
 })
 
 test_that("staging configuration is validated and replaced by profiles", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   config <- list(
     directories = list(),
@@ -158,7 +154,6 @@ test_that("staging configuration is validated and replaced by profiles", {
 })
 
 test_that("production builds ignore the development staging policy", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(
@@ -182,7 +177,6 @@ test_that("production builds ignore the development staging policy", {
 })
 
 test_that("regex match errors abort staging cleanup before any deletion", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   yaml::write_yaml(list(directories = list()), "_projr.yml")
   root <- projr_path_get_cache_build_dir(create = TRUE)

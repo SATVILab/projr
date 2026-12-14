@@ -1,5 +1,4 @@
 test_that("public YAML setters validate before writing to disk", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(
     project,
@@ -41,7 +40,6 @@ test_that("public YAML setters validate before writing to disk", {
 })
 
 test_that("file queries require a filename and parameter keys are used literally", {
-  skip_if(.is_test_select())
   for (query in list(
     projr_manifest_file_first,
     projr_manifest_file_last_change,
@@ -66,7 +64,6 @@ test_that("file queries require a filename and parameter keys are used literally
 })
 
 test_that("version and development cleanup flags are checked before mutation", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(
     project,
@@ -85,7 +82,6 @@ test_that("version and development cleanup flags are checked before mutation", {
 })
 
 test_that("the changelog printer respects the requested count", {
-  skip_if(.is_test_select())
   local_mocked_bindings(.changelog_read = function() c("first", "second"))
   expect_identical(capture.output(projr_cat_changelog(20)), "first second")
   expect_identical(capture.output(projr_cat_changelog(0)), character())
@@ -94,7 +90,6 @@ test_that("the changelog printer respects the requested count", {
 
 
 test_that("an invalid environment file list is rejected before activation", {
-  skip_if(.is_test_select())
   local_mocked_bindings(.env_file_activate_ind = function(...) {
     stop("file was opened")
   })
@@ -102,7 +97,6 @@ test_that("an invalid environment file list is rejected before activation", {
 })
 
 test_that("downloads reject multiple remote types before creating a directory", {
-  skip_if(.is_test_select())
   destination <- tempfile(tmpdir = withr::local_tempdir())
   expect_error(
     .remote_file_get_all(c("local", "github"), "example", destination),
@@ -112,7 +106,6 @@ test_that("downloads reject multiple remote types before creating a directory", 
 })
 
 test_that("GitHub setup validates repository options before checking the checkout", {
-  skip_if(.is_test_select())
   local_mocked_bindings(.git_repo_check_exists = function() {
     stop("unexpected Git access")
   })

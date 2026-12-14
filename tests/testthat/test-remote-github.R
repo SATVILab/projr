@@ -1,5 +1,4 @@
 test_that("GitHub remote names include the selected release and archive version", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE)
   usethis::with_project(dir_test, {
     expect_identical(.remote_get("github", "example"), c(tag = "example"))
@@ -27,58 +26,59 @@ test_that("GitHub remote names include the selected release and archive version"
   })
 })
 
-for (labels in list("raw-data", c("raw-data", "output-figures"))) {
-  test_that(
-    paste("a GitHub archive round-trips", paste(labels, collapse = " and ")),
+.test_github_archive_round_trip <- function(labels) {
+  .test_local_github_releases("archive")
+  project <- withr::local_tempdir()
+  input <- as.raw(c(0, 10, 128, 255))
+  usethis::with_project(
+    project,
     {
-      skip_if(.is_test_select())
-      .test_local_github_releases("archive")
-      project <- withr::local_tempdir()
-      input <- as.raw(c(0, 10, 128, 255))
-      usethis::with_project(
-        project,
-        {
-          directories <- list(
-            `raw-data` = list(path = "inputs"),
-            cache = list(path = "_cache")
-          )
-          dir.create("inputs")
-          writeBin(input, "inputs/sample.bin")
-          if ("output-figures" %in% labels) {
-            directories[["output-figures"]] <- list(path = "figures")
-            writeLines(
-              'writeBin(rev(readBin("inputs/sample.bin", "raw", 4L)), "figures/sample.bin")',
-              "analysis.R"
-            )
-          }
-          yaml::write_yaml(
-            list(directories = directories, build = list(git = FALSE)),
-            "_projr.yml"
-          )
-          projr_build(archive_github = TRUE, project = project)
-        },
-        quiet = TRUE,
-        force = TRUE
+      directories <- list(
+        `raw-data` = list(path = "inputs"),
+        cache = list(path = "_cache")
       )
-
-      out <- withr::local_tempdir()
-      fetched <- projr_get_github(
-        repo = "fixture/project",
-        tag = "archive",
-        out = out
-      )
-      expect_setequal(names(fetched), labels)
-      for (label in labels) {
-        file <- file.path(out, label, "sample.bin")
-        expected <- if (label == "raw-data") input else rev(input)
-        expect_identical(readBin(file, "raw", file.size(file)), expected)
+      dir.create("inputs")
+      writeBin(input, "inputs/sample.bin")
+      if ("output-figures" %in% labels) {
+        directories[["output-figures"]] <- list(path = "figures")
+        writeLines(
+          'writeBin(rev(readBin("inputs/sample.bin", "raw", 4L)), "figures/sample.bin")',
+          "analysis.R"
+        )
       }
-    }
+      yaml::write_yaml(
+        list(directories = directories, build = list(git = FALSE)),
+        "_projr.yml"
+      )
+      projr_build(archive_github = TRUE, project = project)
+    },
+    quiet = TRUE,
+    force = TRUE
   )
+
+  out <- withr::local_tempdir()
+  fetched <- projr_get_github(
+    repo = "fixture/project",
+    tag = "archive",
+    out = out
+  )
+  expect_setequal(names(fetched), labels)
+  for (label in labels) {
+    file <- file.path(out, label, "sample.bin")
+    expected <- if (label == "raw-data") input else rev(input)
+    expect_identical(readBin(file, "raw", file.size(file)), expected)
+  }
 }
 
+test_that("a GitHub archive round-trips raw-data", {
+  .test_github_archive_round_trip("raw-data")
+})
+
+test_that("a GitHub archive round-trips raw-data and output-figures", {
+  .test_github_archive_round_trip(c("raw-data", "output-figures"))
+})
+
 test_that("a failed second upload preserves the previous completed release version", {
-  skip_if(.is_test_select())
   fail_upload <- .test_local_github_releases("archive")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -111,7 +111,6 @@ test_that("a failed second upload preserves the previous completed release versi
 })
 
 test_that("same-named GitHub assets stay independent throughout cleanup", {
-  skip_if(.is_test_select())
   tags <- basename(c(tempfile("fixture-a-"), tempfile("fixture-b-")))
   .test_local_github_releases(tags)
   remotes <- lapply(tags, function(tag) c(tag = tag, fn = "raw-data.zip"))
@@ -167,7 +166,6 @@ test_that("same-named GitHub assets stay independent throughout cleanup", {
 })
 
 test_that("GitHub manifest and VERSION archives round-trip offline", {
-  skip_if(.is_test_select())
   tags <- basename(c(tempfile("manifest-"), tempfile("version-")))
   fail_next_upload <- .test_local_github_releases(tags)
   dir_test <- .test_setup_project(git = FALSE)
@@ -313,7 +311,6 @@ test_that("GitHub manifest and VERSION archives round-trip offline", {
 })
 
 test_that("overlapping writes to one release preserve both directory histories on retry", {
-  skip_if(.is_test_select())
   tags <- basename(c(tempfile("shared-"), tempfile("independent-")))
   .test_local_github_releases(tags)
   shared <- c(tag = tags[1])
@@ -353,7 +350,6 @@ test_that("overlapping writes to one release preserve both directory histories o
 })
 
 test_that("detailed metadata logs retain the read error and omit project no-ops", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   log <- withr::local_tempfile()
   file.create(log)

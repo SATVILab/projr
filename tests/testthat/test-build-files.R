@@ -1,5 +1,4 @@
 test_that("files-only builds publish, restore and fetch exact project paths", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -46,7 +45,6 @@ test_that("files-only builds publish, restore and fetch exact project paths", {
 })
 
 test_that("file outputs follow missing and rollback policies in both build modes", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -106,7 +104,6 @@ test_that("file outputs follow missing and rollback policies in both build modes
 })
 
 test_that("virtual and physical output clearing respect virtual raw files", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -129,7 +126,6 @@ test_that("virtual and physical output clearing respect virtual raw files", {
 })
 
 test_that("rechecking a declared file refuses a replaced parent symlink", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   outside <- withr::local_tempdir()
@@ -144,70 +140,82 @@ test_that("rechecking a declared file refuses a replaced parent symlink", {
   expect_identical(readLines(file.path(outside, "table.csv")), "outside file")
 })
 
-for (backend in c("github", "hf", "s3", "zenodo")) {
-  test_that(paste("file groups round-trip through", backend), {
-    skip_if(.is_test_select())
-    skip_if(.is_test_cran())
-    root <- withr::local_tempdir()
-    withr::local_dir(root)
-    remote <- switch(
-      backend,
-      github = {
-        .test_local_github_releases("archive")
-        list(repo = "fixture/project", tag = "archive")
-      },
-      hf = {
-        .test_hf_fake()
-        list(repo = "fixture/project")
-      },
-      s3 = {
-        target <- .test_s3_bucket()
-        c(
-          target[setdiff(names(target), "scope")],
-          list(prefix = .test_s3_k(target, "files"))
-        )
-      },
-      zenodo = {
-        zenodo <- .test_local_zenodo()
-        list(concept = 100L, prefix = "study")
-      }
-    )
-    yaml::write_yaml(
-      list(
-        files = list(raw = "data/input.txt", output = "data/output.txt"),
-        remotes = stats::setNames(list(list(archive = remote)), backend),
-        build = list(
-          dest = "archive",
-          git = FALSE,
-          renv = "never",
-          scripts = list()
-        )
-      ),
-      "_projr.yml"
-    )
-    dir.create("data")
-    writeLines("input", "data/input.txt")
-    writeLines("output", "data/output.txt")
-    writeLines("keep", "data/unrelated.txt")
-    expect_true(projr_build_patch(project = root))
-    if (backend == "zenodo") {
-      zenodo$record <- zenodo$draft
-      zenodo$draft <- NULL
+.test_file_group_round_trip <- function(backend) {
+  skip_if(.is_test_cran())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  remote <- switch(
+    backend,
+    github = {
+      .test_local_github_releases("archive")
+      list(repo = "fixture/project", tag = "archive")
+    },
+    hf = {
+      .test_hf_fake()
+      list(repo = "fixture/project")
+    },
+    s3 = {
+      target <- .test_s3_bucket()
+      c(
+        target[setdiff(names(target), "scope")],
+        list(prefix = .test_s3_k(target, "files"))
+      )
+    },
+    zenodo = {
+      zenodo <- .test_local_zenodo()
+      list(concept = 100L, prefix = "study")
     }
-    unlink(c("data/input.txt", "data/output.txt"))
-    projr_restore(
-      c("files-raw", "files-output"),
-      destination = "archive",
-      clear = TRUE
-    )
-    expect_identical(readLines("data/input.txt"), "input")
-    expect_identical(readLines("data/output.txt"), "output")
-    expect_identical(readLines("data/unrelated.txt"), "keep")
-  })
+  )
+  yaml::write_yaml(
+    list(
+      files = list(raw = "data/input.txt", output = "data/output.txt"),
+      remotes = stats::setNames(list(list(archive = remote)), backend),
+      build = list(
+        dest = "archive",
+        git = FALSE,
+        renv = "never",
+        scripts = list()
+      )
+    ),
+    "_projr.yml"
+  )
+  dir.create("data")
+  writeLines("input", "data/input.txt")
+  writeLines("output", "data/output.txt")
+  writeLines("keep", "data/unrelated.txt")
+  expect_true(projr_build_patch(project = root))
+  if (backend == "zenodo") {
+    zenodo$record <- zenodo$draft
+    zenodo$draft <- NULL
+  }
+  unlink(c("data/input.txt", "data/output.txt"))
+  projr_restore(
+    c("files-raw", "files-output"),
+    destination = "archive",
+    clear = TRUE
+  )
+  expect_identical(readLines("data/input.txt"), "input")
+  expect_identical(readLines("data/output.txt"), "output")
+  expect_identical(readLines("data/unrelated.txt"), "keep")
 }
 
+test_that("file groups round-trip through github", {
+  .test_file_group_round_trip("github")
+})
+
+test_that("file groups round-trip through hf", {
+  .test_file_group_round_trip("hf")
+})
+
+test_that("file groups round-trip through s3", {
+  .test_file_group_round_trip("s3")
+})
+
+test_that("file groups round-trip through zenodo", {
+  .test_file_group_round_trip("zenodo")
+})
+
 test_that("a local latest destination checks only its selected file payloads", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   config <- list(
@@ -249,7 +257,6 @@ test_that("a local latest destination checks only its selected file payloads", {
 })
 
 test_that("docs collection protects declared paths and rejects root docs", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines(
     c(
@@ -276,7 +283,6 @@ test_that("docs collection protects declared paths and rejects root docs", {
 })
 
 test_that("build.source installs a producer file group before hooks", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   producer <- file.path(base, "producer")
   consumer <- file.path(base, "consumer")
@@ -316,7 +322,6 @@ test_that("build.source installs a producer file group before hooks", {
 })
 
 test_that("a physical output and file group can publish the same collected file", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -343,7 +348,6 @@ test_that("a physical output and file group can publish the same collected file"
 })
 
 test_that("file groups leave script-selection errors in the build log", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -363,7 +367,6 @@ test_that("file groups leave script-selection errors in the build log", {
 })
 
 test_that("standalone render paths are reserved for docs collection", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -386,7 +389,6 @@ test_that("standalone render paths are reserved for docs collection", {
 })
 
 test_that("rendering protects raw R Markdown intermediates before scripts run", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -410,7 +412,6 @@ test_that("rendering protects raw R Markdown intermediates before scripts run", 
 })
 
 test_that("overlapping sources must agree even when only one producer changes", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   for (producer in c("a", "b")) {
     dir.create(producer)
@@ -444,7 +445,6 @@ test_that("overlapping sources must agree even when only one producer changes", 
 })
 
 test_that("restore checks verify file groups and report unavailable archives", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -468,7 +468,6 @@ test_that("restore checks verify file groups and report unavailable archives", {
 })
 
 test_that("build preflight rejects unsafe directory overlaps even without files or clearing", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   fs::dir_create("analysis/results")
@@ -513,7 +512,6 @@ test_that("build preflight rejects unsafe directory overlaps even without files 
 })
 
 test_that("build preflight protects declared stage input files inside docs or output", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("docs")
@@ -554,7 +552,6 @@ test_that("build preflight protects declared stage input files inside docs or ou
 })
 
 test_that("stage parameters can be raw files but not declared outputs", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines("writeLines('ran', 'marker')", "pre.R")
@@ -595,7 +592,6 @@ test_that("stage parameters can be raw files but not declared outputs", {
 })
 
 test_that("only an active README render reserves intermediates and assets", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines("writeLines('ran', 'marker')", "pre.R")
@@ -629,7 +625,6 @@ test_that("only an active README render reserves intermediates and assets", {
 })
 
 test_that("a README created by a pre-hook cannot overwrite a raw file", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines("writeLines('# Study', 'README.Rmd')", "pre.R")
@@ -654,7 +649,6 @@ test_that("a README created by a pre-hook cannot overwrite a raw file", {
 })
 
 test_that("README preflight resolves stage input aliases before hooks", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   if (!suppressWarnings(file.symlink(root, "alias"))) {
@@ -691,7 +685,6 @@ test_that("README preflight resolves stage input aliases before hooks", {
 })
 
 test_that("stage globs follow files supplied by hooks and earlier stages", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines("original", "params-a.txt")
@@ -749,7 +742,6 @@ test_that("stage globs follow files supplied by hooks and earlier stages", {
 })
 
 test_that("README preflight protects raw files behind nested companion links", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("raw")
@@ -774,7 +766,6 @@ test_that("README preflight protects raw files behind nested companion links", {
 })
 
 test_that("Quarto preflight ignores unselected markdown files inside docs", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("docs")
@@ -805,7 +796,6 @@ test_that("Quarto preflight ignores unselected markdown files inside docs", {
 })
 
 test_that("Bookdown preflight protects rmd_subdir sources inside docs", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("chapters")
@@ -837,7 +827,6 @@ test_that("Bookdown preflight protects rmd_subdir sources inside docs", {
 })
 
 test_that("project preflight ignores documents excluded by script selection", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("chapters")
@@ -864,7 +853,6 @@ test_that("project preflight ignores documents excluded by script selection", {
 })
 
 test_that("symlinked document exclusions match consistently across preflight, Bookdown and Quarto", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("chapters")

@@ -1,5 +1,4 @@
 test_that("a build claim is exclusive and released by its owner only", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   path <- .build_lock_path(root)
 
@@ -25,7 +24,6 @@ test_that("a build claim is exclusive and released by its owner only", {
 })
 
 test_that("only helpers can reuse a build claim in the same session", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_BUILD_LOCK = NA)
   root <- withr::local_tempdir()
   path <- .build_lock_path(root)
@@ -63,7 +61,6 @@ test_that("only helpers can reuse a build claim in the same session", {
 })
 
 test_that("a script and parallel branches can catch a nested build refusal", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   root <- withr::local_tempdir()
   withr::local_dir(root)
@@ -121,7 +118,6 @@ test_that("a script and parallel branches can catch a nested build refusal", {
 })
 
 test_that("same-version worktrees have independent builds but respect an archive claim", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
   root <- withr::local_tempdir()
@@ -169,7 +165,6 @@ test_that("same-version worktrees have independent builds but respect an archive
 })
 
 test_that("a stale empty listing cannot delete a newer claim", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_BUILD_LOCK = NA)
   # Replay A's delayed cleanup after B acquires the directory. A's last
   # listing saw an empty directory even though B now holds the claim.
@@ -202,7 +197,6 @@ test_that("a stale empty listing cannot delete a newer claim", {
 })
 
 test_that("a build stops before changing anything while another holds the claim", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(
@@ -237,7 +231,6 @@ test_that("a build stops before changing anything while another holds the claim"
 })
 
 test_that("a malformed or unreadable lock still blocks without an owner", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines("{}", "_projr.yml")
@@ -263,7 +256,6 @@ test_that("a malformed or unreadable lock still blocks without an owner", {
 })
 
 test_that("Git ignores the build claim", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   yaml::write_yaml(list(directories = list()), "_projr.yml")
   rules <- NULL
@@ -276,7 +268,6 @@ test_that("Git ignores the build claim", {
 })
 
 test_that("unlock previews and removes only the inspected legacy lock", {
-  skip_if(.is_test_select())
   root <- as.character(fs::path_real(withr::local_tempdir()))
   writeLines("{}", file.path(root, "_projr.yml"))
   path <- .build_lock_path(root)
@@ -310,7 +301,6 @@ test_that("unlock previews and removes only the inspected legacy lock", {
 })
 
 test_that("unlock reports a live owner even outside its build environment", {
-  skip_if(.is_test_select())
   root <- as.character(fs::path_real(withr::local_tempdir()))
   writeLines("{}", file.path(root, "_projr.yml"))
   path <- .build_lock_path(root)
@@ -329,7 +319,6 @@ test_that("unlock reports a live owner even outside its build environment", {
 })
 
 test_that("a JSON-rounded start time still identifies a live claim owner", {
-  skip_if(.is_test_select())
   started <- 1796914925.123456
   local_mocked_bindings(
     ps_handle = function(pid, time = NULL) {

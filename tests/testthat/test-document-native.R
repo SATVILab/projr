@@ -39,7 +39,6 @@
 }
 
 test_that("explicit formats, notebook discovery and Quarto membership preserve order", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     writeLines("directories: {docs: {path: rendered}}", "_projr.yml")
@@ -92,7 +91,6 @@ test_that("explicit formats, notebook discovery and Quarto membership preserve o
 })
 
 test_that("notebook execution is enabled by default and Quarto members are restored", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     writeLines("directories: {docs: {path: rendered}}", "_projr.yml")
@@ -146,7 +144,6 @@ test_that("notebook execution is enabled by default and Quarto members are resto
 })
 
 test_that("native Pandoc and Typst outputs collect from nested sources", {
-  skip_if(.is_test_select())
   skip_if(
     !nzchar(.build_quarto_path()) &&
       any(!nzchar(Sys.which(c("pandoc", "typst"))))
@@ -176,7 +173,6 @@ test_that("native Pandoc and Typst outputs collect from nested sources", {
 })
 
 test_that("document sources and user rules survive ignores for successful and failed renders", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {

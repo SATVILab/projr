@@ -1,6 +1,5 @@
 test_that(".yml_metadata_get_version_format_get and _set", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -79,7 +78,6 @@ fn <- fn_mmp
 
 test_that(".version_format_list_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -124,7 +122,6 @@ test_that(".version_format_list_get works", {
 
 test_that(".version_format_check works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -145,7 +142,6 @@ test_that(".version_format_check works", {
 
 test_that("projr_version_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -176,7 +172,6 @@ test_that("projr_version_get works", {
 
 test_that(".version_run_onwards_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -258,7 +253,6 @@ test_that(".version_run_onwards_get works", {
 
 test_that("projr_version_set works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -285,7 +279,6 @@ test_that("projr_version_set works", {
 
 test_that("checking min version works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   expect_identical(
     .version_comp_vec_min_get(version_min = "patch"),
     .version_comp_vec_min_get(version_min = "any")
@@ -339,7 +332,6 @@ test_that("checking min version works", {
 
 test_that(".version_copy_dir works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -377,7 +369,6 @@ test_that(".version_copy_dir works correctly", {
 
 test_that(".version_set_desc works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -406,7 +397,6 @@ test_that(".version_set_desc works correctly", {
 
 test_that(".version_set_file works with different parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -455,7 +445,6 @@ test_that(".version_set_file works with different parameters", {
 
 test_that(".version_current_vec_get_dev works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with "dev" as last component
   version_format_dev <- c("major", "minor", "patch", "dev")
@@ -476,7 +465,6 @@ test_that(".version_current_vec_get_dev works correctly", {
 
 test_that(".version_read_desc works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -505,7 +493,6 @@ test_that(".version_read_desc works correctly", {
 
 test_that(".version_chr_get works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -544,7 +531,6 @@ test_that(".version_chr_get works correctly", {
 
 test_that(".version_run_onwards_get_dev works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -577,7 +563,6 @@ test_that(".version_run_onwards_get_dev works correctly", {
 
 test_that(".version_run_onwards_get_dev_append_dev works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -622,7 +607,6 @@ test_that(".version_run_onwards_get_dev_append_dev works correctly", {
 
 test_that(".version_run_onwards_get_bump works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -671,7 +655,6 @@ test_that(".version_run_onwards_get_bump works correctly", {
 
 test_that(".version_run_onwards_get_bump_update_vec works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test major bump
   version_vec <- c(1, 2, 3)

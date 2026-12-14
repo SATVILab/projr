@@ -66,20 +66,9 @@ devtools::test()
 
 ### Debugging Specific Test Failures
 
-When debugging a specific test issue, turn off LITE mode and use SELECT mode:
-
-```r
-devtools::load_all()
-.test_unset_lite()       # Ensure relevant tests will run
-.test_set_select()       # Skip most tests
-
-# Edit test file(s): comment out skip_if(.is_test_select()) in tests you want to debug
-devtools::test()         # Run only selected tests
-
-# When done debugging:
-.test_unset_select()     # Re-enable skipped tests
-# Restore skip_if(.is_test_select()) lines in test files
-```
+Run `testthat::test_local(filter = "^build-hooks$")` from the repository root
+for a file. See [test selection](../test-strategy.md#rerun-specific-tests)
+for a single test or a repeatable subset across files.
 
 ### Full Mode Testing
 
@@ -88,38 +77,11 @@ Use FULL mode (no test mode set) only when:
 - Explicitly requested by the issue or PR
 - Working on comprehensive parameter combination testing
 
-### Debugging Specific Test Failures
-
-When debugging a specific test failure or issue:
-
-1. **Turn off LITE mode** to ensure the relevant test runs:
-   ```r
-   devtools::load_all()
-   .test_unset_lite()
-   ```
-
-2. **Use test selection** to run only specific tests:
-   ```r
-   .test_set_select()
-   # Temporarily remove skip_if(.is_test_select()) from the test you're debugging
-   devtools::test()
-   # Or run specific file:
-   devtools::test_active_file("tests/testthat/test-specific.R")
-   ```
-
-3. **After debugging**, restore skip conditions and unset select mode:
-   ```r
-   # Re-add skip_if(.is_test_select()) to the test
-   .test_unset_select()
-   ```
-
-This approach allows you to focus on specific failing tests without running the entire suite.
-
 ## Common Development Commands
 
 ```r
 # Run tests for specific file
-devtools::test_active_file("tests/testthat/test-manifest.R")
+testthat::test_local(filter = "^manifest$")
 
 # Install package locally
 devtools::install()
@@ -229,7 +191,7 @@ Common pkgdown reference sections in this package:
 ### Test Failures
 
 - Check if tests need project setup: `usethis::with_project()`
-- Some tests may be skipped with `skip_if(.is_test_select())`
+- Check for tests skipped under LITE or CRAN mode.
 
 ### Documentation Not Updating
 

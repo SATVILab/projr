@@ -2,7 +2,6 @@
 # ------------------------
 test_that("projr_build_dev works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -25,7 +24,6 @@ test_that("projr_build_dev works", {
 
 test_that("projr_build_output works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -56,7 +54,6 @@ test_that("projr_build_output works", {
 # Test version bumping behavior
 test_that("Version bumping works correctly for each component", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -92,7 +89,6 @@ test_that("Version bumping works correctly for each component", {
 # Test bookdown _files directory copying
 test_that("bookdown _files directory is copied correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -148,7 +144,6 @@ test_that("bookdown _files directory is copied correctly", {
 # correct stage.
 test_that("Pre/post/never clearing options work correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -185,7 +180,6 @@ test_that("Pre/post/never clearing options work correctly", {
 
 test_that("a production build archives the script output under the same invocation UUID", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(
     .Platform$OS.type == "windows" && getRversion() < "4.2",
     "Windows R < 4.2 has a 260-character path limit"
@@ -233,7 +227,6 @@ test_that("a production build archives the script output under the same invocati
 # Test error handling and version recovery
 test_that("Failed builds handle version appropriately", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_on_ci()
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -284,7 +277,6 @@ test_that("projr_build_ works with rmarkdown", {
     git = FALSE,
     set_env_var = TRUE
   )
-  skip_if(.is_test_select())
   usethis::with_project(
     path = dir_test,
     code = {
@@ -315,7 +307,6 @@ test_that("projr_build_ works with quarto projects", {
     git = FALSE,
     set_env_var = TRUE
   )
-  skip_if(.is_test_select())
   usethis::with_project(
     path = dir_test,
     code = {
@@ -353,7 +344,6 @@ test_that("projr_build_ works with quarto", {
     git = FALSE,
     set_env_var = TRUE
   )
-  skip_if(.is_test_select())
   usethis::with_project(
     path = dir_test,
     code = {
@@ -381,7 +371,6 @@ test_that("projr_build_ works with quarto", {
 
 test_that("projr_build_dev runs and collects only scripts selected by the caller", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     set_env_var = TRUE,
@@ -467,7 +456,6 @@ test_that("projr_build_dev runs and collects only scripts selected by the caller
 
 test_that("repeated standalone documents accept flat renderer arguments", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -501,7 +489,6 @@ test_that("repeated standalone documents accept flat renderer arguments", {
 
 test_that("PROJR_CLEAR_OUTPUT environment variable works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_CLEAR_OUTPUT", unset = "")
   on.exit(
@@ -537,7 +524,6 @@ test_that("PROJR_CLEAR_OUTPUT environment variable works correctly", {
 
 test_that("PROJR_CLEAR_OUTPUT explicit parameter overrides env var", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_CLEAR_OUTPUT", unset = "")
   on.exit(
@@ -559,7 +545,6 @@ test_that("PROJR_CLEAR_OUTPUT explicit parameter overrides env var", {
 
 test_that("PROJR_CLEAR_OUTPUT validates input strictly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_CLEAR_OUTPUT", unset = "")
   on.exit(
@@ -588,7 +573,6 @@ test_that("PROJR_CLEAR_OUTPUT validates input strictly", {
 # Test .build_get_output_run
 test_that(".build_get_output_run returns correct values", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Production builds should return TRUE
   expect_true(.build_get_output_run("major"))
@@ -603,7 +587,6 @@ test_that(".build_get_output_run returns correct values", {
 # Test .build_ensure_version
 test_that(".build_ensure_version creates VERSION file when missing", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -630,7 +613,6 @@ test_that(".build_ensure_version creates VERSION file when missing", {
 
 test_that(".build_ensure_version does nothing when VERSION exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -649,7 +631,6 @@ test_that(".build_ensure_version does nothing when VERSION exists", {
 
 test_that(".build_ensure_version does nothing when DESCRIPTION exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -676,7 +657,6 @@ test_that(".build_ensure_version does nothing when DESCRIPTION exists", {
 # Production builds leave the version on the completed release version
 test_that("production builds leave working tree clean at the released version and bump cleanly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -720,7 +700,6 @@ test_that("production builds leave working tree clean at the released version an
 })
 
 test_that("development builds preserve an existing version on success and failure", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -766,7 +745,6 @@ test_that("development builds preserve an existing version on success and failur
 })
 
 test_that("a first development build initialises VERSION at zero and stages under it", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -812,7 +790,6 @@ test_that("a first development build initialises VERSION at zero and stages unde
 })
 
 test_that("an analysis can list dependencies in DESCRIPTION without a Version field", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -853,7 +830,6 @@ test_that("an analysis can list dependencies in DESCRIPTION without a Version fi
 # Test projr_build_dev with profile parameter
 test_that("projr_build_dev profile parameter works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -877,7 +853,6 @@ test_that("projr_build_dev profile parameter works", {
 # Test clear_output parameter with projr_build_dev
 test_that("projr_build_dev respects clear_output parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,

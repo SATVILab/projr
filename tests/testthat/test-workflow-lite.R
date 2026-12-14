@@ -13,7 +13,6 @@
 
 test_that("LITE workflow: bookdown init -> build -> send -> restore with git", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -88,7 +87,6 @@ test_that("LITE workflow: bookdown init -> build -> send -> restore with git", {
 
 test_that("LITE workflow: switch engines and rebuild", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Start with bookdown (don't remove engine)
   dir_test <- .test_setup_project(
@@ -155,7 +153,6 @@ test_that("LITE workflow: switch engines and rebuild", {
 
 test_that("LITE workflow: dev builds and version bumps", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Git is needed for builds to work properly
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
@@ -219,7 +216,6 @@ test_that("LITE workflow: dev builds and version bumps", {
 
 test_that("LITE workflow: send strategies and cues", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -286,7 +282,6 @@ test_that("LITE workflow: send strategies and cues", {
 
 test_that("LITE workflow: restore with multiple versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,

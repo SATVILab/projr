@@ -1,6 +1,5 @@
 test_that("output key can be set on any directory label", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -36,7 +35,6 @@ test_that("output key can be set on any directory label", {
 
 test_that("output key validates character values exist in config", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -70,7 +68,6 @@ test_that("output key validates character values exist in config", {
 
 test_that("output key defaults to 'output' when no output labels exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -91,7 +88,6 @@ test_that("output key defaults to 'output' when no output labels exist", {
 
 test_that("directories with output: true are copied to all output directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -135,7 +131,6 @@ test_that("directories with output: true are copied to all output directories", 
 
 test_that("directories with output: [specific] are copied only to specified directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -175,7 +170,6 @@ test_that("directories with output: [specific] are copied only to specified dire
 
 test_that("directories with output: false are not copied", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -204,7 +198,6 @@ test_that("directories with output: false are not copied", {
 
 test_that("directories without output key are not copied by default", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 
   usethis::with_project(

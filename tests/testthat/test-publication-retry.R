@@ -1,5 +1,4 @@
 test_that("an accepted build retries only its pending archive with the saved bytes", {
-  skip_if(.is_test_select())
   .test_skip_if_long_windows_path()
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
@@ -222,7 +221,6 @@ test_that("an accepted build retries only its pending archive with the saved byt
 })
 
 test_that("a publication retry leaves an uninitialized directory empty", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   expect_error(projr_publish_retry(project = project), class = "projr_error")
   expect_length(list.files(project, all.files = TRUE, no.. = TRUE), 0L)
@@ -260,7 +258,6 @@ test_that("a frozen CAS cache keeps user empty directories and omits managed bui
 })
 
 test_that("frozen CAS raw inputs omit source stages and keep ordinary empty directories", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   writeLines("{}", file.path(root, "_projr.yml"))
   withr::local_dir(root)
@@ -277,7 +274,6 @@ test_that("frozen CAS raw inputs omit source stages and keep ordinary empty dire
 })
 
 test_that("pending publication receipts remain readable across legacy and branch-aware tags", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   id <- "11111111-1111-4111-8111-111111111111"
   run <- fs::dir_create(file.path(root, id))

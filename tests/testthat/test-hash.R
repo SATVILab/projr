@@ -1,6 +1,5 @@
 test_that("projr_hash_dir works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -27,7 +26,6 @@ test_that("projr_hash_dir works", {
 
 test_that(".hash_file works with single file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -70,7 +68,6 @@ test_that(".hash_file works with single file", {
 
 test_that(".hash_file works with multiple files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -119,7 +116,6 @@ test_that(".hash_file works with multiple files", {
 
 test_that(".hash_file works with different file types", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -161,7 +157,6 @@ test_that(".hash_file works with different file types", {
 
 test_that(".hash_dir works with nested directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -193,7 +188,6 @@ test_that(".hash_dir works with nested directories", {
 
 test_that(".hash_dir works with dir_exc parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -226,7 +220,6 @@ test_that(".hash_dir works with dir_exc parameter", {
 
 test_that(".hash_dir includes hidden files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -253,7 +246,6 @@ test_that(".hash_dir includes hidden files", {
 
 test_that(".hash_dir sets correct version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -282,7 +274,6 @@ test_that(".hash_dir sets correct version", {
 
 test_that(".change_get_hash detects added files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # Create hash tables
   hash_pre <- data.frame(
     fn = character(0),
@@ -314,7 +305,6 @@ test_that(".change_get_hash detects added files", {
 
 test_that(".change_get_hash detects removed files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # Create hash tables
   hash_pre <- data.frame(
     fn = c("file1.txt", "file2.txt"),
@@ -346,7 +336,6 @@ test_that(".change_get_hash detects removed files", {
 
 test_that(".change_get_hash detects unchanged files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # Create identical hash tables
   hash_pre <- data.frame(
     fn = c("file1.txt", "file2.txt"),
@@ -378,7 +367,6 @@ test_that(".change_get_hash detects unchanged files", {
 
 test_that(".change_get_hash detects modified files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # Create hash tables with same files but different hashes
   hash_pre <- data.frame(
     fn = c("file1.txt", "file2.txt"),
@@ -410,7 +398,6 @@ test_that(".change_get_hash detects modified files", {
 
 test_that(".change_get_hash handles mixed changes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # Create hash tables with various changes
   hash_pre <- data.frame(
     fn = c("unchanged.txt", "modified.txt", "removed.txt"),
@@ -442,7 +429,6 @@ test_that(".change_get_hash handles mixed changes", {
 
 test_that(".change_get_dir compares two directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -494,7 +480,6 @@ test_that(".change_get_dir compares two directories", {
 
 test_that(".zero_tbl_get_hash returns correct structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   expect_identical(
     .zero_tbl_get_hash(),
     data.frame(
@@ -506,7 +491,6 @@ test_that(".zero_tbl_get_hash returns correct structure", {
 })
 
 test_that("both engines hash named, binary and Unicode paths exactly as earlier builds did", {
-  skip_if(.is_test_select())
   withr::local_dir(testthat::test_path("project_structure"))
   root <- withr::local_tempdir()
   files <- file.path(
@@ -588,7 +572,6 @@ test_that("both engines hash named, binary and Unicode paths exactly as earlier 
 })
 
 test_that("hashing settings apply across profiles and share directory histories", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,
@@ -671,7 +654,6 @@ test_that("hashing settings apply across profiles and share directory histories"
 })
 
 test_that("directory hashing keeps hidden files, nested paths and file order", {
-  skip_if(.is_test_select())
   withr::local_dir(testthat::test_path("project_structure"))
   root <- withr::local_tempdir()
   fs::dir_create(file.path(root, c("projr", "sub/projr", "sub/excluded")))
@@ -697,7 +679,6 @@ test_that("directory hashing keeps hidden files, nested paths and file order", {
 })
 
 test_that("directory hashing follows readable links and skips broken ones", {
-  skip_if(.is_test_select())
   withr::local_dir(testthat::test_path("project_structure"))
   skip_on_os("windows")
   root <- withr::local_tempdir()
@@ -713,7 +694,6 @@ test_that("directory hashing follows readable links and skips broken ones", {
 })
 
 test_that("directory scans keep native filenames with invalid UTF-8 bytes", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   skip_if_not(l10n_info()$`UTF-8`)
   root <- withr::local_tempdir()
@@ -734,7 +714,6 @@ test_that("directory scans keep native filenames with invalid UTF-8 bytes", {
 })
 
 test_that("directory scans preserve the order of collation ties", {
-  skip_if(.is_test_select())
   suppressWarnings(withr::local_locale(c(LC_COLLATE = "C.UTF-8")))
   root <- withr::local_tempdir()
   filenames <- c("\u00e9", "e\u0301", "a", "A", "\u00c1", "A\u0301")
@@ -746,7 +725,6 @@ test_that("directory scans preserve the order of collation ties", {
 })
 
 test_that("parallel file hashing matches serial hashes and recovers from worker errors", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   paths <- c(
@@ -778,7 +756,6 @@ test_that("parallel file hashing matches serial hashes and recovers from worker 
 })
 
 test_that("hash workers are limited to the number of files", {
-  skip_if(.is_test_select())
   testthat::local_mocked_bindings(
     .hash_file_batch = function(fn, ...) {
       rep(as.character(Sys.getpid()), length(fn))
@@ -794,7 +771,6 @@ test_that("hash workers are limited to the number of files", {
 })
 
 test_that("hashing confines file and directory links to the selected directory", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   other <- withr::local_tempdir()
@@ -808,7 +784,6 @@ test_that("hashing confines file and directory links to the selected directory",
 
 
 test_that("hash format detection and validation support prefixed and legacy bare MD5 hashes", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   f1 <- file.path(root, "a.txt")
   f2 <- file.path(root, "b.txt")
@@ -866,7 +841,6 @@ test_that("hash format detection and validation support prefixed and legacy bare
 })
 
 test_that("builds record prefixed blake3 by default and sha256 when configured, and restore both", {
-  skip_if(.is_test_select())
   for (algo in c("blake3", "sha256")) {
     project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
     archive <- withr::local_tempdir()
@@ -908,7 +882,6 @@ test_that("builds record prefixed blake3 by default and sha256 when configured, 
 })
 
 test_that("projr_source accepts legacy bare MD5 fetch records without false conflicts", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")
   dir_v1 <- file.path(archive, "raw-data", "v0.1.0")

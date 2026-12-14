@@ -1,5 +1,4 @@
 test_that("restore and update keep a lockfile-only project unactivated", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -15,7 +14,6 @@ test_that("restore and update keep a lockfile-only project unactivated", {
 
 test_that("projr_renv_test successfully restores renv environment", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
@@ -42,7 +40,6 @@ test_that("projr_renv_test successfully restores renv environment", {
 
 test_that("projr_renv_test fails when it should", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
@@ -69,7 +66,6 @@ test_that("projr_renv_test fails when it should", {
 
 test_that("projr_renv_restore and.renv_update work with mixed repositories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
@@ -98,7 +94,6 @@ test_that("projr_renv_restore and.renv_update work with mixed repositories", {
 # Tests for parameter validation
 test_that("projr_renv_restore validates github parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_local_renv_project()
 
   # Create a minimal lockfile (just needs to exist for validation)
@@ -119,7 +114,6 @@ test_that("projr_renv_restore validates github parameter", {
 
 test_that("projr_renv_restore validates non_github parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_local_renv_project()
 
   # Create a minimal lockfile
@@ -140,7 +134,6 @@ test_that("projr_renv_restore validates non_github parameter", {
 
 test_that("projr_renv_restore validates biocmanager_install parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_local_renv_project()
 
   # Create a minimal lockfile
@@ -161,7 +154,6 @@ test_that("projr_renv_restore validates biocmanager_install parameter", {
 
 test_that("projr_renv_restore requires at least one package source", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_local_renv_project()
 
   # Create a minimal lockfile
@@ -176,7 +168,6 @@ test_that("projr_renv_restore requires at least one package source", {
 
 test_that("projr_renv_restore checks for lockfile existence", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_local_renv_project()
 
   # Don't create a lockfile
@@ -188,7 +179,6 @@ test_that("projr_renv_restore checks for lockfile existence", {
 
 test_that("projr_renv_update validates parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_local_renv_project()
 
   # Create a minimal lockfile
@@ -208,7 +198,6 @@ test_that("projr_renv_update validates parameters", {
 
 test_that("projr_renv_restore_and_update validates parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   .test_local_renv_project()
 
   # Create a minimal lockfile
@@ -232,14 +221,12 @@ test_that("projr_renv_restore_and_update validates parameters", {
 
 test_that(".ensure_cli runs without error", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Should not error since cli is available in tests
   expect_silent(.ensure_cli())
 })
 
 test_that("a failed renv validation restores the working directory", {
-  skip_if(.is_test_select())
   original <- getwd()
   validate <- function() {
     .test_local_renv_project()
@@ -252,7 +239,6 @@ test_that("a failed renv validation restores the working directory", {
 
 test_that(".ensure_biocmanager only requests installation when missing", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   testthat::local_mocked_bindings(
     install = function(packages, project, prompt) {
       expect_identical(packages, "BiocManager")
@@ -276,7 +262,6 @@ test_that(".ensure_biocmanager only requests installation when missing", {
 
 test_that(".check_renv runs without error when renv is available", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Should not error since renv is available
   expect_silent(.check_renv())
@@ -284,7 +269,6 @@ test_that(".check_renv runs without error when renv is available", {
 
 test_that(".check_renv_params validates github parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Valid parameters should not error
   expect_silent(.check_renv_params(TRUE, TRUE, FALSE))
@@ -306,7 +290,6 @@ test_that(".check_renv_params validates github parameter correctly", {
 
 test_that(".check_renv_params validates non_github parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid non_github - not logical
   expect_error(
@@ -323,7 +306,6 @@ test_that(".check_renv_params validates non_github parameter correctly", {
 
 test_that(".check_renv_params validates biocmanager_install parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid biocmanager_install - not logical
   expect_error(
@@ -340,7 +322,6 @@ test_that(".check_renv_params validates biocmanager_install parameter correctly"
 
 test_that(".check_renv_params requires at least one source", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Both FALSE should error
   expect_error(
@@ -351,7 +332,6 @@ test_that(".check_renv_params requires at least one source", {
 
 test_that(".check_renv_lockfile checks for file existence", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   .test_local_renv_project()
 
@@ -374,7 +354,6 @@ test_that(".check_renv_lockfile checks for file existence", {
 
 test_that(".renv_rest_disable_cache modifies .Rprofile correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   .test_local_renv_project()
 
@@ -391,7 +370,6 @@ test_that(".renv_rest_disable_cache modifies .Rprofile correctly", {
 
 test_that(".renv_rest_run_rscript executes simple commands successfully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Simple command that should succeed
   result <- .renv_rest_run_rscript("message('hello')", message_path = FALSE)
@@ -401,7 +379,6 @@ test_that(".renv_rest_run_rscript executes simple commands successfully", {
 
 test_that(".renv_rest_run_rscript handles errors correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Command that should fail
   result <- .renv_rest_run_rscript("stop('test error')", message_path = FALSE)
@@ -411,7 +388,6 @@ test_that(".renv_rest_run_rscript handles errors correctly", {
 
 test_that(".renv_rest_run_rscript vanilla option works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with vanilla = TRUE
   result <- .renv_rest_run_rscript(
@@ -428,7 +404,6 @@ test_that(".renv_rest_run_rscript vanilla option works", {
 
 test_that(".renv_lockfile_pkg_get parses regular CRAN packages", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   testthat::local_mocked_bindings(
     activate = function(...) stop("Lockfile reads must not activate renv"),
@@ -455,7 +430,6 @@ test_that(".renv_lockfile_pkg_get parses regular CRAN packages", {
 
 test_that(".renv_lockfile_pkg_get categorizes packages correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   testthat::local_mocked_bindings(
     activate = function(...) stop("Lockfile reads must not activate renv"),
@@ -520,7 +494,6 @@ test_that(".renv_lockfile_pkg_get categorizes packages correctly", {
 
 test_that(".renv_restore_or_update_actual_wrapper skips when act is FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Should run without error when act is FALSE
   expect_no_error({
@@ -536,7 +509,6 @@ test_that(".renv_restore_or_update_actual_wrapper skips when act is FALSE", {
 
 test_that(".renv_restore_or_update_actual_wrapper handles empty package list", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Should return invisible(FALSE) for empty package list
   result <- .renv_restore_or_update_actual_wrapper(
@@ -556,7 +528,6 @@ test_that(".renv_restore_or_update_actual_wrapper handles empty package list", {
 
 test_that(".renv_rest_copy_files always includes renv.lock", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test that the function processes files_to_copy and adds renv.lock
   # We can't fully test it without path_dir_from, but we can test the logic
@@ -575,7 +546,6 @@ test_that(".renv_rest_copy_files always includes renv.lock", {
 
 test_that(".renv_test_test_snapshot creates dependencies and snapshot", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
@@ -607,7 +577,6 @@ test_that(".renv_test_test_snapshot creates dependencies and snapshot", {
 
 test_that(".renv_rest_restore handles successful restore", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
@@ -629,7 +598,6 @@ test_that(".renv_rest_restore handles successful restore", {
 
 test_that(".renv_rest_restore handles failed restore", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to enable renv integration tests"
@@ -655,7 +623,6 @@ test_that(".renv_rest_restore handles failed restore", {
 
 test_that(".renv_restore_or_update_impl calls wrappers correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Create a simple package list
   package_list <- list(
@@ -677,7 +644,6 @@ test_that(".renv_restore_or_update_impl calls wrappers correctly", {
 })
 
 test_that("renv package source flags reject missing logicals", {
-  skip_if(.is_test_select())
   expect_error(
     .check_renv_params(NA, TRUE, TRUE),
     "github must be a non-NA flag"

@@ -25,7 +25,6 @@ dir_test <- .test_setup_project(
 
 test_that(".remote_write_changelog works for local remotes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -73,7 +72,6 @@ test_that(".remote_write_changelog works for local remotes", {
 
 test_that(".remote_write_changelog handles missing CHANGELOG gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -100,7 +98,6 @@ test_that(".remote_write_changelog handles missing CHANGELOG gracefully", {
 
 test_that(".remote_detect_structure_local detects archive structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -120,7 +117,6 @@ test_that(".remote_detect_structure_local detects archive structure", {
 
 test_that(".remote_detect_structure_local detects latest structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Latest structure: path doesn't end with version
   result <- .remote_detect_structure_local("/path/to/latest")
@@ -135,7 +131,6 @@ test_that(".remote_detect_structure_local detects latest structure", {
 
 test_that(".remote_detect_structure dispatches correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -156,7 +151,6 @@ test_that(".remote_detect_structure dispatches correctly", {
 
 test_that(".version_get_remote_local extracts version from path", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -176,7 +170,6 @@ test_that(".version_get_remote_local extracts version from path", {
 
 test_that(".version_get_remote_local returns NULL for invalid versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Invalid versions
   result <- .version_get_remote_local("/path/to/latest")
@@ -191,7 +184,6 @@ test_that(".version_get_remote_local returns NULL for invalid versions", {
 
 test_that(".version_get_remote dispatches correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -211,7 +203,6 @@ test_that(".version_get_remote dispatches correctly", {
 
 test_that(".remote_version_latest_get finds latest version from local files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # For local type, input should have v prefix (gets removed internally)
   fn_vec <- c("v0.0.1", "v0.0.2", "v0.1.0", "v1.0.0")
@@ -222,7 +213,6 @@ test_that(".remote_version_latest_get finds latest version from local files", {
 
 test_that(".remote_version_latest_get handles empty suffixes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # With -empty suffix
   fn_vec <- c("v0.0.1", "v0.0.2-empty", "v0.1.0")
@@ -233,7 +223,6 @@ test_that(".remote_version_latest_get handles empty suffixes", {
 
 test_that(".remote_version_latest_get handles errors gracefully for non-versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test that it returns empty for truly invalid input
   # Empty input
@@ -251,7 +240,6 @@ test_that(".remote_version_latest_get handles errors gracefully for non-versions
 
 test_that(".remote_version_latest_get handles empty input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   result <- .remote_version_latest_get(character(0), "local", "output")
   expect_identical(length(result), 0L)
@@ -263,7 +251,6 @@ test_that(".remote_version_latest_get handles empty input", {
 
 test_that(".remote_version_latest_filter filters by version format", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -290,7 +277,6 @@ test_that(".remote_version_latest_filter filters by version format", {
 
 test_that(".remote_version_latest_filter handles empty input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   result <- .remote_version_latest_filter(character(0), "local", "output")
   expect_identical(length(result), 0L)
@@ -302,7 +288,6 @@ test_that(".remote_version_latest_filter handles empty input", {
 
 test_that(".remote_version_latest_extract extracts latest version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -320,7 +305,6 @@ test_that(".remote_version_latest_extract extracts latest version", {
 
 test_that(".remote_version_latest_extract handles empty suffix", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -338,7 +322,6 @@ test_that(".remote_version_latest_extract handles empty suffix", {
 
 test_that(".remote_version_latest_extract returns empty for invalid input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   result <- .remote_version_latest_extract(character(0), "output")
   expect_identical(length(result), 0L)
@@ -353,7 +336,6 @@ test_that(".remote_version_latest_extract returns empty for invalid input", {
 
 test_that(".remote_get_version_latest_label works with archive structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -412,7 +394,6 @@ test_that(".remote_get_version_latest_label works with archive structure", {
 
 test_that(".remote_get_version_latest_label returns empty for mismatched manifests", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -468,7 +449,6 @@ test_that(".remote_get_version_latest_label returns empty for mismatched manifes
 
 test_that(".remote_get_version_latest_label_non_project_archive detects versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -502,7 +482,6 @@ test_that(".remote_get_version_latest_label_non_project_archive detects versions
 
 test_that(".remote_get_version_latest_label_non_project_archive returns empty for latest structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   remote_base <- "/path/to/remote"
   result <- .remote_get_version_latest_label_non_project_archive(
@@ -521,7 +500,6 @@ test_that(".remote_get_version_latest_label_non_project_archive returns empty fo
 
 test_that(".remote_get_version_file_read reads VERSION file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Create temp VERSION file
   temp_dir <- .dir_create_tmp_random()
@@ -540,7 +518,6 @@ test_that(".remote_get_version_file_read reads VERSION file", {
 
 test_that(".remote_get_version_file_read returns empty for missing file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   result <- .remote_get_version_file_read("/nonexistent/path")
   expect_identical(length(result), 0L)
@@ -551,7 +528,6 @@ test_that(".remote_get_version_file_read returns empty for missing file", {
 
 test_that(".remote_get_version_latest_label_non_project_file_extract extracts version", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   version_file <- c("output: 0.0.1", "raw-data: 0.0.2", "docs: 1.0.0")
 
@@ -579,7 +555,6 @@ test_that(".remote_get_version_latest_label_non_project_file_extract extracts ve
 
 test_that(".remote_get_version_latest_label_non_project_file_extract handles asterisk trust marker", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # VERSION file with trust asterisk
   version_file <- c("output: 0.0.1*", "raw-data: 0.0.2")
@@ -595,7 +570,6 @@ test_that(".remote_get_version_latest_label_non_project_file_extract handles ast
 
 test_that(".remote_get_version_latest_label_non_project_file_extract returns empty for missing label", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   version_file <- c("output: 0.0.1", "raw-data: 0.0.2")
 
@@ -613,7 +587,6 @@ test_that(".remote_get_version_latest_label_non_project_file_extract returns emp
 
 test_that(".remote_get_manifest_non_project returns empty for missing manifest", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -637,7 +610,6 @@ test_that(".remote_get_manifest_non_project returns empty for missing manifest",
 
 test_that(".remote_get_manifest_project reads local project manifest", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -668,7 +640,6 @@ test_that(".remote_get_manifest_project reads local project manifest", {
 
 test_that("full version tracking workflow with local archive remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   usethis::with_project(
     path = dir_test,
@@ -749,7 +720,6 @@ test_that("full version tracking workflow with local archive remote", {
 })
 
 test_that("local manifest writes migrate a legacy CSV and retain all other label versions", {
-  skip_if(.is_test_select())
   remote <- withr::local_tempdir()
   legacy <- data.frame(
     label = "raw-data",

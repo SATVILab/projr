@@ -49,7 +49,6 @@
 }
 
 test_that("a local destination records each publication", {
-  skip_if(.is_test_select())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   archive <- normalizePath(withr::local_tempdir(), winslash = "/")
   withr::local_dir(project)
@@ -482,7 +481,6 @@ test_that("legacy VERSION lines are kept and credentials removed", {
 })
 
 test_that("two remotes cannot publish one directory to the same place", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   writeLines("0.0.1", "VERSION")
@@ -520,7 +518,6 @@ test_that("two remotes cannot publish one directory to the same place", {
 })
 
 test_that("damaged history at a destination stops the build before it runs", {
-  skip_if(.is_test_select())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   archive <- normalizePath(withr::local_tempdir(), winslash = "/")
   withr::local_dir(project)
@@ -557,7 +554,6 @@ test_that("damaged history at a destination stops the build before it runs", {
 })
 
 test_that("two remotes sharing a destination publish in one build", {
-  skip_if(.is_test_select())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   archive <- normalizePath(withr::local_tempdir(), winslash = "/")
   withr::local_dir(project)
@@ -604,7 +600,6 @@ test_that("two remotes sharing a destination publish in one build", {
 })
 
 test_that("a stale production build preserves the winning publication byte for byte", {
-  skip_if(.is_test_select())
   for (layout in c("archive", "latest")) {
     winner <- withr::local_tempdir()
     loser <- withr::local_tempdir()

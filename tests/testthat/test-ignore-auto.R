@@ -1,5 +1,4 @@
 test_that("builds preserve manual ignore bytes around a regenerated block", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -43,7 +42,6 @@ test_that("builds preserve manual ignore bytes around a regenerated block", {
 })
 
 test_that("projr_init keeps the original gitignore together outside the managed section", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -81,7 +79,6 @@ test_that("projr_init keeps the original gitignore together outside the managed 
 })
 
 test_that("a first build seeds removable editor ignores outside the managed block", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- withr::local_tempdir()
   usethis::with_project(
@@ -142,7 +139,6 @@ test_that("a first build seeds removable editor ignores outside the managed bloc
 
 test_that(".ignore_auto works with archive_local parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -168,7 +164,6 @@ test_that(".ignore_auto works with archive_local parameter", {
 
 test_that(".ignore_auto_quarto_rbuild ignores _extensions directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -189,7 +184,6 @@ test_that(".ignore_auto_quarto_rbuild ignores _extensions directory", {
 
 test_that(".ignore_auto_quarto_rbuild returns FALSE when no directories exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -214,7 +208,6 @@ test_that(".ignore_auto_quarto_rbuild returns FALSE when no directories exist", 
 
 test_that(".ignore_auto_quarto_rbuild handles index_files directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -233,7 +226,6 @@ test_that(".ignore_auto_quarto_rbuild handles index_files directory", {
 
 test_that(".ignore_auto_quarto_rbuild handles .quarto directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -252,7 +244,6 @@ test_that(".ignore_auto_quarto_rbuild handles .quarto directory", {
 
 test_that(".ignore_auto_quarto_git ignores index_files and .quarto", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -274,7 +265,6 @@ test_that(".ignore_auto_quarto_git ignores index_files and .quarto", {
 
 test_that(".ignore_auto_quarto_git returns FALSE when no directories exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -299,7 +289,6 @@ test_that(".ignore_auto_quarto_git returns FALSE when no directories exist", {
 
 test_that(".ignore_auto_devcontainer ignores .devcontainer directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -319,7 +308,6 @@ test_that(".ignore_auto_devcontainer ignores .devcontainer directory", {
 
 test_that(".ignore_auto_devcontainer returns FALSE when directory does not exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -337,7 +325,6 @@ test_that(".ignore_auto_devcontainer returns FALSE when directory does not exist
 
 test_that(".ignore_auto_github ignores .github directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -357,7 +344,6 @@ test_that(".ignore_auto_github ignores .github directory", {
 
 test_that(".ignore_auto_github returns FALSE when directory does not exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -375,7 +361,6 @@ test_that(".ignore_auto_github returns FALSE when directory does not exist", {
 
 test_that(".ignore_auto_vscode ignores .vscode directory", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -395,7 +380,6 @@ test_that(".ignore_auto_vscode ignores .vscode directory", {
 
 test_that(".ignore_auto_vscode ignores .code-workspace files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -419,7 +403,6 @@ test_that(".ignore_auto_vscode ignores .code-workspace files", {
 
 test_that(".ignore_auto_vscode handles .code-workspace files without .vscode dir", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -452,7 +435,6 @@ test_that(".ignore_auto_vscode handles .code-workspace files without .vscode dir
 
 test_that(".ignore_auto_yml ignores _projr.yml variants", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -475,7 +457,6 @@ test_that(".ignore_auto_yml ignores _projr.yml variants", {
 
 test_that(".ignore_auto_yml ignores _projr-local.yml in git", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -495,7 +476,6 @@ test_that(".ignore_auto_yml ignores _projr-local.yml in git", {
 
 test_that(".ignore_auto_env ignores environment files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -537,7 +517,6 @@ test_that(".ignore_auto_env ignores environment files", {
 
 test_that(".ignore_auto_ext_rbuild ignores common file extensions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -561,7 +540,6 @@ test_that(".ignore_auto_ext_rbuild ignores common file extensions", {
 
 test_that(".ignore_auto_ext_rbuild does not ignore README.md", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -582,7 +560,6 @@ test_that(".ignore_auto_ext_rbuild does not ignore README.md", {
 
 test_that(".ignore_auto_ext_git ignores build artifacts but preserves important files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -608,7 +585,6 @@ test_that(".ignore_auto_ext_git ignores build artifacts but preserves important 
 
 test_that("extension ignores exempt directories and file groups with ignores disabled", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("Package: pkg\nVersion: 0.0.1", "DESCRIPTION")
   writeLines(
@@ -663,7 +639,6 @@ test_that("extension ignores exempt directories and file groups with ignores dis
 
 test_that("settings.git.ignore-undeclared disables extension-based Git ignores", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("Package: pkg\nVersion: 0.0.1", "DESCRIPTION")
   writeLines(
@@ -697,7 +672,6 @@ test_that("settings.git.ignore-undeclared disables extension-based Git ignores",
 
 test_that("extension-based Git ignores are anchored to project root and escaped", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(nzchar(Sys.which("git")))
   withr::local_dir(withr::local_tempdir())
   expect_equal(system2("git", c("init", "--quiet")), 0L)
@@ -740,7 +714,6 @@ test_that("extension-based Git ignores are anchored to project root and escaped"
 
 test_that(".ignore_auto_build_tex_bookdown ignores bookdown tex files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -771,7 +744,6 @@ build:
 
 test_that(".ignore_auto_build_tex_bookdown uses _main.tex as default", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -801,7 +773,6 @@ build:
 
 test_that(".ignore_auto_build_tex_bookdown returns FALSE for non-bookdown engine", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -821,7 +792,6 @@ build:
 
 test_that(".ignore_auto_build_tex_quarto ignores index.tex for quarto_project", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -848,7 +818,6 @@ project:
 
 test_that(".ignore_auto_build_tex_quarto returns FALSE without index.tex", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -868,7 +837,6 @@ build:
 
 test_that(".ignore_auto_build_tex_rqmd ignores corresponding .tex files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -894,7 +862,6 @@ test_that(".ignore_auto_build_tex_rqmd ignores corresponding .tex files", {
 
 test_that(".ignore_auto_build_tex_rqmd returns FALSE without source files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -911,7 +878,6 @@ test_that(".ignore_auto_build_tex_rqmd returns FALSE without source files", {
 # ==============================================================================
 
 test_that("a rendered root README and its linked figures can be committed", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("rmarkdown")
   skip_if_not(rmarkdown::pandoc_available())
@@ -1031,7 +997,6 @@ test_that("a rendered root README and its linked figures can be committed", {
 
 test_that("automatic document ignores are anchored to nested paths", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   usethis::with_project(
     dir_test,
@@ -1086,7 +1051,6 @@ test_that("automatic document ignores are anchored to nested paths", {
 
 test_that(".ignore_auto_dest_local handles archive_local parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1111,7 +1075,6 @@ directories:
 
 test_that(".ignore_auto_dest_local handles local destinations from YAML", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1140,7 +1103,6 @@ build:
 
 test_that(".ignore_auto_dest_local_title handles different ignore settings", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1171,7 +1133,6 @@ test_that(".ignore_auto_dest_local_title handles different ignore settings", {
 
 test_that(".ignore_auto_dest_local returns FALSE when no local destinations", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1198,7 +1159,6 @@ build:
 
 test_that(".ignore_auto_file ignores files in both git and rbuild", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1218,7 +1178,6 @@ test_that(".ignore_auto_file ignores files in both git and rbuild", {
 
 test_that(".ignore_auto_file_git handles empty input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1234,7 +1193,6 @@ test_that(".ignore_auto_file_git handles empty input", {
 
 test_that(".ignore_auto_file_git handles non-character input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1250,7 +1208,6 @@ test_that(".ignore_auto_file_git handles non-character input", {
 
 test_that(".ignore_auto_dir ignores directories in both git and rbuild", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1272,7 +1229,6 @@ test_that(".ignore_auto_dir ignores directories in both git and rbuild", {
 
 test_that(".ignore_auto_dir_git appends /** to directories", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1290,7 +1246,6 @@ test_that(".ignore_auto_dir_git appends /** to directories", {
 
 test_that(".ignore_auto_dir_git handles paths already containing /**", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1308,7 +1263,6 @@ test_that(".ignore_auto_dir_git handles paths already containing /**", {
 
 test_that(".ignore_auto_dir_git handles empty input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1324,7 +1278,6 @@ test_that(".ignore_auto_dir_git handles empty input", {
 
 test_that(".ignore_auto_file_rbuild converts paths to regex", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1341,7 +1294,6 @@ test_that(".ignore_auto_file_rbuild converts paths to regex", {
 
 test_that(".ignore_auto_file_rbuild removes trailing slashes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1358,7 +1310,6 @@ test_that(".ignore_auto_file_rbuild removes trailing slashes", {
 
 test_that(".ignore_auto_dir_rbuild creates directory-specific patterns", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1376,7 +1327,6 @@ test_that(".ignore_auto_dir_rbuild creates directory-specific patterns", {
 
 test_that(".ignore_auto_dir_rbuild handles trailing slashes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1394,7 +1344,6 @@ test_that(".ignore_auto_dir_rbuild handles trailing slashes", {
 
 test_that(".ignore_auto_path_add adds patterns to projr section", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1420,7 +1369,6 @@ test_that(".ignore_auto_path_add adds patterns to projr section", {
 
 test_that(".ignore_auto_path_add handles empty input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1436,7 +1384,6 @@ test_that(".ignore_auto_path_add handles empty input", {
 
 test_that(".ignore_auto_path_add handles non-character input", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1452,7 +1399,6 @@ test_that(".ignore_auto_path_add handles non-character input", {
 
 test_that(".ignore_auto_path_get_updated_content merges patterns", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1480,7 +1426,6 @@ test_that(".ignore_auto_path_get_updated_content merges patterns", {
 
 test_that(".ignore_auto_path_get_updated_content overrides when specified", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -1506,7 +1451,6 @@ test_that(".ignore_auto_path_get_updated_content overrides when specified", {
 
 test_that("builds skip .Rbuildignore without DESCRIPTION while explicit refresh works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,

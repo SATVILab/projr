@@ -37,7 +37,6 @@
 test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone and restore", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -234,7 +233,6 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
 test_that("comprehensive workflow: rmarkdown with dev builds, iterative changes, and restore", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -396,7 +394,6 @@ test_that("comprehensive workflow: rmarkdown with dev builds, iterative changes,
 test_that("comprehensive workflow: quarto with multiple content types, configurations, and restore", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   skip_if_not(requireNamespace("quarto", quietly = TRUE))
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -551,7 +548,6 @@ test_that("comprehensive workflow: quarto with multiple content types, configura
 test_that("comprehensive workflow: from scratch with extensive iteration, clone and restore", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,

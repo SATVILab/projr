@@ -1,5 +1,4 @@
 test_that("package data paths are fixed, root-relative and read-only on lookup", {
-  skip_if(.is_test_select())
   project <- fs::path_real(.test_setup_project(git = FALSE, rm_engine = TRUE))
   usethis::with_project(project, {
     config <- projr_yml_get("default")
@@ -38,7 +37,6 @@ test_that("package data paths are fixed, root-relative and read-only on lookup",
 })
 
 test_that("package data conflicts are checked when saving a dataset", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     dir.create(".projr/config", recursive = TRUE, showWarnings = FALSE)
@@ -88,7 +86,6 @@ test_that("package data conflicts are checked when saving a dataset", {
 })
 
 test_that("dev stages package datasets and production collects them alongside curated data", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- projr_yml_get("default")
@@ -133,7 +130,6 @@ test_that("dev stages package datasets and production collects them alongside cu
 })
 
 test_that("package dataset writes refuse linked final and staging targets", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   withr::local_dir(root)

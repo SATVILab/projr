@@ -1,5 +1,4 @@
 test_that("long paths are checked only on Windows without long-path support", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_CHECK_PATH_LENGTH = NA)
   file <- file.path(withr::local_tempdir(), strrep("a", 200), strrep("b", 60))
   local_mocked_bindings(.is_windows = function() FALSE)
@@ -23,7 +22,6 @@ test_that("long paths are checked only on Windows without long-path support", {
 })
 
 test_that("staging folders have short names", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   path <- .dir_create_private(".projr-get-", dir)
   expect_true(dir.exists(path))
@@ -31,7 +29,6 @@ test_that("staging folders have short names", {
 })
 
 test_that("an over-long ZIP extraction stops before writing", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   writeLines("x", file.path(dir, "a.txt"))
   zip <- file.path(dir, "a.zip")
@@ -43,7 +40,6 @@ test_that("an over-long ZIP extraction stops before writing", {
 })
 
 test_that("restore and source stop before downloading over-long paths", {
-  skip_if(.is_test_select())
   skip_if(.is_test_lite())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
@@ -84,7 +80,6 @@ test_that("restore and source stop before downloading over-long paths", {
 })
 
 test_that("an over-long directory copy stops before writing", {
-  skip_if(.is_test_select())
   from <- withr::local_tempdir()
   writeLines("x", file.path(from, "a.txt"))
   to <- file.path(withr::local_tempdir(), strrep("g", 250))
@@ -94,7 +89,6 @@ test_that("an over-long directory copy stops before writing", {
 })
 
 test_that("a build stops before including over-long paths", {
-  skip_if(.is_test_select())
   skip_if(.is_test_lite())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(

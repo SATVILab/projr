@@ -338,26 +338,32 @@ devtools::load_all()
 devtools::test()
 ```
 
-LITE mode runs ~364 core tests in ~2.5 minutes. It must be explicitly enabled with `.test_set_lite()` before each session; without it, `devtools::test()` runs the full suite.
+LITE mode skips exhaustive parameter combinations. Enable it in each development session.
 
 ### Run the full test suite
 
 ```r
+Sys.setenv(NOT_CRAN = "true")
+Sys.unsetenv(c("R_PKG_TEST_CRAN", "R_PKG_TEST_LITE"))
 devtools::load_all()
 devtools::test()
 ```
 
-Full mode runs ~452 tests and is used for pre-release validation.
+Use full mode for pre-release validation.
 
 ### Debug a specific test
 
-Choose a file with `testthat::test_local(filter = "^build-hooks$")`.
+From the repository root, run `testthat::test_local(filter = "^build-hooks$")`
+for one file. See [test selection](.github/test-strategy.md#rerun-specific-tests)
+for a repeatable subset across files, including a case skipped in LITE.
 With testthat 3.2.0 or newer, select an exact test by description. Check
 the reported names and counts. Earlier top-level code still runs, including
 loops that create tests. Keep expensive cases inside named tests. Confirm
 that LITE or CRAN mode did not skip the intended case.
 
 ```r
+Sys.setenv(NOT_CRAN = "true")
+Sys.unsetenv(c("R_PKG_TEST_CRAN", "R_PKG_TEST_LITE"))
 pkgload::load_all(".")
 testthat::test_file(
   "tests/testthat/test-build-hooks.R",
@@ -452,7 +458,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 - Framework: `testthat` edition 3 (`Config/testthat/edition: 3` in `DESCRIPTION`).
 - Test files: `tests/testthat/test-{feature}.R`.
 - Helper functions: `tests/testthat/helper-*.R` (not in `R/`).
-- Add `skip_if(.is_test_select())` to every test to enable selective debugging.
+- Give each top-level `test_that()` a unique literal description within its file. Share repeated work in functions called inside named tests.
 - Add `skip_if(.is_test_lite())` to comprehensive / exhaustive-parameter tests.
 - Add `skip_if(.is_test_cran())` to any test that is slow or hits the network.
 - Keep Git test identities in temporary fixture repositories and scope author and committer environment variables to the test session. When project initialization needs a Git identity, write it to the project repository.
@@ -485,7 +491,6 @@ Internal functions (`.` prefix) must **not** have `@export`.
 | `PROJR_MAX_DOWNLOAD_SIZE` | size (`50GB`) / `none` | Largest download or unpacked ZIP archive (default `20GB`) |
 | `R_PKG_TEST_LITE` | set / unset | Enable LITE test mode |
 | `R_PKG_TEST_CRAN` | set / unset | Enable CRAN test mode |
-| `R_PKG_TEST_SELECT` | set / unset | Enable SELECT test mode |
 | `GITHUB_PAT` | token | GitHub authentication (highest priority) |
 | `GITHUB_PAT_<NAME>` | token | Token for GitHub remotes with `token: <name>` (then git credential `https://<name>@github.com`, then the usual chain) |
 | `HF_TOKEN_<NAME>` | token | Token for hf remotes with `token: <name>` (then huggingface_hub's stored token `<name>`, then `HF_TOKEN`/active login) |

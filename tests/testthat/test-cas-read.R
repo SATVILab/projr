@@ -1,5 +1,4 @@
 test_that("a standalone CAS archive supports verified get and preserves empty directories", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   source <- file.path(base, "source")
   store <- file.path(base, "archive")
@@ -29,7 +28,6 @@ test_that("a standalone CAS archive supports verified get and preserves empty di
 })
 
 test_that("source and restore use CAS trees when a checkout lacks archive manifests", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   store <- file.path(base, "archive")
   source <- file.path(base, "source")
@@ -87,7 +85,6 @@ test_that("source and restore use CAS trees when a checkout lacks archive manife
 })
 
 test_that("CAS reuses verified BLAKE3 hashes and checks older manifest algorithms", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   input <- fs::dir_create(file.path(base, "input"))
   store <- file.path(base, "archive")
@@ -120,7 +117,6 @@ test_that("CAS reuses verified BLAKE3 hashes and checks older manifest algorithm
 })
 
 test_that("an explicit CAS ID disambiguates versions and must agree with a supplied version", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   access <- .cas_store_access(file.path(base, "store"))
   input <- fs::dir_create(file.path(base, "inputs"))
@@ -159,7 +155,6 @@ test_that("an explicit CAS ID disambiguates versions and must agree with a suppl
 })
 
 test_that("public GitHub CAS reads use the producer branch's exact locator", {
-  skip_if(.is_test_select())
   .test_skip_if_long_windows_path()
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("share", repo = "fixture/storage")
@@ -234,7 +229,6 @@ test_that("public GitHub CAS reads use the producer branch's exact locator", {
 })
 
 test_that("reproduction can recover recorded output hashes from a CAS-only archive", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   input <- fs::dir_create(file.path(base, "producer-output"))
   writeLines("expected", file.path(input, "report"))
@@ -262,7 +256,6 @@ test_that("reproduction can recover recorded output hashes from a CAS-only archi
 })
 
 test_that("a fresh reproduction uses the build's published locator but keeps its code", {
-  skip_if(.is_test_select())
   .test_skip_if_long_windows_path()
   skip_if(!nzchar(Sys.which("git")))
   base <- withr::local_tempdir()
@@ -382,7 +375,6 @@ test_that("a fresh reproduction uses the build's published locator but keeps its
 })
 
 test_that("a corrupt later CAS label leaves earlier downloads intact", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   store <- file.path(base, "history")
   inputs <- fs::dir_create(file.path(base, "input"))

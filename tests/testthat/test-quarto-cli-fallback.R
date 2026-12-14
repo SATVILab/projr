@@ -1,5 +1,4 @@
 test_that(".build_quarto_cli_args maps quarto_render options to CLI flags", {
-  skip_if(.is_test_select())
   cli <- .build_quarto_cli_args(list(
     input = "report.qmd",
     output_format = "html",
@@ -45,7 +44,6 @@ test_that(".build_quarto_cli_args maps quarto_render options to CLI flags", {
 })
 
 test_that("Quarto dependency checks accept either R package or CLI and error when neither exists", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -87,7 +85,6 @@ test_that("Quarto dependency checks accept either R package or CLI and error whe
 })
 
 test_that("QUARTO_PATH overrides Quarto CLI discovery", {
-  skip_if(.is_test_select())
   fake_bin <- withr::local_tempfile(pattern = "fake-quarto-")
   writeLines("#!/bin/sh", fake_bin)
   local_mocked_bindings(.build_quarto_pkg_available = function() FALSE)
@@ -97,7 +94,6 @@ test_that("QUARTO_PATH overrides Quarto CLI discovery", {
 })
 
 test_that("Quarto CLI fallback renders standalone qmd, notebook, and project without quarto R package", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(!nzchar(unname(Sys.which("quarto"))), "Quarto CLI not available")
 

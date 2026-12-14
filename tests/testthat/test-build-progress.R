@@ -1,5 +1,4 @@
 test_that("development and production report the actions they run", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   withr::local_envvar(c(
     PROJR_OUTPUT_LEVEL = "std",
@@ -122,7 +121,6 @@ test_that("development and production report the actions they run", {
 })
 
 test_that("post-hook errors and interrupts keep their cause in the detailed log", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   withr::local_envvar(c(
     PROJR_OUTPUT_LEVEL = "std",
@@ -215,7 +213,6 @@ test_that("post-hook errors and interrupts keep their cause in the detailed log"
 })
 
 test_that("failure to write history leaves the original build error intact", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   withr::local_envvar(c(
     PROJR_OUTPUT_LEVEL = "std",
@@ -262,7 +259,6 @@ test_that("failure to write history leaves the original build error intact", {
 })
 
 test_that("the first failed script selection leaves the build log ignored", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,

@@ -1,6 +1,5 @@
 test_that(".yml_metadata_check validates version-format", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -25,7 +24,6 @@ test_that(".yml_metadata_check validates version-format", {
 })
 
 test_that("projr_yml_check rejects unknown top-level keys", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   writeLines("0.0.1", "VERSION")
@@ -56,7 +54,6 @@ test_that("projr_yml_check rejects unknown top-level keys", {
 })
 
 test_that("YAML script exclusion entries require one named pattern", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(rm_engine = TRUE, git = FALSE)
   usethis::with_project(project, {
     for (section in c("build", "dev")) {
@@ -90,7 +87,6 @@ test_that("YAML script exclusion entries require one named pattern", {
 
 test_that(".yml_hooks_check_config validates hooks structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -129,7 +125,6 @@ test_that(".yml_hooks_check_config validates hooks structure", {
 
 test_that(".yml_cite_check_config validates cite structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -177,7 +172,6 @@ test_that(".yml_cite_check_config validates cite structure", {
 
 test_that("projr_yml_check runs all validations", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -203,7 +197,6 @@ test_that("projr_yml_check runs all validations", {
 
 test_that(".yml_dir_check rejects directory labels ending in -empty", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -242,7 +235,6 @@ test_that(".yml_dir_check rejects directory labels ending in -empty", {
 
 test_that(".yml_dir_check_label validates label structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -271,7 +263,6 @@ test_that(".yml_dir_check_label validates label structure", {
 
 test_that(".yml_dir_check_label_path validates paths", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -297,7 +288,6 @@ test_that(".yml_dir_check_label_path validates paths", {
 
 test_that(".yml_dir_check_label_path_restricted validates restricted paths", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -329,7 +319,6 @@ test_that(".yml_dir_check_label_path_restricted validates restricted paths", {
 })
 
 test_that("YAML rejects raw paths that resolve to the project root", {
-  skip_if(.is_test_select())
   scratch <- withr::local_tempdir()
   project <- fs::dir_create(file.path(scratch, "project"))
   withr::local_dir(project)
@@ -373,7 +362,6 @@ test_that("YAML rejects raw paths that resolve to the project root", {
 })
 
 test_that("raw paths are checked through symlinks to reserved directories", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   fs::dir_create(c("man", "manual-data"))
@@ -433,7 +421,6 @@ test_that("raw paths are checked through symlinks to reserved directories", {
 })
 
 test_that("unversioned dev builds check expanded raw paths before fetching", {
-  skip_if(.is_test_select())
   scratch <- withr::local_tempdir()
   project <- fs::dir_create(file.path(scratch, "report"))
   withr::local_dir(project)
@@ -496,7 +483,6 @@ test_that("unversioned dev builds check expanded raw paths before fetching", {
 
 test_that(".yml_dir_check_label_ignore validates ignore settings", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -558,7 +544,6 @@ test_that(".yml_dir_check_label_ignore validates ignore settings", {
 
 test_that(".yml_dir_check_label_output validates output settings", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -596,7 +581,6 @@ test_that(".yml_dir_check_label_output validates output settings", {
 
 test_that(".yml_build_check_label validates build keys", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -634,7 +618,6 @@ test_that(".yml_build_check_label validates build keys", {
 
 test_that(".yml_build_check_git validates git settings", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -669,7 +652,6 @@ test_that(".yml_build_check_git validates git settings", {
 
 test_that(".yml_build_check_dest validates destination settings", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -705,7 +687,6 @@ test_that(".yml_build_check_dest validates destination settings", {
 
 test_that(".yml_build_check_dest_title validates destination title details", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -759,7 +740,6 @@ test_that(".yml_build_check_dest_title validates destination title details", {
 
 test_that(".yml_dev_check validates dev structure", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -803,7 +783,6 @@ test_that(".yml_dev_check validates dev structure", {
 
 test_that("script resolution and hook checks validate file existence", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -863,7 +842,6 @@ test_that("script resolution and hook checks validate file existence", {
 })
 
 test_that("directory overlap checks protect sources, scripts, hooks, and managed dirs", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   fs::dir_create(c("analysis/reports", "analysis/results", "data", "_cache"))
@@ -989,7 +967,6 @@ test_that("directory overlap checks protect sources, scripts, hooks, and managed
 })
 
 test_that("projr_yml_check ignores scripts excluded from globs", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("docs")

@@ -1,5 +1,4 @@
 test_that("headless initialization uses metadata and requires explicit Git opt-in", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir(
     tmpdir = if (dir.exists("/var/tmp")) "/var/tmp" else tempdir()
   )
@@ -36,7 +35,6 @@ test_that("headless initialization uses metadata and requires explicit Git opt-i
 })
 
 test_that("guided initialization only asks the questions relevant to the chosen setup", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir(
     tmpdir = if (dir.exists("/var/tmp")) "/var/tmp" else tempdir()
   )
@@ -66,7 +64,6 @@ test_that("guided initialization only asks the questions relevant to the chosen 
 })
 
 test_that("package metadata is authoritative and initialization preserves existing files", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- .yml_get("default")
@@ -99,7 +96,6 @@ test_that("package metadata is authoritative and initialization preserves existi
 })
 
 test_that("explicit GitHub setup can resume once authentication is available", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
@@ -134,7 +130,6 @@ test_that("explicit GitHub setup can resume once authentication is available", {
 })
 
 test_that("setup uses only literal Authors@R metadata", {
-  skip_if(.is_test_select())
   package <- desc::description$new("!new")
   package$set(
     "Authors@R",
@@ -146,7 +141,6 @@ test_that("setup uses only literal Authors@R metadata", {
 })
 
 test_that("generated R Markdown keeps Markdown and renders metadata as text", {
-  skip_if(.is_test_select())
   skip_if_not_installed("knitr")
   answers <- list(
     title = "A *field* guide to `data`",
@@ -178,7 +172,6 @@ test_that("generated R Markdown keeps Markdown and renders metadata as text", {
 })
 
 test_that("DESCRIPTION and CFF metadata round-trip quotes and multiline fields", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir(
     tmpdir = if (dir.exists("/var/tmp")) "/var/tmp" else tempdir()
   )
@@ -214,7 +207,6 @@ test_that("DESCRIPTION and CFF metadata round-trip quotes and multiline fields",
 })
 
 test_that("setup distinguishes a supplied external directory from configured paths", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir(
     tmpdir = if (dir.exists("/var/tmp")) "/var/tmp" else tempdir()
   )
@@ -235,7 +227,6 @@ test_that("setup distinguishes a supplied external directory from configured pat
 })
 
 test_that("a supplied directory reached through a link authorizes setup", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   target <- withr::local_tempdir()

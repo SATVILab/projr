@@ -1,5 +1,4 @@
 test_that("a project starts with a default config and uses only declared directories", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   withr::local_dir(dir)
   writeLines("0.1.0", "VERSION")
@@ -38,7 +37,6 @@ test_that("a project starts with a default config and uses only declared directo
 })
 
 test_that("a writable directory cannot point back to the checkout through an alias", {
-  skip_if(.is_test_select())
   scratch <- withr::local_tempdir()
   project <- file.path(scratch, "project")
   dir.create(project)
@@ -60,7 +58,6 @@ test_that("a writable directory cannot point back to the checkout through an ali
 })
 
 test_that("profile directories, staged outputs, and ignores are rooted at _projr.yml", {
-  skip_if(.is_test_select())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   config <- file.path(project, ".projr", "config")
   nested <- file.path(project, "scripts", "reports")
@@ -138,7 +135,6 @@ test_that("profile directories, staged outputs, and ignores are rooted at _projr
 })
 
 test_that("safe documentation stays in the configured cache for external final paths", {
-  skip_if(.is_test_select())
   project <- normalizePath(withr::local_tempdir(), winslash = "/")
   destination <- withr::local_tempdir()
   withr::local_dir(project)
@@ -190,7 +186,6 @@ test_that("safe documentation stays in the configured cache for external final p
 })
 
 test_that("both first-build entry points write a root starter and retain existing directories", {
-  skip_if(.is_test_select())
   for (development in c(TRUE, FALSE)) {
     project <- withr::local_tempdir()
     config <- file.path(project, ".projr", "config")
@@ -241,7 +236,6 @@ test_that("both first-build entry points write a root starter and retain existin
 })
 
 test_that("an initial local repository build keeps commits local", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -256,7 +250,6 @@ test_that("an initial local repository build keeps commits local", {
 })
 
 test_that("GitHub supplies its source archive without a local code directory", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("{}", "_projr.yml")
   writeLines("1.0.0", "VERSION")

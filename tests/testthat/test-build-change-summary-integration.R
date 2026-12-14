@@ -3,7 +3,6 @@
 
 test_that("build change summary integrates correctly into full build workflow", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(!nzchar(.auth_get_github_pat_find()))
 
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
@@ -75,7 +74,6 @@ test_that("build change summary integrates correctly into full build workflow", 
 
 test_that("change summary handles mixed input and output changes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 
@@ -131,7 +129,6 @@ test_that("change summary handles mixed input and output changes", {
 
 test_that("change summary respects hashing configuration", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 

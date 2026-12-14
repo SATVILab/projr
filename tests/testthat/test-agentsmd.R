@@ -1,5 +1,4 @@
 test_that("projr guidance is created once in the checkout root", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   file.create(file.path(root, ".here"), file.path(root, "_projr.yml"))
   usethis::with_project(root, {
@@ -17,7 +16,6 @@ test_that("projr guidance is created once in the checkout root", {
 })
 
 test_that("refresh preserves the researcher's instructions around the block", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   file.create(file.path(root, ".here"), file.path(root, "_projr.yml"))
   usethis::with_project(root, {
@@ -39,7 +37,6 @@ test_that("refresh preserves the researcher's instructions around the block", {
 })
 
 test_that("malformed project guidance is left unchanged", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   file.create(file.path(root, ".here"), file.path(root, "_projr.yml"))
   usethis::with_project(root, {
@@ -55,7 +52,6 @@ test_that("malformed project guidance is left unchanged", {
 })
 
 test_that("adding guidance leaves linked instructions untouched", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   file.create(file.path(root, ".here"), file.path(root, "_projr.yml"))
   usethis::with_project(root, {

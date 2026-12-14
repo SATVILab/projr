@@ -6,7 +6,6 @@
 
 test_that("projr_source needs a registered remote", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -37,7 +36,6 @@ test_that("projr_source needs a registered remote", {
 
 test_that("projr_source reports a label the remote did not publish", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,
@@ -78,7 +76,6 @@ test_that("projr_source reports a label the remote did not publish", {
 
 test_that("projr_source discovers the remote that published a label", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = TRUE,

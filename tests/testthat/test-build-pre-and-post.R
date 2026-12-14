@@ -1,5 +1,4 @@
 # Tests for R/build-pre_and_post.R functions
-# These tests are LITE-compatible (skip_if(.is_test_select()) only)
 
 # =============================================================================
 # .build_renv_snapshot_check tests
@@ -7,7 +6,6 @@
 
 test_that(".build_renv_snapshot_check returns FALSE when output_run is FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -22,7 +20,6 @@ test_that(".build_renv_snapshot_check returns FALSE when output_run is FALSE", {
 
 test_that(".build_renv_snapshot_check returns FALSE in test environment", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -38,7 +35,6 @@ test_that(".build_renv_snapshot_check returns FALSE in test environment", {
 
 test_that(".build_renv_snapshot_check returns FALSE when renv not detected", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- tempfile("test_no_renv")
   dir.create(dir_test)
   writeLines("directories: {}", file.path(dir_test, "_projr.yml"))
@@ -69,7 +65,6 @@ test_that(".build_renv_snapshot_check returns FALSE when renv not detected", {
 
 test_that(".build_renv_snapshot returns FALSE when output_run is FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -84,7 +79,6 @@ test_that(".build_renv_snapshot returns FALSE when output_run is FALSE", {
 
 test_that(".build_renv_snapshot returns FALSE in test environment", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -103,7 +97,6 @@ test_that(".build_renv_snapshot returns FALSE in test environment", {
 
 test_that(".build_git_check returns FALSE when output_run is FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -118,7 +111,6 @@ test_that(".build_git_check returns FALSE when output_run is FALSE", {
 
 test_that(".build_git_check returns FALSE when git commit is FALSE in YAML", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -135,7 +127,6 @@ test_that(".build_git_check returns FALSE when git commit is FALSE in YAML", {
 
 test_that(".build_git_check returns TRUE when git commit is TRUE in YAML", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -156,7 +147,6 @@ test_that(".build_git_check returns TRUE when git commit is TRUE in YAML", {
 
 test_that(".build_git_commit_get_msg returns pre-build message for pre stage", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -172,7 +162,6 @@ test_that(".build_git_commit_get_msg returns pre-build message for pre stage", {
 
 test_that(".build_git_commit_get_msg returns post-build message for post stage", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -189,7 +178,6 @@ test_that(".build_git_commit_get_msg returns post-build message for post stage",
 
 test_that(".build_git_commit_get_msg handles empty message for post stage", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -210,7 +198,6 @@ test_that(".build_git_commit_get_msg handles empty message for post stage", {
 
 test_that(".build_git_commit returns FALSE when output_run is FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -231,7 +218,6 @@ test_that(".build_git_commit returns FALSE when output_run is FALSE", {
 
 test_that(".build_git_commit returns FALSE when git commit is disabled", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -254,7 +240,6 @@ test_that(".build_git_commit returns FALSE when git commit is disabled", {
 
 test_that(".build_git_commit errors when git repo missing but commits requested", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -279,7 +264,6 @@ test_that(".build_git_commit errors when git repo missing but commits requested"
 
 test_that(".build_git_commit works with valid git repo", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -314,7 +298,6 @@ test_that(".build_git_commit works with valid git repo", {
 
 test_that(".build_git_push returns FALSE when output_run is FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -329,7 +312,6 @@ test_that(".build_git_push returns FALSE when output_run is FALSE", {
 
 test_that(".build_git_push returns FALSE when git push is disabled in YAML", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -346,7 +328,6 @@ test_that(".build_git_push returns FALSE when git push is disabled in YAML", {
 
 test_that(".build_git_push errors when no git repo exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -365,7 +346,6 @@ test_that(".build_git_push errors when no git repo exists", {
 
 test_that(".build_git_push requires an upstream to accept the build", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,

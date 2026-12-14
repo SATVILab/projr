@@ -5,7 +5,6 @@
 }
 
 test_that("a GitHub upload stored despite a server error succeeds", {
-  skip_if(.is_test_select())
   fail_upload <- .test_local_github_releases("archive")
   path <- .test_upload_file()
   fail_upload("data.zip", stored = TRUE)
@@ -33,7 +32,6 @@ test_that("a GitHub upload stored despite a server error succeeds", {
 })
 
 test_that("a GitHub upload retries once and then reports a server error", {
-  skip_if(.is_test_select())
   fail_upload <- .test_local_github_releases("archive")
   path <- .test_upload_file()
   fail_upload("data.zip")
@@ -63,7 +61,6 @@ test_that("a GitHub upload retries once and then reports a server error", {
 })
 
 test_that("a GitHub retry accepts an already stored matching asset", {
-  skip_if(.is_test_select())
   fail_upload <- .test_local_github_releases("archive")
   path <- .test_upload_file()
   # The listing lags behind the stored asset, so the retry receives HTTP 422.
@@ -87,7 +84,6 @@ test_that("a GitHub retry accepts an already stored matching asset", {
 })
 
 test_that("a GitHub retry rejects another writer's claim of equal size", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   ours <- .test_upload_file(as.raw(1:8))
   theirs <- .test_upload_file(as.raw(8:1))
@@ -114,7 +110,6 @@ test_that("a GitHub retry rejects another writer's claim of equal size", {
 })
 
 test_that("a GitHub asset keeps its exact name, including spaces and plus signs", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   path <- .test_upload_file()
   urls <- character()

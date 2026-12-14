@@ -44,7 +44,6 @@
 }
 
 test_that("a production build runs a Python script with the build environment", {
-  skip_if(.is_test_select())
   skip_if_not(.test_python_available(), "Python is not available")
   project <- .test_python_project(build = list(scripts = list("analysis.py")))
   writeLines(
@@ -80,7 +79,6 @@ test_that("a production build runs a Python script with the build environment", 
 })
 
 test_that("Python and R scripts keep the selection order", {
-  skip_if(.is_test_select())
   skip_if_not(.test_python_available(), "Python is not available")
   project <- .test_python_project()
   for (filename in c("z.R", "a.R", "a.py", "b.py")) {
@@ -109,7 +107,6 @@ test_that("Python and R scripts keep the selection order", {
 })
 
 test_that("dev.scripts and pipelines select Python scripts", {
-  skip_if(.is_test_select())
   skip_if_not(.test_python_available(), "Python is not available")
   project <- .test_python_project(dev = list(scripts = list("b.py", "a.R")))
   for (filename in c("a.R", "b.py", "c.py")) {
@@ -142,7 +139,6 @@ test_that("dev.scripts and pipelines select Python scripts", {
 })
 
 test_that("a failing Python script stops the build with its stderr", {
-  skip_if(.is_test_select())
   skip_if_not(.test_python_available(), "Python is not available")
   project <- .test_python_project()
   writeLines(
@@ -169,7 +165,6 @@ test_that("a failing Python script stops the build with its stderr", {
 })
 
 test_that("Python pre- and post-build hooks run", {
-  skip_if(.is_test_select())
   skip_if_not(.test_python_available(), "Python is not available")
   project <- .test_python_project(
     dev = list(
@@ -199,7 +194,6 @@ test_that("Python pre- and post-build hooks run", {
 })
 
 test_that("automatic discovery runs top-level Python and R scripts", {
-  skip_if(.is_test_select())
   skip_if_not(.test_python_available(), "Python is not available")
   project <- .test_python_project(
     build = list(hooks = list(post = list("hook.py")))
@@ -231,7 +225,6 @@ test_that("automatic discovery runs top-level Python and R scripts", {
 })
 
 test_that("a build stops before running anything without Python", {
-  skip_if(.is_test_select())
   project <- .test_python_project()
   .test_python_log_script(project, "first.R")
   writeLines("print('never')", file.path(project, "analysis.py"))
@@ -271,7 +264,6 @@ test_that("a build stops before running anything without Python", {
 })
 
 test_that("PROJR_PYTHON selects the interpreter", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_PYTHON = file.path(tempdir(), "no-such-python"))
   expect_error(.python_get(), "PROJR_PYTHON")
 

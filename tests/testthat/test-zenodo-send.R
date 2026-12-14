@@ -1,5 +1,4 @@
 test_that("a build sends its labels and metadata to a Zenodo draft", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   zenodo <- .test_local_zenodo()
@@ -45,7 +44,6 @@ test_that("a build sends its labels and metadata to a Zenodo draft", {
 })
 
 test_that("a checkout restores its inputs from the published Zenodo record", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   zenodo <- .test_local_zenodo()
@@ -73,7 +71,6 @@ test_that("a checkout restores its inputs from the published Zenodo record", {
 })
 
 test_that("a Zenodo destination's version and quota are checked", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   zenodo <- .test_local_zenodo()
@@ -121,7 +118,6 @@ test_that("a Zenodo destination's version and quota are checked", {
 })
 
 test_that("an upload over GitHub's asset limit stops before sending", {
-  skip_if(.is_test_select())
   path <- withr::local_tempfile()
   con <- file(path, "wb")
   seek(con, 2^31, rw = "write")
@@ -134,7 +130,6 @@ test_that("an upload over GitHub's asset limit stops before sending", {
 })
 
 test_that("a Zenodo write stops once another build takes the lock", {
-  skip_if(.is_test_select())
   zenodo <- .test_local_zenodo()
   zenodo$draft <- "102"
   zenodo$files[["102"]] <- list()
@@ -158,7 +153,6 @@ test_that("a Zenodo write stops once another build takes the lock", {
 })
 
 test_that("a build after publishing continues the record's history", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   zenodo <- .test_local_zenodo()
@@ -201,7 +195,6 @@ test_that("a build after publishing continues the record's history", {
 })
 
 test_that("Zenodo requests wait and retry after HTTP 429", {
-  skip_if(.is_test_select())
   calls <- 0L
   local_mocked_bindings(
     .gh_request = function(...) {
@@ -240,7 +233,6 @@ test_that("Zenodo requests wait and retry after HTTP 429", {
 }
 
 test_that("a draft with files from outside projr takes a first build", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   zenodo <- .test_local_zenodo()
@@ -255,7 +247,6 @@ test_that("a draft with files from outside projr takes a first build", {
 })
 
 test_that("a build that would overfill a Zenodo draft sends nothing", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   zenodo <- .test_local_zenodo()
@@ -284,7 +275,6 @@ test_that("a build that would overfill a Zenodo draft sends nothing", {
 })
 
 test_that("projr assumes Zenodo's default quota", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_ZENODO_QUOTA = NA, PROJR_ZENODO_MAX_FILES = NA)
   expect_identical(.zen_quota(), list(size = 50e9, files = 100, assumed = TRUE))
   expect_false(.zen_quota(list(quota_size = 1e11))$assumed)
@@ -293,7 +283,6 @@ test_that("projr assumes Zenodo's default quota", {
 })
 
 test_that("an unchanged label does not count against the Zenodo quota", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   zenodo <- .test_local_zenodo()
@@ -308,7 +297,6 @@ test_that("an unchanged label does not count against the Zenodo quota", {
 })
 
 test_that("a Zenodo draft receives the build's code and package as files", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()

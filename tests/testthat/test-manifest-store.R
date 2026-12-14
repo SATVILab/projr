@@ -1,5 +1,4 @@
 test_that("a label's version map reuses unchanged snapshots and records their first version", {
-  skip_if(.is_test_select())
   store <- withr::local_tempdir()
   rows <- data.frame(
     label = "output",
@@ -63,7 +62,6 @@ test_that("a label's version map reuses unchanged snapshots and records their fi
 })
 
 test_that("manifest snapshots preserve literal CSV fields, empty labels and portable label paths", {
-  skip_if(.is_test_select())
   store <- withr::local_tempdir()
   filenames <- c("NA", "001", 'space, "quote"', "line\nbreak", intToUtf8(0x3b2))
   hashes <- c("0001", "NA", "x", "y", "z")
@@ -112,7 +110,6 @@ test_that("manifest snapshots preserve literal CSV fields, empty labels and port
 })
 
 test_that("a project imports the legacy manifest once and reads selected directory snapshots", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(
     dir_test,
@@ -170,7 +167,6 @@ test_that("a project imports the legacy manifest once and reads selected directo
 })
 
 test_that("native snapshot ordering and quoting produce the reference CSV bytes", {
-  skip_if(.is_test_select())
   files <- data.frame(
     fn = c(
       'u,"a"',
@@ -207,7 +203,6 @@ test_that("native snapshot ordering and quoting produce the reference CSV bytes"
 })
 
 test_that("a failed first import can be retried without altering the old manifest", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(
     dir_test,
@@ -253,7 +248,6 @@ test_that("a failed first import can be retried without altering the old manifes
 })
 
 test_that("a first import leaves pre-existing directory indexes intact", {
-  skip_if(.is_test_select())
   store <- withr::local_tempdir()
   directory <- file.path(store, "docs")
   dir.create(directory)
@@ -273,7 +267,6 @@ test_that("a first import leaves pre-existing directory indexes intact", {
 })
 
 test_that("concurrent writers preserve both versions of a shared directory", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_on_os("windows")
   store <- withr::local_tempdir()
@@ -331,7 +324,6 @@ test_that("concurrent writers preserve both versions of a shared directory", {
 })
 
 test_that("a Git checkout preserves snapshot and index bytes with autocrlf enabled", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   repo <- withr::local_tempdir()
   withr::local_dir(repo)
@@ -369,7 +361,6 @@ test_that("a Git checkout preserves snapshot and index bytes with autocrlf enabl
 })
 
 test_that("old checkouts can be read and built with the hidden project directory", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     fs::dir_create("_projr/config")
@@ -408,7 +399,6 @@ test_that("old checkouts can be read and built with the hidden project directory
 })
 
 test_that("migration preserves both existing configurations on a conflict", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   configs <- file.path(root, c("_projr/config", ".projr/config"))
   fs::dir_create(configs)

@@ -31,7 +31,6 @@
 test_that(".build_clear_pre_output clears nothing when clear_output='never'", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -57,7 +56,6 @@ test_that(".build_clear_pre_output clears nothing when clear_output='never'", {
 test_that(".build_clear_pre_output clears only safe when clear_output='post'", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -83,7 +81,6 @@ test_that(".build_clear_pre_output clears only safe when clear_output='post'", {
 test_that(".build_clear_pre_output clears both safe and unsafe when clear_output='pre'", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -113,7 +110,6 @@ test_that(".build_clear_pre_output clears both safe and unsafe when clear_output
 test_that(".build_clear_pre_output_label clears safe directory for all clear_output values", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -150,7 +146,6 @@ test_that(".build_clear_pre_output_label clears safe directory for all clear_out
 test_that(".build_clear_pre clears output dirs based on clear_output parameter", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -196,7 +191,6 @@ test_that(".build_clear_pre clears output dirs based on clear_output parameter",
 test_that(".dir_clear_pre_cache_version clears cache version directory except 'old'", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -242,7 +236,6 @@ test_that(".dir_clear_pre_cache_version clears cache version directory except 'o
 test_that(".dir_clear_pre_cache_version preserves 'old' and clears staged docs", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -275,7 +268,6 @@ test_that(".dir_clear_pre_cache_version preserves 'old' and clears staged docs",
 test_that(".build_clear_pre clears all output labels", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -315,7 +307,6 @@ test_that(".build_clear_pre clears all output labels", {
 test_that(".build_clear_pre works with non-existent directories", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -335,7 +326,6 @@ test_that(".build_clear_pre works with non-existent directories", {
 test_that(".build_clear_pre preserves nested directory structure", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(
@@ -365,7 +355,6 @@ test_that(".build_clear_pre preserves nested directory structure", {
 test_that(".build_clear_pre respects clear_output parameter over env var", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_CLEAR_OUTPUT", unset = "")
   on.exit(
@@ -406,7 +395,6 @@ test_that(".build_clear_pre respects clear_output parameter over env var", {
 test_that(".build_clear_pre clears docs and docs-* according to clear_output", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   withr::local_envvar(PROJR_BUILD_UUID = "test-pre-clear-docs")
   usethis::with_project(

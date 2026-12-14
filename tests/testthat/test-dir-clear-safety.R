@@ -1,7 +1,6 @@
 # Clearing must stay inside the project and away from project state.
 
 test_that("build clears leave directories outside the project alone", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   outside_output <- withr::local_tempdir()
   outside_docs <- withr::local_tempdir()
@@ -44,7 +43,6 @@ test_that("build clears leave directories outside the project alone", {
 })
 
 test_that("clears refuse links and project state", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
   outside <- withr::local_tempdir()

@@ -2,7 +2,6 @@ test_that(".is_cue works", {
   skip_if(.is_test_cran())
   # skips
   skip_if(FALSE)
-  skip_if(.is_test_select())
 
   # setup
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)

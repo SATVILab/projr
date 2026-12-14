@@ -1,5 +1,4 @@
 test_that("reproduction restores the selected inputs and compares an independent code commit", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
   base <- withr::local_tempdir()
   producer <- file.path(base, "analysis")

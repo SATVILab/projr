@@ -1,5 +1,4 @@
 test_that("a GitHub prefix sees only its own assets and the shared ones", {
-  skip_if(.is_test_select())
   assets <- list(
     "a-output-v1.zip" = list(name = "a-output-v1.zip"),
     "a-b-output-v1.zip" = list(name = "a-b-output-v1.zip"),
@@ -36,7 +35,6 @@ test_that("a GitHub prefix sees only its own assets and the shared ones", {
 })
 
 test_that("a GitHub prefix must be a portable name and not a CAS store", {
-  skip_if(.is_test_select())
   expect_error(
     .yml_check_github_prefix(list(prefix = "a/b"), "remotes.github.x"),
     "remotes.github.x.prefix must use"
@@ -56,7 +54,6 @@ test_that("a GitHub prefix must be a portable name and not a CAS store", {
 })
 
 test_that("prefixed projects share a GitHub release", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   .test_local_github_releases(

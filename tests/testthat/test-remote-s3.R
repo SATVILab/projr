@@ -43,7 +43,6 @@ test_that("an S3 journal inventories once and batches first-touch backups", {
 })
 
 test_that("S3 primitives list, read, write, delete and claim", {
-  skip_if(.is_test_select())
   target <- .test_s3_bucket()
   path <- withr::local_tempfile()
   writeLines("a", path)
@@ -111,7 +110,6 @@ test_that("S3 primitives list, read, write, delete and claim", {
 }
 
 test_that("production builds publish to an S3 archive", {
-  skip_if(.is_test_select())
   target <- .test_s3_bucket()
   project <- .test_s3_project(
     target,
@@ -168,7 +166,6 @@ test_that("production builds publish to an S3 archive", {
 })
 
 test_that("S3 retries a shared latest publication after payload and close failures", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   target <- .test_s3_bucket()
   prefix <- .test_s3_k(target, "shared")
@@ -295,7 +292,6 @@ test_that("S3 retries a shared latest publication after payload and close failur
 })
 
 test_that("a latest S3 destination replaces its files", {
-  skip_if(.is_test_select())
   target <- .test_s3_bucket()
   project <- .test_s3_project(
     target,
@@ -318,7 +314,6 @@ test_that("a latest S3 destination replaces its files", {
 })
 
 test_that("S3 remote settings are validated", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("0.0.1", "VERSION")
   write <- function(settings) {
@@ -338,7 +333,6 @@ test_that("S3 remote settings are validated", {
 })
 
 test_that("projr_get, projr_restore and projr_source read from S3", {
-  skip_if(.is_test_select())
   target <- .test_s3_bucket()
   project <- .test_s3_project(
     target,
@@ -374,7 +368,6 @@ test_that("projr_get, projr_restore and projr_source read from S3", {
 })
 
 test_that("large S3 uploads go in parts and downloads stream to disk", {
-  skip_if(.is_test_select())
   target <- .test_s3_bucket()
   # Parts of 5 MiB, the S3 minimum, so a 12 MiB file uses three.
   withr::local_envvar(PROJR_S3_PART_SIZE = as.character(5 * 1024^2))
@@ -398,7 +391,6 @@ test_that("large S3 uploads go in parts and downloads stream to disk", {
 })
 
 test_that("S3 clients distinguish effective settings within an operation", {
-  skip_if(.is_test_select())
   restore <- .s3_client_scope()
   withr::defer(restore())
   local_mocked_bindings(
@@ -431,7 +423,6 @@ test_that("S3 clients distinguish effective settings within an operation", {
 })
 
 test_that("S3 clients refresh between standalone reads and failed builds", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_s3_project(
     list(bucket = "b", "aws-profile" = "study"),
@@ -476,7 +467,6 @@ test_that("S3 clients refresh between standalone reads and failed builds", {
 })
 
 test_that("S3 presigning uses the remote profile and signs PUT checksums", {
-  skip_if(.is_test_select())
   skip_if_not_installed("paws.storage")
   dir <- withr::local_tempdir()
   writeLines(
@@ -536,7 +526,6 @@ test_that("S3 presigning uses the remote profile and signs PUT checksums", {
 })
 
 test_that("S3 CAS uploads each distinct object and restores historical labels", {
-  skip_if(.is_test_select())
   target <- .test_s3_bucket()
   prefix <- .test_s3_k(target, "tree-store")
   project <- .test_s3_project(target, list(prefix = prefix, structure = "cas"))
@@ -563,7 +552,6 @@ test_that("S3 CAS uploads each distinct object and restores historical labels", 
 })
 
 test_that("S3 listings and deletes enforce their requested scope and completion", {
-  skip_if(.is_test_select())
   client <- list(list_objects_v2 = function(...) {
     list(Contents = list(list(Key = "other/file")))
   })
@@ -583,7 +571,6 @@ test_that("S3 listings and deletes enforce their requested scope and completion"
 })
 
 test_that("concurrent downloads report failures and keep the size limit", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   sources <- file.path(dir, c("a", "b", "empty"))
   writeLines("A", sources[[1L]])
@@ -612,7 +599,6 @@ test_that("concurrent downloads report failures and keep the size limit", {
 })
 
 test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   input <- file.path(dir, "input")
   fs::dir_create(input)
@@ -702,7 +688,6 @@ test_that("S3 CAS prefetches verified objects and skips HEAD for new objects", {
 })
 
 test_that("S3 payload transfers are bounded and retry only transient errors", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   python <- .python_find(c("python3", "python"))
   skip_if(!nzchar(python), "Python 3 is required for the local HTTP fixture")
@@ -790,7 +775,6 @@ test_that("S3 payload transfers are bounded and retry only transient errors", {
 })
 
 test_that("S3 publication retry sends frozen files after a partial payload upload", {
-  skip_if(.is_test_select())
   .test_skip_if_long_windows_path()
   skip_if(.is_test_cran())
   skip_if_not(nzchar(Sys.which("git")))

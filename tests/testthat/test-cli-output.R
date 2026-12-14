@@ -3,7 +3,6 @@
 
 test_that(".cli_output_level_get works with environment variable", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Save original env var
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
@@ -32,7 +31,6 @@ test_that(".cli_output_level_get works with environment variable", {
 
 test_that(".cli_should_show works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test "none" level
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
@@ -60,7 +58,6 @@ test_that(".cli_should_show works correctly", {
 
 test_that(".cli_info respects output level", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   # Test "none" level
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -90,7 +87,6 @@ test_that(".cli_info respects output level", {
 
 test_that(".cli_debug respects output level", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
     if (nzchar(old_val)) {
@@ -113,7 +109,6 @@ test_that(".cli_debug respects output level", {
 
 test_that(".cli_stage_header respects output level", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -138,7 +133,6 @@ test_that(".cli_stage_header respects output level", {
 
 test_that("PROJR_OUTPUT_LEVEL validates input correctly", {
   skip_if(.is_test_cran())
-  # skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -166,7 +160,6 @@ test_that("PROJR_OUTPUT_LEVEL validates input correctly", {
 
 test_that("PROJR_OUTPUT_LEVEL defaults work correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -184,7 +177,6 @@ test_that("PROJR_OUTPUT_LEVEL defaults work correctly", {
 
 test_that("CLI debug messages only show at debug level", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -210,7 +202,6 @@ test_that("CLI debug messages only show at debug level", {
 
 test_that("CLI message hierarchy works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -242,7 +233,6 @@ test_that("CLI message hierarchy works correctly", {
 
 test_that(".cli_eval_message evaluates glue expressions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test simple glue expression
   test_var <- 5
@@ -288,7 +278,6 @@ test_that(".cli_eval_message evaluates glue expressions", {
 
 test_that("CLI functions log evaluated glue expressions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -322,7 +311,6 @@ test_that("CLI functions log evaluated glue expressions", {
 
 test_that("CLI functions handle complex glue expressions in logs", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -364,7 +352,6 @@ test_that("CLI functions handle complex glue expressions in logs", {
 
 test_that(".cli_process_start works with different output levels", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -390,7 +377,6 @@ test_that(".cli_process_start works with different output levels", {
 
 test_that(".cli_process_done works with different output levels", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   old_val <- Sys.getenv("PROJR_OUTPUT_LEVEL", unset = "")
   on.exit(
@@ -416,7 +402,6 @@ test_that(".cli_process_done works with different output levels", {
 
 test_that(".cli_process_start and .cli_process_done log messages", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -467,7 +452,6 @@ test_that(".cli_process_start and .cli_process_done log messages", {
 
 test_that(".cli_eval_message handles glue errors gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with invalid glue syntax - should return original text
   # Note: glue is quite forgiving, so we need a scenario that actually triggers an error
@@ -487,7 +471,6 @@ test_that(".cli_eval_message handles glue errors gracefully", {
 
 test_that(".cli_process_start and .cli_process_done integrate with cli package", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test that process start returns an ID at std level
   # We can't test the exact ID, but we can verify it doesn't error
@@ -510,7 +493,6 @@ test_that(".cli_process_start and .cli_process_done integrate with cli package",
 
 test_that(".cli_process_start and .cli_process_done work together with actual ID", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Start a process and capture the ID
   id <- .cli_process_start("Integration test process")
@@ -536,7 +518,6 @@ test_that(".cli_process_start and .cli_process_done work together with actual ID
 
 test_that(".cli_eval_message handles truly invalid glue expressions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Try to trigger a glue error by using a malformed expression
   # One way to do this is to have mismatched braces or invalid R code inside braces
@@ -562,8 +543,6 @@ test_that(".cli_eval_message handles truly invalid glue expressions", {
 })
 
 test_that("log messages treat data as text, not templates", {
-  skip_if(.is_test_select())
-
   marker <- file.path(withr::local_tempdir(), "evaluated")
   line <- paste0("  - Added: a{file.create('", marker, "')}.csv")
   withr::local_envvar(PROJR_OUTPUT_LEVEL = "debug")
@@ -573,7 +552,6 @@ test_that("log messages treat data as text, not templates", {
 })
 
 test_that("log calls pass only literal templates as unnamed arguments", {
-  skip_if(.is_test_select())
   # Source checkouts only: installed packages have no R/ directory.
   dir_r <- test_path("..", "..", "R")
   skip_if_not(dir.exists(dir_r))

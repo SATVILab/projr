@@ -22,7 +22,6 @@ test_that("reproduction validates cache labels before cloning", {
 })
 
 test_that("reproduction restores selected caches from the requested local or GitHub build", {
-  skip_if(.is_test_select())
   skip_if(!nzchar(Sys.which("git")))
   .test_local_github_releases("published")
   base <- withr::local_tempdir()
@@ -152,7 +151,6 @@ test_that("reproduction restores selected caches from the requested local or Git
 
 
 test_that("reproduction refuses managed content in a legacy analysis cache archive", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     writeLines("remotes: {local: {archive: {path: archive}}}", "_projr.yml")
@@ -183,7 +181,6 @@ test_that("reproduction refuses managed content in a legacy analysis cache archi
 })
 
 test_that("replay provenance identifies the CAS tree that supplied the cache", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     writeLines(

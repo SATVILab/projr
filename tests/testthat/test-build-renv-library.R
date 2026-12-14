@@ -1,5 +1,4 @@
 test_that("renv renders keep a populated library from the same checkout", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   local_mocked_bindings(project = function(...) NULL, .package = "renv")
   project <- withr::local_tempdir()

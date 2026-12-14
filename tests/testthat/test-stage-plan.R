@@ -23,7 +23,6 @@
 }
 
 test_that("the stage planner orders a fork and join and keeps plain pipelines in place", {
-  skip_if(.is_test_select())
   stages <- list(
     join = list(
       scripts = "report.qmd",
@@ -93,7 +92,6 @@ test_that("the stage planner orders a fork and join and keeps plain pipelines in
 })
 
 test_that("invalid stage graphs fail read-only preflight", {
-  skip_if(.is_test_select())
   stage <- function(inputs, output, files = NULL) {
     list(scripts = "run.R", inputs = inputs, outputs = output, files = files)
   }
@@ -145,7 +143,6 @@ test_that("invalid stage graphs fail read-only preflight", {
 })
 
 test_that("stages retain whole project renders and ordered barriers", {
-  skip_if(.is_test_select())
   stage <- function(script, inputs, output) {
     list(
       stages = list(
@@ -185,7 +182,6 @@ test_that("stages retain whole project renders and ordered barriers", {
 })
 
 test_that("a renderer also owns docs when selected from a plain pipeline", {
-  skip_if(.is_test_select())
   stage <- list(scripts = "run.R", outputs = "docs")
   config <- .test_stage_config(list(
     p = list(stages = list(generate = stage)),
@@ -219,7 +215,6 @@ test_that("a renderer also owns docs when selected from a plain pipeline", {
 })
 
 test_that("profile stage script selections replace the base sequence", {
-  skip_if(.is_test_select())
   stage <- list(scripts = c("one.R", "two.R"), outputs = "cache-a")
   .test_stage_config(list(p = list(stages = list(s = stage))))
   writeLines(

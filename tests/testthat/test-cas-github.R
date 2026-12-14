@@ -1,5 +1,4 @@
 test_that("two GitHub tree exports keep historical bytes and require a trusted locator", {
-  skip_if(.is_test_select())
   skip_if(
     .Platform$OS.type == "windows" && getRversion() < "4.2",
     "Windows R < 4.2 has a 260-character path limit"
@@ -57,7 +56,6 @@ test_that("two GitHub tree exports keep historical bytes and require a trusted l
 })
 
 test_that("GitHub CAS refuses damaged ZIPs, missing members and unsafe members", {
-  skip_if(.is_test_select())
   skip_if_not_installed("zip", "3.0.0")
   tmp <- withr::local_tempdir()
   source <- fs::dir_create(file.path(tmp, "input"))
@@ -103,7 +101,6 @@ test_that("GitHub CAS refuses damaged ZIPs, missing members and unsafe members",
 })
 
 test_that("GitHub CAS reuses the verified preflight ZIP and checks the frozen base on commit", {
-  skip_if(.is_test_select())
   .test_skip_if_long_windows_path()
   skip_if_not_installed("zip", "3.0.0")
   .test_local_github_releases("share")
@@ -149,7 +146,6 @@ test_that("GitHub CAS reuses the verified preflight ZIP and checks the frozen ba
 })
 
 test_that("the transfer obeys the trusted size before installing the ZIP", {
-  skip_if(.is_test_select())
   file <- withr::local_tempfile()
   target <- withr::local_tempfile()
   bytes <- as.raw(seq_len(128L))

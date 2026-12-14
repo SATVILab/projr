@@ -1,7 +1,6 @@
 # Configuration values cannot run code or reach other credentials.
 
 test_that("token names are plain identifiers", {
-  skip_if(.is_test_select())
   key <- "remotes.github.archive"
   expect_no_error(.yml_check_remote_token_name("lab-bot_2.0", key))
   for (name in c("x@evil.example/", "a b", "a/b", "-a", "a\nb")) {
@@ -14,7 +13,6 @@ test_that("token names are plain identifiers", {
 })
 
 test_that("project YAML never evaluates !expr", {
-  skip_if(.is_test_select())
   withr::local_options(yaml.eval.expr = TRUE)
   dir <- withr::local_tempdir()
   marker <- file.path(dir, "evaluated")
@@ -29,7 +27,6 @@ test_that("project YAML never evaluates !expr", {
 })
 
 test_that("project environment files cannot redirect API credentials", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   writeLines("{}", file.path(root, "_projr.yml"))
   endpoints <- c("GITHUB_API_URL", "PROJR_ZENODO_API", "HF_ENDPOINT")
@@ -51,7 +48,6 @@ test_that("project environment files cannot redirect API credentials", {
 })
 
 test_that("all profile file operations require a single valid name", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   writeLines("{}", file.path(dir, "_projr.yml"))
   usethis::with_project(dir, quiet = TRUE, force = TRUE, {
@@ -63,7 +59,6 @@ test_that("all profile file operations require a single valid name", {
 })
 
 test_that("project environment files leave build controls to the caller", {
-  skip_if(.is_test_select())
   for (key in c(
     "PROJR_BUILD_LOG",
     "PROJR_RUN_CONFIG",
@@ -77,7 +72,6 @@ test_that("project environment files leave build controls to the caller", {
 })
 
 test_that("project metadata writes stay inside the selected checkout", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   outside <- withr::local_tempdir()
@@ -101,7 +95,6 @@ test_that("project metadata writes stay inside the selected checkout", {
 })
 
 test_that("writing a version cannot change another hard-linked file", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines("{}", "_projr.yml")

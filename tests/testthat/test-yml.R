@@ -1,6 +1,5 @@
 test_that("basic yml functions work", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   withr::defer(unlink(dir_test, recursive = TRUE))
   .dir_create(dir_test)
@@ -55,7 +54,6 @@ test_that("basic yml functions work", {
 
 test_that("projr_yml_check works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -76,7 +74,6 @@ test_that("projr_yml_check works", {
 
 test_that("projr_yml_dest_add_* functions work", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -107,7 +104,6 @@ test_that("projr_yml_dest_add_* functions work", {
 
 test_that("projr_yml_get works with profile parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -131,7 +127,6 @@ test_that("projr_yml_get works with profile parameter", {
 
 test_that(".yml_get routes to correct profile function", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -150,7 +145,6 @@ test_that(".yml_get routes to correct profile function", {
 
 test_that(".yml_get_profile switches between profile types", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -174,7 +168,6 @@ test_that(".yml_get_profile switches between profile types", {
 
 test_that(".yml_get_null merges root, profile, and local", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -191,7 +184,6 @@ test_that(".yml_get_null merges root, profile, and local", {
 
 test_that(".yml_merge handles three-way merge with precedence", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test basic merging with different precedence levels
   yml_default <- list(a = 1, b = 2, c = list(x = 1, y = 2))
@@ -229,7 +221,6 @@ test_that(".yml_merge handles three-way merge with precedence", {
 
 test_that(".yml_get_default_raw reads yaml file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -249,7 +240,6 @@ test_that(".yml_get_default_raw reads yaml file", {
 
 test_that(".yml_get_default filters top-level keys", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -274,7 +264,6 @@ test_that(".yml_get_default filters top-level keys", {
 
 test_that(".yml_get_local gets local filtered yml", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -297,7 +286,6 @@ test_that(".yml_get_local gets local filtered yml", {
 
 test_that(".yml_get_profile_spec handles profile vectors", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -316,7 +304,6 @@ test_that(".yml_get_profile_spec handles profile vectors", {
 
 test_that(".yml_get_profile_ind gets individual profile", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -335,7 +322,6 @@ test_that(".yml_get_profile_ind gets individual profile", {
 })
 
 test_that("directory profiles inherit defaults and local settings", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     dir_test,
@@ -375,7 +361,6 @@ test_that("directory profiles inherit defaults and local settings", {
 
 test_that(".yml_get_profile_ind_raw reads raw profile file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -401,7 +386,6 @@ test_that(".yml_get_profile_ind_raw reads raw profile file", {
 
 test_that(".yml_get_profile_list_min_3 pads to minimum 3", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   withr::local_dir(withr::local_tempdir())
   writeLines("{}", "_projr.yml")
@@ -424,7 +408,6 @@ test_that(".yml_get_profile_list_min_3 pads to minimum 3", {
 
 test_that(".yml_merge_list merges list of 3 profiles", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   profile_list <- list(
     list(a = 1), # Highest precedence (position 1)
@@ -441,7 +424,6 @@ test_that(".yml_merge_list merges list of 3 profiles", {
 
 test_that(".yml_merge_list_add adds profiles to existing merge", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   yml_existing <- list(x = 1, y = 2)
   profile_list <- list(
@@ -458,7 +440,6 @@ test_that(".yml_merge_list_add adds profiles to existing merge", {
 
 test_that(".yml_get_filter_top_level filters to allowed keys", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   yml_input <- list(
     directories = list(output = "_output"),
@@ -479,7 +460,6 @@ test_that(".yml_get_filter_top_level filters to allowed keys", {
 
 test_that(".yml_get_filter_top_level_ind matches individual keys", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   yml_input <- list(
     first = 1,
@@ -504,7 +484,6 @@ test_that(".yml_get_filter_top_level_ind matches individual keys", {
 
 test_that(".yml_get_path resolves profile paths correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -527,7 +506,6 @@ test_that(".yml_get_path resolves profile paths correctly", {
 
 test_that(".yml_set_root writes to root yml file", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -550,7 +528,6 @@ test_that(".yml_set_root writes to root yml file", {
 
 test_that(".yml_complete adds missing keys with defaults", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with non-NULL default
   yml_input <- list(a = 1)
@@ -573,7 +550,6 @@ test_that(".yml_complete adds missing keys with defaults", {
 
 test_that(".yml_complete_default adds default value", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   yml_input <- list(existing = "value")
 
@@ -589,7 +565,6 @@ test_that(".yml_complete_default adds default value", {
 
 test_that(".yml_complete_null adds NULL entry", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   yml_input <- list(a = 1, b = 2)
 
@@ -606,7 +581,6 @@ test_that(".yml_complete_null adds NULL entry", {
 
 test_that(".yml_order reorders keys correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   yml_unordered <- list(
     metadata = list(version = "0.0.1"),
@@ -631,7 +605,6 @@ test_that(".yml_order reorders keys correctly", {
 })
 
 test_that("configuration can be split between the root and .projr/config", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(project, {
     fs::dir_create(".projr/config")
@@ -675,7 +648,6 @@ test_that("configuration can be split between the root and .projr/config", {
 })
 
 test_that(".yml_merge keeps sequences of mappings, replacing lower ones whole", {
-  skip_if(.is_test_select())
   default <- yaml::yaml.load(paste(
     "metadata:",
     "  authors:",

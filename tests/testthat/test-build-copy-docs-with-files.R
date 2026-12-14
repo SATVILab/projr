@@ -3,7 +3,6 @@
 
 test_that(".build_copy_docs uses scripts parameter to detect engine (qmd)", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -49,7 +48,6 @@ test_that(".build_copy_docs uses scripts parameter to detect engine (qmd)", {
 
 test_that(".build_copy_docs uses scripts parameter to detect engine (Rmd)", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -102,7 +100,6 @@ test_that(".build_copy_docs uses scripts parameter to detect engine (Rmd)", {
 
 test_that(".build_copy_docs with NULL scripts uses project configuration", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -123,7 +120,6 @@ test_that(".build_copy_docs with NULL scripts uses project configuration", {
 
 test_that(".build_copy_docs with empty scripts vector skips document collection", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -149,7 +145,6 @@ test_that(".build_copy_docs with empty scripts vector skips document collection"
 
 test_that(".build_copy propagates scripts parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
   usethis::with_project(
@@ -200,7 +195,6 @@ test_that(".build_copy propagates scripts parameter correctly", {
 
 test_that("mixed standalone documents collect the outputs requested for each engine", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(
     git = FALSE,
     set_env_var = TRUE,
@@ -265,7 +259,6 @@ test_that("mixed standalone documents collect the outputs requested for each eng
 })
 
 test_that("documents sharing a basename keep their companion assets in separate folders", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(dir_test, {
     outputs <- lapply(c("first", "second"), function(folder) {
@@ -319,7 +312,6 @@ test_that("documents sharing a basename keep their companion assets in separate 
 })
 
 test_that("post-build clearing preserves a document rendered into its final directory", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(dir_test, {
     withr::local_envvar(PROJR_BUILD_UUID = "clear-docs-in-place-test")
@@ -341,7 +333,6 @@ test_that("post-build clearing preserves a document rendered into its final dire
 })
 
 test_that("standalone documents and their assets go to their configured docs labels", {
-  skip_if(.is_test_select())
   skip_if_not_installed("rmarkdown")
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
@@ -428,7 +419,6 @@ test_that("standalone documents and their assets go to their configured docs lab
 })
 
 test_that("Quarto Markdown outputs are collected with the rendered extension", {
-  skip_if(.is_test_select())
   for (format in c("gfm", "commonmark", "markdown_strict")) {
     expect_identical(
       .build_copy_docs_quarto_paths_get(

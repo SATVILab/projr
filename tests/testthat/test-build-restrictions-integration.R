@@ -1,5 +1,4 @@
 test_that("development builds run with and without a branch restriction", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = TRUE)
 
@@ -43,7 +42,6 @@ test_that("development builds run with and without a branch restriction", {
 
 test_that("branch restriction check logic works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -90,7 +88,6 @@ test_that("branch restriction check logic works", {
 })
 
 test_that("production checks both one-off archives before publishing or running scripts", {
-  skip_if(.is_test_select())
   .test_local_github_releases("archive")
   project <- withr::local_tempdir()
   usethis::with_project(
@@ -185,7 +182,6 @@ test_that("production checks both one-off archives before publishing or running 
 })
 
 test_that("an explicit read-only restriction distinguishes completed and proposed versions", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -264,7 +260,6 @@ test_that("an explicit read-only restriction distinguishes completed and propose
 })
 
 test_that("a publication claim is reported before scripts even without a version check", {
-  skip_if(.is_test_select())
   project <- as.character(fs::path_real(withr::local_tempdir()))
   withr::local_dir(project)
   yaml::write_yaml(

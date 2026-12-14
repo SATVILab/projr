@@ -33,7 +33,6 @@
 }
 
 test_that("the C++ directory walker matches the R walker", {
-  skip_if(.is_test_select())
   skip_if_not(.Platform$OS.type != "windows" || l10n_info()$`UTF-8`)
   root <- .test_dir_walk_tree()
   listing <- dir_walk_cpp(root, character(), l10n_info()$`UTF-8`)
@@ -71,7 +70,6 @@ test_that("the C++ directory walker matches the R walker", {
 })
 
 test_that("the C++ directory walker prunes only literal exclusions", {
-  skip_if(.is_test_select())
   skip_if_not(.Platform$OS.type != "windows" || l10n_info()$`UTF-8`)
   root <- .test_dir_walk_tree()
   pruned <- dir_walk_cpp(root, c("b", "sub/excluded"), TRUE)
@@ -93,7 +91,6 @@ test_that("the C++ directory walker prunes only literal exclusions", {
 })
 
 test_that("links and special files send the C++ walker to the R walker", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   fs::dir_create(file.path(root, "nested"))
@@ -127,7 +124,6 @@ test_that("links and special files send the C++ walker to the R walker", {
 })
 
 test_that("the C++ directory walker reports a FIFO for the R walker", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   skip_if(Sys.which("mkfifo") == "")
   root <- withr::local_tempdir()

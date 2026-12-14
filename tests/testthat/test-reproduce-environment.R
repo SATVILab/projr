@@ -1,5 +1,4 @@
 test_that("renv and pak install the selected analysis packages before rendering", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(
     .Platform$OS.type == "windows" && getRversion() < "4.2",

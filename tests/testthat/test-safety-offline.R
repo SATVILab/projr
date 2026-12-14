@@ -1,5 +1,4 @@
 test_that("GitHub opt-in is required before any network discovery", {
-  skip_if(.is_test_select())
   withr::local_envvar(c(
     PROJR_TEST_LIVE_GITHUB = "false",
     GITHUB_PAT = "fixture-token",
@@ -12,7 +11,6 @@ test_that("GitHub opt-in is required before any network discovery", {
 })
 
 test_that("GitHub deletion rejects every target without looking up credentials", {
-  skip_if(.is_test_select())
   expect_error(
     .test_remote_host_rm_github(c(
       user = "fixture-owner",
@@ -23,7 +21,6 @@ test_that("GitHub deletion rejects every target without looking up credentials",
 })
 
 test_that("test projects use the requested prefix in the session temp directory", {
-  skip_if(.is_test_select())
   path <- .test_setup_project_dir("OfflineFixture", environment())
   expect_identical(normalizePath(dirname(path)), normalizePath(tempdir()))
   expect_match(basename(path), "^ProjrGitHubTestOfflineFixture")
@@ -31,7 +28,6 @@ test_that("test projects use the requested prefix in the session temp directory"
 })
 
 test_that("user R configuration points into the test HOME", {
-  skip_if(.is_test_select())
   expect_identical(Sys.getenv("HOME"), .test_home)
   expect_identical(Sys.getenv("R_USER_CONFIG_DIR"), .test_home)
   expect_identical(
@@ -45,7 +41,6 @@ test_that("user R configuration points into the test HOME", {
 })
 
 test_that("loading the installed package and running a first build confine their writes", {
-  skip_if(.is_test_select())
   # A fresh R process needs the installed package, including its native code.
   skip_if_not(file.exists(system.file(
     "Meta",

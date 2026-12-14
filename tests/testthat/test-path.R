@@ -1,6 +1,5 @@
 test_that(".path_* functions work", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -35,7 +34,6 @@ test_that(".path_* functions work", {
 
 test_that(".file_* and .dir_* functions work", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -205,7 +203,6 @@ test_that(".file_* and .dir_* functions work", {
 })
 
 test_that(".dir_get_tmp_random_path never generates negative paths", {
-  skip_if(.is_test_select())
   withr::local_seed(1)
 
   # Representative seeds include negative normal draws from the original bug.

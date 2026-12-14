@@ -1,5 +1,4 @@
 test_that("parallel groups survive stage, flat pipeline, inline and argument selection", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   dir.create("probes")
@@ -95,7 +94,6 @@ test_that("parallel groups survive stage, flat pipeline, inline and argument sel
 })
 
 test_that("overlapping branch globs keep ownership through exclusions", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("build: {git: false}", "_projr.yml")
   file.create("shared.R", "left.R", "right.py")

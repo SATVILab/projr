@@ -1,6 +1,5 @@
 test_that("projr_engine_get works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -24,7 +23,6 @@ test_that("projr_engine_get works", {
 
 test_that(".build_engine_doc_fn_get_error shows helpful message when no files found automatically", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)
@@ -54,7 +52,6 @@ test_that(".build_engine_doc_fn_get_error shows helpful message when no files fo
 
 test_that(".build_engine_doc_fn_get_error shows helpful message when specified files not found", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)
@@ -94,7 +91,6 @@ test_that(".build_engine_doc_fn_get_error shows helpful message when specified f
 
 test_that(".build_engine_doc_fn_get returns files when they exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)
@@ -128,7 +124,6 @@ test_that(".build_engine_doc_fn_get returns files when they exist", {
 
 test_that(".build_engine detects when no documents exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)
@@ -152,7 +147,6 @@ test_that(".build_engine detects when no documents exist", {
 
 test_that(".build_engine_doc_fn_get reports only missing files when some are specified", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
 
   .dir_create(dir_test)

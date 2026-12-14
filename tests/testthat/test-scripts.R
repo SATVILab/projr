@@ -1,6 +1,5 @@
 test_that(".yml_scripts functions work", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -70,7 +69,6 @@ test_that(".yml_scripts functions work", {
 
 test_that(".yml_hooks simple structure works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -159,7 +157,6 @@ test_that(".yml_hooks simple structure works", {
 
 test_that(".engine_get_from_scripts works correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with .qmd files
   expect_identical(
@@ -188,7 +185,6 @@ test_that(".engine_get_from_scripts works correctly", {
 
 test_that("dev.scripts is used exclusively for dev builds", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -246,7 +242,6 @@ test_that("dev.scripts is used exclusively for dev builds", {
 
 test_that("File existence checks work for scripts and hooks", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -323,7 +318,6 @@ test_that("File existence checks work for scripts and hooks", {
 
 test_that("dev.hooks works for dev builds", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -373,7 +367,6 @@ test_that("dev.hooks works for dev builds", {
 
 test_that("Issue scenario: build.scripts used as fallback for dev builds", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
@@ -433,7 +426,6 @@ test_that("Issue scenario: build.scripts used as fallback for dev builds", {
 })
 
 test_that("repeated literal scripts run in order and project documents reject repeats", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(rm_engine = TRUE, git = FALSE)
   usethis::with_project(project, {
     writeLines('cat("a\\n", file = "order.txt", append = TRUE)', "a.R")
@@ -481,7 +473,6 @@ test_that("repeated literal scripts run in order and project documents reject re
 })
 
 test_that("YAML exclusion entries preserve order and profile overrides", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(rm_engine = TRUE, git = FALSE)
   usethis::with_project(project, {
     dir.create("analysis")
@@ -545,7 +536,6 @@ test_that("YAML exclusion entries preserve order and profile overrides", {
 })
 
 test_that("script discovery and globs use the same order in every locale", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(list(directories = list()), "_projr.yml")
@@ -562,7 +552,6 @@ test_that("script discovery and globs use the same order in every locale", {
 })
 
 test_that("production builds accept a one-shot scripts argument", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   dir.create(file.path(project, "_raw_data"), recursive = TRUE)
   dir.create(file.path(project, "_output"), recursive = TRUE)

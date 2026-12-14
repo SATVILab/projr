@@ -1,5 +1,4 @@
 test_that("clear_output comes from the argument, the environment, then config", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("0.0.1", "VERSION")
   withr::local_envvar(PROJR_CLEAR_OUTPUT = NA)
@@ -33,7 +32,6 @@ test_that("clear_output comes from the argument, the environment, then config", 
 })
 
 test_that("development builds keep earlier build folders by default", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(
@@ -61,7 +59,6 @@ test_that("development builds keep earlier build folders by default", {
 })
 
 test_that("build staging cleanup preserves declared raw inputs", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   raw <- "scratch/projr/v0.0.0-1/inputs"
@@ -106,7 +103,6 @@ test_that("build staging cleanup preserves declared raw inputs", {
 })
 
 test_that("post clearing protects the checkout and clears a sibling output", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- file.path(base, "project")
   output <- file.path(base, "results")
@@ -155,7 +151,6 @@ test_that("post clearing protects the checkout and clears a sibling output", {
 })
 
 test_that("clearing an output cannot delete declared raw inputs", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   config <- list(
@@ -203,7 +198,6 @@ test_that("clearing an output cannot delete declared raw inputs", {
 })
 
 test_that("output overlap follows the case rules of the filesystem", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   fs::dir_create("inputs/results")
@@ -234,7 +228,6 @@ test_that("output overlap follows the case rules of the filesystem", {
 })
 
 test_that("an unreadable output subdirectory permits builds without clearing", {
-  skip_if(.is_test_select())
   skip_if(Sys.info()[["sysname"]] != "Linux")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -261,7 +254,6 @@ test_that("an unreadable output subdirectory permits builds without clearing", {
 })
 
 test_that("clearing preserves both local raw files and pinned direct inputs", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   base <- withr::local_tempdir()
   producer <- file.path(base, "producer")
@@ -360,7 +352,6 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
 })
 
 test_that("output clearing rechecks paths after a hook or script redirects them", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   for (mode in c("pre", "post")) {
     project <- withr::local_tempdir()
@@ -404,7 +395,6 @@ test_that("output clearing rechecks paths after a hook or script redirects them"
 })
 
 test_that("post clearing keeps rewritten bytes with the same size and timestamp", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   fs::dir_create("results")
@@ -433,7 +423,6 @@ test_that("post clearing keeps rewritten bytes with the same size and timestamp"
 })
 
 test_that("post clearing preserves redirected links without reading their targets", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -469,7 +458,6 @@ test_that("post clearing preserves redirected links without reading their target
 })
 
 test_that("a development build on a released version moves to its successor", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   yaml::write_yaml(
@@ -497,7 +485,6 @@ test_that("a development build on a released version moves to its successor", {
 })
 
 test_that("version-format lives under settings, and the old location still works", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("0.0.1", "VERSION")
   yaml::write_yaml(
@@ -528,7 +515,6 @@ test_that("version-format lives under settings, and the old location still works
 })
 
 test_that("dev builds never clear final outputs or docs under any production policy", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   fs::dir_create(c("results", "docs", "docs-extra"))
@@ -569,7 +555,6 @@ test_that("dev builds never clear final outputs or docs under any production pol
 })
 
 test_that("docs and docs-* respect clear-output pre, post, and never in production builds", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   withr::local_dir(project)
   writeLines(

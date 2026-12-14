@@ -1,5 +1,4 @@
 test_that("two fetched snapshots deduplicate and restore offline with conflict checks", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- fs::dir_create(file.path(base, "project"))
   archive <- file.path(base, "archive")
@@ -155,7 +154,6 @@ test_that("two fetched snapshots deduplicate and restore offline with conflict c
 })
 
 test_that("CAS source and restore keep verified empty directories offline", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")
   input <- fs::dir_create(file.path(base, "producer"))
@@ -203,7 +201,6 @@ test_that("CAS source and restore keep verified empty directories offline", {
 })
 
 test_that("retention and the store location configure independently", {
-  skip_if(.is_test_select())
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(c(PROJR_PROFILE = NA, PROJR_BUILD_VERSION = NA))
     writeLines(
@@ -312,7 +309,6 @@ test_that("retention and the store location configure independently", {
 })
 
 test_that("source retains only labels that opt in", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- fs::dir_create(file.path(base, "project"))
   archive <- file.path(base, "archive")
@@ -377,7 +373,6 @@ test_that("source retains only labels that opt in", {
 })
 
 test_that("builds, publication, replay and ordinary restores preserve the store", {
-  skip_if(.is_test_select())
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_options(projr.supervise = FALSE)
     writeLines(
@@ -482,7 +477,6 @@ test_that("builds, publication, replay and ordinary restores preserve the store"
 })
 
 test_that("an external store needs approval and local archives cannot clear it", {
-  skip_if(.is_test_select())
   base <- withr::local_tempdir()
   project <- fs::dir_create(file.path(base, "project"))
   disk <- file.path(base, "disk")
@@ -524,7 +518,6 @@ test_that("an external store needs approval and local archives cannot clear it",
 })
 
 test_that("reserved paths sharing a case-folded parent are protected together", {
-  skip_if(.is_test_select())
   path <- withr::local_tempdir()
   fs::dir_create(file.path(path, "Data", c("A", "B")))
   writeLines("report", file.path(path, "Data", "report.txt"))

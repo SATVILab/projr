@@ -1,6 +1,5 @@
 test_that("projr_manifest_file_last_change works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -68,7 +67,6 @@ test_that("projr_manifest_file_last_change works", {
 
 test_that("projr_manifest_file_changed works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -161,7 +159,6 @@ test_that("projr_manifest_file_changed works", {
 
 test_that("projr_manifest_file_history works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -220,7 +217,6 @@ test_that("projr_manifest_file_history works", {
 
 test_that("projr_manifest_file_first works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -276,7 +272,6 @@ test_that("projr_manifest_file_first works", {
 
 test_that("file query functions handle edge cases", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -334,7 +329,6 @@ test_that("file query functions handle edge cases", {
 
 test_that("file query functions work without label parameter", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -386,7 +380,6 @@ test_that("file query functions work without label parameter", {
 
 test_that("projr_manifest_file_changed handles label parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -443,7 +436,6 @@ test_that("projr_manifest_file_changed handles label parameter correctly", {
 
 test_that("projr_manifest_file_history handles single version correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -467,7 +459,6 @@ test_that("projr_manifest_file_history handles single version correctly", {
 
 test_that("projr_manifest_file_first handles multiple labels correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -510,7 +501,6 @@ test_that("projr_manifest_file_first handles multiple labels correctly", {
 
 test_that("manifest file query functions handle nonexistent files gracefully", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -567,7 +557,6 @@ test_that("manifest file query functions handle nonexistent files gracefully", {
 
 test_that("projr_manifest_file_changed handles file not in both versions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -633,7 +622,6 @@ test_that("projr_manifest_file_changed handles file not in both versions", {
 
 test_that("projr_manifest_file_history tracks all hash changes", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -698,7 +686,6 @@ test_that("projr_manifest_file_history tracks all hash changes", {
 
 
 test_that("file last change is the first build with its current run of identical hashes", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE)
   usethis::with_project(project, {
     versions <- c("v0.2.0", "v0.3.0", "v0.5.0", "v0.6.0")

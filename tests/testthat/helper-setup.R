@@ -387,7 +387,6 @@
   .dep_install_only("htmltools")
   .dir_rm("_tmp/coverage")
   .dir_create("_tmp/coverage")
-  .test_unset_select()
   withr::with_envvar(
     c(NOT_CRAN = "true"),
     {

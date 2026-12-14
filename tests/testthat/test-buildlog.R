@@ -1,5 +1,4 @@
 test_that("production build records are immutable and sorted numerically", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     project,
@@ -48,7 +47,6 @@ test_that("production build records are immutable and sorted numerically", {
 })
 
 test_that("history reads legacy paths without moving them", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -77,7 +75,6 @@ test_that("history reads legacy paths without moving them", {
 })
 
 test_that("development builds skip production records", {
-  skip_if(.is_test_select())
   expect_false(.build_buildlog_add(
     msg = "Development",
     bump_component = "dev",
@@ -87,7 +84,6 @@ test_that("development builds skip production records", {
 })
 
 test_that("recorded builds read inline and historical multiline profiles in order", {
-  skip_if(.is_test_select())
   record <- function(lines) {
     .get_build_record(
       c("#### v1.0.0: Built", "**Metadata**", "", lines, "", "**Pipeline**"),
@@ -104,7 +100,6 @@ test_that("recorded builds read inline and historical multiline profiles in orde
 })
 
 test_that("missing and explicitly empty pipeline records remain distinct", {
-  skip_if(.is_test_select())
   header <- "#### v1.0.0: Completed"
   expect_null(.get_build_record(header, "v1.0.0")$pipeline)
   log <- c(header, "**Pipeline**", "", "```yaml", "name: []", "```")
@@ -112,7 +107,6 @@ test_that("missing and explicitly empty pipeline records remain distinct", {
 })
 
 test_that("tracked configuration omits source URL credentials and keeps archive settings", {
-  skip_if(.is_test_select())
   config <- list(
     remotes = list(
       url = list(

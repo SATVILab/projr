@@ -1,5 +1,4 @@
 test_that("projr_cache_clear() removes projr's user cache", {
-  skip_if(.is_test_select())
   withr::local_envvar(R_USER_CACHE_DIR = withr::local_tempdir())
   root <- tools::R_user_dir("projr", "cache")
   dir.create(file.path(root, "github", "release"), recursive = TRUE)
@@ -19,7 +18,6 @@ test_that("projr_cache_clear() removes projr's user cache", {
 })
 
 test_that("the GitHub metadata cache drops old and surplus entries", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   release <- file.path(root, "release")
   dir.create(release)
@@ -51,7 +49,6 @@ test_that("the GitHub metadata cache drops old and surplus entries", {
 })
 
 test_that("projr's uv runs keep uv's files under projr's cache", {
-  skip_if(.is_test_select())
   withr::local_envvar(
     R_USER_CACHE_DIR = withr::local_tempdir(),
     UV_CACHE_DIR = NA,
@@ -77,7 +74,6 @@ test_that("projr's uv runs keep uv's files under projr's cache", {
 })
 
 test_that("clearing uv selects and checks a new Hugging Face bucket runner", {
-  skip_if(.is_test_select())
   withr::local_envvar(R_USER_CACHE_DIR = withr::local_tempdir())
   fields <- c("runner", "runner_bucket", "checked")
   old <- lapply(fields, function(field) .hf_state[[field]])

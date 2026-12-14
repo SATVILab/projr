@@ -1,6 +1,5 @@
 test_that("projr_init works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -41,7 +40,6 @@ test_that("projr_init works", {
 
 test_that(".init_yml works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -79,7 +77,6 @@ test_that(".init_yml works", {
 
 test_that(".init_description works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -112,7 +109,6 @@ test_that(".init_description works", {
 
 test_that(".init_ignore works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -145,7 +141,6 @@ test_that(".init_ignore works", {
 
 test_that(".init_renv works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -182,7 +177,6 @@ test_that(".init_renv works", {
 
 test_that("projr_init with various parameters works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with minimal parameters (defaults)
   dir_test <- .dir_get_tmp_random_path()
@@ -322,7 +316,6 @@ test_that("projr_init with various parameters works", {
 
 test_that("projr_init_all works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -355,7 +348,6 @@ test_that("projr_init_all works", {
 
 test_that("projr_init_cite works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -399,7 +391,6 @@ test_that("projr_init_cite works", {
 
 test_that("projr_init_git works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -450,7 +441,6 @@ test_that("projr_init_git works", {
 
 test_that("projr_init_license works with different license types", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test CC-BY license
   dir_test <- .dir_get_tmp_random_path()
@@ -540,7 +530,6 @@ test_that("projr_init_license works with different license types", {
 
 test_that("projr_init_renv works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if_not(
     .test_should_run_renv(),
     "Set PROJR_TEST_RENV=TRUE to run renv initialization tests"
@@ -573,7 +562,6 @@ test_that("projr_init_renv works", {
 })
 
 test_that("projr_init_renviron previews entries and writes only on confirmation", {
-  skip_if(.is_test_select())
   path <- file.path(withr::local_tempdir(), ".Renviron")
   withr::local_envvar(c(R_ENVIRON_USER = path))
   interactive <- FALSE
@@ -606,7 +594,6 @@ test_that("projr_init_renviron previews entries and writes only on confirmation"
 
 test_that(".init_dir_std creates directories when enabled", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -657,7 +644,6 @@ test_that(".init_dir_std creates directories when enabled", {
 
 test_that(".init_readme_std handles various scenarios", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with readme = TRUE, readme_rmd = TRUE
   dir_test <- .dir_get_tmp_random_path()
@@ -751,7 +737,6 @@ test_that(".init_readme_std handles various scenarios", {
 
 test_that(".init_desc_std creates DESCRIPTION when enabled", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
     unlink(dir_test, recursive = TRUE)
@@ -829,7 +814,6 @@ test_that(".init_desc_std creates DESCRIPTION when enabled", {
 
 test_that(".init_license_std handles various license types", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with NULL license
   dir_test <- .dir_get_tmp_random_path()
@@ -896,7 +880,6 @@ test_that(".init_license_std handles various license types", {
 
 test_that(".init_cite_std creates citation files when DESCRIPTION exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with cite = FALSE
   dir_test <- .dir_get_tmp_random_path()
@@ -976,7 +959,6 @@ test_that(".init_cite_std creates citation files when DESCRIPTION exists", {
 
 test_that(".init_yml_std creates _projr.yml when enabled", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with init_yml = FALSE
   dir_test <- .dir_get_tmp_random_path()
@@ -1042,7 +1024,6 @@ test_that(".init_yml_std creates _projr.yml when enabled", {
 
 test_that(".init_engine_std handles different literate documentation engines", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with NULL lit_doc
   dir_test <- .dir_get_tmp_random_path()
@@ -1146,7 +1127,6 @@ test_that(".init_engine_std handles different literate documentation engines", {
 
 test_that(".init_std_git initializes git repository correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test with git = FALSE
   dir_test <- .dir_get_tmp_random_path()
@@ -1225,7 +1205,6 @@ test_that(".init_std_git initializes git repository correctly", {
 
 test_that(".init_git_git initializes git with commit", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1264,7 +1243,6 @@ test_that(".init_git_git initializes git with commit", {
 
 test_that(".init_git_git initializes git without commit", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1301,7 +1279,6 @@ test_that(".init_git_git initializes git without commit", {
 
 test_that("projr_init_ignore creates ignore files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1348,7 +1325,6 @@ test_that("projr_init_ignore creates ignore files", {
 
 test_that("projr_init_ignore updates existing ignore files", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1400,7 +1376,6 @@ test_that("projr_init_ignore updates existing ignore files", {
 
 test_that("projr_init_license validates proprietary license parameters", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test that proprietary license requires first_name and last_name
   expect_error(
@@ -1421,7 +1396,6 @@ test_that("projr_init_license validates proprietary license parameters", {
 
 test_that("projr_init_license works with non-proprietary licenses without names", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1454,7 +1428,6 @@ test_that("projr_init_license works with non-proprietary licenses without names"
 
 test_that(".init_cite_std_readme adds citation to README.Rmd when it exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1485,7 +1458,6 @@ test_that(".init_cite_std_readme adds citation to README.Rmd when it exists", {
 
 test_that(".init_cite_std_readme adds citation to README.md when README.Rmd does not exist", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1516,7 +1488,6 @@ test_that(".init_cite_std_readme adds citation to README.md when README.Rmd does
 
 test_that(".init_cite_std_readme returns FALSE when no README exists", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1541,7 +1512,6 @@ test_that(".init_cite_std_readme returns FALSE when no README exists", {
 
 test_that(".init_readme_std_check returns FALSE when README.md exists and readme_rmd=FALSE", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1574,7 +1544,6 @@ test_that(".init_readme_std_check returns FALSE when README.md exists and readme
 
 test_that(".init_engine_std_bookdown handles existing files correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test when _bookdown.yml already exists
   dir_test <- .dir_get_tmp_random_path()
@@ -1663,7 +1632,6 @@ test_that(".init_engine_std_bookdown handles existing files correctly", {
 
 test_that(".init_engine_std_quarto_project handles file existence combinations", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Test when both files already exist (skipped = 2)
   dir_test <- .dir_get_tmp_random_path()
@@ -1711,7 +1679,6 @@ test_that(".init_engine_std_quarto_project handles file existence combinations",
 
 test_that("projr_init handles VERSION file already existing", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1742,7 +1709,6 @@ test_that("projr_init handles VERSION file already existing", {
 
 test_that("projr_init handles DESCRIPTION file already existing", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -1776,7 +1742,6 @@ test_that("projr_init handles DESCRIPTION file already existing", {
 })
 
 test_that("installed CodeMeta generates project metadata without an installer", {
-  skip_if(.is_test_select())
   if (!identical(Sys.getenv("GITHUB_ACTIONS"), "true")) {
     skip_if_not_installed("codemeta")
   }

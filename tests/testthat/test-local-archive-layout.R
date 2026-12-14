@@ -1,5 +1,4 @@
 test_that("local publishing destinations stay outside project data and stores", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     config <- list(
@@ -62,7 +61,6 @@ test_that("local publishing destinations stay outside project data and stores", 
 })
 
 test_that("the overlap check resolves symlinked archive parents", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
@@ -86,7 +84,6 @@ test_that("the overlap check resolves symlinked archive parents", {
 })
 
 test_that("a nested local archive stops production before hooks or version changes", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     withr::local_options(projr.supervise = FALSE)
@@ -116,7 +113,6 @@ test_that("a nested local archive stops production before hooks or version chang
 })
 
 test_that("every publication protects cache labels hashed or sent by the build", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     config <- list(
@@ -158,7 +154,6 @@ test_that("every publication protects cache labels hashed or sent by the build",
 })
 
 test_that("local archive payloads and metadata cannot overwrite analysis directories", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     config <- list(
@@ -214,7 +209,6 @@ test_that("local archive payloads and metadata cannot overwrite analysis directo
 })
 
 test_that("root-level docs is rejected and nested archive overlap is blocked", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     config <- list(
@@ -272,7 +266,6 @@ test_that("root-level docs is rejected and nested archive overlap is blocked", {
 })
 
 test_that("a latest publication stops before deleting a nested CAS store", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     withr::local_options(projr.supervise = FALSE)
@@ -332,7 +325,6 @@ test_that("a latest publication stops before deleting a nested CAS store", {
 })
 
 test_that("local archive plans protect checkout state and existing CAS roots", {
-  skip_if(.is_test_select())
   parent <- withr::local_tempdir()
   project <- fs::dir_create(file.path(parent, "project"))
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
@@ -431,7 +423,6 @@ test_that("local archive plans protect checkout state and existing CAS roots", {
 })
 
 test_that("simultaneous local destinations only share compatible archive paths", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     config <- list(
@@ -470,7 +461,6 @@ test_that("simultaneous local destinations only share compatible archive paths",
 })
 
 test_that("a versioned diff protects CAS stores and checkouts in its destination", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
     withr::local_options(projr.supervise = FALSE)

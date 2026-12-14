@@ -1,6 +1,5 @@
 test_that(".cli_debug logging works in assertion functions", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Setup a temporary test project directory with logging enabled
   dir_test <- .test_setup_project(
@@ -70,7 +69,6 @@ test_that(".cli_debug logging works in assertion functions", {
 
 test_that("All assertion functions work as expected", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Setup a temporary test project directory
   dir_test <- .test_setup_project(
@@ -312,7 +310,6 @@ test_that("All assertion functions work as expected", {
 
 test_that("Additional untested functions work correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Setup a temporary test project directory
   dir_test <- .test_setup_project(
@@ -492,7 +489,6 @@ test_that("Additional untested functions work correctly", {
 
 test_that("Partially tested functions have full coverage", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Setup a temporary test project directory
   dir_test <- .test_setup_project(
@@ -577,7 +573,6 @@ test_that("Partially tested functions have full coverage", {
 
 test_that("Edge cases for remaining functions with partial coverage", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   dir_test <- .test_setup_project(
     git = FALSE,
@@ -698,7 +693,6 @@ test_that("Edge cases for remaining functions with partial coverage", {
 })
 
 test_that("assertions inspect every entry and give argument-specific errors", {
-  skip_if(.is_test_select())
   expect_error(
     .assert_in_not(c("keep", "forbidden"), "forbidden"),
     "must not be"

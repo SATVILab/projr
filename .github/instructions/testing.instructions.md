@@ -12,73 +12,19 @@ Testing standards and patterns for the projr package test suite, including test 
 
 ## Test Suite Levels
 
-### CRAN Mode
-- Runs only essential workflow tests (3 tests, 19 assertions, <1 minute)
-- Tests cover: init, build, send to local remote, restore from local remote
-- ALL other tests skip in CRAN mode via `skip_if(.is_test_cran())`
-- Only test-workflow-cran.R runs in CRAN mode
-
-### Lite Mode (Recommended for Development)
-- Runs core functionality tests (~364 tests, ~2.5 minutes)
-- Skips comprehensive tests (exhaustive parameter combinations)
-- Includes integration and remote tests if credentials available
-- Enable with: `devtools::load_all(); .test_set_lite(); devtools::test()`
-- Use `skip_if(.is_test_lite())` to skip comprehensive tests
-
-### Full Mode
-- Runs all tests (452 tests, ~5+ minutes)
-- Use for pre-release validation or comprehensive parameter testing
-- Enable by running tests without calling `.test_set_lite()` or `.test_set_cran()`
-
-### Select Mode (For Debugging Specific Issues)
-- Skips all tests that have `skip_if(.is_test_select())` guard
-- Used to run only specific tests when debugging a particular issue
-- Enable with: `devtools::load_all(); .test_set_select(); devtools::test()`
-- Disable with: `.test_unset_select()`
-- Most tests include `skip_if(.is_test_select())` to allow selective debugging
-- When debugging, comment out `skip_if(.is_test_select())` in only the tests you want to run
-
----
+- CRAN runs the fast offline tests. Mark slow tests with `skip_if(.is_test_cran())`.
+- LITE runs the core suite, including mocked remotes. Enable it with
+  `.test_set_lite()` after `devtools::load_all()`.
+- Full mode also includes comprehensive parameter combinations. Clear both
+  skip modes before running it. See [test modes](../test-strategy.md#test-modes).
 
 ## Debugging Specific Tests
 
-When debugging a specific issue, use the test selection approach:
-
-### Debugging Workflow
-
-1. **Turn off LITE mode** to ensure all relevant tests run:
-   ```r
-   devtools::load_all()
-   .test_unset_lite()  # Disable LITE mode
-   ```
-
-2. **Enable test selection** to skip most tests:
-   ```r
-   .test_set_select()
-   ```
-
-3. **Temporarily remove** `skip_if(.is_test_select())` from the specific test(s) you want to debug
-
-4. **Run tests** - only tests without `skip_if(.is_test_select())` will run:
-   ```r
-   devtools::test()
-   # Or run specific test file:
-   devtools::test_file("tests/testthat/test-manifest.R")
-   ```
-
-5. **After debugging**, restore the skip condition and unset select mode:
-   ```r
-   # Re-add skip_if(.is_test_select()) to the test
-   .test_unset_select()
-   ```
-
-### When to Use Each Mode
-
-- **LITE mode (default)**: General development, quick validation of changes
-- **FULL mode**: Pre-release testing, comprehensive parameter testing
-- **SELECT mode**: Debugging specific failing tests, investigating issues in particular test cases
-
----
+From the repository root, run `testthat::test_local(filter = "^build-hooks$")`
+for a file. See [test selection](../test-strategy.md#rerun-specific-tests) for
+a single production hook or a repeatable subset including tests skipped in LITE.
+Use a literal description for each top-level `test_that()`. A loop that
+registers tests can still run when selecting a later case by description.
 
 ## Test Guidelines
 
@@ -87,48 +33,6 @@ When debugging a specific issue, use the test selection approach:
 - Use `test_that()` for each test case with descriptive names
 - Use `usethis::with_project()` for tests that need a temporary project environment
 - Test edge cases: empty directories, missing files, NULL values
-
-## Debugging with Selective Test Running
-
-When debugging specific test failures or issues:
-
-1. **Turn off LITE mode** - Run `.test_unset_lite()` to ensure the relevant tests will run
-2. **Enable SELECT mode** - Run `.test_set_select()` to skip most tests
-3. **Select tests to run** - In the test files, comment out `skip_if(.is_test_select())` for ONLY the tests you want to debug
-4. **Run tests** - Run `devtools::test()` to execute only your selected tests
-5. **Clean up** - When done debugging, uncomment the `skip_if(.is_test_select())` lines and run `.test_unset_select()`
-
-### Workflow Example
-
-```r
-# 1. Load package and disable LITE mode
-devtools::load_all()
-.test_unset_lite()  # Ensure comprehensive tests can run if needed
-
-# 2. Enable SELECT mode
-.test_set_select()
-
-# 3. Edit test file - comment out skip_if(.is_test_select()) in specific tests
-# In tests/testthat/test-manifest.R:
-#   test_that("manifest tracking works", {
-#     skip_if(.is_test_select())  <- Comment this out
-#     # ... test code ...
-#   })
-
-# 4. Run tests - only selected tests will run
-devtools::test()
-
-# 5. Clean up when done
-.test_unset_select()
-# Uncomment skip_if(.is_test_select()) in test files
-```
-
-### When to Use Each Mode
-
-- **General test runs during development**: Use LITE mode (`.test_set_lite()`)
-- **Debugging specific failing tests**: Turn off LITE (`.test_unset_lite()`), use SELECT mode (`.test_set_select()`), and narrow down with `skip_if(.is_test_select())`
-- **Pre-release validation**: Use FULL mode (no test mode set)
-- **CRAN submission**: Use CRAN mode (`.test_set_cran()`)
 
 ## When Adding New Tests
 
@@ -178,7 +82,6 @@ Test helper functions belong in `tests/testthat/helper-*.R`, NOT in `R/` files.
 ```r
 # Correct: Standard test pattern
 test_that(".build_manifest_* works", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
     path = dir_test,
@@ -201,7 +104,6 @@ test_that(".build_manifest_* works", {
 test_that("local remote with archive + sync-diff", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, github = FALSE, set_env_var = TRUE)
   # test implementation
 })

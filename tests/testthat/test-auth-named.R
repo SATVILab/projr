@@ -1,5 +1,4 @@
 test_that("named GitHub token environment variables follow GITHUB_PAT_<NAME>", {
-  skip_if(.is_test_select())
   expect_identical(.auth_github_token_env_name("lab-bot"), "GITHUB_PAT_LAB_BOT")
   expect_identical(
     .auth_github_token_env_name("SATVILab.ci"),
@@ -8,7 +7,6 @@ test_that("named GitHub token environment variables follow GITHUB_PAT_<NAME>", {
 })
 
 test_that("a remote's named token comes before the usual GitHub token chain", {
-  skip_if(.is_test_select())
   local_mocked_bindings(
     .auth_get_github_pat_find_gitcreds = function(api_url = NULL, name = NULL) {
       if (identical(name, "stored-bot")) "tok-stored" else ""
@@ -50,7 +48,6 @@ test_that("a remote's named token comes before the usual GitHub token chain", {
 })
 
 test_that("named tokens are looked up as https://<name>@<host> without gitcreds' cache", {
-  skip_if(.is_test_select())
   calls <- list()
   local_mocked_bindings(
     gitcreds_get = function(url, use_cache = TRUE, set_cache = TRUE) {
@@ -73,7 +70,6 @@ test_that("named tokens are looked up as https://<name>@<host> without gitcreds'
 })
 
 test_that("GitHub remotes accept a token name but not a token", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("0.0.1", "VERSION")
   write <- function(token) {
@@ -96,7 +92,6 @@ test_that("GitHub remotes accept a token name but not a token", {
 })
 
 test_that("publishing and reading scope the remote's token name", {
-  skip_if(.is_test_select())
   seen <- .with_remote_target(
     "github",
     list(repo = "o/r", token = "lab-bot"),
@@ -111,7 +106,6 @@ test_that("publishing and reading scope the remote's token name", {
 })
 
 test_that("projr_init_github stores a missing named token interactively", {
-  skip_if(.is_test_select())
   stored <- list()
   local_mocked_bindings(
     .auth_github_named_token = function(name, api_url = NULL) "",
@@ -131,7 +125,6 @@ test_that("projr_init_github stores a missing named token interactively", {
 })
 
 test_that("projr_init_github only reports a missing named token when not interactive", {
-  skip_if(.is_test_select())
   local_mocked_bindings(
     .auth_github_named_token = function(name, api_url = NULL) "",
     .auth_github_store_token = function(...) stop("should not store")
@@ -144,7 +137,6 @@ test_that("projr_init_github only reports a missing named token when not interac
 })
 
 test_that("a stored named token round-trips through git's credential store", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if(!nzchar(Sys.which("git")), "git is not available")
   home <- withr::local_tempdir()

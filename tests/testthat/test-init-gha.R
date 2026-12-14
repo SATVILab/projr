@@ -1,5 +1,4 @@
 test_that("devcontainer initialization and Codespaces edits preserve user settings", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     writeLines('{"R": {"Version": "4.4.3"}, "Packages": {}}', "renv.lock")
@@ -63,7 +62,6 @@ test_that("devcontainer initialization and Codespaces edits preserve user settin
 })
 
 test_that("Codespaces defaults to the active compendium's repositories", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
@@ -126,7 +124,6 @@ test_that("Codespaces defaults to the active compendium's repositories", {
 })
 
 test_that("workflow templates keep analysis manual and publishing separate", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     projr_init_compendium("org/analysis analysis", "analysis", project = root)
@@ -161,7 +158,6 @@ test_that("workflow templates keep analysis manual and publishing separate", {
 })
 
 test_that("setup files stay in the selected project", {
-  skip_if(.is_test_select())
   skip_on_os("windows")
   root <- withr::local_tempdir()
   other <- withr::local_tempdir()
@@ -184,7 +180,6 @@ test_that("setup files stay in the selected project", {
 })
 
 test_that("production and reproduction workflows share pinned R setup", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     generate <- function(template, ...) {
@@ -249,7 +244,6 @@ test_that("production and reproduction workflows share pinned R setup", {
 })
 
 test_that("invalid workflow options leave the checkout untouched", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     expect_error(projr_init_gha("invalid", project = root), "arg")
@@ -288,7 +282,6 @@ test_that("invalid workflow options leave the checkout untouched", {
 })
 
 test_that("production dispatch validates inputs before restoring and building", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   restored <- FALSE
@@ -311,7 +304,6 @@ test_that("production dispatch validates inputs before restoring and building", 
 })
 
 test_that("hosted workflows reject a configured or recorded Python environment", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   withr::local_envvar(c(
     PROJR_CI_BUMP = "patch",

@@ -1,7 +1,6 @@
 # Network requests use https, verify where they can and never wait forever.
 
 test_that("url remotes must use https", {
-  skip_if(.is_test_select())
   expect_error(
     .yml_check_remote_download(
       "url",
@@ -16,7 +15,6 @@ test_that("url remotes must use https", {
 })
 
 test_that("S3 endpoints use https except on localhost", {
-  skip_if(.is_test_select())
   check <- function(endpoint) {
     .yml_check_remote_s3(list(bucket = "b", endpoint = endpoint), "s3.x")
   }
@@ -28,7 +26,6 @@ test_that("S3 endpoints use https except on localhost", {
 })
 
 test_that("only api.github.com counts as github.com", {
-  skip_if(.is_test_select())
   expect_identical(
     .auth_github_host("https://api.github.com"),
     "https://github.com"
@@ -44,7 +41,6 @@ test_that("only api.github.com counts as github.com", {
 })
 
 test_that("downloads without a checksum are flagged", {
-  skip_if(.is_test_select())
   dir <- withr::local_tempdir()
   local_mocked_bindings(.download_file = function(url, dest, token, ...) {
     writeLines("x", dest)
@@ -71,7 +67,6 @@ test_that("downloads without a checksum are flagged", {
 })
 
 test_that("GitHub reads stop instead of waiting a long time", {
-  skip_if(.is_test_select())
   local_mocked_bindings(.gh_read_sleep = function(seconds) {
     stop("should not sleep")
   })
@@ -84,7 +79,6 @@ test_that("GitHub reads stop instead of waiting a long time", {
 })
 
 test_that("older curl handles still restrict redirects to HTTPS", {
-  skip_if(.is_test_select())
   options <- list()
   local_mocked_bindings(
     curl_options = function() c(redir_protocols = 182L),
@@ -98,7 +92,6 @@ test_that("older curl handles still restrict redirects to HTTPS", {
 })
 
 test_that("GitHub release assets use the expected API and upload origins", {
-  skip_if(.is_test_select())
   api <- "https://api.github.com"
   upload <- "https://uploads.github.com/repos/team/repo/releases/9/assets"
   expect_identical(.gh_upload_url(upload, api, "team/repo", 9), upload)
@@ -159,7 +152,6 @@ test_that("GitHub release assets use the expected API and upload origins", {
 })
 
 test_that("historical S3 data is checked before credential resolution", {
-  skip_if(.is_test_select())
   local_mocked_bindings(.dep_install_only = function(...) {
     stop("unexpected setup")
   })
@@ -177,7 +169,6 @@ test_that("historical S3 data is checked before credential resolution", {
 })
 
 test_that("unknown-length HTTP responses respect the tighter byte limit", {
-  skip_if(.is_test_select())
   withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "4")
   # Exercise the compatibility path as two chunks without Content-Length.
   local_mocked_bindings(
@@ -204,7 +195,6 @@ test_that("unknown-length HTTP responses respect the tighter byte limit", {
 })
 
 test_that("GitHub write bodies stay on the original endpoint", {
-  skip_if(.is_test_select())
   follows <- logical()
   local_mocked_bindings(
     handle_setopt = function(handle, ...) {
@@ -273,7 +263,6 @@ test_that("GitHub write bodies stay on the original endpoint", {
 }
 
 test_that("older libcurl follows GitHub redirects without forwarding credentials", {
-  skip_if(.is_test_select())
   urls <- c(
     "https://api.example.org/releases/latest",
     "https://api.example.org/assets",
@@ -327,7 +316,6 @@ test_that("older libcurl follows GitHub redirects without forwarding credentials
 })
 
 test_that("credentialed reads reject invalid redirects and bound redirect loops", {
-  skip_if(.is_test_select())
   location <- "http://api.example.org/downgrade"
   requests <- .test_http_redirects(function(url) {
     list(
@@ -353,7 +341,6 @@ test_that("credentialed reads reject invalid redirects and bound redirect loops"
 })
 
 test_that("Zenodo draft redirects stay on the API origin with older libcurl", {
-  skip_if(.is_test_select())
   api <- "https://zenodo.example.org/api"
   origin <- "zenodo.example.org:443"
   location <- "/redirected"
@@ -386,7 +373,6 @@ test_that("Zenodo draft redirects stay on the API origin with older libcurl", {
 })
 
 test_that("runtime readers validate the initial URL before transferring secrets or bytes", {
-  skip_if(.is_test_select())
   expect_error(.download_target("url", list(url = "file:///fixture")), "url")
   expect_error(
     .gh_request("GET", "http://fixture.invalid", c(Authorization = "fixture")),

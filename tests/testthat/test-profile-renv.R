@@ -1,5 +1,4 @@
 test_that("profile.renv parsing and precedence work", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -49,7 +48,6 @@ test_that("profile.renv parsing and precedence work", {
 })
 
 test_that("profile.renv validates before modifying files and scopes child R sessions", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
   usethis::with_project(
     path = dir_test,
@@ -145,7 +143,6 @@ test_that("profile.renv validates before modifying files and scopes child R sess
 })
 
 test_that("production build snapshots profile.renv lockfile and projr_reproduce restores it", {
-  skip_if(.is_test_select())
   skip_if(.is_test_lite())
   skip_if(.is_test_cran())
   skip_if_not_installed("renv")

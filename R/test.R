@@ -5,17 +5,6 @@
   Sys.setenv("R_PKG_TEST_IN_PROGRESS" = "TRUE")
 }
 
-# if you add skip_if(.is_test_select())
-# to each test, then you can skip
-# all tests except those for which
-# you're testing by
-# uncommenting skip_if(.is_test_select())
-# if you run .test_set_select().
-# undo by running .test_unset_select()
-.test_set_select <- function() {
-  Sys.setenv("R_PKG_TEST_SELECT" = "TRUE")
-}
-
 # CRAN test mode: runs only fast, essential tests
 # without remote dependencies. Target: <1 minute
 # if you add skip_if(.is_test_cran())
@@ -48,10 +37,6 @@
   Sys.unsetenv("R_PKG_TEST_IN_PROGRESS")
 }
 
-.test_unset_select <- function() {
-  Sys.unsetenv("R_PKG_TEST_SELECT")
-}
-
 .test_unset_cran <- function() {
   Sys.unsetenv("R_PKG_TEST_CRAN")
 }
@@ -71,12 +56,6 @@
 
 .is_test <- function() {
   .is_env_var_true("R_PKG_TEST_IN_PROGRESS")
-}
-
-# so that we can skip all except those for
-# which we're testing
-.is_test_select <- function() {
-  .is_env_var_true("R_PKG_TEST_SELECT")
 }
 
 # so that we can detect Windows GHA environment

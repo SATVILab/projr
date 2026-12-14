@@ -1,7 +1,6 @@
 test_that(".git_ functions work", {
   # setup
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   # run from within project
@@ -71,7 +70,6 @@ test_that(".git_ functions work", {
 
 
 test_that("Git and gert clone, push and fetch from a local bare upstream", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_if(!.git_system_check_git())
   dir_test <- .test_setup_project(set_env_var = FALSE)
@@ -166,95 +164,100 @@ test_that("Git and gert clone, push and fetch from a local bare upstream", {
   })
 })
 
-for (backend in c("git", "gert")) {
-  test_that(
-    paste(backend, "reports repository identity and the latest commit"),
-    {
-      skip_if(.is_test_select())
-      skip_if_not_installed("gert")
-      skip_if(backend == "git" && !.git_system_check_git())
-      withr::local_envvar(PROJR_GIT_USE_GERT = as.character(backend == "gert"))
-      expect_identical(.git_system_get(), backend)
-      expect_identical(
-        .git_system_check_gert(),
-        requireNamespace("gert", quietly = TRUE)
-      )
-      expect_identical(.git_system_setup(), backend == "gert")
-      dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-      usethis::with_project(dir_test, {
-        expect_false(.git_repo_is_worktree())
-        expect_null(.git_branch_get())
-        expect_null(.git_last_commit_get())
-
-        .git_init()
-        .test_setup_project_git_config()
-        expect_false(.git_repo_is_worktree())
-        expect_null(suppressWarnings(.git_last_commit_get()))
-        expect_identical(.git_config_get_name(), "DarthVader")
-        expect_identical(
-          .git_config_get_email(),
-          "number_one_fan@tellytubbies.com"
-        )
-        expect_false(.git_commit_file(character(), "empty"))
-        expect_false(.git_commit_file(NULL, "empty"))
-
-        writeLines("version one", "report.txt")
-        .git_commit_file("report.txt", "First report")
-        expect_identical(.git_branch_get(), gert::git_branch())
-        commit <- .git_last_commit_get()
-        expect_identical(commit$message, "First report")
-        expect_true(
-          nzchar(commit$sha) &&
-            startsWith(gert::git_log()$commit[1], commit$sha)
-        )
-      })
-    }
+.test_git_identity <- function(backend) {
+  skip_if_not_installed("gert")
+  skip_if(backend == "git" && !.git_system_check_git())
+  withr::local_envvar(PROJR_GIT_USE_GERT = as.character(backend == "gert"))
+  expect_identical(.git_system_get(), backend)
+  expect_identical(
+    .git_system_check_gert(),
+    requireNamespace("gert", quietly = TRUE)
   )
+  expect_identical(.git_system_setup(), backend == "gert")
+  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
+  usethis::with_project(dir_test, {
+    expect_false(.git_repo_is_worktree())
+    expect_null(.git_branch_get())
+    expect_null(.git_last_commit_get())
 
-  test_that(
-    paste(backend, "distinguishes modified, ignored and untracked files"),
-    {
-      skip_if(.is_test_select())
-      skip_if_not_installed("gert")
-      skip_if(backend == "git" && !.git_system_check_git())
-      withr::local_envvar(PROJR_GIT_USE_GERT = as.character(backend == "gert"))
-      dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-      usethis::with_project(dir_test, {
-        expect_length(.git_changed_filter("tracked.txt"), 0L)
-        expect_identical(.git_untracked_not_ignored_get(), character())
-        .git_init()
-        .test_setup_project_git_config()
-        writeLines("one", "tracked.txt")
-        expect_true("tracked.txt" %in% .git_untracked_not_ignored_get())
-        .git_commit_file("tracked.txt", "Track one file")
-        expect_false("tracked.txt" %in% .git_untracked_not_ignored_get())
-        expect_length(.git_changed_filter("tracked.txt"), 0L)
+    .git_init()
+    .test_setup_project_git_config()
+    expect_false(.git_repo_is_worktree())
+    expect_null(suppressWarnings(.git_last_commit_get()))
+    expect_identical(.git_config_get_name(), "DarthVader")
+    expect_identical(
+      .git_config_get_email(),
+      "number_one_fan@tellytubbies.com"
+    )
+    expect_false(.git_commit_file(character(), "empty"))
+    expect_false(.git_commit_file(NULL, "empty"))
 
-        writeLines("ignored.txt", ".gitignore")
-        writeLines("ignored", "ignored.txt")
-        writeLines("two", "tracked.txt")
-        writeLines("new", "untracked.txt")
-        expect_false("ignored.txt" %in% .git_untracked_not_ignored_get())
-        expect_true(".gitignore" %in% .git_untracked_not_ignored_get())
-        expect_length(.git_changed_filter(character()), 0L)
-        expect_setequal(
-          .git_changed_filter(c("tracked.txt", "untracked.txt", "missing.txt")),
-          c("tracked.txt", "untracked.txt")
-        )
-
-        .git_commit_all("Changed files only", add_untracked = FALSE)
-        expect_true("untracked.txt" %in% .git_untracked_not_ignored_get())
-        expect_length(.git_changed_filter("tracked.txt"), 0L)
-        .git_commit_all("Include new files", add_untracked = TRUE)
-        expect_identical(nrow(gert::git_status()), 0L)
-      })
-    }
-  )
+    writeLines("version one", "report.txt")
+    .git_commit_file("report.txt", "First report")
+    expect_identical(.git_branch_get(), gert::git_branch())
+    commit <- .git_last_commit_get()
+    expect_identical(commit$message, "First report")
+    expect_true(
+      nzchar(commit$sha) &&
+        startsWith(gert::git_log()$commit[1], commit$sha)
+    )
+  })
 }
+
+.test_git_changes <- function(backend) {
+  skip_if_not_installed("gert")
+  skip_if(backend == "git" && !.git_system_check_git())
+  withr::local_envvar(PROJR_GIT_USE_GERT = as.character(backend == "gert"))
+  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
+  usethis::with_project(dir_test, {
+    expect_length(.git_changed_filter("tracked.txt"), 0L)
+    expect_identical(.git_untracked_not_ignored_get(), character())
+    .git_init()
+    .test_setup_project_git_config()
+    writeLines("one", "tracked.txt")
+    expect_true("tracked.txt" %in% .git_untracked_not_ignored_get())
+    .git_commit_file("tracked.txt", "Track one file")
+    expect_false("tracked.txt" %in% .git_untracked_not_ignored_get())
+    expect_length(.git_changed_filter("tracked.txt"), 0L)
+
+    writeLines("ignored.txt", ".gitignore")
+    writeLines("ignored", "ignored.txt")
+    writeLines("two", "tracked.txt")
+    writeLines("new", "untracked.txt")
+    expect_false("ignored.txt" %in% .git_untracked_not_ignored_get())
+    expect_true(".gitignore" %in% .git_untracked_not_ignored_get())
+    expect_length(.git_changed_filter(character()), 0L)
+    expect_setequal(
+      .git_changed_filter(c("tracked.txt", "untracked.txt", "missing.txt")),
+      c("tracked.txt", "untracked.txt")
+    )
+
+    .git_commit_all("Changed files only", add_untracked = FALSE)
+    expect_true("untracked.txt" %in% .git_untracked_not_ignored_get())
+    expect_length(.git_changed_filter("tracked.txt"), 0L)
+    .git_commit_all("Include new files", add_untracked = TRUE)
+    expect_identical(nrow(gert::git_status()), 0L)
+  })
+}
+
+test_that("git reports repository identity and the latest commit", {
+  .test_git_identity("git")
+})
+
+test_that("git distinguishes modified, ignored and untracked files", {
+  .test_git_changes("git")
+})
+
+test_that("gert reports repository identity and the latest commit", {
+  .test_git_identity("gert")
+})
+
+test_that("gert distinguishes modified, ignored and untracked files", {
+  .test_git_changes("gert")
+})
 
 test_that(".git_add_file_git works", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   skip_if(!.git_system_check_git())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -279,7 +282,6 @@ test_that(".git_add_file_git works", {
 })
 
 test_that("Git identities are written only to the fixture repository", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   config <- withr::local_tempfile()
   writeLines(
@@ -320,7 +322,6 @@ test_that("Git identities are written only to the fixture repository", {
 })
 
 test_that("Git CLI reports rejected writes and can retry without an empty commit", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_if(!.git_system_check_git())
   withr::local_envvar(c(
@@ -386,7 +387,6 @@ test_that("Git CLI reports rejected writes and can retry without an empty commit
 
 
 test_that("a branch without an upstream does not fetch a configured remote", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   project <- withr::local_tempdir()
   withr::local_dir(project)
@@ -401,7 +401,6 @@ test_that("a branch without an upstream does not fetch a configured remote", {
 })
 
 test_that("production builds do not commit credential files", {
-  skip_if(.is_test_select())
   skip_if(!.git_system_check_git())
   dir_test <- .test_setup_project(set_env_var = FALSE)
   usethis::with_project(
@@ -420,7 +419,6 @@ test_that("production builds do not commit credential files", {
 })
 
 test_that("git arguments reach git literally, not through the shell", {
-  skip_if(.is_test_select())
   skip_if(!.git_system_check_git())
   skip_on_os("windows")
   withr::local_envvar(PROJR_GIT_USE_GERT = "false")
@@ -449,13 +447,11 @@ test_that("git arguments reach git literally, not through the shell", {
 })
 
 test_that("paths become valid R string literals", {
-  skip_if(.is_test_select())
   path <- "/tmp/it's a \"dir\"\\x"
   expect_identical(eval(parse(text = .r_string(path))[[1L]]), path)
 })
 
 test_that("Git diagnostics redact credentials and signed query strings", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   withr::local_dir(withr::local_tempdir())
   processx::run("git", c("init", "--quiet"))
@@ -471,7 +467,6 @@ test_that("Git diagnostics redact credentials and signed query strings", {
 })
 
 test_that("selective Git commits treat filenames literally", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   for (backend in c("git", "gert")) {
     if (backend == "gert" && !requireNamespace("gert", quietly = TRUE)) {
@@ -506,7 +501,6 @@ test_that("selective Git commits treat filenames literally", {
 })
 
 test_that("gert commits a selected file named through a linked path", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   skip_on_os("windows")
   repo <- withr::local_tempdir()
@@ -525,7 +519,6 @@ test_that("gert commits a selected file named through a linked path", {
 })
 
 test_that("build ignores cover local credentials created after preflight", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
   withr::local_dir(withr::local_tempdir())
   processx::run("git", c("init", "--quiet"))
@@ -542,8 +535,8 @@ test_that("build ignores cover local credentials created after preflight", {
 })
 
 test_that("production build preflight stops before scripts when Git ignores build records", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -599,8 +592,8 @@ test_that("production build preflight stops before scripts when Git ignores buil
 })
 
 test_that("preflight handles negation rules, snapshot globs, and disabled Git commits", {
-  skip_if(.is_test_select())
   skip_if(Sys.which("git") == "")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "false")
   dir_test <- .test_setup_project(
     git = TRUE,
     github = FALSE,
@@ -665,7 +658,6 @@ test_that("preflight handles negation rules, snapshot globs, and disabled Git co
 })
 
 test_that("production build preflight checks ignored build records with gert", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   dir_test <- .test_setup_project(
     git = TRUE,

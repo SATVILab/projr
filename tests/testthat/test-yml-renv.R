@@ -1,5 +1,4 @@
 test_that("build.renv defaults to pre-and-post and accepts profile overrides", {
-  skip_if(.is_test_select())
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     project,
@@ -23,7 +22,6 @@ test_that("build.renv defaults to pre-and-post and accepts profile overrides", {
 })
 
 test_that("snapshot modes use project indicators and production builds", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -56,7 +54,6 @@ test_that("snapshot modes use project indicators and production builds", {
 })
 
 test_that("snapshots in an activated project create a lockfile and report missing render dependencies without replacing it", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,
@@ -109,7 +106,6 @@ test_that("snapshots in an activated project create a lockfile and report missin
 })
 
 test_that("renv snapshot preflight honors explicit and custom package selection", {
-  skip_if(.is_test_select())
   project <- withr::local_tempdir()
   usethis::with_project(
     project,

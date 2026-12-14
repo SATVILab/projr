@@ -1,5 +1,4 @@
 test_that("templates resolve complete names and preserve literal text", {
-  skip_if(.is_test_select())
   withr::local_envvar(c(PROJR_BUILD_HEAD = "ref: refs/heads/feat/A"))
   expect_identical(
     .template_expand(
@@ -36,7 +35,6 @@ test_that("templates resolve complete names and preserve literal text", {
 })
 
 test_that("branch names stay distinct as portable path components", {
-  skip_if(.is_test_select())
   branches <- c(
     "topic/a",
     "topic_2fa",
@@ -64,7 +62,6 @@ test_that("branch names stay distinct as portable path components", {
 })
 
 test_that("each build has its own UUID and passes its context to child processes", {
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = TRUE, set_env_var = FALSE)
   usethis::with_project(
     dir_test,
@@ -127,7 +124,6 @@ test_that("each build has its own UUID and passes its context to child processes
 
 test_that("release preparation and rendering use the same bumped version and UUID", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
   dir_test <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(
     dir_test,

@@ -16,7 +16,6 @@
 
 test_that("projr_restore_repo validates repo parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # NULL repo
   expect_error(
@@ -51,7 +50,6 @@ test_that("projr_restore_repo validates repo parameter correctly", {
 
 test_that("projr_restore_repo validates path parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Non-character path (when not NULL)
   expect_error(
@@ -74,7 +72,6 @@ test_that("projr_restore_repo validates path parameter correctly", {
 
 test_that("projr_restore_repo validates label parameter correctly", {
   skip_if(.is_test_cran())
-  skip_if(.is_test_select())
 
   # Non-character label
   expect_error(
@@ -90,7 +87,6 @@ test_that("projr_restore_repo validates label parameter correctly", {
 })
 
 test_that("projr_restore_repo validates remote parameter correctly", {
-  skip_if(.is_test_select())
   expect_error(
     projr_restore_repo(repo = "test/repo", remote = 123),
     "remote must be a non-empty string"
@@ -102,7 +98,6 @@ test_that("projr_restore_repo validates remote parameter correctly", {
 })
 
 test_that("projr_restore_repo validates version parameter before cloning", {
-  skip_if(.is_test_select())
   cloned <- FALSE
   testthat::local_mocked_bindings(
     .git_clone = function(...) {
@@ -134,7 +129,6 @@ test_that("projr_restore_repo validates version parameter before cloning", {
 })
 
 test_that("repo restoration clones into the requested path and forwards selections", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   remote <- .test_setup_project()
   parent <- withr::local_tempdir()
@@ -194,7 +188,6 @@ test_that("repo restoration clones into the requested path and forwards selectio
 })
 
 test_that("repo restoration reports failures and restores the working directory", {
-  skip_if(.is_test_select())
   parent <- withr::local_tempdir()
   testthat::local_mocked_bindings(
     .git_clone = function(repo, path) {
@@ -211,7 +204,6 @@ test_that("repo restoration reports failures and restores the working directory"
 })
 
 test_that("short GitHub clone names use the authenticated owner", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gh")
   user <- "fixture"
   testthat::local_mocked_bindings(
@@ -232,7 +224,6 @@ test_that("short GitHub clone names use the authenticated owner", {
 })
 
 test_that("projr_restore_repo restores exact version, earlier unchanged snapshot, and fails cleanly on missing version", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   .test_local_github_releases("archive", repo = "fixture/project")
 

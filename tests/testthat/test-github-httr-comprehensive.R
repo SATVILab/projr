@@ -1,5 +1,4 @@
 test_that("GitHub API URL follows explicit, environment and default precedence", {
-  skip_if(.is_test_select())
   withr::local_envvar(GITHUB_API_URL = NA_character_)
   expect_identical(.github_api_base(), "https://api.github.com")
   withr::local_envvar(GITHUB_API_URL = "https://enterprise.invalid/api/v3///")
@@ -11,7 +10,6 @@ test_that("GitHub API URL follows explicit, environment and default precedence",
 })
 
 test_that("GitHub remote URLs resolve to owner/repository", {
-  skip_if(.is_test_select())
   urls <- c(
     "https://github.com/owner/repo.git",
     "https://github.com/owner/repo",
@@ -28,7 +26,6 @@ test_that("GitHub remote URLs resolve to owner/repository", {
 })
 
 test_that("GitHub release queries distinguish HTTP errors and missing assets", {
-  skip_if(.is_test_select())
   repo <- "fixture/project"
   tag <- "candidate/test"
   base <- "https://fixture.invalid"
@@ -82,7 +79,6 @@ test_that("GitHub release queries distinguish HTTP errors and missing assets", {
 })
 
 test_that("GitHub release creation preserves server validation errors", {
-  skip_if(.is_test_select())
   status <- 201L
   .test_github_request(function(req) {
     stopifnot(

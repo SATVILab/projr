@@ -1,5 +1,4 @@
 test_that("projcli and projr publish and restore each other's configured CAS archives", {
-  skip_if(.is_test_select())
   proj <- Sys.getenv("PROJR_TEST_PROJCLI")
   skip_if(
     !nzchar(proj),
