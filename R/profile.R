@@ -221,8 +221,11 @@ projr_profile_create_local <- function() {
   }
 
   # Windows R 4.1 rejects "wx". Create the destination exclusively after close.
+  # Keep the session's text conversion option out of the UTF-8 round trip.
+  old <- options(encoding = "native.enc")
+  on.exit(options(old), add = TRUE)
   staged <- tempfile()
-  on.exit(unlink(staged, expand = FALSE))
+  on.exit(unlink(staged, expand = FALSE), add = TRUE)
   con <- file(staged, open = "w")
   withCallingHandlers(
     tryCatch(

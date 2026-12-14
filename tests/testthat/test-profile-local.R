@@ -140,7 +140,10 @@ test_that("local profiles use portable file modes and preserve UTF-8", {
     }
     base::file(description, open, ...)
   }
-  expect_true(create())
+  withr::with_options(list(encoding = "UTF-8"), {
+    expect_true(create())
+    expect_identical(getOption("encoding"), "UTF-8")
+  })
   template <- readLines("_projr-local.yml", encoding = "UTF-8")
   expect_true("#     path: data-\u4e2d" %in% template)
 })
