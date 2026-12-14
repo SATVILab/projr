@@ -591,9 +591,11 @@ settings:
     install: never
 ```
 
-Projr restores missing pinned tools from the selected renv lockfile, installs
-other build requirements into the selected library, and checks the result
-before continuing. This policy does not enable a scan or restore of the whole
+When a tool is missing or its installed version differs from the selected
+renv lockfile, projr offers to restore the pinned version in the project
+library. It checks the result on disk before continuing.
+
+This policy does not enable a scan or restore of the whole
 analysis library, synchronise a Python environment, or install build tools
 during reproduction. Production records include tool versions in
 `projr_buildlog()$build_tools`. Builds leave `_dependencies.R` alone.

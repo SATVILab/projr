@@ -4,7 +4,10 @@
 #' Check the selected build steps without installing software, fetching inputs
 #' or contacting publication destinations. The check uses the active project
 #' library, including the selected renv profile and any locked tool versions.
-#' During development, missing production-only requirements are optional.
+#' Inspection uses the calling R version and looks for Python and uv on disk.
+#' Only an approved build runs configured executables to check the child R
+#' version, Python modules and uv. During development, missing production-only
+#' requirements are optional.
 #' Actual builds use `settings.build-dependencies.install` to ask interactively
 #' (the default), always install or never install missing build tools.
 #' `PROJR_AUTO_INSTALL=TRUE` or `FALSE` overrides that policy in both modes.
@@ -88,10 +91,11 @@ projr_build_check_packages <- function(
   quarto_profiles = .build_quarto_profiles(names(engines), list()),
   bump_component = if (output_run) "patch",
   always_archive = TRUE,
-  all_remotes = FALSE
+  all_remotes = FALSE,
+  preview = TRUE
 ) {
-  preview <- is.null(engines)
-  if (preview) {
+  stages <- NULL
+  if (is.null(engines)) {
     stages <- .stage_plan(
       .pipeline_plan(.pipeline_mode(bump_component)),
       inspect_quarto = FALSE
@@ -115,7 +119,8 @@ projr_build_check_packages <- function(
     sources,
     bump_component,
     always_archive,
-    all_remotes
+    all_remotes,
+    preview
   )
   packages <- unique(c(
     renderer,
@@ -186,6 +191,7 @@ projr_build_check_packages <- function(
     }
   }
   .build_package_status(list(
+    preview = preview,
     packages = packages,
     constraints = constraints,
     renderer = renderer,
@@ -229,10 +235,25 @@ projr_build_check_packages <- function(
   missing <- names(versions)[is.na(versions)]
   constraints <- plan$constraints
   issues <- character()
+  locked <- if (length(versions)) .build_locked_packages()
+  for (package in intersect(names(versions), names(locked))) {
+    pin <- locked[[package]]$Version
+    actual <- versions[[package]]
+    if (!is.na(actual) && .is_string(pin) && !identical(actual, pin)) {
+      missing <- union(missing, package)
+      issues <- c(
+        issues,
+        paste(package, actual, "installed, locked version", pin)
+      )
+    }
+  }
   for (i in seq_along(constraints)) {
     package <- names(constraints)[[i]]
     installed <- if (package == "R") {
-      unique(c(as.character(getRversion()), .r_child()$version))
+      unique(c(
+        as.character(getRversion()),
+        if (!plan$preview) .r_child()$version
+      ))
     } else {
       versions[[package]]
     }
@@ -256,7 +277,20 @@ projr_build_check_packages <- function(
   plan$versions <- versions
   plan$issues <- issues
   plan$missing <- missing
-  plan$uv_path <- if (plan$uv) .uv_find()
+  plan$uv_path <- if (plan$uv) {
+    if (plan$preview) {
+      paths <- .uv_candidates()
+      if (nzchar(Sys.getenv("PROJR_UV"))) {
+        paths <- paths[1L]
+      }
+      found <- paths[
+        nzchar(paths) & !dir.exists(paths) & file.access(paths, 1L) == 0L
+      ]
+      if (length(found)) found[[1L]]
+    } else {
+      .uv_find()
+    }
+  }
   plan$missing_uv <- plan$uv && is.null(plan$uv_path)
   plan
 }
@@ -333,7 +367,8 @@ projr_build_check_packages <- function(
   sources = .yml_build_source_get(),
   bump_component = "patch",
   always_archive = TRUE,
-  all_remotes = FALSE
+  all_remotes = FALSE,
+  preview = TRUE
 ) {
   remotes <- .yml_get(NULL)[["remotes"]]
   selected <- function(type) {
@@ -372,20 +407,29 @@ projr_build_check_packages <- function(
     unique(titles)
   }
   hf <- selected("hf")
+  uv <- if (!length(hf)) {
+    FALSE
+  } else if (preview) {
+    # Only an approved build can probe Python for the HF client.
+    python <- Sys.getenv("PROJR_PYTHON")
+    candidates <- if (nzchar(python)) python else c("python3", "python")
+    !any(nzchar(Sys.which(candidates)))
+  } else {
+    any(vapply(
+      hf,
+      function(title) {
+        bucket <- .hf_is_bucket(remotes$hf[[title]])
+        is.null(.hf_python_runner(bucket))
+      },
+      logical(1)
+    ))
+  }
   list(
     packages = as.character(c(
       if (length(selected("s3"))) "paws.storage",
       if (all_remotes && length(remotes$github)) "gh"
     )),
-    uv = length(hf) > 0L &&
-      any(vapply(
-        hf,
-        function(title) {
-          bucket <- .hf_is_bucket(remotes$hf[[title]])
-          is.null(.hf_python_runner(bucket))
-        },
-        logical(1)
-      ))
+    uv = uv
   )
 }
 

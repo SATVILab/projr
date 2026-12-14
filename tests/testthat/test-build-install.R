@@ -214,9 +214,14 @@ test_that("uv is offered once, verified, and never installed by a preview", {
     ),
     "_projr.yml"
   )
-  withr::local_envvar(c(PROJR_AUTO_INSTALL = "true"))
+  withr::local_envvar(c(
+    PROJR_AUTO_INSTALL = "true",
+    PROJR_PYTHON = "absent-python",
+    PROJR_UV = NA
+  ))
   attempts <- 0L
   local_mocked_bindings(
+    .uv_candidates = function() character(),
     .hf_python_runner = function(...) NULL,
     .uv_find = function() if (attempts > 1L) "uv",
     .uv_install = function() attempts <<- attempts + 1L
@@ -292,4 +297,111 @@ test_that("unattended production preparation is optional in development", {
   )
   expect_true(projr_build_dev(project = getwd()))
   expect_true(attempted)
+})
+
+test_that("inspection never executes a configured R, Python or uv wrapper", {
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  wrapper <- file.path(root, "wrapper")
+  writeLines(c("#!/bin/sh", "touch ran", "exit 1"), wrapper)
+  Sys.chmod(wrapper, "0755")
+  writeLines(
+    c("Package: study", "Version: 1.0.0", "Depends: R (>= 3.5)"),
+    "DESCRIPTION"
+  )
+  writeLines(
+    c(
+      "settings: {r: {path: wrapper}}",
+      "directories: {output: {path: out, package: true}}",
+      "remotes: {hf: {hub: {repo: team/study}}}",
+      "build: {steps: [], git: false, dest: hub, hooks: {pre: setup.py}}",
+      "dev: {steps: []}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("pass", "setup.py")
+  withr::local_envvar(c(PROJR_PYTHON = wrapper, PROJR_UV = wrapper))
+  status <- projr_build_check_packages()
+  expect_false(file.exists("ran"))
+  expect_true(is.logical(status$available))
+  withr::local_envvar(c(PROJR_PYTHON = "absent-python"))
+  expect_false(
+    "projr::projr_uv_install()" %in% projr_build_check_packages()$install_cmds
+  )
+  expect_true(is.logical(
+    projr_build_check_packages(dev = TRUE)$production$available
+  ))
+  expect_false(file.exists("ran"))
+  expect_error(projr_build_patch(project = root), "not a working Rscript")
+  expect_true(file.exists("ran"))
+})
+
+test_that("an installed renderer at a different pin needs an approved project restore", {
+  skip_if_not_installed("knitr")
+  skip_if_not_installed("rmarkdown")
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(c(
+    RENV_PATHS_LIBRARY = file.path(root, "library"),
+    RENV_PROFILE = NA,
+    PROJR_AUTO_INSTALL = "false"
+  ))
+  writeLines(
+    c(
+      "directories: {docs: {path: docs}}",
+      "build: {git: false, steps: [demo.Rmd], renv: never}",
+      "dev: {steps: []}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("Hello", "demo.Rmd")
+  writeLines('{"Packages":{"knitr":{"Version":"0.0.1"}}}', "renv.lock")
+  before <- .libPaths()
+  withr::defer(.libPaths(before, include.site = FALSE))
+  installed <- find.package("knitr", lib.loc = before)
+  original <- read.dcf(file.path(installed, "DESCRIPTION"), "Version")[[1L]]
+  target <- renv::paths$library(project = root)
+  attempted <- 0L
+  noop <- TRUE
+  local_mocked_bindings(
+    restore = function(packages, library, project, lockfile, prompt) {
+      attempted <<- attempted + 1L
+      expect_identical(packages, "knitr")
+      expect_identical(library, target)
+      expect_identical(lockfile, file.path(root, "renv.lock"))
+      expect_false(prompt)
+      if (!noop) {
+        fs::dir_create(file.path(library, "knitr", "Meta"))
+        file.copy(
+          file.path(installed, "Meta", "package.rds"),
+          file.path(library, "knitr", "Meta")
+        )
+        writeLines(
+          c("Package: knitr", "Version: 0.0.1"),
+          file.path(library, "knitr", "DESCRIPTION")
+        )
+      }
+    },
+    .package = "renv"
+  )
+  status <- projr_build_check_packages(dev = TRUE)
+  expect_true(status$available)
+  expect_identical(status$production$missing, "knitr")
+  expect_match(status$production$message, "0.0.1", fixed = TRUE)
+  expect_match(status$production$message, original, fixed = TRUE)
+  expect_match(status$production$install_cmds, "renv::restore", fixed = TRUE)
+  expect_error(.build_check_packages_available(TRUE), "knitr")
+  expect_identical(attempted, 0L)
+  withr::local_envvar(c(PROJR_AUTO_INSTALL = "true"))
+  expect_error(.build_check_packages_available(TRUE), "locked version")
+  expect_identical(attempted, 1L)
+  noop <- FALSE
+  expect_false(.build_check_packages_available(FALSE))
+  expect_identical(attempted, 2L)
+  expect_true(projr_build_check_packages()$available)
+  expect_identical(
+    read.dcf(file.path(installed, "DESCRIPTION"), "Version")[[1L]],
+    original
+  )
 })

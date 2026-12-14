@@ -22,6 +22,10 @@
   policy
 }
 
+.build_locked_packages <- function(lockfile = .renv_lockfile_path_get()) {
+  if (file.exists(lockfile)) jsonlite::read_json(lockfile)$Packages
+}
+
 .build_install_target <- function(packages) {
   project <- as.character(.path_get())
   lockfile <- .renv_lockfile_path_get()
@@ -32,14 +36,13 @@
   } else {
     .libPaths()[[1L]]
   }
-  locked <- if (file.exists(lockfile)) jsonlite::read_json(lockfile)$Packages
   list(
     packages = packages,
     project = project,
     library = library,
     renv = renv,
     lockfile = lockfile,
-    locked = locked
+    locked = .build_locked_packages(lockfile)
   )
 }
 
@@ -96,7 +99,7 @@
     if (
       target$renv &&
         dir.exists(target$library) &&
-        !target$library %in% .libPaths()
+        !identical(target$library, .libPaths()[[1L]])
     ) {
       .libPaths(c(target$library, .libPaths()), include.site = FALSE)
       run <- .build_user_state$current
@@ -104,7 +107,12 @@
     }
     for (package in intersect(packages, names(target$locked))) {
       version <- target$locked[[package]]$Version
-      if (!identical(.build_package_versions(package)[[1L]], version)) {
+      if (
+        !identical(
+          .build_package_versions(package, target$library)[[1L]],
+          version
+        )
+      ) {
         stop(
           "Could not restore ",
           package,
@@ -131,7 +139,7 @@
 }
 
 .build_check_packages_available <- function(output_run, engines = NULL, ...) {
-  current <- .build_package_plan(output_run, engines, ...)
+  current <- .build_package_plan(output_run, engines, ..., preview = FALSE)
   status <- .build_package_report(current)
   if (length(current$blocked)) {
     stop(status$message, call. = FALSE)
