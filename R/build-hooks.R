@@ -112,5 +112,5 @@
   if (.script_is_python(path)) {
     return(.python_run(path))
   }
-  .build_source(path)
+  .build_source(path, label)
 }

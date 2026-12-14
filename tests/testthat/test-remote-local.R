@@ -962,7 +962,7 @@ test_that("upload to archive local remotes using parameter for only output conte
         "# Introduction",
         "  ",
         "```{r , include = FALSE}",
-        "writeLines(\"abc\", projr_path_get(\"output\", \"newfile.txt\"))",
+        "writeLines(\"abc\", projr::projr_path_get(\"output\", \"newfile.txt\"))",
         "```"
       )
       invisible(try(file.remove("index.Rmd"), silent = TRUE))

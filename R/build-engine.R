@@ -84,11 +84,11 @@
   paste0("Error rendering bookdown project ", err_msg)
 }
 
-.build_quarto_render <- function(args) {
+.build_quarto_render <- function(args, launch = .build_user_call) {
   if (!.build_quarto_pkg_available()) {
-    return(.build_quarto_render_cli(args))
+    return(.build_quarto_render_cli(args, launch = launch))
   }
-  .build_user_call(
+  launch(
     function(args) {
       utils::getFromNamespace(".build_quarto_render_compat", "projr")(args)
     },
@@ -198,25 +198,7 @@
   outputs <- character()
   for (x in fn_vec) {
     .cli_step("Rendering R Markdown document {fs::path_rel(x)}")
-    args <- .build_rmd_embed_args(x, c(list(input = x), args_engine))
-    x_return <- try(.build_user_call(
-      function(args, suffix) {
-        output <- do.call(rmarkdown::render, args)
-        if (is.null(suffix)) {
-          return(output)
-        }
-        assets <- paste0(
-          tools::file_path_sans_ext(sub("[.]nb[.]html$", ".html", output)),
-          getOption("rmarkdown.files.suffix", suffix),
-          recycle0 = TRUE
-        )
-        c(output, assets)
-      },
-      list(
-        args,
-        if (collect_paths) getOption("rmarkdown.files.suffix", "_files")
-      )
-    ))
+    x_return <- try(.build_rmd_render(x, args_engine, collect_paths))
     if (.is_try_error(x_return)) {
       break
     }
@@ -230,6 +212,37 @@
     return(NULL)
   }
   paste0("Error rendering RMarkdown document ", x, ": ", err_msg)
+}
+
+.build_rmd_render <- function(
+  path,
+  args_engine,
+  collect_paths,
+  launch = .build_user_call
+) {
+  args <- .build_rmd_embed_args(path, c(list(input = path), args_engine))
+  launch(
+    function(args, suffix) {
+      if (!"envir" %in% names(args)) {
+        args$envir <- globalenv()
+      }
+      output <- do.call(rmarkdown::render, args)
+      if (is.null(suffix)) {
+        return(output)
+      }
+      assets <- paste0(
+        tools::file_path_sans_ext(sub("[.]nb[.]html$", ".html", output)),
+        getOption("rmarkdown.files.suffix", suffix),
+        recycle0 = TRUE
+      )
+      c(output, assets)
+    },
+    list(
+      args,
+      if (collect_paths) getOption("rmarkdown.files.suffix", "_files")
+    ),
+    step = list(type = "rmd", path = as.character(fs::path_rel(path)))
+  )
 }
 
 .build_engine_error <- function(build_error, version_run_on_list) {

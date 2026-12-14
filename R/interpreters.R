@@ -29,7 +29,21 @@
   if (!is.list(value) || (length(value) && is.null(names(value)))) {
     stop(key, " must be a YAML mapping.", call. = FALSE)
   }
-  .assert_in(names(value), c("version", "path"), nm = key)
+  keys <- c("version", "path")
+  if (engine == "r") {
+    keys <- c(keys, "session", "startup")
+    .assert_in_single(
+      value$session,
+      c("isolated", "shared"),
+      nm = "settings.r.session"
+    )
+    .assert_in_single(
+      value$startup,
+      c("normal", "exclude-user"),
+      nm = "settings.r.startup"
+    )
+  }
+  .assert_in(names(value), keys, nm = key)
   .assert_string(value$path, nm = paste0(key, ".path"))
   value$rules <- .interpreter_rules(value$version, paste0(key, ".version"))
   value
@@ -117,12 +131,22 @@
     .interpreter_settings("r")
   }
 ) {
+  policy <- list(
+    session = settings$session %||% "isolated",
+    startup = settings$startup %||% "normal"
+  )
   path <- settings$path
   if (is.null(path)) {
-    return(list(
-      version = as.character(getRversion()),
-      rscript = paste0(.path_rscript_get(), if (.is_windows()) ".exe" else ""),
-      arch = "same"
+    return(c(
+      policy,
+      list(
+        version = as.character(getRversion()),
+        rscript = paste0(
+          .path_rscript_get(),
+          if (.is_windows()) ".exe" else ""
+        ),
+        arch = "same"
+      )
     ))
   }
   path <- as.character(.path_get(path.expand(path)))
@@ -162,7 +186,7 @@
       call. = FALSE
     )
   }
-  list(version = lines[[1L]], rscript = path, arch = arch)
+  c(policy, list(version = lines[[1L]], rscript = path, arch = arch))
 }
 
 .r_child <- function() {

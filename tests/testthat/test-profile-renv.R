@@ -115,7 +115,7 @@ test_that("profile.renv validates before modifying files and scopes child R sess
       )
       writeLines(
         c(
-          'out <- file.path(projr_path_get_dir("output"), "env.txt")',
+          'out <- file.path(projr::projr_path_get_dir("output"), "env.txt")',
           'writeLines(c(Sys.getenv("RENV_PROFILE"), .libPaths()[1]), out)'
         ),
         "check.R"

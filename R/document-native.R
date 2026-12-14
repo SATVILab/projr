@@ -281,14 +281,18 @@
   structure(tolower(as.character(value)), class = "verbatim")
 }
 
-.build_quarto_render_cli <- function(args, check = FALSE) {
+.build_quarto_render_cli <- function(
+  args,
+  check = FALSE,
+  launch = .build_user_call
+) {
   quarto <- .build_quarto_path()
   if (!nzchar(quarto)) {
     .build_quarto_require()
   }
   cli <- .build_quarto_cli_args(args, allow_extra = check)
-  on.exit(unlink(cli$temp_files), add = TRUE)
   if (check) {
+    on.exit(unlink(cli$temp_files), add = TRUE)
     flags <- sub("=.*$", "", grep("^--?[[:alpha:]]", cli$args, value = TRUE))
     names <- gsub("-", "_", sub("^--?", "", flags))
     .build_quarto_check_cli(quarto, stats::setNames(names, flags))
@@ -297,7 +301,11 @@
   if (check) {
     return(.build_quarto_run_cli(quarto, cli$args))
   }
-  .build_user_call(.build_quarto_run_cli, list(quarto, cli$args))
+  launch(
+    .build_quarto_run_cli,
+    list(quarto, cli$args),
+    cleanup = cli$temp_files
+  )
 }
 
 .build_quarto_run_cli <- function(quarto, cli_args) {
