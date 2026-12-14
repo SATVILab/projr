@@ -71,7 +71,14 @@
 #' dir.create(producer)
 #' old_wd <- setwd(producer)
 #' writeLines(
-#'   c("directories:", "  output:", "    path: _output", "build:", "  git: false"),
+#'   c(
+#'     "directories:",
+#'     "  output:",
+#'     "    path: _output",
+#'     "build:",
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
+#'   ),
 #'   "_projr.yml"
 #' )
 #' writeLines(
@@ -95,6 +102,7 @@
 #' projr_yml_source_add("producer", content = c("raw-data" = "output"))
 #' projr_source()
 #' list.files("_raw_data")
+#' setwd(producer)
 #' unlink(consumer, recursive = TRUE)
 #' \dontshow{options(old_opt)}
 #' }

@@ -12,27 +12,12 @@
 #' dir <- file.path(tempdir(), "projr-example-cat-changelog")
 #' dir.create(dir)
 #' old_wd <- setwd(dir)
+#' writeLines("build: {git: false}", "_projr.yml")
 #' writeLines(
-#'   c(
-#'     "directories:",
-#'     "  output:",
-#'     "    path: _output",
-#'     "build:",
-#'     "  git: false"
-#'   ),
-#'   "_projr.yml"
+#'   c("# CHANGELOG", "", "- Patch (v0.0.1)", "  - First build"),
+#'   "CHANGELOG.md"
 #' )
-#' writeLines(
-#'   'writeLines("result", projr::projr_path_get("output", "result.txt"))',
-#'   "analysis.R"
-#' )
-#' \donttest{
-#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
-#' # Builds take a few seconds
-#' projr_build_patch(msg = "First build", project = dir)
 #' projr_cat_changelog()
-#' \dontshow{options(old_opt)}
-#' }
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_cat_changelog <- function(n_row = 10) {

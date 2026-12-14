@@ -60,7 +60,8 @@
 #'     "  output:",
 #'     "    path: _output",
 #'     "build:",
-#'     "  git: false"
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
 #'   ),
 #'   "_projr.yml"
 #' )
@@ -549,7 +550,8 @@ projr_manifest_last_change <- function(version = NULL) {
 #'     "  output:",
 #'     "    path: _output",
 #'     "build:",
-#'     "  git: false"
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
 #'   ),
 #'   "_projr.yml"
 #' )
