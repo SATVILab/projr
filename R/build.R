@@ -438,13 +438,9 @@ projr_build_dev <- function(
   caller_dir = getwd(),
   clear_staging = NULL
 ) {
-  # One build writer per project, shared with projcli. Released last.
-  # A build started from inside a build (README, hook, script) shares its
-  # claim and must not change the outer build's version.
-  nested <- .build_lock_is_own(.build_lock_path(getwd()))
   restore_prepared <- .pub_prepared_scope()
   on.exit(restore_prepared(), add = TRUE)
-  # Nested builds must select scripts and version settings with their own profile.
+  # A build in another checkout needs its own profile and version settings.
   restore_context <- .template_context_start()
   on.exit(restore_context(), add = TRUE, after = FALSE)
   if (!is.null(profile)) {
@@ -492,7 +488,7 @@ projr_build_dev <- function(
   version_run_on_list <- if (output_run) {
     .version_run_onwards_get(bump_component, initial = .version_initial())
   }
-  dev_successor <- if (!nested && !output_run) .build_pending_dev_version()
+  dev_successor <- if (!output_run) .build_pending_dev_version()
   initial_dev <- if (!output_run && is.null(current_version)) {
     .version_initial_dev()
   }
@@ -575,14 +571,13 @@ projr_build_dev <- function(
     stages
   )
   # Claim and verify the state used for the read-only plan before changing files.
-  release_lock <- .build_lock_acquire()
+  release_lock <- .build_lock_acquire(reuse = FALSE)
   on.exit(release_lock(), add = TRUE, after = TRUE)
   .version_history_check()
   if (
     !identical(current_version, .version_get_v(required = FALSE)) ||
       !identical(config$layers, .config_live(root, starter)$layers) ||
-      (!nested &&
-        !output_run &&
+      (!output_run &&
         !identical(dev_successor, .build_pending_dev_version()))
   ) {
     stop(
@@ -796,9 +791,7 @@ projr_build_dev <- function(
           )
         )
 
-        if (!nested) {
-          .stage_save(stage_state)
-        }
+        .stage_save(stage_state)
         build_success <- TRUE
       },
       warning = function(w) {

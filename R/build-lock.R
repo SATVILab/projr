@@ -11,9 +11,8 @@
 # After a crash, inspect the checkout claim with projr_build_unlock().
 # Archive claims must use the publication recovery workflow.
 #
-# A build started from inside the claiming build, for example by README.Rmd,
-# a hook or a script, shares its claim. The owner puts its attempt ID in
-# `PROJR_BUILD_LOCK`, which the same session and child processes inherit.
+# Helpers such as restore and source can participate in an active build
+# through its inherited PROJR_BUILD_LOCK. A new build always needs a fresh claim.
 
 .build_lock_path <- function(root) {
   file.path(root, ".projr", "build.lock")
@@ -21,7 +20,7 @@
 
 # Returns a function that releases the claim. `what` names the claimed place
 # in the error, such as a local destination.
-.build_lock_acquire <- function(root = getwd(), what = NULL) {
+.build_lock_acquire <- function(root = getwd(), what = NULL, reuse = TRUE) {
   dir <- file.path(root, ".projr")
   .path_check_no_links(dir)
   created_dir <- !dir.exists(dir)
@@ -29,7 +28,7 @@
     dir.create(dir)
   }
   path <- .build_lock_path(root)
-  if (.build_lock_is_own(path)) {
+  if (reuse && .build_lock_is_own(path)) {
     return(function(keep = FALSE) invisible(NULL))
   }
   id <- paste0("attempt-", gsub("-", "", uuid::UUIDgenerate(use.time = FALSE)))
@@ -60,28 +59,7 @@
   )
   if (!created) {
     .build_lock_remove_empty_dir(dir, created_dir)
-    advice <- if (is.null(what)) {
-      paste0(
-        "Inspect the lock with projr_build_unlock(project = ",
-        encodeString(as.character(fs::path_abs(root)), quote = '"'),
-        ")."
-      )
-    } else {
-      .build_archive_claim_advice()
-    }
-    stop(
-      "Another build may be using ",
-      what %||% "this project",
-      ". ",
-      "Lock: ",
-      path,
-      ". ",
-      .build_lock_owner_text(.build_lock_parse(.build_lock_read(path))),
-      " ",
-      advice,
-      class = "projr_build_locked",
-      call. = FALSE
-    )
+    .build_lock_blocked(root, what)
   }
   previous <- Sys.getenv("PROJR_BUILD_LOCK", unset = NA_character_)
   Sys.setenv(PROJR_BUILD_LOCK = id)
@@ -98,6 +76,40 @@
     .build_lock_remove_empty_dir(dir, created_dir)
     invisible(NULL)
   }
+}
+
+.build_lock_blocked <- function(root, what = NULL) {
+  path <- .build_lock_path(root)
+  # A private or disappearing lock still blocks this attempt.
+  contents <- tryCatch(
+    suppressWarnings(.build_lock_read(path)),
+    error = function(e) NULL
+  )
+  advice <- if (is.null(what)) {
+    paste0(
+      "For a nested build, add the steps or a named pipeline to the outer build. ",
+      "If the build was interrupted, inspect the lock with projr_build_unlock(project = ",
+      encodeString(as.character(fs::path_abs(root)), quote = '"'),
+      ") and check recovery snapshots separately."
+    )
+  } else {
+    .build_archive_claim_advice()
+  }
+  stop(
+    if (is.null(what)) {
+      "This checkout is already locked for a build"
+    } else {
+      paste("Another build may be using", what)
+    },
+    ". Lock: ",
+    path,
+    ". ",
+    .build_lock_owner_text(.build_lock_parse(contents)),
+    " ",
+    advice,
+    class = "projr_build_locked",
+    call. = FALSE
+  )
 }
 
 .build_lock_read <- function(path) {
@@ -133,7 +145,7 @@
 }
 
 .build_lock_parse <- function(contents) {
-  claim <- tryCatch(jsonlite::fromJSON(contents), error = function(e) NULL)
+  claim <- tryCatch(jsonlite::parse_json(contents), error = function(e) NULL)
   if (is.list(claim)) claim
 }
 
@@ -157,9 +169,21 @@
     return("Owner information unavailable.")
   }
   values <- vapply(values[present], as.character, character(1L))
+  elapsed <- if (.is_string(claim$started_at)) {
+    started <- as.POSIXct(
+      claim$started_at,
+      format = "%Y-%m-%dT%H:%M:%SZ",
+      tz = "UTC"
+    )
+    seconds <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+    if (is.finite(seconds) && seconds >= 0) {
+      paste0(", elapsed ", floor(seconds), " seconds")
+    }
+  }
   paste0(
     "Owner: ",
     paste(names(fields)[present], encodeString(values), collapse = ", "),
+    elapsed,
     "."
   )
 }

@@ -62,7 +62,7 @@ test_that("a clone restores the checked-out build from its implicit GitHub archi
   })
 })
 
-test_that("a development build inside the README preserves the production archive", {
+test_that("the README can restore and catch a blocked build without disrupting publication", {
   skip_if(.is_test_select())
   skip_if(.is_test_cran())
   skip_if_not_installed("rmarkdown")
@@ -87,7 +87,8 @@ test_that("a development build inside the README preserves the production archiv
         c(
           "```{r}",
           "projr::projr_restore()",
-          "projr::projr_build_dev()",
+          "blocked <- tryCatch(projr::projr_build_dev(), projr_build_locked = identity)",
+          "stopifnot(inherits(blocked, 'projr_build_locked'))",
           "writeLines(projr::projr_version_get(), 'version-during-readme')",
           "```"
         ),

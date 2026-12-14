@@ -32,6 +32,12 @@
     )
   }
   root <- as.character(fs::path_real(root))
+  .path_check_no_links(file.path(root, ".projr"))
+  # Refuse even an inherited claim before approval or planning. Acquisition
+  # after preflight still has to be exclusive in case a writer arrives later.
+  if (initialize && file.exists(.build_lock_path(root))) {
+    .build_lock_blocked(root)
+  }
   interactive <- .build_is_interactive()
   explicit <- !is.null(project)
   if (!interactive && explicit && start != root) {
@@ -68,7 +74,6 @@
       .build_project_approve(root)
     }
   }
-  .path_check_no_links(file.path(root, ".projr"))
   if (!defer_writes) {
     if (needs_config) {
       .build_init_config(root)
