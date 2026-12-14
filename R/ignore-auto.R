@@ -88,14 +88,23 @@ projr_ignore_auto <- function() {
   if (.ignore_rbuild_should_write()) {
     .ignore_auto_ext_rbuild()
   }
-  paths <- .ignore_auto_ext_paths("git")
+  .ignore_refresh_git(announce, pending)
+  .ignore_diryml_rbuild(generated = pending$.Rbuildignore)
+  invisible(TRUE)
+}
+
+# Before each commit, add only missing root rules. Keep render and archive rules
+# discovered since preparation and leave the package ignores alone.
+.ignore_refresh_git <- function(announce, pending = NULL) {
+  paths <- .ignore_auto_ext_paths("git", new_only = is.null(pending))
   before <- character()
   if (announce && length(paths) && .git_repo_check_exists()) {
     before <- .ignore_visible(.ignore_undeclared(paths, pending$.gitignore))
   }
   .ignore_auto_ext_git(paths)
-  .ignore_diryml_git(create = TRUE, generated = pending$.gitignore)
-  .ignore_diryml_rbuild(generated = pending$.Rbuildignore)
+  if (!is.null(pending)) {
+    .ignore_diryml_git(create = TRUE, generated = pending$.gitignore)
+  }
   if (length(before)) {
     after <- .ignore_visible(before)
     if (!is.null(after)) .ignore_announce(setdiff(before, after))
@@ -351,7 +360,7 @@ projr_ignore_auto <- function() {
   ))
 }
 
-.ignore_auto_ext_paths <- function(type) {
+.ignore_auto_ext_paths <- function(type, new_only = FALSE) {
   if (type == "git" && !.yml_settings_git_ignore_undeclared()) {
     return(character())
   }
@@ -385,7 +394,7 @@ projr_ignore_auto <- function() {
     "pyc",
     "rmarkdown"
   )
-  keep <- c(.ignore_auto_readme_keep(), .ignore_auto_ext_exempt(type))
+  keep <- .ignore_auto_readme_keep()
   if (type == "rbuild") {
     suffixes <- c(
       suffixes,
@@ -410,7 +419,15 @@ projr_ignore_auto <- function() {
     list.files(.path_get(), pattern = pattern, ignore.case = TRUE),
     keep
   )
-  paths[!dir.exists(.path_get(paths))]
+  paths <- paths[!dir.exists(.path_get(paths))]
+  if (new_only && length(paths)) {
+    current <- .ignore_path_get_list(.path_get(".gitignore"))$content
+    paths <- paths[!.ignore_git_file_rules(paths) %in% current]
+  }
+  if (!length(paths)) {
+    return(character())
+  }
+  setdiff(paths, .ignore_auto_ext_exempt(type))
 }
 
 .ignore_auto_ext_rbuild <- function() {
@@ -419,9 +436,12 @@ projr_ignore_auto <- function() {
   .ignore_auto_path_add(rules, .path_get(".Rbuildignore"))
 }
 
+.ignore_git_file_rules <- function(paths) {
+  paste0("/", gsub("([][?*\\\\ ])", "\\\\\\1", paths), recycle0 = TRUE)
+}
+
 .ignore_auto_ext_git <- function(paths = .ignore_auto_ext_paths("git")) {
-  rules <- paste0("/", gsub("([][?*\\\\ ])", "\\\\\\1", paths), recycle0 = TRUE)
-  .ignore_auto_path_add(rules, .path_get(".gitignore"))
+  .ignore_auto_path_add(.ignore_git_file_rules(paths), .path_get(".gitignore"))
 }
 
 .ignore_visible <- function(paths) {

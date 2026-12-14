@@ -448,7 +448,7 @@ projr_path_get_files <- function(
     return(character())
   }
   if (type == "git") {
-    paste0("/", gsub("([][?*\\\\ ])", "\\\\\\1", paths))
+    .ignore_git_file_rules(paths)
   } else {
     paste0("^", .regex_escape(paths), "$")
   }
