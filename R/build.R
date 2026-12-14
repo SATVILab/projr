@@ -450,6 +450,10 @@ projr_build_dev <- function(
     steps <- list(list(pipeline = pipeline))
   }
   root <- getwd()
+  recovery <- .build_recovery_guard(
+    root,
+    missing(bump_component) || .build_get_output_run(bump_component)
+  )
   starter <- if (is.null(.path_project_root(FALSE))) .build_starter_config(root)
   restore_planning <- .config_scope(.config_live(root, starter))
   on.exit(restore_planning(), add = TRUE, after = FALSE)
@@ -555,6 +559,12 @@ projr_build_dev <- function(
   # Claim and verify the state used for the read-only plan before changing files.
   release_lock <- .build_lock_acquire(reuse = FALSE)
   on.exit(release_lock(), add = TRUE, after = TRUE)
+  if (!identical(recovery, .build_recovery_tokens(root))) {
+    stop(
+      "Checkout recovery changed during preparation. Run projr_build_recover() and retry.",
+      call. = FALSE
+    )
+  }
   .version_history_check()
   if (
     !identical(current_version, .version_get_v(required = FALSE)) ||
@@ -645,7 +655,7 @@ projr_build_dev <- function(
         message(
           "Could not restore the files from before the build: ",
           conditionMessage(restore_error),
-          ". A copy may remain in .projr/recovery/."
+          ". A copy may remain in .projr/recovery/. Inspect it with projr_build_recover()."
         )
       }
     )
@@ -1088,6 +1098,9 @@ projr_build_dev <- function(
   }
   .build_manifest_pre(output_run)
 
+  if (output_run) {
+    .recovery_checkpoint("running scripts")
+  }
   # return version_run_on_list
   invisible(version_run_on_list)
 }
@@ -1118,6 +1131,9 @@ projr_build_dev <- function(
     clear_output,
     engines
   )
+  if (output_run) {
+    .recovery_checkpoint("outputs collected")
+  }
   # Outputs are collected: put back the renderer configuration projr edited
   # to select documents, so README, the build commit and archives hold the
   # authored file.
@@ -1136,10 +1152,15 @@ projr_build_dev <- function(
 
   .build_readme_rmd_render(output_run, stage_files)
 
+  if (output_run) {
+    .recovery_checkpoint("metadata written", metadata_only = TRUE)
+  }
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
   committed <- .build_post_commit_git(bump_component, version_run_on_list, msg)
-  .build_recovery_discard()
+  if (output_run) {
+    .recovery_complete()
+  }
   if (!isFALSE(committed)) {
     .cli_info("Created Git commit for the post stage")
   }

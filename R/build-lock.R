@@ -90,7 +90,7 @@
       "For a nested build, add the steps or a named pipeline to the outer build. ",
       "If the build was interrupted, inspect the lock with projr_build_unlock(project = ",
       encodeString(as.character(fs::path_abs(root)), quote = '"'),
-      ") and check recovery snapshots separately."
+      ") and check snapshots with projr_build_recover()."
     )
   } else {
     .build_archive_claim_advice()
@@ -233,6 +233,17 @@
   )
 }
 
+.build_lock_root <- function(project) {
+  start <- as.character(fs::path_real(project %||% getwd()))
+  root <- as.character(fs::path_real(
+    rprojroot::find_root(.projr_root_criterion, path = start)
+  ))
+  if (!is.null(project) && !identical(start, root)) {
+    stop("Pass the checkout root as project: ", root, call. = FALSE)
+  }
+  root
+}
+
 #' Inspect or remove a checkout's build lock
 #'
 #' Preview the exact lock and any recovery snapshots. After confirming that the
@@ -242,7 +253,8 @@
 #' lock alone during confirmation. A client that bypasses the unlock guard
 #' could replace the lock between the final check and deletion.
 #'
-#' Recovery snapshots and pending publications stay in the checkout. Check
+#' Recovery snapshots and pending publications stay in the checkout. Use
+#' [projr_build_recover()] to inspect unresolved attempts. Check
 #' whether the build commit landed before restoring files from a snapshot.
 #' A crash after the commit can leave a snapshot of the old state.
 #' Use the archive recovery instructions in `vignette("collaboration")` for
@@ -265,14 +277,7 @@
 projr_build_unlock <- function(project = NULL, confirm = NULL) {
   .assert_string(project, required = !is.null(confirm))
   .assert_string(confirm)
-  start <- as.character(fs::path_real(project %||% getwd()))
-  root <- as.character(fs::path_real(
-    rprojroot::find_root(.projr_root_criterion, path = start)
-  ))
-  if (!is.null(project) && !identical(start, root)) {
-    stop("Pass the checkout root as project: ", root, call. = FALSE)
-  }
-
+  root <- .build_lock_root(project)
   path <- .build_lock_path(root)
   rel <- ".projr/build.lock"
   guard <- ".projr/build.unlock.lock"
@@ -335,7 +340,7 @@ projr_build_unlock <- function(project = NULL, confirm = NULL) {
   snapshots <- list.dirs(recovery, full.names = TRUE, recursive = FALSE)
   if (length(snapshots)) {
     message(
-      "Preserve checkout recovery state and check whether the build commit landed before restoring files.\n",
+      "Preserve checkout recovery state and check whether the build commit landed with projr_build_recover().\n",
       paste0(
         "  ",
         snapshots,
