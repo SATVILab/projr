@@ -583,3 +583,35 @@ test_that("Quarto preflight ignores unselected markdown files inside docs", {
   expect_true(any(basename(sources) == "index.qmd"))
   expect_false(any(basename(sources) == "old.md"))
 })
+
+test_that("Bookdown preflight protects rmd_subdir sources inside docs", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("chapters")
+  writeLines("# Book", "index.Rmd")
+  writeLines("# Part", "chapters/part.Rmd")
+  writeLines("rmd_subdir: true", "_bookdown.yml")
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: chapters}",
+      "  output: {path: results}",
+      "build:",
+      "  git: false",
+      "  renv: never",
+      "  clear-output: pre"
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(
+    .build_docs_check(list(bookdown = NULL)),
+    "chapters.*part\\.Rmd"
+  )
+  expect_error(
+    projr_build_patch(project = root),
+    "chapters.*part\\.Rmd"
+  )
+  expect_identical(readLines("chapters/part.Rmd"), "# Part")
+})

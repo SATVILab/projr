@@ -987,3 +987,27 @@ test_that("directory overlap checks protect sources, scripts, hooks, and managed
     )
   }
 })
+
+test_that("projr_yml_check ignores scripts excluded from globs", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("docs")
+  writeLines("1 + 1", "main.R")
+  writeLines("1 + 1", "docs/ignored.R")
+  writeLines(
+    c(
+      "directories:",
+      "  docs: {path: docs}",
+      "  output: {path: results}",
+      "build:",
+      "  scripts:",
+      '    - "*.R"',
+      '    - "docs/*.R"',
+      "    - exclude: docs/ignored.R"
+    ),
+    "_projr.yml"
+  )
+
+  expect_true(projr_yml_check())
+})

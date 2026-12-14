@@ -302,7 +302,7 @@
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {
     documents <- c(
       documents,
-      as.character(unlist(.yml_bd_get_nm("rmd_files"), use.names = FALSE))
+      unique(unlist(.build_bookdown_sources(), use.names = FALSE))
     )
   }
   documents
@@ -490,8 +490,9 @@
   result
 }
 
-.build_bookdown_exclude <- function(excluded) {
-  config <- .yml_bd_get()
+.build_bookdown_sources <- function(config = .yml_bd_get()) {
+  old <- setwd(.path_get())
+  on.exit(setwd(old), add = TRUE)
   pattern <- if (isTRUE(config$include_md)) "[.]R?md$" else "[.]Rmd$"
   chapters <- config$rmd_files %||%
     list.files(pattern = pattern, ignore.case = TRUE)
@@ -509,7 +510,7 @@
     files[dirname(files) != "."]
   }
   groups <- if (is.null(names(chapters))) list(chapters) else chapters
-  groups <- lapply(groups, function(group) {
+  lapply(groups, function(group) {
     files <- as.character(fs::path_norm(unique(c(
       unlist(group, use.names = FALSE),
       extra
@@ -517,6 +518,11 @@
     files <- files[!startsWith(basename(files), "_")]
     setdiff(files, paste0(config$book_filename %||% "_main", c(".md", ".Rmd")))
   })
+}
+
+.build_bookdown_exclude <- function(excluded) {
+  config <- .yml_bd_get()
+  groups <- .build_bookdown_sources(config)
   if (!any(unlist(groups, use.names = FALSE) %in% excluded)) {
     return(TRUE)
   }

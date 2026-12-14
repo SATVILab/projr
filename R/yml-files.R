@@ -178,31 +178,45 @@ projr_path_get_files <- function(
 }
 
 .files_configured_scripts <- function(profile = NULL) {
-  settings <- .ignore_auto_configured_scripts()
+  root <- .path_get()
   hooks <- unlist(
     lapply(.hook_phases, function(phase) {
       c(.build_hooks_paths(phase), .build_hooks_paths(phase, TRUE))
     }),
     use.names = FALSE
   )
-  automatic <- lapply(c("patch", "dev"), function(mode) {
+  selected <- lapply(c("patch", "dev"), function(mode) {
     selection <- .scripts_get_specified(NULL, mode, profile)
+    resolved <- .scripts_get_final(selection, required = FALSE)
     if (
-      is.null(selection) ||
-        (length(selection) && all(startsWith(selection, "!")))
+      is.null(resolved) ||
+        (length(resolved) && all(startsWith(resolved, "!")))
     ) {
-      .scripts_drop(
+      return(.scripts_drop(
         .scripts_get_inc_all(),
-        .scripts_get_exc(selection %||% character())
-      )
+        .scripts_get_exc(resolved %||% character())
+      ))
     }
+    literals <- .scripts_expand_dir_ref(
+      selection[!startsWith(selection, "!")],
+      profile
+    )
+    literals <- as.character(fs::path_abs(
+      literals[!grepl("[*?\\[]", literals)],
+      start = root
+    ))
+    exc <- .scripts_get_exc(selection)
+    exc_literals <- .scripts_expand_dir_ref(
+      substring(selection[startsWith(selection, "!")], 2L),
+      profile
+    )
+    exc_literals <- as.character(fs::path_abs(
+      exc_literals[!grepl("[*?\\[]", exc_literals)],
+      start = root
+    ))
+    unique(c(resolved, .scripts_drop(literals, c(exc, exc_literals))))
   })
-  c(
-    unlist(automatic, use.names = FALSE),
-    .scripts_expand_dir_ref(settings),
-    .scripts_expand_patterns(settings, select = TRUE),
-    hooks
-  )
+  unique(c(unlist(selected, use.names = FALSE), hooks))
 }
 
 .files_check <- function(profile = NULL, scripts = NULL) {
