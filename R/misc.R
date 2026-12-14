@@ -636,6 +636,9 @@ projr_use_data <- function(
   staged = TRUE
 ) {
   .assert_flag(staged, TRUE)
+  if (any(nzchar(...names()))) {
+    stop("Data objects must be unnamed arguments.", call. = FALSE)
+  }
   .use_data_check_paths()
   objs <- .usethis_get_objs_from_dots(.usethis_dots(...))
   if (internal) {

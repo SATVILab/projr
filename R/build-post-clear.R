@@ -163,6 +163,7 @@
 }
 
 .build_clear_old_unprotected <- function(paths) {
+  .staging_check_caches()
   protected <- vapply(
     paths,
     function(path) {

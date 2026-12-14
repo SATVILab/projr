@@ -448,7 +448,43 @@ projr_yml_check <- function(profile = NULL) {
   ))
 }
 
+# An ordinary cache can contain staging only as its managed direct subtree.
+# Other layouts could publish another checkout's files or clear user data.
+.staging_check_caches <- function(profile = NULL) {
+  labels <- .yml_dir_get_label_cache(profile)
+  if (!length(labels)) {
+    return(invisible(NULL))
+  }
+  staging <- .path_resolve_links(
+    .path_resolve_root(.dir_get_build_root(profile)),
+    allow_broken = TRUE
+  )
+  for (label in labels) {
+    path <- .dir_resolve_check_path(label, profile)
+    if (
+      .path_resolved_overlap(path, staging) &&
+        !identical(
+          as.character(file.path(path, .staging_subtree)),
+          as.character(staging)
+        )
+    ) {
+      stop(
+        "Directory ",
+        label,
+        " (",
+        path,
+        ") overlaps build staging at ",
+        staging,
+        ". Choose a separate cache directory.",
+        call. = FALSE
+      )
+    }
+  }
+  invisible(NULL)
+}
+
 .dir_check_overlaps <- function(profile = NULL, scripts = NULL) {
+  .staging_check_caches(profile)
   targets <- .yml_dir_get_label_clear(profile)
   if (!length(targets)) {
     return(invisible(TRUE))
