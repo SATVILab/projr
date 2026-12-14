@@ -22,7 +22,7 @@ for one owned by the authenticated user.}
 \item{path}{character. Directory to clone into. Defaults to the
 repository name.}
 
-\item{label}{Character. Directory labels to fetch. Defaults to each
+\item{label}{Character. Directory or file group labels. Defaults to each
 source's selection, which is every declared raw directory unless
 \code{build.source} lists content.}
 
@@ -33,8 +33,8 @@ title or as \verb{<type>:<title>} when the title is used by both types.}
 version (\code{"1.2"}), an exact build (\code{"1.2.3"}), or \code{"current"} to restore
 the inputs recorded for this checkout's completed build (see
 \code{\link[=projr_restore]{projr_restore()}}). Defaults to the configured version, or \code{"latest"}.
-For URL and Zenodo sources, use \code{"latest"} and select the checksum,
-record, concept or draft in the remote definition.}
+Development project, URL and Zenodo sources accept only \code{"latest"}.
+Pin a URL by checksum or a Zenodo download by record in the remote definition.}
 }
 \value{
 Invisibly returns \code{TRUE} after fetching, or \code{FALSE} with a message

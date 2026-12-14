@@ -21,7 +21,7 @@
 #' the registry, with R 4.2 or later, and `git config core.longpaths true`).
 #' Set `PROJR_CHECK_PATH_LENGTH=FALSE` to skip the check.
 #'
-#' @param label Character. Directory labels to fetch. Defaults to each
+#' @param label Character. Directory or file group labels. Defaults to each
 #'   source's selection, which is every declared raw directory unless
 #'   `build.source` lists content.
 #' @param remote Character. A remote registered under `remotes`, named by its
@@ -30,10 +30,12 @@
 #'   version (`"1.2"`), an exact build (`"1.2.3"`), or `"current"` to restore
 #'   the inputs recorded for this checkout's completed build (see
 #'   [projr_restore()]). Defaults to the configured version, or `"latest"`.
-#'   For URL and Zenodo sources, use `"latest"` and select the checksum,
-#'   record, concept or draft in the remote definition.
+#'   Development project, URL and Zenodo sources accept only `"latest"`.
+#'   Pin a URL by checksum or a Zenodo download by record in the remote definition.
 #' @param cue Character. `"if-change"` (the default here), `"always"`,
-#'   `"if-empty"` or `"never"`.
+#'   `"if-empty"` or `"never"`. With `version = "current"`, `"if-empty"` fills
+#'   missing file group members and skips populated directories. `"never"`
+#'   skips the request before remote discovery.
 #' @param strategy Character. `"sync-diff"`, `"sync-purge"`, `"download-all"`
 #'   or `"download-missing"`.
 #' @param inspect Character. `"manifest"`, `"file"` or `"none"`.
@@ -48,6 +50,10 @@
 #'   without the `root` prefix. `files` lists globs relative to `root`: `*`
 #'   and `?` match within a folder, `**` across folders, and a leading `!`
 #'   excludes. See the `content` settings in `vignette("configuration")`.
+#'   With `version = "current"`, `files` filters one file group using the
+#'   checkout's manifest. Only matching files can be replaced. This restore
+#'   keeps recorded paths and rejects `from`, `root`, directory filters and
+#'   the strategies `"download-all"` and `"download-missing"`.
 #' @return Invisibly returns `TRUE`.
 #' @seealso [projr_restore()], [projr_get_local()], [projr_get_github()]
 #' @export
@@ -150,8 +156,11 @@ projr_source <- function(
   .assert_in_single(strategy, fetch[["strategy"]])
   .assert_in_single(inspect, fetch[["inspect"]])
   .assert_in_single(conflict, fetch[["conflict"]])
-  if (identical(version, "current")) {
-    return(.source_current(label, remote, conflict))
+  if (isTRUE(cue == "never")) {
+    return(invisible(TRUE))
+  }
+  if (isTRUE(version == "current")) {
+    return(.source_current(label, remote, conflict, cue, strategy, select))
   }
   overrides <- Filter(
     Negate(is.null),
@@ -171,6 +180,7 @@ projr_source <- function(
     .source_targets(label, remote, workspace, version, reads),
     function(source) {
       source <- utils::modifyList(source, overrides)
+      .yml_check_remote_fetch(source, paste0(source$type, ":", source$title))
       if (length(select) && label %in% source[["content"]]) {
         select[["from"]] <- select[["from"]] %||% .source_from(source, label)
         parsed <- .source_select_parse(select, label, "projr_source()")
@@ -184,9 +194,8 @@ projr_source <- function(
       source
     }
   )
-  # The two offline cues can succeed in a read-only checkout. If any write is
+  # Offline skips can succeed in a read-only checkout. If any write is
   # possible, plan again under the build claim using the current local files.
-  sources <- Filter(function(source) source[["cue"]] != "never", sources)
   direct <- names(Filter(.source_is_direct, sources))
   if (length(direct)) {
     stop(
@@ -242,7 +251,19 @@ projr_source <- function(
 }
 
 # version = "current" restores the inputs this checkout recorded.
-.source_current <- function(label, remote, conflict) {
+.source_current <- function(label, remote, conflict, cue, strategy, select) {
+  if (!is.null(select$from) || !is.null(select$root)) {
+    stop(
+      'version = "current" restores recorded paths and cannot remap from or root.',
+      call. = FALSE
+    )
+  }
+  if (!is.null(strategy) && startsWith(strategy, "download-")) {
+    stop('version = "current" cannot apply ', strategy, ".", call. = FALSE)
+  }
+  patterns <- if (length(select)) {
+    .source_select_parse(select, label, "projr_source()")$files
+  }
   destination <- NULL
   if (!is.null(remote)) {
     ref <- .yml_remote_ref_resolve(
@@ -250,6 +271,9 @@ projr_source <- function(
       .yml_get(NULL)[["remotes"]],
       "remote"
     )
+    if (!ref$type %in% .opt_remote_get_type()) {
+      stop('version = "current" requires an archive remote.', call. = FALSE)
+    }
     destination <- paste0(ref[["type"]], ":", ref[["title"]])
   }
   if (identical(conflict, "local")) {
@@ -259,10 +283,13 @@ projr_source <- function(
       call. = FALSE
     )
   }
-  projr_restore(
+  .restore_run(
     label = label,
+    version = NULL,
     destination = destination,
-    clear = identical(conflict, "remote")
+    clear = identical(conflict, "remote"),
+    patterns = patterns,
+    if_empty = isTRUE(cue == "if-empty")
   )
 }
 
@@ -1229,9 +1256,9 @@ projr_source <- function(
   if (is.null(from)) labels else ifelse(is.na(from), labels, from)
 }
 
-.source_project_def <- function(source) {
+.source_project_def <- function(source, profile = NULL) {
   if (identical(source[["type"]], "project")) {
-    .yml_get(NULL)[["remotes"]][["project"]][[source[["title"]]]]
+    .yml_get(profile)[["remotes"]][["project"]][[source[["title"]]]]
   }
 }
 

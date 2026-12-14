@@ -998,7 +998,11 @@ projr_yml_check <- function(profile = NULL) {
       paste0(key, ".get"),
       c("content", names(.opt_remote_fetch_get()))
     )
-    .yml_check_remote_fetch(settings[["get"]], paste0(key, ".get"))
+    .yml_check_remote_fetch(
+      settings[["get"]],
+      paste0(key, ".get"),
+      latest_only = identical(settings$stage, "dev")
+    )
   }
 }
 
@@ -1086,30 +1090,21 @@ projr_yml_check <- function(profile = NULL) {
       paste0(key, ".get"),
       c("content", names(.opt_remote_fetch_get()))
     )
-    .yml_check_remote_fetch(settings[["get"]], paste0(key, ".get"))
+    .yml_check_remote_fetch(
+      settings[["get"]],
+      paste0(key, ".get"),
+      latest_only = TRUE
+    )
   }
 }
 
 .yml_build_check_source <- function(profile) {
-  yml <- .yml_get(profile)
   sources <- .yml_build_source_get(profile)
   labels <- .files_raw_labels(profile)
   for (ref in names(sources)) {
     remote <- sources[[ref]]
     key <- paste0("build.source.", ref)
-    .yml_check_remote_fetch(remote, key)
-    if (
-      (identical(.source_project_def(remote)[["stage"]], "dev") ||
-        remote[["type"]] %in% c("url", "zenodo")) &&
-        remote[["version"]] != "latest"
-    ) {
-      stop(
-        key,
-        ": this remote has no build versions, so version must be latest. ",
-        "Pin a url with sha256 or a Zenodo record with record.",
-        call. = FALSE
-      )
-    }
+    .yml_check_remote_fetch(remote, key, profile = profile)
     if (length(remote[["content"]])) {
       .assert_in(
         remote[["content"]],
@@ -1121,7 +1116,12 @@ projr_yml_check <- function(profile = NULL) {
   invisible(TRUE)
 }
 
-.yml_check_remote_fetch <- function(settings, key) {
+.yml_check_remote_fetch <- function(
+  settings,
+  key,
+  latest_only = FALSE,
+  profile = NULL
+) {
   fetch <- .opt_remote_fetch_get()
   version <- settings[["version"]]
   .assert_string(version, nm = paste0(key, ".version"))
@@ -1133,6 +1133,20 @@ projr_yml_check <- function(profile = NULL) {
     stop(
       key,
       ".version must be latest or an x, x.y or x.y.z version.",
+      call. = FALSE
+    )
+  }
+  if (
+    !is.null(version) &&
+      version != "latest" &&
+      (latest_only ||
+        identical(.source_project_def(settings, profile)[["stage"]], "dev") ||
+        (settings[["type"]] %||% "") %in% c("url", "zenodo"))
+  ) {
+    stop(
+      key,
+      ": this remote has no build versions, so version must be latest. ",
+      "Pin a url with sha256 or a Zenodo record with record.",
       call. = FALSE
     )
   }
