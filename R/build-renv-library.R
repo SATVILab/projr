@@ -343,7 +343,8 @@
     if (full_project) {
       inputs <- if (length(excluded)) {
         metadata <- .build_quarto_inspect(project, profile)
-        setdiff(as.character(metadata$files$input), excluded)
+        files <- as.character(metadata$files$input)
+        files[!.build_path_excluded(files, excluded, project)]
       } else {
         project
       }
@@ -360,20 +361,26 @@
 
   if (is_project) {
     config <- .build_quarto_project_config(profile)
-    if (identical(config$engine, "knitr") || !is.null(config$knitr)) {
-      return(TRUE)
-    }
     if (full_project) {
       inputs <- .build_quarto_project_files(config)
     }
   }
-  inputs <- setdiff(inputs[file.exists(inputs)], excluded)
-  length(inputs) > 0L &&
-    "rmarkdown" %in%
-      renv::dependencies(
-        inputs,
-        root = project,
-        progress = FALSE,
-        errors = "ignored"
-      )$Package
+  inputs <- inputs[
+    file.exists(inputs) & !.build_path_excluded(inputs, excluded, project)
+  ]
+  if (!length(inputs)) {
+    return(FALSE)
+  }
+  if (
+    is_project && (identical(config$engine, "knitr") || !is.null(config$knitr))
+  ) {
+    return(TRUE)
+  }
+  "rmarkdown" %in%
+    renv::dependencies(
+      inputs,
+      root = project,
+      progress = FALSE,
+      errors = "ignored"
+    )$Package
 }

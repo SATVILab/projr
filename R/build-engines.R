@@ -326,8 +326,9 @@
       )
     ]
   }
-  c(
+  inputs <- c(
     .scripts_get_inc_all_qmd(),
+    .scripts_get_inc_all_rmd(),
     .scripts_get_inc_all_notebooks(),
     list.files(
       directories,
@@ -337,6 +338,8 @@
       recursive = TRUE
     )
   )
+  # Quarto skips README documents and underscore-prefixed files by default.
+  inputs[!grepl("^(_|README[.][Rrq]?md$)", basename(inputs))]
 }
 
 .build_path_excluded <- function(paths, excluded, root = .path_get()) {

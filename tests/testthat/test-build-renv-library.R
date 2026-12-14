@@ -145,3 +145,38 @@ test_that("read-only Quarto input checks understand recursive and negative rende
   expect_identical(files("!index.qmd"), character())
   expect_false(dir.exists(".quarto"))
 })
+
+test_that("Quarto dependency checks honour equivalent excluded paths", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
+  writeLines("project: {type: default, render: [analysis.qmd]}", "_quarto.yml")
+  writeLines(c("```{r}", "1 + 1", "```"), "analysis.qmd")
+  root <- getwd()
+  local_mocked_bindings(.build_quarto_inspect = function(input, profile) {
+    list(
+      engine = "knitr",
+      files = list(input = file.path(root, "analysis.qmd"))
+    )
+  })
+  needs_r <- function(excluded, inspect) {
+    .build_renv_quarto_needs_r(
+      list(quarto_project = NULL),
+      NULL,
+      root,
+      excluded,
+      inspect
+    )
+  }
+  for (inspect in c(FALSE, TRUE)) {
+    expect_true(needs_r(NULL, inspect))
+    expect_false(needs_r(file.path(root, ".", "analysis.qmd"), inspect))
+  }
+  writeLines(c("```{r}", "1 + 1", "```"), "README.Rmd")
+  writeLines(c("```{r}", "1 + 1", "```"), "_child.Rmd")
+  writeLines("Plain text", "analysis.qmd")
+  writeLines(c("project: {type: default}", "engine: knitr"), "_quarto.yml")
+  expect_true(needs_r(NULL, FALSE))
+  expect_false(needs_r(file.path(root, "analysis.qmd"), FALSE))
+  writeLines(c("```{r}", "1 + 1", "```"), "report.Rmd")
+  expect_true(needs_r(file.path(root, "analysis.qmd"), FALSE))
+})
