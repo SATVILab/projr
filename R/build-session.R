@@ -182,7 +182,12 @@
     session$logs <- file.path(session$folder, c("stdout", "stderr"))
     session$offset <- c(0, 0)
     runner <- .analysis_worker
-    environment(runner) <- baseenv()
+    reader <- .analysis_read
+    environment(reader) <- baseenv()
+    environment(runner) <- list2env(
+      list(.analysis_read = reader),
+      parent = baseenv()
+    )
     launcher <- file.path(session$folder, "runner")
     saveRDS(runner, launcher)
     task$separate <- .analysis_separate()
@@ -300,7 +305,7 @@
       call. = FALSE
     )
   }
-  response <- readRDS(session$output)
+  response <- .analysis_read(session$output)
   session$busy <- !is.null(response$failure)
   if (unlink(session$output)) {
     stop("Cannot remove the previous R step result.")
@@ -383,8 +388,34 @@
   )
 }
 
-# Serialized with baseenv() as its enclosing environment. The worker does
-# not need projr in its analysis library to source a plain R script.
+# On Windows a renamed request or result can be visible before it opens.
+.analysis_read <- function(path) {
+  # Register cleanup before opening. An interrupted open can leak a slot on R 4.1.
+  connection <- gzfile(path)
+  on.exit(close(connection))
+  for (attempt in seq_len(10L)) {
+    if (attempt > 1L) {
+      Sys.sleep(0.025)
+    }
+    failure <- tryCatch(
+      open(connection, "rb"),
+      warning = identity,
+      error = identity
+    )
+    if (isOpen(connection)) {
+      return(readRDS(connection))
+    }
+  }
+  stop(
+    "Cannot open R step file ",
+    path,
+    ": ",
+    conditionMessage(failure),
+    call. = FALSE
+  )
+}
+
+# The worker and reader use only base R so a plain R script needs no projr.
 .analysis_worker <- function() {
   folder <- dirname(commandArgs(TRUE)[[1L]])
   input <- file.path(folder, "input")
@@ -407,7 +438,7 @@
       }
       Sys.sleep(0.025)
     }
-    task <- readRDS(input)
+    task <- .analysis_read(input)
     if (unlink(input)) {
       stop("Cannot remove the R step request.")
     }
