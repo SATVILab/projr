@@ -331,15 +331,13 @@
       labels <- c(peer$input_files, peer$output_files)
       members <- if (length(labels)) {
         selected <- groups[paste0("files-", labels)]
+        patterns <- unlist(
+          lapply(selected, function(x) names(x$matches)),
+          use.names = FALSE
+        )
         c(
           .files_targets(.files_paths(selected)),
-          unlist(
-            lapply(selected, function(x) {
-              patterns <- names(x$matches)
-              if (length(patterns)) .path_get(patterns)
-            }),
-            use.names = FALSE
-          )
+          .pipeline_write_matches(writes, patterns)
         )
       }
       for (path in c(
@@ -368,6 +366,26 @@
       }
     }
   }
+}
+
+# A writer can create the first match. Check directory components, so
+# res*/*.csv can reach results/ but *.csv alone cannot.
+.pipeline_write_matches <- function(writes, patterns) {
+  if (!length(patterns)) {
+    return(character())
+  }
+  relative <- .path_force_rel(writes, .path_get())
+  eligible <- !.files_excluded(
+    relative,
+    .files_protected(NULL),
+    directory = TRUE
+  )
+  for (directory in .files_parent_patterns(patterns)) {
+    hit <- eligible &
+      grepl(.source_glob_regex(directory), relative, perl = TRUE)
+    if (any(hit)) return(writes[hit])
+  }
+  character()
 }
 
 .stage_files <- function(entries, id, glob, required = TRUE) {
