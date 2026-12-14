@@ -53,6 +53,7 @@ projr_yml_check <- function(profile = NULL) {
       for (file in names(value$layers)) {
         .yml_check_top_level(value$layers[[file]], file)
       }
+      .yml_settings_check(profile)
       .yml_settings_hashing(profile)
       .yml_settings_git(profile)
       .build_install_policy(profile)
@@ -78,7 +79,7 @@ projr_yml_check <- function(profile = NULL) {
   invisible(TRUE)
 }
 
-.yml_settings_hashing <- function(profile = NULL) {
+.yml_settings_check <- function(profile) {
   settings <- .yml_get(profile)[["settings"]] %||% list()
   if (!is.list(settings) || (length(settings) && is.null(names(settings)))) {
     stop("settings must be a YAML mapping.", call. = FALSE)
@@ -106,6 +107,11 @@ projr_yml_check <- function(profile = NULL) {
       nm = "settings.self-contained-html"
     )
   }
+  invisible(TRUE)
+}
+
+.yml_settings_hashing <- function(profile = NULL) {
+  settings <- .yml_get(profile)[["settings"]]
   hashing <- settings[["hashing"]] %||% list()
   if (!is.list(hashing) || (length(hashing) && is.null(names(hashing)))) {
     stop("settings.hashing must be a YAML mapping.", call. = FALSE)

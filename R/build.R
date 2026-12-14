@@ -550,6 +550,7 @@ projr_build_dev <- function(
       if (!inherits(engines, "error")) engines
     )
   }
+  projr_yml_check(NULL)
   python <- .build_python_check(
     if (!inherits(engines, "error")) engines,
     .is_dev_build(bump_component),
@@ -987,7 +988,6 @@ projr_build_dev <- function(
 ) {
   .cli_step("Checking project configuration")
 
-  projr_yml_check(NULL)
   .build_docs_check(engines)
   .yml_hooks_check_exist(NULL, .pipeline_mode(bump_component))
   # whether it's an output run  or not

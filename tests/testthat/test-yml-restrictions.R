@@ -288,6 +288,10 @@ test_that("archive restrictions validate before writing and preserve profile sel
       # Invalid later arguments must not write the earlier Git or branch settings.
       previous <- readLines("_projr.yml")
       expect_error(
+        projr_yml_restrictions_set(not_behind_git = TRUE, not_behind = FALSE),
+        "full argument names"
+      )
+      expect_error(
         projr_yml_restrictions_set(branch = FALSE, rule = "ahead"),
         "restrictions.rule"
       )

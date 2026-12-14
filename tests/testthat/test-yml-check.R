@@ -1003,7 +1003,13 @@ test_that("projr_yml_check ignores scripts excluded from globs", {
 test_that("unsupported profile settings fail before development hooks", {
   root <- withr::local_tempdir()
   withr::local_dir(root)
-  writeLines("dev: {steps: [], hooks: {pre: hook.R}}", "_projr.yml")
+  writeLines(
+    c(
+      "build: {git: false, steps: [], r-packages: {snapshot: false}}",
+      "dev: {steps: [], hooks: {pre: hook.R}}"
+    ),
+    "_projr.yml"
+  )
   writeLines("file.create('ran')", "hook.R")
   invalid <- c(
     package = "build: {package: false}",
@@ -1020,4 +1026,8 @@ test_that("unsupported profile settings fail before development hooks", {
     expect_error(projr_build_dev(project = root, profile = "invalid"), key)
     expect_false(any(file.exists(c("ran", "VERSION"))))
   }
+  expect_true(projr_build_patch(project = root))
+  version <- readLines("VERSION")
+  expect_error(projr_build_dev(project = root, profile = "invalid"), "params")
+  expect_identical(readLines("VERSION"), version)
 })

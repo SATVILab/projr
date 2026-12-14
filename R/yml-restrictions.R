@@ -5,6 +5,7 @@
 #'   `NULL` to leave its current value in place.
 #' @param branch `TRUE` allows any branch (default), a character vector allows
 #'   the named branches, and `FALSE` prevents production builds on any branch.
+#' @param ... Must be empty. Supply the remaining arguments by their full names.
 #' @param profile Name of the profile to update. The default is `"default"`.
 #' @param not_behind_git Whether to check if the local branch is behind its
 #'   Git upstream. Defaults to `TRUE`.
@@ -43,11 +44,15 @@
 #' unlink(dir, recursive = TRUE)
 projr_yml_restrictions_set <- function(
   branch = NULL,
+  ...,
   not_behind_git = NULL,
   profile = "default",
   not_behind_remote = NULL,
   rule = NULL
 ) {
+  if (...length()) {
+    stop("Supply restrictions by their full argument names.", call. = FALSE)
+  }
   profile <- profile %||% "default"
   .assert_string(profile, TRUE)
   .yml_restrictions_check_branch(branch)

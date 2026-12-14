@@ -659,11 +659,11 @@
     }
     if (title %in% names(yml[["build"]][[type]])) {
       stop(
-        "Select remote ",
-        title,
-        " in build.dest or build.",
+        "build.dest names remote ",
         type,
-        ", not both.",
+        ":",
+        title,
+        " more than once.",
         call. = FALSE
       )
     }

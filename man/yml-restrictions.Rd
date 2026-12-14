@@ -6,6 +6,7 @@
 \usage{
 projr_yml_restrictions_set(
   branch = NULL,
+  ...,
   not_behind_git = NULL,
   profile = "default",
   not_behind_remote = NULL,
@@ -15,6 +16,8 @@ projr_yml_restrictions_set(
 \arguments{
 \item{branch}{\code{TRUE} allows any branch (default), a character vector allows
 the named branches, and \code{FALSE} prevents production builds on any branch.}
+
+\item{...}{Must be empty. Supply the remaining arguments by their full names.}
 
 \item{not_behind_git}{Whether to check if the local branch is behind its
 Git upstream. Defaults to \code{TRUE}.}
