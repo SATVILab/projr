@@ -82,7 +82,7 @@ test_that("renv and pak install the selected analysis packages before rendering"
             "directories:",
             "  cache: {path: scratch}",
             "  output: {path: artifacts}",
-            "build: {scripts: analyze.R, git: false}"
+            "build: {steps: analyze.R, git: false}"
           ),
           "_projr.yml"
         )

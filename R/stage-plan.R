@@ -7,13 +7,13 @@
   key <- paste0("pipelines.", name)
   if (!"stages" %in% names(pipeline)) {
     scripts <- .yml_scripts_normalize(
-      pipeline[["scripts"]],
-      paste0(key, ".scripts")
+      pipeline[["steps"]],
+      paste0(key, ".steps")
     )
     return(list(.stage_barrier(name, scripts)))
   }
-  if ("scripts" %in% names(pipeline)) {
-    stop(key, " must choose either scripts or stages.", call. = FALSE)
+  if ("steps" %in% names(pipeline)) {
+    stop(key, " must choose either steps or stages.", call. = FALSE)
   }
   stages <- pipeline[["stages"]]
   key <- paste0(key, ".stages")
@@ -27,10 +27,10 @@
     .yml_check_remote_mapping(
       stage,
       field,
-      c("scripts", "hooks", "inputs", "outputs", "files", "always-run")
+      c("steps", "hooks", "inputs", "outputs", "files", "always-run")
     )
-    if (is.null(stage[["scripts"]])) {
-      stop(field, ".scripts must declare the stage's scripts.", call. = FALSE)
+    if (is.null(stage[["steps"]])) {
+      stop(field, ".steps must declare the stage's scripts.", call. = FALSE)
     }
     hooks <- stage[["hooks"]]
     .yml_check_remote_mapping(
@@ -51,15 +51,15 @@
       id = paste(name, nm, sep = ":"),
       barrier = FALSE,
       scripts = .yml_scripts_normalize(
-        stage[["scripts"]],
-        paste0(field, ".scripts"),
+        stage[["steps"]],
+        paste0(field, ".steps"),
         stage_outputs = outputs
       ),
       inputs = .stage_strings(stage[["inputs"]], paste0(field, ".inputs")),
       outputs = outputs,
       files = .stage_strings(stage[["files"]], paste0(field, ".files")),
-      pre = unique(.pipeline_hooks_stage(hooks, "pre")),
-      post = unique(.pipeline_hooks_stage(hooks, "post")),
+      pre = unique(.hook_phase_hooks(hooks, "pre")),
+      post = unique(.hook_phase_hooks(hooks, "post")),
       always_run = always_run
     )
   })
@@ -156,10 +156,16 @@
     }
   }
 
+  # Pipeline references split the outer list without resetting its glob matches.
+  inline <- new.env(parent = emptyenv())
   nodes <- lapply(.stage_order(nodes), function(node) {
-    scripts <- .scripts_get_final(node$scripts)
+    scripts <- .scripts_get_final(
+      node$scripts,
+      seen = if (startsWith(node$id, ":inline")) inline
+    )
     engines <- .engines_get(scripts, quarto_profile, inspect_quarto)
     node$engines <- engines
+    node$selection <- scripts
     if (!node$barrier) {
       for (phase in c("pre", "post")) {
         hooks <- .stage_files(node[[phase]], node$id, glob = FALSE)
@@ -185,17 +191,41 @@
     logical(1)
   )
   if (sum(projects) > 1L) {
-    ids <- vapply(nodes[projects], `[[`, character(1), "id")
-    stop(
-      "A project render cannot be split across stages: ",
-      paste(ids, collapse = ", "),
-      ".",
-      call. = FALSE
-    )
+    span <- seq.int(min(which(projects)), max(which(projects)))
+    # Plain pipelines introduce no stage boundary. Plan an explicit project
+    # selection as one render at the last chapter, just as for a flat list.
+    if (
+      all(vapply(
+        nodes[span],
+        function(node) {
+          node$barrier && !any(startsWith(node$selection, "!"))
+        },
+        logical(1)
+      ))
+    ) {
+      selection <- unlist(lapply(nodes[span], `[[`, "selection"))
+      last <- max(span)
+      nodes[[last]]$engines <- .engines_get(
+        selection,
+        quarto_profile,
+        inspect_quarto
+      )
+      nodes[[last]]$scripts <- as.character(selection)
+      nodes <- nodes[-setdiff(span, last)]
+    } else {
+      ids <- vapply(nodes[projects], `[[`, character(1), "id")
+      stop(
+        "A project render cannot be split across stages: ",
+        paste(ids, collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
   }
   # Renderers write these labels even if their stages do not declare them.
   # Collection and its cleanup happen after every stage has finished.
   nodes <- lapply(nodes, function(node) {
+    node$selection <- NULL
     node$docs <- unique(unlist(
       .build_docs_labels(node$engines),
       use.names = FALSE

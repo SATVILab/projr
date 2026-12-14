@@ -14,7 +14,7 @@
       directories = list(output = list(path = "reports")),
       build = list(
         git = if (git) list(commit = TRUE, push = FALSE) else FALSE,
-        scripts = list("run.R"),
+        steps = list("run.R"),
         "clear-output" = "pre"
       )
     ),
@@ -269,7 +269,7 @@ test_that("partial rollback blocks scheduled production and allows a repair and 
   )
   expect_identical(.stage_directory(project), before)
   expect_warning(
-    expect_true(projr_build_dev(project = project, scripts = character())),
+    expect_true(projr_build_dev(project = project, steps = character())),
     "Unresolved build recovery"
   )
   fs::file_move("CITATION.cff", "aside")

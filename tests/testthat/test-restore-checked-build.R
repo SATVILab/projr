@@ -12,7 +12,7 @@ test_that("a clone restores the checked-out build from its implicit GitHub archi
       cache = list(path = "_tmp")
     )
     yml$build <- list(
-      scripts = "analysis.R",
+      steps = "analysis.R",
       git = list(commit = TRUE, push = FALSE)
     )
     .yml_set(yml, "default")
@@ -73,7 +73,7 @@ test_that("the README can restore and catch a blocked build without disrupting p
       yml <- .yml_get("default")
       yml$build <- list(
         git = FALSE,
-        scripts = list(),
+        steps = list(),
         dest = list(archive = list(content = "raw-data"))
       )
       yml$remotes <- list(github = list(archive = list(structure = "archive")))
@@ -352,7 +352,7 @@ test_that("existing restore functions can read registered destinations after pub
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     yml <- .yml_get("default")
-    yml$build <- list(git = FALSE, scripts = list())
+    yml$build <- list(git = FALSE, steps = list())
     .yml_set(yml, "default")
     input <- projr_path_get("raw-data", "measurements.csv")
     writeLines("first", input)
@@ -400,7 +400,7 @@ test_that("restore reads a checkout's inputs from a local archive", {
     project,
     {
       yml <- .yml_get("default")
-      yml$build <- list(git = FALSE, scripts = list())
+      yml$build <- list(git = FALSE, steps = list())
       .yml_set(yml, "default")
       input <- projr_path_get("raw-data", "measurements.csv")
       writeLines("first", input)

@@ -859,7 +859,7 @@ test_that("builds record prefixed blake3 by default and sha256 when configured, 
         )
       )
       config$build$dest <- "local:archive"
-      config$build$scripts <- character()
+      config$build$steps <- character()
       .yml_set(config)
       projr_version_set("0.1.0")
       input <- projr_path_get("raw-data", "input.txt")

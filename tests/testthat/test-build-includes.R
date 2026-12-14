@@ -17,7 +17,7 @@ test_that("output includes collect rendered docs and nested outputs before archi
       # The legacy spelling and the receiver request refer to the same copy.
       yml$directories[["raw-data"]]$output <- "output-tables"
       yml$directories$docs <- list(path = "docs")
-      yml$build$scripts <- c("analysis.R", "report.Rmd")
+      yml$build$steps <- c("analysis.R", "report.Rmd")
       .yml_set(yml, "default")
       .yml_dest_rm_type_all("default")
       remote <- withr::local_tempdir()

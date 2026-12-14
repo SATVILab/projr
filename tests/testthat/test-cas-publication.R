@@ -147,7 +147,7 @@ test_that("GitHub CAS builds retain an exact old snapshot and a verified locator
         ),
         build = list(
           git = FALSE,
-          scripts = list(),
+          steps = list(),
           dest = list(archive = list(content = "raw-data"))
         )
       ),

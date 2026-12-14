@@ -46,7 +46,7 @@ test_that("restore and source stop before downloading over-long paths", {
     project,
     {
       yml <- .yml_get("default")
-      yml$build <- list(git = FALSE, scripts = list())
+      yml$build <- list(git = FALSE, steps = list())
       .yml_set(yml, "default")
       subdir <- strrep("e", 50)
       filename <- strrep("f", 30)
@@ -99,7 +99,7 @@ test_that("a build stops before including over-long paths", {
         path = "bundle",
         include = "raw-data"
       )
-      yml$build$scripts <- list()
+      yml$build$steps <- list()
       .yml_set(yml, "default")
       raw <- projr_path_get_dir("raw-data", format = "absolute")
       # The input fits, but the build staging path adds more directory names.

@@ -6,7 +6,7 @@
 }
 
 .yml_dev_get_scripts <- function(profile) {
-  .yml_scripts_normalize(.yml_dev_get(profile)[["scripts"]], "dev.scripts")
+  .steps_inline(.yml_dev_get(profile)[["steps"]], "dev.steps")
 }
 
 .yml_dev_get_hooks <- function(profile) {

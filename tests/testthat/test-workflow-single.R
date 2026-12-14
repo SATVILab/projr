@@ -8,7 +8,7 @@ test_that("a single checkout can build again after moving its input and output d
       `raw-data` = list(path = "inputs"),
       output = list(path = "results")
     ),
-    build = list(scripts = "analysis.R", git = list(push = FALSE))
+    build = list(steps = "analysis.R", git = list(push = FALSE))
   )
   yaml::write_yaml(config, "_projr.yml")
   projr_yml_dest_add_local(

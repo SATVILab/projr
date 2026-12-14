@@ -25,7 +25,7 @@
 }
 
 # Determine engine from explicitly specified files
-# This ensures build.scripts overrides _quarto.yml or _bookdown.yml
+# This ensures build.steps overrides _quarto.yml or _bookdown.yml
 .engine_get_from_scripts <- function(scripts) {
   # Check file extensions to determine engine
   has_qmd <- any(grepl("\\.qmd$", scripts, ignore.case = TRUE))

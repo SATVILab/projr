@@ -5,8 +5,8 @@ test_that("development staging retention is configurable and overridable", {
     directories = list(output = list(path = "results")),
     build = list(git = FALSE),
     pipelines = list(
-      first = list(scripts = "first.R"),
-      second = list(scripts = "second.R")
+      first = list(steps = "first.R"),
+      second = list(steps = "second.R")
     )
   )
   yaml::write_yaml(config, "_projr.yml")
@@ -159,7 +159,7 @@ test_that("production builds ignore the development staging policy", {
   yaml::write_yaml(
     list(
       directories = list(output = list(path = "results")),
-      build = list(git = FALSE, scripts = "report.R"),
+      build = list(git = FALSE, steps = "report.R"),
       dev = list(`clear-staging` = FALSE)
     ),
     "_projr.yml"

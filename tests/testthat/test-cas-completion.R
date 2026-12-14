@@ -16,7 +16,7 @@ test_that("numeric CAS reads ignore abandoned runs and preserve standalone CLI s
         remotes = list(
           local = list(archive = list(path = store, structure = "cas"))
         ),
-        build = list(git = FALSE, scripts = list(), dest = "archive")
+        build = list(git = FALSE, steps = list(), dest = "archive")
       ),
       file.path(path, "_projr.yml")
     )
@@ -121,7 +121,7 @@ test_that("GitHub CAS hides interrupted builds until a build row reaches the rel
           remotes = list(github = list(archive = list(structure = "cas"))),
           build = list(
             git = FALSE,
-            scripts = list(),
+            steps = list(),
             dest = list(archive = list(content = "raw-data"))
           )
         ),
@@ -199,7 +199,7 @@ test_that("the publishing checkout recovers an interrupted first GitHub CAS uplo
           remotes = list(github = list(archive = list(structure = "cas"))),
           build = list(
             git = FALSE,
-            scripts = list(),
+            steps = list(),
             dest = list(archive = list(content = "raw-data"))
           )
         ),

@@ -166,7 +166,7 @@ test_that("projr_restore_check reports GitHub archive availability and stays rea
       cache = list(path = "_tmp")
     )
     yml$build <- list(
-      scripts = list(),
+      steps = list(),
       git = list(commit = TRUE, push = FALSE)
     )
     .yml_set(yml, "default")

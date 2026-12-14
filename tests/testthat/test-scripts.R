@@ -9,7 +9,7 @@ test_that(".yml_scripts functions work", {
       yaml::write_yaml(
         list(
           build = list(
-            scripts = c("script1.qmd", "script2.R")
+            steps = c("script1.qmd", "script2.R")
           )
         ),
         "_projr.yml"
@@ -19,14 +19,14 @@ test_that(".yml_scripts functions work", {
         file.path(.test_path_real(dir_test), c("script1.qmd", "script2.R"))
       )
 
-      # Test 2: Dev scripts use top-level dev.scripts
+      # Test 2: Dev scripts use top-level dev.steps
       yaml::write_yaml(
         list(
           build = list(
-            scripts = c("full-analysis.qmd")
+            steps = c("full-analysis.qmd")
           ),
           dev = list(
-            scripts = c("quick-test.qmd", "debug.R")
+            steps = c("quick-test.qmd", "debug.R")
           )
         ),
         "_projr.yml"
@@ -40,11 +40,11 @@ test_that(".yml_scripts functions work", {
         c("quick-test.qmd", "debug.R")
       )
 
-      # Test 3: Fallback to build.scripts when dev.scripts not specified
+      # Test 3: Fallback to build.steps when dev.steps not specified
       yaml::write_yaml(
         list(
           build = list(
-            scripts = c("analysis.qmd")
+            steps = c("analysis.qmd")
           )
         ),
         "_projr.yml"
@@ -183,55 +183,55 @@ test_that(".engine_get_from_scripts works correctly", {
   )
 })
 
-test_that("dev.scripts is used exclusively for dev builds", {
+test_that("dev.steps is used exclusively for dev builds", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
     path = dir_test,
     code = {
-      # Test 1: dev.scripts is used for dev builds
+      # Test 1: dev.steps is used for dev builds
       yaml::write_yaml(
         list(
           build = list(
-            scripts = c("build1.qmd", "build2.qmd")
+            steps = c("build1.qmd", "build2.qmd")
           ),
           dev = list(
-            scripts = c("dev1.qmd", "dev2.R")
+            steps = c("dev1.qmd", "dev2.R")
           )
         ),
         "_projr.yml"
       )
 
-      # Dev builds should use dev.scripts
+      # Dev builds should use dev.steps
       expect_identical(
         .yml_scripts_get_dev("default"),
         c("dev1.qmd", "dev2.R")
       )
 
-      # Production builds should use build.scripts
+      # Production builds should use build.steps
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
         file.path(.test_path_real(dir_test), c("build1.qmd", "build2.qmd"))
       )
 
-      # Test 2: Fallback to build.scripts when dev.scripts is not specified
+      # Test 2: Fallback to build.steps when dev.steps is not specified
       yaml::write_yaml(
         list(
           build = list(
-            scripts = c("build1.qmd", "build2.qmd")
+            steps = c("build1.qmd", "build2.qmd")
           )
         ),
         "_projr.yml"
       )
 
-      # Without dev.scripts, dev builds fall back to build.scripts
+      # Without dev.steps, dev builds fall back to build.steps
       expect_identical(
         as.character(.yml_scripts_get_dev("default")),
         file.path(.test_path_real(dir_test), c("build1.qmd", "build2.qmd"))
       )
 
-      # Production builds still use build.scripts
+      # Production builds still use build.steps
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
         file.path(.test_path_real(dir_test), c("build1.qmd", "build2.qmd"))
@@ -251,7 +251,7 @@ test_that("File existence checks work for scripts and hooks", {
       yaml::write_yaml(
         list(
           build = list(
-            scripts = c("nonexistent.qmd")
+            steps = c("nonexistent.qmd")
           )
         ),
         "_projr.yml"
@@ -266,7 +266,7 @@ test_that("File existence checks work for scripts and hooks", {
       yaml::write_yaml(
         list(
           dev = list(
-            scripts = c("nonexistent-dev.R")
+            steps = c("nonexistent-dev.R")
           )
         ),
         "_projr.yml"
@@ -302,7 +302,7 @@ test_that("File existence checks work for scripts and hooks", {
       yaml::write_yaml(
         list(
           build = list(
-            scripts = c("exists.qmd"),
+            steps = c("exists.qmd"),
             hooks = list(
               pre = "exists-hook.R"
             )
@@ -365,58 +365,58 @@ test_that("dev.hooks works for dev builds", {
   )
 })
 
-test_that("Issue scenario: build.scripts used as fallback for dev builds", {
+test_that("Issue scenario: build.steps used as fallback for dev builds", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
   usethis::with_project(
     path = dir_test,
     code = {
-      # Scenario from issue: only build.scripts is set, no dev.scripts
-      # When scripts is NULL, dev build should use build.scripts
+      # Scenario from issue: only build.steps is set, no dev.steps
+      # When steps is NULL, dev build should use build.steps
       yaml::write_yaml(
         list(
           build = list(
-            scripts = "ExtraULW1S1ClusterIntro.qmd",
+            steps = "ExtraULW1S1ClusterIntro.qmd",
             git = TRUE
           )
         ),
         "_projr.yml"
       )
 
-      # Dev build should use build.scripts as fallback
+      # Dev build should use build.steps as fallback
       expect_identical(
         as.character(.yml_scripts_get_dev("default")),
         file.path(.test_path_real(dir_test), "ExtraULW1S1ClusterIntro.qmd")
       )
 
-      # Production build should use build.scripts
+      # Production build should use build.steps
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
         file.path(.test_path_real(dir_test), "ExtraULW1S1ClusterIntro.qmd")
       )
 
-      # When dev.scripts is explicitly set, it takes precedence
+      # When dev.steps is explicitly set, it takes precedence
       yaml::write_yaml(
         list(
           build = list(
-            scripts = "ExtraULW1S1ClusterIntro.qmd",
+            steps = "ExtraULW1S1ClusterIntro.qmd",
             git = TRUE
           ),
           dev = list(
-            scripts = "ExtraULW1S2ClusterHier.qmd"
+            steps = "ExtraULW1S2ClusterHier.qmd"
           )
         ),
         "_projr.yml"
       )
 
-      # Dev build should use dev.scripts (not build.scripts)
+      # Dev build should use dev.steps (not build.steps)
       expect_identical(
         .yml_scripts_get_dev("default"),
         "ExtraULW1S2ClusterHier.qmd"
       )
 
-      # Production build should still use build.scripts
+      # Production build should still use build.steps
       expect_identical(
         as.character(.yml_scripts_get_build("default")),
         file.path(.test_path_real(dir_test), "ExtraULW1S1ClusterIntro.qmd")
@@ -435,7 +435,7 @@ test_that("repeated literal scripts run in order and project documents reject re
       basename(.scripts_get_final(selection)),
       c("a.R", "b.R", "a.R")
     )
-    projr_build_dev(scripts = c("a.R", "b.R", "a.R"))
+    projr_build_dev(steps = c("a.R", "b.R", "a.R"))
     expect_identical(readLines("order.txt"), c("a", "b", "a"))
 
     writeLines(
@@ -450,7 +450,7 @@ test_that("repeated literal scripts run in order and project documents reject re
       ),
       "report.Rmd"
     )
-    projr_build_dev(scripts = c("report.Rmd", "report.Rmd"))
+    projr_build_dev(steps = c("report.Rmd", "report.Rmd"))
     expect_identical(tail(readLines("order.txt"), 2L), c("rmd", "rmd"))
     expect_true(file.exists(file.path(
       projr_path_get_dir("docs", staged = TRUE),
@@ -493,45 +493,45 @@ test_that("YAML exclusion entries preserve order and profile overrides", {
       list(exclude = "analysis/scr*.R"),
       "auto.R"
     )
-    config$build$scripts <- selection
+    config$build$steps <- selection
     .yml_set(config)
     projr_profile_create_local()
-    expect_identical(projr_yml_get(check = TRUE)$build$scripts, selection)
+    expect_identical(projr_yml_get(check = TRUE)$build$steps, selection)
     projr_build_dev(project = project)
     expect_identical(readLines("order.txt"), c("auto", "run", "run", "auto"))
 
-    # The first named profile supplies dev.scripts. The second supplies build.scripts.
+    # The first named profile supplies dev.steps. The second supplies build.steps.
     dir.create(".projr/config", recursive = TRUE, showWarnings = FALSE)
     writeLines(
-      c("dev:", "  scripts:", "    - exclude: draft.R"),
+      c("dev:", "  steps:", "    - exclude: draft.R"),
       ".projr/config/_projr-lab.yml"
     )
     writeLines(
       c(
         "build:",
-        "  scripts:",
+        "  steps:",
         "    - exclude: auto.R",
         "dev:",
-        "  scripts: draft.R"
+        "  steps: draft.R"
       ),
       "_projr-other.yml"
     )
     withr::local_envvar(c(PROJR_PROFILE = "lab,other"))
     expect_identical(.scripts_get(NULL, "patch", NULL), "!auto.R")
     expect_identical(
-      projr_yml_get(check = TRUE)$dev$scripts,
+      projr_yml_get(check = TRUE)$dev$steps,
       list(list(exclude = "draft.R"))
     )
     unlink("order.txt")
     projr_build_dev(project = project)
     expect_identical(readLines("order.txt"), "auto")
 
-    writeLines(c("dev:", "  scripts: []"), "_projr-local.yml")
+    writeLines(c("dev:", "  steps: []"), "_projr-local.yml")
     expect_identical(.scripts_get(NULL, "dev", NULL), character())
     unlink("order.txt")
     projr_build_dev(project = project)
     expect_false(file.exists("order.txt"))
-    expect_identical(yaml::read_yaml("_projr.yml")$build$scripts, selection)
+    expect_identical(yaml::read_yaml("_projr.yml")$build$steps, selection)
   })
 })
 
@@ -551,7 +551,7 @@ test_that("script discovery and globs use the same order in every locale", {
   )
 })
 
-test_that("production builds accept a one-shot scripts argument", {
+test_that("production builds accept a one-shot steps argument", {
   project <- withr::local_tempdir()
   dir.create(file.path(project, "_raw_data"), recursive = TRUE)
   dir.create(file.path(project, "_output"), recursive = TRUE)
@@ -571,7 +571,7 @@ test_that("production builds accept a one-shot scripts argument", {
         git = FALSE,
         readme = FALSE,
         renv = "never",
-        scripts = list("broken.R")
+        steps = list("broken.R")
       )
     ),
     file.path(project, "_projr.yml")
@@ -581,7 +581,7 @@ test_that("production builds accept a one-shot scripts argument", {
     projr_build_patch(
       msg = "raw snapshot",
       project = project,
-      scripts = character()
+      steps = character()
     )
   )
   expect_identical(
@@ -599,7 +599,7 @@ test_that("production builds accept a one-shot scripts argument", {
     projr_build_patch(
       msg = "one-shot script",
       project = project,
-      scripts = "only.R"
+      steps = "only.R"
     )
   )
   expect_true(file.exists(file.path(project, "_output", "only.txt")))

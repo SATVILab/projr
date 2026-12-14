@@ -29,7 +29,7 @@ test_that("only helpers can reuse a build claim in the same session", {
   path <- .build_lock_path(root)
   release <- .build_lock_acquire(root)
   owner <- .build_lock_read(path)
-  writeLines("build: {git: false, scripts: []}", file.path(root, "_projr.yml"))
+  writeLines("build: {git: false, steps: []}", file.path(root, "_projr.yml"))
   dir.create(file.path(root, "reports"))
   alias <- file.path(root, "reports", "..")
   error <- expect_error(
@@ -67,8 +67,8 @@ test_that("a script and parallel branches can catch a nested build refusal", {
   writeLines(
     c(
       "settings: {parallel: {enabled: true, workers: 2}}",
-      "build: {git: false, scripts: [], hooks: {pre: inner.R}}",
-      "dev: {scripts: [first.R, {parallel: [a.R, b.R]}]}"
+      "build: {git: false, steps: [], hooks: {pre: inner.R}}",
+      "dev: {steps: [first.R, {parallel: [a.R, b.R]}]}"
     ),
     "_projr.yml"
   )
@@ -128,7 +128,7 @@ test_that("same-version worktrees have independent builds but respect an archive
     list(
       directories = list(output = list(path = "out")),
       remotes = list(local = list(archive = list(path = archive))),
-      build = list(git = FALSE, scripts = list(), dest = "archive")
+      build = list(git = FALSE, steps = list(), dest = "archive")
     ),
     "_projr.yml"
   )
@@ -145,7 +145,7 @@ test_that("same-version worktrees have independent builds but respect an archive
     'writeLines("other", projr::projr_path_get("output", "result.txt"))',
     file.path(other, "analysis.R")
   )
-  expect_true(projr_build_dev(project = other, scripts = "analysis.R"))
+  expect_true(projr_build_dev(project = other, steps = "analysis.R"))
   expect_identical(readLines(staged), "original")
   withr::with_dir(other, {
     path <- projr_path_get("output", "result.txt", create = FALSE)
@@ -205,7 +205,7 @@ test_that("a build stops before changing anything while another holds the claim"
   yaml::write_yaml(
     list(
       directories = list(output = list(path = "_output")),
-      build = list(git = FALSE, scripts = list())
+      build = list(git = FALSE, steps = list())
     ),
     "_projr.yml"
   )

@@ -49,7 +49,7 @@ test_that("production builds can skip rendering a README with unavailable depend
     config <- .yml_get("default")
     config$build$git <- FALSE
     config$build$readme <- FALSE
-    config$build$scripts <- list()
+    config$build$steps <- list()
     .yml_set(config)
     writeLines(
       c(

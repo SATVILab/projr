@@ -72,7 +72,7 @@ test_that("both fetch entry points ignore abandoned stages in otherwise empty in
       if (standalone) {
         projr_source(cue = "if-empty")
       } else {
-        projr_build_dev(project = project, scripts = character())
+        projr_build_dev(project = project, steps = character())
       }
 
       expect_identical(readLines("inputs/x.txt"), "a2")
@@ -138,7 +138,7 @@ test_that("the first build.source download is ignored while staging", {
       stage
     })
 
-    projr_build_dev(project = project, scripts = character())
+    projr_build_dev(project = project, steps = character())
 
     expect_true(checked)
     expect_identical(readLines("inputs/x.txt"), "a2")
@@ -293,7 +293,7 @@ test_that("a build fetches inputs before hashing them and logs the source", {
     config$build$source <- list(
       upstream = list(content = list("raw-data"), cue = "if-change")
     )
-    config$build$scripts <- list("copy.R")
+    config$build$steps <- list("copy.R")
     .yml_set(config)
     writeLines(
       c(
@@ -371,7 +371,7 @@ test_that("build.source fetches from a GitHub release", {
   .test_local_github_releases("published", repo = "fixture/destination")
   usethis::with_project(producer, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$remotes <- list(
       github = list(
         share = list(repo = "fixture/destination", tag = "published")

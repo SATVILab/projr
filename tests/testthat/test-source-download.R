@@ -238,7 +238,7 @@ test_that("restoring a Zenodo-sourced build uses its exact verified record", {
     .test_download_mock(list(data.txt = sample))
     config <- .yml_get("default")
     config$build$git <- FALSE
-    config$build$scripts <- list()
+    config$build$steps <- list()
     .yml_set(config)
     projr_build_minor(project = consumer)
     version <- .buildlog_last_version()
@@ -312,7 +312,7 @@ test_that("Zenodo drafts are verified on each fetch and historical restore", {
     )
     config <- .yml_get("default")
     config$build$git <- FALSE
-    config$build$scripts <- list()
+    config$build$steps <- list()
     .yml_set(config)
     projr_build_minor(project = consumer)
     version <- .buildlog_last_version()
@@ -447,7 +447,7 @@ test_that("a Zenodo source's file selection is recorded and re-applied on restor
     ))
     config <- .yml_get("default")
     config$build$git <- FALSE
-    config$build$scripts <- list()
+    config$build$steps <- list()
     config$build$source$src$content <- list(
       `raw-data` = list(files = list("keep*"))
     )

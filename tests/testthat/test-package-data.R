@@ -61,7 +61,7 @@ test_that("package data conflicts are checked when saving a dataset", {
       )
     }
     writeLines('writeLines("ran", "done.txt")', "analysis.R")
-    projr_build_dev(scripts = "analysis.R", project = project)
+    projr_build_dev(steps = "analysis.R", project = project)
     expect_identical(readLines("done.txt"), "ran")
     expect_false(file.exists("R/sysdata.rda"))
     yaml::write_yaml(
@@ -89,7 +89,7 @@ test_that("dev stages package datasets and production collects them alongside cu
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- projr_yml_get("default")
-    config$build$scripts <- "datasets.R"
+    config$build$steps <- "datasets.R"
     .yml_set(config)
     dir.create("data")
     curated <- "maintained by hand"

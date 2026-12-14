@@ -14,7 +14,7 @@
   quarto_profile = NULL,
   inspect_quarto = TRUE
 ) {
-  if (identical(scripts, character(0))) {
+  if (!is.null(scripts) && !length(scripts)) {
     return(list())
   }
 

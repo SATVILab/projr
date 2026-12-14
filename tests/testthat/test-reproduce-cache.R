@@ -48,7 +48,7 @@ test_that("reproduction restores selected caches from the requested local or Git
         github = list(published = list(repo = "fixture/project"))
       ),
       build = list(
-        scripts = "calculate.R",
+        steps = "calculate.R",
         hooks = list(pre = "pre.R"),
         git = list(commit = TRUE, push = FALSE),
         dest = list(

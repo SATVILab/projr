@@ -745,7 +745,7 @@ test_that("named profiles select Quarto and renv independently without recursion
           "  projr: {default: [analysis, site], always: common}",
           "  quarto: base",
           "  renv: base",
-          "build: {git: false, scripts: []}"
+          "build: {git: false, steps: []}"
         ),
         file("default")
       )
@@ -805,7 +805,7 @@ test_that("Quarto profile overrides keep rendered pages in the configured docs d
         c(
           "profile: research",
           "directories: {docs: {path: docs}}",
-          "build: {git: false, scripts: index.qmd}"
+          "build: {git: false, steps: index.qmd}"
         ),
         "_projr.yml"
       )
@@ -847,7 +847,7 @@ test_that("records distinguish the environment files read from the final Quarto 
         c(
           "profile: study",
           "directories: {output: {path: results}}",
-          "build: {git: false, scripts: []}"
+          "build: {git: false, steps: []}"
         ),
         "_projr.yml"
       )

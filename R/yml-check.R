@@ -700,7 +700,7 @@ projr_yml_check <- function(profile = NULL) {
     nm_vec,
     c(
       "hooks",
-      "scripts",
+      "steps",
       "git",
       "github",
       "local",
@@ -712,7 +712,6 @@ projr_yml_check <- function(profile = NULL) {
       "python",
       "dest",
       "source",
-      "pipeline",
       "clear-output",
       "readme",
       "execute-notebooks"
@@ -1237,7 +1236,7 @@ projr_yml_check <- function(profile = NULL) {
   if (!is.null(nm_vec) && length(nm_vec) > 0) {
     .assert_in(
       nm_vec,
-      c("scripts", "hooks", "pipeline", "clear-old-builds", "clear-staging")
+      c("steps", "hooks", "clear-old-builds", "clear-staging")
     )
   }
   .assert_flag(yml_dev[["clear-old-builds"]], nm = "dev.clear-old-builds")

@@ -12,7 +12,7 @@ test_that("creating a local profile preserves aliases and archive selection", {
       "    archive: {path: archive, structure: latest}",
       "build:",
       "  git: false",
-      "  scripts: []",
+      "  steps: []",
       "  dest: {archive: {content: files-output-public}}"
     ),
     "_projr.yml"

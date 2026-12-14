@@ -10,7 +10,7 @@
       directories = list(output = list(path = "out")),
       build = list(
         git = FALSE,
-        scripts = scripts,
+        steps = scripts,
         python = list(manager = manager, snapshot = snapshot)
       )
     ),

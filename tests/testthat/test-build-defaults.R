@@ -37,7 +37,7 @@ test_that("development builds keep earlier build folders by default", {
   yaml::write_yaml(
     list(
       directories = list(output = list(path = "_output")),
-      build = list(git = FALSE, scripts = list())
+      build = list(git = FALSE, steps = list())
     ),
     "_projr.yml"
   )
@@ -79,7 +79,7 @@ test_that("build staging cleanup preserves declared raw inputs", {
       ),
       build = list(git = FALSE),
       dev = list(
-        scripts = "report.R",
+        steps = "report.R",
         hooks = list(pre = "hook.R"),
         `clear-old-builds` = TRUE
       )
@@ -120,7 +120,7 @@ test_that("post clearing protects the checkout and clears a sibling output", {
     directories = list(output = list(path = ".."), docs = list(path = "docs")),
     build = list(
       git = FALSE,
-      scripts = "report.R",
+      steps = "report.R",
       hooks = list(pre = "hook.R")
     )
   )
@@ -157,7 +157,7 @@ test_that("clearing an output cannot delete declared raw inputs", {
   config <- list(
     directories = list(output = list(path = "results")),
     build = list(git = FALSE),
-    dev = list(scripts = "report.R", hooks = list(pre = "hook.R"))
+    dev = list(steps = "report.R", hooks = list(pre = "hook.R"))
   )
   writeLines("writeLines('ran', 'hook-marker')", "hook.R")
   writeLines("writeLines('ran', 'script-marker')", "report.R")
@@ -209,7 +209,7 @@ test_that("output overlap follows the case rules of the filesystem", {
         output = list(path = "INPUTS/results"),
         `raw-data` = list(path = "inputs")
       ),
-      build = list(git = FALSE, scripts = list())
+      build = list(git = FALSE, steps = list())
     ),
     "_projr.yml"
   )
@@ -242,7 +242,7 @@ test_that("an unreadable output subdirectory permits builds without clearing", {
     list(
       directories = list(output = list(path = "results")),
       build = list(git = FALSE),
-      dev = list(scripts = "report.R")
+      dev = list(steps = "report.R")
     ),
     "_projr.yml"
   )
@@ -268,7 +268,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
           output = list(path = "results")
         ),
         build = list(git = FALSE),
-        dev = list(scripts = "analysis.R")
+        dev = list(steps = "analysis.R")
       ),
       "_projr.yml"
     )
@@ -311,7 +311,7 @@ test_that("clearing preserves both local raw files and pinned direct inputs", {
           )
         )
       ),
-      dev = list(scripts = "report.R", hooks = list(pre = "hook.R"))
+      dev = list(steps = "report.R", hooks = list(pre = "hook.R"))
     ),
     "_projr.yml"
   )
@@ -382,9 +382,9 @@ test_that("output clearing rechecks paths after a hook or script redirects them"
           build = c(
             list(git = FALSE),
             if (mode == "pre") {
-              list(scripts = list(), hooks = list(pre = "redirect.R"))
+              list(steps = list(), hooks = list(pre = "redirect.R"))
             } else {
-              list(scripts = "redirect.R")
+              list(steps = "redirect.R")
             }
           )
         ),
@@ -418,7 +418,7 @@ test_that("post clearing keeps rewritten bytes with the same size and timestamp"
   yaml::write_yaml(
     list(
       directories = list(output = list(path = "results")),
-      build = list(git = FALSE, scripts = "report.R")
+      build = list(git = FALSE, steps = "report.R")
     ),
     "_projr.yml"
   )
@@ -445,7 +445,7 @@ test_that("post clearing preserves redirected links without reading their target
   yaml::write_yaml(
     list(
       directories = list(output = list(path = "results")),
-      build = list(git = FALSE, scripts = "report.R")
+      build = list(git = FALSE, steps = "report.R")
     ),
     "_projr.yml"
   )
@@ -469,7 +469,7 @@ test_that("a development build on a released version moves to its successor", {
   yaml::write_yaml(
     list(
       directories = list(output = list(path = "_output")),
-      build = list(git = FALSE, scripts = list())
+      build = list(git = FALSE, steps = list())
     ),
     "_projr.yml"
   )
@@ -540,7 +540,7 @@ test_that("dev builds never clear final outputs or docs under any production pol
           `docs-extra` = list(path = "docs-extra")
         ),
         build = list(git = FALSE, `clear-output` = mode),
-        dev = list(scripts = "report.R")
+        dev = list(steps = "report.R")
       ),
       "_projr.yml"
     )
@@ -576,7 +576,7 @@ test_that("docs and docs-* respect clear-output pre, post, and never in producti
         docs = list(path = "docs"),
         `docs-extra` = list(path = "docs-extra")
       ),
-      build = list(git = FALSE, renv = "never", scripts = "build.R")
+      build = list(git = FALSE, renv = "never", steps = "build.R")
     ),
     "_projr.yml"
   )

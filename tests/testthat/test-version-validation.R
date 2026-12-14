@@ -558,7 +558,7 @@ test_that("major-only builds reuse unchanged local archive files", {
   withr::local_dir(withr::local_tempdir())
   writeLines(
     c(
-      "build: {git: false, renv: false, scripts: []}",
+      "build: {git: false, renv: false, steps: []}",
       "directories: {raw-data: {path: inputs}}",
       "settings: {version-format: major-dev}"
     ),

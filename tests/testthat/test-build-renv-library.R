@@ -51,7 +51,7 @@ test_that("renv renders keep a populated library from the same checkout", {
   writeLines(
     c(
       "directories: {cache: {path: _tmp}, docs: {path: docs}}",
-      "build: {scripts: [report.Rmd]}"
+      "build: {steps: [report.Rmd]}"
     ),
     "_projr.yml"
   )

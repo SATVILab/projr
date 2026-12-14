@@ -10,7 +10,7 @@ test_that("selected S3 profiles are checked before offering package installation
       "    store: {bucket: study, aws-profile: study}",
       "build:",
       "  git: false",
-      "  scripts: []",
+      "  steps: []",
       "  dest: {store: {content: output}}"
     ),
     "_projr.yml"
@@ -47,7 +47,7 @@ test_that("each selected Zenodo prefix needs its own configured token", {
       "    second: {concept: 100, prefix: team-b, token: two}",
       "build:",
       "  git: false",
-      "  scripts: []",
+      "  steps: []",
       "  dest: {first: {content: output}, second: {content: output}}"
     ),
     "_projr.yml"
@@ -81,7 +81,7 @@ test_that("a missing draft token blocks earlier downloads only when needed", {
       "    second: {draft: 123}",
       "build:",
       "  git: false",
-      "  scripts: []",
+      "  steps: []",
       "  source:",
       "    first: {content: raw-first, cue: always}",
       "    second: {content: raw-second, cue: if-empty}"

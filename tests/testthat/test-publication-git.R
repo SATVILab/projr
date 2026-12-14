@@ -17,7 +17,7 @@ test_that("a production build commits and archives with gert only", {
               directories = list(output = list(path = "_output")),
               remotes = list(local = list(store = list(path = archive))),
               build = list(
-                scripts = "analysis.R",
+                steps = "analysis.R",
                 dest = "store",
                 git = list(commit = TRUE, push = FALSE)
               )
@@ -85,7 +85,7 @@ test_that("a collaborator's mid-build push keeps both their commit and the archi
         list(
           directories = list(output = list(path = "_output")),
           remotes = list(local = list(shared = list(path = archive))),
-          build = list(scripts = "analysis.R", dest = "shared", git = TRUE)
+          build = list(steps = "analysis.R", dest = "shared", git = TRUE)
         ),
         "_projr.yml"
       )
@@ -185,7 +185,7 @@ test_that("a pushed build tracks its generated record when new files stay local"
             "directories: {raw-data: {path: inputs}}",
             "build:",
             "  git: {add-untracked: false}",
-            "  scripts: []"
+            "  steps: []"
           ),
           "_projr.yml"
         )
@@ -270,7 +270,7 @@ test_that("production tags point to the package build and cannot be replaced", {
         c(
           "build:",
           "  git: {tag: true}",
-          "  scripts: datasets.R",
+          "  steps: datasets.R",
           "  renv: never"
         ),
         "_projr.yml"
@@ -366,7 +366,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
         c(
           "build:",
           "  git: {tag: true}",
-          "  scripts: record.R",
+          "  steps: record.R",
           "  renv: never"
         ),
         "_projr.yml"
@@ -500,7 +500,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
         c(
           "build:",
           '  git: {tag: "rel-@version-@branch"}',
-          "  scripts: record.R",
+          "  steps: record.R",
           "  renv: never"
         ),
         "_projr.yml"
@@ -526,7 +526,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
         c(
           "build:",
           '  git: {tag: "@version-@branch"}',
-          "  scripts: record.R",
+          "  steps: record.R",
           "  renv: never"
         ),
         "_projr.yml"
@@ -546,7 +546,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
         c(
           "build:",
           "  git: {tag: false}",
-          "  scripts: record.R",
+          "  steps: record.R",
           "  renv: never"
         ),
         "_projr.yml"
@@ -555,7 +555,7 @@ test_that("branch-aware and custom build.git.tag templates isolate same-version 
       expect_identical(strsplit(remote_git("tag"), "\n")[[1L]], tags_before)
 
       writeLines(
-        c("build:", "  git: true", "  scripts: record.R", "  renv: never"),
+        c("build:", "  git: true", "  steps: record.R", "  renv: never"),
         "_projr.yml"
       )
       expect_true(projr_build_patch(project = main_dir, msg = "Tag omitted"))

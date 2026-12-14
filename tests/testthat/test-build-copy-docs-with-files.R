@@ -229,7 +229,7 @@ test_that("mixed standalone documents collect the outputs requested for each eng
       )
       yaml::write_yaml(config, "_projr.yml")
       projr_build_dev(
-        scripts = c("report.Rmd", "summary.qmd"),
+        steps = c("report.Rmd", "summary.qmd"),
         args_engine = list(
           rmd = list(
             output_file = "renamed.html",
@@ -348,13 +348,13 @@ test_that("standalone documents and their assets go to their configured docs lab
       build = list(
         git = FALSE,
         renv = FALSE,
-        scripts = c("public/report.Rmd", "team/report.Rmd", "summary.Rmd")
+        steps = c("public/report.Rmd", "team/report.Rmd", "summary.Rmd")
       )
     )
     yaml::write_yaml(config, "_projr.yml")
     writeLines("0.0.1-1", "VERSION")
     fs::dir_create(c("public", "team"))
-    file.create(config$build$scripts)
+    file.create(config$build$steps)
     renders <- character()
     local_mocked_bindings(
       .build_engine = function(scripts, ...) {
@@ -391,7 +391,7 @@ test_that("standalone documents and their assets go to their configured docs lab
     general <- projr_path_get_dir("docs")
     expect_identical(readLines(file.path(general, "report.html")), "public")
     expect_true(file.exists(file.path(general, "report_files", "figure.txt")))
-    expect_identical(renders, config$build$scripts)
+    expect_identical(renders, config$build$steps)
 
     for (label in labels) {
       writeLines("stale", projr_path_get(label, "old.html", staged = FALSE))
@@ -414,7 +414,7 @@ test_that("standalone documents and their assets go to their configured docs lab
     expect_true(file.exists("published/default/summary.html"))
     expect_identical(readLines("published/default/report.html"), "public")
     expect_true(file.exists("published/default/report_files/figure.txt"))
-    expect_identical(renders, rep(config$build$scripts, 2L))
+    expect_identical(renders, rep(config$build$steps, 2L))
   })
 })
 

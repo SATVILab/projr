@@ -37,7 +37,7 @@
     settings = list(`cache-content` = cache),
     build = list(
       git = FALSE,
-      scripts = list(),
+      steps = list(),
       source = list(sample = selection),
       dest = "archive"
     )

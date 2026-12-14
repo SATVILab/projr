@@ -20,333 +20,283 @@
   project
 }
 
-test_that("a pipeline combines with inline scripts and hooks by key position", {
+test_that("ordered steps expand each matching pipeline once at its first reference", {
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
-    pipelines <- c(
+    definitions <- c(
       "pipelines:",
-      "  analysis:",
-      "    scripts: [prepare.R, analyse.R]",
-      "    hooks:",
-      "      pre: hooks/check-data.R",
-      "      post: hooks/validate-results.R",
-      "  sensitivity:",
-      "    scripts: [sensitivity.R]"
+      "  model-b: {steps: b.R, hooks: {both: check.R}}",
+      "  model-a: {steps: a.R, hooks: {pre: [check.R, a-pre.R]}}",
+      "  report: {steps: report.qmd, hooks: {post: done.R}}"
     )
-    # The example in #1063: scripts before pipeline, hooks after it.
-    .test_pipeline_config(c(
-      pipelines,
-      "build:",
-      "  scripts: initialise.R",
-      "  pipeline: analysis",
-      "  hooks:",
-      "    pre: hooks/check-build.R",
-      "    post: hooks/finish-build.R"
-    ))
-    expect_true(projr_yml_check())
-    plan <- .pipeline_plan("build")
-    expect_identical(plan$name, "analysis")
-    expect_identical(plan$scripts, c("initialise.R", "prepare.R", "analyse.R"))
-    expect_identical(plan$pre, c("hooks/check-data.R", "hooks/check-build.R"))
-    expect_identical(
-      plan$post,
-      c("hooks/validate-results.R", "hooks/finish-build.R")
+    settings <- c(
+      "  steps: [first.R, {pipeline: 'model-*'}, middle.R, {pipeline: [model-a, report]}, last.R]",
+      "  hooks: {pre: [pre.R, check.R], post: final.R}"
     )
-
-    # Hooks before pipeline run first in each phase; scripts after append.
-    .test_pipeline_config(c(
-      pipelines,
-      "build:",
-      "  hooks:",
-      "    pre: hooks/check-build.R",
-      "    both: hooks/log.R",
-      "  pipeline: analysis",
-      "  scripts: [finalise.R]"
-    ))
-    plan <- .pipeline_plan("build")
-    expect_identical(plan$scripts, c("prepare.R", "analyse.R", "finalise.R"))
-    expect_identical(
-      plan$pre,
-      c("hooks/check-build.R", "hooks/log.R", "hooks/check-data.R")
-    )
-    expect_identical(plan$post, c("hooks/log.R", "hooks/validate-results.R"))
-
-    # An explicit empty inline list adds nothing and keeps the pipeline.
-    .test_pipeline_config(c(
-      pipelines,
-      "build:",
-      "  scripts: []",
-      "  pipeline: analysis"
-    ))
-    expect_identical(
-      .pipeline_plan("build")$scripts,
-      c("prepare.R", "analyse.R")
-    )
-
-    # An argument replacing the configured pipeline keeps its position.
-    .test_pipeline_config(c(
-      pipelines,
-      "build:",
-      "  pipeline: analysis",
-      "  scripts: [finalise.R]"
-    ))
-    withr::with_envvar(c(PROJR_PIPELINE = "sensitivity"), {
+    for (fields in list(settings, rev(settings))) {
+      .test_pipeline_config(c(definitions, "build:", fields))
+      plan <- .pipeline_plan("build")
+      expect_identical(plan$name, c("model-b", "model-a", "report"))
       expect_identical(
-        .pipeline_plan("build")$scripts,
-        c("sensitivity.R", "finalise.R")
+        unname(plan$scripts),
+        c("first.R", "b.R", "a.R", "middle.R", "report.qmd", "last.R")
       )
-    })
+      expect_identical(plan$pre, c("pre.R", "check.R", "a-pre.R"))
+      expect_identical(plan$post, c("final.R", "check.R", "done.R"))
+      expect_identical(.pipeline_plan("dev")$scripts, plan$scripts)
+      expect_length(.pipeline_plan("dev")$pre, 0L)
+      expect_null(.pipeline_plan("build", character()))
+      expect_null(.pipeline_plan("dev", "override.R"))
+    }
 
-    # An argument-only selection runs after the inline entries.
-    .test_pipeline_config(c(pipelines, "build:", "  scripts: [finalise.R]"))
-    expect_null(.pipeline_plan("build"))
-    withr::with_envvar(c(PROJR_PIPELINE = "sensitivity"), {
-      expect_identical(
-        .pipeline_plan("build")$scripts,
-        c("finalise.R", "sensitivity.R")
-      )
-    })
-
-    # Development builds use dev.pipeline, else build.pipeline, with dev.hooks.
-    .test_pipeline_config(c(
-      pipelines,
-      "build:",
-      "  pipeline: analysis",
-      "dev:",
-      "  hooks: {pre: hooks/dev.R}"
-    ))
-    plan <- .pipeline_plan("dev")
-    expect_identical(plan$name, "analysis")
-    expect_identical(plan$pre, "hooks/dev.R")
-    .test_pipeline_config(c(
-      pipelines,
-      "build:",
-      "  pipeline: analysis",
-      "dev:",
-      "  pipeline: sensitivity"
-    ))
-    expect_identical(.pipeline_plan("dev")$scripts, "sensitivity.R")
-  })
-})
-
-test_that("profiles select pipelines, set positions and replace pipeline scripts", {
-  project <- .test_pipeline_project()
-  usethis::with_project(project, quiet = TRUE, force = TRUE, {
-    .test_pipeline_config(c(
-      "pipelines:",
-      "  analysis: {scripts: [prepare.R, analyse.R]}",
-      "build:",
-      "  scripts: [initialise.R]",
-      "  pipeline: analysis"
-    ))
-    # The highest-precedence file that sets pipeline decides the position.
-    writeLines(
-      c("build:", "  pipeline: analysis", "  scripts: [late.R]"),
-      "_projr-local.yml"
-    )
-    expect_identical(
-      .pipeline_plan("build")$scripts,
-      c("prepare.R", "analyse.R", "late.R")
-    )
-    unlink("_projr-local.yml")
-
-    # A profile's pipeline scripts replace the default list rather than merge.
-    writeLines(
-      "pipelines: {analysis: {scripts: [quick.R]}}",
-      "_projr-fast.yml"
-    )
+    writeLines("build: {steps: [{pipeline: model-b}]}", "_projr-local.yml")
+    writeLines("pipelines: {model-b: {steps: quick.R}}", "_projr-fast.yml")
     withr::with_envvar(c(PROJR_PROFILE = "fast"), {
-      expect_identical(
-        .pipeline_plan("build")$scripts,
-        c("initialise.R", "quick.R")
-      )
+      expect_identical(.pipeline_plan("build")$scripts, "quick.R")
     })
+    writeLines("dev: {steps: []}", "_projr-local.yml")
+    expect_null(.pipeline_plan("dev"))
+    expect_identical(.scripts_get_specified(NULL, "dev", NULL), character())
+    writeLines("dev: {steps: ['!scratch.R']}", "_projr-local.yml")
+    expect_identical(.scripts_get_specified(NULL, "dev", NULL), "!scratch.R")
   })
 })
 
-test_that("pipeline configuration and selections are validated early", {
+test_that("invalid selections fail before any hook or step", {
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
-    .test_pipeline_config(c("build:", "  pipeline: missing"))
+    writeLines("file.create('started')", "start.R")
+    for (entry in c(
+      "pipeline: bad",
+      "scripts: start.R",
+      "steps: [{pipeline: absent}]"
+    )) {
+      .test_pipeline_config(c(
+        "build:",
+        "  hooks: {pre: start.R}",
+        paste0("  ", entry)
+      ))
+      expect_error(projr_yml_check())
+      expect_error(projr_build_dev(project = project))
+      expect_false(file.exists("started"))
+    }
+    .test_pipeline_config(c("pipelines:", "  a: {steps: [{pipeline: a}]}"))
+    expect_error(projr_yml_check(), "pipelines.a.steps")
+    .test_pipeline_config("build: {steps: []}")
     expect_error(
-      projr_yml_check(),
-      "build.pipeline: missing matches no pipeline"
-    )
-    .test_pipeline_config(c(
-      "pipelines:",
-      "  analysis: {script: [prepare.R]}"
-    ))
-    expect_error(projr_yml_check(), "pipelines.analysis")
-    .test_pipeline_config(c(
-      "pipelines:",
-      "  analysis: {hooks: {during: x.R}}"
-    ))
-    expect_error(projr_yml_check(), "pipelines.analysis.hooks")
-    .test_pipeline_config(c("dev:", "  pipeline: [a, b]"))
-    expect_error(projr_yml_check(), "dev.pipeline")
-    .test_pipeline_config(c("pipelines:", "  analysis: {scripts: [a.R]}"))
-    expect_error(.pipeline_check_name("other"), "matches no pipeline")
-  })
-})
-
-test_that("builds run the pipeline's hooks and scripts in order", {
-  skip_if(.is_test_cran())
-  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
-  usethis::with_project(project, {
-    log <- file.path(project, "order.txt")
-    step <- function(name) {
-      # deparse() escapes Windows backslashes in the path.
-      sprintf("cat('%s\\n', file = %s, append = TRUE)", name, deparse(log))
-    }
-    fs::dir_create("hooks")
-    for (name in c("check-data", "check-build", "validate", "finish")) {
-      writeLines(step(name), file.path("hooks", paste0(name, ".R")))
-    }
-    for (name in c("initialise", "prepare", "analyse", "sensitivity")) {
-      writeLines(step(name), paste0(name, ".R"))
-    }
-    config <- .yml_get("default")
-    config$build <- c(
-      list(scripts = list("initialise.R"), pipeline = "analysis"),
-      list(
-        hooks = list(pre = "hooks/check-build.R", post = "hooks/finish.R")
-      ),
-      config$build[setdiff(names(config$build), c("scripts", "hooks"))]
-    )
-    config$pipelines <- list(
-      analysis = list(
-        scripts = list("prepare.R", "analyse.R"),
-        hooks = list(pre = "hooks/check-data.R", post = "hooks/validate.R")
-      ),
-      sensitivity = list(scripts = list("sensitivity.R"))
-    )
-    .yml_set(config)
-
-    # Development builds keep using dev.hooks, not build.hooks.
-    projr_build_dev(project = project)
-    expect_identical(readLines(log), c("initialise", "prepare", "analyse"))
-
-    unlink(log)
-    projr_build_dev(pipeline = "analysis", project = project)
-    expect_identical(
-      readLines(log),
-      c("check-data", "initialise", "prepare", "analyse", "validate")
-    )
-
-    # The argument switches the pipeline for one build.
-    unlink(log)
-    projr_build_dev(pipeline = "sensitivity", project = project)
-    expect_identical(readLines(log), c("initialise", "sensitivity"))
-    expect_identical(Sys.getenv("PROJR_PIPELINE"), "")
-    expect_error(
-      projr_build_dev(pipeline = "missing", project = project),
+      projr_build_dev(project = project, pipeline = "missing"),
       "matches no pipeline"
     )
-
-    # Production builds run build.hooks around the pipeline's and record it.
-    unlink(log)
-    projr_build_patch("pipeline", project = project)
-    expect_identical(
-      readLines(log),
-      c(
-        "check-data",
-        "check-build",
-        "initialise",
-        "prepare",
-        "analyse",
-        "validate",
-        "finish"
-      )
+    expect_error(
+      projr_build_dev(project = project, steps = list(), pipeline = "a"),
+      "either steps or pipeline"
     )
-    expect_identical(projr_buildlog()$pipeline$name, "analysis")
+    expect_false(file.exists("started"))
   })
 })
 
-test_that("several pipelines and globs run in order, and pipelines can be switched off", {
+test_that("exclusions stay inside their own selection with and without stages", {
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
-    pipelines <- c(
-      "pipelines:",
-      "  prepare: {scripts: [prepare.R], hooks: {pre: hooks/a.R}}",
-      "  model-b: {scripts: [b.R], hooks: {pre: hooks/a.R, post: hooks/b.R}}",
-      "  model-a: {scripts: [a.R]}",
-      "  report: {scripts: [report.qmd]}"
-    )
-    # Entries run in the order given; a glob's matches in definition order.
-    .test_pipeline_config(c(
-      pipelines,
-      "build:",
-      "  scripts: [start.R]",
-      "  pipeline: [prepare, model-*, report, prepare]"
-    ))
-    expect_true(projr_yml_check())
-    plan <- .pipeline_plan("build")
-    expect_identical(plan$name, c("prepare", "model-b", "model-a", "report"))
-    expect_identical(
-      plan$scripts,
-      c("start.R", "prepare.R", "b.R", "a.R", "report.qmd")
-    )
-    expect_identical(plan$pre, "hooks/a.R")
-    expect_identical(plan$post, "hooks/b.R")
-
-    # The argument takes several entries and globs too.
-    withr::with_envvar(c(PROJR_PIPELINE = "report,model-*"), {
-      expect_identical(
-        .pipeline_plan("build")$scripts,
-        c("start.R", "report.qmd", "b.R", "a.R")
+    for (name in c("fit", "scratch", "other")) {
+      writeLines(
+        sprintf("cat('%s\\n', file='ran', append=TRUE)", name),
+        paste0(name, ".R")
       )
-    })
-    expect_error(.pipeline_check_name(c("prepare", "nope-*")), "nope-\\*")
-
-    # The scripts argument adds to the pipelines in the inline position.
-    expect_identical(
-      .pipeline_plan("build", scripts = "only.R")$scripts,
-      c("only.R", "prepare.R", "b.R", "a.R", "report.qmd")
-    )
-
-    # pipeline: false (or []) in a higher layer, or the argument, switches the
-    # pipelines off; inline scripts still run.
-    writeLines(c("build:", "  pipeline: false"), "_projr-local.yml")
-    expect_true(projr_yml_check())
-    expect_null(.pipeline_plan("build"))
-    expect_identical(.scripts_get_specified(NULL, "patch", NULL), "start.R")
-    writeLines(c("build:", "  pipeline: []"), "_projr-local.yml")
-    expect_null(.pipeline_plan("build"))
-    unlink("_projr-local.yml")
-    withr::with_envvar(c(PROJR_PIPELINE = .pipeline_none), {
-      expect_null(.pipeline_plan("build"))
-      expect_identical(
-        .scripts_get_specified("only.R", "patch", NULL),
-        "only.R"
-      )
-    })
-
-    # Names cannot hold the argument's separators.
-    .test_pipeline_config(c("pipelines:", "  'a,b': {scripts: [x.R]}"))
-    expect_error(projr_yml_check(), "cannot contain")
+    }
+    for (extra in c("", ", {pipeline: empty}")) {
+      for (inside in c(FALSE, TRUE)) {
+        unlink("ran")
+        .test_pipeline_config(c(
+          "pipelines:",
+          paste0(
+            "  study: {steps: [fit.R, scratch.R",
+            if (inside) ", '!scratch.R'" else "",
+            "]}"
+          ),
+          "  empty: {stages: {nothing: {steps: [], always-run: true}}}",
+          paste0(
+            "build: {git: false, steps: [{pipeline: study}",
+            extra,
+            if (!inside) ", ' !scratch.R'" else "",
+            "]}"
+          )
+        ))
+        expect_true(projr_build_dev(project = project))
+        expect_identical(
+          readLines("ran"),
+          if (inside) "fit" else c("fit", "scratch")
+        )
+      }
+    }
   })
 })
 
-test_that("inheriting pipeline scripts suppresses stage hooks", {
+test_that("dev replacement, inheritance and one-off selections keep hooks independent", {
+  skip_if(.is_test_cran())
   project <- .test_pipeline_project()
   usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    files <- c(
+      "begin",
+      "first",
+      "fit",
+      "between",
+      "plot",
+      "last",
+      "dev",
+      "pre",
+      "post",
+      "stage",
+      "finish"
+    )
+    for (name in files) {
+      writeLines(
+        sprintf("cat('%s\\n', file='trace', append=TRUE)", name),
+        paste0(name, ".R")
+      )
+    }
     .test_pipeline_config(c(
-      "build: {pipeline: analysis}",
       "pipelines:",
       "  analysis:",
+      "    hooks: {pre: pre.R, post: post.R}",
       "    stages:",
-      "      prepare:",
-      "        always-run: true",
-      "        scripts: [prepare.R]",
-      "        hooks: {pre: hooks/prepare.R}"
+      "      model: {steps: fit.R, always-run: true, hooks: {pre: stage.R}}",
+      "  report: {steps: plot.R}",
+      "build:",
+      "  git: false",
+      "  hooks: {pre: begin.R, post: finish.R}",
+      "  steps: [first.R, {pipeline: analysis}, between.R, {pipeline: report}, last.R]",
+      "dev: {hooks: {pre: dev.R}}"
     ))
-    expect_identical(unname(.pipeline_plan("dev")$scripts), "prepare.R")
-    expect_null(.pipeline_plan("dev")$stages[[1L]]$pre)
-    expect_identical(
-      .pipeline_plan("build")$stages[[1L]]$pre,
-      "hooks/prepare.R"
+    trace <- function(expr, expected) {
+      unlink("trace")
+      expect_true(expr)
+      expect_identical(readLines("trace"), expected)
+    }
+    trace(
+      projr_build_dev(project = project),
+      c("dev", "first", "fit", "between", "plot", "last")
     )
-    withr::local_envvar(PROJR_PIPELINE = "analysis")
-    expect_identical(.pipeline_plan("dev")$stages[[1L]]$pre, "hooks/prepare.R")
+    trace(
+      projr_build_dev(project = project, pipeline = "analysis"),
+      c("dev", "pre", "stage", "fit", "post")
+    )
+    trace(projr_build_dev(project = project, steps = character()), "dev")
+    trace(
+      projr_build_dev(
+        project = project,
+        steps = list("last.R", list(pipeline = "report"))
+      ),
+      c("dev", "last", "plot")
+    )
+    writeLines("dev: {steps: [{pipeline: analysis}]}", "_projr-local.yml")
+    trace(
+      projr_build_dev(project = project),
+      c("dev", "pre", "stage", "fit", "post")
+    )
+    trace(
+      projr_build_patch(project = project),
+      c(
+        "begin",
+        "pre",
+        "first",
+        "stage",
+        "fit",
+        "between",
+        "plot",
+        "last",
+        "finish",
+        "post"
+      )
+    )
+    expect_identical(projr_buildlog()$pipeline$name, c("analysis", "report"))
+    trace(
+      projr_build_patch(project = project, steps = character()),
+      c("begin", "finish")
+    )
+    expect_length(projr_buildlog()$pipeline$name, 0L)
+  })
+})
+
+test_that("outer globs share matches across pipelines and keep explicit repeats", {
+  project <- .test_pipeline_project()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    file.create("a.R", "b.R", "c.R")
+    .test_pipeline_config(c(
+      "pipelines:",
+      "  middle: {steps: [b.R, a.R]}",
+      "build: {steps: ['a*.R', c.R, {pipeline: middle}, '*a.R', c.R]}"
+    ))
+    nodes <- .stage_plan(.pipeline_plan("build"))
+    expect_identical(
+      basename(unlist(lapply(nodes, `[[`, "scripts"), use.names = FALSE)),
+      c("a.R", "c.R", "b.R", "a.R", "c.R")
+    )
+  })
+})
+
+test_that("replay preserves parallel branch vectors and explicit empty steps", {
+  project <- .test_pipeline_project()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .test_pipeline_config("build: {steps: old.R}")
+    branch <- list(steps = c("a.R", "b.R"), writes = c("cache", "output"))
+    steps <- list(list(parallel = list(branch, "c.R")))
+    replay <- function(value) {
+      text <- jsonlite::toJSON(
+        list(
+          version = "v1",
+          pipeline = list(name = character(), steps = value)
+        ),
+        auto_unbox = TRUE,
+        null = "null"
+      )
+      .reproduce_steps(.buildlog_for_consumer(.buildlog_parse_record(
+        text,
+        "v1"
+      )))
+    }
+    withr::local_envvar(c(PROJR_REPRODUCE_PIPELINE = replay(steps)))
+    expect_identical(.steps_selection("build"), steps)
+    expect_identical(
+      unname(.scripts_get_specified(NULL, "patch", NULL)),
+      c("a.R", "b.R", "c.R")
+    )
+    expect_identical(.reproduce_steps(list()), NA_character_)
+    withr::local_envvar(c(PROJR_REPRODUCE_PIPELINE = replay(NULL)))
+    expect_null(.steps_selection("build"))
+    withr::local_envvar(c(PROJR_REPRODUCE_PIPELINE = replay(character())))
+    expect_identical(.scripts_get_specified(NULL, "patch", NULL), character())
+  })
+})
+
+test_that("plain pipelines keep a project render at its last selected chapter", {
+  project <- .test_pipeline_project()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    file.create("first.qmd", "second.qmd", "fit.R", "scratch.R")
+    writeLines("project: {type: default}", "_quarto.yml")
+    .test_pipeline_config(c(
+      "pipelines:",
+      "  middle: {steps: fit.R}",
+      "build: {steps: [first.qmd, {pipeline: middle}, second.qmd]}"
+    ))
+    plan <- function(steps = NULL) {
+      nodes <- .stage_plan(.pipeline_plan("build", steps))
+      .build_planned_engines(nodes, NULL, "patch", NULL)
+    }
+    expect_identical(
+      plan(),
+      list(
+        r = as.character(.path_get("fit.R")),
+        quarto_project = c("first.qmd", "second.qmd")
+      )
+    )
+    expect_identical(
+      plan(list(
+        list(pipeline = "middle"),
+        list(parallel = "scratch.R"),
+        "!scratch.R"
+      )),
+      list(r = as.character(.path_get("fit.R")))
+    )
   })
 })

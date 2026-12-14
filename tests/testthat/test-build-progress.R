@@ -14,7 +14,7 @@ test_that("development and production report the actions they run", {
           "  cache: {path: cache}",
           "  output: {path: results}",
           "build:",
-          "  scripts: [analysis.R]",
+          "  steps: [analysis.R]",
           "  git: false",
           "  renv: false",
           "  hooks: {post: production.R}"
@@ -103,7 +103,7 @@ test_that("development and production report the actions they run", {
       }
 
       empty <- capture_messages(projr_build_dev(
-        scripts = character(),
+        steps = character(),
         project = project
       ))
       expect_true(any(grepl(
@@ -133,7 +133,7 @@ test_that("post-hook errors and interrupts keep their cause in the detailed log"
       writeLines(
         c(
           "directories: {cache: {path: cache}}",
-          "dev: {scripts: [], hooks: {post: hook.R}}"
+          "dev: {steps: [], hooks: {post: hook.R}}"
         ),
         "_projr.yml"
       )
@@ -225,7 +225,7 @@ test_that("failure to write history leaves the original build error intact", {
       writeLines(
         c(
           "directories: {cache: {path: cache}}",
-          "dev: {scripts: [analysis.R]}"
+          "dev: {steps: [analysis.R]}"
         ),
         "_projr.yml"
       )
@@ -265,7 +265,7 @@ test_that("the first failed script selection leaves the build log ignored", {
     {
       writeLines("directories: {cache: {path: cache}}", "_projr.yml")
       expect_error(
-        projr_build_dev(scripts = "absent.R", project = "."),
+        projr_build_dev(steps = "absent.R", project = "."),
         "absent.R"
       )
       expect_true(file.exists(".projr/logs/dev/history/builds.md"))

@@ -216,7 +216,7 @@ test_that("a selected registered local remote publishes the chosen content", {
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$github <- NULL
     config$build$dest <- list(send = list(content = "raw-data"))
     config$remotes$local <- list(
@@ -259,7 +259,7 @@ test_that("registered publishers send assets and metadata to the named repositor
   )
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$local <- NULL
     config$build$dest <- list(share = list(content = "raw-data"))
     config$remotes$github <- list(

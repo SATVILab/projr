@@ -22,15 +22,15 @@ The package uses YAML configuration (`_projr.yml`) for project settings.
 - `build.renv` - Snapshot mode for production builds. `auto` detects renv, `true` requests snapshots, and `false` disables them.
 - `build.git` - Git commit, push, add-untracked settings
 - `build.restrictions` - Build restrictions (e.g., branch restrictions)
-- `build.scripts` - Scripts to build (overrides auto-detection)
+- `build.steps` - Scripts to build (overrides auto-detection)
 - `build.hooks` - Pre/post build hooks
-- `dev.scripts` - Development-specific build scripts
+- `dev.steps` - Development-specific build scripts
 - `dev.hooks` - Development-specific hooks
 - `metadata.version-format` - Version string format
 
 ---
 
-## Build Scripts Configuration
+## Build Steps Configuration
 
 ### Purpose
 
@@ -41,23 +41,28 @@ Explicitly specify which documents/scripts to build instead of relying on automa
 ```yaml
 # Production build scripts
 build:
-  scripts:
-    - analysis.qmd
+  steps:
+    - prepare.R
+    - pipeline: study
     - report.qmd
+
+pipelines:
+  study:
+    steps: [analysis.R]
 
 # Development build scripts (exclusive override)
 dev:
-  scripts:
+  steps:
     - quick-test.qmd
 ```
 
 ### Key Points
 
-- `build.scripts` only accepts plain character vectors (no sub-keys or named lists)
-- A configured `dev.scripts` replaces `build.scripts` for dev builds.
-- Scripts specified in `_projr.yml` override `_quarto.yml` and `_bookdown.yml` configurations
-- Dev builds check the `scripts` argument, `dev.scripts`, `build.scripts`, then automatic engine detection.
-- Production builds check `build.scripts`, then automatic engine detection.
+- Use ordered step lists for build, dev, pipeline and stage selections. Parallel branch mappings use `steps` and optional `writes`.
+- Only build and dev lists may select pipelines. Expand each reference in place and each glob in definition order. Run a pipeline once at its first match. Apply exclusions only within their own list.
+- `dev.steps` replaces `build.steps` whole. When omitted, dev inherits the production sequence and skips pipeline and stage hooks. Explicit dev pipeline selections include them.
+- Run the mode's hooks first in each phase, then the selected pipelines' hooks in order.
+- For one build pass `steps` to replace the whole sequence or `pipeline` to run only the named pipelines. An empty step list skips all scripts, documents and pipelines. Separately configured lifecycle hooks still run.
 
 ---
 
@@ -162,10 +167,8 @@ projr_yml_restrictions_set(branch = "main", not_behind = FALSE)
 
 ## File Existence Validation
 
-Before a build starts, `.scripts_get()` resolves and validates the selected
-scripts. A development build uses the `scripts` argument, `dev.scripts`, then
-`build.scripts`. A production build uses `build.scripts`. With no selection,
-the build detects the rendering engine from the project.
+Validate the selected scripts, pipeline names and globs before hooks or
+file changes. With no selection, use automatic discovery.
 
 `.yml_hooks_check_exist()` validates the paths in `build.hooks` and `dev.hooks`.
 
@@ -180,15 +183,11 @@ The `projr_yml_check()` function validates the entire `_projr.yml` configuration
 - **Directories** - Directory labels, paths, ignore settings (labels must not end in `-empty`)
 - **Build settings** - Git, dest, and label configurations
 - **Build restrictions** - build.restrictions.branch is logical or character
-- **Dev settings** - dev.scripts and dev.hooks keys
+- **Dev settings** - dev.steps and dev.hooks keys
 - **Metadata** - metadata.version-format
-- **Scripts** - build.scripts and dev.scripts are character vectors
+- **Steps** - ordered paths, globs, exclusions, parallel groups and pipeline references
 - **Hooks** - build.hooks and dev.hooks structure (pre/post/both stages)
 - **Cite** - build.cite is either logical or list with valid keys
-
-### Valid build.* Keys
-
-"dev-output", "script", "hooks", "scripts", "git", "github", "package", "local", "osf", "cite", "restrictions"
 
 ### When Adding New YAML Options
 
@@ -201,28 +200,27 @@ The `projr_yml_check()` function validates the entire `_projr.yml` configuration
 ## Code Examples
 
 ```yaml
-# Correct: Simple character vectors for scripts
+# Ordered steps and phase hooks
 build:
-  scripts:
+  steps:
     - analysis.qmd
     - report.Rmd
-
-# Correct: Hooks with different stages
-build:
   hooks:
     pre:
       - setup.R
     post:
       - cleanup.R
 
-# Incorrect: Don't add sub-keys under build.scripts
+```
+
+The following example fails validation because both lists contain unsupported mappings.
+
+```yaml
+# Invalid path mapping
 build:
-  scripts:
+  steps:
     - path: analysis.qmd  # Wrong!
       title: "Analysis"  # Wrong!
-
-# Incorrect: Don't create nested structures for hooks
-build:
   hooks:
     pre:
       - path: setup.R  # Wrong!
@@ -233,9 +231,9 @@ build:
 
 ## Common Pitfalls
 
-- Don't add sub-keys under `build.scripts` - it only accepts plain vectors
+- Use plain paths for script entries.
 - Don't create nested structures for hooks - they're simple character vectors
-- Remember `dev.scripts` is exclusive (no fallback to `build.scripts`)
+- Distinguish omitted `dev.steps` from an explicit empty list.
 - Remember `build.hooks` are ignored in dev runs; use `dev.hooks` for dev-specific hooks
 - File paths in scripts/hooks are relative to project root
 - Directory labels must not end in `-empty` (e.g., `output-empty` is invalid)

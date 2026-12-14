@@ -161,7 +161,7 @@ test_that("native Pandoc and Typst outputs collect from nested sources", {
     writeLines("# Native Markdown", "reports/note.md")
     writeLines("= Native Typst", "reports/note.typ")
     projr_build_dev(
-      scripts = c("reports/note.typ", "reports/note.md"),
+      steps = c("reports/note.typ", "reports/note.md"),
       project = root
     )
     expect_setequal(
@@ -187,7 +187,7 @@ test_that("document sources and user rules survive ignores for successful and fa
         build = list(
           git = FALSE,
           renv = FALSE,
-          scripts = c("README.md", "nested/report.tex")
+          steps = c("README.md", "nested/report.tex")
         )
       ),
       "_projr.yml"

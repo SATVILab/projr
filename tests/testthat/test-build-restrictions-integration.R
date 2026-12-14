@@ -21,16 +21,16 @@ test_that("development builds run with and without a branch restriction", {
       # Set up build scripts
       projr_yml_git_set(commit = FALSE, push = FALSE)
       yml <- .yml_get("default")
-      yml[["build"]][["scripts"]] <- "test-script.Rmd"
+      yml[["build"]][["steps"]] <- "test-script.Rmd"
       .yml_set(yml, "default")
 
       # Dev builds are not restricted (only output builds are)
       # So all these should work regardless of restrictions
-      expect_no_error(projr_build_dev(scripts = "test-script.Rmd"))
+      expect_no_error(projr_build_dev(steps = "test-script.Rmd"))
 
       # Restrict to different branch - dev build still works
       projr_yml_restrictions_set(branch = "different-branch")
-      expect_no_error(projr_build_dev(scripts = "test-script.Rmd"))
+      expect_no_error(projr_build_dev(steps = "test-script.Rmd"))
 
       # Remove restrictions
       projr_yml_restrictions_set(branch = TRUE)
@@ -99,7 +99,7 @@ test_that("production checks both one-off archives before publishing or running 
           cache = list(path = "_cache")
         ),
         remotes = list(local = list(reader = list(path = "reference"))),
-        build = list(git = FALSE, scripts = "analysis.R")
+        build = list(git = FALSE, steps = "analysis.R")
       )
       dir.create("inputs")
       writeLines("original", "inputs/sample.txt")
@@ -199,7 +199,7 @@ test_that("an explicit read-only restriction distinguishes completed and propose
         ),
         build = list(
           git = FALSE,
-          scripts = "analysis.R",
+          steps = "analysis.R",
           dest = list(publisher = list(content = "raw-data")),
           restrictions = list(not_behind_remote = "baseline", rule = "base")
         )
@@ -268,7 +268,7 @@ test_that("a publication claim is reported before scripts even without a version
       remotes = list(local = list(archive = list(path = "_archive"))),
       build = list(
         git = FALSE,
-        scripts = "analysis.R",
+        steps = "analysis.R",
         dest = "archive",
         restrictions = list(not_behind_remote = FALSE)
       )

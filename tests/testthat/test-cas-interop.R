@@ -23,7 +23,7 @@ test_that("projcli and projr publish and restore each other's configured CAS arc
             )
           )
         ),
-        build = list(scripts = list(), git = FALSE, dest = "snapshots")
+        build = list(steps = list(), git = FALSE, dest = "snapshots")
       ),
       file.path(project, "_projr.yml"),
       auto_unbox = TRUE,

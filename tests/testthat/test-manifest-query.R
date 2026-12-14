@@ -890,7 +890,7 @@ test_that("rewinding VERSION leaves comparisons on the highest completed builds"
   writeLines(
     c(
       "directories: {raw-data: {path: raw}}",
-      "build: {git: false, renv: never, scripts: []}"
+      "build: {git: false, renv: never, steps: []}"
     ),
     "_projr.yml"
   )

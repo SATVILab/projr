@@ -5,7 +5,7 @@
 \title{Build dev project}
 \usage{
 projr_build_dev(
-  scripts = NULL,
+  steps = NULL,
   bump = FALSE,
   args_engine = list(),
   profile = NULL,
@@ -17,7 +17,7 @@ projr_build_dev(
 )
 }
 \arguments{
-\item{scripts}{Character vector of paths or a list of script selections.
+\item{steps}{Character vector of paths or a list of script selections.
 Paths or glob patterns for scripts to build, relative to the project root
 or absolute. Supported types are \code{.R} and \code{.py} scripts and \code{.Rmd}, \code{.qmd},
 \code{.ipynb}, \code{.typ}, \code{.tex} and \code{.md} documents. Select \code{.typ}, \code{.tex} and
@@ -27,15 +27,15 @@ settings. Python scripts use the project's \code{.venv} when \code{build.python}
 selects an environment. Otherwise they use \code{PROJR_PYTHON},
 \code{settings.python.path}, \code{python3} or \code{python}, in that order.
 Prefix a pattern with \code{!} to exclude matches. Use an empty
-character vector or \code{""} to skip running scripts. With a pipeline
-selected, these scripts take the place of \code{dev.scripts} and combine with
-the pipeline's; add \code{pipeline = FALSE} to run only them. The default, \code{NULL},
-checks \code{dev.scripts} and then \code{build.scripts}. If neither is set, a
+character vector to skip all steps, including pipelines. A one-off selection
+replaces the entire configured list. With \code{NULL}, use \code{dev.steps}, then
+\code{build.steps}. Inherited pipelines skip their hooks in development. Explicitly
+selected pipelines run theirs. If neither sequence is set, a
 Quarto or Bookdown project renders before automatically detected R and
 Python scripts.
 Without a project, scripts are detected in the project root and run
 alphabetically. When every entry is an exclusion, use these automatic rules
-and skip the matching files. In a YAML scripts list, use an entry such
+and skip the matching files. In a YAML steps list, use an entry such
 as \code{- exclude: scratch.R} or a quoted string such as \code{"!scratch.R"}.
 A \code{parallel} list entry groups independent branches of R or Python scripts.
 Each branch runs its scripts in order. Enable concurrent branches with
@@ -69,14 +69,9 @@ Quarto renders in the foreground so later scripts and hooks see its output.}
 overrides that variable and the \code{profile} key in \verb{_projr-local.yml} and
 \verb{_projr.yml}.}
 
-\item{pipeline}{character.
-Names of pipelines under \code{pipelines} to run in order, or \code{FALSE} to run
-none. Entries can be globs; a glob's matches run in their order under
-\code{pipelines}, and each pipeline runs once.
-Overrides \code{build.pipeline} (or \code{dev.pipeline} for development builds) for
-this build. Inline \code{scripts} and \code{hooks}, and the \code{scripts} argument,
-still combine with it. Default is \code{NULL}, using the
-configured selection.}
+\item{pipeline}{Character vector. Run only the named pipelines, in order.
+Globs match definitions in declaration order. Each pipeline runs once.
+Use either \code{pipeline} or \code{steps} for a one-off selection.}
 
 \item{clear_output}{character.
 Retained for compatibility. Development builds never clear the final

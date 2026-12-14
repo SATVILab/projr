@@ -96,7 +96,7 @@ test_that("S3 primitives list, read, write, delete and claim", {
       ),
       build = list(
         git = FALSE,
-        scripts = list(),
+        steps = list(),
         dest = list(store = list(content = list("raw-data", "output")))
       )
     ),
@@ -185,7 +185,7 @@ test_that("S3 retries a shared latest publication after payload and close failur
     'writeLines(readLines("_raw_data/a.txt"), projr::projr_path_get("output", "result"))',
     "analysis.R"
   )
-  config$build$scripts <- "analysis.R"
+  config$build$steps <- "analysis.R"
   yaml::write_yaml(config, "_projr.yml")
   git <- function(...) processx::run("git", c(...))
   upstream <- withr::local_tempdir()

@@ -237,7 +237,7 @@ test_that("projr_restore_repo restores exact version, earlier unchanged snapshot
       )
     )
     config$build$dest <- "archive"
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$git <- list(commit = TRUE, push = FALSE)
     .yml_set(config)
 

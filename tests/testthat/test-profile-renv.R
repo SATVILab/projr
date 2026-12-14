@@ -66,7 +66,7 @@ test_that("profile.renv validates before modifying files and scopes child R sess
       writeLines(
         c(
           "directories: {cache: {path: _tmp}, output: {path: _output}}",
-          "build: {scripts: [], git: false}"
+          "build: {steps: [], git: false}"
         ),
         "_projr.yml"
       )
@@ -78,7 +78,7 @@ test_that("profile.renv validates before modifying files and scopes child R sess
         c(
           "profile: {renv: missing}",
           "directories: {cache: {path: _tmp}, output: {path: _output}}",
-          "build: {scripts: [], git: false}"
+          "build: {steps: [], git: false}"
         ),
         "_projr.yml"
       )
@@ -109,7 +109,7 @@ test_that("profile.renv validates before modifying files and scopes child R sess
         c(
           "profile: {renv: analysis}",
           "directories: {cache: {path: _tmp}, output: {path: _output}}",
-          "build: {scripts: [check.R], git: false}"
+          "build: {steps: [check.R], git: false}"
         ),
         "_projr.yml"
       )
@@ -175,7 +175,7 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
           "  output: {path: _output}",
           "  docs: {path: docs}",
           "build:",
-          "  scripts: [analysis.R]",
+          "  steps: [analysis.R]",
           "  renv: pre-and-post",
           "  readme: false",
           "  git: {commit: true, add-untracked: true, push: false}"

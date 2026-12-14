@@ -244,7 +244,7 @@ test_that("root-level docs is rejected and nested archive overlap is blocked", {
     config$remotes$local$archive$path <- "_archive"
     config$build$git <- FALSE
     config$build$renv <- "never"
-    config$build$scripts <- list()
+    config$build$steps <- list()
     yaml::write_yaml(config, "_projr.yml")
     fs::dir_create(c("_output", "docs"))
     writeLines("result", "_output/result.txt")
@@ -284,7 +284,7 @@ test_that("a latest publication stops before deleting a nested CAS store", {
       build = list(
         git = FALSE,
         renv = "never",
-        scripts = list(),
+        steps = list(),
         dest = list(archive = list(content = "raw-data"))
       )
     )
@@ -300,7 +300,7 @@ test_that("a latest publication stops before deleting a nested CAS store", {
     expect_gt(length(objects), 0L)
     hashes <- tools::md5sum(objects)
     config$build$hooks <- list(pre = "pre.R")
-    config$build$scripts <- "run.R"
+    config$build$steps <- "run.R"
     yaml::write_yaml(config, "_projr.yml")
     writeLines('writeLines("ran", "hook-ran")', "pre.R")
     writeLines('writeLines("ran", "script-ran")', "run.R")
@@ -476,7 +476,7 @@ test_that("a versioned diff protects CAS stores and checkouts in its destination
         "build:",
         "  git: false",
         "  renv: never",
-        "  scripts: []",
+        "  steps: []",
         "  dest: {archive: {content: [raw-data]}}"
       ),
       "_projr.yml"

@@ -37,8 +37,8 @@ The merged configuration takes each value from the highest layer that sets it:
 Mappings merge key by key, so a profile can change one setting and keep the
 rest. Scalars and lists, including lists of mappings, replace the lower value. The
 following keys always replace lower layers whole, including with an empty
-list (`[]`): `files.<group>.paths`, `build.scripts`, `dev.scripts`, `build.pipeline`, `dev.pipeline`,
-`pipelines.<name>.scripts`, `pipelines.<name>.stages.<stage>.scripts`,
+list (`[]`): `files.<group>.paths`, `build.steps`, `dev.steps`,
+`pipelines.<name>.steps`, `pipelines.<name>.stages.<stage>.steps`,
 `build.dest`, `build.source`, `dev.clear-staging`, `build.restrictions.not_behind_remote`,
 `comp.repos` and `comp.projects`. In the tables below, these keys are marked
 **replaced whole**.
@@ -105,21 +105,21 @@ parameters:                        # free-form values for projr_par_get()
   seed: 42
 
 build:
-  scripts:                         # replaced whole; [] runs nothing
+  steps:                           # replaced whole; [] skips all steps
     - prepare.R
     - exclude: scratch.R           # or "!scratch.R"
     - parallel:
         - fit-a.R
         - [fit-b.R, summarise-b.R]
-        - scripts: [fit-c.py]
+        - steps: [fit-c.py]
           writes: [output]
+    - pipeline: primary
     - report.qmd
   hooks:
     pre: hooks/check.R             # string or list; .R or .py
     post-output: hooks/tidy.R      # before outputs are hashed
     post: [hooks/record.R]
     both: hooks/log.R
-  pipeline: primary                # replaced whole; name, glob, list, false or []
   git:                             # or true | false
     commit: true                   # default true
     add-untracked: true            # default true
@@ -160,21 +160,20 @@ build:
       conflict: error              # error | local | remote
 
 dev:
-  scripts: [prepare.R]             # replaced whole; default build.scripts
+  steps: [prepare.R]               # replaced whole; default build.steps
   hooks:
     pre: hooks/dev-setup.R
-  pipeline: false                  # replaced whole; default build.pipeline's scripts
   clear-old-builds: false          # default false
   clear-staging: true              # boolean or regex sequence; default true
 
 pipelines:
   primary:
-    scripts: [prepare.R, report.qmd]  # replaced whole
-    hooks: {pre: hooks/check.R}       # pre | post-output | post | both
+    steps: [summarise.R]           # replaced whole
+    hooks: {pre: hooks/check.R}    # pre | post-output | post | both
   staged:
-    stages:                        # instead of scripts
+    stages:                        # instead of steps
       fit:
-        scripts: [fit.R]           # required; replaced whole
+        steps: [fit.R]             # required; replaced whole
         inputs: [raw-data]         # directory labels
         outputs: [output]          # required unless always-run
         files: [R/helpers.R]       # extra dependency paths or globs
@@ -305,8 +304,8 @@ ignored in `.Rbuildignore` by default, and `projr_ignore_auto()` scans them for
 document outputs and intermediates, including documents a build does not run.
 projr never hashes, stages, clears or archives them, and they cannot be stage
 inputs or outputs. Refer to a file in one as `"@<label>/<path>"` (quoted, as
-it starts with `@`) in `build.scripts`, `dev.scripts`, hooks, pipeline scripts
-and stage `scripts`, `hooks` and `files`.
+it starts with `@`) in `build.steps`, `dev.steps`, hooks, pipeline scripts
+and stage `steps`, `hooks` and `files`.
 See [directory declarations](configuration.html#directory-declarations).
 
 | Key | Values | Default | Notes |
@@ -338,7 +337,7 @@ files:
     paths: [{survey: survey.csv}, metadata/codebook.csv]
   output-model: [results.csv, figures/model.png]
 build:
-  scripts: analysis.R
+  steps: analysis.R
 ```
 
 Each group gets its own history and archive label, here `files-raw` and
@@ -393,12 +392,11 @@ These keys apply to production builds unless the notes say otherwise.
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `build.scripts` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` runs no scripts. Also used by development builds without `dev.scripts`. |
+| `build.steps` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` skips all scripts, documents and pipelines. Also used by development builds without `dev.steps`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
 | `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
 | `build.hooks.post` | As `pre` | None | Runs after the build is published, with the project at the completed build version. A failure here is reported but does not fail the build. |
 | `build.hooks.both` | As `pre` | None | Runs in `pre` and `post`. |
-| `build.pipeline` | Pipeline name, glob, list of these, `false` or `[]` | None | **Replaced whole.** Selects [pipelines](#pipelines). `false` or `[]` selects none. |
 | `build.readme` | `true`, `false` | `true` | Renders the root `README.Rmd`. |
 | `build.execute-notebooks` | `true`, `false` | `true` | Executes Jupyter notebooks. Applies to both build modes. |
 | `build.clear-output` | `pre`, `post`, `never` | `never` | When production builds clear final `output` directories. `post` removes pre-existing files that are unchanged after scripts run. Ordinary `cache` directories persist. |
@@ -407,16 +405,22 @@ These keys apply to production builds unless the notes say otherwise.
 | `build.python.manager` | `uv`, `requirements` | Required when enabled | Uses `pyproject.toml` and `uv.lock`, or `requirements.txt` and `requirements.lock`, respectively. |
 | `build.python.snapshot` | `pre`, `post`, `pre-and-post`, `never` | `pre-and-post` | Production snapshot phases. `never` requires an existing lock matching the installed dependencies. |
 
-A script entry is one of:
+A step can be any of the following.
 
 - a path or glob to an `.R`, `.py`, `.qmd`, `.Rmd` or `.ipynb` file (also
-  `.typ`, `.tex` and `.md` by explicit path or extension-specific glob);
-- `exclude: <path or glob>`, or a quoted string starting with `!`;
+  `.typ`, `.tex` and `.md` by explicit path or extension-specific glob).
+- `exclude: <path or glob>`, or a quoted string starting with `!`.
+- `pipeline: <name or glob>` in build or dev lists only. Each
+  [pipeline](#pipelines) runs at its first match.
 - `parallel:` followed by a list of branches. Each branch is an `.R`/`.py`
   script or standalone `.Rmd`/`.qmd` document, a list of these run in order, or
-  a mapping with `scripts` and optional `writes` (output or cache labels the
+  a mapping with `steps` and optional `writes` (output or cache labels the
   branch writes exclusively). Quarto and Bookdown project documents stay
   outside parallel groups.
+
+Exclusions apply within their own list before pipeline expansion.
+An exclusion-only list filters automatic discovery. A pipeline reference
+alongside exclusions suppresses discovery.
 
 See [build scripts](scripts-and-hooks.html#build-scripts) and
 [build hooks](scripts-and-hooks.html#build-hooks).
@@ -512,9 +516,8 @@ takes precedence over the same setting for the whole of `build.source`, then
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `dev.scripts` | As `build.scripts` | `build.scripts` | **Replaced whole.** The `scripts` argument of `projr_build_dev()` takes precedence. |
+| `dev.steps` | As `build.steps` | `build.steps` | **Replaced whole.** Inheriting the production sequence skips pipeline and stage hooks. Explicit pipeline selections include them. |
 | `dev.hooks.pre`, `dev.hooks.post-output`, `dev.hooks.post`, `dev.hooks.both` | As `build.hooks` | None | Development builds ignore `build.hooks`. |
-| `dev.pipeline` | As `build.pipeline` | Scripts of `build.pipeline` | **Replaced whole.** When inherited, the pipeline's hooks do not run. |
 | `dev.clear-old-builds` | `true`, `false` | `false` | Deletes earlier build folders after a successful development build. |
 | `dev.clear-staging` | Boolean, regular expression string or sequence | `true` | Replaced whole by profiles. Selects directories in the current development staging folder to clear before running scripts. `false` or `[]` retains them. Positive expressions select subtrees; quoted `!` expressions protect subtrees, including nested exclusions. Only exclusions start with default eligible directories. |
 
@@ -659,24 +662,26 @@ and [inputs from a URL or Zenodo](configuration.html#inputs-from-a-url-or-zenodo
 ## `pipelines`
 
 `pipelines.<name>` defines a named pipeline. Names cannot contain `:` or `,`.
-Each pipeline has either `scripts` or `stages`, not both. Select pipelines
-with `build.pipeline`, `dev.pipeline` or the `pipeline` argument. See
+Define either `steps` or `stages`. Put `- pipeline: primary` in `build.steps`
+or `dev.steps` to run `primary` at that position. Globs expand in definition
+order. Unknown names and unmatched globs are errors. See
 [named pipelines](scripts-and-hooks.html#named-pipelines) and
 [dependency-aware stages](scripts-and-hooks.html#dependency-aware-stages).
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `pipelines.<name>.scripts` | As `build.scripts` | None | **Replaced whole.** |
+| `pipelines.<name>.steps` | Paths, globs, exclusions and parallel groups | None | **Replaced whole.** |
 | `pipelines.<name>.hooks.pre`, `.post-output`, `.post`, `.both` | Path or list | None | Build-wide hooks, as under `build.hooks`. |
-| `pipelines.<name>.stages.<stage>.scripts` | As `build.scripts` | None | Required. **Replaced whole.** Stage names cannot contain `:` or `,`. |
+| `pipelines.<name>.stages.<stage>.steps` | Paths, globs, exclusions and parallel groups | None | Required. **Replaced whole.** Stage names cannot contain `:` or `,`. |
 | `pipelines.<name>.stages.<stage>.inputs` | List of directory labels | None | |
 | `pipelines.<name>.stages.<stage>.outputs` | List of directory labels | None | Required unless `always-run: true`. Each label has one producing stage. |
 | `pipelines.<name>.stages.<stage>.files` | List of paths or globs | None | Extra dependencies. Each entry must match a file. |
 | `pipelines.<name>.stages.<stage>.hooks.pre`, `.post`, `.both` | Path or list | None | Run around the stage. |
 | `pipelines.<name>.stages.<stage>.always-run` | `true`, `false` | `false` | Runs the stage even when its signature matches. |
 
-Inline `build`/`dev` scripts and hooks combine with the selected pipelines:
-entries keyed before `pipeline` run first, entries keyed after it run last.
+In each phase, build or dev hooks run first, then selected pipeline hooks
+in selection order. Each hook runs once per phase. Moving mapping keys
+does not change execution order.
 
 ## `settings`
 
@@ -786,8 +791,8 @@ See `vignette("environment")` for the full list of environment variables.
 | `PROJR_PYTHON` | `settings.python.path` | Path or command for one run. |
 | `QUARTO_PATH` | Quarto CLI discovery | Path to the `quarto` executable when rendering or inspecting via the CLI fallback. |
 | `RENV_PROFILE` | `profile.renv` | Single renv profile name (or `"default"`). |
-| `pipeline` build argument | `build.pipeline`, `dev.pipeline` | `pipeline = FALSE` selects none. |
-| `scripts` argument of `projr_build_dev()` | `dev.scripts`, `build.scripts` | With a pipeline, replaces the inline scripts. |
+| `pipeline` build argument | `dev.steps`, `build.steps` | Runs only the supplied pipeline names or globs. Cannot be combined with `steps`. |
+| `steps` build argument | `dev.steps`, `build.steps` | Replaces the entire selection. `character()` skips scripts, documents and pipelines. |
 | `clear_output` build argument | `PROJR_CLEAR_OUTPUT`, `build.clear-output` | Production builds only. Development builds ignore this argument. |
 | `clear_staging` argument of `projr_build_dev()` | `dev.clear-staging` | `NULL` uses the active configuration, falling back to `true`. |
 | `PROJR_CLEAR_OUTPUT` | `build.clear-output` | `pre`, `post` or `never`; production builds only. |

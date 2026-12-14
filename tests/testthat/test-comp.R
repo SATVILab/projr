@@ -177,7 +177,7 @@ test_that("compendium reports read producer inputs across moves and retries", {
       "  git: false",
       "  dest: {store: {content: [output]}}",
       "dev:",
-      "  scripts: analysis.R"
+      "  steps: analysis.R"
     ),
     file.path(analysis, "_projr.yml")
   )
@@ -203,7 +203,7 @@ test_that("compendium reports read producer inputs across moves and retries", {
       "      mode: direct",
       "      content: {raw-data: output}",
       "dev:",
-      "  scripts: report.R"
+      "  steps: report.R"
     ),
     file.path(report, "_projr.yml")
   )

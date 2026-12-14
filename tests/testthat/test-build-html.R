@@ -141,7 +141,7 @@ test_that("standalone R Markdown and Quarto collect _files/ when self-contained-
 
   # Default (true): self-contained HTML, no _files directory collected
   write_rmd("output: html_document")
-  config$build$scripts <- "report-rmd.Rmd"
+  config$build$steps <- "report-rmd.Rmd"
   config$settings <- NULL
   .yml_set(config)
   projr_build_dev(project = project)
@@ -197,7 +197,7 @@ test_that("standalone R Markdown and Quarto collect _files/ when self-contained-
       ),
       "report-qmd.qmd"
     )
-    config$build$scripts <- "report-qmd.qmd"
+    config$build$steps <- "report-qmd.qmd"
     config$settings <- list("self-contained-html" = FALSE)
     .yml_set(config)
     unlink(docs_dir, recursive = TRUE)

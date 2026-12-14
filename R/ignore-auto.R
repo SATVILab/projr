@@ -118,9 +118,9 @@ projr_ignore_auto <- function() {
       if ("stages" %in% names(pipeline) && is.list(pipeline[["stages"]])) {
         return(unlist(
           lapply(pipeline[["stages"]], function(stage) {
-            if (is.list(stage) && !is.null(stage[["scripts"]])) {
+            if (is.list(stage) && !is.null(stage[["steps"]])) {
               tryCatch(
-                .yml_scripts_normalize(stage[["scripts"]], "stages.scripts"),
+                .yml_scripts_normalize(stage[["steps"]], "stages.steps"),
                 error = function(e) character()
               )
             }
@@ -128,9 +128,9 @@ projr_ignore_auto <- function() {
           use.names = FALSE
         ))
       }
-      if (!is.null(pipeline[["scripts"]])) {
+      if (!is.null(pipeline[["steps"]])) {
         tryCatch(
-          .yml_scripts_normalize(pipeline[["scripts"]], "pipelines.scripts"),
+          .yml_scripts_normalize(pipeline[["steps"]], "pipelines.steps"),
           error = function(e) character()
         )
       }

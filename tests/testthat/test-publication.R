@@ -62,7 +62,7 @@ test_that("a local destination records each publication", {
       remotes = list(local = list(store = list(path = archive))),
       build = list(
         git = FALSE,
-        scripts = list(),
+        steps = list(),
         dest = list(store = list(content = list("raw-data", "output")))
       )
     ),
@@ -527,7 +527,7 @@ test_that("damaged history at a destination stops the build before it runs", {
       remotes = list(local = list(store = list(path = archive))),
       build = list(
         git = FALSE,
-        scripts = list("analysis.R"),
+        steps = list("analysis.R"),
         dest = list(store = list(content = list("raw-data")))
       )
     ),
@@ -571,7 +571,7 @@ test_that("two remotes sharing a destination publish in one build", {
       ),
       build = list(
         git = FALSE,
-        scripts = list("analysis.R"),
+        steps = list("analysis.R"),
         dest = list(
           first = list(content = list("raw-data")),
           second = list(content = list("output"))
@@ -609,7 +609,7 @@ test_that("a stale production build preserves the winning publication byte for b
       remotes = list(
         local = list(shared = list(path = archive, structure = layout))
       ),
-      build = list(scripts = list(), git = FALSE, dest = "shared")
+      build = list(steps = list(), git = FALSE, dest = "shared")
     )
     for (project in c(winner, loser)) {
       yaml::write_yaml(config, file.path(project, "_projr.yml"))
@@ -632,7 +632,7 @@ test_that("a stale production build preserves the winning publication byte for b
       local_mocked_bindings(.pub_claim = function(...) {
         # A nested build in a different checkout must preserve the outer
         # preflight. The publishing checkout still holds its build lock.
-        projr_build_dev(scripts = character(), project = winner)
+        projr_build_dev(steps = character(), project = winner)
         fs::file_move(saved, archive)
         acquire(...)
       })

@@ -20,7 +20,7 @@ test_that("writable build output stays separate from a local CAS store", {
   snapshot <- .test_cas_build_store(store)
   writeLines("writeLines('ran', 'hook-marker')", "hook.R")
   writeLines("writeLines('ran', 'script-marker')", "report.R")
-  steps <- list(scripts = "report.R", hooks = list(pre = "hook.R"))
+  steps <- list(steps = "report.R", hooks = list(pre = "hook.R"))
   config <- list(build = c(list(git = FALSE), steps), dev = steps)
 
   for (output in c("workspace", store, file.path(store, "objects"))) {
@@ -61,7 +61,7 @@ test_that("the active staging directory stays separate from a local CAS store", 
         output = list(path = "results")
       ),
       build = list(git = FALSE),
-      dev = list(scripts = "report.R", hooks = list(pre = "hook.R"))
+      dev = list(steps = "report.R", hooks = list(pre = "hook.R"))
     ),
     "_projr.yml"
   )
@@ -102,7 +102,7 @@ test_that("cleanup skips an old build directory containing a local CAS store", {
   yaml::write_yaml(
     list(
       directories = list(cache = list(path = "scratch", projr = TRUE)),
-      build = list(git = FALSE, scripts = list()),
+      build = list(git = FALSE, steps = list()),
       dev = list("clear-old-builds" = TRUE)
     ),
     "_projr.yml"
@@ -133,7 +133,7 @@ test_that("old-stage cleanup keeps unreadable directories and finishes the build
 
   yaml::write_yaml(
     list(
-      build = list(git = FALSE, scripts = list(), hooks = list(post = "post.R"))
+      build = list(git = FALSE, steps = list(), hooks = list(post = "post.R"))
     ),
     "_projr.yml"
   )
@@ -177,7 +177,7 @@ test_that("a moved CAS store blocks only its own output recovery", {
       ),
       build = list(
         git = list(commit = TRUE, push = FALSE, `add-untracked` = FALSE),
-        scripts = "report.R",
+        steps = "report.R",
         hooks = list(pre = "hook.R")
       )
     ),
@@ -274,7 +274,7 @@ test_that("an unreadable output blocks only its own recovery", {
         output = list(path = "results"),
         `output-independent` = list(path = "independent")
       ),
-      build = list(git = FALSE, renv = "never", scripts = "report.R")
+      build = list(git = FALSE, renv = "never", steps = "report.R")
     ),
     "_projr.yml"
   )

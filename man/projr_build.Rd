@@ -19,7 +19,7 @@ projr_build(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 
 projr_build_major(
@@ -33,7 +33,7 @@ projr_build_major(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 
 projr_build_minor(
@@ -47,7 +47,7 @@ projr_build_minor(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 
 projr_build_patch(
@@ -61,7 +61,7 @@ projr_build_patch(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  scripts = NULL
+  steps = NULL
 )
 }
 \arguments{
@@ -101,14 +101,9 @@ Quarto renders in the foreground so later scripts and hooks see its output.}
 overrides that variable and the \code{profile} key in \verb{_projr-local.yml} and
 \verb{_projr.yml}.}
 
-\item{pipeline}{character.
-Names of pipelines under \code{pipelines} to run in order, or \code{FALSE} to run
-none. Entries can be globs; a glob's matches run in their order under
-\code{pipelines}, and each pipeline runs once.
-Overrides \code{build.pipeline} (or \code{dev.pipeline} for development builds) for
-this build. Inline \code{scripts} and \code{hooks}, and the \code{scripts} argument,
-still combine with it. Default is \code{NULL}, using the
-configured selection.}
+\item{pipeline}{Character vector. Run only the named pipelines, in order.
+Globs match definitions in declaration order. Each pipeline runs once.
+Use either \code{pipeline} or \code{steps} for a one-off selection.}
 
 \item{archive_github}{\code{TRUE},\code{FALSE} orcharacter vector of
 directory labels.
@@ -165,14 +160,10 @@ may also need approval through \code{\link[=projr_path_allow]{projr_path_allow()
 exact pipeline-qualified names such as \code{"primary:fit"}. The default
 \code{FALSE} reuses stages whose declared inputs and outputs still match.}
 
-\item{scripts}{Character vector of paths or a list of script selections.
-Overrides \code{build.scripts} for this build (for \code{projr_build_dev()}, see its
-own \code{scripts} details). Use an empty character vector (\code{character()}) or
-\code{""} to skip running scripts and rendering documents—useful for recording
-and archiving raw-data snapshots without running the analysis. With a
-pipeline selected, these scripts take the place of \code{build.scripts} and
-combine with the pipeline's; add \code{pipeline = FALSE} to run only them.
-Default is \code{NULL}, using \code{build.scripts} (or automatic discovery).}
+\item{steps}{Character vector or list. Replace the entire configured sequence
+for this build. For example, \code{list("prepare.R", list(pipeline = "fit"), "report.qmd")}. Use \code{character()} to record a build without running steps.
+Lifecycle hooks remain independent. The default \code{NULL} uses \code{build.steps}
+or automatic discovery.}
 }
 \value{
 Invisibly returns \code{TRUE} when the build completes.

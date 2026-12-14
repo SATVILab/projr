@@ -176,7 +176,7 @@ test_that("development builds read a producer's selected run directly", {
     config$directories$`raw-data`$license <- "CC-BY"
     config$build$git <- FALSE
     config$build$source$analysis$mode <- "direct"
-    config$dev <- list(hooks = list(pre = "pre-hook.R"), scripts = "report.R")
+    config$dev <- list(hooks = list(pre = "pre-hook.R"), steps = "report.R")
     .yml_set(config)
     writeLines(
       c(

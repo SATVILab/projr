@@ -553,7 +553,7 @@ test_that("production build preflight stops before scripts when Git ignores buil
           "  output:",
           "    path: _output",
           "build:",
-          "  scripts:",
+          "  steps:",
           "    - run.R",
           "  git:",
           "    commit: true",
@@ -610,7 +610,7 @@ test_that("preflight handles negation rules, snapshot globs, and disabled Git co
           "  output:",
           "    path: _output",
           "build:",
-          "  scripts: []",
+          "  steps: []",
           "  git:",
           "    commit: true",
           "    push: false"
@@ -644,7 +644,7 @@ test_that("preflight handles negation rules, snapshot globs, and disabled Git co
           "  docs:",
           "    path: docs",
           "build:",
-          "  scripts: []",
+          "  steps: []",
           "  git:",
           "    commit: false"
         ),
@@ -673,7 +673,7 @@ test_that("production build preflight checks ignored build records with gert", {
           "  docs:",
           "    path: docs",
           "build:",
-          "  scripts: []",
+          "  steps: []",
           "  git:",
           "    commit: true",
           "    push: false"

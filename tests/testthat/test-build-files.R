@@ -13,7 +13,7 @@ test_that("files-only builds publish, restore and fetch exact project paths", {
       "  dest: archive",
       "  git: false",
       "  renv: never",
-      "  scripts: analysis.R"
+      "  steps: analysis.R"
     ),
     "_projr.yml"
   )
@@ -55,7 +55,7 @@ test_that("file outputs follow missing and rollback policies in both build modes
       "build:",
       "  git: false",
       "  renv: never",
-      "  scripts: analysis.R",
+      "  steps: analysis.R",
       "  hooks: {pre: check.R}"
     ),
     "_projr.yml"
@@ -112,7 +112,7 @@ test_that("virtual and physical output clearing respect virtual raw files", {
       "  raw: data/survey.csv",
       "directories:",
       "  output: {path: data}",
-      "build: {git: false, scripts: []}"
+      "build: {git: false, steps: []}"
     ),
     "_projr.yml"
   )
@@ -174,7 +174,7 @@ test_that("rechecking a declared file refuses a replaced parent symlink", {
         dest = "archive",
         git = FALSE,
         renv = "never",
-        scripts = list()
+        steps = list()
       )
     ),
     "_projr.yml"
@@ -232,7 +232,7 @@ test_that("a local latest destination checks only its selected file payloads", {
     ),
     build = list(
       git = FALSE,
-      scripts = list(),
+      steps = list(),
       dest = list(
         flat = list(content = "files-raw"),
         archive = list(content = "files-output")
@@ -307,7 +307,7 @@ test_that("build.source installs a producer file group before hooks", {
       "  source:",
       "    survey: {content: {files-raw: files-output}}",
       "dev:",
-      "  scripts: []",
+      "  steps: []",
       "  hooks: {pre: hook.R}"
     ),
     "_projr.yml"
@@ -328,7 +328,7 @@ test_that("a physical output and file group can publish the same collected file"
     c(
       "files: {output: results/table.csv}",
       "directories: {output: {path: results}}",
-      "build: {git: false, renv: never, scripts: analysis.R}"
+      "build: {git: false, renv: never, steps: analysis.R}"
     ),
     "_projr.yml"
   )
@@ -351,7 +351,7 @@ test_that("file groups leave script-selection errors in the build log", {
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
-    c("files: {raw: survey.csv}", "build: {git: false, scripts: missing.R}"),
+    c("files: {raw: survey.csv}", "build: {git: false, steps: missing.R}"),
     "_projr.yml"
   )
 
@@ -373,7 +373,7 @@ test_that("standalone render paths are reserved for docs collection", {
     c(
       "files: {output: report.pdf}",
       "directories: {docs: {path: docs}}",
-      "build: {git: false, scripts: report.Rmd}"
+      "build: {git: false, steps: report.Rmd}"
     ),
     "_projr.yml"
   )
@@ -395,7 +395,7 @@ test_that("rendering protects raw R Markdown intermediates before scripts run", 
     c(
       "directories: {docs: {path: docs}}",
       "files: {raw: report.knit.md}",
-      "build: {git: false, scripts: report.Rmd}"
+      "build: {git: false, steps: report.Rmd}"
     ),
     "_projr.yml"
   )
@@ -428,7 +428,7 @@ test_that("overlapping sources must agree even when only one producer changes", 
       "    first: {path: ../a, stage: dev}",
       "    second: {path: ../b, stage: dev}",
       "build:",
-      "  scripts: []",
+      "  steps: []",
       "  source:",
       "    first: {content: {files-raw-a: files-output}}",
       "    second: {content: {files-raw-b: files-output}}"
@@ -461,7 +461,7 @@ test_that("restore checks verify file groups and report unavailable archives", {
     c(
       "files: {raw: survey.csv}",
       "remotes: {local: {archive: {path: archive}}}",
-      "build: {git: false, dest: archive, scripts: []}"
+      "build: {git: false, dest: archive, steps: []}"
     ),
     "_projr.yml"
   )
@@ -492,7 +492,7 @@ test_that("build preflight rejects unsafe directory overlaps even without files 
       "  renv: never",
       "  clear-output: never",
       "  hooks: {pre: pre.R}",
-      "  scripts: analysis/results/run.R"
+      "  steps: analysis/results/run.R"
     ),
     "_projr.yml"
   )
@@ -514,7 +514,7 @@ test_that("build preflight rejects unsafe directory overlaps even without files 
       "  git: false",
       "  renv: never",
       "  clear-output: never",
-      "  scripts: analysis/run.R"
+      "  steps: analysis/run.R"
     ),
     "_projr.yml"
   )
@@ -539,14 +539,14 @@ test_that("build preflight protects declared stage input files inside docs or ou
       "build:",
       "  git: false",
       "  renv: never",
-      "  pipeline: primary",
+      "  steps: [{pipeline: primary}]",
       "  clear-output: post",
       "  hooks: {pre: pre.R}",
       "pipelines:",
       "  primary:",
       "    stages:",
       "      fit:",
-      "        scripts: fit.R",
+      "        steps: fit.R",
       "        files: [docs/params.txt]",
       "        outputs: [output]"
     ),
@@ -574,11 +574,11 @@ test_that("stage parameters can be raw files but not declared outputs", {
     "pipelines:",
     "  study:",
     "    stages:",
-    "      estimate: {scripts: run.R, files: [params.txt], outputs: [cache-fit]}",
+    "      estimate: {steps: run.R, files: [params.txt], outputs: [cache-fit]}",
     "build:",
     "  git: false",
     "  renv: never",
-    "  pipeline: study",
+    "  steps: [{pipeline: study}]",
     "  hooks: {pre: pre.R}"
   )
   writeLines(
@@ -612,7 +612,7 @@ test_that("only an active README render reserves intermediates and assets", {
     "build:",
     "  git: false",
     "  renv: never",
-    "  scripts: []",
+    "  steps: []",
     "  hooks: {pre: pre.R}"
   )
   for (path in c("README_cache/model.rds", "README.knit.md")) {
@@ -646,7 +646,7 @@ test_that("a README created by a pre-hook cannot overwrite a raw file", {
       "build:",
       "  git: false",
       "  renv: never",
-      "  scripts: []",
+      "  steps: []",
       "  hooks: {pre: pre.R}"
     ),
     "_projr.yml"
@@ -674,13 +674,13 @@ test_that("README preflight resolves stage input aliases before hooks", {
       "  study:",
       "    stages:",
       "      estimate:",
-      "        scripts: run.R",
+      "        steps: run.R",
       "        files: [alias/README.knit.md]",
       "        always-run: true",
       "build:",
       "  git: false",
       "  renv: never",
-      "  pipeline: study",
+      "  steps: [{pipeline: study}]",
       "  hooks: {pre: pre.R}"
     ),
     "_projr.yml"
@@ -705,15 +705,15 @@ test_that("stage globs follow files supplied by hooks and earlier stages", {
     "pipelines:",
     "  study:",
     "    stages:",
-    "      prepare: {scripts: prepare.R, always-run: true}",
+    "      prepare: {steps: prepare.R, always-run: true}",
     "      estimate:",
-    "        scripts: run.R",
+    "        steps: run.R",
     "        files: ['params*.txt']",
     "        always-run: true",
     "build:",
     "  git: false",
     "  renv: never",
-    "  pipeline: study"
+    "  steps: [{pipeline: study}]"
   )
   output <- "files: {output: {paths: [params-b.txt], missing: ignore}}"
   writeLines(c(config, "  hooks: {pre: pre.R}", output), "_projr.yml")
@@ -765,7 +765,7 @@ test_that("README preflight protects raw files behind nested companion links", {
   writeLines(
     c(
       "files: {raw: raw/plot-1.png}",
-      "build: {git: false, renv: never, scripts: [], hooks: {pre: pre.R}}"
+      "build: {git: false, renv: never, steps: [], hooks: {pre: pre.R}}"
     ),
     "_projr.yml"
   )
@@ -849,7 +849,7 @@ test_that("project preflight ignores documents excluded by script selection", {
       "  docs: {path: chapters}",
       "  output: {path: results}",
       "build:",
-      "  scripts:",
+      "  steps:",
       '    - "!chapters/old.Rmd"'
     ),
     "_projr.yml"
@@ -878,7 +878,7 @@ test_that("symlinked document exclusions match consistently across preflight, Bo
       "  docs: {path: chapters}",
       "  output: {path: results}",
       "build:",
-      "  scripts:",
+      "  steps:",
       '    - "!alias/old.Rmd"'
     ),
     "_projr.yml"

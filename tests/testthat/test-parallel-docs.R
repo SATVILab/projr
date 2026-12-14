@@ -27,7 +27,7 @@ test_that("parallel document validation enforces project boundaries and collisio
       git = FALSE,
       renv = "never",
       hooks = list(pre = "pre.R"),
-      scripts = list(list(parallel = c("report.Rmd", "other.qmd")))
+      steps = list(list(parallel = c("report.Rmd", "other.qmd")))
     )
   )
   yaml::write_yaml(config, "_projr.yml")
@@ -35,7 +35,7 @@ test_that("parallel document validation enforces project boundaries and collisio
   expect_identical(names(engines), c("rmd", "quarto_document"))
 
   # Same basename in different directories is allowed
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("dir-a/same.Rmd", "dir-b/same.Rmd")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -43,7 +43,7 @@ test_that("parallel document validation enforces project boundaries and collisio
   expect_identical(names(engines), c("rmd", "rmd"))
 
   # Same document in two branches is rejected
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("report.Rmd", "./report.Rmd")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -53,7 +53,7 @@ test_that("parallel document validation enforces project boundaries and collisio
   )
 
   # Same stem in same directory across branches is rejected (colliding intermediates)
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("report.Rmd", "report.qmd")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -68,7 +68,7 @@ test_that("parallel document validation enforces project boundaries and collisio
   expect_false(file.exists("hook-ran.txt"))
 
   # Notebooks remain rejected in parallel groups
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("note.ipynb", "init.R")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -79,7 +79,7 @@ test_that("parallel document validation enforces project boundaries and collisio
 
   # Quarto project members rejected in parallel, standalone Rmd allowed
   writeLines("project:\n  type: default\n", "_quarto.yml")
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("report.qmd", "init.R")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -93,7 +93,7 @@ test_that("parallel document validation enforces project boundaries and collisio
   )
   expect_false(file.exists("hook-ran.txt"))
 
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("report.Rmd", "other.Rmd")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -105,7 +105,7 @@ test_that("parallel document validation enforces project boundaries and collisio
 
   # Bookdown project members rejected in parallel, standalone qmd allowed
   writeLines("book_filename: book\n", "_bookdown.yml")
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("report.Rmd", "init.R")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -113,7 +113,7 @@ test_that("parallel document validation enforces project boundaries and collisio
     .engines_get(.scripts_get(NULL, "patch", NULL)),
     "cannot include Bookdown project documents"
   )
-  config$build$scripts <- list(list(
+  config$build$steps <- list(list(
     parallel = c("report.qmd", "other.qmd")
   ))
   yaml::write_yaml(config, "_projr.yml")
@@ -134,7 +134,7 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
   dir.create("dir-b")
 
   config <- .yml_get("default")
-  config$build$scripts <- list(
+  config$build$steps <- list(
     list(
       parallel = list(
         "report-a.Rmd",
@@ -289,7 +289,7 @@ test_that("failed parallel Rmd document kills sibling workers and names the docu
   withr::local_dir(project)
   config <- .yml_get("default")
   config$settings$parallel <- list(enabled = TRUE, workers = 2)
-  config$dev$scripts <- list(
+  config$dev$steps <- list(
     list(parallel = c("bad-doc.Rmd", "slow-doc.Rmd")),
     "after.R"
   )
@@ -349,7 +349,7 @@ test_that("standalone Quarto documents render sequentially and in parallel with 
   dir.create("sub-b")
 
   config <- .yml_get("default")
-  config$build$scripts <- list(
+  config$build$steps <- list(
     list(
       parallel = list(
         "doc-a.qmd",
@@ -510,7 +510,7 @@ test_that("failed parallel Quarto document kills sibling workers and names the d
   withr::local_dir(project)
   config <- .yml_get("default")
   config$settings$parallel <- list(enabled = TRUE, workers = 2)
-  config$dev$scripts <- list(
+  config$dev$steps <- list(
     list(parallel = c("bad-q.qmd", "slow-q.qmd")),
     "after.R"
   )
@@ -597,12 +597,12 @@ test_that("pipelines and stages with parallel documents validate and collect out
       stages = list(
         render = list(
           `always-run` = TRUE,
-          scripts = list(list(parallel = c("stage-a.Rmd", "stage-b.Rmd")))
+          steps = list(list(parallel = c("stage-a.Rmd", "stage-b.Rmd")))
         )
       )
     )
   )
-  config$dev <- list(pipeline = "reports")
+  config$dev <- list(steps = list(list(pipeline = "reports")))
   .yml_set(config)
 
   expect_true(projr_build_dev(project = project))
@@ -614,7 +614,7 @@ test_that("pipelines and stages with parallel documents validate and collect out
   config$pipelines$reports$stages$consume <- list(
     `always-run` = TRUE,
     inputs = "docs",
-    scripts = "after-stage.R"
+    steps = "after-stage.R"
   )
   .yml_set(config)
   expect_error(

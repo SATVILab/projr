@@ -94,7 +94,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
       return(top)
     }
     if (
-      nm == "scripts" &&
+      nm == "steps" &&
         ((length(parents) == 1L && parents %in% c("build", "dev")) ||
           (length(parents) == 2L && parents[[1L]] == "pipelines") ||
           (length(parents) == 4L &&
@@ -110,10 +110,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
         (nm %in% c("dest", "source") && identical(parents, "build")) ||
         (nm %in% c("repos", "projects") && identical(parents, "comp")) ||
         (nm == "paths" && length(parents) == 2L && parents[[1L]] == "files") ||
-        (nm == "clear-staging" && identical(parents, "dev")) ||
-        (nm == "pipeline" &&
-          length(parents) == 1L &&
-          parents %in% c("build", "dev"))
+        (nm == "clear-staging" && identical(parents, "dev"))
     ) {
       return(top)
     }

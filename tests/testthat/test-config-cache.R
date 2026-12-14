@@ -103,8 +103,8 @@ test_that("only another checkout can start a build with its own profile", {
   withr::local_dir(root)
   withr::local_envvar(PROJR_PROFILE = "outer", PROJR_RUN_CONFIG = NA)
   writeLines("build: {git: false}", "_projr.yml")
-  writeLines("dev: {scripts: [outer.R]}", "_projr-outer.yml")
-  writeLines("dev: {scripts: [inner.R]}", "_projr-inner.yml")
+  writeLines("dev: {steps: [outer.R]}", "_projr-outer.yml")
+  writeLines("dev: {steps: [inner.R]}", "_projr-inner.yml")
   writeLines("stop('ran outer script')", "outer.R")
   writeLines("writeLines('inner', 'ran.txt')", "inner.R")
 
@@ -115,7 +115,7 @@ test_that("only another checkout can start a build with its own profile", {
   finish <- .config_start_run()
   withr::defer(finish())
   snapshot <- Sys.getenv("PROJR_RUN_CONFIG")
-  writeLines("dev: {scripts: []}", "_projr-outer.yml")
+  writeLines("dev: {steps: []}", "_projr-outer.yml")
 
   expect_error(
     projr_build_dev(project = root, profile = "inner"),
@@ -129,7 +129,7 @@ test_that("only another checkout can start a build with its own profile", {
   expect_true(.build_lock_is_own(.build_lock_path(root)))
   expect_identical(Sys.getenv("PROJR_RUN_CONFIG"), snapshot)
   expect_identical(projr_profile_get(), "outer")
-  expect_identical(projr_yml_get()$dev$scripts, "outer.R")
+  expect_identical(projr_yml_get()$dev$steps, "outer.R")
 })
 
 test_that("the cache can be disabled between independent reads", {

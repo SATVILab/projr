@@ -37,7 +37,7 @@ test_that("an accepted build retries only its pending archive with the saved byt
           ),
           build = list(
             git = TRUE,
-            scripts = "analysis.R",
+            steps = "analysis.R",
             dest = list(
               first = list(content = "output"),
               second = list(content = "output"),

@@ -45,7 +45,7 @@
     branch <- branches[[i]]
     id <- paste(group, i, sep = ":")
     if (!is.null(names(branch))) {
-      .yml_check_remote_mapping(branch, id, c("scripts", "writes"))
+      .yml_check_remote_mapping(branch, id, c("steps", "writes"))
       labels <- branch[["writes"]]
       paths <- .parallel_write_paths(labels, id)
       extra <- setdiff(labels, stage_outputs)
@@ -76,7 +76,7 @@
         }
       }
       writes <- union(writes, paths)
-      branch <- branch[["scripts"]]
+      branch <- branch[["steps"]]
     }
     if (
       !is.character(branch) ||

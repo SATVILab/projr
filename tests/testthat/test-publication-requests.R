@@ -33,7 +33,7 @@ test_that("a versioned GitHub release can publish package and archive labels tog
         remotes = list(github = list(release = list(tag = "@version"))),
         build = list(
           git = TRUE,
-          scripts = "datasets.R",
+          steps = "datasets.R",
           renv = "never",
           dest = "release"
         )
@@ -177,7 +177,7 @@ test_that("a three-label GitHub publication batches metadata and release lookups
         remotes = list(github = list(archive = list(structure = "archive"))),
         build = list(
           git = FALSE,
-          scripts = list(),
+          steps = list(),
           dest = list(
             archive = list(
               content = names(dirs)[1:3],
@@ -254,7 +254,7 @@ test_that("a retried latest sync verifies a payload replaced by an interrupted p
         remotes = list(github = list(share = list(structure = "latest"))),
         build = list(
           git = FALSE,
-          scripts = list(),
+          steps = list(),
           dest = list(
             share = list(
               content = c("raw-one", "raw-two"),
@@ -316,7 +316,7 @@ test_that("a changed changelog stops publication before payload writes", {
     .yml_set(
       list(
         directories = list(`raw-data` = list(path = "inputs")),
-        build = list(git = FALSE, scripts = list())
+        build = list(git = FALSE, steps = list())
       ),
       "default"
     )
@@ -356,7 +356,7 @@ test_that("a failed local latest publication retains the previous build", {
       ),
       build = list(
         git = FALSE,
-        scripts = list(),
+        steps = list(),
         dest = list(
           share = list(
             content = c("raw-one", "raw-two"),
@@ -531,7 +531,7 @@ test_that("branch-aware Git tags match versioned GitHub releases and survive ret
         ),
         build = list(
           git = list(tag = TRUE),
-          scripts = "datasets.R",
+          steps = "datasets.R",
           renv = "never",
           dest = list(
             release = list(content = c("code", "package", "raw-data")),

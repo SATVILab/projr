@@ -31,7 +31,7 @@ test_that("projr_build_check_packages returns correct structure when all package
 
 test_that("projr_build_check_packages detects missing quarto package", {
   skip_if(.is_test_cran())
-  skip_if(requireNamespace("quarto", quietly = TRUE))
+  skip_if(.build_quarto_available())
 
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
 
@@ -52,7 +52,7 @@ test_that("projr_build_check_packages detects missing quarto package", {
       )
 
       # Set build scripts to include the quarto file
-      projr::projr_yml_scripts_set_build("test.qmd")
+      writeLines("build: {steps: [test.qmd]}", "_projr.yml")
 
       result <- projr_build_check_packages()
 
@@ -68,9 +68,8 @@ test_that("projr_build_check_packages detects missing quarto package", {
 test_that("projr_build_check_packages detects missing rmarkdown package", {
   skip_if(.is_test_cran())
   skip_if(requireNamespace("rmarkdown", quietly = TRUE))
-  skip_if(file.exists(.path_get("_bookdown.yml")))
 
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
+  dir_test <- .test_setup_project(git = FALSE, rm_engine = TRUE)
 
   usethis::with_project(
     path = dir_test,
@@ -89,15 +88,12 @@ test_that("projr_build_check_packages detects missing rmarkdown package", {
       )
 
       # Set build scripts
-      projr::projr_yml_scripts_set_build("test.Rmd")
+      writeLines("build: {steps: [test.Rmd]}", "_projr.yml")
 
       result <- projr_build_check_packages()
 
-      # Should detect missing rmarkdown (unless bookdown is present)
-      if (!requireNamespace("bookdown", quietly = TRUE)) {
-        expect_false(result$available)
-        expect_true("rmarkdown" %in% result$missing)
-      }
+      expect_false(result$available)
+      expect_true("rmarkdown" %in% result$missing)
     }
   )
 })
@@ -107,7 +103,7 @@ test_that("production preflight includes the separate README render", {
   usethis::with_project(
     project,
     {
-      writeLines("build: {scripts: []}", "_projr.yml")
+      writeLines("build: {steps: []}", "_projr.yml")
       writeLines("# Static README", "README.md")
       expect_length(.build_check_packages_engine(engines = "r"), 0L)
 
@@ -544,7 +540,7 @@ test_that("package checks apply the selected profile before choosing the renv li
   usethis::with_project(
     withr::local_tempdir(),
     {
-      writeLines("build: {scripts: []}", "_projr.yml")
+      writeLines("build: {steps: []}", "_projr.yml")
       writeLines("profile: {renv: missing}", "_projr-research.yml")
       expect_error(
         projr_build_check_packages("research"),
@@ -553,8 +549,8 @@ test_that("package checks apply the selected profile before choosing the renv li
       expect_identical(Sys.getenv("PROJR_PROFILE"), "")
 
       writeLines("profile: research", "_projr.yml")
-      writeLines("build: {scripts: []}", "_projr-local.yml")
-      writeLines("build: {scripts: [absent.R]}", "_projr-small.yml")
+      writeLines("build: {steps: []}", "_projr-local.yml")
+      writeLines("build: {steps: [absent.R]}", "_projr-small.yml")
       expect_true(projr_build_check_packages("small")$available)
       expect_identical(Sys.getenv("PROJR_PROFILE"), "")
       fs::dir_create("renv/profiles/publication")
@@ -577,7 +573,7 @@ test_that("checking a notebook in a Quarto profile leaves the checkout untouched
   usethis::with_project(
     withr::local_tempdir(),
     {
-      writeLines("build: {scripts: [report.ipynb]}", "_projr.yml")
+      writeLines("build: {steps: [report.ipynb]}", "_projr.yml")
       writeLines("profile: {quarto: draft}", "_projr-research.yml")
       writeLines("project: {type: default, render: [index.qmd]}", "_quarto.yml")
       writeLines("project: {render: [report.ipynb]}", "_quarto-draft.yml")

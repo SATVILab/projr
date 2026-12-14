@@ -77,7 +77,7 @@ test_that("prefixed projects share a GitHub release", {
   })
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$build$scripts <- character()
+    config$build$steps <- character()
     config$build$local <- NULL
     config$build$dest <- list(share = list(content = "raw-data"))
     config$remotes$github <- list(

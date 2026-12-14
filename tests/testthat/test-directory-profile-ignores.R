@@ -268,7 +268,7 @@ test_that("manual ignore edits keep a build's nested render and failure rules", 
     expect_error(
       projr_build_dev(
         project = project,
-        scripts = c("fail.R", "reports/report.Rmd")
+        steps = c("fail.R", "reports/report.Rmd")
       ),
       "deliberate build failure"
     )

@@ -171,7 +171,7 @@ test_that("builds report only newly ignored undeclared files", {
       check_build <- function(expected = character()) {
         output <- capture_messages(projr_build_dev(
           project = project,
-          scripts = character()
+          steps = character()
         ))
         actual <- grep("Keeping .*out of Git", output, value = TRUE)
         expect_identical(

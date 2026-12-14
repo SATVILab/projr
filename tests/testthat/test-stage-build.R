@@ -15,17 +15,17 @@
       "  primary:",
       "    stages:",
       paste0(
-        "      report: {scripts: ",
+        "      report: {steps: ",
         report,
         ", inputs: [cache-fit], outputs: [",
         label,
         "]}"
       ),
-      "      fit: {scripts: fit.R, inputs: [raw-data], outputs: [cache-fit]}",
+      "      fit: {steps: fit.R, inputs: [raw-data], outputs: [cache-fit]}",
       "build:",
       "  git: false",
       "  renv: never",
-      "  pipeline: primary",
+      "  steps: [{pipeline: primary}]",
       "  dest: {store: {content: [output]}}"
     ),
     "_projr.yml"
@@ -183,8 +183,8 @@ test_that("projr_reproduce replays the recorded profile's stages in a fresh chec
   config$build$dest$store$content <- c("raw-data", "output")
   production <- list(pipelines = list("primary*" = config$pipelines$primary))
   yaml::write_yaml(production, "_projr-production.yml")
-  config$pipelines <- list(other = list(scripts = "wrong.R"))
-  config$build$pipeline <- "other"
+  config$pipelines <- list(other = list(steps = "wrong.R"))
+  config$build$steps <- list(list(pipeline = "other"))
   yaml::write_yaml(config, "_projr.yml")
   writeLines("stop('Ran the default profile')", "wrong.R")
   writeLines(
@@ -239,7 +239,7 @@ test_that("projr_reproduce replays the recorded profile's stages in a fresh chec
     file = "fit.R",
     append = TRUE
   )
-  production$pipelines[["primary-new"]] <- list(scripts = "wrong.R")
+  production$pipelines[["primary-new"]] <- list(steps = "wrong.R")
   yaml::write_yaml(production, "_projr-production.yml")
   git("commit", "-qam", "Observe the fitted stage in a newer code checkout")
   selected <- git("rev-parse", "HEAD")
@@ -275,13 +275,12 @@ test_that("projr_reproduce replays the recorded profile's stages in a fresh chec
   expect_identical(Sys.getenv("PROJR_PIPELINE"), "caller-pipeline")
   expect_identical(Sys.getenv("PROJR_PROFILE"), "caller-profile")
 
-  config$build$scripts <- "flat.R"
+  config$build$steps <- "flat.R"
   yaml::write_yaml(config, "_projr.yml")
   writeLines('writeLines(readLines("raw/input.txt"), "out/flat.txt")', "flat.R")
   expect_true(projr_build_patch(
     project = producer,
     profile = "production",
-    pipeline = FALSE,
     clear_output = "pre",
     msg = "Run inline scripts only"
   ))
@@ -325,7 +324,7 @@ test_that("stage preflight checks overlaps at the proposed production and dev ve
           p = list(
             stages = list(
               fit = list(
-                scripts = "fit.R",
+                steps = "fit.R",
                 inputs = "raw-data",
                 outputs = "output"
               )
@@ -333,7 +332,7 @@ test_that("stage preflight checks overlaps at the proposed production and dev ve
           )
         ),
         build = list(
-          pipeline = "p",
+          steps = list(list(pipeline = "p")),
           renv = "never",
           git = FALSE,
           hooks = list(pre = "_pre.R")
@@ -373,8 +372,8 @@ test_that("stage file globs follow membership changes made by a build hook", {
       "directories: {cache-fit: {path: fit}}",
       "pipelines:",
       "  p:",
-      "    stages: {fit: {scripts: fit.R, files: 'helpers/*.R', outputs: cache-fit}}",
-      "dev: {pipeline: p, hooks: {pre: _prepare.R}}",
+      "    stages: {fit: {steps: fit.R, files: 'helpers/*.R', outputs: cache-fit}}",
+      "dev: {steps: [{pipeline: p}], hooks: {pre: _prepare.R}}",
       "build: {git: false, renv: never}"
     ),
     "_projr.yml"
