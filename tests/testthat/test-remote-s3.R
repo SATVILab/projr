@@ -391,7 +391,6 @@ test_that("large S3 uploads go in parts and downloads stream to disk", {
 })
 
 test_that("S3 clients distinguish effective settings within an operation", {
-  skip_if(.is_test_select())
   restore <- .s3_client_scope()
   withr::defer(restore())
   local_mocked_bindings(
@@ -424,7 +423,6 @@ test_that("S3 clients distinguish effective settings within an operation", {
 })
 
 test_that("S3 clients refresh between standalone reads and failed builds", {
-  skip_if(.is_test_select())
   skip_if(.is_test_cran())
   project <- .test_s3_project(
     list(bucket = "b", "aws-profile" = "study"),

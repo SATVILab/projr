@@ -1,5 +1,4 @@
 test_that("creating a local profile preserves aliases and archive selection", {
-  skip_if(.is_test_select())
   root <- withr::local_tempdir()
   withr::local_dir(root)
   writeLines(
@@ -37,7 +36,6 @@ test_that("creating a local profile preserves aliases and archive selection", {
 })
 
 test_that("commented examples inherit changes until edited", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   withr::local_envvar(c(PROJR_PROFILE = NA))
   writeLines(
@@ -68,7 +66,6 @@ test_that("commented examples inherit changes until edited", {
 })
 
 test_that("ignore failures leave no local profile", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("build: {git: false}", "_projr.yml")
   local_mocked_bindings(projr_ignore_file = function(...) stop("ignore failed"))
@@ -77,7 +74,6 @@ test_that("ignore failures leave no local profile", {
 })
 
 test_that("a tracked local profile missing from disk stays deleted", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   withr::local_dir(withr::local_tempdir())
   gert::git_init()
@@ -92,7 +88,6 @@ test_that("a tracked local profile missing from disk stays deleted", {
 })
 
 test_that("local profile creation respects a manual Git ignore exception", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   withr::local_dir(withr::local_tempdir())
   gert::git_init()
@@ -107,7 +102,6 @@ test_that("local profile creation respects a manual Git ignore exception", {
 })
 
 test_that("local profiles inside a repository respect its index and ignore rules", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   withr::local_dir(withr::local_tempdir())
   gert::git_init()
@@ -130,7 +124,6 @@ test_that("local profiles inside a repository respect its index and ignore rules
 })
 
 test_that("a failed template write leaves the local path available for retry", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("build: {git: false}", "_projr.yml")
   create <- .profile_create_local
@@ -145,7 +138,6 @@ test_that("a failed template write leaves the local path available for retry", {
 })
 
 test_that("failed close leaves no partial template", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("build: {git: false}", "_projr.yml")
   create <- .profile_create_local
@@ -160,7 +152,6 @@ test_that("failed close leaves no partial template", {
 })
 
 test_that("cleanup after a failed close preserves a replacement profile", {
-  skip_if(.is_test_select())
   withr::local_dir(withr::local_tempdir())
   writeLines("build: {git: false}", "_projr.yml")
   writeLines("profile: replacement", "replacement.yml")
@@ -177,7 +168,6 @@ test_that("cleanup after a failed close preserves a replacement profile", {
 })
 
 test_that("gert checks the project even when called from another Git repository", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   withr::local_envvar(c(PROJR_GIT_USE_GERT = "true"))
   withr::local_dir(withr::local_tempdir())
@@ -199,7 +189,6 @@ test_that("gert checks the project even when called from another Git repository"
 })
 
 test_that("the local profile cannot alias a tracked spelling on another platform", {
-  skip_if(.is_test_select())
   skip_if_not_installed("gert")
   withr::local_dir(withr::local_tempdir())
   gert::git_init()
