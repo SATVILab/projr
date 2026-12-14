@@ -1,5 +1,23 @@
 # Changelog
 
+## projr (development version)
+
+- Build staging under `.projr/staging/` is isolated by checkout and
+  branch, including when several projects use a shared cache. Locate
+  files with
+  [`projr_path_get_staging()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md)
+  or directories with
+  [`projr_path_get_staging_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md).
+  Use `staged = FALSE` in
+  [`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md),
+  [`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
+  and
+  [`projr_use_data()`](https://satvilab.github.io/projr/reference/projr_use_data.md)
+  to write directly to final locations
+  ([\#1370](https://github.com/SATVILab/projr/issues/1370)).
+- Post-output hooks can read staged documents and outputs before
+  `clear-output: post` removes unchanged files from the previous build.
+
 ## projr 0.26.0
 
 - Declare individual raw and output files in `_projr.yml`. File groups

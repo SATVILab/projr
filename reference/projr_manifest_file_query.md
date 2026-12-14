@@ -198,7 +198,7 @@ projr_build_patch(msg = "First build", project = dir)
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.1/output to _output
+#> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 version <- projr_version_get()

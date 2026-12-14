@@ -343,12 +343,12 @@ directories:
     cache-store: true
 ```
 
-Here `_tmp/.projr/cache/` stores the file objects and `_tmp/projr/`
-holds the build working directories. The flags can use separate cache
-labels. Without a `cache-store: true` label, the store is
-`.projr/cache/` in the checkout. Selecting a location alone leaves
-caching disabled. Set a machine-specific path in `_projr-local.yml`.
-External locations follow the approval rules in
+Here `_tmp/.projr/cache/` stores the file objects and
+`_tmp/.projr/staging/` holds the build working directories. The flags
+can use separate cache labels. Without a `cache-store: true` label, the
+store is `.projr/cache/` in the checkout. Selecting a location alone
+leaves caching disabled. Set a machine-specific path in
+`_projr-local.yml`. External locations follow the approval rules in
 [`projr_path_allow()`](https://satvilab.github.io/projr/reference/projr_path_allow.md).
 
 A complete cached snapshot can satisfy

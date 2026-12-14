@@ -404,8 +404,8 @@ also accepts a one-off archive request.
 #### Why route dev builds to a build folder?
 
 Development builds stage outputs in a separate build folder. The default
-path is `.projr/v<version>/` (starting at `.projr/v0.0.0-1/` on a new
-project).
+path is `.projr/staging/v<version>/` (starting at
+`.projr/staging/v0.0.0-1/` on a new project).
 
 **Rationale**:
 

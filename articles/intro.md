@@ -60,8 +60,8 @@ projr::projr_build_major()  # bump major version (0.0.0-1 -> 1.0.0)
 is an alias for
 [`projr_build_patch()`](https://satvilab.github.io/projr/reference/projr_build.md).
 
-**Development builds** render documents but save outputs to a temporary
-cache directory, protecting your last successful build:
+**Development builds** render documents but leave outputs in the staging
+directory, protecting your last successful build:
 
 ``` r
 
@@ -123,10 +123,10 @@ to construct paths:
 
 ``` r
 
-projr_path_get("output", safe = FALSE)
+projr_path_get("output", staged = FALSE)
 # "_output"
 
-projr_path_get("output", "figure", "plot.png", safe = FALSE)
+projr_path_get("output", "figure", "plot.png", staged = FALSE)
 # "_output/figure/plot.png"
 
 # Use in code:

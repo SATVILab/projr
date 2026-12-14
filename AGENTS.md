@@ -75,7 +75,9 @@ investigation and review. Prefer Astra 6.3 medium for routine
 implementation where available. Increase effort for complex changes or
 those spanning several parts of the package. Give each review to a fresh
 independent agent at xhigh or ultra. These choices apply to workers.
-Leave the coordinator’s own effort unchanged.
+Leave the coordinator’s own effort unchanged. When assigning work in an
+older worktree, pass on any newer instructions from the operator or the
+main branch.
 
 Coordinate local testing across all workers. Keep implementation, review
 and CI moving in parallel. Start independent work as soon as it is
@@ -160,30 +162,43 @@ Key architectural patterns:
   disables Git outside a repository and disables pushing for a
   repository with no upstream. Keep existing configurations intact. The
   reserved `data` label resolves to the package’s root `data/` directory
-  (or its safe build cache). Other directory labels require an explicit
+  (or its staged location). Other directory labels require an explicit
   path in the merged active configuration. The initialization template
-  declares conventional paths explicitly. Stage build files in
-  `.projr/v<version>/`, or in `<cache>/projr/` for the one cache label
-  with `projr: true`. Remove only those build folders when clearing; the
-  rest of `.projr/` is project state. A production build snapshots
-  `VERSION`, `DESCRIPTION`, the final output and docs directories inside
-  the project, package `data/`, `R/sysdata.rda` and the records it
-  regenerates (build record, `CHANGELOG.md`, `.projr/manifests/`,
-  citation files, `renv.lock`, the configured Python lockfile,
-  `NAMESPACE`, `man/`) (into the Git-ignored `.projr/recovery/`) before
-  changing them, and restores them exactly, with their Git index
-  entries, on any failure before the post-build commit; from that commit
-  on it keeps the new state. The pre-build commit precedes the version
-  bump and output clearing. Only the build that took the snapshot
-  restores it automatically. Write its `state.rds` atomically after
-  making the directory copies, before changing managed files. Include
-  the checkout lock attempt, original file bytes, path mapping and
-  command-line Git index entries. Keep the snapshot after a process
-  kill. Production builds clear their build folders when they finish;
-  development builds only with `dev.clear-old-builds: true` (default
-  `false`). Require a docs directory when rendering documents. Resolve
-  configured paths, safe build paths and ignore rules from the project
-  root, including when called from a nested renderer working directory.
+  declares conventional paths explicitly. Stage build files under
+  `.projr/staging/` with one version folder per build. Use the short
+  path on main or without Git and a branch subdirectory otherwise. The
+  cache label with `projr: true` moves staging under that cache with a
+  subdirectory per branch and checkout (project name and checkout
+  without Git). Clear only this branch’s version folders in this
+  checkout. Keep staging out of cache hashes, copies and publication.
+  Use
+  [`projr_path_get_staging()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md)
+  and
+  [`projr_path_get_staging_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md)
+  for paths inside staging and `staged = FALSE` for final paths in
+  [`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md),
+  [`projr_path_get_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_dir.md)
+  and
+  [`projr_use_data()`](https://satvilab.github.io/projr/reference/projr_use_data.md).
+  A production build snapshots `VERSION`, `DESCRIPTION`, the final
+  output and docs directories inside the project, package `data/`,
+  `R/sysdata.rda` and the records it regenerates (build record,
+  `CHANGELOG.md`, `.projr/manifests/`, citation files, `renv.lock`, the
+  configured Python lockfile, `NAMESPACE`, `man/`) (into the Git-ignored
+  `.projr/recovery/`) before changing them, and restores them exactly,
+  with their Git index entries, on any failure before the post-build
+  commit; from that commit on it keeps the new state. The pre-build
+  commit precedes the version bump and output clearing. Only the build
+  that took the snapshot restores it automatically. Write its
+  `state.rds` atomically after making the directory copies, before
+  changing managed files. Include the checkout lock attempt, original
+  file bytes, path mapping and command-line Git index entries. Keep the
+  snapshot after a process kill. Production builds clear their build
+  folders when they finish; development builds only with
+  `dev.clear-old-builds: true` (default `false`). Require a docs
+  directory when rendering documents. Resolve configured paths, staged
+  build paths and ignore rules from the project root, including when
+  called from a nested renderer working directory.
 - **Manifest tracking**: Production builds record each hashed directory
   independently under `.projr/manifests/<label>/`. Its `versions.csv`
   maps project versions to the earliest matching directory version and
@@ -453,11 +468,12 @@ library and restore the calling session on exit.
   hooks in the detailed log, and their names, scripts and hooks in the
   production build record.
 - Hook phases: `pre` (before the pre-build commit), `post-output` (after
-  collecting documents, before outputs move from the build folder, are
-  included and hashed; reproduction runs it) and `post` (last, after
-  publication, with the project at the completed build version; a
-  failure is reported after the build is recorded as successful;
-  reproduction skips it). `both` covers `pre` and `post`.
+  collecting documents, before post-build clearing and before outputs
+  move from the build folder, are included and hashed; reproduction runs
+  it) and `post` (last, after publication, with the project at the
+  completed build version; a failure is reported after the build is
+  recorded as successful; reproduction skips it). `both` covers `pre`
+  and `post`.
 - Build scripts are `.R` and `.py` scripts and `.qmd` and `.Rmd`
   documents; hooks are `.R` or `.py`. Run `.py` files (the `python`
   engine) with the declared project environment when enabled. Otherwise
@@ -571,12 +587,11 @@ library and restore the calling session on exit.
   `README.md`. Keep that Markdown and its `README_files/` figures
   trackable, and predict `README.html` only when another document
   produces it.
-- Collect project outputs from the configured safe documentation
-  directory. Collect standalone outputs and their companion assets
-  together in the configured documentation directory. When names
-  collide, keep the affected documents in their project-relative
-  subdirectories and report any remaining conflicts before collecting
-  outputs.
+- Collect project outputs from the staged documentation directory.
+  Collect standalone outputs and their companion assets together in the
+  configured documentation directory. When names collide, keep the
+  affected documents in their project-relative subdirectories and report
+  any remaining conflicts before collecting outputs.
 
 ### Compendiums
 
@@ -600,10 +615,10 @@ library and restore the calling session on exit.
 - Create declared output directories before production scripts run so
   scripts can write directly to their configured paths on the first
   build.
-- Collect development copies in the build cache and production copies in
-  the configured output before hashing or archiving it. Preserve
-  existing source-side `output` settings. A request made in both places
-  copies once.
+- Collect development copies in staging and production copies in the
+  configured output before hashing or archiving it. Preserve existing
+  source-side `output` settings. A request made in both places copies
+  once.
 - [`projr_use_data()`](https://satvilab.github.io/projr/reference/projr_use_data.md)
   checks the active configuration when called. If another label resolves
   to root `data/` or a descendant, name the conflicting label before
@@ -618,7 +633,7 @@ library and restore the calling session on exit.
 Store package bookkeeping under `.projr/` (optional configuration in
 `config/`, versioned directory histories in `manifests/`, untracked
 build diagnostics and history in `logs/`, and Git-ignored build folders
-`v<version>/`). Keep the first-build starter at the project root as
+under `staging/`). Keep the first-build starter at the project root as
 `_projr.yml`. A build or restore may move recognized legacy state from
 `_projr/`. Ordinary reads must work without moving files.
 
@@ -1284,6 +1299,16 @@ Prefer the simplest design that achieves those outcomes. Avoid
 unnecessary coupling, dependencies and failure modes. Preserve
 deliberate safeguards unless they are redundant, obsolete or better
 addressed by a simpler design.
+
+Record newly discovered bugs with a short reproducer or other evidence
+and explain the impact. Fix confirmed bugs within the scope of the task
+when appropriate, with a focused regression test. Track unrelated bugs
+separately. Investigate plausible risks in proportion to their impact.
+If a failure could erase research data, expose private files or silently
+change results, probe it even before anyone reports it. For minor
+concerns, start with a quick check and move on unless the evidence
+warrants more work. Do not let speculative edge cases expand the work
+indefinitely.
 
 Keep scientific assumptions, statistical methods, data transformations
 and analytical decisions transparent, independently testable and

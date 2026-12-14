@@ -77,9 +77,9 @@ projr_build_dev(scripts = "analysis.Rmd")
 projr_build_dev(scripts = c("methods.Rmd", "results.Rmd"))
 ```
 
-Dev builds stage outputs in `.projr/v<version>/` (a new unversioned
-project starts at `0.0.0-1`, so its build folder is `.projr/v0.0.0-1/`).
-Use
+On `main`, dev builds stage outputs in `.projr/staging/v<version>/` (a
+new unversioned project starts at `0.0.0-1`, so its build folder is
+`.projr/staging/v0.0.0-1/`). Use
 [`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md)
 to get the output path in development and production builds.
 
@@ -91,11 +91,11 @@ png(filename = fig_path)
 # ... plotting code ...
 dev.off()
 
-# Dev build:  .projr/v0.1.0/output/figures/plot.png
+# Dev build:  .projr/staging/v0.1.0/output/figures/plot.png
 # Final build: _output/figures/plot.png
 ```
 
-Hardcoded paths like `"_output/plot.png"` bypass the cache and write
+Hardcoded paths like `"_output/plot.png"` bypass staging and write
 directly to `_output` during dev builds.
 
 ------------------------------------------------------------------------
@@ -272,10 +272,11 @@ Declare the labels your project uses, with one path per label. A profile
 can inherit that path from the default configuration. Relative paths
 start at the project root even when a nested document runs from its own
 directory. Rendering documents requires `docs`. Builds stage their
-working files in `.projr/v<version>/`, so no cache label is needed for
-that. The `project` label is built in and always refers to the project
-root, for example `projr_path_get_dir("project", "data")`; it cannot be
-declared. Use `safe = FALSE` to retrieve a declared final output path.
+working files in `.projr/staging/v<version>/`, so no cache label is
+needed for that. The `project` label is built in and always refers to
+the project root, for example `projr_path_get_dir("project", "data")`;
+it cannot be declared. Use `staged = FALSE` to retrieve a declared final
+output path.
 
 ``` r
 

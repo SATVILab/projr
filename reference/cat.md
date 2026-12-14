@@ -52,11 +52,11 @@ projr_build_patch(msg = "First build", project = dir)
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.1/output to _output
+#> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 projr_cat_changelog()
-#> # CHANGELOG  - Patch (v0.0.1): runner (2026-12-14 15:11:09)   - First build
+#> # CHANGELOG  - Patch (v0.0.1): runner (2026-12-14 15:24:23)   - First build
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

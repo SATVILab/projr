@@ -136,7 +136,7 @@ projr_build_patch(project = producer)
 #> • Running R script make.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.1/output to _output
+#> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 

@@ -14,7 +14,7 @@ projr_path_get_dir(
   ...,
   create = TRUE,
   format = c("auto", "relative", "absolute"),
-  safe = TRUE
+  staged = TRUE
 )
 ```
 
@@ -44,14 +44,16 @@ projr_path_get_dir(
   returned is relative to the current working directory. If
   `"absolute"`, then the path returned is absolute.
 
-- safe:
+- staged:
 
   logical. When `TRUE` (the default), stage outputs, documentation and
-  package data under the configured cache for the current build version.
-  When `FALSE`, return their configured final paths. Both settings use
-  the resolved source directory for direct inputs in a development build
-  and leave that directory untouched. Other input and cache directories
-  use their configured paths.
+  package data under
+  [`projr_path_get_staging_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md)
+  for the current build version. When `FALSE`, return their configured
+  final paths. Both settings use the resolved source directory for
+  direct inputs in a development build and leave that directory
+  untouched. Other input and cache directories use their configured
+  paths.
 
 ## Value
 

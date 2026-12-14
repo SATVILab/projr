@@ -96,11 +96,11 @@ projr_build_patch(msg = "First build", project = dir)
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.1/output to _output
+#> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> ✔ Build completed successfully
 projr_get_check("local", path = dir, label = "output", verify = TRUE)
-#> ✔ output [project:/tmp/Rtmponkrn0/projr-example-get-check]: verified
+#> ✔ output [project:/tmp/RtmpbtxGFA/projr-example-get-check]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -112,7 +112,7 @@ projr_get_check("local", path = dir, label = "output", verify = TRUE)
 #> 
 #> $directories
 #>    label                                         archive version manifest
-#> 1 output project:/tmp/Rtmponkrn0/projr-example-get-check  v0.0.1     TRUE
+#> 1 output project:/tmp/RtmpbtxGFA/projr-example-get-check  v0.0.1     TRUE
 #>   available verified   status detail
 #> 1      TRUE     TRUE verified       
 #> 

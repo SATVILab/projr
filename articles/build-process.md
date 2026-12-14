@@ -303,10 +303,10 @@ build:
 The argument takes precedence over `PROJR_CLEAR_OUTPUT`, which takes
 precedence over `build.clear-output`.
 
-Production builds retain their existing staging cleanup. Unsafe
-directories (final locations, e.g. `_output`) follow the setting above
-only in production builds. Development builds do not clear final
-outputs.
+Only production builds clear final outputs such as `_output`. Staging
+cleanup applies to the active branch and checkout. Use
+[`projr_path_get_staging_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md)
+to see the current location.
 
 Development staging is cleared by default, once per build invocation,
 not between pipelines. Set `dev.clear-staging: false` to accumulate
@@ -428,8 +428,8 @@ projr_build_dev(
 ```
 
 projr collects the site in the configured `docs` directory (in the build
-folder, `.projr/v<version>/`, for a development build), even when the
-Quarto profile sets `project.output-dir`.
+folder, `.projr/staging/v<version>/`, for a development build), even
+when the Quarto profile sets `project.output-dir`.
 
 Omit an engine to use its defaults. Plain R and Python scripts take no
 render options. You can omit `args_engine` entirely for any build. If
@@ -455,7 +455,7 @@ build’s environment variables such as `PROJR_BUILD_VERSION`. See
 
 ``` r
 
-out_dir <- projr_path_get_dir("output", safe = TRUE)
+out_dir <- projr_path_get_dir("output", staged = TRUE)
 write.csv(results, file.path(out_dir, "results.csv"))
 ```
 
@@ -465,11 +465,12 @@ write.csv(results, file.path(out_dir, "results.csv"))
 
 #### Artifact finalization
 
-Copies files from safe (cache) directories to final (unsafe)
-directories:
+After the post-output hooks run, production builds move staged results
+to their final directories. Here are two examples on `main` with the
+default settings.
 
-- `.projr/v0.0.2/output` → `_output`
-- Safe `docs` directory → `docs`
+- `.projr/staging/v0.0.2/output` → `_output`
+- Staged `docs` directory → `docs`
 
 If `clear_output = "post"`, the final directories are cleared before
 copying: projr removes the files that were there before the build and
@@ -842,7 +843,7 @@ projr_yml_get()
 
 # Get project paths
 projr_path_get("output", "results.csv")
-projr_path_get_dir("output", safe = TRUE)
+projr_path_get_dir("output", staged = TRUE)
 ```
 
 ------------------------------------------------------------------------

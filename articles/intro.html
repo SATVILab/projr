@@ -121,8 +121,8 @@ destinations:</p>
 <span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_build.html">projr_build_major</a></span><span class="op">(</span><span class="op">)</span>  <span class="co"># bump major version (0.0.0-1 -&gt; 1.0.0)</span></span></code></pre></div>
 <p><code><a href="../reference/projr_build.html">projr_build()</a></code> is an alias for
 <code><a href="../reference/projr_build.html">projr_build_patch()</a></code>.</p>
-<p><strong>Development builds</strong> render documents but save outputs
-to a temporary cache directory, protecting your last successful
+<p><strong>Development builds</strong> render documents but leave
+outputs in the staging directory, protecting your last successful
 build:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -186,10 +186,10 @@ tables)</li>
 </ul>
 <p>Use <code><a href="../reference/projr_path_get.html">projr_path_get()</a></code> to construct paths:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"output"</span>, safe <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"output"</span>, staged <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="co"># "_output"</span></span>
 <span></span>
-<span><span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"output"</span>, <span class="st">"figure"</span>, <span class="st">"plot.png"</span>, safe <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"output"</span>, <span class="st">"figure"</span>, <span class="st">"plot.png"</span>, staged <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="co"># "_output/figure/plot.png"</span></span>
 <span></span>
 <span><span class="co"># Use in code:</span></span>

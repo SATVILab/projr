@@ -130,22 +130,24 @@ the project root and <code>data</code> is an R package’s
 <code>data</code>.</p>
 </div>
 <div class="section level4">
-<h4 id="safe-vs-unsafe-directories">Safe vs unsafe directories<a class="anchor" aria-label="anchor" href="#safe-vs-unsafe-directories"></a>
+<h4 id="staged-vs-final-directories">Staged vs final directories<a class="anchor" aria-label="anchor" href="#staged-vs-final-directories"></a>
 </h4>
-<p>When you request a directory path, the <code>safe</code> argument
+<p>When you request a directory path, the <code>staged</code> argument
 controls which location you get:</p>
 <ul>
 <li>
-<code>safe = TRUE</code> — versioned build path
-(e.g. <code>.projr/v0.0.1/output</code>). Used during dev builds so
-final directories are not touched.</li>
+<code>staged = TRUE</code> — versioned build path
+(e.g. <code>.projr/staging/v0.0.1/output</code>). Both development and
+production builds stage outputs by default.</li>
 <li>
-<code>safe = FALSE</code> — the actual directory
-(e.g. <code>_output</code>). Used during final builds.</li>
+<code>staged = FALSE</code> — the actual directory
+(e.g. <code>_output</code>). A production build installs staged outputs
+here after post-output hooks.</li>
 </ul>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span>, safe <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span>, staged <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/projr_path_get_staging.html">projr_path_get_staging_dir</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>
 </div>
@@ -177,9 +179,9 @@ v1.0.0  Final publication version</code></pre>
 <h4 id="development-builds">Development builds<a class="anchor" aria-label="anchor" href="#development-builds"></a>
 </h4>
 <p>Use <code><a href="../reference/projr_build_dev.html">projr_build_dev()</a></code> to iterate safely. Outputs go to
-the build folder (<code>.projr/v&lt;version&gt;/</code>), leaving
-<code>_output</code> and <code>docs</code> untouched. No version bump,
-no archiving.</p>
+the build folder (<code>.projr/staging/v&lt;version&gt;/</code>),
+leaving <code>_output</code> and <code>docs</code> untouched. No version
+bump, no archiving.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>Use dev builds when testing code changes, debugging, or checking
@@ -406,7 +408,7 @@ projects). Skip it for quick exploratory work.</p>
 <span></span>
 <span><span class="co"># 4. Iterate with dev builds</span></span>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co"># Check outputs in .projr/v0.0.1/</span></span>
+<span><span class="co"># Check outputs in .projr/staging/v0.0.1/</span></span>
 <span></span>
 <span><span class="co"># 5. Write results to _output/ and publish this build on GitHub</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>archive_github <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>

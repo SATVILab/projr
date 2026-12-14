@@ -103,9 +103,9 @@ projr_build_patch(msg = "First build", project = dir)
 #> • Running R script analysis.R
 #> 
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
-#> ℹ Copied output from .projr/v0.0.1/output to _output
+#> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/Rtmponkrn0/projr-example-restore/_archive'
+#> ℹ Updating local destination '/tmp/RtmpbtxGFA/projr-example-restore/_archive'
 #> ✔ Build completed successfully
 # Delete the raw data, then restore it from the archive
 unlink("_raw_data", recursive = TRUE)

@@ -139,9 +139,10 @@ documents before creating a versioned release.</p>
 <span><span class="co"># Build specific documents only</span></span>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="st">"analysis.Rmd"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/projr_build_dev.html">projr_build_dev</a></span><span class="op">(</span>scripts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"methods.Rmd"</span>, <span class="st">"results.Rmd"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>Dev builds stage outputs in <code>.projr/v&lt;version&gt;/</code> (a
-new unversioned project starts at <code>0.0.0-1</code>, so its build
-folder is <code>.projr/v0.0.0-1/</code>). Use
+<p>On <code>main</code>, dev builds stage outputs in
+<code>.projr/staging/v&lt;version&gt;/</code> (a new unversioned project
+starts at <code>0.0.0-1</code>, so its build folder is
+<code>.projr/staging/v0.0.0-1/</code>). Use
 <code><a href="../reference/projr_path_get.html">projr_path_get()</a></code> to get the output path in development and
 production builds.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
@@ -151,9 +152,9 @@ production builds.</p>
 <span><span class="co"># ... plotting code ...</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/grDevices/dev.html" class="external-link">dev.off</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Dev build:  .projr/v0.1.0/output/figures/plot.png</span></span>
+<span><span class="co"># Dev build:  .projr/staging/v0.1.0/output/figures/plot.png</span></span>
 <span><span class="co"># Final build: _output/figures/plot.png</span></span></code></pre></div>
-<p>Hardcoded paths like <code>"_output/plot.png"</code> bypass the cache
+<p>Hardcoded paths like <code>"_output/plot.png"</code> bypass staging
 and write directly to <code>_output</code> during dev builds.</p>
 <hr>
 </div>
@@ -298,11 +299,11 @@ profile can inherit that path from the default configuration. Relative
 paths start at the project root even when a nested document runs from
 its own directory. Rendering documents requires <code>docs</code>.
 Builds stage their working files in
-<code>.projr/v&lt;version&gt;/</code>, so no cache label is needed for
-that. The <code>project</code> label is built in and always refers to
-the project root, for example
+<code>.projr/staging/v&lt;version&gt;/</code>, so no cache label is
+needed for that. The <code>project</code> label is built in and always
+refers to the project root, for example
 <code>projr_path_get_dir("project", "data")</code>; it cannot be
-declared. Use <code>safe = FALSE</code> to retrieve a declared final
+declared. Use <code>staged = FALSE</code> to retrieve a declared final
 output path.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_path_get.html">projr_path_get</a></span><span class="op">(</span><span class="st">"raw-data-public"</span><span class="op">)</span></span>

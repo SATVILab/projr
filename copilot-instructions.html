@@ -97,7 +97,7 @@
 <h3 id="yaml-configuration">YAML Configuration<a class="anchor" aria-label="anchor" href="#yaml-configuration"></a></h3>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Get directory path</span></span>
-<span><span class="fu"><a href="reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span>, safe <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/projr_path_get_dir.html">projr_path_get_dir</a></span><span class="op">(</span><span class="st">"output"</span>, staged <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Set Git options</span></span>
 <span><span class="fu"><a href="reference/yml-git.html">projr_yml_git_set</a></span><span class="op">(</span>commit <span class="op">=</span> <span class="cn">TRUE</span>, push <span class="op">=</span> <span class="cn">TRUE</span>, add_untracked <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -143,7 +143,7 @@
 </div>
 <div class="section level2">
 <h2 id="key-concepts">Key Concepts<a class="anchor" aria-label="anchor" href="#key-concepts"></a></h2>
-<p><strong>Safe vs Unsafe directories:</strong> - Safe (<code>safe = TRUE</code>): Cache build dir (e.g., <code>_tmp/projr/v0.0.1/output</code>) - Unsafe (<code>safe = FALSE</code>): Actual dir (e.g., <code>_output</code>)</p>
+<p><strong>Staged vs Final directories:</strong> - Staged (<code>staged = TRUE</code>): Build location (e.g., <code>.projr/staging/v0.0.1/output</code> on main) - Final (<code>staged = FALSE</code>): Actual dir (e.g., <code>_output</code>)</p>
 <p><strong>Test modes:</strong> - LITE: Core tests (~364, ~2.5 min) - for development - FULL: All tests (~452, ~5+ min) - for releases - CRAN: Minimal (&lt;2 min) - for submission</p>
 <p><strong>Directory labels:</strong> <code>raw-data</code>, <code>cache</code>, <code>output</code>, <code>docs</code>, <code>project</code>, <code>code</code>, <code>data</code> (case-insensitive, ignore hyphens/underscores)</p>
 <p><strong>Directory licensing:</strong> - YAML: Managed in <code>_projr.yml</code>, auto-regenerated (good for outputs) - Manual: <code><a href="reference/projr_license_create_manual.html">projr_license_create_manual()</a></code>, never overwritten (good for raw data) - Both coexist; YAML takes precedence</p>

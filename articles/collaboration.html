@@ -262,13 +262,13 @@ reference</a>.</p>
 <div class="section level2">
 <h2 id="keep-working-files-in-each-checkout">Keep working files in each checkout<a class="anchor" aria-label="anchor" href="#keep-working-files-in-each-checkout"></a>
 </h2>
-<p>Keep writable caches, output, and documentation directories inside
-each checkout. The default staging directory under <code>.projr/</code>
-already does this. Two clones pointed at the same writable cache can
-both use the same version folder, and a production build can clear that
-folder while the other person is using it. Write results through
-<code>projr_path_get("output", "result.csv")</code> so development
-builds use the staged location. Share completed results through a named
+<p>Write results through
+<code>projr_path_get("output", "result.csv")</code>. Each checkout and
+branch has its own staging folder, even when two clones use the same
+cache with <code>projr: true</code>. Use
+<code><a href="../reference/projr_path_get_staging.html">projr_path_get_staging_dir()</a></code> to find it. Keep final
+outputs, documentation and other writable cache files separate when
+working concurrently. Share completed results through a named
 archive.</p>
 </div>
 <div class="section level2">

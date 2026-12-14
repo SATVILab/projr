@@ -383,13 +383,13 @@ an individual label to disable both cache reads and writes for it.</p>
 <span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a><span class="at">    </span><span class="fu">projr</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
 <span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a><span class="at">    </span><span class="fu">cache-store</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
 <p>Here <code>_tmp/.projr/cache/</code> stores the file objects and
-<code>_tmp/projr/</code> holds the build working directories. The flags
-can use separate cache labels. Without a <code>cache-store: true</code>
-label, the store is <code>.projr/cache/</code> in the checkout.
-Selecting a location alone leaves caching disabled. Set a
-machine-specific path in <code>_projr-local.yml</code>. External
-locations follow the approval rules in
-<code><a href="../reference/projr_path_allow.html">projr_path_allow()</a></code>.</p>
+<code>_tmp/.projr/staging/</code> holds the build working directories.
+The flags can use separate cache labels. Without a
+<code>cache-store: true</code> label, the store is
+<code>.projr/cache/</code> in the checkout. Selecting a location alone
+leaves caching disabled. Set a machine-specific path in
+<code>_projr-local.yml</code>. External locations follow the approval
+rules in <code><a href="../reference/projr_path_allow.html">projr_path_allow()</a></code>.</p>
 <p>A complete cached snapshot can satisfy <code><a href="../reference/projr_restore.html">projr_restore()</a></code>
 when the checkout has its manifest. It can also satisfy an exact version
 request to a named or configured <code><a href="../reference/projr_source.html">projr_source()</a></code> remote

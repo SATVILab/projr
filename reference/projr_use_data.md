@@ -16,7 +16,7 @@ projr_use_data(
   compress = "bzip2",
   version = 2,
   ascii = FALSE,
-  safe = TRUE
+  staged = TRUE
 )
 ```
 
@@ -65,11 +65,11 @@ projr_use_data(
   written. If `NA` and `version >= 2`, a different ASCII representation
   is used which writes double/complex numbers as binary fractions.
 
-- safe:
+- staged:
 
-  logical. Whether to save data to a temporary directory (in
-  `.projr/v<version>/data/`) or directly to the package directory.
-  Default is the temporary directory (TRUE).
+  logical. Use the staging directory for this build by default. Set to
+  `FALSE` to write directly into the package. See
+  [`projr_path_get_staging_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md).
 
 ## Value
 
@@ -100,7 +100,7 @@ writeLines(c("build:", "  git: false"), "_projr.yml")
 
 x <- 1:10
 # Outside a build, write straight to data/
-projr_use_data(x, safe = FALSE)
+projr_use_data(x, staged = FALSE)
 list.files("data")
 #> [1] "x.rda"
 

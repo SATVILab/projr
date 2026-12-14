@@ -159,13 +159,13 @@ reference](https://satvilab.github.io/projr/articles/config-reference.html#build
 
 ## Keep working files in each checkout
 
-Keep writable caches, output, and documentation directories inside each
-checkout. The default staging directory under `.projr/` already does
-this. Two clones pointed at the same writable cache can both use the
-same version folder, and a production build can clear that folder while
-the other person is using it. Write results through
-`projr_path_get("output", "result.csv")` so development builds use the
-staged location. Share completed results through a named archive.
+Write results through `projr_path_get("output", "result.csv")`. Each
+checkout and branch has its own staging folder, even when two clones use
+the same cache with `projr: true`. Use
+[`projr_path_get_staging_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md)
+to find it. Keep final outputs, documentation and other writable cache
+files separate when working concurrently. Share completed results
+through a named archive.
 
 ## Recover when a collaborator gets there first
 

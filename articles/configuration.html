@@ -388,8 +388,8 @@ separate from these copies. An output can include another assembled
 output. Cycles, paths that would copy a directory inside itself, and
 overlapping paths that could erase an input are rejected.</p>
 <p>For R package datasets,
-<code>projr_path_get("data", "sample.rda", safe = FALSE)</code> resolves
-to <code>data/sample.rda</code> in the project root. The
+<code>projr_path_get("data", "sample.rda", staged = FALSE)</code>
+resolves to <code>data/sample.rda</code> in the project root. The
 <code>data</code> label is built in and its location is fixed. A
 production build copies datasets staged by
 <code>projr_use_data(sample)</code> into <code>data/</code> and internal
@@ -443,8 +443,9 @@ package and copies it under <code>pkg/</code>.</td>
 <tr class="odd">
 <td><code>projr</code></td>
 <td>On one cache label, <code>true</code> stages build files in
-<code>&lt;cache&gt;/projr/v&lt;version&gt;/</code> instead of
-<code>.projr/v&lt;version&gt;/</code>. Defaults to false.</td>
+<code>&lt;cache&gt;/.projr/staging/&lt;branch&gt;-&lt;checkout-id&gt;/v&lt;version&gt;/</code>
+instead of <code>.projr/staging/v&lt;version&gt;/</code>. Defaults to
+false.</td>
 </tr>
 <tr class="even">
 <td><code>license</code></td>
@@ -476,15 +477,51 @@ a different profile is active.</td>
 </table>
 <p>Use a raw, cache, output or docs prefix when a label should
 participate in the corresponding build stage, for example
-<code>raw-site-a</code> and <code>output-tables</code>. Builds stage
-their working files in <code>.projr/v&lt;version&gt;/</code>, which Git
-ignores. To keep them in a cache directory instead, for example on a
-larger disk, set <code>projr: true</code> on that cache label; builds
-then use <code>&lt;cache&gt;/projr/v&lt;version&gt;/</code>. Only one
-cache directory can set it. Labels used as directory lookups need a
-declared path, including <code>code</code> if your scripts use that
-name. <code>data</code> and <code>project</code> are built in:
-<code>project</code> always refers to the project root, for example
+<code>raw-site-a</code> and <code>output-tables</code>. Use
+<code><a href="../reference/projr_path_get_staging.html">projr_path_get_staging_dir()</a></code> to locate this build’s version
+folder. For a file inside it, use
+<code>projr_path_get_staging("output", "table.csv")</code>. Both helpers
+default to <code>create = FALSE</code>.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Location</th>
+<th>Version folder</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Project on <code>main</code> or without Git</td>
+<td><code>.projr/staging/v&lt;version&gt;/</code></td>
+</tr>
+<tr class="even">
+<td>Project on another branch</td>
+<td><code>.projr/staging/&lt;branch&gt;/v&lt;version&gt;/</code></td>
+</tr>
+<tr class="odd">
+<td>Cache with <code>projr: true</code>
+</td>
+<td><code>&lt;cache&gt;/.projr/staging/&lt;branch&gt;-&lt;checkout-id&gt;/v&lt;version&gt;/</code></td>
+</tr>
+<tr class="even">
+<td>Same cache without Git</td>
+<td><code>&lt;cache&gt;/.projr/staging/&lt;project-name&gt;-&lt;checkout-id&gt;/v&lt;version&gt;/</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each checkout uses a stable identifier derived from its absolute
+path. The branch <code>analysis/site</code> becomes
+<code>analysis_2fsite</code>, distinct from <code>analysis-site</code>.
+Staging cleanup only affects the active checkout and branch. A build
+keeps <code>output-clean/</code> and <code>output-model/</code> side by
+side under its version folder, so later stages and hooks use the same
+paths as the producer.</p>
+<p>Labels used as directory lookups need a declared path, including
+<code>code</code> if your scripts use that name. <code>data</code> and
+<code>project</code> are built in: <code>project</code> always refers to
+the project root, for example
 <code>projr_path_get_dir("project", "data")</code>, and declaring it
 under <code>directories</code> is an error. The suffix
 <code>-empty</code> is reserved for archive metadata.</p>
@@ -502,12 +539,13 @@ filename and creates its parent if needed.
 <code>projr_path_get_dir("output-figures")</code> returns a directory.
 Use <code>create = FALSE</code> for lookup only. Both accept
 <code>format = "absolute"</code>, <code>"relative"</code>, or
-<code>"auto"</code> (the default follows the YAML path’s format).
+<code>"auto"</code> (the default follows the resolved path format).
 Relative results are usable from the caller’s working directory. The
-default <code>safe = TRUE</code> allows projr to route output and
-document writes to the build’s working area. Use
-<code>safe = FALSE</code> to address the configured final location
-directly. Literal paths in your own code use R’s working directory.</p>
+default <code>staged = TRUE</code> allows projr to route output and
+document writes to the build’s working area. The same applies to package
+data. Use <code>staged = FALSE</code> to address the configured final
+location directly. Literal paths in your own code use R’s working
+directory.</p>
 <p>When refreshing ignores, projr considers each profile’s configured
 paths. If any eligible profile requests a Git ignore, the project keeps
 that rule. R package build ignores follow the same rule when the root
@@ -575,8 +613,8 @@ argument to <code><a href="../reference/projr_build_dev.html">projr_build_dev()<
 <td>
 <code>false</code> (default) or <code>true</code>: whether a
 development build deletes earlier build folders
-(<code>.projr/v&lt;version&gt;/</code>) after it succeeds. Production
-builds always clear theirs.</td>
+(<code>.projr/staging/v&lt;version&gt;/</code>) after it succeeds.
+Production builds always clear theirs.</td>
 </tr>
 <tr class="even">
 <td>
@@ -867,16 +905,18 @@ current project version; if the project has no version yet, the first
 development build creates <code>VERSION</code> at the initial
 development version (such as <code>0.0.0-1</code>). If the version is
 that of the last completed production build, it first sets the
-development successor (such as <code>0.0.1-1</code>). Working files are
-always staged under <code>.projr/v&lt;version&gt;/</code> (for example,
-<code>.projr/v0.0.0-1/</code>). The <code>@version</code> placeholder
-resolves from the active version. Development builds keep earlier build
-folders; set <code>dev.clear-old-builds: true</code> to delete them
-after a successful build. Production builds always clear their build
-folders. Use <code><a href="../reference/projr_build.html">projr_build_patch()</a></code>,
-<code><a href="../reference/projr_build.html">projr_build_minor()</a></code> or <code><a href="../reference/projr_build.html">projr_build_major()</a></code> to
-choose the component for a versioned build. <code>msg</code> records a
-build description. <code>clear_output</code> accepts <code>"pre"</code>,
+development successor (such as <code>0.0.1-1</code>). The staging folder
+follows the active version (for example,
+<code>.projr/staging/v0.0.0-1/</code> on <code>main</code>). The
+<code>@version</code> placeholder resolves from the active version.
+Development builds keep earlier build folders; set
+<code>dev.clear-old-builds: true</code> to remove earlier versions for
+this checkout and branch after a successful build. Production builds
+always clear their own staging folders. Use
+<code><a href="../reference/projr_build.html">projr_build_patch()</a></code>, <code><a href="../reference/projr_build.html">projr_build_minor()</a></code> or
+<code><a href="../reference/projr_build.html">projr_build_major()</a></code> to choose the component for a versioned
+build. <code>msg</code> records a build description.
+<code>clear_output</code> accepts <code>"pre"</code>,
 <code>"post"</code> or <code>"never"</code>. Production builds default
 to <code>build.clear-output</code>, or <code>"never"</code> when unset.
 Development builds ignore this argument and the production clearing
@@ -1765,8 +1805,9 @@ recorded in the producer’s build log to find its archives, and verifies
 the files.</p>
 <p>With <code>stage: dev</code> (local <code>path</code> only), projr
 reads the producer’s dev build outputs from
-<code>projr_path_get(label)</code> inside the producer. This lets a
-chain of projects run end to end without committing anything.
+<code>projr_path_get(label)</code> inside the producer. This uses the
+producer’s checkout, branch and staging cache. This lets a chain of
+projects run end to end without committing anything.
 <code>version</code> must be <code>latest</code>. In the default
 <code>mode: copy</code>, projr computes a snapshot ID from the copied
 files and records it with the producer’s version. The caller is

@@ -64,7 +64,7 @@ If the path is relative, then it is calculated with respect to the project direc
 <span>  <span class="va">...</span>,</span>
 <span>  create <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  format <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"relative"</span>, <span class="st">"absolute"</span><span class="op">)</span>,</span>
-<span>  safe <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  staged <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -102,10 +102,10 @@ If <code>"relative"</code>, then the path returned is relative to the current wo
 If <code>"absolute"</code>, then the path returned is absolute.</p></dd>
 
 
-<dt id="arg-safe">safe<a class="anchor" aria-label="anchor" href="#arg-safe"></a></dt>
+<dt id="arg-staged">staged<a class="anchor" aria-label="anchor" href="#arg-staged"></a></dt>
 <dd><p>logical.
 When <code>TRUE</code> (the default), stage outputs, documentation and package data under
-the configured cache for the current build version. When <code>FALSE</code>, return
+<code><a href="projr_path_get_staging.html">projr_path_get_staging_dir()</a></code> for the current build version. When <code>FALSE</code>, return
 their configured final paths. Both settings use the resolved source directory
 for direct inputs in a development build and leave that directory untouched.
 Other input and cache directories use their configured paths.</p></dd>

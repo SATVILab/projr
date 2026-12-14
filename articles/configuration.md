@@ -305,7 +305,7 @@ directory inside itself, and overlapping paths that could erase an input
 are rejected.
 
 For R package datasets,
-`projr_path_get("data", "sample.rda", safe = FALSE)` resolves to
+`projr_path_get("data", "sample.rda", staged = FALSE)` resolves to
 `data/sample.rda` in the project root. The `data` label is built in and
 its location is fixed. A production build copies datasets staged by
 `projr_use_data(sample)` into `data/` and internal datasets into
@@ -323,7 +323,7 @@ and look up those paths.
 | `include` | On an output label, list declared raw, docs or output labels to copy under their label names. An empty list requests no includes. |
 | `output` | Older source-side form. Use an output label or list to copy into those outputs, `true` for all other outputs, or `false` to skip. |
 | `package` | On an output label, `true` also builds the R source package and copies it under `pkg/`. |
-| `projr` | On one cache label, `true` stages build files in `<cache>/projr/v<version>/` instead of `.projr/v<version>/`. Defaults to false. |
+| `projr` | On one cache label, `true` stages build files in `<cache>/.projr/staging/<branch>-<checkout-id>/v<version>/` instead of `.projr/staging/v<version>/`. Defaults to false. |
 | `license` | A license identifier such as `CC-BY`, or a mapping containing `type`, `authors` and `year`. See [`vignette("directory-licenses")`](https://satvilab.github.io/projr/articles/directory-licenses.md). |
 | `ignore` | Controls both Git and R build rules. Defaults to false for package datasets (`data`) and true for other declared directories, including `raw-data`. Accepts YAML booleans, `ignore`, `no-ignore`, or `manual`. |
 | `ignore-git`, `ignore-rbuild` | Set either type separately. When `ignore` is also supplied, the choices must agree. |
@@ -331,16 +331,32 @@ and look up those paths.
 
 Use a raw, cache, output or docs prefix when a label should participate
 in the corresponding build stage, for example `raw-site-a` and
-`output-tables`. Builds stage their working files in
-`.projr/v<version>/`, which Git ignores. To keep them in a cache
-directory instead, for example on a larger disk, set `projr: true` on
-that cache label; builds then use `<cache>/projr/v<version>/`. Only one
-cache directory can set it. Labels used as directory lookups need a
-declared path, including `code` if your scripts use that name. `data`
-and `project` are built in: `project` always refers to the project root,
-for example `projr_path_get_dir("project", "data")`, and declaring it
-under `directories` is an error. The suffix `-empty` is reserved for
-archive metadata.
+`output-tables`. Use
+[`projr_path_get_staging_dir()`](https://satvilab.github.io/projr/reference/projr_path_get_staging.md)
+to locate this build’s version folder. For a file inside it, use
+`projr_path_get_staging("output", "table.csv")`. Both helpers default to
+`create = FALSE`.
+
+| Location | Version folder |
+|----|----|
+| Project on `main` or without Git | `.projr/staging/v<version>/` |
+| Project on another branch | `.projr/staging/<branch>/v<version>/` |
+| Cache with `projr: true` | `<cache>/.projr/staging/<branch>-<checkout-id>/v<version>/` |
+| Same cache without Git | `<cache>/.projr/staging/<project-name>-<checkout-id>/v<version>/` |
+
+Each checkout uses a stable identifier derived from its absolute path.
+The branch `analysis/site` becomes `analysis_2fsite`, distinct from
+`analysis-site`. Staging cleanup only affects the active checkout and
+branch. A build keeps `output-clean/` and `output-model/` side by side
+under its version folder, so later stages and hooks use the same paths
+as the producer.
+
+Labels used as directory lookups need a declared path, including `code`
+if your scripts use that name. `data` and `project` are built in:
+`project` always refers to the project root, for example
+`projr_path_get_dir("project", "data")`, and declaring it under
+`directories` is an error. The suffix `-empty` is reserved for archive
+metadata.
 
 A label starting with `scripts`, such as `scripts` or `scripts-eda`,
 declares a folder of code. Refer to its files as `"@scripts/fit.R"` in
@@ -354,11 +370,12 @@ directories](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#sc
 creates its parent if needed. `projr_path_get_dir("output-figures")`
 returns a directory. Use `create = FALSE` for lookup only. Both accept
 `format = "absolute"`, `"relative"`, or `"auto"` (the default follows
-the YAML path’s format). Relative results are usable from the caller’s
-working directory. The default `safe = TRUE` allows projr to route
-output and document writes to the build’s working area. Use
-`safe = FALSE` to address the configured final location directly.
-Literal paths in your own code use R’s working directory.
+the resolved path format). Relative results are usable from the caller’s
+working directory. The default `staged = TRUE` allows projr to route
+output and document writes to the build’s working area. The same applies
+to package data. Use `staged = FALSE` to address the configured final
+location directly. Literal paths in your own code use R’s working
+directory.
 
 When refreshing ignores, projr considers each profile’s configured
 paths. If any eligible profile requests a Git ignore, the project keeps
@@ -409,7 +426,7 @@ separately in archive `content`.
 |----|----|
 | `build.scripts` | Ordered inputs for a production build. Also used by dev builds when `dev.scripts` is absent. |
 | `dev.scripts` | Ordered inputs for a development build. The `scripts` argument to [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md) takes precedence. |
-| `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/v<version>/`) after it succeeds. Production builds always clear theirs. |
+| `dev.clear-old-builds` | `false` (default) or `true`: whether a development build deletes earlier build folders (`.projr/staging/v<version>/`) after it succeeds. Production builds always clear theirs. |
 | `build.hooks`, `dev.hooks` | Each accepts `pre`, `post-output`, `post`, and `both`. Supply R or Python script paths under the stage. Dev and production hooks are configured independently. |
 | `pipelines.<name>` | Define an ordered `scripts` list or a `stages` mapping. Optional `hooks` run in their usual build-wide phases. |
 | `pipelines.<name>.stages.<stage>` | Specify `scripts`, optional stage `hooks` (`pre`, `post`, `both`), and `inputs` and `outputs` as labels from `directories`. At least one output is required unless `always-run: true`. |
@@ -551,12 +568,12 @@ to iterate. It preserves the current project version; if the project has
 no version yet, the first development build creates `VERSION` at the
 initial development version (such as `0.0.0-1`). If the version is that
 of the last completed production build, it first sets the development
-successor (such as `0.0.1-1`). Working files are always staged under
-`.projr/v<version>/` (for example, `.projr/v0.0.0-1/`). The `@version`
-placeholder resolves from the active version. Development builds keep
-earlier build folders; set `dev.clear-old-builds: true` to delete them
-after a successful build. Production builds always clear their build
-folders. Use
+successor (such as `0.0.1-1`). The staging folder follows the active
+version (for example, `.projr/staging/v0.0.0-1/` on `main`). The
+`@version` placeholder resolves from the active version. Development
+builds keep earlier build folders; set `dev.clear-old-builds: true` to
+remove earlier versions for this checkout and branch after a successful
+build. Production builds always clear their own staging folders. Use
 [`projr_build_patch()`](https://satvilab.github.io/projr/reference/projr_build.md),
 [`projr_build_minor()`](https://satvilab.github.io/projr/reference/projr_build.md)
 or
@@ -1240,11 +1257,12 @@ the producer’s build log to find its archives, and verifies the files.
 
 With `stage: dev` (local `path` only), projr reads the producer’s dev
 build outputs from `projr_path_get(label)` inside the producer. This
-lets a chain of projects run end to end without committing anything.
-`version` must be `latest`. In the default `mode: copy`, projr computes
-a snapshot ID from the copied files and records it with the producer’s
-version. The caller is responsible for running the consumer after a
-successful producer build.
+uses the producer’s checkout, branch and staging cache. This lets a
+chain of projects run end to end without committing anything. `version`
+must be `latest`. In the default `mode: copy`, projr computes a snapshot
+ID from the copied files and records it with the producer’s version. The
+caller is responsible for running the consumer after a successful
+producer build.
 
 `profile` (one profile or a list) selects the producer’s configuration
 while projr reads it, and requires `path`. Without it, the producer’s

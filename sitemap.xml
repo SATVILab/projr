@@ -120,9 +120,9 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_par_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_path_allow.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_path_get.html</loc></url>
-<url><loc>https://satvilab.github.io/projr/reference/projr_path_get_cache_build.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_path_get_dir.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_path_get_files.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_path_get_staging.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_profile_create.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_profile_create_local.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_profile_delete.html</loc></url>

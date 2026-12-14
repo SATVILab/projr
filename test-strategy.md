@@ -123,3 +123,63 @@ it.
 - Coverage is reported to Codecov from `main` and weekly runs using
   `.github/codecov.yml` (`target: auto`, `threshold: 1%`,
   `informational: true`).
+
+## Build and verification benchmarks
+
+From the repository root, run `bash .github/scripts/benchmark.sh smoke`
+to check the fixtures at small sizes. Use
+`bash .github/scripts/benchmark.sh full` for measurements. Both commands
+install the newest local `vX.Y.Z` tag and committed `HEAD` in separate
+temporary R libraries, then use the same harness on the same machine.
+Fetch tags first or pass a baseline as a second argument, for example
+`full v0.26.0`. Use a checkout with Git, Bash, tar, the R package build
+tools, projr’s required dependencies, testthat and withr. The harness
+uses internal functions available in v0.26.0 and current source. It runs
+local projects with Git and renv disabled.
+
+The [benchmark
+workflow](https://satvilab.github.io/projr/workflows/benchmarks.yaml)
+runs the full comparison on the first of each month, on PRs from
+`release/*` to `main` and on manual dispatch. Review the job summary
+before merging a release PR. Download the artifact or look under
+`_tmp/benchmarks/<size>/` locally for `comparison.md`, `baseline.csv`
+and `candidate.csv`. Repeat a surprising measurement on a quiet machine.
+Runner times have no pass threshold. The fixtures live under `.github/`,
+outside package checks.
+
+- Full builds record and verify 100,000 64-byte files in 100 directories
+  and three 128 MiB files. A separate archive has 40,000 empty files.
+  The explicit file group selects one path in that archive. Full
+  verification uses its directory manifest. Corruption checks follow the
+  timed reads.
+- After warmup, three development builds in one session count completed
+  [`fs::file_move()`](https://fs.r-lib.org/reference/file_move.html)
+  calls replacing ignore files. A generated history has 250 completed
+  builds sharing a 10,000-file snapshot until one file changes in the
+  last build. Default and explicit comparisons must agree.
+- Two failures after capturing output lists and a successful retry share
+  one session, with 5,000 files in each of three directories. Separate
+  `clear-output: post` builds start with 20,000 files per directory.
+  `memory` runs the installed code. The benchmark-only `disk` variant
+  saves each list as uncompressed RDS and reads it back just before its
+  comparison. Each script rewrites one file per directory. The harness
+  checks that only the fresh results survive.
+
+Fixture setup and validation are outside the timed calls. Each CSV row
+records wall seconds and the peak parent R heap in MiB, estimated by
+adding the separate cell and vector maxima from
+[`gc()`](https://rdrr.io/r/base/gc.html) since `gc(reset = TRUE)`. This
+upper bound excludes native allocations and child processes. The script
+row records its child R heap separately. Build totals include phase
+instrumentation and use the largest heap estimate across intervals. The
+`temporary_bytes` column counts the logical sizes of recovery and spill
+files at script entry, when they all coexist. It excludes filesystem
+overhead and unrelated temporary files.
+
+`state_entries` counts run bindings and `state_bytes` sums
+[`object.size()`](https://rdrr.io/r/utils/object.size.html) of their
+values. These describe reachable bookkeeping at each phase return and
+after each build exits, independent of when R returns memory to the OS.
+A binding can remain even if its value is NULL. The harness discards
+leaked test bindings between scenarios, keeping them across the two
+failures and retry.
