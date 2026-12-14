@@ -48,6 +48,10 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog/.projr/.snapshot-d0d…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog/.projr/.snapshot-d0d…
+#> 
 #> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -56,6 +60,12 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog/.projr/.snapshot-5c8…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog/.projr/.snapshot-5c8…
+#> 
+#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
+#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 record <- projr_buildlog()
 record$version

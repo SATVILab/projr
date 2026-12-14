@@ -184,8 +184,9 @@ Key architectural patterns:
   A production build snapshots `VERSION`, `DESCRIPTION`, the final
   output and docs directories inside the project, package `data/`,
   `R/sysdata.rda` and the records it regenerates (build record,
-  `CHANGELOG.md`, `.projr/manifests/`, citation files, `renv.lock`, the
-  configured Python lockfile, `NAMESPACE`, `man/`) (into the Git-ignored
+  `CHANGELOG.md`, `.projr/manifests/`, citation files, the active renv
+  lockfile, `.projr/renv.lock`, `.projr/pkg.lock`, the configured Python
+  lockfile, `NAMESPACE`, `man/`) (into the Git-ignored
   `.projr/recovery/`) before changing them, and restores them exactly,
   with their Git index entries, on any failure before the post-build
   commit; from that commit on it keeps the new state. The pre-build
@@ -382,23 +383,29 @@ hashing with either the C++ or historical `legacy` approach. Both
 preserve file ordering, identical hashes and per-directory histories.
 Existing `settings.hash-engine` configurations remain readable.
 
-Production builds use `build.renv: pre-and-post` by default. Accept
-`pre`, `post`, `pre-and-post`, and `never`. Historical `auto` and `true`
-select both phases and `false` disables snapshots. Only snapshot a
-project with its renv lockfile or activation script. Builds never
-initialize renv. When `profile.renv` (or `RENV_PROFILE` in a renv
+Production builds default to `build.r-packages.snapshot: true`. Set the
+timing with `settings.r.packages.snapshot` (`pre`, `post`, or
+`pre-and-post` by default). Prefer renvvv with `renv3_snapshot()`,
+falling back to renv in existing renv projects or pak elsewhere. Never
+initialize renv. Use the selected renv lockfile, `.projr/renv.lock` for
+an ordinary project or `.projr/pkg.lock` for a pak installation plan.
+Only replace verified, complete snapshots after successful package
+preparation. Record every phase and warn by default, respecting
+`settings.r.packages.must-work.snapshot`. Standalone
+[`projr_packages_snapshot()`](https://satvilab.github.io/projr/reference/projr_packages_snapshot.md)
+stops by default. When `profile.renv` (or `RENV_PROFILE` in a renv
 project) selects an renv profile, validate that the profile has a
 lockfile (`renv/profiles/<name>/renv.lock`) or activation before
 modifying files, use that profile’s lockfile and library for dependency
 checks, snapshots, recovery and child R/render sessions, record
 `renv_profile` in the production build record, and restore the calling
 session’s `RENV_PROFILE` and libraries on exit. Check dependencies
-before remote preparation and rendering. Take the post-render snapshot
-noninteractively and report missing package names before modifying the
-lockfile. When adding DESCRIPTION makes renv choose an empty package
-library, builds may reuse the same checkout’s populated analysis
-library. Keep parent checks and render processes on the chosen project
-library and restore the calling session on exit.
+before remote preparation and rendering. Take snapshots noninteractively
+and report missing package names before modifying the lockfile. When
+adding DESCRIPTION makes renv choose an empty package library, builds
+may reuse the same checkout’s populated analysis library. Keep parent
+checks and render processes on the chosen project library and restore
+the calling session on exit.
 
 ### Build script selection and rendering
 
@@ -616,6 +623,15 @@ library and restore the calling session on exit.
   a development build that starts on the version of the last completed
   production build first sets its development successor. They may use
   the version in `@version` templates.
+- Prepare R analysis packages before hooks and snapshots only when
+  selected with `build.r-packages` or `dev.r-packages`. Restore before
+  install. Verify actual package versions in the selected libraries,
+  report unresolved packages and keep the last good lockfile on
+  incomplete preparation. Under `settings.r.packages.must-work: auto`,
+  builds warn and standalone calls stop. Apply a scalar policy to all
+  operations or override `restore`, `install` and `snapshot`
+  independently. Keep required build-tool checks and installation
+  permissions separate.
 - Use the selected steps, active hooks and effective source and
   destination cues to check build requirements in both modes. Check
   physical packages in the selected library even when the caller has

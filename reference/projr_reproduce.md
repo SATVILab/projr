@@ -89,16 +89,17 @@ either mode.
 ## Details
 
 With neither selector, reproduce the latest completed build on the
-branch. A version on its own selects that build and its code. With a
-lockfile, projr restores its package versions with renv (using
-`renv/profiles/<name>/renv.lock` when the build record or configuration
-selects a renv profile via `profile.renv`). With only a DESCRIPTION, pak
-installs its dependencies and their versions are unpinned. With neither
-file, the analysis uses the available R libraries. When the build
-recorded a Python environment, replay verifies the lockfile and restores
-its dependencies into the clone's `.venv` before running hooks or
-scripts. The input, output and cache paths used during replay must be
-inside the clone. Archives can be stored elsewhere.
+branch. A version on its own selects that build and its code. Replay
+verifies the recorded R snapshot and restores it with renv or pak. A
+failed snapshot cannot select a stale lockfile. For older builds projr
+checks the active renv lockfile, including a recorded profile under
+`renv/profiles/<name>/renv.lock`. With only a DESCRIPTION, pak installs
+its dependencies and their versions are unpinned. With neither file, the
+analysis uses the available R libraries. When the build recorded a
+Python environment, replay verifies the lockfile and restores its
+dependencies into the clone's `.venv` before running hooks or scripts.
+The input, output and cache paths used during replay must be inside the
+clone. Archives can be stored elsewhere.
 
 ## Examples
 

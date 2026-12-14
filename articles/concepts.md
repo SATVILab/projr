@@ -311,7 +311,7 @@ Key variables:
 - `PROJR_CLEAR_OUTPUT` — when to clear output dirs (`pre`, `post`,
   `never`)
 - `PROJR_LOG_DETAILED` — write detailed log files (`TRUE`/`FALSE`)
-- `PROJR_AUTO_INSTALL` — auto-install missing R packages
+- `PROJR_AUTO_INSTALL` — control installation of build requirements
   (`TRUE`/`FALSE`)
 - `PROJR_PYTHON` — Python executable for `.py` scripts and hooks
 - `GITHUB_PAT` — GitHub personal access token
@@ -325,25 +325,22 @@ build time. In order of increasing priority:
 
 ------------------------------------------------------------------------
 
-### Dependencies and renv
+### R analysis dependencies
 
-renv locks R package versions in `renv.lock` so that builds are
-reproducible months or years later. projr wraps common renv operations:
+Use the active project’s settings to prepare and record an analysis
+library without running a build.
 
 ``` r
 
-# Initialise renv for the project
-projr_init_renv()
-
-# Snapshot current package versions
-projr_renv_update()
-
-# Restore packages from the lockfile
-projr_renv_restore()
+projr_packages_restore()  # restore missing locked packages
+projr_packages_install()  # install missing analysis dependencies
+projr_packages_snapshot() # record a new lockfile
 ```
 
-Use renv when long-term reproducibility matters (publications, shared
-projects). Skip it for quick exploratory work.
+Standalone commands stop on failure by default. See [Preparing R
+analysis
+packages](https://satvilab.github.io/projr/articles/configuration.html#preparing-r-analysis-packages)
+to enable restore and install for a build.
 
 ------------------------------------------------------------------------
 

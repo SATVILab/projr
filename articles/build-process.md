@@ -84,8 +84,8 @@ back what it manages as it was before the build: `VERSION` and
 `DESCRIPTION`, the final output and docs directories inside the project,
 package `data/` and `R/sysdata.rda`, and the records the build writes
 (the build record, `CHANGELOG.md`, the directory histories in
-`.projr/manifests/`, citation files, `renv.lock`, `NAMESPACE` and
-`man/`). It removes any of those files and directories the build
+`.projr/manifests/`, citation files, R and Python lockfiles, `NAMESPACE`
+and `man/`). It removes any of those files and directories the build
 created. If Git rejects a commit, projr restores staging to its state
 just before that attempt, including partially staged edits. If you used
 `git add -N`, stage or unstage those files before building. Projr cannot
@@ -210,9 +210,9 @@ checkout. projr checks these paths before rendering the README.
 To keep existing output when preparing a build, set
 `clear_output = "never"`. Renderers can still replace their own output
 files. Set `build.git: false` to disable automatic commits and pushes,
-and `build.renv: false` to disable dependency snapshots. If a package
-README uses the project package, projr installs the checked-out version
-into a temporary library for that render. Call
+and `build.r-packages.snapshot: false` to disable dependency snapshots.
+If a package README uses the project package, projr installs the
+checked-out version into a temporary library for that render. Call
 [`projr_init_renviron()`](https://satvilab.github.io/projr/reference/projr_init_renviron.md)
 to preview optional defaults for your R environment file. In an
 interactive session, confirm the indicated path to append the entries.
@@ -289,12 +289,12 @@ release or tag.
 
 #### Documentation and dependency snapshot
 
-- Records dependencies in `renv.lock` before rendering and again
-  afterward. The default `build.renv: pre-and-post` detects an existing
-  lockfile or `renv/activate.R`. Choose `pre` or `post` to snapshot
-  once, or `never` to skip both snapshots. Builds skip this step if the
-  checkout has neither renv file. A missing dependency stops the build
-  with its name.
+- Records R dependencies before and after rendering by default. Choose a
+  single phase with `settings.r.packages.snapshot: pre` or `post`.
+  Incomplete snapshots preserve the previous file and warn in the final
+  summary. Set `settings.r.packages.must-work.snapshot: true` to stop on
+  failure. See [R package
+  snapshots](https://satvilab.github.io/projr/articles/configuration.html#r-package-snapshots).
 - Updates `.gitignore` and `.Rbuildignore`
 - Sets up docs directory paths
 

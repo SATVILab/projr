@@ -101,6 +101,10 @@ projr_build_patch(msg = "First build", project = dir)
 #> • Checking project configuration
 #> ℹ Local base: none, proposed: v0.0.1 (base_version_not_behind).
 #> ℹ local.archive: empty, check passed
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-restore/.projr/.snapshot-0568…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-restore/.projr/.snapshot-0568…
+#> 
 #> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -109,7 +113,13 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/RtmpuzAUM7/projr-example-restore/_archive'
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-restore/.projr/.snapshot-762a…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-restore/.projr/.snapshot-762a…
+#> 
+#> ℹ Updating local destination '/tmp/RtmpgzZRPN/projr-example-restore/_archive'
+#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
+#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 # Delete the raw data, then restore it from the archive
 unlink("_raw_data", recursive = TRUE)

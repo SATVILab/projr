@@ -151,9 +151,6 @@ Functions for managing \_projr.yml configuration
   [`projr_yml_git_set_default()`](https://satvilab.github.io/projr/reference/yml-git.md)
   : Set Git options
 
-- [`projr_yml_renv_set()`](https://satvilab.github.io/projr/reference/yml-renv.md)
-  : Set renv snapshot options
-
 - [`projr_yml_cite_set()`](https://satvilab.github.io/projr/reference/yml-cite.md)
   [`projr_yml_cite_set_default()`](https://satvilab.github.io/projr/reference/yml-cite.md)
   : Set citation options
@@ -277,14 +274,15 @@ Functions for managing .gitignore and .Rbuildignore
   Manually Unignore Files or Directories in `.gitignore` and
   `.Rbuildignore`
 
-## renv helpers
+## R analysis packages
 
-Functions for managing renv dependencies
+Prepare and check the analysis environment
 
-- [`projr_renv_restore()`](https://satvilab.github.io/projr/reference/projr_renv_restore.md)
-  [`projr_renv_update()`](https://satvilab.github.io/projr/reference/projr_renv_restore.md)
-  [`projr_renv_restore_and_update()`](https://satvilab.github.io/projr/reference/projr_renv_restore.md)
-  : Restore or Update renv Lockfile Packages
+- [`projr_packages_restore()`](https://satvilab.github.io/projr/reference/projr_packages_restore.md)
+  [`projr_packages_install()`](https://satvilab.github.io/projr/reference/projr_packages_restore.md)
+  : Restore or install R analysis packages
+- [`projr_packages_snapshot()`](https://satvilab.github.io/projr/reference/projr_packages_snapshot.md)
+  : Record the R packages needed by an analysis
 - [`projr_renv_test()`](https://satvilab.github.io/projr/reference/projr_renv_test.md)
   : Test renv restore
 

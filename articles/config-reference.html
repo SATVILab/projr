@@ -225,7 +225,7 @@ titles and pipeline names.</p>
 <span id="cb1-66"><a href="#cb1-66" tabindex="-1"></a><span class="at">    </span><span class="fu">add-untracked</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">            # default true</span></span>
 <span id="cb1-67"><a href="#cb1-67" tabindex="-1"></a><span class="at">    </span><span class="fu">push</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">                     # default true</span></span>
 <span id="cb1-68"><a href="#cb1-68" tabindex="-1"></a><span class="at">    </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">                     # true | false | template string; default false</span></span>
-<span id="cb1-69"><a href="#cb1-69" tabindex="-1"></a><span class="at">  </span><span class="fu">renv</span><span class="kw">:</span><span class="at"> pre-and-post</span><span class="co">               # pre | post | pre-and-post | never (also true, false, auto)</span></span>
+<span id="cb1-69"><a href="#cb1-69" tabindex="-1"></a><span class="at">  </span><span class="fu">r-packages</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">restore</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="kw">,</span><span class="at"> </span><span class="fu">install</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="kw">,</span><span class="at"> </span><span class="fu">snapshot</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="kw">}</span></span>
 <span id="cb1-70"><a href="#cb1-70" tabindex="-1"></a><span class="at">  </span><span class="fu">python</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">                   # opt in with {manager: uv, snapshot: pre-and-post}</span></span>
 <span id="cb1-71"><a href="#cb1-71" tabindex="-1"></a><span class="at">  </span><span class="fu">readme</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">                     # default true</span></span>
 <span id="cb1-72"><a href="#cb1-72" tabindex="-1"></a><span class="at">  </span><span class="fu">docs-collect</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">               # false leaves rendered files in place</span></span>
@@ -261,121 +261,128 @@ titles and pipeline names.</p>
 <span id="cb1-102"><a href="#cb1-102" tabindex="-1"></a><span class="at">      </span><span class="fu">conflict</span><span class="kw">:</span><span class="at"> error</span><span class="co">              # error | local | remote</span></span>
 <span id="cb1-103"><a href="#cb1-103" tabindex="-1"></a></span>
 <span id="cb1-104"><a href="#cb1-104" tabindex="-1"></a><span class="fu">dev</span><span class="kw">:</span></span>
-<span id="cb1-105"><a href="#cb1-105" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">]</span><span class="co">               # replaced whole; default build.steps</span></span>
-<span id="cb1-106"><a href="#cb1-106" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
-<span id="cb1-107"><a href="#cb1-107" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/dev-setup.R</span></span>
-<span id="cb1-108"><a href="#cb1-108" tabindex="-1"></a><span class="at">  </span><span class="fu">clear-old-builds</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">          # default false</span></span>
-<span id="cb1-109"><a href="#cb1-109" tabindex="-1"></a><span class="at">  </span><span class="fu">clear-staging</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">              # boolean or regex sequence; default true</span></span>
-<span id="cb1-110"><a href="#cb1-110" tabindex="-1"></a></span>
-<span id="cb1-111"><a href="#cb1-111" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
-<span id="cb1-112"><a href="#cb1-112" tabindex="-1"></a><span class="at">  </span><span class="fu">primary</span><span class="kw">:</span></span>
-<span id="cb1-113"><a href="#cb1-113" tabindex="-1"></a><span class="at">    </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">summarise.R</span><span class="kw">]</span><span class="co">           # replaced whole</span></span>
-<span id="cb1-114"><a href="#cb1-114" tabindex="-1"></a><span class="at">    </span><span class="fu">hooks</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check.R</span><span class="kw">}</span><span class="co">    # pre | post-output | post | both</span></span>
-<span id="cb1-115"><a href="#cb1-115" tabindex="-1"></a><span class="at">  </span><span class="fu">staged</span><span class="kw">:</span></span>
-<span id="cb1-116"><a href="#cb1-116" tabindex="-1"></a><span class="at">    </span><span class="fu">stages</span><span class="kw">:</span><span class="co">                        # instead of steps</span></span>
-<span id="cb1-117"><a href="#cb1-117" tabindex="-1"></a><span class="at">      </span><span class="fu">fit</span><span class="kw">:</span></span>
-<span id="cb1-118"><a href="#cb1-118" tabindex="-1"></a><span class="at">        </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">fit.R</span><span class="kw">]</span><span class="co">             # required; replaced whole</span></span>
-<span id="cb1-119"><a href="#cb1-119" tabindex="-1"></a><span class="at">        </span><span class="fu">raw</span><span class="kw">:</span><span class="co">                       # or raw: raw-data for just the directory</span></span>
-<span id="cb1-120"><a href="#cb1-120" tabindex="-1"></a><span class="at">          </span><span class="fu">directories</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">]</span></span>
-<span id="cb1-121"><a href="#cb1-121" tabindex="-1"></a><span class="at">          </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw</span><span class="kw">,</span><span class="at"> R/helpers.R</span><span class="kw">]</span><span class="co"> # group labels, paths or globs</span></span>
-<span id="cb1-122"><a href="#cb1-122" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="co">                    # required for reuse</span></span>
-<span id="cb1-123"><a href="#cb1-123" tabindex="-1"></a><span class="at">          </span><span class="fu">directories</span><span class="kw">:</span><span class="at"> output</span></span>
-<span id="cb1-124"><a href="#cb1-124" tabindex="-1"></a><span class="at">          </span><span class="fu">files</span><span class="kw">:</span><span class="at"> output-model</span><span class="co">      # registered output group</span></span>
-<span id="cb1-125"><a href="#cb1-125" tabindex="-1"></a><span class="at">        </span><span class="fu">hooks</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/check-fit.R</span><span class="kw">}</span></span>
-<span id="cb1-126"><a href="#cb1-126" tabindex="-1"></a><span class="at">        </span><span class="fu">reuse</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">                # default false</span></span>
-<span id="cb1-127"><a href="#cb1-127" tabindex="-1"></a></span>
-<span id="cb1-128"><a href="#cb1-128" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
-<span id="cb1-129"><a href="#cb1-129" tabindex="-1"></a><span class="at">  </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span><span class="co">      # default content for selected remotes</span></span>
-<span id="cb1-130"><a href="#cb1-130" tabindex="-1"></a><span class="at">  </span><span class="fu">local</span><span class="kw">:</span></span>
-<span id="cb1-131"><a href="#cb1-131" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
-<span id="cb1-132"><a href="#cb1-132" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../archives/study</span><span class="co">      # required</span></span>
-<span id="cb1-133"><a href="#cb1-133" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> archive</span><span class="co">           # archive | latest | cas; default archive</span></span>
-<span id="cb1-134"><a href="#cb1-134" tabindex="-1"></a><span class="at">      </span><span class="fu">path-append-label</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">      # default true</span></span>
-<span id="cb1-135"><a href="#cb1-135" tabindex="-1"></a><span class="at">      </span><span class="fu">ignore</span><span class="kw">:</span><span class="at"> git</span><span class="co">                  # git | rbuild; default both</span></span>
-<span id="cb1-136"><a href="#cb1-136" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span><span class="co">  # labels the remote holds</span></span>
-<span id="cb1-137"><a href="#cb1-137" tabindex="-1"></a><span class="at">      </span><span class="fu">send</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span><span class="kw">,</span><span class="at"> </span><span class="fu">inspect</span><span class="kw">:</span><span class="at"> manifest</span><span class="kw">,</span><span class="at"> </span><span class="fu">strategy</span><span class="kw">:</span><span class="at"> sync-diff</span><span class="kw">}</span></span>
-<span id="cb1-138"><a href="#cb1-138" tabindex="-1"></a><span class="at">      </span><span class="fu">get</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span><span class="kw">}</span><span class="co">        # fetch settings, as under build.source</span></span>
-<span id="cb1-139"><a href="#cb1-139" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
-<span id="cb1-140"><a href="#cb1-140" tabindex="-1"></a><span class="at">    </span><span class="fu">reports</span><span class="kw">:</span></span>
-<span id="cb1-141"><a href="#cb1-141" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> owner/repo</span><span class="co">             # default: the producer's repository</span></span>
-<span id="cb1-142"><a href="#cb1-142" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="st">"reports-@branch"</span><span class="co">       # default: the title</span></span>
-<span id="cb1-143"><a href="#cb1-143" tabindex="-1"></a><span class="at">      </span><span class="fu">branch</span><span class="kw">:</span><span class="at"> main</span><span class="co">                 # target branch for a new tag</span></span>
-<span id="cb1-144"><a href="#cb1-144" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">                # asset name prefix; not with cas</span></span>
-<span id="cb1-145"><a href="#cb1-145" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">                   # token name, not the token</span></span>
-<span id="cb1-146"><a href="#cb1-146" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> archive</span></span>
-<span id="cb1-147"><a href="#cb1-147" tabindex="-1"></a><span class="at">  </span><span class="fu">s3</span><span class="kw">:</span></span>
-<span id="cb1-148"><a href="#cb1-148" tabindex="-1"></a><span class="at">    </span><span class="fu">bucket-archive</span><span class="kw">:</span></span>
-<span id="cb1-149"><a href="#cb1-149" tabindex="-1"></a><span class="at">      </span><span class="fu">bucket</span><span class="kw">:</span><span class="at"> my-bucket</span><span class="co">            # required</span></span>
-<span id="cb1-150"><a href="#cb1-150" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">                # default: bucket root</span></span>
-<span id="cb1-151"><a href="#cb1-151" tabindex="-1"></a><span class="at">      </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> https://s3.example.org</span><span class="co">  # default: AWS</span></span>
-<span id="cb1-152"><a href="#cb1-152" tabindex="-1"></a><span class="at">      </span><span class="fu">region</span><span class="kw">:</span><span class="at"> us-east-1</span><span class="co">            # default us-east-1</span></span>
-<span id="cb1-153"><a href="#cb1-153" tabindex="-1"></a><span class="at">      </span><span class="fu">aws-profile</span><span class="kw">:</span><span class="at"> work</span></span>
-<span id="cb1-154"><a href="#cb1-154" tabindex="-1"></a><span class="at">      </span><span class="fu">path-style</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">             # default true when endpoint is set</span></span>
-<span id="cb1-155"><a href="#cb1-155" tabindex="-1"></a><span class="at">  </span><span class="fu">hf</span><span class="kw">:</span></span>
-<span id="cb1-156"><a href="#cb1-156" tabindex="-1"></a><span class="at">    </span><span class="fu">hub</span><span class="kw">:</span></span>
-<span id="cb1-157"><a href="#cb1-157" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> namespace/name</span><span class="co">         # required</span></span>
-<span id="cb1-158"><a href="#cb1-158" tabindex="-1"></a><span class="at">      </span><span class="fu">repo-type</span><span class="kw">:</span><span class="at"> dataset</span><span class="co">           # dataset | model; default dataset</span></span>
-<span id="cb1-159"><a href="#cb1-159" tabindex="-1"></a><span class="at">      </span><span class="fu">revision</span><span class="kw">:</span><span class="at"> main</span><span class="co">               # default main</span></span>
-<span id="cb1-160"><a href="#cb1-160" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">                # default: repository root</span></span>
-<span id="cb1-161"><a href="#cb1-161" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">                   # token name, not the token</span></span>
-<span id="cb1-162"><a href="#cb1-162" tabindex="-1"></a><span class="at">  </span><span class="fu">zenodo</span><span class="kw">:</span></span>
-<span id="cb1-163"><a href="#cb1-163" tabindex="-1"></a><span class="at">    </span><span class="fu">deposit</span><span class="kw">:</span></span>
-<span id="cb1-164"><a href="#cb1-164" tabindex="-1"></a><span class="at">      </span><span class="fu">concept</span><span class="kw">:</span><span class="at"> </span><span class="dv">1234567</span><span class="co">             # exactly one of record, concept, draft</span></span>
-<span id="cb1-165"><a href="#cb1-165" tabindex="-1"></a><span class="at">      </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"*.csv"</span><span class="kw">]</span><span class="co">             # reading only; default all files</span></span>
-<span id="cb1-166"><a href="#cb1-166" tabindex="-1"></a><span class="at">      </span><span class="fu">extract</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">               # default false</span></span>
-<span id="cb1-167"><a href="#cb1-167" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">                   # uses ZENODO_TOKEN_LAB</span></span>
-<span id="cb1-168"><a href="#cb1-168" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> owner-repo</span><span class="co">           # publishing only</span></span>
-<span id="cb1-169"><a href="#cb1-169" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span></span>
-<span id="cb1-170"><a href="#cb1-170" tabindex="-1"></a><span class="at">    </span><span class="fu">codebook</span><span class="kw">:</span></span>
-<span id="cb1-171"><a href="#cb1-171" tabindex="-1"></a><span class="at">      </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/codebook.csv</span><span class="co">  # https only; required</span></span>
-<span id="cb1-172"><a href="#cb1-172" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> codebook.csv</span><span class="co">           # default: last URL component</span></span>
-<span id="cb1-173"><a href="#cb1-173" tabindex="-1"></a><span class="at">      </span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> 3f2a5c0e9b7d1a4f6e8c2b0d9a7f5e3c1b9d7f5a3e1c9b7d5f3a1e9c7b5d3f1a</span></span>
-<span id="cb1-174"><a href="#cb1-174" tabindex="-1"></a><span class="at">      </span><span class="fu">extract</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
-<span id="cb1-175"><a href="#cb1-175" tabindex="-1"></a><span class="at">  </span><span class="fu">project</span><span class="kw">:</span></span>
-<span id="cb1-176"><a href="#cb1-176" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
-<span id="cb1-177"><a href="#cb1-177" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../analysis</span><span class="co">            # exactly one of path, repo</span></span>
-<span id="cb1-178"><a href="#cb1-178" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">site-a</span><span class="kw">]</span><span class="co">            # path only</span></span>
-<span id="cb1-179"><a href="#cb1-179" tabindex="-1"></a><span class="at">      </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> output</span><span class="co">                # output | dev; default output</span></span>
-<span id="cb1-180"><a href="#cb1-180" tabindex="-1"></a></span>
-<span id="cb1-181"><a href="#cb1-181" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
-<span id="cb1-182"><a href="#cb1-182" tabindex="-1"></a><span class="at">  </span><span class="fu">cache-content</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">             # enable the verified file cache</span></span>
-<span id="cb1-183"><a href="#cb1-183" tabindex="-1"></a><span class="at">  </span><span class="fu">r</span><span class="kw">:</span></span>
-<span id="cb1-184"><a href="#cb1-184" tabindex="-1"></a><span class="at">    </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"&gt;= 4.3"</span><span class="co">             # optional</span></span>
-<span id="cb1-185"><a href="#cb1-185" tabindex="-1"></a><span class="at">  </span><span class="fu">python</span><span class="kw">:</span></span>
-<span id="cb1-186"><a href="#cb1-186" tabindex="-1"></a><span class="at">    </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"&gt;= 3.10, &lt; 3.13"</span><span class="co">   # optional</span></span>
-<span id="cb1-187"><a href="#cb1-187" tabindex="-1"></a><span class="at">  </span><span class="fu">version-format</span><span class="kw">:</span><span class="at"> major.minor.patch-dev</span><span class="co">  # default major.minor.patch-dev</span></span>
-<span id="cb1-188"><a href="#cb1-188" tabindex="-1"></a><span class="at">  </span><span class="fu">self-contained-html</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">        # default true</span></span>
-<span id="cb1-189"><a href="#cb1-189" tabindex="-1"></a><span class="at">  </span><span class="fu">hashing</span><span class="kw">:</span></span>
-<span id="cb1-190"><a href="#cb1-190" tabindex="-1"></a><span class="at">    </span><span class="fu">approach</span><span class="kw">:</span><span class="at"> cpp</span><span class="co">                  # cpp | legacy; default cpp</span></span>
-<span id="cb1-191"><a href="#cb1-191" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="co">                       # positive whole number; default 1</span></span>
-<span id="cb1-192"><a href="#cb1-192" tabindex="-1"></a><span class="at">    </span><span class="fu">algorithm</span><span class="kw">:</span><span class="at"> blake3</span><span class="co">              # blake3 | sha256; default blake3</span></span>
-<span id="cb1-193"><a href="#cb1-193" tabindex="-1"></a><span class="at">  </span><span class="fu">parallel</span><span class="kw">:</span></span>
-<span id="cb1-194"><a href="#cb1-194" tabindex="-1"></a><span class="at">    </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">                 # default false</span></span>
-<span id="cb1-195"><a href="#cb1-195" tabindex="-1"></a><span class="at">    </span><span class="fu">workers</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="co">                     # positive whole number; default 2</span></span>
-<span id="cb1-196"><a href="#cb1-196" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
-<span id="cb1-197"><a href="#cb1-197" tabindex="-1"></a><span class="at">    </span><span class="fu">ignore-undeclared</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">        # default true</span></span>
-<span id="cb1-198"><a href="#cb1-198" tabindex="-1"></a></span>
-<span id="cb1-199"><a href="#cb1-199" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
-<span id="cb1-200"><a href="#cb1-200" tabindex="-1"></a><span class="at">  </span><span class="fu">title</span><span class="kw">:</span><span class="at"> Field survey</span></span>
-<span id="cb1-201"><a href="#cb1-201" tabindex="-1"></a><span class="at">  </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Summarises field measurements.</span></span>
-<span id="cb1-202"><a href="#cb1-202" tabindex="-1"></a><span class="at">  </span><span class="fu">license</span><span class="kw">:</span><span class="at"> CC-BY-4.0</span></span>
-<span id="cb1-203"><a href="#cb1-203" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/survey</span></span>
-<span id="cb1-204"><a href="#cb1-204" tabindex="-1"></a><span class="at">  </span><span class="fu">authors</span><span class="kw">:</span></span>
-<span id="cb1-205"><a href="#cb1-205" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">given-name</span><span class="kw">:</span><span class="at"> Nandi</span></span>
-<span id="cb1-206"><a href="#cb1-206" tabindex="-1"></a><span class="at">      </span><span class="fu">family-name</span><span class="kw">:</span><span class="at"> Mokoena</span></span>
-<span id="cb1-207"><a href="#cb1-207" tabindex="-1"></a><span class="at">      </span><span class="fu">email</span><span class="kw">:</span><span class="at"> nandi@example.org</span></span>
-<span id="cb1-208"><a href="#cb1-208" tabindex="-1"></a><span class="at">      </span><span class="fu">role</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">aut</span><span class="kw">,</span><span class="at"> cre</span><span class="kw">]</span></span>
-<span id="cb1-209"><a href="#cb1-209" tabindex="-1"></a><span class="at">      </span><span class="fu">orcid</span><span class="kw">:</span><span class="at"> 0000-0000-0000-0000</span></span>
-<span id="cb1-210"><a href="#cb1-210" tabindex="-1"></a><span class="at">      </span><span class="fu">affiliation</span><span class="kw">:</span><span class="at"> Example University</span></span>
-<span id="cb1-211"><a href="#cb1-211" tabindex="-1"></a></span>
-<span id="cb1-212"><a href="#cb1-212" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
-<span id="cb1-213"><a href="#cb1-213" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span><span class="co">                           # replaced whole; repos.list lines</span></span>
-<span id="cb1-214"><a href="#cb1-214" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> owner/AnalysisPrimary</span></span>
-<span id="cb1-215"><a href="#cb1-215" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span><span class="co">                        # replaced whole; run in order</span></span>
-<span id="cb1-216"><a href="#cb1-216" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
-<span id="cb1-217"><a href="#cb1-217" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> site-a</span></span>
-<span id="cb1-218"><a href="#cb1-218" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span><span class="co">                   # dev | patch | minor | major; default dev</span></span>
-<span id="cb1-219"><a href="#cb1-219" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
+<span id="cb1-105"><a href="#cb1-105" tabindex="-1"></a><span class="at">  </span><span class="fu">r-packages</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">restore</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="kw">,</span><span class="at"> </span><span class="fu">install</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="kw">}</span></span>
+<span id="cb1-106"><a href="#cb1-106" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">]</span><span class="co">               # replaced whole; default build.steps</span></span>
+<span id="cb1-107"><a href="#cb1-107" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>
+<span id="cb1-108"><a href="#cb1-108" tabindex="-1"></a><span class="at">    </span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/dev-setup.R</span></span>
+<span id="cb1-109"><a href="#cb1-109" tabindex="-1"></a><span class="at">  </span><span class="fu">clear-old-builds</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">          # default false</span></span>
+<span id="cb1-110"><a href="#cb1-110" tabindex="-1"></a><span class="at">  </span><span class="fu">clear-staging</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">              # boolean or regex sequence; default true</span></span>
+<span id="cb1-111"><a href="#cb1-111" tabindex="-1"></a></span>
+<span id="cb1-112"><a href="#cb1-112" tabindex="-1"></a><span class="fu">pipelines</span><span class="kw">:</span></span>
+<span id="cb1-113"><a href="#cb1-113" tabindex="-1"></a><span class="at">  </span><span class="fu">primary</span><span class="kw">:</span></span>
+<span id="cb1-114"><a href="#cb1-114" tabindex="-1"></a><span class="at">    </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">summarise.R</span><span class="kw">]</span><span class="co">           # replaced whole</span></span>
+<span id="cb1-115"><a href="#cb1-115" tabindex="-1"></a><span class="at">    </span><span class="fu">hooks</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">pre</span><span class="kw">:</span><span class="at"> hooks/check.R</span><span class="kw">}</span><span class="co">    # pre | post-output | post | both</span></span>
+<span id="cb1-116"><a href="#cb1-116" tabindex="-1"></a><span class="at">  </span><span class="fu">staged</span><span class="kw">:</span></span>
+<span id="cb1-117"><a href="#cb1-117" tabindex="-1"></a><span class="at">    </span><span class="fu">stages</span><span class="kw">:</span><span class="co">                        # instead of steps</span></span>
+<span id="cb1-118"><a href="#cb1-118" tabindex="-1"></a><span class="at">      </span><span class="fu">fit</span><span class="kw">:</span></span>
+<span id="cb1-119"><a href="#cb1-119" tabindex="-1"></a><span class="at">        </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">fit.R</span><span class="kw">]</span><span class="co">             # required; replaced whole</span></span>
+<span id="cb1-120"><a href="#cb1-120" tabindex="-1"></a><span class="at">        </span><span class="fu">raw</span><span class="kw">:</span><span class="co">                       # or raw: raw-data for just the directory</span></span>
+<span id="cb1-121"><a href="#cb1-121" tabindex="-1"></a><span class="at">          </span><span class="fu">directories</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">]</span></span>
+<span id="cb1-122"><a href="#cb1-122" tabindex="-1"></a><span class="at">          </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw</span><span class="kw">,</span><span class="at"> R/helpers.R</span><span class="kw">]</span><span class="co"> # group labels, paths or globs</span></span>
+<span id="cb1-123"><a href="#cb1-123" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="co">                    # required for reuse</span></span>
+<span id="cb1-124"><a href="#cb1-124" tabindex="-1"></a><span class="at">          </span><span class="fu">directories</span><span class="kw">:</span><span class="at"> output</span></span>
+<span id="cb1-125"><a href="#cb1-125" tabindex="-1"></a><span class="at">          </span><span class="fu">files</span><span class="kw">:</span><span class="at"> output-model</span><span class="co">      # registered output group</span></span>
+<span id="cb1-126"><a href="#cb1-126" tabindex="-1"></a><span class="at">        </span><span class="fu">hooks</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">post</span><span class="kw">:</span><span class="at"> hooks/check-fit.R</span><span class="kw">}</span></span>
+<span id="cb1-127"><a href="#cb1-127" tabindex="-1"></a><span class="at">        </span><span class="fu">reuse</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">                # default false</span></span>
+<span id="cb1-128"><a href="#cb1-128" tabindex="-1"></a></span>
+<span id="cb1-129"><a href="#cb1-129" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb1-130"><a href="#cb1-130" tabindex="-1"></a><span class="at">  </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span><span class="co">      # default content for selected remotes</span></span>
+<span id="cb1-131"><a href="#cb1-131" tabindex="-1"></a><span class="at">  </span><span class="fu">local</span><span class="kw">:</span></span>
+<span id="cb1-132"><a href="#cb1-132" tabindex="-1"></a><span class="at">    </span><span class="fu">shared</span><span class="kw">:</span></span>
+<span id="cb1-133"><a href="#cb1-133" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../archives/study</span><span class="co">      # required</span></span>
+<span id="cb1-134"><a href="#cb1-134" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> archive</span><span class="co">           # archive | latest | cas; default archive</span></span>
+<span id="cb1-135"><a href="#cb1-135" tabindex="-1"></a><span class="at">      </span><span class="fu">path-append-label</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">      # default true</span></span>
+<span id="cb1-136"><a href="#cb1-136" tabindex="-1"></a><span class="at">      </span><span class="fu">ignore</span><span class="kw">:</span><span class="at"> git</span><span class="co">                  # git | rbuild; default both</span></span>
+<span id="cb1-137"><a href="#cb1-137" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span><span class="co">  # labels the remote holds</span></span>
+<span id="cb1-138"><a href="#cb1-138" tabindex="-1"></a><span class="at">      </span><span class="fu">send</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span><span class="kw">,</span><span class="at"> </span><span class="fu">inspect</span><span class="kw">:</span><span class="at"> manifest</span><span class="kw">,</span><span class="at"> </span><span class="fu">strategy</span><span class="kw">:</span><span class="at"> sync-diff</span><span class="kw">}</span></span>
+<span id="cb1-139"><a href="#cb1-139" tabindex="-1"></a><span class="at">      </span><span class="fu">get</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span><span class="kw">}</span><span class="co">        # fetch settings, as under build.source</span></span>
+<span id="cb1-140"><a href="#cb1-140" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
+<span id="cb1-141"><a href="#cb1-141" tabindex="-1"></a><span class="at">    </span><span class="fu">reports</span><span class="kw">:</span></span>
+<span id="cb1-142"><a href="#cb1-142" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> owner/repo</span><span class="co">             # default: the producer's repository</span></span>
+<span id="cb1-143"><a href="#cb1-143" tabindex="-1"></a><span class="at">      </span><span class="fu">tag</span><span class="kw">:</span><span class="at"> </span><span class="st">"reports-@branch"</span><span class="co">       # default: the title</span></span>
+<span id="cb1-144"><a href="#cb1-144" tabindex="-1"></a><span class="at">      </span><span class="fu">branch</span><span class="kw">:</span><span class="at"> main</span><span class="co">                 # target branch for a new tag</span></span>
+<span id="cb1-145"><a href="#cb1-145" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">                # asset name prefix; not with cas</span></span>
+<span id="cb1-146"><a href="#cb1-146" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">                   # token name, not the token</span></span>
+<span id="cb1-147"><a href="#cb1-147" tabindex="-1"></a><span class="at">      </span><span class="fu">structure</span><span class="kw">:</span><span class="at"> archive</span></span>
+<span id="cb1-148"><a href="#cb1-148" tabindex="-1"></a><span class="at">  </span><span class="fu">s3</span><span class="kw">:</span></span>
+<span id="cb1-149"><a href="#cb1-149" tabindex="-1"></a><span class="at">    </span><span class="fu">bucket-archive</span><span class="kw">:</span></span>
+<span id="cb1-150"><a href="#cb1-150" tabindex="-1"></a><span class="at">      </span><span class="fu">bucket</span><span class="kw">:</span><span class="at"> my-bucket</span><span class="co">            # required</span></span>
+<span id="cb1-151"><a href="#cb1-151" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">                # default: bucket root</span></span>
+<span id="cb1-152"><a href="#cb1-152" tabindex="-1"></a><span class="at">      </span><span class="fu">endpoint</span><span class="kw">:</span><span class="at"> https://s3.example.org</span><span class="co">  # default: AWS</span></span>
+<span id="cb1-153"><a href="#cb1-153" tabindex="-1"></a><span class="at">      </span><span class="fu">region</span><span class="kw">:</span><span class="at"> us-east-1</span><span class="co">            # default us-east-1</span></span>
+<span id="cb1-154"><a href="#cb1-154" tabindex="-1"></a><span class="at">      </span><span class="fu">aws-profile</span><span class="kw">:</span><span class="at"> work</span></span>
+<span id="cb1-155"><a href="#cb1-155" tabindex="-1"></a><span class="at">      </span><span class="fu">path-style</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">             # default true when endpoint is set</span></span>
+<span id="cb1-156"><a href="#cb1-156" tabindex="-1"></a><span class="at">  </span><span class="fu">hf</span><span class="kw">:</span></span>
+<span id="cb1-157"><a href="#cb1-157" tabindex="-1"></a><span class="at">    </span><span class="fu">hub</span><span class="kw">:</span></span>
+<span id="cb1-158"><a href="#cb1-158" tabindex="-1"></a><span class="at">      </span><span class="fu">repo</span><span class="kw">:</span><span class="at"> namespace/name</span><span class="co">         # required</span></span>
+<span id="cb1-159"><a href="#cb1-159" tabindex="-1"></a><span class="at">      </span><span class="fu">repo-type</span><span class="kw">:</span><span class="at"> dataset</span><span class="co">           # dataset | model; default dataset</span></span>
+<span id="cb1-160"><a href="#cb1-160" tabindex="-1"></a><span class="at">      </span><span class="fu">revision</span><span class="kw">:</span><span class="at"> main</span><span class="co">               # default main</span></span>
+<span id="cb1-161"><a href="#cb1-161" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> study</span><span class="co">                # default: repository root</span></span>
+<span id="cb1-162"><a href="#cb1-162" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">                   # token name, not the token</span></span>
+<span id="cb1-163"><a href="#cb1-163" tabindex="-1"></a><span class="at">  </span><span class="fu">zenodo</span><span class="kw">:</span></span>
+<span id="cb1-164"><a href="#cb1-164" tabindex="-1"></a><span class="at">    </span><span class="fu">deposit</span><span class="kw">:</span></span>
+<span id="cb1-165"><a href="#cb1-165" tabindex="-1"></a><span class="at">      </span><span class="fu">concept</span><span class="kw">:</span><span class="at"> </span><span class="dv">1234567</span><span class="co">             # exactly one of record, concept, draft</span></span>
+<span id="cb1-166"><a href="#cb1-166" tabindex="-1"></a><span class="at">      </span><span class="fu">files</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="st">"*.csv"</span><span class="kw">]</span><span class="co">             # reading only; default all files</span></span>
+<span id="cb1-167"><a href="#cb1-167" tabindex="-1"></a><span class="at">      </span><span class="fu">extract</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">               # default false</span></span>
+<span id="cb1-168"><a href="#cb1-168" tabindex="-1"></a><span class="at">      </span><span class="fu">token</span><span class="kw">:</span><span class="at"> lab</span><span class="co">                   # uses ZENODO_TOKEN_LAB</span></span>
+<span id="cb1-169"><a href="#cb1-169" tabindex="-1"></a><span class="at">      </span><span class="fu">prefix</span><span class="kw">:</span><span class="at"> owner-repo</span><span class="co">           # publishing only</span></span>
+<span id="cb1-170"><a href="#cb1-170" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span></span>
+<span id="cb1-171"><a href="#cb1-171" tabindex="-1"></a><span class="at">    </span><span class="fu">codebook</span><span class="kw">:</span></span>
+<span id="cb1-172"><a href="#cb1-172" tabindex="-1"></a><span class="at">      </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/codebook.csv</span><span class="co">  # https only; required</span></span>
+<span id="cb1-173"><a href="#cb1-173" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> codebook.csv</span><span class="co">           # default: last URL component</span></span>
+<span id="cb1-174"><a href="#cb1-174" tabindex="-1"></a><span class="at">      </span><span class="fu">sha256</span><span class="kw">:</span><span class="at"> 3f2a5c0e9b7d1a4f6e8c2b0d9a7f5e3c1b9d7f5a3e1c9b7d5f3a1e9c7b5d3f1a</span></span>
+<span id="cb1-175"><a href="#cb1-175" tabindex="-1"></a><span class="at">      </span><span class="fu">extract</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb1-176"><a href="#cb1-176" tabindex="-1"></a><span class="at">  </span><span class="fu">project</span><span class="kw">:</span></span>
+<span id="cb1-177"><a href="#cb1-177" tabindex="-1"></a><span class="at">    </span><span class="fu">analysis</span><span class="kw">:</span></span>
+<span id="cb1-178"><a href="#cb1-178" tabindex="-1"></a><span class="at">      </span><span class="fu">path</span><span class="kw">:</span><span class="at"> ../analysis</span><span class="co">            # exactly one of path, repo</span></span>
+<span id="cb1-179"><a href="#cb1-179" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">site-a</span><span class="kw">]</span><span class="co">            # path only</span></span>
+<span id="cb1-180"><a href="#cb1-180" tabindex="-1"></a><span class="at">      </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> output</span><span class="co">                # output | dev; default output</span></span>
+<span id="cb1-181"><a href="#cb1-181" tabindex="-1"></a></span>
+<span id="cb1-182"><a href="#cb1-182" tabindex="-1"></a><span class="fu">settings</span><span class="kw">:</span></span>
+<span id="cb1-183"><a href="#cb1-183" tabindex="-1"></a><span class="at">  </span><span class="fu">cache-content</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">             # enable the verified file cache</span></span>
+<span id="cb1-184"><a href="#cb1-184" tabindex="-1"></a><span class="at">  </span><span class="fu">r</span><span class="kw">:</span></span>
+<span id="cb1-185"><a href="#cb1-185" tabindex="-1"></a><span class="at">    </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"&gt;= 4.3"</span><span class="co">             # optional</span></span>
+<span id="cb1-186"><a href="#cb1-186" tabindex="-1"></a><span class="at">    </span><span class="fu">packages</span><span class="kw">:</span></span>
+<span id="cb1-187"><a href="#cb1-187" tabindex="-1"></a><span class="at">      </span><span class="fu">tool</span><span class="kw">:</span><span class="at"> auto</span><span class="co">                   # auto | renv | renvvv | pak</span></span>
+<span id="cb1-188"><a href="#cb1-188" tabindex="-1"></a><span class="at">      </span><span class="fu">restore</span><span class="kw">:</span><span class="at"> missing</span><span class="co">             # missing | exact</span></span>
+<span id="cb1-189"><a href="#cb1-189" tabindex="-1"></a><span class="at">      </span><span class="fu">install</span><span class="kw">:</span><span class="at"> missing</span></span>
+<span id="cb1-190"><a href="#cb1-190" tabindex="-1"></a><span class="at">      </span><span class="fu">snapshot</span><span class="kw">:</span><span class="at"> pre-and-post</span><span class="co">       # pre | post | pre-and-post</span></span>
+<span id="cb1-191"><a href="#cb1-191" tabindex="-1"></a><span class="at">      </span><span class="fu">must-work</span><span class="kw">:</span><span class="at"> auto</span><span class="co">              # auto | true | false, or a mapping</span></span>
+<span id="cb1-192"><a href="#cb1-192" tabindex="-1"></a><span class="at">  </span><span class="fu">python</span><span class="kw">:</span></span>
+<span id="cb1-193"><a href="#cb1-193" tabindex="-1"></a><span class="at">    </span><span class="fu">version</span><span class="kw">:</span><span class="at"> </span><span class="st">"&gt;= 3.10, &lt; 3.13"</span><span class="co">   # optional</span></span>
+<span id="cb1-194"><a href="#cb1-194" tabindex="-1"></a><span class="at">  </span><span class="fu">version-format</span><span class="kw">:</span><span class="at"> major.minor.patch-dev</span><span class="co">  # default major.minor.patch-dev</span></span>
+<span id="cb1-195"><a href="#cb1-195" tabindex="-1"></a><span class="at">  </span><span class="fu">self-contained-html</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">        # default true</span></span>
+<span id="cb1-196"><a href="#cb1-196" tabindex="-1"></a><span class="at">  </span><span class="fu">hashing</span><span class="kw">:</span></span>
+<span id="cb1-197"><a href="#cb1-197" tabindex="-1"></a><span class="at">    </span><span class="fu">approach</span><span class="kw">:</span><span class="at"> cpp</span><span class="co">                  # cpp | legacy; default cpp</span></span>
+<span id="cb1-198"><a href="#cb1-198" tabindex="-1"></a><span class="at">    </span><span class="fu">cores</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="co">                       # positive whole number; default 1</span></span>
+<span id="cb1-199"><a href="#cb1-199" tabindex="-1"></a><span class="at">    </span><span class="fu">algorithm</span><span class="kw">:</span><span class="at"> blake3</span><span class="co">              # blake3 | sha256; default blake3</span></span>
+<span id="cb1-200"><a href="#cb1-200" tabindex="-1"></a><span class="at">  </span><span class="fu">parallel</span><span class="kw">:</span></span>
+<span id="cb1-201"><a href="#cb1-201" tabindex="-1"></a><span class="at">    </span><span class="fu">enabled</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">                 # default false</span></span>
+<span id="cb1-202"><a href="#cb1-202" tabindex="-1"></a><span class="at">    </span><span class="fu">workers</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="co">                     # positive whole number; default 2</span></span>
+<span id="cb1-203"><a href="#cb1-203" tabindex="-1"></a><span class="at">  </span><span class="fu">git</span><span class="kw">:</span></span>
+<span id="cb1-204"><a href="#cb1-204" tabindex="-1"></a><span class="at">    </span><span class="fu">ignore-undeclared</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">        # default true</span></span>
+<span id="cb1-205"><a href="#cb1-205" tabindex="-1"></a></span>
+<span id="cb1-206"><a href="#cb1-206" tabindex="-1"></a><span class="fu">metadata</span><span class="kw">:</span></span>
+<span id="cb1-207"><a href="#cb1-207" tabindex="-1"></a><span class="at">  </span><span class="fu">title</span><span class="kw">:</span><span class="at"> Field survey</span></span>
+<span id="cb1-208"><a href="#cb1-208" tabindex="-1"></a><span class="at">  </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Summarises field measurements.</span></span>
+<span id="cb1-209"><a href="#cb1-209" tabindex="-1"></a><span class="at">  </span><span class="fu">license</span><span class="kw">:</span><span class="at"> CC-BY-4.0</span></span>
+<span id="cb1-210"><a href="#cb1-210" tabindex="-1"></a><span class="at">  </span><span class="fu">url</span><span class="kw">:</span><span class="at"> https://example.org/survey</span></span>
+<span id="cb1-211"><a href="#cb1-211" tabindex="-1"></a><span class="at">  </span><span class="fu">authors</span><span class="kw">:</span></span>
+<span id="cb1-212"><a href="#cb1-212" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">given-name</span><span class="kw">:</span><span class="at"> Nandi</span></span>
+<span id="cb1-213"><a href="#cb1-213" tabindex="-1"></a><span class="at">      </span><span class="fu">family-name</span><span class="kw">:</span><span class="at"> Mokoena</span></span>
+<span id="cb1-214"><a href="#cb1-214" tabindex="-1"></a><span class="at">      </span><span class="fu">email</span><span class="kw">:</span><span class="at"> nandi@example.org</span></span>
+<span id="cb1-215"><a href="#cb1-215" tabindex="-1"></a><span class="at">      </span><span class="fu">role</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">aut</span><span class="kw">,</span><span class="at"> cre</span><span class="kw">]</span></span>
+<span id="cb1-216"><a href="#cb1-216" tabindex="-1"></a><span class="at">      </span><span class="fu">orcid</span><span class="kw">:</span><span class="at"> 0000-0000-0000-0000</span></span>
+<span id="cb1-217"><a href="#cb1-217" tabindex="-1"></a><span class="at">      </span><span class="fu">affiliation</span><span class="kw">:</span><span class="at"> Example University</span></span>
+<span id="cb1-218"><a href="#cb1-218" tabindex="-1"></a></span>
+<span id="cb1-219"><a href="#cb1-219" tabindex="-1"></a><span class="fu">comp</span><span class="kw">:</span></span>
+<span id="cb1-220"><a href="#cb1-220" tabindex="-1"></a><span class="at">  </span><span class="fu">repos</span><span class="kw">:</span><span class="co">                           # replaced whole; repos.list lines</span></span>
+<span id="cb1-221"><a href="#cb1-221" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> owner/AnalysisPrimary</span></span>
+<span id="cb1-222"><a href="#cb1-222" tabindex="-1"></a><span class="at">  </span><span class="fu">projects</span><span class="kw">:</span><span class="co">                        # replaced whole; run in order</span></span>
+<span id="cb1-223"><a href="#cb1-223" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">project</span><span class="kw">:</span><span class="at"> AnalysisPrimary</span></span>
+<span id="cb1-224"><a href="#cb1-224" tabindex="-1"></a><span class="at">      </span><span class="fu">profile</span><span class="kw">:</span><span class="at"> site-a</span></span>
+<span id="cb1-225"><a href="#cb1-225" tabindex="-1"></a><span class="at">      </span><span class="fu">build</span><span class="kw">:</span><span class="at"> dev</span><span class="co">                   # dev | patch | minor | major; default dev</span></span>
+<span id="cb1-226"><a href="#cb1-226" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ReportPrimary</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="top-level-keys">Top-level keys<a class="anchor" aria-label="anchor" href="#top-level-keys"></a>
@@ -774,6 +781,22 @@ otherwise.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td><code>build.r-packages.restore</code></td>
+<td>
+<code>true</code>, <code>false</code>
+</td>
+<td><code>false</code></td>
+<td>Restore locked R packages before analysis.</td>
+</tr>
+<tr class="even">
+<td><code>build.r-packages.install</code></td>
+<td>
+<code>true</code>, <code>false</code>
+</td>
+<td><code>false</code></td>
+<td>Discover and install missing dependencies after any restore.</td>
+</tr>
+<tr class="odd">
 <td><code>build.steps</code></td>
 <td>List of entries (see below)</td>
 <td>Automatic discovery</td>
@@ -850,19 +873,23 @@ copy selected files into a declared output.</td>
 scripts run. Ordinary <code>cache</code> directories persist.</td>
 </tr>
 <tr class="even">
-<td><code>build.renv</code></td>
+<td><code>build.r-packages.snapshot</code></td>
 <td>
-<code>pre</code>, <code>post</code>, <code>pre-and-post</code>,
-<code>never</code>; <code>true</code>, <code>auto</code>,
-<code>false</code>
+<code>true</code>, <code>false</code>
 </td>
-<td><code>pre-and-post</code></td>
-<td>
-<code>true</code> and <code>auto</code> mean
-<code>pre-and-post</code>; <code>false</code> means <code>never</code>.
-Only applies to projects that use renv.</td>
+<td><code>true</code></td>
+<td>Record R dependencies during production builds. Development builds
+skip snapshots.</td>
 </tr>
 <tr class="odd">
+<td><code>settings.r.packages.snapshot</code></td>
+<td>
+<code>pre</code>, <code>post</code>, <code>pre-and-post</code>
+</td>
+<td><code>pre-and-post</code></td>
+<td>Snapshot before rendering, after rendering or at both phases.</td>
+</tr>
+<tr class="even">
 <td><code>build.python</code></td>
 <td>Mapping or <code>false</code>
 </td>
@@ -870,7 +897,7 @@ Only applies to projects that use renv.</td>
 <td>Opts in to an existing project-local <code>.venv</code> for scripts
 and hooks.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>build.python.manager</code></td>
 <td>
 <code>uv</code>, <code>requirements</code>
@@ -880,7 +907,7 @@ and hooks.</td>
 <code>requirements.txt</code> and <code>requirements.lock</code>,
 respectively.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>build.python.snapshot</code></td>
 <td>
 <code>pre</code>, <code>post</code>, <code>pre-and-post</code>,
@@ -1361,6 +1388,17 @@ inputs</a>.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td>
+<code>dev.r-packages.restore</code>,
+<code>dev.r-packages.install</code>
+</td>
+<td>
+<code>true</code>, <code>false</code>
+</td>
+<td><code>false</code></td>
+<td>Select these operations independently of the production build.</td>
+</tr>
+<tr class="even">
 <td><code>dev.steps</code></td>
 <td>As <code>build.steps</code>
 </td>
@@ -1370,7 +1408,7 @@ inputs</a>.</p>
 skips pipeline and stage hooks. Explicit pipeline selections include
 them.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>
 <code>dev.hooks.pre</code>, <code>dev.hooks.post-output</code>,
 <code>dev.hooks.post</code>, <code>dev.hooks.both</code>
@@ -1380,7 +1418,7 @@ them.</td>
 <td>None</td>
 <td>Development builds ignore <code>build.hooks</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dev.clear-old-builds</code></td>
 <td>
 <code>true</code>, <code>false</code>
@@ -1389,7 +1427,7 @@ them.</td>
 <td>Deletes earlier build folders after a successful development
 build.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>dev.clear-staging</code></td>
 <td>Boolean, regular expression string or sequence</td>
 <td><code>true</code></td>
@@ -2103,6 +2141,41 @@ pipeline hooks in selection order. Each hook runs once per phase.</p>
 <th>Notes</th>
 </tr></thead>
 <tbody>
+<tr class="odd">
+<td><code>settings.r.packages.tool</code></td>
+<td>
+<code>auto</code>, <code>renv</code>, <code>renvvv</code>,
+<code>pak</code>
+</td>
+<td><code>auto</code></td>
+<td>Automatic restore follows the lockfile format. Install uses renv for
+renv projects and pak otherwise.</td>
+</tr>
+<tr class="even">
+<td><code>settings.r.packages.restore</code></td>
+<td>
+<code>missing</code>, <code>exact</code>
+</td>
+<td><code>missing</code></td>
+<td>Keep installed versions and report differences, or also replace
+mismatched versions.</td>
+</tr>
+<tr class="odd">
+<td><code>settings.r.packages.install</code></td>
+<td><code>missing</code></td>
+<td><code>missing</code></td>
+<td>Only request packages absent from the analysis libraries.</td>
+</tr>
+<tr class="even">
+<td><code>settings.r.packages.must-work</code></td>
+<td>
+<code>auto</code>, <code>true</code>, <code>false</code> or a
+mapping</td>
+<td><code>auto</code></td>
+<td>Apply one policy to all operations or set <code>restore</code>,
+<code>install</code> and <code>snapshot</code> individually. See <a href="configuration.html#preparing-r-analysis-packages">Preparing R
+analysis packages</a>.</td>
+</tr>
 <tr class="odd">
 <td><code>settings.r.session</code></td>
 <td>

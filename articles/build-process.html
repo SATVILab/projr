@@ -140,7 +140,7 @@ puts back what it manages as it was before the build:
 docs directories inside the project, package <code>data/</code> and
 <code>R/sysdata.rda</code>, and the records the build writes (the build
 record, <code>CHANGELOG.md</code>, the directory histories in
-<code>.projr/manifests/</code>, citation files, <code>renv.lock</code>,
+<code>.projr/manifests/</code>, citation files, R and Python lockfiles,
 <code>NAMESPACE</code> and <code>man/</code>). It removes any of those
 files and directories the build created. If Git rejects a commit, projr
 restores staging to its state just before that attempt, including
@@ -243,12 +243,12 @@ paths before rendering the README.</p>
 <p>To keep existing output when preparing a build, set
 <code>clear_output = "never"</code>. Renderers can still replace their
 own output files. Set <code>build.git: false</code> to disable automatic
-commits and pushes, and <code>build.renv: false</code> to disable
-dependency snapshots. If a package README uses the project package,
-projr installs the checked-out version into a temporary library for that
-render. Call <code><a href="../reference/projr_init_renviron.html">projr_init_renviron()</a></code> to preview optional
-defaults for your R environment file. In an interactive session, confirm
-the indicated path to append the entries.</p>
+commits and pushes, and <code>build.r-packages.snapshot: false</code> to
+disable dependency snapshots. If a package README uses the project
+package, projr installs the checked-out version into a temporary library
+for that render. Call <code><a href="../reference/projr_init_renviron.html">projr_init_renviron()</a></code> to preview
+optional defaults for your R environment file. In an interactive
+session, confirm the indicated path to append the entries.</p>
 <p>Each R hook, script and standalone R Markdown render starts in a
 fresh R session by default. Load packages and source helpers in each
 file. Projects that rely on state across sequential steps can enable <a href="scripts-and-hooks.html#r-sessions"><code>settings.r.session: shared</code></a>.</p>
@@ -326,13 +326,13 @@ A build that fails earlier leaves no new release or tag.</p>
 <h4 id="documentation-and-dependency-snapshot">Documentation and dependency snapshot<a class="anchor" aria-label="anchor" href="#documentation-and-dependency-snapshot"></a>
 </h4>
 <ul>
-<li>Records dependencies in <code>renv.lock</code> before rendering and
-again afterward. The default <code>build.renv: pre-and-post</code>
-detects an existing lockfile or <code>renv/activate.R</code>. Choose
-<code>pre</code> or <code>post</code> to snapshot once, or
-<code>never</code> to skip both snapshots. Builds skip this step if the
-checkout has neither renv file. A missing dependency stops the build
-with its name.</li>
+<li>Records R dependencies before and after rendering by default. Choose
+a single phase with <code>settings.r.packages.snapshot: pre</code> or
+<code>post</code>. Incomplete snapshots preserve the previous file and
+warn in the final summary. Set
+<code>settings.r.packages.must-work.snapshot: true</code> to stop on
+failure. See <a href="configuration.html#r-package-snapshots">R package
+snapshots</a>.</li>
 <li>Updates <code>.gitignore</code> and <code>.Rbuildignore</code>
 </li>
 <li>Sets up docs directory paths</li>

@@ -118,6 +118,8 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_log_view.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_manifest_file_query.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_manifest_query.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_packages_restore.html</loc></url>
+<url><loc>https://satvilab.github.io/projr/reference/projr_packages_snapshot.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_par_get.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_path_allow.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_path_get.html</loc></url>
@@ -132,7 +134,6 @@
 <url><loc>https://satvilab.github.io/projr/reference/projr_publish_retry.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_reconcile.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_remote_prune.html</loc></url>
-<url><loc>https://satvilab.github.io/projr/reference/projr_renv_restore.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_renv_test.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_reproduce.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/projr_restore.html</loc></url>
@@ -162,7 +163,6 @@
 <url><loc>https://satvilab.github.io/projr/reference/yml-dir-path.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-git.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-hooks.html</loc></url>
-<url><loc>https://satvilab.github.io/projr/reference/yml-renv.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/reference/yml-restrictions.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/ropensci-checklist.html</loc></url>
 <url><loc>https://satvilab.github.io/projr/test-strategy.html</loc></url>

@@ -47,6 +47,10 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog-render/.projr/.snaps…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog-render/.projr/.snaps…
+#> 
 #> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -55,11 +59,17 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog-render/.projr/.snaps…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-buildlog-render/.projr/.snaps…
+#> 
+#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
+#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.1: runner (2026-12-14 17:01:39)
+#> #### v0.0.1: runner (2026-12-14 17:29:42)
 #> 
 #> **Description**
 #> 
@@ -69,6 +79,26 @@ cat(projr_buildlog_render(), sep = "\n")
 #> 
 #> - Total time: 1s
 #> - `projr` profile: default
+#> 
+#> **R packages**
+#> 
+#> ```yaml
+#> snapshot:
+#>   pre:
+#>     tool: pak
+#>     kind: installation-plan
+#>     status: failed
+#>     reason: "\e[33m!\e[39m error in pak subprocess \e[1mCaused by error\e[22m: \e[33m!\e[39m
+#>       Could not solve package dependencies: * \e[1mprojr\e[22m: Can't find package
+#>       called projr."
+#>   post:
+#>     tool: pak
+#>     kind: installation-plan
+#>     status: failed
+#>     reason: "\e[33m!\e[39m error in pak subprocess \e[1mCaused by error\e[22m: \e[33m!\e[39m
+#>       Could not solve package dependencies: * \e[1mprojr\e[22m: Can't find package
+#>       called projr."
+#> ```
 #> 
 #> **Pipeline**
 #> 
@@ -161,6 +191,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #>   jquerylib: 0.1.4
 #>   cli: 3.6.6
 #>   rlang: 1.3.0
+#>   pak: 0.11.2
 #>   ellipsis: 0.3.3
 #>   remotes: 2.5.0
 #>   withr: 3.0.3

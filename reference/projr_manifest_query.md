@@ -172,6 +172,10 @@ projr_build_patch(msg = "First build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-57f…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-57f…
+#> 
 #> • Setting build version to 0.0.1
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -180,6 +184,12 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-2d0…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-2d0…
+#> 
+#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
+#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 writeLines(
   'writeLines("changed", projr::projr_path_get("output", "result.txt"))',
@@ -189,6 +199,10 @@ projr_build_patch(msg = "Second build", project = dir)
 #> 
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-415…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-415…
+#> 
 #> • Setting build version to 0.0.2
 #> 
 #> ── Output Build: Build ─────────────────────────────────────────────────────────
@@ -197,6 +211,12 @@ projr_build_patch(msg = "Second build", project = dir)
 #> ── Output Build: Post-Build ────────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.2/output to _output
 #> • Recording build metadata
+#> • Snapshotting R dependencies with pak
+#> ℹ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-67c…
+#> ✖ Creating lockfile /tmp/RtmpgzZRPN/projr-example-manifest/.projr/.snapshot-67c…
+#> 
+#> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
+#> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 
 # Files added, modified or removed between the two builds
