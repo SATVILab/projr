@@ -10,6 +10,8 @@
   qualified when ambiguous (for example, `"local:reports"`). Omit it for
   automatic discovery. Register custom GitHub tags under `remotes.github`
   or download directly with `projr_get_github(repo = ..., tag = ...)` (#1384).
+* Standalone reports use the same Quarto wrapper or command line and the
+  same R Markdown embedding options at every worker count (#1381).
 * Each R script, hook and standalone R Markdown document now starts in a
   fresh R process and uses its global environment. Load dependencies in each
   step or set `settings.r.session: shared` to carry state between sequential

@@ -170,16 +170,21 @@
   paste0("Error rendering Quarto project ", err_msg)
 }
 
+.build_qmd_args <- function(path, args_engine, notebook = FALSE) {
+  args <- .build_quarto_embed_args(path, c(list(input = path), args_engine))
+  if (notebook && is.null(args[["execute"]])) {
+    enabled <- .notebook_execute(.build_frontmatter_get(path))
+    args$execute <- enabled %||% if (.build_notebooks_execute()) TRUE
+  }
+  args
+}
+
 .build_engine_qmd <- function(scripts, args_engine, notebook = FALSE) {
   .build_quarto_require()
   fn_vec <- if (notebook) scripts else .build_engine_doc_fn_get(scripts, "qmd")
   for (x in fn_vec) {
     .cli_step("Rendering Quarto document {fs::path_rel(x)}")
-    args <- .build_quarto_embed_args(x, c(list(input = x), args_engine))
-    if (notebook && is.null(args[["execute"]])) {
-      enabled <- .notebook_execute(.build_frontmatter_get(x))
-      args$execute <- enabled %||% if (.build_notebooks_execute()) TRUE
-    }
+    args <- .build_qmd_args(x, args_engine, notebook)
     x_return <- try(.build_quarto_render(args))
     if (.is_try_error(x_return)) {
       break

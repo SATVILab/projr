@@ -260,7 +260,7 @@
         r = .build_source(path, launch = launch),
         rmd = .build_rmd_render(path, args, TRUE, launch),
         quarto_document = .build_quarto_render(
-          .build_quarto_embed_args(path, c(list(input = path), args)),
+          .build_qmd_args(path, args),
           launch
         ),
         python = {
