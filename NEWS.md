@@ -1,5 +1,7 @@
 # projr (development version)
 
+* First builds and previews now work with rprojroot 2.0.2 (#1406).
+
 * Inspect a development or production build offline before approving it with
   `projr_build_plan()` (#1359).
 
