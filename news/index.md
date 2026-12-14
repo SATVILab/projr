@@ -223,9 +223,8 @@
   lock. Reproduction verifies that lock and restores the environment
   ([\#1238](https://github.com/SATVILab/projr/issues/1238)).
 
-- Deprecated
-  [`projr_yml_script_add()`](https://satvilab.github.io/projr/reference/yml-script.md)
-  and its pre/post wrappers in favour of
+- Deprecated `projr_yml_script_add()` and its pre/post wrappers in
+  favour of
   [`projr_yml_hooks_add()`](https://satvilab.github.io/projr/reference/yml-hooks.md)
   and its wrappers
   ([\#1248](https://github.com/SATVILab/projr/issues/1248)). The
