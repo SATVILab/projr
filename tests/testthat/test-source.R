@@ -581,10 +581,7 @@ test_that("projr_restore picks its remote from declared content", {
       .restore_destination("raw-data"),
       list(type = "github", title = "inputs-@branch", registered = TRUE)
     )
-    expect_identical(
-      .restore_destination("raw-data", "other"),
-      list(type = "github", title = "other", registered = FALSE)
-    )
+    expect_error(.restore_destination("raw-data", "other"), "not declared")
     expect_error(
       .restore_destination("raw-data", "figures"),
       "remotes.github.figures.content does not list raw-data"

@@ -235,6 +235,7 @@ test_that("production and reproduction workflows share pinned R setup", {
       workflow[["on"]]$workflow_dispatch$inputs,
       c("repository", "branch", "version", "commit", "destination")
     )
+    expect_null(workflow[["on"]]$workflow_dispatch$inputs$destination$default)
     expect_identical(workflow$permissions, list(contents = "read"))
     expect_identical(production$setup, reproduce$setup)
     steps <- workflow$jobs$reproduce$steps

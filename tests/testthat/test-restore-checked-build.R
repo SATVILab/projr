@@ -113,6 +113,7 @@ test_that("restore verifies an earlier matching archive before replacing local f
   usethis::with_project(
     project,
     {
+      projr_yml_remote_add_github("artifacts")
       stage <- withr::local_tempdir()
       writeLines("original", file.path(stage, "sample.txt"))
       rows <- data.frame(
@@ -219,7 +220,16 @@ test_that("restore recovers a missing immutable file list and VERSION from recor
       # The build log also supplies the version for a dependency-only DESCRIPTION.
       unlink("VERSION")
       writeBin(charToRaw("Imports: stats"), "DESCRIPTION")
+      expect_error(
+        projr_restore("raw-data", destination = "typo"),
+        "not declared"
+      )
+      expect_error(
+        projr_restore_check("raw-data", destination = "typo"),
+        "not declared"
+      )
       # Empty committed snapshots require no release access.
+      projr_yml_remote_add_github("absent-release")
       expect_true(projr_restore("raw-data", destination = "absent-release"))
       expect_true(dir.exists("inputs/v0.0.2"))
       expect_identical(readLines("VERSION"), version)
@@ -236,6 +246,7 @@ test_that("restore recovers a missing immutable file list and VERSION from recor
 test_that("a later upload restores an older checkout only when its recorded snapshot matches", {
   .test_local_github_releases("repair")
   usethis::with_project(.test_setup_project(git = FALSE), {
+    projr_yml_remote_add_github("repair")
     stage <- withr::local_tempdir()
     writeLines("original", file.path(stage, "sample.txt"))
     original <- data.frame(

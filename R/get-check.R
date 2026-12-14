@@ -131,13 +131,13 @@ projr_restore_check <- function(
   .assert_string(destination)
   .assert_flag(verify, TRUE)
 
-  labels <- .restore_labels(label)
+  labels <- .restore_labels(label, version, destination)
   if (!length(labels)) {
     return(.check_result_build(list(), list(), NA_character_, verify))
   }
   version <- .restore_build_version(version)
   record <- .buildlog_record(version)
-  recorded <- record$yml$remotes
+  recorded <- .restore_recorded_remotes(record)
   use_recorded_source <- is.null(destination)
   destination <- .restore_destination(labels, destination, recorded)
   archive_name <- paste0(destination$type, ":", destination$title)

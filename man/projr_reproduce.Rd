@@ -10,7 +10,7 @@ projr_reproduce(
   version = NULL,
   commit = NULL,
   path = tempfile("projr-reproduce-"),
-  destination = "archive",
+  destination = NULL,
   cache = "none"
 )
 }
@@ -29,8 +29,12 @@ version's inputs and expected outputs.}
 \item{path}{New or empty directory for the clone. By default it is created
 in the R session's temporary directory. Supply a path to keep the results.}
 
-\item{destination}{Registered archive name or GitHub release tag for recovering
-missing snapshots and inputs. Defaults to \code{"archive"}.}
+\item{destination}{Registered archive title for missing output manifests,
+raw inputs and requested caches. As in \code{\link[=projr_restore]{projr_restore()}}, the title
+must be unique across the checkout and selected build's configurations
+or qualified by type, for example \code{"local:reports"}. Omit for automatic
+discovery, including the GitHub release \code{archive}. Register any custom
+release tag under \code{remotes.github} and pass its title.}
 
 \item{cache}{Character vector of cache directory labels to restore from
 \code{destination} for the selected build. By default (\code{"none"}), replay clears

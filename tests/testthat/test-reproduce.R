@@ -82,6 +82,10 @@ test_that("reproduction restores the selected inputs and compares an independent
         "actual data"
       )
 
+      expect_error(
+        projr_reproduce(producer, destination = "typo"),
+        "not declared"
+      )
       alternate <- projr_reproduce(
         producer,
         commit = changed,
@@ -102,4 +106,42 @@ test_that("reproduction restores the selected inputs and compares an independent
     quiet = TRUE,
     force = TRUE
   )
+})
+
+test_that("an explicitly selected input archive cannot be replaced by a local mirror", {
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "directories: {raw-data: {path: incoming}}",
+        "remotes:",
+        "  local: {mirror: {path: mirror}, selected: {path: missing}}"
+      ),
+      "_projr.yml"
+    )
+    file <- "mirror/raw-data/v1.0.0/data.csv"
+    fs::dir_create(dirname(file))
+    writeLines("from mirror", file)
+    rows <- data.frame(
+      label = "raw-data",
+      version = "v1.0.0",
+      fn = "data.csv",
+      hash = unname(tools::md5sum(file))
+    )
+    .manifest_store_write(rows)
+    .manifest_store_write(rows, "mirror/manifests", legacy_path = NULL)
+    inputs <- function(destination) {
+      .reproduce_inputs(
+        c(`raw-data` = .path_get("incoming")),
+        "v1.0.0",
+        destination,
+        withr::local_tempdir(.local_envir = parent.frame())
+      )
+    }
+    expect_identical(
+      readLines(file.path(inputs(NULL), "data.csv")),
+      "from mirror"
+    )
+    expect_error(inputs("selected"), "Local archive selected not found")
+  })
 })

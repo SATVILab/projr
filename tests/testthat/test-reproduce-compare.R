@@ -119,7 +119,14 @@ test_that("replay reads the exact build's merged directories and recovers matchi
         pattern = "^files-",
         full.names = TRUE
       ))
+      local_mocked_bindings(
+        .gh_git_remote_url = function(...) {
+          "https://github.com/fixture/project.git"
+        },
+        .gh_request = function(...) stop("unexpected GitHub request")
+      )
       baseline <- .reproduce_baseline("1.0.0", destination = "reports")
+      expect_identical(.reproduce_baseline("1.0.0", "local:reports"), baseline)
       expect_identical(
         names(baseline),
         c("docs", "output", "output-empty", "output-disabled")
@@ -128,6 +135,12 @@ test_that("replay reads the exact build's merged directories and recovers matchi
       expect_identical(baseline$docs, c(index.html = strrep("a", 32)))
       expect_identical(baseline[["output-empty"]], character())
       expect_null(baseline[["output-disabled"]])
+      projr_yml_remote_add_github("reports", repo = "fixture/project")
+      expect_error(
+        .reproduce_baseline("1.0.0", "reports"),
+        "local:reports or github:reports"
+      )
+      expect_identical(.reproduce_baseline("1.0.0", "local:reports"), baseline)
       archived$version <- "v1.0.0"
       archived$hash <- strrep("c", 32)
       .manifest_store_write(
@@ -136,7 +149,7 @@ test_that("replay reads the exact build's merged directories and recovers matchi
         legacy_path = NULL
       )
       expect_error(
-        .reproduce_baseline("1.0.0", "reports"),
+        .reproduce_baseline("1.0.0", "local:reports"),
         "Project and archive disagree"
       )
     },
@@ -168,6 +181,7 @@ test_that("legacy records compare verified files without using a remote", {
       ) {
         stop("unexpected remote read")
       })
+      expect_error(.reproduce_baseline("1.0.0", "archive"), "not declared")
       result <- .reproduce_compare(.reproduce_baseline("1.0.0"))
       expect_true(result$exact)
       expect_identical(result$files$status, "identical")
@@ -214,4 +228,107 @@ test_that("an explicit GitHub archive supplies only the requested build's manife
     force = TRUE,
     quiet = TRUE
   )
+})
+
+test_that("replay resolves the selected destination before any archive request", {
+  .test_local_github_releases(c("archive", "published"))
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- list(directories = list(output = list(path = "results")))
+    yaml::write_yaml(config, "_projr.yml")
+    local_mocked_bindings(
+      .gh_git_remote_url = function(...) {
+        "https://github.com/fixture/project.git"
+      }
+    )
+    rows <- data.frame(
+      label = "output",
+      version = "v1.0.0",
+      fn = "x",
+      hash = strrep("a", 32)
+    )
+    .remote_write_manifest("github", list(tag = "archive"), rows)
+    expect_identical(.reproduce_baseline("1.0.0")$output, c(x = rows$hash))
+
+    config$remotes <- list(
+      local = list(reports = list(path = "shared")),
+      github = list(
+        reports = list(repo = "fixture/project", tag = "published")
+      ),
+      url = list(inputs = list(url = "https://fixture.invalid/file"))
+    )
+    yaml::write_yaml(config, "_projr.yml")
+    rows$hash <- strrep("b", 32)
+    .remote_write_manifest("github", list(tag = "published"), rows)
+    expect_identical(
+      .reproduce_baseline("1.0.0", "github:reports")$output,
+      c(x = rows$hash)
+    )
+    # A matching list can be recorded in a later build of the same release.
+    rows$version <- "v0.9.0"
+    .manifest_store_write(rows)
+    unlink(Sys.glob(".projr/manifests/output/files-*.csv"))
+    expect_identical(
+      .reproduce_baseline("0.9.0", "github:reports")$output,
+      c(x = rows$hash)
+    )
+    rows$version <- "v1.0.0"
+    local_mocked_bindings(.gh_request = function(...) {
+      stop("unexpected GitHub request")
+    })
+    expect_error(
+      .reproduce_baseline("1.0.0", "reports"),
+      "local:reports or github:reports"
+    )
+    expect_error(.reproduce_baseline("1.0.0", "typo"), "not declared")
+    expect_error(projr_restore(destination = "typo"), "not declared")
+    expect_error(projr_restore_check(destination = "typo"), "not declared")
+    expect_error(.reproduce_baseline("1.0.0", "github:typo"), "not declared")
+    expect_error(.reproduce_baseline("1.0.0", "url:inputs"), "read-only")
+    expect_null(.reproduce_baseline("1.0.0", "local:reports")$output)
+
+    rows$hash <- strrep("c", 32)
+    .manifest_store_write(rows, "shared/manifests", legacy_path = NULL)
+    local <- .reproduce_baseline("1.0.0", "local:reports")
+    expect_identical(local$output, c(x = rows$hash))
+    .manifest_store_write(rows)
+    expect_identical(.reproduce_baseline("1.0.0", "github:reports"), local)
+    expect_error(
+      .reproduce_baseline("1.0.0", "reports"),
+      "local:reports or github:reports"
+    )
+  })
+})
+
+test_that("legacy build archives retain their recorded names and concrete paths", {
+  project <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    writeLines("directories: {output: {path: results}}", "_projr.yml")
+    writeLines(
+      c(
+        "## v1.0.0: Legacy",
+        "**`projr` config**",
+        "```yaml",
+        "directories: {output: {path: results}}",
+        'build: {local: {reports: {path: "reports-@uuid"}}}',
+        "```",
+        "**Resolved archive destinations**",
+        "```yaml",
+        "local: {reports: {destination: saved}}",
+        "```"
+      ),
+      "BUILDLOG.md"
+    )
+    rows <- data.frame(
+      label = "output",
+      version = "v1.0.0",
+      fn = "x",
+      hash = strrep("f", 32)
+    )
+    .manifest_store_write(rows, "saved/manifests", legacy_path = NULL)
+    expect_identical(
+      .reproduce_baseline("1.0.0", "reports")$output,
+      c(x = rows$hash)
+    )
+  })
 })
