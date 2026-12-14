@@ -59,7 +59,8 @@
     python_environment = .python_environment_record(),
     pipeline = pipeline_log,
     destinations = destinations,
-    raw_sources = .buildlog_get_sources(),
+    raw_sources = .build_user_state$current$raw_sources %||%
+      .buildlog_get_sources(),
     system_resources = .buildlog_get_system_resources(),
     session_info = .buildlog_get_session_info()
   )

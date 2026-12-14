@@ -160,8 +160,7 @@ test_that("a selection fetches only its files and strips root", {
     expect_identical(plan$status, "current")
     expect_null(plan$staging)
 
-    # Changing the selection is a change: files no longer selected go, even
-    # though the remote version is the same.
+    # Narrowing the selection keeps files outside the new scope.
     .test_select_set(list(
       version = "0.2.0",
       cue = "if-change",
@@ -175,7 +174,10 @@ test_that("a selection fetches only its files and strips root", {
       )
     ))
     .test_select_run()
-    expect_identical(list.files("inputs", recursive = TRUE), "a.fcs")
+    expect_setequal(
+      list.files("inputs", recursive = TRUE),
+      c("a.fcs", "qc/q.fcs", "LICENSE")
+    )
 
     # A pinned version with a changed selection is not up to date offline.
     .test_select_set(list(
@@ -259,7 +261,7 @@ test_that("labels read folders of one remote label and layers replace whole", {
       content = list(`raw-data` = list(from = "output", root = "sub/qc"))
     ))
     .test_select_run()
-    expect_identical(list.files("inputs", recursive = TRUE), "q.fcs")
+    expect_setequal(list.files("inputs", recursive = TRUE), c("a.fcs", "q.fcs"))
     expect_null(.yml_build_source_get(NULL)[[1L]]$select$`raw-other`)
   })
 })

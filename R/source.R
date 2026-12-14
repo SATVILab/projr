@@ -33,8 +33,8 @@
 #'   Development project, URL and Zenodo sources accept only `"latest"`.
 #'   Pin a URL by checksum or a Zenodo download by record in the remote definition.
 #' @param cue Character. `"if-change"` (the default here), `"always"`,
-#'   `"if-empty"` or `"never"`. With `version = "current"`, `"if-empty"` fills
-#'   missing file group members and skips populated directories. `"never"`
+#'   `"if-empty"` or `"never"`. `"if-empty"` fills missing file group members,
+#'   preserves existing members and skips populated directories. `"never"`
 #'   skips the request before remote discovery.
 #' @param strategy Character. `"sync-diff"`, `"sync-purge"`, `"download-all"`
 #'   or `"download-missing"`.
@@ -49,7 +49,9 @@
 #'   `label`). `root` is a folder inside it whose contents are installed
 #'   without the `root` prefix. `files` lists globs relative to `root`: `*`
 #'   and `?` match within a folder, `**` across folders, and a leading `!`
-#'   excludes. See the `content` settings in `vignette("configuration")`.
+#'   excludes. Files outside the selection stay on disk. Changing a pattern
+#'   or the receiving group can require a new manifest lookup at the same
+#'   version. See the `content` settings in `vignette("configuration")`.
 #'   With `version = "current"`, `files` filters one file group using the
 #'   checkout's manifest. Only matching files can be replaced. This restore
 #'   keeps recorded paths and rejects `from`, `root`, directory filters and
@@ -606,11 +608,12 @@ projr_source <- function(
     # Zenodo only supports latest. Its offline cue checks presence, so
     # leave hashing to the fetch itself.
     if (
-      is.null(.source_offline_status(
-        source,
-        ref,
-        lapply(source$content, .source_local_files)
-      ))
+      source$cue != "if-empty" ||
+        is.null(.source_offline_status(
+          source,
+          ref,
+          .source_hashes(source)
+        ))
     ) {
       .zenodo_download_token(def)
     }
@@ -620,12 +623,31 @@ projr_source <- function(
 
 .source_hashes <- function(source) {
   labels <- source[["content"]]
-  lapply(stats::setNames(labels, labels), .source_local_hashes)
+  lapply(stats::setNames(labels, labels), function(label) {
+    files <- .source_local_files(label)
+    if (!is.null(.yml_files_get()[[label]]) || source$cue != "if-empty") {
+      files <- .source_scope(source, label, files)
+    }
+    if (source$cue == "if-empty") {
+      return(stats::setNames(rep(NA_character_, length(files)), files))
+    }
+    .restore_build_hashes(.source_input_path(label), only = files)
+  })
 }
 
 .source_offline_status <- function(source, ref, local) {
-  if (source[["cue"]] == "if-empty" && all(lengths(local) > 0L)) {
-    return("present")
+  if (source$cue == "if-empty") {
+    present <- vapply(
+      source$content,
+      function(label) {
+        .source_present(source, label, local[[label]])
+      },
+      logical(1)
+    )
+    if (all(present)) {
+      return("present")
+    }
+    return(NULL)
   }
   requested <- source[["version"]]
   if (
@@ -646,7 +668,7 @@ projr_source <- function(
         is.null(recorded_key) ||
           !identical(record$remote, ref) ||
           !identical(record$version, version) ||
-          !identical(record$selection, .source_selection_digest(source, label))
+          !.source_selection_matches(record, source, label)
       ) {
         return(FALSE)
       }
@@ -664,6 +686,12 @@ projr_source <- function(
               all(unlist(record$directories) %in% .cas_read_dirs(path)))
         }
       local_for_record <- .source_local_for(label, local[[label]], files)
+      if (!is.null(.source_select_for(source, label))) {
+        local_for_record <- local_for_record[intersect(
+          names(local_for_record),
+          names(files)
+        )]
+      }
       shape_ok &&
         identical(
           local_for_record[sort(names(local_for_record))],
@@ -700,7 +728,8 @@ projr_source <- function(
     for (label in labels[enabled]) {
       key <- .source_identity_key(source, label, .version_v_add(requested))
       record_path <- .content_cache_record("source", key)
-      record <- .content_cache_record_read(record_path)
+      record <- .content_cache_record_read(record_path) %||%
+        .source_cached_subset(source, label, .version_v_add(requested))
       if (is.null(record)) {
         next
       }
@@ -716,10 +745,19 @@ projr_source <- function(
       }
       path <- .source_input_path(label)
       record$staging <- file.path(stage(path), "cached")
+      needed <- record$files
+      group <- .source_receiver(source, label)
+      if (!is.null(group) && !isTRUE(record$cas)) {
+        paths <- intersect(names(needed), group)
+        if (source$cue == "if-empty") {
+          paths <- setdiff(paths, names(local[[label]]))
+        }
+        needed <- needed[paths]
+      }
       missing <- .content_cache_stage(
         root,
         record$staging,
-        record$files,
+        needed,
         record$directories,
         record$tree
       )
@@ -935,7 +973,7 @@ projr_source <- function(
   path <- .source_input_path(label)
   file_group <- .yml_files_get()[[label]]
   record <- .source_record_read(label, path)
-  base <- record[["files"]]
+  base <- .source_baseline(record)
   from <- .source_from(source, label)
   select <- .source_select_for(source, label)
   selection <- .source_selection_digest(source, label)
@@ -948,14 +986,17 @@ projr_source <- function(
     path = path,
     version = version,
     previous = record[["version"]],
+    previous_record = record,
+    identity = .source_origin_key(source, label),
     source_key = source_key,
     selection = selection,
+    receiver = .source_receiver(source, label),
     root = select[["root"]],
     files_selected = select[["files"]],
     write = character(),
     delete = character()
   )
-  if (source[["cue"]] == "if-empty" && length(local)) {
+  if (source[["cue"]] == "if-empty" && .source_present(source, label, local)) {
     plan[["files"]] <- local
     plan[["status"]] <- "present"
     return(plan)
@@ -1048,16 +1089,20 @@ projr_source <- function(
       plan$snapshot <- tree[[1L]]
       if (
         source$inspect == "manifest" &&
+          source$cue != "if-empty" &&
           isTRUE(record$cas) &&
           identical(record$remote, ref) &&
           identical(record$snapshot, plan$snapshot) &&
-          identical(record$selection, selection) &&
-          identical(.source_local_for(label, local, base), base) &&
+          .source_selection_matches(record, source, label) &&
+          identical(
+            .source_local_for(label, local, record$files),
+            record$files
+          ) &&
           (!is.null(file_group) ||
             (dir.exists(path) &&
               all(unlist(record$directories) %in% .cas_read_dirs(path))))
       ) {
-        plan$files <- base
+        plan$files <- record$files
         plan$directories <- unlist(record$directories, use.names = FALSE)
         plan$status <- "current"
         return(plan)
@@ -1139,7 +1184,7 @@ projr_source <- function(
   )
   remote <- remote[setdiff(inputs, .source_managed_files(label))]
   if (!is.null(file_group)) {
-    allowed <- unname(file_group$paths)
+    allowed <- plan$receiver
     .files_targets(allowed, path)
     remote <- remote[intersect(names(remote), allowed)]
     plan$virtual <- TRUE
@@ -1156,7 +1201,16 @@ projr_source <- function(
       )
     }
   }
-  local_remote <- .source_local_for(label, local, remote)
+  missing_only <- source$cue == "if-empty" ||
+    source$strategy == "download-missing"
+  local_remote <- if (missing_only) {
+    local
+  } else {
+    .source_local_for(label, local, remote)
+  }
+  if (!is.null(select)) {
+    local_remote <- local_remote[intersect(names(local_remote), names(remote))]
+  }
   if (
     source[["cue"]] == "if-change" &&
       source[["inspect"]] != "none" &&
@@ -1172,19 +1226,23 @@ projr_source <- function(
   changed <- names(remote)[
     is.na(local_remote[names(remote)]) | local_remote[names(remote)] != remote
   ]
-  write <- if (source[["strategy"]] == "download-missing") {
+  write <- if (missing_only) {
     setdiff(names(remote), names(local_remote))
   } else {
     changed
   }
   # ponytail: sync-purge behaves as sync-diff; the resulting files are the same.
-  delete <- if (startsWith(source[["strategy"]], "sync-")) {
+  delete <- if (
+    !missing_only &&
+      startsWith(source$strategy, "sync-") &&
+      (is.null(record) || .source_selection_matches(record, source, label))
+  ) {
     setdiff(names(local_remote), names(remote))
   } else {
     character()
   }
   touched <- c(intersect(write, names(local_remote)), delete)
-  local_base <- .source_local_for(label, local, base)
+  local_base <- if (length(touched)) .source_local_for(label, local, base)
   edited <- if (is.null(base)) {
     touched
   } else {
@@ -1221,6 +1279,7 @@ projr_source <- function(
   }
   plan[["write"]] <- write
   plan[["delete"]] <- delete
+  plan$missing_only <- missing_only
   plan[["status"]] <- if (
     length(write) ||
       length(delete) ||
@@ -1231,8 +1290,17 @@ projr_source <- function(
   } else {
     "current"
   }
+  if (source$cue == "if-empty" && !length(write) && !length(plan$make_dirs)) {
+    plan$status <- "present"
+    return(plan)
+  }
   if (length(write) && is.null(plan[["conflict"]])) {
-    if (
+    if (source$cue == "if-empty" && !is.null(file_group) && is.null(staging)) {
+      fetch <- if (is.null(select)) write else unname(picked[write])
+      verified <- remote[write]
+      # The partial download cannot stand for the complete source manifest.
+      cache_record <- NULL
+    } else if (
       !is.null(store[["dir"]]) &&
         identical(source[["type"]], "project") &&
         identical(source[["cue"]], "if-change") &&
@@ -1470,7 +1538,7 @@ projr_source <- function(
   }
   current <- !isTRUE(target$mutable) &&
     !is.null(target$id) &&
-    source[["cue"]] != "always" &&
+    source[["cue"]] == "if-change" &&
     all(vapply(
       source[["content"]],
       function(label) {
@@ -1483,10 +1551,7 @@ projr_source <- function(
         identical(record$remote, ref) &&
           identical(record$version, version) &&
           identical(record$download_selection, selection) &&
-          identical(
-            record$selection,
-            .source_selection_digest(source, label)
-          ) &&
+          .source_selection_matches(record, source, label) &&
           identical(
             local_for_record[sort(names(local_for_record))],
             record$files[sort(names(record$files))]
@@ -1714,6 +1779,17 @@ projr_source <- function(
       for (file in plan[["write"]]) {
         target <- target_for(file)
         make_dir(dirname(target))
+        if (
+          isTRUE(plan$missing_only) &&
+            (file.exists(target) || fs::link_exists(target))
+        ) {
+          stop(
+            "An input appeared during the fetch: ",
+            target,
+            ".",
+            call. = FALSE
+          )
+        }
         save_path(target_for(file), backup, virtual)
         source <- file.path(plan[["staging"]], file)
         .source_move(source, target_for(file))
@@ -1799,14 +1875,18 @@ projr_source <- function(
   if (identical(.hash_spec_detect(local), .hash_spec_detect(target))) {
     return(local)
   }
-  .source_local_hashes(label, expected = target)
+  .restore_build_hashes(
+    .source_input_path(label),
+    expected = target,
+    only = intersect(.source_local_files(label), names(local))
+  )
 }
 
 .source_managed_files <- function(label) {
   if (!is.null(.yml_dir_get_license(label, NULL))) "LICENSE" else character()
 }
 
-# Versioned raw paths keep one fetch record per destination. The old per-label
+# Profile and template paths keep one fetch record per destination. The old per-label
 # record remains available when it still matches a versioned directory.
 .source_record_path <- function(label, path = NULL, legacy = FALSE) {
   .assert_directory_labels(label)
@@ -1818,7 +1898,10 @@ projr_source <- function(
       template,
       gregexpr(.template_token_pattern, template, perl = TRUE)
     )[[1L]]
-    if ("@version" %in% tokens) {
+    if (
+      length(tokens) ||
+        !identical(template, .yml_dir_get_path_raw(label, "default") %||% "")
+    ) {
       path <- path %||% .path_resolve_root(.dir_get(label, staged = FALSE))
       path <- .path_resolve_links(as.character(fs::path_abs(path)))
       if (.path_within(path, root)) {
@@ -1833,7 +1916,7 @@ projr_source <- function(
   .path_join_remote(root, file.path(".projr", "source", name))
 }
 
-.source_record_read <- function(label, path = NULL) {
+.source_record_read <- function(label, path = NULL, check_legacy = TRUE) {
   record_path <- .source_record_path(label, path)
   fallback <- !file.exists(record_path)
   if (fallback) {
@@ -1845,7 +1928,19 @@ projr_source <- function(
   }
   record <- jsonlite::read_json(record_path, simplifyVector = TRUE)
   record[["files"]] <- unlist(record[["files"]]) %||% character()
-  if (fallback) {
+  if (!is.null(record$location)) {
+    if (
+      !identical(
+        record$location,
+        .source_location(path %||% .source_input_path(label))
+      )
+    ) {
+      return(NULL)
+    }
+  } else if (fallback) {
+    if (!check_legacy) {
+      return(NULL)
+    }
     path <- path %||% .path_resolve_root(.dir_get(label, staged = FALSE))
     if (
       !dir.exists(path) ||
@@ -1881,9 +1976,14 @@ projr_source <- function(
       selection = plan[["selection"]],
       fetched = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
       kept = plan[["kept"]],
+      written = as.list(plan[["write"]]),
+      history = .source_retained_history(plan),
+      identity = plan[["identity"]],
+      location = if (!is.null(plan$path)) .source_location(plan$path),
       files = as.list(plan[["files"]])
     ) |>
       c(
+        if (!is.null(plan$receiver)) list(receiver = as.list(plan$receiver)),
         if (!is.null(plan$source_key)) list(source_key = plan$source_key),
         if (!is.null(plan$download_selection)) {
           list(download_selection = plan$download_selection)
@@ -1900,31 +2000,51 @@ projr_source <- function(
 }
 
 # Each selected label's recorded source, for the build log.
-.buildlog_get_sources <- function() {
-  sources <- tryCatch(.yml_build_source_get(NULL), error = function(e) list())
-  sources <- Filter(function(source) source[["cue"]] != "never", sources)
-  labels <- unlist(lapply(sources, `[[`, "content"), use.names = FALSE)
-  records <- Filter(Negate(is.null), lapply(labels, .source_record_read))
-  if (!length(records)) {
-    return(list())
-  }
-  entries <- lapply(records, function(record) {
-    Filter(
+.buildlog_get_sources <- function(
+  reuse = .source_reuse(.yml_build_source_get()),
+  plans = list()
+) {
+  entries <- list()
+  for (label in names(reuse)) {
+    decision <- reuse[[label]]
+    record <- .source_reuse_record(label)
+    plan <- plans[[label]]
+    fetched <- length(plan$write) > 0L
+    group <- .yml_files_get()[[label]]
+    origins <- if (!is.null(group)) {
+      files <- union(decision$present, names(plan$files))
+      lapply(.source_origins(record, files), function(origin) {
+        origin[c("remote", "version")]
+      })
+    }
+    entries[[label]] <- Filter(
       Negate(is.null),
       list(
-        remote = record[["remote"]],
-        from = record[["from"]],
-        root = record[["root"]],
-        files = if (length(record[["select"]])) {
-          as.list(unlist(record[["select"]]))
+        configured_remote = decision$configured_remote,
+        requested_version = decision$requested_version,
+        cue = decision$cue,
+        fetched = fetched,
+        skip_reason = if (!fetched) {
+          if (decision$cue %in% c("never", "if-empty")) {
+            decision$cue
+          } else {
+            plan$status
+          }
         },
-        version = record[["version"]],
-        snapshot = record[["snapshot"]],
-        label_snapshot = record[["label_snapshot"]]
+        mismatch = decision$mismatch,
+        written = if (!is.null(group)) as.list(plan$write),
+        reused = if (!is.null(group)) as.list(decision$present),
+        file_sources = origins,
+        remote = record$remote,
+        from = record$from,
+        root = record$root,
+        files = if (length(record$select)) as.list(unlist(record$select)),
+        version = record$version,
+        snapshot = record$snapshot,
+        label_snapshot = record$label_snapshot
       )
     )
-  })
-  names(entries) <- vapply(records, `[[`, character(1L), "label")
+  }
   entries
 }
 
