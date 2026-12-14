@@ -175,4 +175,6 @@ test_that("Quarto dependency checks honour equivalent excluded paths", {
   writeLines(c("project: {type: default}", "engine: knitr"), "_quarto.yml")
   expect_true(needs_r(NULL, FALSE))
   expect_false(needs_r(file.path(root, "analysis.qmd"), FALSE))
+  writeLines(c("```{r}", "1 + 1", "```"), "report.Rmd")
+  expect_true(needs_r(file.path(root, "analysis.qmd"), FALSE))
 })

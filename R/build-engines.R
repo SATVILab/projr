@@ -328,6 +328,7 @@
   }
   c(
     .scripts_get_inc_all_qmd(),
+    .scripts_get_inc_all_rmd(),
     .scripts_get_inc_all_notebooks(),
     list.files(
       directories,
