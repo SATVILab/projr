@@ -2053,7 +2053,9 @@ run first, entries keyed after it run last.</p>
 <td><code>settings.r.version</code></td>
 <td>Quoted, comma-separated numeric version comparisons</td>
 <td>Unset</td>
-<td>Both the calling and child R must satisfy every comparison.</td>
+<td>Both the calling and child R must satisfy every comparison.
+<code>"4.4"</code> includes all 4.4 patches. <code>"4.4.0"</code> pins
+one patch.</td>
 </tr>
 <tr class="even">
 <td><code>settings.r.path</code></td>
@@ -2067,7 +2069,8 @@ reproduction.</td>
 <td><code>settings.python.version</code></td>
 <td>Quoted, comma-separated numeric version comparisons</td>
 <td>Unset</td>
-<td>Checked for every build when set.</td>
+<td>Checked for every build when set. Quote <code>"3.10"</code> to
+select any 3.10 patch.</td>
 </tr>
 <tr class="even">
 <td><code>settings.python.path</code></td>
