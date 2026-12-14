@@ -1726,8 +1726,7 @@ projr_source <- function(
       }
       unlink(current, expand = FALSE)
     } else if (isTRUE(entry$directory) || dir.exists(path)) {
-      # A nonrecursive removal leaves any newly created contents in place.
-      if (!suppressWarnings(file.remove(paste0(path, "/")))) {
+      if (!dir_remove_empty(path)) {
         return(FALSE)
       }
     } else {

@@ -70,7 +70,11 @@
       Sys.setenv(PROJR_BUILD_LOCK = previous)
     }
     # A script may have replaced or rewritten the claim; leave it alone then.
-    if (!keep && identical(.build_lock_read(path), contents)) {
+    if (
+      !keep &&
+        !fs::link_exists(dir) &&
+        identical(.build_lock_read(path), contents)
+    ) {
       unlink(path, expand = FALSE)
     }
     .build_lock_remove_empty_dir(dir, created_dir)
@@ -123,10 +127,9 @@
 
 # Remove `.projr` only if this build created it and it is still empty.
 .build_lock_remove_empty_dir <- function(dir, created_dir) {
-  if (created_dir) {
-    # A newer writer may already own the directory. Only try a nonrecursive
-    # removal, with a trailing slash so a replacement file is left alone.
-    suppressWarnings(file.remove(paste0(dir, "/")))
+  if (created_dir && !fs::link_exists(dir)) {
+    # A newer writer may already own the directory.
+    dir_remove_empty(dir)
   }
   invisible(NULL)
 }

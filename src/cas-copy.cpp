@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#include <direct.h>
 #include <io.h>
 #include <windows.h>
 #else
@@ -153,4 +154,19 @@ cpp11::strings copy_hash_cpp(cpp11::strings from_path, cpp11::strings to_path, b
   }
   out.names() = {"blake3", "sha256"};
   return out;
+}
+
+// Rollback must not remove a new file or the contents of a directory.
+// R's file.remove() cannot remove even an empty directory on Windows.
+[[cpp11::register]]
+bool dir_remove_empty(cpp11::strings paths) {
+  if (paths.size() != 1) cpp11::stop("Expected one directory path.");
+  const cpp11::r_string path = paths[0];
+  native_path dir;
+  if (path == NA_STRING || !to_native(path, dir)) return false;
+#ifdef _WIN32
+  return _wrmdir(dir.c_str()) == 0;
+#else
+  return rmdir(dir.c_str()) == 0;
+#endif
 }

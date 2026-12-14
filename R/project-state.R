@@ -124,11 +124,9 @@
   }
   for (directory in old_dirs) {
     if (
-      dir.exists(directory) &&
-        !fs::path_has_parent(preserve, directory) &&
-        !length(list.files(directory, all.files = TRUE, no.. = TRUE))
+      !fs::path_has_parent(preserve, directory) && !fs::link_exists(directory)
     ) {
-      suppressWarnings(file.remove(directory))
+      dir_remove_empty(directory)
     }
   }
   invisible(TRUE)
