@@ -467,7 +467,8 @@ test_that("exclusive pipeline writes cannot overlap a sibling file group", {
       "results/table.csv",
       "results/*.csv",
       "res*/*.csv",
-      "**/table.csv"
+      "**/table.csv",
+      "**.csv"
     )) {
       writeLines(
         c(

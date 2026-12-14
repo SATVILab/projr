@@ -24,9 +24,7 @@
   group
 }
 
-# Descend only through directories that can lead to a match. Never follow links.
-.files_list <- function(patterns, protected) {
-  root <- .path_get()
+.files_parent_patterns <- function(patterns) {
   recursive <- patterns[grepl("**", patterns, fixed = TRUE)]
   parents <- sub("[*][*].*$", "**", recursive)
   dirs <- setdiff(dirname(patterns), ".")
@@ -34,6 +32,13 @@
     parents <- union(parents, dirs)
     dirs <- setdiff(dirname(dirs), ".")
   }
+  parents
+}
+
+# Descend only through directories that can lead to a match. Never follow links.
+.files_list <- function(patterns, protected) {
+  root <- .path_get()
+  parents <- .files_parent_patterns(patterns)
   regex <- function(paths) {
     paste(vapply(paths, .source_glob_regex, ""), collapse = "|")
   }

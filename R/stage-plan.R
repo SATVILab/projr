@@ -380,14 +380,10 @@
     .files_protected(NULL),
     directory = TRUE
   )
-  directories <- setdiff(dirname(patterns), ".")
-  while (length(directories)) {
-    for (directory in directories) {
-      hit <- eligible &
-        grepl(.source_glob_regex(directory), relative, perl = TRUE)
-      if (any(hit)) return(writes[hit])
-    }
-    directories <- setdiff(dirname(directories), ".")
+  for (directory in .files_parent_patterns(patterns)) {
+    hit <- eligible &
+      grepl(.source_glob_regex(directory), relative, perl = TRUE)
+    if (any(hit)) return(writes[hit])
   }
   character()
 }
