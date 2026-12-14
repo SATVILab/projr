@@ -70,7 +70,7 @@
 <p><strong>Input validation:</strong> - Use <code>.assert_*()</code> functions from <code>R/check.R</code> - Validate all user inputs and internal calls - Provide clear error messages</p>
 <p><strong>Logging:</strong> - Log files auto-created during builds (<code>projr_build_*</code>) - Outside builds: Use <code><a href="reference/dot-log_build_init.html">.log_build_init()</a></code> to enable logging - All <code>.cli_*()</code> functions write to log: <code>.cli_info()</code>, <code><a href="reference/dot-cli_success.html">.cli_success()</a></code>, <code><a href="reference/dot-cli_debug.html">.cli_debug()</a></code>, <code><a href="reference/dot-cli_step.html">.cli_step()</a></code> - Commit useful <code><a href="reference/dot-cli_debug.html">.cli_debug()</a></code> calls; avoid logging secrets or large output</p>
 <p><strong>Interactive debugging:</strong> - Use <code><a href="https://rdrr.io/r/base/debug.html" class="external-link">debugonce()</a></code> for function-level debugging - Guard <code><a href="https://rdrr.io/r/base/browser.html" class="external-link">browser()</a></code> calls: <code>if (interactive()) browser()</code> - Use <code><a href="https://rdrr.io/r/base/traceback.html" class="external-link">traceback()</a></code>, <code><a href="https://rlang.r-lib.org/reference/last_error.html" class="external-link">rlang::last_error()</a></code>, <code><a href="https://rlang.r-lib.org/reference/last_error.html" class="external-link">rlang::last_trace()</a></code> for diagnostics - Remove/guard interactive statements before committing</p>
-<p><strong>Test debugging:</strong> - General runs: Use LITE mode (<code>.test_set_lite()</code>) - Specific failures: Turn off LITE (<code>.test_unset_lite()</code>), use SELECT (<code>.test_set_select()</code>), comment out <code>skip_if(.is_test_select())</code> in target tests - See <code>testing.instructions.md</code> for details</p>
+<p><strong>Test debugging:</strong> - General runs: Use LITE mode (<code>.test_set_lite()</code>) - Run one file with <code>testthat::test_local(filter = "^build-hooks$")</code>. For one test, use <code>testthat::test_file(desc = ...)</code> with testthat 3.2.0 or newer. See <a href="test-strategy.html#rerun-specific-tests">test selection</a> for setup and examples.</p>
 <hr></div>
 <div class="section level2">
 <h2 id="key-systems">Key Systems<a class="anchor" aria-label="anchor" href="#key-systems"></a></h2>
@@ -88,7 +88,7 @@
 <div class="section level2">
 <h2 id="environment-variables">Environment Variables<a class="anchor" aria-label="anchor" href="#environment-variables"></a></h2>
 <p><strong>Build:</strong> <code>PROJR_OUTPUT_LEVEL</code> (none/std/debug), <code>PROJR_CLEAR_OUTPUT</code> (pre/post/never), <code>PROJR_LOG_DETAILED</code> (TRUE/FALSE)</p>
-<p><strong>Testing:</strong> <code>R_PKG_TEST_LITE</code> (skip comprehensive), <code>R_PKG_TEST_CRAN</code> (skip slow), <code>R_PKG_TEST_SELECT</code> (targeted)</p>
+<p><strong>Testing:</strong> <code>R_PKG_TEST_LITE</code> (skip comprehensive), <code>R_PKG_TEST_CRAN</code> (skip slow)</p>
 <p><strong>Files:</strong> <code>_environment.local</code> (git-ignored, highest), <code>_environment-&lt;profile&gt;</code> (profile), <code>_environment</code> (global, lowest)</p>
 <hr></div>
 <div class="section level2">

@@ -83,9 +83,11 @@ calls: `if (interactive()) browser()` - Use
 for diagnostics - Remove/guard interactive statements before committing
 
 **Test debugging:** - General runs: Use LITE mode (`.test_set_lite()`) -
-Specific failures: Turn off LITE (`.test_unset_lite()`), use SELECT
-(`.test_set_select()`), comment out `skip_if(.is_test_select())` in
-target tests - See `testing.instructions.md` for details
+Run one file with `testthat::test_local(filter = "^build-hooks$")`. For
+one test, use `testthat::test_file(desc = ...)` with testthat 3.2.0 or
+newer. See [test
+selection](https://satvilab.github.io/projr/test-strategy.html#rerun-specific-tests)
+for setup and examples.
 
 ------------------------------------------------------------------------
 
@@ -135,7 +137,7 @@ before `gh::`/`gitcreds::` calls; see
 (pre/post/never), `PROJR_LOG_DETAILED` (TRUE/FALSE)
 
 **Testing:** `R_PKG_TEST_LITE` (skip comprehensive), `R_PKG_TEST_CRAN`
-(skip slow), `R_PKG_TEST_SELECT` (targeted)
+(skip slow)
 
 **Files:** `_environment.local` (git-ignored, highest),
 `_environment-<profile>` (profile), `_environment` (global, lowest)

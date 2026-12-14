@@ -237,7 +237,8 @@
 <td>Reproducible dependency management</td>
 </tr><tr><td><code>callr</code></td>
 <td>Run replayed scripts and hooks in an R session with the analysis libraries</td>
-</tr><tr><td><code>yaml</code></td>
+</tr><tr><td>
+<code>yaml</code> ≥ 2.3.4</td>
 <td>Read/write <code>_projr.yml</code>
 </td>
 </tr><tr><td><code>jsonlite</code></td>
@@ -268,7 +269,7 @@
 </tr></tbody></table></div>
 <div class="section level3">
 <h3 id="suggested--optional-dependencies">Suggested / optional dependencies<a class="anchor" aria-label="anchor" href="#suggested--optional-dependencies"></a></h3>
-<p><code>gert</code>, <code>gh</code> (Git/GitHub), <code>rmarkdown</code>, <code>quarto</code>, <code>bookdown</code>, <code>knitr</code> (document rendering), <code>testthat</code> ≥ 3.0 (testing), <code>devtools</code>, <code>usethis</code>, <code>roxygen2</code> (development). <code>usethis</code> is for tests only (<code><a href="https://usethis.r-lib.org/reference/proj_utils.html" class="external-link">usethis::with_project()</a></code>): projr’s own code must not call it. Project setup creates GitHub repositories through <code><a href="reference/dot-gh_request.html">.gh_request()</a></code> (<code><a href="reference/dot-gh_repo_create_httr.html">.gh_repo_create_httr()</a></code>) and writes licence and README files from <code>inst/templates/</code> (<code>R/init-template.R</code>).</p>
+<p><code>gert</code>, <code>gh</code> (Git/GitHub), <code>rmarkdown</code>, <code>quarto</code>, <code>bookdown</code>, <code>knitr</code> (document rendering), <code>testthat</code> ≥ 3.1.7 (testing), <code>devtools</code>, <code>usethis</code>, <code>roxygen2</code> (development). <code>usethis</code> is for tests only (<code><a href="https://usethis.r-lib.org/reference/proj_utils.html" class="external-link">usethis::with_project()</a></code>): projr’s own code must not call it. Project setup creates GitHub repositories through <code><a href="reference/dot-gh_request.html">.gh_request()</a></code> (<code><a href="reference/dot-gh_repo_create_httr.html">.gh_repo_create_httr()</a></code>) and writes licence and README files from <code>inst/templates/</code> (<code>R/init-template.R</code>).</p>
 </div>
 <div class="section level3">
 <h3 id="what-not-to-use">What NOT to use<a class="anchor" aria-label="anchor" href="#what-not-to-use"></a></h3>
@@ -321,20 +322,24 @@
 <code class="sourceCode R"><span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu">.test_set_lite</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/test.html" class="external-link">test</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>LITE mode runs ~364 core tests in ~2.5 minutes. It must be explicitly enabled with <code>.test_set_lite()</code> before each session; without it, <code><a href="https://devtools.r-lib.org/reference/test.html" class="external-link">devtools::test()</a></code> runs the full suite.</p>
+<p>LITE mode skips exhaustive parameter combinations. Enable it in each development session.</p>
 </div>
 <div class="section level3">
 <h3 id="run-the-full-test-suite">Run the full test suite<a class="anchor" aria-label="anchor" href="#run-the-full-test-suite"></a></h3>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>NOT_CRAN <span class="op">=</span> <span class="st">"true"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.unsetenv</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"R_PKG_TEST_CRAN"</span>, <span class="st">"R_PKG_TEST_LITE"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/test.html" class="external-link">test</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>Full mode runs ~452 tests and is used for pre-release validation.</p>
+<p>Use full mode for pre-release validation.</p>
 </div>
 <div class="section level3">
 <h3 id="debug-a-specific-test">Debug a specific test<a class="anchor" aria-label="anchor" href="#debug-a-specific-test"></a></h3>
-<p>Choose a file with <code>testthat::test_local(filter = "^build-hooks$")</code>. With testthat 3.2.0 or newer, select an exact test by description. Check the reported names and counts. Earlier top-level code still runs, including loops that create tests. Keep expensive cases inside named tests. Confirm that LITE or CRAN mode did not skip the intended case.</p>
+<p>From the repository root, run <code>testthat::test_local(filter = "^build-hooks$")</code> for one file. See <a href="test-strategy.html#rerun-specific-tests">test selection</a> for a repeatable subset across files, including a case skipped in LITE. With testthat 3.2.0 or newer, select an exact test by description. Check the reported names and counts. Earlier top-level code still runs, including loops that create tests. Keep expensive cases inside named tests. Confirm that LITE or CRAN mode did not skip the intended case.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">pkgload</span><span class="fu">::</span><span class="fu"><a href="https://pkgload.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="st">"."</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>NOT_CRAN <span class="op">=</span> <span class="st">"true"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.unsetenv</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"R_PKG_TEST_CRAN"</span>, <span class="st">"R_PKG_TEST_LITE"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">pkgload</span><span class="fu">::</span><span class="fu"><a href="https://pkgload.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="st">"."</span><span class="op">)</span></span>
 <span><span class="fu">testthat</span><span class="fu">::</span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_file.html" class="external-link">test_file</a></span><span class="op">(</span></span>
 <span>  <span class="st">"tests/testthat/test-build-hooks.R"</span>,</span>
 <span>  desc <span class="op">=</span> <span class="st">".build_hooks_run executes pre hooks for production builds"</span>,</span>
@@ -418,7 +423,7 @@
 <ul><li>Framework: <code>testthat</code> edition 3 (<code>Config/testthat/edition: 3</code> in <code>DESCRIPTION</code>).</li>
 <li>Test files: <code>tests/testthat/test-{feature}.R</code>.</li>
 <li>Helper functions: <code>tests/testthat/helper-*.R</code> (not in <code>R/</code>).</li>
-<li>Add <code>skip_if(.is_test_select())</code> to every test to enable selective debugging.</li>
+<li>Give each top-level <code>test_that()</code> a unique literal description within its file. Share repeated work in functions called inside named tests.</li>
 <li>Add <code>skip_if(.is_test_lite())</code> to comprehensive / exhaustive-parameter tests.</li>
 <li>Add <code>skip_if(.is_test_cran())</code> to any test that is slow or hits the network.</li>
 <li>Keep Git test identities in temporary fixture repositories and scope author and committer environment variables to the test session. When project initialization needs a Git identity, write it to the project repository.</li>
@@ -489,9 +494,6 @@
 </tr><tr><td><code>R_PKG_TEST_CRAN</code></td>
 <td>set / unset</td>
 <td>Enable CRAN test mode</td>
-</tr><tr><td><code>R_PKG_TEST_SELECT</code></td>
-<td>set / unset</td>
-<td>Enable SELECT test mode</td>
 </tr><tr><td><code>GITHUB_PAT</code></td>
 <td>token</td>
 <td>GitHub authentication (highest priority)</td>
