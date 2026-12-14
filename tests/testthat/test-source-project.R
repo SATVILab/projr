@@ -93,6 +93,7 @@ test_that("a dev-stage project remote copies the producer's dev build", {
     expect_true(file.exists(file.path(
       producer,
       ".projr",
+      "staging",
       "v0.1.0-1",
       "output",
       "x.txt"
