@@ -463,7 +463,12 @@ test_that("exclusive pipeline writes cannot overlap a sibling file group", {
   writeLines("file.create('hooked')", "hook.R")
   file.create("a.R", "b.R")
   for (workers in 1:2) {
-    for (file in c("results/table.csv", "results/*.csv")) {
+    for (file in c(
+      "results/table.csv",
+      "results/*.csv",
+      "res*/*.csv",
+      "**/table.csv"
+    )) {
       writeLines(
         c(
           "directories: {output: {path: results}}",
@@ -488,4 +493,18 @@ test_that("exclusive pipeline writes cannot overlap a sibling file group", {
       expect_false(file.exists("hooked"))
     }
   }
+})
+
+test_that("exclusive writes respect the depth of a file group wildcard", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("directories: {output: {path: results}}", "_projr.yml")
+  results <- file.path(getwd(), "results")
+  nested <- file.path(results, "deep")
+  expect_length(.pipeline_write_matches(results, "*.csv"), 0L)
+  expect_length(.pipeline_write_matches(nested, "res*/*.csv"), 0L)
+  expect_identical(.pipeline_write_matches(nested, "res*/**/table.csv"), nested)
+  expect_identical(
+    .pipeline_write_matches(results, "res*/deep/data.csv"),
+    results
+  )
 })
