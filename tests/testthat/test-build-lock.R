@@ -147,7 +147,10 @@ test_that("same-version worktrees have independent builds but respect an archive
   )
   expect_true(projr_build_dev(project = other, scripts = "analysis.R"))
   expect_identical(readLines(staged), "original")
-  expect_identical(readLines(file.path(other, staged)), "other")
+  withr::with_dir(other, {
+    path <- projr_path_get("output", "result.txt", create = FALSE)
+    expect_identical(readLines(path), "other")
+  })
   expect_true(.build_lock_is_own(.build_lock_path(root)))
   expect_false(file.exists(.build_lock_path(other)))
 
