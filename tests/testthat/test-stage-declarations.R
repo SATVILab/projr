@@ -276,3 +276,41 @@ test_that("changing a file alias invalidates an opted-in result", {
   expect_true(projr_build_dev(project = getwd()))
   expect_identical(readLines("result.csv"), "B")
 })
+
+test_that("reusable stages see wildcard members added by an earlier step", {
+  config <- .stage_fixture()
+  config$files <- list(`raw-options` = "options/*.txt")
+  dir.create("options")
+  writeLines("first", "options/first.txt")
+  writeLines(
+    "if (file.exists('extend')) writeLines('more', 'options/second.txt')",
+    "prepare.R"
+  )
+  cat(
+    "dir.create('fit', showWarnings = FALSE)\nwriteLines('fit', 'fit/model')\n",
+    file = "fit.R",
+    append = TRUE
+  )
+  config$build$steps <- list("prepare.R", list(pipeline = "study"))
+  config$pipelines <- list(
+    study = list(
+      stages = list(
+        fit = list(
+          steps = "fit.R",
+          raw = list(files = "raw-options"),
+          output = "cache-fit",
+          reuse = TRUE
+        )
+      )
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  local_mocked_bindings(.stage_software = function(...) list(pinned = TRUE))
+  for (i in 1:2) {
+    expect_true(projr_build_dev(project = getwd()))
+  }
+  expect_identical(readLines("runs"), "fit")
+  file.create("extend")
+  expect_true(projr_build_dev(project = getwd()))
+  expect_identical(readLines("runs"), c("fit", "fit"))
+})
