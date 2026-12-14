@@ -82,6 +82,7 @@
       call. = FALSE
     )
   }
+  .ignore_check_git_file(.path_get(".gitignore"))
 }
 
 # commit

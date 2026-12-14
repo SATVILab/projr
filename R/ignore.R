@@ -148,6 +148,16 @@
 }
 
 # write to the specified file
+.ignore_check_git_file <- function(path) {
+  if (fs::link_exists(path)) {
+    stop(
+      "Git does not follow a symbolic link at .gitignore. ",
+      "Replace it with a regular file before building.",
+      call. = FALSE
+    )
+  }
+}
+
 .ignore_path_write <- function(
   file_vec,
   path,
@@ -155,6 +165,9 @@
   generated = NULL,
   root = .path_get()
 ) {
+  if (basename(path) == ".gitignore") {
+    .ignore_check_git_file(path)
+  }
   ignore_file <- basename(path) %in% c(".gitignore", ".Rbuildignore")
   if (
     refresh_directories &&

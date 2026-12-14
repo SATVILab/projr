@@ -416,7 +416,12 @@ projr_ignore_auto <- function() {
     ")$"
   )
   paths <- setdiff(
-    list.files(.path_get(), pattern = pattern, ignore.case = TRUE),
+    list.files(
+      .path_get(),
+      pattern = pattern,
+      ignore.case = TRUE,
+      all.files = type == "git"
+    ),
     keep
   )
   paths <- paths[!dir.exists(.path_get(paths))]
