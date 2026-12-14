@@ -452,3 +452,32 @@ test_that("file lookup does not need an installed or separate analysis library",
     expect_equal(basename(projr_path_get_files("files-raw")), "survey.csv")
   })
 })
+
+test_that("current replay keeps the original study library and its package inventory", {
+  skip_if(.is_test_cran())
+  .with_study_project({
+    tools <- .libPaths()
+    write("directories: {output: {path: out}}", "_projr.yml", append = TRUE)
+    writeLines(
+      c(
+        "seen <- requireNamespace('filelock', quietly = TRUE)",
+        "writeLines(c(.libPaths()[1], as.character(seen)), 'out/probe.txt')"
+      ),
+      "run.R"
+    )
+    expect_true(projr_build_patch(project = getwd()))
+    expected <- c(normalizePath(".study", winslash = "/"), "FALSE")
+    expect_identical(readLines("out/probe.txt"), expected)
+    replay <- projr_reproduce(project = getwd())
+    expect_true(replay$exact)
+    expect_true(replay$dependencies$r_analysis$separate_library)
+    expect_false("filelock" %in% replay$dependencies$packages$package)
+    expect_identical(.libPaths(), tools)
+    unlink(".study", recursive = TRUE)
+    expect_error(
+      projr_reproduce(project = getwd()),
+      "Missing settings.r.library"
+    )
+    expect_identical(readLines("out/probe.txt"), expected)
+  })
+})

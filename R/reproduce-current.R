@@ -57,6 +57,8 @@
   on.exit(.set_envvar(previous), add = TRUE, after = FALSE)
   restore_libraries <- .build_renv_library_start()
   on.exit(restore_libraries(), add = TRUE, after = FALSE)
+  study <- .analysis_library()
+  .analysis_library_check(study)
   dirs <- .reproduce_check_dirs()
   .reproduce_cache_check(cache, dirs, "current checkout")
   baseline <- .reproduce_baseline(version, destination, include_raw = TRUE)
@@ -64,25 +66,26 @@
     method = "current",
     pinned = FALSE,
     renv_profile = .profile_renv_record(),
-    packages = .reproduce_packages(.libPaths())
+    packages = .reproduce_packages(.analysis_library_paths(study))
   )
   scratch <- .dir_create_private("repro-", tempdir())
   on.exit(unlink(scratch, recursive = TRUE, expand = FALSE), add = TRUE)
   path <- file.path(scratch, "work")
-  .reproduce_stage_current(root, path, dirs)
+  .reproduce_stage_current(root, path, dirs, study)
   cached <- .reproduce_cache_stage(cache, version, destination, scratch)
   setwd(path)
   report <- .reproduce_render(
     NULL,
     cached = cached,
     interpreter_root = root,
+    study = study,
     input_baseline = baseline[.reproduce_raw(names(baseline))],
     interpreter_versions = record$interpreter_versions
   )
   .reproduce_result(build, baseline, c(dependencies, report), cached)
 }
 
-.reproduce_stage_current <- function(root, path, dirs) {
+.reproduce_stage_current <- function(root, path, dirs, study = NULL) {
   if (.path_within(path, root)) {
     stop(
       "Choose a session temporary directory outside the checkout.",
@@ -101,6 +104,7 @@
   skip <- c(
     dirs[!.yml_dir_label_class_detect_raw(names(dirs))],
     archives,
+    study,
     file.path(root, .files_paths(groups[classes == "output"])),
     file.path(root, c(".worktrees", ".comp", ".venv", ".Rproj.user", "_freeze"))
   )

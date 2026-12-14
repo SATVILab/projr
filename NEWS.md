@@ -7,7 +7,8 @@
 
 * Set `settings.r.library` to an existing path or `renv` to run analysis
   code with its own packages. Build tools use the calling R session's
-  libraries. Leave the setting out for the usual behaviour (#1353).
+  libraries. In-place reproduction uses the same study library. Leave
+  the setting out for the usual behaviour (#1353, #1489).
 
 * Breaking change (#1401). Use `projr_init_full()`, `projr_source()` and
   `projr_par_get()` for initialisation, fetching inputs and reading parameters.
