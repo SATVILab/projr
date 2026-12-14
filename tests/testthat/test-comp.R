@@ -127,6 +127,11 @@ test_that("an early exit in the child profile stops the compendium", {
   .build_project_approve(root)
   home <- withr::local_tempdir()
   writeLines("COMP_HOME=yes", file.path(home, ".Renviron"))
+  # A check launched by callr can inherit its site files without its flag.
+  site <- file.path(home, "callr-sev-ab123456")
+  profile <- file.path(home, "callr-spr-ab123457")
+  writeLines("R_PROFILE_USER=wrong-profile", site)
+  writeLines("stop('unexpected site profile')", profile)
   writeLines(
     "quit(status = if (Sys.getenv('COMP_HOME') == 'yes') 0L else 1L)",
     file.path(root, "A", ".Rprofile")
@@ -135,7 +140,12 @@ test_that("an early exit in the child profile stops the compendium", {
     withr::local_envvar(c(
       HOME = home,
       R_USER = home,
+      R_ENVIRON = site,
+      R_PROFILE = profile,
       R_ENVIRON_USER = "",
+      CALLR_IS_RUNNING = NA,
+      CALLR_R_ENVIRON_BAK = NA,
+      CALLR_R_PROFILE_BAK = NA,
       COMP_HOME = NA,
       PROJR_PROFILE = ""
     ))
