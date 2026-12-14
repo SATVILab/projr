@@ -523,10 +523,12 @@ build:
       cue: if-change
 ```
 
-With the default `cue: if-empty`, a folder that already holds files is
-left alone and the build works offline. A file you edited since the last
-fetch stops the build before anything changes. Resolve it outside the
-build:
+The default `cue: if-empty` leaves a populated folder alone. For a file
+group it keeps existing files, including edits, and fetches missing
+members. With `if-empty` or `never`, a build warns and continues if a
+retained input was last fetched from another source or outside the
+requested version range. A fetch that would overwrite a local edit stops
+by default. Resolve it outside the build with one of these calls.
 
 ``` r
 

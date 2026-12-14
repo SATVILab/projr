@@ -539,10 +539,13 @@ fetches them before any hook or script runs.</p>
 <span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="at">  </span><span class="fu">source</span><span class="kw">:</span></span>
 <span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a><span class="at">    </span><span class="fu">backup</span><span class="kw">:</span></span>
 <span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a><span class="at">      </span><span class="fu">cue</span><span class="kw">:</span><span class="at"> if-change</span></span></code></pre></div>
-<p>With the default <code>cue: if-empty</code>, a folder that already
-holds files is left alone and the build works offline. A file you edited
-since the last fetch stops the build before anything changes. Resolve it
-outside the build:</p>
+<p>The default <code>cue: if-empty</code> leaves a populated folder
+alone. For a file group it keeps existing files, including edits, and
+fetches missing members. With <code>if-empty</code> or
+<code>never</code>, a build warns and continues if a retained input was
+last fetched from another source or outside the requested version range.
+A fetch that would overwrite a local edit stops by default. Resolve it
+outside the build with one of these calls.</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-data"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span> <span class="co"># take the remote copy</span></span>
 <span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-data"</span>, conflict <span class="op">=</span> <span class="st">"local"</span><span class="op">)</span>  <span class="co"># keep your edits</span></span></code></pre></div>

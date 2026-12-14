@@ -67,9 +67,9 @@ projr_source(
 - cue:
 
   Character. `"if-change"` (the default here), `"always"`, `"if-empty"`
-  or `"never"`. With `version = "current"`, `"if-empty"` fills missing
-  file group members and skips populated directories. `"never"` skips
-  the request before remote discovery.
+  or `"never"`. `"if-empty"` fills missing file group members, preserves
+  existing members and skips populated directories. `"never"` skips the
+  request before remote discovery.
 
 - strategy:
 
@@ -98,7 +98,9 @@ projr_source(
   `label`). `root` is a folder inside it whose contents are installed
   without the `root` prefix. `files` lists globs relative to `root`: `*`
   and `?` match within a folder, `**` across folders, and a leading `!`
-  excludes. See the `content` settings in
+  excludes. Files outside the selection stay on disk. Changing a pattern
+  or the receiving group can require a new manifest lookup at the same
+  version. See the `content` settings in
   [`vignette("configuration")`](https://satvilab.github.io/projr/articles/configuration.md).
   With `version = "current"`, `files` filters one file group using the
   checkout's manifest. Only matching files can be replaced. This restore

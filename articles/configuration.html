@@ -1665,11 +1665,10 @@ within that minor version, or an exact <code>x.y.z</code>.</td>
 <tr class="even">
 <td><code>cue</code></td>
 <td>
-<code>if-empty</code> (default in builds) skips folders that already
-contain input files without contacting the remote.
-<code>if-change</code> fetches when the remote’s snapshot differs.
-<code>always</code> fetches every time. <code>never</code> skips the
-remote.</td>
+<code>if-empty</code> (default in builds) skips populated folders
+and fills only missing file group members. <code>if-change</code>
+fetches when the remote’s snapshot differs. <code>always</code> fetches
+every time. <code>never</code> skips the remote.</td>
 </tr>
 <tr class="odd">
 <td><code>inspect</code></td>
@@ -1682,8 +1681,9 @@ skips the comparison.</td>
 <td><code>strategy</code></td>
 <td>
 <code>sync-diff</code> (default) and <code>sync-purge</code> mirror
-the remote and remove local files it lacks. <code>download-all</code>
-never deletes. <code>download-missing</code> never overwrites.</td>
+whole labels. File filters protect paths outside the selection.
+<code>download-all</code> never deletes. <code>download-missing</code>
+never overwrites.</td>
 </tr>
 <tr class="odd">
 <td><code>conflict</code></td>
@@ -1696,20 +1696,33 @@ keeps local edits and <code>remote</code> replaces them.</td>
 <p>Before any hook or script runs, the build plans every fetch,
 downloading only into a temporary staging folder. It stops on a conflict
 before changing any files, then installs the verified files before
-hashing raw inputs. A pinned version that is already in place needs no
-network access.</p>
+hashing raw inputs. A complete, unchanged selection at an exact pin
+needs no network access.</p>
+<p>For a group containing <code>a.csv</code> and <code>b.csv</code>,
+<code>if-empty</code> keeps an edited <code>a.csv</code> and fetches a
+missing <code>b.csv</code>. With <code>if-empty</code> or
+<code>never</code>, a build warns and continues if the last fetch of a
+retained input used another source or a version outside the configured
+pin. The check uses local records only. Manual inputs without history
+need no confirmation. A local edit alone does not trigger this
+warning.</p>
 <p>A conflict is a local file edited since the last fetch that the fetch
 would overwrite or delete. Fetch records are kept in the Git-ignored
 <code>.projr/source/&lt;label&gt;.json</code> and stay on that machine.
-Raw paths containing <code>@version</code> keep a record for each label
+Profile-specific and templated raw paths keep a record for each label
 and resolved path under <code>.projr/source/versioned/</code>, so a
 failed build leaves the previous version and its fetch record usable. A
 fresh clone has no record, so local files that differ from the remote
 count as conflicts until resolved. A <code>LICENSE</code> that projr
-writes into a licensed raw folder is not a local change. Production
-builds record each label’s remote, version and snapshot in
-<code>projr_buildlog()$raw_sources</code>, and the console reports each
-update.</p>
+writes into a licensed raw folder is not a local change. In
+<code>projr_buildlog()$raw_sources</code>, compare
+<code>configured_remote</code> and <code>requested_version</code> with
+the last recorded <code>remote</code> and <code>version</code>. Check
+<code>fetched</code>, <code>skip_reason</code> and <code>mismatch</code>
+to see what happened. For a partial group fetch, <code>written</code>
+and <code>reused</code> distinguish the files installed from those
+retained, and <code>file_sources</code> lists known origins. The build
+manifest records the hashes of the actual inputs used.</p>
 <p>To store a label under a different name, map ours to theirs in
 <code>content</code>, under <code>build.source</code> or
 <code>remotes.&lt;type&gt;.&lt;title&gt;.get</code>. A mapping replaces
@@ -1746,16 +1759,17 @@ within one folder, <code>**</code> matches any number of folders
 with <code>!</code> excludes, and later patterns override earlier ones.
 Each including pattern must match a file, and <code>root</code> must
 exist, or the fetch stops before changing anything.</li>
-<li>Changes are judged on the selected files only: a new remote version
-that leaves them unchanged needs no download. Changing
-<code>from</code>, <code>root</code> or <code>files</code> counts as a
-change under <code>cue: if-change</code>. <code>if-empty</code> ignores
-it while the folder holds files.</li>
-<li>
-<code>sync-diff</code> and <code>sync-purge</code> leave the folder
-holding exactly the selection, removing files that are no longer
-selected (after the usual conflict check). They never touch other
-folders.</li>
+<li>Changing <code>from</code>, <code>root</code>, <code>files</code> or
+the receiving file group changes the requested selection, even at the
+same version. Projr matches patterns against recorded source paths after
+removing <code>root</code>. To discover missing matches it needs a
+remote listing unless a verified listing for that exact source and
+version covers the selection. Cached objects must also verify before
+installation. <code>never</code> skips both discovery and transfer.</li>
+<li>Narrowing the selection leaves excluded files on disk, including
+with <code>sync-diff</code> or <code>sync-purge</code>. A configured
+filter on a file group also limits which members that group hashes and
+publishes. Earlier builds retain their recorded membership.</li>
 <li>In a licensed folder, projr’s own <code>LICENSE</code> is kept and a
 <code>LICENSE</code> at the top of the selection is not installed.</li>
 <li>Local, S3, Hugging Face and <code>project</code> sources transfer
@@ -2133,8 +2147,8 @@ same label and <code>build.source</code> does not choose one, name it
 with <code>remote</code>. <code>version = "current"</code> restores this
 checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does. Use
 <code>cue = "never"</code> to skip the request before remote discovery.
-With <code>"current"</code>, <code>cue = "if-empty"</code> fills missing
-file group members and skips populated directories.</p>
+<code>cue = "if-empty"</code> fills missing file group members and skips
+populated directories.</p>
 <p>For a file group,
 <code>projr_source("files-raw", version = "current", files = "a.csv", conflict = "remote")</code>
 replaces only <code>a.csv</code>. The patterns match recorded paths in

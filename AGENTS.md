@@ -288,13 +288,21 @@ builds), `inspect`, `strategy` and `conflict`.
 
 - Plan every fetch before any hook or script, downloading only into
   staging. Stop on conflicts before changing files, then install
-  verified files before hashing raw inputs. `if-empty` and a pinned
-  version already in place need no network.
+  verified files before hashing raw inputs. `if-empty` skips populated
+  directories and fills missing file group members. Recheck source and
+  receiver selection at an exact pin. Keep a complete unchanged
+  selection usable offline. Leave unselected files on disk and omit
+  excluded members from the group’s build payload.
 - A conflict is a local edit since the last fetch. Keep fetch records in
   the Git-ignored, machine-local `.projr/source/<label>.json`; without
   one, differing files conflict. A projr-written raw `LICENSE` is not a
-  local change. Production builds record each label’s remote, version
-  and snapshot in the build record’s `raw_sources` field.
+  local change. Retain earlier origins and conflict hashes for kept
+  files. Under `if-empty` or `never`, use `.source_reuse()` to warn on
+  known source or pin mismatches without contacting the remote or
+  hashing inputs. Accept unknown provenance. Production builds record
+  the configured remote and requested version, fetch outcome, known
+  discrepancies and last fetch details under `raw_sources` separately
+  from the actual input manifest.
 - [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
   fetches outside a build (default `cue: if-change`), using
   `build.source` or the single registered remote publishing each label.

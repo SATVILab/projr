@@ -1138,28 +1138,39 @@ remote’s name applies to that remote only.
 | `get` setting | Values and effect |
 |----|----|
 | `version` | `latest` (default), `x` for the latest build within major version `x`, `x.y` for the latest within that minor version, or an exact `x.y.z`. |
-| `cue` | `if-empty` (default in builds) skips folders that already contain input files without contacting the remote. `if-change` fetches when the remote’s snapshot differs. `always` fetches every time. `never` skips the remote. |
+| `cue` | `if-empty` (default in builds) skips populated folders and fills only missing file group members. `if-change` fetches when the remote’s snapshot differs. `always` fetches every time. `never` skips the remote. |
 | `inspect` | `manifest` (default) trusts the remote’s recorded hashes. `file` downloads and hashes the files. `none` skips the comparison. |
-| `strategy` | `sync-diff` (default) and `sync-purge` mirror the remote and remove local files it lacks. `download-all` never deletes. `download-missing` never overwrites. |
+| `strategy` | `sync-diff` (default) and `sync-purge` mirror whole labels. File filters protect paths outside the selection. `download-all` never deletes. `download-missing` never overwrites. |
 | `conflict` | `error` (default) stops the build. `local` keeps local edits and `remote` replaces them. |
 
 Before any hook or script runs, the build plans every fetch, downloading
 only into a temporary staging folder. It stops on a conflict before
 changing any files, then installs the verified files before hashing raw
-inputs. A pinned version that is already in place needs no network
+inputs. A complete, unchanged selection at an exact pin needs no network
 access.
+
+For a group containing `a.csv` and `b.csv`, `if-empty` keeps an edited
+`a.csv` and fetches a missing `b.csv`. With `if-empty` or `never`, a
+build warns and continues if the last fetch of a retained input used
+another source or a version outside the configured pin. The check uses
+local records only. Manual inputs without history need no confirmation.
+A local edit alone does not trigger this warning.
 
 A conflict is a local file edited since the last fetch that the fetch
 would overwrite or delete. Fetch records are kept in the Git-ignored
-`.projr/source/<label>.json` and stay on that machine. Raw paths
-containing `@version` keep a record for each label and resolved path
+`.projr/source/<label>.json` and stay on that machine. Profile-specific
+and templated raw paths keep a record for each label and resolved path
 under `.projr/source/versioned/`, so a failed build leaves the previous
 version and its fetch record usable. A fresh clone has no record, so
 local files that differ from the remote count as conflicts until
 resolved. A `LICENSE` that projr writes into a licensed raw folder is
-not a local change. Production builds record each label’s remote,
-version and snapshot in `projr_buildlog()$raw_sources`, and the console
-reports each update.
+not a local change. In `projr_buildlog()$raw_sources`, compare
+`configured_remote` and `requested_version` with the last recorded
+`remote` and `version`. Check `fetched`, `skip_reason` and `mismatch` to
+see what happened. For a partial group fetch, `written` and `reused`
+distinguish the files installed from those retained, and `file_sources`
+lists known origins. The build manifest records the hashes of the actual
+inputs used.
 
 To store a label under a different name, map ours to theirs in
 `content`, under `build.source` or `remotes.<type>.<title>.get`. A
@@ -1195,13 +1206,17 @@ build:
   excludes, and later patterns override earlier ones. Each including
   pattern must match a file, and `root` must exist, or the fetch stops
   before changing anything.
-- Changes are judged on the selected files only: a new remote version
-  that leaves them unchanged needs no download. Changing `from`, `root`
-  or `files` counts as a change under `cue: if-change`. `if-empty`
-  ignores it while the folder holds files.
-- `sync-diff` and `sync-purge` leave the folder holding exactly the
-  selection, removing files that are no longer selected (after the usual
-  conflict check). They never touch other folders.
+- Changing `from`, `root`, `files` or the receiving file group changes
+  the requested selection, even at the same version. Projr matches
+  patterns against recorded source paths after removing `root`. To
+  discover missing matches it needs a remote listing unless a verified
+  listing for that exact source and version covers the selection. Cached
+  objects must also verify before installation. `never` skips both
+  discovery and transfer.
+- Narrowing the selection leaves excluded files on disk, including with
+  `sync-diff` or `sync-purge`. A configured filter on a file group also
+  limits which members that group hashes and publishes. Earlier builds
+  retain their recorded membership.
 - In a licensed folder, projr’s own `LICENSE` is kept and a `LICENSE` at
   the top of the selection is not installed.
 - Local, S3, Hugging Face and `project` sources transfer only the
@@ -1615,8 +1630,8 @@ not choose one, name it with `remote`. `version = "current"` restores
 this checkout’s recorded build, as
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
 does. Use `cue = "never"` to skip the request before remote discovery.
-With `"current"`, `cue = "if-empty"` fills missing file group members
-and skips populated directories.
+`cue = "if-empty"` fills missing file group members and skips populated
+directories.
 
 For a file group,
 `projr_source("files-raw", version = "current", files = "a.csv", conflict = "remote")`

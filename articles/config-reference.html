@@ -1240,9 +1240,10 @@ development outputs in place</a>.</td>
 </td>
 <td><code>if-empty</code></td>
 <td>
-<code><a href="../reference/projr_source.html">projr_source()</a></code> defaults to <code>if-change</code>.
-Direct mode resolves paths at the start of every build unless
-<code>cue: never</code>.</td>
+<code>if-empty</code> skips populated directories and fills missing
+file group members. <code><a href="../reference/projr_source.html">projr_source()</a></code> defaults to
+<code>if-change</code>. Direct mode resolves paths at the start of every
+build unless <code>cue: never</code>.</td>
 </tr>
 <tr class="even">
 <td>

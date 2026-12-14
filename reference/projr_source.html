@@ -139,8 +139,8 @@ Pin a URL by checksum or a Zenodo download by record in the remote definition.</
 
 <dt id="arg-cue">cue<a class="anchor" aria-label="anchor" href="#arg-cue"></a></dt>
 <dd><p>Character. <code>"if-change"</code> (the default here), <code>"always"</code>,
-<code>"if-empty"</code> or <code>"never"</code>. With <code>version = "current"</code>, <code>"if-empty"</code> fills
-missing file group members and skips populated directories. <code>"never"</code>
+<code>"if-empty"</code> or <code>"never"</code>. <code>"if-empty"</code> fills missing file group members,
+preserves existing members and skips populated directories. <code>"never"</code>
 skips the request before remote discovery.</p></dd>
 
 
@@ -170,7 +170,9 @@ label. <code>from</code> is the remote's label (default: the configured one, els
 <code>label</code>). <code>root</code> is a folder inside it whose contents are installed
 without the <code>root</code> prefix. <code>files</code> lists globs relative to <code>root</code>: <code>*</code>
 and <code>?</code> match within a folder, <code>**</code> across folders, and a leading <code>!</code>
-excludes. See the <code>content</code> settings in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>.
+excludes. Files outside the selection stay on disk. Changing a pattern
+or the receiving group can require a new manifest lookup at the same
+version. See the <code>content</code> settings in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>.
 With <code>version = "current"</code>, <code>files</code> filters one file group using the
 checkout's manifest. Only matching files can be replaced. This restore
 keeps recorded paths and rejects <code>from</code>, <code>root</code>, directory filters and
