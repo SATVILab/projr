@@ -2,6 +2,7 @@
 # -----------------
 
 .build_check_writable_paths <- function(clear_output) {
+  .analysis_library_check(.analysis_library())
   stage <- .dir_get_staging(profile = NULL)
   .build_check_clear_raw_overlap(stage, "build staging directory")
   .path_check_cas_write(
@@ -92,6 +93,7 @@
   .dir_check_overlaps()
   .files_check()
   # Hooks may have redirected the staging folder.
+  .analysis_library_check(.build_user_state$current$r$library)
   stage <- .dir_get_staging(profile = NULL)
   .build_check_clear_raw_overlap(stage, "build staging directory")
   # output directories

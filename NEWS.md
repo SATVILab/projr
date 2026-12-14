@@ -1,5 +1,9 @@
 # projr (development version)
 
+* Set `settings.r.library` to an existing path or `renv` to run analysis
+  code with its own packages. Build tools use the calling R session's
+  libraries. Leave the setting out for the usual behaviour (#1353).
+
 * Run independent pipelines together with a `parallel` group of `pipeline`
   entries in `build.steps` or `dev.steps`. Nested script groups share the worker
   limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).

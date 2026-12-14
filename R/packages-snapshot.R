@@ -11,6 +11,8 @@
 #' the active renv lockfile or, outside renv, in `.projr/renv.lock`. A pak
 #' lockfile at `.projr/pkg.lock` describes a resolved installation plan.
 #' Snapshotting does not initialize renv or install analysis dependencies.
+#' With `settings.r.library` set to an existing path or `renv`, installed
+#' versions come from the study and system libraries.
 #' @param profile Character vector of projr profiles. Defaults to the active
 #'   selection.
 #' @return Invisibly, a list with the tool, status and, on success, relative
@@ -171,7 +173,7 @@ projr_packages_snapshot <- function(profile = NULL) {
       }
       project <- as.character(.path_get())
       managed <- .packages_managed()
-      libraries <- .build_user_state$current$libraries %||% .libPaths()
+      libraries <- .analysis_libraries()
       if (tool == "renvvv") {
         if (!.packages_renvvv_available()) {
           stop("Install renvvv with renv3_snapshot().")

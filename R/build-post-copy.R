@@ -184,6 +184,20 @@
 }
 
 .build_copy_pkg_build <- function() {
+  if (.analysis_separate()) {
+    return(.build_user_call(
+      function(path, dest_path) {
+        pkgbuild::build(
+          path = path,
+          dest_path = dest_path,
+          binary = FALSE,
+          quiet = TRUE
+        )
+      },
+      list(.path_get(), .build_copy_pkg_build_path_setup()),
+      private = TRUE
+    ))
+  }
   .dep_install("pkgbuild")
   pkgbuild::build(
     path = .path_get(),

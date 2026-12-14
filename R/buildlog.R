@@ -305,6 +305,9 @@ projr_buildlog <- function(version = NULL) {
   for (engine in intersect(names(config$settings), c("r", "python"))) {
     config$settings[[engine]]$path <- NULL
   }
+  if (!is.null(config$settings$r$library)) {
+    config$settings$r$library <- NULL
+  }
   # Restore resolves archived inputs by their recorded version and snapshot.
   # The build record can describe a source without publishing its signed URL.
   for (remote in names(config$remotes$url)) {

@@ -4,6 +4,10 @@
 #' Check the selected build steps without installing software, fetching inputs
 #' or contacting publication destinations. The check uses the active project
 #' library, including the selected renv profile and any locked tool versions.
+#' With `settings.r.library` set to an existing study library path or `renv`,
+#' renderer and project dependencies use that library and R's system library.
+#' Build tools use the calling session's libraries. Missing study packages
+#' appear in `missing` and `message`. Only tools receive installation commands.
 #' Inspection uses the calling R version and looks for Python and uv on disk.
 #' Only an approved build runs configured executables to check the child R
 #' version, Python modules and uv. During development, missing production-only
@@ -108,11 +112,13 @@ projr_build_check_packages <- function(
       inspect_quarto = FALSE
     )
   }
+  study <- .analysis_library()
   renderer <- .build_renderer_packages(
     engines,
     output_run,
     !preview,
-    quarto_profiles
+    quarto_profiles,
+    study
   )
   project <- .build_project_dependencies(output_run)
   remotes <- .build_check_packages_remote(
@@ -122,23 +128,32 @@ projr_build_check_packages <- function(
     all_remotes,
     preview
   )
-  packages <- unique(c(
-    renderer,
+  tools <- unique(c(
     remotes$packages,
     if (.build_git_check(output_run) && .git_system_get() == "gert") "gert",
-    if (output_run) .build_check_packages_citations(),
-    project$packages
+    if (output_run) .build_check_packages_citations()
   ))
+  packages <- unique(c(renderer, tools, project$packages))
   if (anyNA(packages) || any(!grepl("^[a-zA-Z][a-zA-Z0-9.]*$", packages))) {
     stop("Invalid package name in build requirements.", call. = FALSE)
   }
+  required <- if (is.null(study)) packages else tools
   constraints <- c(
-    project$constraints,
-    if ("paws.storage" %in% packages) c(paws.storage = ">= 0.7.0"),
-    if ("gert" %in% packages) c(gert = ">= 1.9.3"),
-    if ("cffr" %in% packages) c(cffr = ">= 1.0.0")
+    if (is.null(study)) project$constraints,
+    if ("paws.storage" %in% required) c(paws.storage = ">= 0.7.0"),
+    if ("gert" %in% required) c(gert = ">= 1.9.3"),
+    if ("cffr" %in% required) c(cffr = ">= 1.0.0")
   )
   blocked <- character()
+  if (
+    !is.null(study) &&
+      any(
+        names(engines) %in% c("quarto_project", "quarto_document", "notebook")
+      ) &&
+      !nzchar(.build_quarto_path())
+  ) {
+    blocked <- "Install the Quarto CLI to render with settings.r.library."
+  }
   if (preview) {
     for (engine in intersect(names(engines), c("typst", "latex", "pandoc"))) {
       problem <- tryCatch(
@@ -193,8 +208,12 @@ projr_build_check_packages <- function(
   .build_package_status(list(
     preview = preview,
     packages = packages,
+    tools = required,
     constraints = constraints,
+    analysis_constraints = if (!is.null(study)) project$constraints,
     renderer = renderer,
+    library = study,
+    analysis = if (!is.null(study)) union(renderer, project$packages),
     uv = remotes$uv || identical(.python_environment_settings()$manager, "uv"),
     blocked = blocked
   ))
@@ -230,12 +249,9 @@ projr_build_check_packages <- function(
   versions
 }
 
-.build_package_status <- function(plan) {
-  versions <- .build_package_versions(plan$packages)
+.build_package_issues <- function(versions, constraints, locked, preview) {
   missing <- names(versions)[is.na(versions)]
-  constraints <- plan$constraints
-  issues <- character()
-  locked <- if (length(versions)) .build_locked_packages()
+  issues <- blocked <- character()
   for (package in intersect(names(versions), names(locked))) {
     pin <- locked[[package]]$Version
     actual <- versions[[package]]
@@ -252,7 +268,7 @@ projr_build_check_packages <- function(
     installed <- if (package == "R") {
       unique(c(
         as.character(getRversion()),
-        if (!plan$preview) .r_child()$version
+        if (!preview) .r_child()$version
       ))
     } else {
       versions[[package]]
@@ -267,16 +283,50 @@ projr_build_check_packages <- function(
     ) {
       issue <- paste(package, constraints[[i]], "required")
       if (package == "R") {
-        plan$blocked <- union(plan$blocked, issue)
+        blocked <- union(blocked, issue)
       } else {
         missing <- union(missing, package)
         issues <- c(issues, issue)
       }
     }
   }
+  list(missing = missing, issues = issues, blocked = blocked)
+}
+
+.build_package_status <- function(plan) {
+  # A project import can be an unrelated build tool at a different version.
+  versions <- .build_package_versions(plan$tools)
+  locked <- if (
+    length(plan$analysis) || (length(versions) && is.null(plan$library))
+  ) {
+    .build_locked_packages()
+  }
+  tools <- .build_package_issues(
+    versions,
+    plan$constraints,
+    if (is.null(plan$library)) locked,
+    plan$preview
+  )
+  study <- NULL
+  if (length(plan$analysis)) {
+    analysis <- .build_package_versions(
+      plan$analysis,
+      c(plan$library, .Library)
+    )
+    study <- .build_package_issues(
+      analysis,
+      plan$analysis_constraints,
+      locked,
+      plan$preview
+    )
+    versions <- c(versions, analysis[setdiff(names(analysis), names(versions))])
+  }
   plan$versions <- versions
-  plan$issues <- issues
-  plan$missing <- missing
+  plan$issues <- c(tools$issues, study$issues)
+  plan$blocked <- unique(c(plan$blocked, tools$blocked, study$blocked))
+  plan$missing_tools <- tools$missing
+  plan$missing_analysis <- study$missing
+  plan$missing <- union(tools$missing, study$missing)
   plan$uv_path <- if (plan$uv) {
     if (plan$preview) {
       paths <- .uv_candidates()
@@ -302,8 +352,22 @@ projr_build_check_packages <- function(
     !isTRUE(plan$missing_uv)
   commands <- character()
   details <- c(plan$blocked, plan$issues)
-  if (length(missing)) {
-    target <- .build_install_target(missing)
+  study <- intersect(missing, plan$missing_analysis)
+  if (length(study)) {
+    details <- c(
+      details,
+      paste0(
+        "Missing or incompatible R analysis packages: ",
+        toString(study),
+        ". Restore or install them in the selected analysis library: ",
+        plan$library,
+        ". Build tool installation leaves that library unchanged."
+      )
+    )
+  }
+  tools <- intersect(missing, plan$missing_tools)
+  if (length(tools)) {
+    target <- .build_install_target(tools)
     commands <- .build_install_commands(target)
     label <- if (any(missing %in% plan$renderer) && target$renv) {
       "Missing renv render packages: "
@@ -312,7 +376,7 @@ projr_build_check_packages <- function(
     }
     details <- c(
       details,
-      paste0(label, toString(missing), ".\nLibrary: ", target$library)
+      paste0(label, toString(tools), ".\nLibrary: ", target$library)
     )
   }
   if (isTRUE(plan$missing_uv)) {
