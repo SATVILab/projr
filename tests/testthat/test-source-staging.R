@@ -12,7 +12,10 @@
 test_that("source transfers prefer private staging outside version folders", {
   .test_stage_project()
   stage <- .source_stage_dir("inputs")
-  expect_identical(dirname(stage), file.path(getwd(), ".projr/staging"))
+  expect_identical(
+    .test_path_real(dirname(stage)),
+    .test_path_real(".projr/staging")
+  )
   expect_match(basename(stage), "^[.]projr-source-")
   expect_true(.is_same_filesystem(stage, "inputs"))
 })
@@ -22,7 +25,10 @@ test_that("a configured build cache is preferred only on the target device", {
   .test_stage_project(cache)
   path <- "inputs/missing/raw"
   stage <- .source_stage_dir(path)
-  expect_identical(dirname(stage), file.path(cache, ".projr/staging"))
+  expect_identical(
+    .test_path_real(dirname(stage)),
+    .test_path_real(file.path(cache, ".projr/staging"))
+  )
   expect_false(dir.exists(path))
   local_mocked_bindings(.is_same_filesystem = function(...) FALSE)
   expect_identical(

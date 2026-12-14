@@ -611,7 +611,7 @@ test_that("a failed source install restores file and directory swaps and the fet
   writeLines("new file", file.path(stage, "dir"))
   plan <- list(
     label = "raw-data",
-    path = "raw",
+    path = .test_path_real("raw"),
     status = "update",
     delete = c("dir/child.txt", "file"),
     write = c("file/child.txt", "dir"),

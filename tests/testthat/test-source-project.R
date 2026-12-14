@@ -363,7 +363,7 @@ test_that("dev sync-diff stages and verifies only the files it installs", {
   config$remotes$local$archive <- list(path = "../offline-archive")
   .yml_set(config)
 
-  inputs <- fs::path_abs("inputs")
+  inputs <- fs::path_real("inputs")
   empty_counts <- list(
     staged = character(),
     verified = character(),
