@@ -28,7 +28,7 @@ jobs:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
-          extra-packages: any::devtools
+          extra-packages: any::devtools, any::decor
           needs: check
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
         with:
@@ -41,7 +41,7 @@ jobs:
           # renv installs fixture packages using workers on localhost.
           sudo unshare --net -- sh -ec 'ip link set lo up && exec "$@"' sh \
             runuser -u "$(id -un)" -- env -i \
-            PATH="$PATH" HOME="$test_home" R_USER="$test_home" \
+            PATH="$PATH" LANG=C.UTF-8 HOME="$test_home" R_USER="$test_home" \
             XDG_CONFIG_HOME="$test_home" R_LIBS="$r_library" \
             GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$test_home/.gitconfig" \
             GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=file \
