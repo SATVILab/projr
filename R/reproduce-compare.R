@@ -216,7 +216,9 @@
       )
     }
     exists <- !is.null(path) && dir.exists(path)
-    actual <- if (exists) {
+    actual <- if (exists && raw && is.null(file_group)) {
+      .restore_checkout_hashes(path, expected, character())
+    } else if (exists) {
       .restore_build_hashes(
         path,
         expected = expected,
@@ -267,8 +269,7 @@
 .reproduce_result <- function(build, baseline, dependencies, cached) {
   inputs <- dependencies$inputs
   dependencies$inputs <- NULL
-  result <- .reproduce_compare(baseline)
-  result$exact <- result$exact && (!nrow(inputs$directories) || inputs$exact)
+  result <- .reproduce_comparison(baseline, inputs)
   code <- if (build$checkout == "current") "working files" else "clone"
   commit <- build$code_commit %||% "no commit"
   .cli_info(
@@ -315,4 +316,13 @@
     list(dependencies = dependencies),
     .reproduce_cache_report(cached)
   )
+}
+
+# The Actions comparator runs after the analysis in a separate process.
+# Combine its output checks with the inputs observed before execution.
+.reproduce_comparison <- function(baseline, inputs) {
+  result <- .reproduce_compare(baseline)
+  result$exact <- result$exact && (!nrow(inputs$directories) || inputs$exact)
+  result$inputs <- inputs
+  result
 }

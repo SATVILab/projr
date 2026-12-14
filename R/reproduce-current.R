@@ -7,6 +7,10 @@
   root <- .build_prepare_project(project, defer_writes = TRUE)
   old <- setwd(root)
   on.exit(setwd(old))
+  restore_context <- .template_context_start()
+  on.exit(restore_context(), add = TRUE)
+  restore_env <- .build_env_start(ignore = FALSE)
+  on.exit(restore_env(), add = TRUE, after = FALSE)
   record <- projr_buildlog(version)
   if (is.null(record)) {
     stop(
@@ -17,8 +21,6 @@
     )
   }
   version <- record$version
-  restore_context <- .template_context_start()
-  on.exit(restore_context(), add = TRUE)
   head <- .template_head()
   current <- if (startsWith(head, "ref: refs/heads/")) {
     .template_branch_raw(head)
@@ -52,17 +54,12 @@
     PROJR_REPRODUCE_ISOLATED = NA_character_,
     RENV_CONFIG_AUTOLOADER_ENABLED = "FALSE"
   ))
-  on.exit(.set_envvar(previous), add = TRUE)
+  on.exit(.set_envvar(previous), add = TRUE, after = FALSE)
   restore_libraries <- .build_renv_library_start()
-  on.exit(restore_libraries(), add = TRUE)
+  on.exit(restore_libraries(), add = TRUE, after = FALSE)
   dirs <- .reproduce_check_dirs()
   .reproduce_cache_check(cache, dirs, "current checkout")
   baseline <- .reproduce_baseline(version, destination, include_raw = TRUE)
-  # Resolve the managed interpreter in the real checkout. Never synchronize,
-  # recreate or copy its virtual environment.
-  python <- if (!is.null(.python_environment_settings())) {
-    .build_python_check(list(), phases = character())
-  }
   dependencies <- list(
     method = "current",
     pinned = FALSE,
@@ -78,7 +75,7 @@
   report <- .reproduce_render(
     NULL,
     cached = cached,
-    current_python = python,
+    interpreter_root = root,
     input_baseline = baseline[.reproduce_raw(names(baseline))],
     interpreter_versions = record$interpreter_versions
   )
@@ -99,17 +96,55 @@
     },
     ""
   )
+  groups <- .yml_files_get()
+  classes <- .files_class(names(groups))
   skip <- c(
     dirs[!.yml_dir_label_class_detect_raw(names(dirs))],
     archives,
-    file.path(root, .build_files_outputs()),
+    file.path(root, .files_paths(groups[classes == "output"])),
     file.path(root, c(".worktrees", ".comp", ".venv", ".Rproj.user", "_freeze"))
   )
+  # Skip earlier generations too, even when the current version is a dev
+  # successor. A bare branch or tag could match every top-level folder.
+  templates <- c(
+    vapply(
+      .yml_get(NULL)$remotes$local,
+      function(remote) remote$path %||% "_archive",
+      ""
+    ),
+    vapply(
+      names(dirs)[!.yml_dir_label_class_detect_raw(names(dirs))],
+      .yml_dir_get_path_raw,
+      "",
+      profile = NULL
+    )
+  )
+  templates <- templates[grepl(.template_token_pattern, templates, perl = TRUE)]
+  templates <- unlist(
+    lapply(templates, .ignore_project_relative, root),
+    use.names = FALSE
+  )
+  patterns <- vapply(
+    setdiff(templates, c("@branch", "@git-tag")),
+    .ignore_directory_pattern,
+    "",
+    type = "rbuild"
+  )
+  raw <- c(
+    dirs[.yml_dir_label_class_detect_raw(names(dirs))],
+    file.path(root, .files_paths(groups[classes == "raw"]))
+  )
+  contains_raw <- function(entry) {
+    any(vapply(raw, .path_resolved_overlap, logical(1), other = entry))
+  }
   size <- 0
   limit <- .size_limit()
-  copy <- function(from, to) {
+  copy <- function(from, to, raw_only = FALSE) {
     entries <- as.character(fs::dir_ls(from, all = TRUE))
     entries <- setdiff(entries[basename(entries) != ".git"], skip)
+    if (raw_only) {
+      entries <- entries[vapply(entries, contains_raw, logical(1))]
+    }
     if (from %in% file.path(root, c(".projr", "_projr"))) {
       entries <- entries[basename(entries) == "config"]
     }
@@ -138,7 +173,18 @@
       }
     }
     for (i in which(info$type == "directory")) {
-      copy(entries[i], targets[i])
+      archive <- raw_only ||
+        (length(patterns) &&
+          any(vapply(
+            patterns,
+            grepl,
+            logical(1),
+            x = .path_force_rel(entries[i], root)
+          )))
+      # A declared raw file can live beside unrelated historical results.
+      if (!archive || contains_raw(entries[i])) {
+        copy(entries[i], targets[i], archive)
+      }
     }
   }
   copy(root, path)

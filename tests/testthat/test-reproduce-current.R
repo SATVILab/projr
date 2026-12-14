@@ -315,3 +315,120 @@ test_that("local replay reports missing files and rejects escaping or oversized 
     expect_identical(readLines("keep/file"), "safe")
   })
 })
+
+test_that("current replay resolves a selected unmanaged Python from the original checkout", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  skip_if_not(nzchar(Sys.which("python3")))
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(c(PROJR_PYTHON = NA))
+  made <- processx::run(
+    "python3",
+    c("-m", "venv", "--without-pip", ".venv"),
+    error_on_status = FALSE
+  )
+  skip_if(made$status != 0L, "Python venv unavailable")
+  writeLines(
+    c(
+      "directories: {output: {path: out}}",
+      "build: {steps: analysis.py, git: false, r-packages: {snapshot: false}}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("settings: {python: {path: .venv/bin/python}}", "_projr-local.yml")
+  writeLines(
+    c(
+      "import sys, os",
+      "assert sys.prefix != sys.base_prefix",
+      "os.makedirs('out', exist_ok=True)",
+      "open('out/answer','w').write('ok')"
+    ),
+    "analysis.py"
+  )
+  expect_true(projr_build_patch(project = root))
+  expect_true(projr_reproduce(project = root)$exact)
+  writeLines("settings: {python: {path: nonexistent}}", "_projr-local.yml")
+  writeLines("PROJR_PYTHON=.venv/bin/python", "_environment")
+  expect_true(projr_reproduce(project = root)$exact)
+  expect_identical(Sys.getenv("PROJR_PYTHON"), "")
+})
+
+test_that("local replay applies profile selection before choosing raw directory members", {
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(PROJR_PROFILE = NA))
+  writeLines(
+    c(
+      "directories: {raw: {path: input}, output: {path: out}}",
+      "build: {steps: missing.R, git: false, r-packages: {snapshot: false}}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("build: {steps: run.R}", "_projr-good.yml")
+  withr::local_envvar(c(RENV_CONFIG_AUTOLOADER_ENABLED = NA))
+  writeLines(
+    c("PROJR_PROFILE=good", "RENV_CONFIG_AUTOLOADER_ENABLED=TRUE"),
+    "_environment.local"
+  )
+  writeLines("writeLines('ok', 'out/a')", "run.R")
+  fs::dir_create("input/.projr-source-leftover")
+  writeLines("ok", "input/x")
+  writeLines("unused", "input/.projr-source-leftover/temp")
+  expect_true(projr_build_patch(project = getwd()))
+  result <- projr_reproduce(project = getwd())
+  expect_true(result$inputs$exact)
+  expect_true(result$outputs$exact)
+  expect_false(nzchar(Sys.getenv("PROJR_PROFILE")))
+  expect_false(nzchar(Sys.getenv("RENV_CONFIG_AUTOLOADER_ENABLED")))
+  writeLines(
+    c("build: {steps: run.R}", "settings: {r: {version: '> 200.0'}}"),
+    "_projr-good.yml"
+  )
+  expect_error(projr_reproduce(project = getwd()), "Calling R")
+})
+
+test_that("local replay skips prior template archives before accounting for copy size", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  withr::local_envvar(c(PROJR_MAX_DOWNLOAD_SIZE = "4096"))
+  writeLines(
+    c(
+      "directories: {output: {path: 'results/@version'}}",
+      "files: {raw: [results/v0.8.7/input.csv]}",
+      "remotes: {local: {archive: {path: 'archive/@version'}}}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("v1.0.0-1", "VERSION")
+  fs::dir_create("archive/v1.0.0")
+  writeLines(strrep("x", 65536), "archive/v1.0.0/bigfile")
+  writeLines("keep", "archive/research.txt")
+  fs::dir_create("results/v0.8.7")
+  writeLines("sample", "results/v0.8.7/input.csv")
+  writeLines(strrep("x", 65536), "results/v0.8.7/bigfile")
+  path <- file.path(withr::local_tempdir(), "work")
+  .reproduce_stage_current(root, path, .reproduce_check_dirs())
+  expect_equal(readLines(file.path(path, "results/v0.8.7/input.csv")), "sample")
+  expect_false(file.exists(file.path(path, "results/v0.8.7/bigfile")))
+  expect_false(dir.exists(file.path(path, "archive/v1.0.0")))
+  expect_true(file.exists(file.path(path, "archive/research.txt")))
+})
+
+test_that("an offline Actions comparison retains input differences from before analysis", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    "directories: {raw: {path: input}, output: {path: out}}",
+    "_projr.yml"
+  )
+  dir.create("input")
+  dir.create("out")
+  writeLines("same", "out/data")
+  writeLines("extra", "input/other")
+  baseline <- list(output = c(data = unname(tools::md5sum("out/data"))))
+  inputs <- .reproduce_compare(baseline, raw = TRUE)
+  unlink("input", recursive = TRUE)
+  result <- .reproduce_comparison(baseline, inputs)
+  expect_true(result$directories$exact)
+  expect_identical(result$inputs$directories$extra, 1L)
+  expect_false(result$exact)
+})

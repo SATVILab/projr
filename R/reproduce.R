@@ -253,7 +253,7 @@ projr_reproduce <- function(
   baseline <- .reproduce_baseline(
     build$version,
     destination,
-    include_raw = inspect_sources
+    include_raw = TRUE
   )
   check_dirs <- function() {
     if (inspect_sources) {

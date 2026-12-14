@@ -174,7 +174,7 @@
   python_environment = NULL,
   quarto = NULL,
   input_baseline = NULL,
-  current_python = NULL
+  interpreter_root = getwd()
 ) {
   if (!is.null(profile)) {
     previous <- .set_envvar(c(PROJR_PROFILE = profile))
@@ -189,13 +189,12 @@
     ))
     on.exit(.set_envvar(caller_quarto), add = TRUE)
   }
-  restore_environment <- if (is.null(version)) {
-    .build_env_start()
-  } else {
-    .build_env_start(quarto = quarto$environment$profiles)
-  }
-  on.exit(restore_environment(), add = TRUE, after = FALSE)
+  # Current replay already selected the environment before planning inputs.
   if (!is.null(version)) {
+    restore_environment <- .build_env_start(
+      quarto = quarto$environment$profiles
+    )
+    on.exit(restore_environment(), add = TRUE, after = FALSE)
     context <- .set_envvar(c(PROJR_BUILD_VERSION = .version_v_add(version)))
     on.exit(.set_envvar(context), add = TRUE, after = FALSE)
   }
@@ -216,7 +215,16 @@
   args <- lapply(quarto$profiles, function(profile) list(profile = profile))
   args <- .build_args_quarto_profile(args, setdiff(names(engines), names(args)))
   .build_docs_check(engines)
-  child_r <- .r_interpreter()
+  # Resolve project-relative tools in the real checkout after _environment
+  # and selection. The private copy deliberately excludes .venv.
+  settings <- .interpreter_settings("r")
+  if (is.null(version)) {
+    .interpreter_check(as.character(getRversion()), settings, "Calling R")
+  }
+  child_r <- with_dir(interpreter_root, .r_interpreter(settings))
+  if (is.null(version)) {
+    .interpreter_check(child_r$version, settings, "Child R")
+  }
   restore_session <- .build_user_start(libraries, r = child_r)
   on.exit(restore_session(), add = TRUE, after = FALSE)
   run <- .build_user_state$current
@@ -246,13 +254,21 @@
   if (!is.null(version)) {
     .python_environment_restore(python_environment)
   }
-  python <- current_python %||%
+  python <- with_dir(
+    interpreter_root,
     .build_python_check(
       engines,
       stages = stages,
       phases = c("pre", "post-output"),
       require_lock = !is.null(python_environment)
     )
+  )
+  if (length(python$path)) {
+    python$path <- as.character(fs::path_abs(
+      python$path,
+      start = interpreter_root
+    ))
+  }
   run$python <- python$path
   run$python_environment <- python$environment
   .interpreter_report_differences(
