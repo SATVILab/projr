@@ -15,6 +15,12 @@
 #' and otherwise `conflict` decides. Nothing changes until every selected label
 #' has been checked.
 #'
+#' Downloads use private directories under `.projr/staging/` in the checkout
+#' or its configured build cache. On another filesystem or when this location
+#' is unavailable, projr stages near the target. A later transfer in the same
+#' location can remove interrupted downloads with a matching checkout receipt
+#' and a released lock. Unmarked directories and rollback backups are kept.
+#'
 #' On Windows without long-path support, projr stops before downloading if a
 #' planned file path would reach 260 characters (248 for its folder). Move the
 #' project to a shorter location or enable long paths (`LongPathsEnabled` in
@@ -477,16 +483,19 @@ projr_source <- function(
   .source_check_paths(sources)
   .source_check_download_tokens(sources)
   .ignore_source_staging()
-  stages <- character()
+  stages <- list()
   complete <- FALSE
-  on.exit(if (!complete) unlink(stages, recursive = TRUE, expand = FALSE))
+  on.exit(if (!complete) .source_stages_release(stages))
   root <- .path_get()
   stage <- function(path) {
     if (identical(path, root)) {
       path <- file.path(path, ".projr")
     }
     dir <- .source_stage_dir(path)
-    stages <<- c(stages, dir)
+    if (!dirname(dir) %in% dirname(names(stages) %||% character())) {
+      .source_stages_reclaim(dirname(dir))
+    }
+    stages[[dir]] <<- .source_download_claim(dir)
     dir
   }
   plans <- list()
@@ -516,36 +525,6 @@ projr_source <- function(
   complete <- TRUE
   attr(plans, "stages") <- stages
   plans
-}
-
-.source_stages_clear <- function(plans) {
-  unlink(
-    attr(plans, "stages") %||% character(),
-    recursive = TRUE,
-    expand = FALSE
-  )
-}
-
-# Both downloads and rollback backups use this prefix at any depth.
-.source_stage_exclude <- "(.*/)?\\.projr-source-[^/]*"
-
-.source_stage_dir <- function(path) {
-  parent <- dirname(fs::path_abs(path))
-  while (!dir.exists(parent)) {
-    parent <- dirname(parent)
-  }
-  # A raw directory can itself be a mount point.
-  if (
-    dir.exists(path) &&
-      (file.access(parent, 2L) != 0L ||
-        !identical(
-          fs::file_info(path)$device_id,
-          fs::file_info(parent)$device_id
-        ))
-  ) {
-    parent <- path
-  }
-  .dir_create_private(".projr-source-", parent)
 }
 
 # One label per directory, and no directory inside another.
@@ -1363,8 +1342,11 @@ projr_source <- function(
 # stage: dev copies a local producer's latest dev build output. There is no
 # manifest, so the files are hashed as found.
 .source_plan_dev <- function(source, ref, stage, local) {
-  consumer <- .path_get()
-  producer <- .source_dev_outputs(source, ref, stage(consumer))
+  # Allocate file group staging before switching to the producer's project.
+  workspace <- if (any(startsWith(.source_from(source), "files-"))) {
+    stage(.path_get())
+  }
+  producer <- .source_dev_outputs(source, ref, workspace)
   cache <- .content_cache_enabled(source[["content"]])
   cache_root <- if (any(cache)) .content_cache_root()
   plans <- list()
@@ -1638,36 +1620,62 @@ projr_source <- function(
   invisible(TRUE)
 }
 
+.source_file_matches <- function(path, expected) {
+  !is.na(expected) &&
+    !fs::link_exists(path) &&
+    !dir.exists(path) &&
+    identical(
+      unname(expected),
+      unname(.restore_build_hashes(
+        dirname(path),
+        expected = expected,
+        only = basename(path)
+      ))
+    )
+}
+
 .source_install <- function(plans) {
   shared <- .source_check_file_collisions(plans)
   installed <- new.env(parent = emptyenv())
   # Record every rename, including fetch records, so a later label can fail
   # without leaving earlier labels partly updated.
   journal <- list()
-  backups <- character()
+  backups <- list()
   complete <- FALSE
   on.exit({
     keep <- character()
     if (!complete) {
       for (entry in rev(journal)) {
         path <- entry$path
-        if (isTRUE(entry$virtual)) {
-          safe <- tryCatch(
-            {
+        exists <- file.exists(path) || fs::link_exists(path)
+        safe <- tryCatch(
+          {
+            if (isTRUE(entry$virtual)) {
               .files_targets(.path_force_rel(path, .path_get()))
-              TRUE
-            },
-            error = function(e) FALSE
-          )
-          if (!safe) {
-            if (!is.null(entry$original)) {
-              keep <- c(keep, dirname(entry$original))
-              warning("Original retained at ", entry$original, call. = FALSE)
             }
-            next
+            # A concurrent edit can arrive even after the verified rename.
+            !exists ||
+              is.null(entry$installed) ||
+              .source_file_matches(path, entry$installed)
+          },
+          error = function(e) FALSE
+        )
+        if (!safe) {
+          if (!is.null(entry$original)) {
+            keep <- c(keep, dirname(entry$original))
+            warning(
+              "Could not roll back ",
+              path,
+              ". Original retained at ",
+              entry$original,
+              call. = FALSE
+            )
+          } else {
+            warning("Could not roll back ", path, " safely.", call. = FALSE)
           }
+          next
         }
-        if (file.exists(path) || fs::link_exists(path)) {
+        if (exists) {
           # The only directories installed here are empty after later writes
           # have been undone. Never recursively remove unexpected contents.
           if (dir.exists(path)) {
@@ -1689,14 +1697,20 @@ projr_source <- function(
         }
       }
     }
-    unlink(setdiff(backups, keep), recursive = TRUE, expand = FALSE)
+    .source_stages_release(backups[setdiff(names(backups), keep)])
     .source_stages_clear(plans)
   })
-  remember <- function(path, original = NULL, virtual = FALSE) {
+  remember <- function(
+    path,
+    original = NULL,
+    virtual = FALSE,
+    installed = NULL
+  ) {
     journal[[length(journal) + 1L]] <<- list(
       path = path,
       original = original,
-      virtual = virtual
+      virtual = virtual,
+      installed = installed
     )
   }
   make_dir <- function(path) {
@@ -1709,7 +1723,7 @@ projr_source <- function(
     }
     remember(path)
   }
-  save_path <- function(path, backup, virtual = FALSE) {
+  save_path <- function(path, backup, virtual = FALSE, installed = NULL) {
     original <- NULL
     if (file.exists(path) || fs::link_exists(path)) {
       if (
@@ -1721,13 +1735,18 @@ projr_source <- function(
       original <- tempfile(tmpdir = backup)
       .source_move(path, original)
     }
-    remember(path, original, virtual)
+    remember(path, original, virtual, installed)
     original
   }
   # Inspect the actual file moved into the rollback journal, not an earlier
   # lookup of a path that could change while a large transfer is in progress.
-  save_input <- function(file, target) {
-    original <- save_path(target, backup, virtual)
+  save_input <- function(file, target, installed = NA_character_) {
+    original <- save_path(
+      target,
+      backup,
+      virtual,
+      if (!is.null(plan$before)) installed
+    )
     if (is.null(plan$before)) {
       return()
     }
@@ -1736,19 +1755,7 @@ projr_source <- function(
       if (!is.null(original) && !dir.exists(original)) {
         stop("An input appeared during the fetch: ", target, ".", call. = FALSE)
       }
-    } else if (
-      is.null(original) ||
-        fs::is_link(original) ||
-        dir.exists(original) ||
-        !identical(
-          unname(expected),
-          unname(.restore_build_hashes(
-            dirname(original),
-            expected = expected,
-            only = basename(original)
-          ))
-        )
-    ) {
+    } else if (is.null(original) || !.source_file_matches(original, expected)) {
       stop("An input changed during the fetch: ", target, ".", call. = FALSE)
     }
   }
@@ -1772,7 +1779,7 @@ projr_source <- function(
       backup <- .source_stage_dir(
         if (virtual) file.path(path, ".projr") else path
       )
-      backups <- c(backups, backup)
+      backups[[backup]] <- list(key = .source_stage_key(backup))
       target_for <- function(file) {
         if (virtual) .files_targets(file, path) else file.path(path, file)
       }
@@ -1807,7 +1814,9 @@ projr_source <- function(
       for (dir in plan$make_dirs) {
         make_dir(if (dir == ".") path else file.path(path, dir))
       }
-      for (file in plan[["write"]]) {
+      hashes <- plan$files[plan$write]
+      for (i in seq_along(plan$write)) {
+        file <- plan$write[[i]]
         target <- target_for(file)
         # The collision check verified identical bytes for these labels.
         # Install the shared file once, but keep both fetch records.
@@ -1829,7 +1838,7 @@ projr_source <- function(
             call. = FALSE
           )
         }
-        save_input(file, target)
+        save_input(file, target, hashes[[i]])
         source <- file.path(plan[["staging"]], file)
         .source_move(source, target_for(file))
       }
@@ -1838,7 +1847,7 @@ projr_source <- function(
     plan[["record_path"]] <- record
     make_dir(dirname(record))
     backup <- .source_stage_dir(record)
-    backups <- c(backups, backup)
+    backups[[backup]] <- list(key = .source_stage_key(backup))
     save_path(record, backup)
     .source_record_write(plan)
   }

@@ -381,3 +381,31 @@ test_that("fetch rejects remote names and invalid cues before build writes", {
   }
   expect_length(list.files(project, all.files = TRUE, no.. = TRUE), 0L)
 })
+
+test_that("a failed install keeps concurrent edits and its rollback backup", {
+  config <- .test_reuse_project(group = FALSE)
+  projr_source()
+  names(config$build$source) <- "full"
+  config$build$source$full$cue <- "if-change"
+  .yml_set(config)
+  plan <- .source_plan(withr::local_tempdir())
+  local_mocked_bindings(.source_record_write = function(plan) {
+    writeLines("edited during install", "inputs/a.csv")
+    stop("record failed")
+  })
+  expect_warning(
+    expect_error(.source_install(plan), "record failed"),
+    "Original retained"
+  )
+  expect_identical(readLines("inputs/a.csv"), "edited during install")
+  expect_identical(readLines("inputs/b.csv"), "first b")
+  .source_stages_reclaim(".projr/staging")
+  backups <- list.files(
+    ".projr/staging",
+    all.files = TRUE,
+    recursive = TRUE,
+    full.names = TRUE
+  )
+  expect_length(backups, 1L)
+  expect_identical(readLines(backups), "first a")
+})
