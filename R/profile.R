@@ -223,9 +223,12 @@ projr_profile_create_local <- function() {
   # Windows R 4.1 rejects "wx". Create the destination exclusively after close.
   staged <- tempfile()
   on.exit(unlink(staged, expand = FALSE))
-  con <- file(staged, open = "w", encoding = "UTF-8")
+  con <- file(staged, open = "w")
   withCallingHandlers(
-    tryCatch(writeLines(template, con), finally = status <- close(con)),
+    tryCatch(
+      writeLines(enc2utf8(template), con, useBytes = TRUE),
+      finally = status <- close(con)
+    ),
     warning = function(w) stop(conditionMessage(w), call. = FALSE)
   )
   if (
