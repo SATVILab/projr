@@ -546,7 +546,7 @@ pipelines:
 test_that("exclusive writes respect the depth of a file group wildcard", {
   withr::local_dir(withr::local_tempdir())
   writeLines("directories: {output: {path: results}}", "_projr.yml")
-  results <- file.path(getwd(), "results")
+  results <- file.path(.test_path_real(getwd()), "results")
   nested <- file.path(results, "deep")
   expect_length(.pipeline_write_matches(results, "*.csv"), 0L)
   expect_length(.pipeline_write_matches(nested, "res*/*.csv"), 0L)

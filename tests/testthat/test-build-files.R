@@ -754,11 +754,15 @@ test_that("README preflight protects raw files behind nested companion links", {
   withr::local_dir(root)
   dir.create("raw")
   dir.create("README_files")
-  if (!suppressWarnings(file.symlink("../raw", "README_files/figures"))) {
+  # Windows needs to recognise the target as a directory at link creation.
+  if (
+    !suppressWarnings(file.symlink(fs::path_abs("raw"), "README_files/figures"))
+  ) {
     skip("symlinks unavailable")
   }
   writeLines("# Study", "README.Rmd")
   writeLines("original", "raw/plot-1.png")
+  expect_identical(readLines("README_files/figures/plot-1.png"), "original")
   writeLines("writeLines('ran', 'marker')", "pre.R")
   writeLines(
     c(
