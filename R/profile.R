@@ -186,23 +186,33 @@ projr_profile_create_local <- function() {
     rprojroot::find_root(rprojroot::is_git_root, path = .path_get()),
     error = function(e) NULL
   )
-  # The CLI runs in the project, while gert takes repository-relative paths.
-  git_path <- if (!is.null(repo)) {
-    if (.git_system_get() == "git") {
+  if (!is.null(repo)) {
+    # Reject aliases of this reserved name even on a case-sensitive checkout.
+    # The CLI works from the project. gert returns the entire repository index.
+    cli <- .git_system_get() == "git"
+    git_path <- if (cli) {
       relative
     } else {
       as.character(fs::path_rel(path_file, repo))
     }
-  }
-  if (!is.null(git_path) && git_path %in% .git_tracked_paths(git_path)) {
-    stop(
-      relative,
-      " is tracked by Git. Check the index before creating local settings.",
-      call. = FALSE
+    tracked <- .git_tracked_paths(
+      if (cli) paste0(":(icase,literal)", relative) else git_path,
+      cli = cli
     )
+    conflict <- match(tolower(git_path), tolower(tracked))
+    if (!is.na(conflict)) {
+      stop(
+        tracked[[conflict]],
+        " is tracked by Git. Check the index before creating local settings.",
+        call. = FALSE
+      )
+    }
   }
   projr_ignore_file(relative)
-  if (!is.null(git_path) && !git_path %in% .git_check_ignored(git_path)$path) {
+  if (
+    !is.null(repo) &&
+      !git_path %in% .git_check_ignored(git_path, cli = cli)$path
+  ) {
     stop(
       relative,
       " is not ignored by Git. Check exceptions in .gitignore.",

@@ -197,3 +197,16 @@ test_that("gert checks the project even when called from another Git repository"
   expect_error(projr_profile_create_local(), "_projr-local.yml.*tracked")
   expect_false(file.exists("../_projr-local.yml"))
 })
+
+test_that("the local profile cannot alias a tracked spelling on another platform", {
+  skip_if(.is_test_select())
+  skip_if_not_installed("gert")
+  withr::local_dir(withr::local_tempdir())
+  gert::git_init()
+  writeLines("build: {git: false}", "_projr.yml")
+  writeLines("profile: original", "_PROJR-local.yml")
+  gert::git_add("_PROJR-local.yml", force = TRUE)
+  unlink("_PROJR-local.yml")
+  expect_error(projr_profile_create_local(), "_PROJR-local.yml.*tracked")
+  expect_false(file.exists("_projr-local.yml"))
+})
