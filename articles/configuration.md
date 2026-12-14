@@ -92,7 +92,12 @@ overrides `_projr.yml`:
 ```
 
 Mappings merge key by key, so a lower layer still supplies any key a
-higher one leaves unset.
+higher one leaves unset. For example, setting only
+`settings.parallel.workers` locally keeps the shared value of
+`settings.parallel.enabled`. Selections such as `build.dest`,
+`build.source` and `files.<group>.paths` replace the whole selection,
+even when written as a mapping. To inherit a selection, omit its key. To
+select nothing, use `[]`.
 
 projr uses the first of these that names projr default profiles: the
 build’s `profile` argument, `PROJR_PROFILE`, `profile` in

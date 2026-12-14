@@ -170,7 +170,13 @@ profile selected, <code>remotes.yml</code> overrides
 <span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="co"># remotes.yml:      directories: {output: {path: _out_remotes}}</span></span>
 <span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="co"># Result:           output at _out_remotes, cache at _cache</span></span></code></pre></div>
 <p>Mappings merge key by key, so a lower layer still supplies any key a
-higher one leaves unset.</p>
+higher one leaves unset. For example, setting only
+<code>settings.parallel.workers</code> locally keeps the shared value of
+<code>settings.parallel.enabled</code>. Selections such as
+<code>build.dest</code>, <code>build.source</code> and
+<code>files.&lt;group&gt;.paths</code> replace the whole selection, even
+when written as a mapping. To inherit a selection, omit its key. To
+select nothing, use <code>[]</code>.</p>
 <p>projr uses the first of these that names projr default profiles: the
 build’s <code>profile</code> argument, <code>PROJR_PROFILE</code>,
 <code>profile</code> in <code>_projr-local.yml</code>, then
