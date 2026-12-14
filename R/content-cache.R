@@ -162,12 +162,31 @@
     }
     parent <- next_parent
   }
+  staging <- NULL
+  if (allow_parent) {
+    # A different checkout or inactive profile may own staging deeper
+    # in this tree. Replacing a parent would discard their work.
+    nested <- setdiff(.path_marker_roots(path, .staging_subtree), path)
+    if (length(nested)) {
+      stop(
+        "Directory ",
+        path,
+        " contains nested build staging at ",
+        file.path(nested[[1L]], .staging_subtree),
+        ". Choose a separate directory.",
+        call. = FALSE
+      )
+    }
+    if (file.exists(file.path(path, .staging_subtree))) {
+      staging <- .staging_subtree
+    }
+  }
   if (!length(stores)) {
-    return(NULL)
+    return(staging)
   }
   overlap <- .path_within(path, stores) | .path_within(stores, path)
   if (!any(overlap)) {
-    return(NULL)
+    return(staging)
   }
   stores <- stores[overlap]
   if (allow_parent && all(.path_within(stores, path))) {
@@ -176,7 +195,7 @@
       length(relative) == 1L &&
         tolower(relative) %in% .content_cache_subtrees
     ) {
-      return(relative)
+      return(c(relative, staging))
     }
   }
   stop("Directory overlaps the managed content cache: ", path, call. = FALSE)
@@ -203,10 +222,7 @@
     )
   }
   build <- .path_resolve_root(.dir_get_build_root(profile))
-  # The default build root contains independent version folders.
-  if (!identical(as.character(.path_get(".projr")), as.character(build))) {
-    .content_cache_protect(build, stores = stores)
-  }
+  .content_cache_protect(build, stores = stores)
   invisible(NULL)
 }
 
@@ -556,7 +572,16 @@
   description = "content cache directory",
   destination = NULL
 ) {
-  if (is.null(reserved) || !dir.exists(path)) {
+  if (length(reserved) > 1L) {
+    for (entry in reserved) {
+      .content_cache_check_payload(path, entry, description, destination)
+    }
+    return(invisible(NULL))
+  }
+  if (identical(reserved, .staging_subtree)) {
+    description <- "build staging directory"
+  }
+  if (!length(reserved) || !dir.exists(path)) {
     return(invisible(NULL))
   }
   .path_check_no_links(path, reserved)

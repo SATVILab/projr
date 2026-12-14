@@ -657,12 +657,12 @@ test_that("full version tracking workflow with local archive remote", {
 
       # Copy files to version directory
       files <- list.files(
-        projr_path_get_dir(label, safe = FALSE),
+        projr_path_get_dir(label, staged = FALSE),
         recursive = TRUE,
         full.names = TRUE
       )
       rel_files <- list.files(
-        projr_path_get_dir(label, safe = FALSE),
+        projr_path_get_dir(label, staged = FALSE),
         recursive = TRUE,
         full.names = FALSE
       )

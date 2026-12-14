@@ -369,3 +369,26 @@ test_that("clear-output post keeps files scripts write to final outputs", {
   expect_false(dir.exists("_output/old"))
   expect_identical(readLines("_output/kept/rewritten.txt"), "after")
 })
+
+test_that("post clearing runs once after hooks see staged and previous outputs", {
+  project <- .test_order_project()
+  fs::dir_create(c("_output", "docs"))
+  writeLines("previous", "_output/old.txt")
+  writeLines("previous", "docs/old.txt")
+  writeLines(
+    c(
+      "stopifnot(identical(readLines('_output/old.txt'), 'previous'))",
+      "stopifnot(identical(readLines('docs/old.txt'), 'previous'))",
+      "stopifnot(identical(readLines(projr::projr_path_get('output', 'new.txt')), 'new'))",
+      "writeLines('hook', projr::projr_path_get('docs', 'hook.txt'))"
+    ),
+    "hook-output.R"
+  )
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$hooks <- list(`post-output` = "hook-output.R")
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch(project = project, clear_output = "post"))
+  expect_identical(list.files("_output"), "new.txt")
+  expect_identical(list.files("docs"), "hook.txt")
+  expect_identical(readLines("docs/hook.txt"), "hook")
+})

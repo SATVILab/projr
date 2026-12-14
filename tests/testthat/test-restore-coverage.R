@@ -21,8 +21,8 @@ test_that("projr_source needs a registered remote", {
       projr_build_patch(msg = "test")
 
       # Clear local
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # No remote is registered to fetch from
       expect_error(projr_source("raw-data"), "No remotes are registered")
@@ -65,8 +65,8 @@ test_that("projr_source reports a label the remote did not publish", {
       projr_build_patch(msg = "test")
 
       # Clear raw-data
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Try to restore raw-data from dest (not in content list)
       expect_error(projr_source("raw-data", "local:dest-title"))
@@ -104,13 +104,13 @@ test_that("projr_source discovers the remote that published a label", {
       projr_build_patch(msg = "test")
 
       # Clear local
-      unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-      projr_path_get_dir("raw-data", safe = FALSE)
+      unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+      projr_path_get_dir("raw-data", staged = FALSE)
 
       # Without a remote, use the single registered remote that published it
       expect_true(projr_source("raw-data"))
       expect_true(
-        length(list.files(projr_path_get_dir("raw-data", safe = FALSE))) > 0
+        length(list.files(projr_path_get_dir("raw-data", staged = FALSE))) > 0
       )
     }
   )

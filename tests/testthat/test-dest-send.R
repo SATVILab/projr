@@ -1087,7 +1087,7 @@ test_that(".dest_send processes local destinations from YAML", {
       )
 
       # Create some output content
-      .test_content_setup_label("output", safe = FALSE)
+      .test_content_setup_label("output", staged = FALSE)
 
       # This will attempt to send, but may fail due to missing build context:
       # - No manifest.csv (requires prior build)

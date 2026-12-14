@@ -329,7 +329,7 @@
     labels,
     .pub_payload_dir,
     "",
-    safe = !output_run,
+    staged = !output_run,
     create = FALSE
   )
   # An absent declared directory with no files represents an empty label, as it
@@ -353,11 +353,9 @@
       store$put(key, file)
     }
   }
-  raw <- labels[.yml_dir_label_class_detect_raw(labels)]
-  exclusions <- stats::setNames(
-    rep(list(.source_stage_exclude), length(raw)),
-    raw
-  )
+  exclusions <- lapply(stats::setNames(labels, labels), function(label) {
+    .build_label_get_dir_exc(label, directories[[label]])
+  })
   id <- .cas_store_publish(
     writer,
     directories,

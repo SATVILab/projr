@@ -14,17 +14,17 @@ test_that(".dir_get works for other labels", {
     code = {
       .init()
 
-      # Test various labels with safe=TRUE
-      path_output_safe <- .dir_get("output", safe = TRUE)
-      expect_true(grepl("projr", path_output_safe))
+      # Test various labels with staged=TRUE
+      path_output_staged <- .dir_get("output", staged = TRUE)
+      expect_true(grepl("projr", path_output_staged))
 
-      # Test with safe=FALSE
-      path_output_unsafe <- .dir_get("output", safe = FALSE)
-      expect_true(is.character(path_output_unsafe))
-      expect_false(identical(path_output_safe, path_output_unsafe))
+      # Test with staged=FALSE
+      path_output_final <- .dir_get("output", staged = FALSE)
+      expect_true(is.character(path_output_final))
+      expect_false(identical(path_output_staged, path_output_final))
 
       # Test with subdirectories
-      path_with_sub <- .dir_get("cache", "subdir1", "subdir2", safe = TRUE)
+      path_with_sub <- .dir_get("cache", "subdir1", "subdir2", staged = TRUE)
       expect_true(grepl("subdir1", path_with_sub))
       expect_true(grepl("subdir2", path_with_sub))
     },
@@ -58,7 +58,7 @@ test_that(".dir_get_tmp_random generates unique paths", {
 # Label handling functions
 # ==============================================================================
 
-test_that(".dir_get_label routes to safe and unsafe correctly", {
+test_that(".dir_get_label routes to staged and final correctly", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -67,16 +67,16 @@ test_that(".dir_get_label routes to safe and unsafe correctly", {
     code = {
       .init()
 
-      # Safe should go to cache build dir
-      path_safe <- .dir_get_label("output", safe = TRUE)
-      expect_true(grepl("projr", path_safe))
+      # Staged should go to staging dir
+      path_staged <- .dir_get_label("output", staged = TRUE)
+      expect_true(grepl("projr", path_staged))
 
-      # Unsafe should go to direct path
-      path_unsafe <- .dir_get_label("output", safe = FALSE)
-      expect_false(grepl("projr", path_unsafe))
+      # Final should go to direct path
+      path_final <- .dir_get_label("output", staged = FALSE)
+      expect_false(grepl("projr", path_final))
 
       # They should be different
-      expect_false(identical(path_safe, path_unsafe))
+      expect_false(identical(path_staged, path_final))
     },
     force = TRUE,
     quiet = TRUE
@@ -143,25 +143,25 @@ test_that(".dir_get_label_check_not_root errors for root with non-special labels
 })
 
 # ==============================================================================
-# Safe/unsafe directory functions
+# Staged/final directory functions
 # ==============================================================================
 
-test_that(".dir_get_label_safe_check_unsafe identifies safe labels", {
+test_that(".dir_label_is_staged identifies staged labels", {
   skip_if(.is_test_cran())
 
-  # Labels that should use safe paths
-  expect_true(.dir_get_label_safe_check_unsafe("output"))
-  expect_true(.dir_get_label_safe_check_unsafe("docs"))
-  expect_true(.dir_get_label_safe_check_unsafe("data"))
+  # Labels that should use staged paths
+  expect_true(.dir_label_is_staged("output"))
+  expect_true(.dir_label_is_staged("docs"))
+  expect_true(.dir_label_is_staged("data"))
 
-  # Labels that should use unsafe paths
-  expect_false(.dir_get_label_safe_check_unsafe("raw-data"))
-  expect_false(.dir_get_label_safe_check_unsafe("cache"))
-  expect_false(.dir_get_label_safe_check_unsafe("project"))
-  expect_false(.dir_get_label_safe_check_unsafe("code"))
+  # Labels that should use final paths
+  expect_false(.dir_label_is_staged("raw-data"))
+  expect_false(.dir_label_is_staged("cache"))
+  expect_false(.dir_label_is_staged("project"))
+  expect_false(.dir_label_is_staged("code"))
 })
 
-test_that(".dir_get_label_safe works correctly", {
+test_that(".dir_get_label_staged works correctly", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -170,13 +170,13 @@ test_that(".dir_get_label_safe works correctly", {
     code = {
       .init()
 
-      # For labels that should be safe
-      path_output <- .dir_get_label_safe("output")
+      # For labels that should be staged
+      path_output <- .dir_get_label_staged("output")
       expect_true(grepl("projr", path_output))
       expect_true(grepl("v0.0.0-1", path_output))
 
-      # For labels that should fall back to unsafe
-      path_cache <- .dir_get_label_safe("cache")
+      # For labels that should fall back to final
+      path_cache <- .dir_get_label_staged("cache")
       expect_true(is.character(path_cache))
     },
     force = TRUE,
@@ -184,7 +184,7 @@ test_that(".dir_get_label_safe works correctly", {
   )
 })
 
-test_that(".dir_get_label_safe_path constructs correct paths", {
+test_that(".dir_get_label_staged_path constructs correct paths", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -193,24 +193,24 @@ test_that(".dir_get_label_safe_path constructs correct paths", {
     code = {
       .init()
 
-      # Should include cache auto version path
-      path_output <- .dir_get_label_safe_path("output")
+      # Should include staging path
+      path_output <- .dir_get_label_staged_path("output")
       expect_true(grepl("projr", path_output))
       expect_true(grepl("output", path_output))
 
       # Docs always stages under the label name regardless of configured path
-      path_docs <- .dir_get_label_safe_path("docs")
+      path_docs <- .dir_get_label_staged_path("docs")
       expect_true(grepl("projr", path_docs))
       expect_identical(basename(path_docs), "docs")
       projr_yml_dir_path_set("docs", "published/default")
-      expect_identical(basename(.dir_get_label_safe_path("docs")), "docs")
+      expect_identical(basename(.dir_get_label_staged_path("docs")), "docs")
     },
     force = TRUE,
     quiet = TRUE
   )
 })
 
-test_that(".dir_set_docs_safe works for docs label", {
+test_that(".dir_set_docs_staged works for docs label", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -223,11 +223,11 @@ test_that(".dir_set_docs_safe works for docs label", {
       writeLines("project:\n  type: website", "_quarto.yml")
 
       # Should set docs path for quarto project
-      result <- .dir_set_docs_safe("_site", "docs")
+      result <- .dir_set_docs_staged("_site", "docs")
       expect_true(result)
 
       # Non-docs labels should return FALSE
-      result_non_docs <- .dir_set_docs_safe("_output", "output")
+      result_non_docs <- .dir_set_docs_staged("_output", "output")
       expect_false(result_non_docs)
     },
     force = TRUE,
@@ -235,16 +235,16 @@ test_that(".dir_set_docs_safe works for docs label", {
   )
 })
 
-test_that(".dir_set_docs_safe_check identifies docs label", {
+test_that(".dir_set_docs_staged_check identifies docs label", {
   skip_if(.is_test_cran())
 
   # Docs label should return TRUE
-  expect_true(.dir_set_docs_safe_check("docs"))
+  expect_true(.dir_set_docs_staged_check("docs"))
 
   # Other labels should return FALSE
-  expect_false(.dir_set_docs_safe_check("output"))
-  expect_false(.dir_set_docs_safe_check("cache"))
-  expect_false(.dir_set_docs_safe_check("raw-data"))
+  expect_false(.dir_set_docs_staged_check("output"))
+  expect_false(.dir_set_docs_staged_check("cache"))
+  expect_false(.dir_set_docs_staged_check("raw-data"))
 })
 
 # ==============================================================================
@@ -385,7 +385,7 @@ test_that(".path_get_cache_auto works correctly for files", {
   )
 })
 
-test_that(".dir_get_cache_auto_version works correctly", {
+test_that(".dir_get_staging works correctly", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -395,13 +395,13 @@ test_that(".dir_get_cache_auto_version works correctly", {
       .init()
 
       # Should include version in path
-      path <- .dir_get_cache_auto_version(create = FALSE, profile = NULL)
+      path <- .dir_get_staging(create = FALSE, profile = NULL)
       expect_true(is.character(path))
       expect_true(grepl("projr", path))
       expect_true(grepl("v0\\.0\\.0-1", path))
 
       # With subdirectories
-      path_sub <- .dir_get_cache_auto_version(
+      path_sub <- .dir_get_staging(
         "subdir",
         create = FALSE,
         profile = NULL
@@ -409,7 +409,7 @@ test_that(".dir_get_cache_auto_version works correctly", {
       expect_true(grepl("subdir", path_sub))
 
       # With create
-      path_create <- .dir_get_cache_auto_version(
+      path_create <- .dir_get_staging(
         "testdir",
         create = TRUE,
         profile = NULL
@@ -421,7 +421,7 @@ test_that(".dir_get_cache_auto_version works correctly", {
   )
 })
 
-test_that(".path_get_cache_auto_version works correctly for files", {
+test_that(".path_get_staging works correctly for files", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -431,7 +431,7 @@ test_that(".path_get_cache_auto_version works correctly for files", {
       .init()
 
       # Should include version in path
-      path <- .path_get_cache_auto_version(
+      path <- .path_get_staging(
         "file.txt",
         create = FALSE,
         profile = NULL
@@ -442,7 +442,7 @@ test_that(".path_get_cache_auto_version works correctly for files", {
       expect_true(grepl("file.txt", path))
 
       # With create, should create parent directory
-      path_create <- .path_get_cache_auto_version(
+      path_create <- .path_get_staging(
         "subdir",
         "file.txt",
         create = TRUE,

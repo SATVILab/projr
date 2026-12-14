@@ -145,7 +145,7 @@ test_that("standalone R Markdown and Quarto collect _files/ when self-contained-
   config$settings <- NULL
   .yml_set(config)
   projr_build_dev(project = project)
-  docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+  docs_dir <- projr_path_get_dir("docs", staged = TRUE)
   html_default <- paste(
     readLines(file.path(docs_dir, "report-rmd.html"), warn = FALSE),
     collapse = "\n"
@@ -158,7 +158,7 @@ test_that("standalone R Markdown and Quarto collect _files/ when self-contained-
   .yml_set(config)
   unlink(docs_dir, recursive = TRUE)
   projr_build_dev(project = project)
-  docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+  docs_dir <- projr_path_get_dir("docs", staged = TRUE)
   html_ext <- paste(
     readLines(file.path(docs_dir, "report-rmd.html"), warn = FALSE),
     collapse = "\n"
@@ -171,7 +171,7 @@ test_that("standalone R Markdown and Quarto collect _files/ when self-contained-
   write_rmd(c("output:", "  html_document:", "    self_contained: true"))
   unlink(docs_dir, recursive = TRUE)
   projr_build_dev(project = project)
-  docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+  docs_dir <- projr_path_get_dir("docs", staged = TRUE)
   html_override <- paste(
     readLines(file.path(docs_dir, "report-rmd.html"), warn = FALSE),
     collapse = "\n"
@@ -202,7 +202,7 @@ test_that("standalone R Markdown and Quarto collect _files/ when self-contained-
     .yml_set(config)
     unlink(docs_dir, recursive = TRUE)
     projr_build_dev(project = project)
-    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    docs_dir <- projr_path_get_dir("docs", staged = TRUE)
     html_qmd <- paste(
       readLines(file.path(docs_dir, "report-qmd.html"), warn = FALSE),
       collapse = "\n"

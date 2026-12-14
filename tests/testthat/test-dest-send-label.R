@@ -26,7 +26,7 @@ test_that(".dsl_get_manifest_source filters by label and version", {
     path = dir_test,
     code = {
       # Create content and build
-      .test_content_setup_label(c("output"), safe = FALSE)
+      .test_content_setup_label(c("output"), staged = FALSE)
       projr_build_patch()
 
       # Get manifest for output label

@@ -12,9 +12,9 @@ test_that(".build_copy works with output_run = FALSE (dev build)", {
     path = dir_test,
     code = {
       # Create some output files
-      file.create(projr_path_get("output", "test.txt", safe = TRUE))
+      file.create(projr_path_get("output", "test.txt", staged = TRUE))
 
-      # Dev build should not copy to unsafe
+      # Dev build should not copy to final
       result <- .build_copy(
         output_run = FALSE,
         bump_component = "dev",
@@ -22,11 +22,11 @@ test_that(".build_copy works with output_run = FALSE (dev build)", {
       )
 
       expect_true(result)
-      # File should still be in safe location
+      # File should still be in staged location
       expect_true(file.exists(projr_path_get(
         "output",
         "test.txt",
-        safe = TRUE
+        staged = TRUE
       )))
     }
   )
@@ -39,10 +39,10 @@ test_that(".build_copy works with output_run = TRUE (production build)", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # Create some output files in safe location
-      file.create(projr_path_get("output", "test.txt", safe = TRUE))
+      # Create some output files in staged location
+      file.create(projr_path_get("output", "test.txt", staged = TRUE))
 
-      # Production build should copy to unsafe
+      # Production build should copy to final
       result <- .build_copy(
         output_run = TRUE,
         bump_component = "patch",
@@ -62,22 +62,22 @@ test_that(".build_copy_dir copies configured directories", {
     path = dir_test,
     code = {
       # Create test content
-      file.create(projr_path_get("raw-data", "data.csv", safe = TRUE))
-      file.create(projr_path_get("cache", "cache.rds", safe = TRUE))
+      file.create(projr_path_get("raw-data", "data.csv", staged = TRUE))
+      file.create(projr_path_get("cache", "cache.rds", staged = TRUE))
 
-      # Copy in dev mode (safe = TRUE)
+      # Copy in dev mode (staged = TRUE)
       .build_copy_dir(output_run = FALSE)
 
       # Check that files were copied
       expect_true(file.exists(projr_path_get(
         "raw-data",
         "data.csv",
-        safe = TRUE
+        staged = TRUE
       )))
       expect_true(file.exists(projr_path_get(
         "cache",
         "cache.rds",
-        safe = TRUE
+        staged = TRUE
       )))
     }
   )
@@ -139,12 +139,12 @@ test_that(".build_copy_docs_rmd handles different output formats", {
       # Create the output file
       file.create("test.html")
 
-      # Copy docs in dev mode (safe = TRUE)
+      # Copy docs in dev mode (staged = TRUE)
       .build_copy_docs_rmd(output_run = FALSE)
 
-      # Should have copied html file to safe cache directory
-      safe_docs_path <- projr_path_get_dir("docs", safe = TRUE)
-      expect_true(file.exists(file.path(safe_docs_path, "test.html")))
+      # Should have copied html file to staged cache directory
+      staged_docs_path <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(staged_docs_path, "test.html")))
     },
     force = TRUE,
     quiet = TRUE
@@ -176,13 +176,13 @@ test_that(".build_copy_docs_quarto handles html format with _files directory", {
       dir.create("test_files", showWarnings = FALSE)
       file.create("test_files/test.js")
 
-      # Copy docs in dev mode (safe = TRUE)
+      # Copy docs in dev mode (staged = TRUE)
       .build_copy_docs_quarto(output_run = FALSE)
 
-      # Should have copied both html and _files directory to safe cache
-      safe_docs_path <- projr_path_get_dir("docs", safe = TRUE)
-      expect_true(file.exists(file.path(safe_docs_path, "test.html")))
-      expect_true(dir.exists(file.path(safe_docs_path, "test_files")))
+      # Should have copied both html and _files directory to staged cache
+      staged_docs_path <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(staged_docs_path, "test.html")))
+      expect_true(dir.exists(file.path(staged_docs_path, "test_files")))
     },
     force = TRUE,
     quiet = TRUE
@@ -202,14 +202,14 @@ test_that(".build_copy_docs_bookdown collects the configured book directory", {
 
       # Create book directory in cache (where builds actually go in production mode)
       cache_book <- file.path(
-        projr_path_get_cache_build_dir(profile = NULL),
+        projr_path_get_staging_dir(profile = NULL),
         "docs"
       )
       dir.create(cache_book, recursive = TRUE, showWarnings = FALSE)
       file.create(file.path(cache_book, "index.html"))
       file.create(file.path(cache_book, "chapter1.html"))
 
-      # Copy in output mode (should copy to unsafe docs directory)
+      # Copy in output mode (should copy to final docs directory)
       .build_copy_docs_bookdown(output_run = TRUE)
 
       # Check that files were copied to final docs location
@@ -231,17 +231,17 @@ test_that(".build_copy_docs_quarto_project collects the configured site director
     code = {
       # Create cache directory structure where quarto project builds to
       cache_docs <- file.path(
-        projr_path_get_cache_build_dir(profile = NULL),
+        projr_path_get_staging_dir(profile = NULL),
         "docs"
       )
       dir.create(cache_docs, recursive = TRUE, showWarnings = FALSE)
       file.create(file.path(cache_docs, "index.html"))
       file.create(file.path(cache_docs, "page1.html"))
 
-      # Copy in output mode (should copy to unsafe docs directory)
+      # Copy in output mode (should copy to final docs directory)
       .build_copy_docs_quarto_project(output_run = TRUE)
 
-      # Check that files were copied to docs (unsafe mode)
+      # Check that files were copied to docs (final mode)
       expect_true(file.exists("docs/index.html"))
       expect_true(file.exists("docs/page1.html"))
     },
@@ -261,16 +261,16 @@ test_that(".build_clear_post with clear_output = 'never' does not clear", {
     path = dir_test,
     code = {
       # Create a file in output
-      file.create(projr_path_get("output", "test.txt", safe = FALSE))
+      file.create(projr_path_get("output", "test.txt", staged = FALSE))
 
       # Clear with "never"
-      .build_clear_post_safe(output_run = TRUE, clear_output = "never")
+      .build_clear_post_final(output_run = TRUE, clear_output = "never")
 
       # File should still exist
       expect_true(file.exists(projr_path_get(
         "output",
         "test.txt",
-        safe = FALSE
+        staged = FALSE
       )))
     }
   )
@@ -284,23 +284,23 @@ test_that(".build_clear_post with clear_output = 'post' clears output dirs", {
     path = dir_test,
     code = {
       # Create files in output
-      file.create(projr_path_get("output", "test.txt", safe = FALSE))
+      file.create(projr_path_get("output", "test.txt", staged = FALSE))
 
       # Clear with "post"
-      .build_clear_post_safe(output_run = TRUE, clear_output = "post")
+      .build_clear_post_final(output_run = TRUE, clear_output = "post")
 
       # Directory should exist but be empty
-      expect_true(dir.exists(projr_path_get_dir("output", safe = FALSE)))
+      expect_true(dir.exists(projr_path_get_dir("output", staged = FALSE)))
       expect_false(file.exists(projr_path_get(
         "output",
         "test.txt",
-        safe = FALSE
+        staged = FALSE
       )))
     }
   )
 })
 
-test_that(".build_clear_post_safe clears docs when clear_output = 'post' and preserves on 'never'", {
+test_that(".build_clear_post_final clears docs when clear_output = 'post' and preserves on 'never'", {
   skip_if(.is_test_cran())
   skip_if(.is_test_lite())
   dir_test <- .test_local_docs_project()
@@ -311,13 +311,13 @@ test_that(".build_clear_post_safe clears docs when clear_output = 'post' and pre
       dir.create("docs", showWarnings = FALSE)
       file.create("docs/test.html")
 
-      .build_clear_post_safe(output_run = TRUE, clear_output = "never")
+      .build_clear_post_final(output_run = TRUE, clear_output = "never")
       expect_true(file.exists("docs/test.html"))
 
-      .build_clear_post_safe(output_run = FALSE, clear_output = "post")
+      .build_clear_post_final(output_run = FALSE, clear_output = "post")
       expect_true(file.exists("docs/test.html"))
 
-      .build_clear_post_safe(output_run = TRUE, clear_output = "post")
+      .build_clear_post_final(output_run = TRUE, clear_output = "post")
       expect_false(file.exists("docs/test.html"))
     },
     force = TRUE,
@@ -336,7 +336,7 @@ test_that(".build_clear_old removes old dev builds", {
       current_version <- .version_get_v()
 
       # Create old version directories (different from current)
-      cache_base <- dirname(.dir_get_cache_auto_version(profile = NULL))
+      cache_base <- dirname(.dir_get_staging(profile = NULL))
       old_version_name <- "v0.0.0-2" # Different from current v0.0.0-1
       old_version <- file.path(cache_base, old_version_name)
       dir.create(old_version, recursive = TRUE, showWarnings = FALSE)
@@ -370,7 +370,7 @@ test_that("output cache cleanup removes version directories and preserves logs",
   skip_if(.is_test_lite())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(dir_test, {
-    cache_base <- dirname(.dir_get_cache_auto_version(profile = NULL))
+    cache_base <- dirname(.dir_get_staging(profile = NULL))
     unlink(cache_base, recursive = TRUE)
     expect_false(.build_clear_old(output_run = TRUE, clear_old_builds = TRUE))
     expect_false(dir.exists(cache_base))
@@ -405,7 +405,7 @@ test_that(".build_copy handles empty directories", {
     code = {
       # Ensure output directory exists but is empty
       dir.create(
-        projr_path_get_dir("output", safe = TRUE),
+        projr_path_get_dir("output", staged = TRUE),
         showWarnings = FALSE
       )
 
@@ -478,7 +478,7 @@ test_that(".build_copy_docs_bookdown handles missing _bookdown.yml gracefully", 
     code = {
       # The configured docs path also works without _bookdown.yml.
       cache_book <- file.path(
-        projr_path_get_cache_build_dir(profile = NULL),
+        projr_path_get_staging_dir(profile = NULL),
         "docs"
       )
       dir.create(cache_book, recursive = TRUE, showWarnings = FALSE)
@@ -524,7 +524,7 @@ test_that(".build_copy_docs_bookdown handles empty source directory", {
 
       # Create empty cache directory
       cache_book <- file.path(
-        projr_path_get_cache_build_dir(profile = NULL),
+        projr_path_get_staging_dir(profile = NULL),
         "docs"
       )
       dir.create(cache_book, recursive = TRUE, showWarnings = FALSE)
@@ -548,7 +548,7 @@ test_that(".build_clear_old handles cache_base that doesn't exist", {
     path = dir_test,
     code = {
       # Get cache base path
-      cache_base <- dirname(.dir_get_cache_auto_version(profile = NULL))
+      cache_base <- dirname(.dir_get_staging(profile = NULL))
 
       # Remove cache base if it exists
       if (dir.exists(cache_base)) {
@@ -572,7 +572,7 @@ test_that(".build_clear_old_dev handles empty cache directory", {
     path = dir_test,
     code = {
       # Ensure cache base exists but is empty (no version subdirectories)
-      cache_base <- dirname(.dir_get_cache_auto_version(profile = NULL))
+      cache_base <- dirname(.dir_get_staging(profile = NULL))
       dir.create(cache_base, recursive = TRUE, showWarnings = FALSE)
 
       # Remove any existing version directories
@@ -619,10 +619,10 @@ test_that(".build_copy_docs_rmd handles multiple Rmd files", {
       # Copy docs
       .build_copy_docs_rmd(output_run = FALSE)
 
-      # Both should be copied to safe cache
-      safe_docs_path <- projr_path_get_dir("docs", safe = TRUE)
-      expect_true(file.exists(file.path(safe_docs_path, "test1.html")))
-      expect_true(file.exists(file.path(safe_docs_path, "test2.html")))
+      # Both should be copied to staged cache
+      staged_docs_path <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(staged_docs_path, "test1.html")))
+      expect_true(file.exists(file.path(staged_docs_path, "test2.html")))
     },
     force = TRUE,
     quiet = TRUE
@@ -654,10 +654,10 @@ test_that(".build_copy_docs_quarto handles multiple qmd files", {
       # Copy docs
       .build_copy_docs_quarto(output_run = FALSE)
 
-      # Both should be copied to safe cache
-      safe_docs_path <- projr_path_get_dir("docs", safe = TRUE)
-      expect_true(file.exists(file.path(safe_docs_path, "test1.html")))
-      expect_true(file.exists(file.path(safe_docs_path, "test2.html")))
+      # Both should be copied to staged cache
+      staged_docs_path <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(staged_docs_path, "test1.html")))
+      expect_true(file.exists(file.path(staged_docs_path, "test2.html")))
     },
     force = TRUE,
     quiet = TRUE
@@ -672,7 +672,7 @@ test_that(".build_move_project_docs preserves existing files in destination", {
   usethis::with_project(
     path = dir_test,
     code = {
-      cache_docs <- .dir_get_label_safe_path("docs")
+      cache_docs <- .dir_get_label_staged_path("docs")
       dir.create(cache_docs, recursive = TRUE, showWarnings = FALSE)
       writeLines("new", file.path(cache_docs, "index.html"))
 

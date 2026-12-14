@@ -14,7 +14,7 @@
 
 # Helper to create sample content in a directory
 .create_test_content <- function(label, n_files = 3) {
-  path_dir <- projr_path_get_dir(label, safe = FALSE)
+  path_dir <- projr_path_get_dir(label, staged = FALSE)
   for (i in seq_len(n_files)) {
     file.create(file.path(path_dir, paste0("file", i, ".txt")))
     writeLines(

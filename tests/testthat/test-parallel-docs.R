@@ -241,7 +241,7 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
     .yml_set(config)
     overlap <- identical(policy$workers, 2)
     unlink(c("a.pid", "b.pid", "a.done", "b.done", "combine.done"))
-    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    docs_dir <- projr_path_get_dir("docs", staged = TRUE)
     unlink(docs_dir, recursive = TRUE)
 
     withr::with_envvar(c(OVERLAP = if (overlap) "yes" else "no"), {
@@ -256,7 +256,7 @@ test_that("standalone R Markdown documents render sequentially and in parallel w
       expect_false(identical(readLines("a.pid"), readLines("b.pid")))
     }
 
-    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    docs_dir <- projr_path_get_dir("docs", staged = TRUE)
     expect_true(file.exists(file.path(docs_dir, "report-a.html")))
     expect_true(dir.exists(file.path(docs_dir, "report-a_files")))
     expect_true(file.exists(file.path(docs_dir, "report-b.html")))
@@ -460,7 +460,7 @@ test_that("standalone Quarto documents render sequentially and in parallel with 
     .yml_set(config)
     overlap <- identical(policy$workers, 2)
     unlink(c("qa.pid", "qb.pid", "qa.done", "qb.done", "after.done"))
-    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    docs_dir <- projr_path_get_dir("docs", staged = TRUE)
     unlink(docs_dir, recursive = TRUE)
 
     withr::with_envvar(c(OVERLAP = if (overlap) "yes" else "no"), {
@@ -477,7 +477,7 @@ test_that("standalone Quarto documents render sequentially and in parallel with 
       expect_false(identical(readLines("qa.pid"), readLines("qb.pid")))
     }
 
-    docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+    docs_dir <- projr_path_get_dir("docs", staged = TRUE)
     expect_true(file.exists(file.path(docs_dir, "doc-a.html")))
     expect_true(dir.exists(file.path(docs_dir, "doc-a_files")))
     expect_true(file.exists(file.path(docs_dir, "doc-b.html")))
@@ -606,7 +606,7 @@ test_that("pipelines and stages with parallel documents validate and collect out
   .yml_set(config)
 
   expect_true(projr_build_dev(project = project))
-  docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+  docs_dir <- projr_path_get_dir("docs", staged = TRUE)
   expect_true(file.exists(file.path(docs_dir, "stage-a.html")))
   expect_true(file.exists(file.path(docs_dir, "stage-b.html")))
 

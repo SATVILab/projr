@@ -21,9 +21,9 @@
 #' is inherited from the format of the path specified in \code{_projr.yml}.
 #' If \code{"relative"}, then the path returned is relative to the current working directory.
 #' If \code{"absolute"}, then the path returned is absolute.
-#' @param safe logical.
+#' @param staged logical.
 #' When `TRUE` (the default), stage outputs, documentation and package data under
-#' the configured cache for the current build version. When `FALSE`, return
+#' [projr_path_get_staging_dir()] for the current build version. When `FALSE`, return
 #' their configured final paths. Both settings use the resolved source directory
 #' for direct inputs in a development build and leave that directory untouched.
 #' Other input and cache directories use their configured paths.
@@ -51,19 +51,20 @@ projr_path_get_dir <- function(
   ...,
   create = TRUE,
   format = c("auto", "relative", "absolute"),
-  safe = TRUE
+  staged = TRUE
 ) {
+  .assert_unnamed_paths(...)
   format <- match.arg(format)
 
   .assert_flag(create, TRUE)
-  .assert_flag(safe, TRUE)
+  .assert_flag(staged, TRUE)
   .assert_string(label, TRUE)
   config <- .config_current()
   restore_config <- .config_scope(config)
   on.exit(restore_config(), add = TRUE)
 
   # Get the raw path (inheriting the format from config)
-  path_raw <- .dir_get(label = label, ..., safe = safe)
+  path_raw <- .dir_get(label = label, ..., staged = staged)
 
   # Determine the inherited format from the YAML
   is_yaml_abs <- all(fs::is_absolute_path(path_raw))
@@ -100,7 +101,7 @@ projr_path_get_dir <- function(
 #' @title Return path
 #'
 #' @description Returns path to \code{projr} profile-specific directory.
-#' Differs from \code{projr_dir_get} in that it does not assume
+#' Differs from [projr_path_get_dir()] in that it does not assume
 #' that the path is to a directory.
 #'
 #' Will create the parent directory of the specified
@@ -135,7 +136,7 @@ projr_path_get_dir <- function(
 #' # Staging path during a build
 #' projr_path_get("output", "table.csv")
 #' # Final path
-#' projr_path_get("output", "table.csv", safe = FALSE)
+#' projr_path_get("output", "table.csv", staged = FALSE)
 #'
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
@@ -146,8 +147,9 @@ projr_path_get <- function(
   ...,
   create = TRUE,
   format = c("auto", "relative", "absolute"),
-  safe = TRUE
+  staged = TRUE
 ) {
+  .assert_unnamed_paths(...)
   args_dotted <- list(...)
 
   if (length(args_dotted) == 0) {
@@ -155,7 +157,7 @@ projr_path_get <- function(
       label = label,
       create = create,
       format = format,
-      safe = safe
+      staged = staged
     )
     return(path_dir)
   }
@@ -164,12 +166,18 @@ projr_path_get <- function(
     c(
       list(label = label),
       args_dotted[-length(args_dotted)],
-      list(create = create, format = format, safe = safe)
+      list(create = create, format = format, staged = staged)
     )
   )
   file.path(path_dir, args_dotted[length(args_dotted)]) |>
     fs::path_norm() |>
     as.character()
+}
+
+.assert_unnamed_paths <- function(...) {
+  if (any(nzchar(...names()))) {
+    stop("Path components must be unnamed.", call. = FALSE)
+  }
 }
 
 .dir_check_label <- function(label, profile) {
@@ -224,14 +232,14 @@ projr_path_get <- function(
 }
 
 # Renamed from .dir_create to avoid shadowing the system path creator in path.R
-.dir_create_by_label <- function(label, ..., safe = TRUE) {
+.dir_create_by_label <- function(label, ..., staged = TRUE) {
   # create directories by their projr labels
   for (x in label) {
     projr_path_get_dir(
       label = x,
       ...,
       create = TRUE,
-      safe = safe
+      staged = staged
     )
   }
   invisible(TRUE)

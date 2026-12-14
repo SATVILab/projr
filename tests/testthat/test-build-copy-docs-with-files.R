@@ -38,7 +38,7 @@ test_that(".build_copy_docs uses scripts parameter to detect engine (qmd)", {
       )
 
       # Check that the HTML file was copied to docs directory
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs_dir, "test.html")))
     },
     force = TRUE,
@@ -90,7 +90,7 @@ test_that(".build_copy_docs uses scripts parameter to detect engine (Rmd)", {
       )
 
       # Check that the HTML file was copied to docs directory
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs_dir, "test.html")))
     },
     force = TRUE,
@@ -185,7 +185,7 @@ test_that(".build_copy propagates scripts parameter correctly", {
       )
 
       # Check that HTML file was copied using quarto engine
-      docs_dir <- projr_path_get_dir("docs", safe = TRUE)
+      docs_dir <- projr_path_get_dir("docs", staged = TRUE)
       expect_true(file.exists(file.path(docs_dir, "test.html")))
     },
     force = TRUE,
@@ -243,8 +243,8 @@ test_that("mixed standalone documents collect the outputs requested for each eng
         )
       )
 
-      docs <- projr_path_get_dir("docs-markdown", safe = TRUE)
-      html <- projr_path_get_dir("docs-html", safe = TRUE)
+      docs <- projr_path_get_dir("docs-markdown", staged = TRUE)
+      html <- projr_path_get_dir("docs-html", staged = TRUE)
       expect_true(file.exists(file.path(html, "renamed.html")))
       expect_true(dir.exists(file.path(html, "renamed_files")))
       expect_false(file.exists("rendered/renamed.html"))
@@ -275,7 +275,7 @@ test_that("documents sharing a basename keep their companion assets in separate 
       ),
       "Collected 2 rendered documents in"
     )
-    docs <- projr_path_get_dir("docs", safe = TRUE)
+    docs <- projr_path_get_dir("docs", staged = TRUE)
     for (folder in c("first", "second")) {
       expect_identical(
         readLines(file.path(docs, folder, "report.html")),
@@ -315,13 +315,13 @@ test_that("post-build clearing preserves a document rendered into its final dire
   dir_test <- .test_setup_project(rm_engine = TRUE)
   usethis::with_project(dir_test, {
     withr::local_envvar(PROJR_BUILD_UUID = "clear-docs-in-place-test")
-    docs <- projr_path_get_dir("docs", safe = FALSE)
+    docs <- projr_path_get_dir("docs", staged = FALSE)
     stale <- file.path(docs, "stale.html")
     writeLines("stale", stale)
     .build_clear_post_record("docs")
     output <- file.path(docs, "rendered.html")
     writeLines("in place", output)
-    .build_clear_post_safe(output_run = TRUE, clear_output = "post")
+    .build_clear_post_final(output_run = TRUE, clear_output = "post")
     withr::local_envvar(c(PROJR_OUTPUT_LEVEL = "std"))
     expect_message(
       .build_copy_docs(TRUE, list(document_output = output)),
@@ -379,7 +379,7 @@ test_that("standalone documents and their assets go to their configured docs lab
       expect_true(file.exists(file.path(docs, "report_files", "figure.txt")))
       expect_false(dir.exists(projr_path_get_dir(
         label,
-        safe = FALSE,
+        staged = FALSE,
         create = FALSE
       )))
     }
@@ -394,7 +394,7 @@ test_that("standalone documents and their assets go to their configured docs lab
     expect_identical(renders, config$build$scripts)
 
     for (label in labels) {
-      writeLines("stale", projr_path_get(label, "old.html", safe = FALSE))
+      writeLines("stale", projr_path_get(label, "old.html", staged = FALSE))
     }
     projr_build_patch(
       "Route rendered documents",
@@ -402,7 +402,7 @@ test_that("standalone documents and their assets go to their configured docs lab
       clear_output = "post"
     )
     for (label in labels) {
-      docs <- projr_path_get_dir(label, safe = FALSE)
+      docs <- projr_path_get_dir(label, staged = FALSE)
       expect_setequal(list.files(docs), c("report.html", "report_files"))
       expect_true(file.exists(file.path(
         ".projr",

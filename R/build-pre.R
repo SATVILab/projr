@@ -240,7 +240,7 @@
   .build_clear_pre(output_run, clear_output, clear_staging)
   # Existing analysis scripts can write directly to their declared output paths.
   if (output_run) {
-    .dir_create_by_label(.yml_dir_get_label_output(NULL), safe = FALSE)
+    .dir_create_by_label(.yml_dir_get_label_output(NULL), staged = FALSE)
   }
 }
 

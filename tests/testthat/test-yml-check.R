@@ -435,7 +435,12 @@ test_that("unversioned dev builds check expanded raw paths before fetching", {
   withr::defer(unlink(alias))
 
   producer <- fs::dir_create(file.path(scratch, "producer"))
-  staged <- fs::dir_create(file.path(producer, ".projr", "v0.0.0-1", "output"))
+  staged <- fs::dir_create(file.path(
+    producer,
+    ".projr/staging",
+    "v0.0.0-1",
+    "output"
+  ))
   yaml::write_yaml(
     list(directories = list(output = list(path = "results"))),
     file.path(producer, "_projr.yml")

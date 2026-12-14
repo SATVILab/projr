@@ -535,7 +535,7 @@ projr_source <- function(
     labels,
     function(label) {
       as.character(fs::path_abs(
-        projr_path_get_dir(label, create = FALSE, safe = FALSE)
+        projr_path_get_dir(label, create = FALSE, staged = FALSE)
       ))
     },
     character(1L)
@@ -1333,11 +1333,12 @@ projr_source <- function(
         dir <- projr_path_get_dir(
           label,
           create = FALSE,
-          safe = TRUE,
+          staged = TRUE,
           format = "absolute"
         )
         resolved <- .path_resolve_links(dir, allow_broken = TRUE)
-        if (!.path_within(resolved, root)) {
+        # Only staged labels can use the producer's external staging cache.
+        if (!.dir_label_is_staged(label) && !.path_within(resolved, root)) {
           stop(
             "build.source: the producer's ",
             label,
@@ -1791,7 +1792,7 @@ projr_source <- function(
       gregexpr(.template_token_pattern, template, perl = TRUE)
     )[[1L]]
     if ("@version" %in% tokens) {
-      path <- path %||% .path_resolve_root(.dir_get(label, safe = FALSE))
+      path <- path %||% .path_resolve_root(.dir_get(label, staged = FALSE))
       path <- .path_resolve_links(as.character(fs::path_abs(path)))
       if (.path_within(path, root)) {
         path <- as.character(fs::path_rel(path, start = root))
@@ -1818,7 +1819,7 @@ projr_source <- function(
   record <- jsonlite::read_json(record_path, simplifyVector = TRUE)
   record[["files"]] <- unlist(record[["files"]]) %||% character()
   if (fallback) {
-    path <- path %||% .path_resolve_root(.dir_get(label, safe = FALSE))
+    path <- path %||% .path_resolve_root(.dir_get(label, staged = FALSE))
     if (
       !dir.exists(path) ||
         !identical(
@@ -1904,7 +1905,7 @@ projr_source <- function(
   if (label %in% names(.yml_files_get())) {
     return(.path_get())
   }
-  projr_path_get_dir(label, create = FALSE, safe = FALSE)
+  projr_path_get_dir(label, create = FALSE, staged = FALSE)
 }
 
 .source_check_file_collisions <- function(plans) {

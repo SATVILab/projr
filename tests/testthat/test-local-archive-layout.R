@@ -221,7 +221,7 @@ test_that("root-level docs is rejected and nested archive overlap is blocked", {
     )
     yaml::write_yaml(config, "_projr.yml")
     expect_error(
-      projr_path_get_dir("docs", safe = FALSE, create = FALSE),
+      projr_path_get_dir("docs", staged = FALSE, create = FALSE),
       "root directory of the project"
     )
 
@@ -355,7 +355,7 @@ test_that("local archive plans protect checkout state and existing CAS roots", {
       ".projr/archive",
       "_projr/archive",
       ".git/archive",
-      "scratch/projr/archive"
+      "scratch/.projr/staging/archive"
     )) {
       expect_error(plan(path), "project state", class = "projr_config_error")
     }

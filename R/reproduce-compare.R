@@ -251,7 +251,7 @@
     } else if (label %in% current) {
       projr_path_get_dir(
         label,
-        safe = FALSE,
+        staged = FALSE,
         create = FALSE,
         format = "absolute"
       )

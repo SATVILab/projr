@@ -130,7 +130,7 @@ test_that("profile.renv validates before modifying files and scopes child R sess
         expect_identical(.libPaths(), before_libs)
       })
       recorded <- readLines(file.path(
-        projr_path_get_dir("output", safe = TRUE),
+        projr_path_get_dir("output", staged = TRUE),
         "env.txt"
       ))
       expect_identical(recorded[[1]], "analysis")

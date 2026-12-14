@@ -91,7 +91,7 @@ test_that(".build_manifest_* works", {
       expect_identical(nrow(manifest), 0L)
 
       label_vec <- c("cache", "raw-data")
-      invisible(.test_content_setup_label(label_vec, safe = TRUE))
+      invisible(.test_content_setup_label(label_vec, staged = TRUE))
       path_manifest <- .build_manifest_pre(TRUE)
       manifest <- .manifest_read(path_manifest)
       # raw-data has 4 files (cache not hashed by default)

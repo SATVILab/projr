@@ -304,8 +304,8 @@ test_that("a build fetches inputs before hashing them and logs the source", {
       ),
       "copy.R"
     )
-    unlink(projr_path_get_dir("raw-data", safe = FALSE), recursive = TRUE)
-    writeLines("stale", projr_path_get("raw-data", "x.txt", safe = FALSE))
+    unlink(projr_path_get_dir("raw-data", staged = FALSE), recursive = TRUE)
+    writeLines("stale", projr_path_get("raw-data", "x.txt", staged = FALSE))
     # The stale file has no fetch record, so it is a conflict.
     expect_error(
       projr_build_patch("fetch", project = project),
@@ -315,7 +315,7 @@ test_that("a build fetches inputs before hashing them and logs the source", {
     .yml_set(config)
     projr_build_patch("fetch", project = project)
     expect_identical(
-      readLines(projr_path_get("output", "x.txt", safe = FALSE)),
+      readLines(projr_path_get("output", "x.txt", staged = FALSE)),
       "a2"
     )
     manifest <- .manifest_store_index(.manifest_project_dir(), "raw-data")
@@ -380,10 +380,10 @@ test_that("build.source fetches from a GitHub release", {
     config$build$dest <- list(share = list(content = "raw-data"))
     .yml_set(config)
     projr_version_set("0.1.0-1")
-    raw <- projr_path_get_dir("raw-data", safe = FALSE)
+    raw <- projr_path_get_dir("raw-data", staged = FALSE)
     unlink(raw, recursive = TRUE)
-    writeLines("a", projr_path_get("raw-data", "x.txt", safe = FALSE))
-    writeLines("b", projr_path_get("raw-data", "y.txt", safe = FALSE))
+    writeLines("a", projr_path_get("raw-data", "x.txt", staged = FALSE))
+    writeLines("b", projr_path_get("raw-data", "y.txt", staged = FALSE))
     projr_build_patch("first", project = producer)
     writeLines("a2", file.path(raw, "x.txt"))
     unlink(file.path(raw, "y.txt"))
