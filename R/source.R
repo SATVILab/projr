@@ -1639,7 +1639,8 @@ projr_source <- function(
 }
 
 .source_install <- function(plans) {
-  .source_check_file_collisions(plans)
+  shared <- .source_check_file_collisions(plans)
+  installed <- new.env(parent = emptyenv())
   # Record every rename, including fetch records, so a later label can fail
   # without leaving earlier labels partly updated.
   journal <- list()
@@ -1808,6 +1809,14 @@ projr_source <- function(
       }
       for (file in plan[["write"]]) {
         target <- target_for(file)
+        # The collision check verified identical bytes for these labels.
+        # Install the shared file once, but keep both fetch records.
+        if (length(shared) && tolower(target) %in% shared) {
+          if (isTRUE(installed[[target]])) {
+            next
+          }
+          installed[[target]] <- TRUE
+        }
         make_dir(dirname(target))
         if (
           isTRUE(plan$missing_only) &&
@@ -2115,7 +2124,8 @@ projr_source <- function(
   })
   targets <- unlist(unname(targets), use.names = TRUE)
   paths <- names(targets)
-  for (path in unique(paths[duplicated(paths)])) {
+  shared <- unique(paths[duplicated(paths)])
+  for (path in shared) {
     sources <- unique(targets[paths == path])
     if (
       length(sources) > 1L &&
@@ -2124,5 +2134,5 @@ projr_source <- function(
       stop("Sources disagree at ", path, ".", call. = FALSE)
     }
   }
-  invisible(NULL)
+  invisible(shared)
 }
