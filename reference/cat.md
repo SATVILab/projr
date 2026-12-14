@@ -56,7 +56,7 @@ projr_build_patch(msg = "First build", project = dir)
 #> • Recording build metadata
 #> ✔ Build completed successfully
 projr_cat_changelog()
-#> # CHANGELOG  - Patch (v0.0.1): runner (2026-12-14 13:41:32)   - First build
+#> # CHANGELOG  - Patch (v0.0.1): runner (2026-12-14 14:10:20)   - First build
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)

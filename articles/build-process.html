@@ -209,8 +209,9 @@ match a file, and configured hooks must exist</li>
 <li>Required rendering packages must be installed</li>
 <li>GitHub publication requires credentials for the destination
 repository</li>
-<li>Automatic commits require a Git repository. You can build locally
-with <code>build.git: false</code>
+<li>Automatic commits require a Git repository. When using the Git
+executable, projr checks that Git can resolve the author and committer.
+You can build locally with <code>build.git: false</code>
 </li>
 <li>For a push, the local branch needs an upstream. By default, projr
 also checks that the local branch is up to date</li>
@@ -220,9 +221,13 @@ An empty archive passes. By default the local base must be at least as
 recent as the upload, and the proposed version must be newer. See <a href="configuration.html#archive-version-checks">archive version
 checks</a> to change the rule or the selection.</li>
 </ol>
-<p>These checks change nothing in the project. They run before projr
-fetches <code>build.source</code> inputs, so a missing package,
-environment variable or token stops the build before any download.</p>
+<p>While holding the checkout lock, a production build rejects a version
+already recorded in <code>.projr/builds/</code> or a legacy
+<code>BUILDLOG.md</code>. It checks again when writing the record. Git
+requirements, source and include paths, and overlapping destinations are
+checked before package installation and raw-input downloads. When projr
+creates a starter configuration outside Git, it disables automatic
+commits.</p>
 <p>Run <code><a href="../reference/projr_build_check_packages.html">projr_build_check_packages()</a></code> at any time to check
 package requirements. Production builds also check for
 <code>rmarkdown</code> when the project contains

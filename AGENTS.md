@@ -67,6 +67,39 @@ combined changes while independent work continues. Check integration
 results and address regressions before calling a phase complete. Respect
 required checks and release gates.
 
+### Agent assignments and local resources
+
+For this programme, use subagents freely for independent implementation,
+investigation and review. Prefer Astra 6.3 medium for routine
+implementation where available. Increase effort for complex changes or
+those spanning several parts of the package. Give each review to a fresh
+independent agent at xhigh or ultra. These choices apply to workers.
+Leave the coordinator’s own effort unchanged.
+
+Coordinate local testing across all workers. Keep implementation, review
+and CI moving in parallel. Start independent work as soon as it is
+ready. Run focused checks in the background and allow concurrent checks
+when the host has headroom. Avoid making independent work wait for test
+results.
+
+Keep the operator’s machine responsive. Use low-priority jobs and bound
+the resources used by their child processes. Monitor host and guest
+memory, paging, CPU and disk activity during tests. Reduce concurrency
+or throttle our jobs when memory headroom shrinks or sustained load
+risks interfering with foreground work. Stop only our jobs if pressure
+persists. Move costly checks to CI and restore local capacity as
+pressure eases. Record skipped or interrupted checks accurately.
+
+### Release boundary for this programme
+
+Release publication is on hold while CI capacity is needed for testing.
+Do not bump DESCRIPTION to a new release on main, push release tags or
+dispatch a release during the hold. When publication resumes, use
+occasional 0.x milestones. Keep 1.0.0 for a separate maintainer decision
+informed by CRAN, rOpenSci review and feedback from researchers. R
+orders 1.0-1 after 1.0.0. Analysis project versions are independent of
+the package version.
+
 ### Task records
 
 For substantive work, keep a private handoff in the primary checkout
@@ -984,7 +1017,9 @@ Full mode runs ~452 tests and is used for pre-release validation.
 
 Choose a file with `testthat::test_local(filter = "^build-hooks$")`.
 With testthat 3.2.0 or newer, select an exact test by description. Check
-that the expected case ran and that LITE or CRAN mode did not skip it.
+the reported names and counts. Earlier top-level code still runs,
+including loops that create tests. Keep expensive cases inside named
+tests. Confirm that LITE or CRAN mode did not skip the intended case.
 
 ``` r
 

@@ -160,8 +160,9 @@ The build validates the environment before starting:
 3.  Required rendering packages must be installed
 4.  GitHub publication requires credentials for the destination
     repository
-5.  Automatic commits require a Git repository. You can build locally
-    with `build.git: false`
+5.  Automatic commits require a Git repository. When using the Git
+    executable, projr checks that Git can resolve the author and
+    committer. You can build locally with `build.git: false`
 6.  For a push, the local branch needs an upstream. By default, projr
     also checks that the local branch is up to date
 7.  For each archive selected for publication, projr shows its last
@@ -172,9 +173,12 @@ The build validates the environment before starting:
     checks](https://satvilab.github.io/projr/articles/configuration.html#archive-version-checks)
     to change the rule or the selection.
 
-These checks change nothing in the project. They run before projr
-fetches `build.source` inputs, so a missing package, environment
-variable or token stops the build before any download.
+While holding the checkout lock, a production build rejects a version
+already recorded in `.projr/builds/` or a legacy `BUILDLOG.md`. It
+checks again when writing the record. Git requirements, source and
+include paths, and overlapping destinations are checked before package
+installation and raw-input downloads. When projr creates a starter
+configuration outside Git, it disables automatic commits.
 
 Run
 [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)
