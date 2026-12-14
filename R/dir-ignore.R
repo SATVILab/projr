@@ -40,7 +40,7 @@
 
 .ignore_diryml_rbuild <- function() {
   path <- .path_get(".Rbuildignore")
-  if (!file.exists(path) && !file.exists(.path_get("DESCRIPTION"))) {
+  if (!.ignore_rbuild_should_write(path)) {
     return(invisible(FALSE))
   }
   .ignore_path_write(.ignore_path_read(path), path, reset = TRUE)
@@ -134,17 +134,15 @@
   as.character(fs::path_rel(path, start = root))
 }
 
-.ignore_diryml_rules <- function(type) {
+.ignore_diryml_paths <- function(type, across_profiles, ignored = TRUE) {
   root <- .path_get()
-  across_profiles <- type == "git" ||
-    file.exists(file.path(root, "DESCRIPTION"))
   profiles <- if (across_profiles) .yml_dir_get_profiles() else list()
   active_profiles <- projr_profile_get()
   # Multiple active profiles can supply different fields of the same directory.
   directories <- c(profiles, list(.yml_dir_get(NULL)))
   active <- c(names(profiles) %in% active_profiles, TRUE)
 
-  rules <- character()
+  paths <- character()
   for (i in seq_along(directories)) {
     labels <- names(directories[[i]])
     for (label in labels) {
@@ -156,13 +154,28 @@
       keep <- directory[["ignore-even-if-inactive"]] %||% TRUE
       .assert_flag(keep, TRUE)
       if (
-        (!active[i] && !keep) || !.ignore_get_setting(label, type, directory)
+        (!active[i] && !keep) ||
+          !identical(.ignore_get_setting(label, type, directory), ignored)
       ) {
         next
       }
-      rules <- c(rules, .ignore_directory_pattern(path, type))
+      paths <- c(paths, path)
     }
   }
+  unique(paths)
+}
+
+.ignore_diryml_rules <- function(type) {
+  across_profiles <- type == "git" ||
+    file.exists(file.path(.path_get(), "DESCRIPTION"))
+  paths <- .ignore_diryml_paths(type, across_profiles, ignored = TRUE)
+  rules <- vapply(
+    paths,
+    .ignore_directory_pattern,
+    character(1L),
+    type = type,
+    USE.NAMES = FALSE
+  )
   sort(unique(c(rules, .ignore_files_rules(type, across_profiles))))
 }
 

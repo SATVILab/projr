@@ -148,7 +148,7 @@
       "_environment.local"
     )
   )
-  if (any(file.exists(file.path(root, c("DESCRIPTION", ".Rbuildignore"))))) {
+  if (file.exists(file.path(root, "DESCRIPTION"))) {
     defaults[[".Rbuildignore"]] <- c(
       "(^|/)\\.vdoc\\.",
       "(^|/)(\\.DS_Store|Thumbs\\.db)$",

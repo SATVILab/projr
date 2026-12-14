@@ -107,6 +107,9 @@
 
 # Add files to .Rbuildignore as anchored, escaped patterns.
 .init_buildignore_add <- function(files) {
+  if (!file.exists(.path_get("DESCRIPTION"))) {
+    return(invisible(FALSE))
+  }
   entries <- paste0(
     "^",
     gsub("/$", "", gsub(".", "\\.", files, fixed = TRUE)),

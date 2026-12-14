@@ -606,6 +606,134 @@ test_that(".ignore_auto_ext_git ignores build artifacts but preserves important 
   )
 })
 
+test_that("extension ignores exempt directories and file groups with ignores disabled", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("Package: pkg\nVersion: 0.0.1", "DESCRIPTION")
+  writeLines(
+    c(
+      "directories:",
+      "  output: {path: out.dir, ignore: false}",
+      "files:",
+      "  raw: {paths: [input.csv], ignore: false}",
+      "  output-git: {paths: [git-only.csv], ignore-git: false}",
+      "  output-rbuild: {paths: [rbuild-only.csv], ignore-rbuild: false}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    c(
+      "files:",
+      "  output-inactive: {paths: [inactive.csv], ignore: false}",
+      "  output-dormant: {paths: [dormant.csv], ignore: false, ignore-even-if-inactive: false}"
+    ),
+    "_projr-extra.yml"
+  )
+  dir.create("out.dir")
+  file.create(c(
+    "input.csv",
+    "git-only.csv",
+    "rbuild-only.csv",
+    "inactive.csv",
+    "dormant.csv",
+    "notes.csv"
+  ))
+
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore")
+  rbuildignore <- readLines(".Rbuildignore")
+
+  expect_false(any(c("input.csv", "/input.csv") %in% gitignore))
+  expect_false(any(c("git-only.csv", "/git-only.csv") %in% gitignore))
+  expect_false(any(c("inactive.csv", "/inactive.csv") %in% gitignore))
+  expect_false(any(c("out.dir", "/out.dir/**") %in% gitignore))
+  expect_true("/dormant.csv" %in% gitignore)
+  expect_true("/notes.csv" %in% gitignore)
+  expect_true("/rbuild-only.csv" %in% gitignore)
+
+  expect_false("^input\\.csv$" %in% rbuildignore)
+  expect_false("^rbuild-only\\.csv$" %in% rbuildignore)
+  expect_false("^inactive\\.csv$" %in% rbuildignore)
+  expect_false("^out\\.dir$" %in% rbuildignore)
+  expect_true("^dormant\\.csv$" %in% rbuildignore)
+  expect_true("^notes\\.csv$" %in% rbuildignore)
+  expect_true("^git-only\\.csv$" %in% rbuildignore)
+})
+
+test_that("settings.git.ignore-undeclared disables extension-based Git ignores", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  withr::local_dir(withr::local_tempdir())
+  writeLines("Package: pkg\nVersion: 0.0.1", "DESCRIPTION")
+  writeLines(
+    c(
+      "files:",
+      "  raw: {paths: [input.csv], ignore: false}",
+      "  output: {paths: [ignored.csv]}",
+      "settings:",
+      "  git:",
+      "    ignore-undeclared: false"
+    ),
+    "_projr.yml"
+  )
+  file.create(c("input.csv", "ignored.csv", "notes.csv"))
+
+  expect_true(projr_yml_check())
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore")
+  rbuildignore <- readLines(".Rbuildignore")
+
+  expect_false(any(c("notes.csv", "/notes.csv") %in% gitignore))
+  expect_false(any(c("input.csv", "/input.csv") %in% gitignore))
+  expect_true("/ignored.csv" %in% gitignore)
+  expect_true("^notes\\.csv$" %in% rbuildignore)
+
+  writeLines("settings: {git: {ignore-undeclared: 'yes'}}", "_projr.yml")
+  expect_error(projr_yml_check(), "settings\\.git\\.ignore-undeclared")
+  writeLines("settings: {git: {unknown: true}}", "_projr.yml")
+  expect_error(projr_yml_check(), "settings\\.git")
+})
+
+test_that("extension-based Git ignores are anchored to project root and escaped", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  skip_if_not(nzchar(Sys.which("git")))
+  withr::local_dir(withr::local_tempdir())
+  expect_equal(system2("git", c("init", "--quiet")), 0L)
+  writeLines(
+    c(
+      "files:",
+      "  raw: {paths: [analysis/input.csv], ignore: false}"
+    ),
+    "_projr.yml"
+  )
+  dir.create("analysis")
+  file.create(c("input.csv", "[draft].csv", "analysis/input.csv"))
+
+  projr_ignore_auto()
+  gitignore <- readLines(".gitignore")
+  expect_true("/input.csv" %in% gitignore)
+  expect_true("/\\[draft\\].csv" %in% gitignore)
+  expect_false("input.csv" %in% gitignore)
+
+  expect_equal(
+    system2("git", c("check-ignore", "--no-index", "--quiet", "input.csv")),
+    0L
+  )
+  expect_equal(
+    system2("git", c("check-ignore", "--no-index", "--quiet", "[draft].csv")),
+    0L
+  )
+  expect_equal(
+    system2(
+      "git",
+      c("check-ignore", "--no-index", "--quiet", "analysis/input.csv")
+    ),
+    1L
+  )
+})
+
 # ==============================================================================
 # TeX file handling
 # ==============================================================================
@@ -1373,5 +1501,61 @@ test_that(".ignore_auto_path_get_updated_content overrides when specified", {
       expect_false("existing1" %in% result)
       expect_false("existing2" %in% result)
     }
+  )
+})
+
+test_that("builds skip .Rbuildignore without DESCRIPTION while explicit refresh works", {
+  skip_if(.is_test_cran())
+  skip_if(.is_test_select())
+  project <- withr::local_tempdir()
+  usethis::with_project(
+    project,
+    {
+      yaml::write_yaml(
+        list(
+          directories = list(
+            output = list(path = "_output")
+          ),
+          files = list(
+            "raw-table" = list(paths = "data.csv")
+          ),
+          build = list(git = FALSE)
+        ),
+        "_projr.yml"
+      )
+      writeLines("x <- 1", "analysis.R")
+      writeLines("a,b\n1,2", "data.csv")
+      dir.create("_output")
+
+      projr_build_dev(project = project, scripts = "analysis.R")
+      expect_false(file.exists(".Rbuildignore"))
+      expect_true(file.exists(".gitignore"))
+
+      projr_ignore_auto()
+      expect_false(file.exists(".Rbuildignore"))
+
+      # Existing .Rbuildignore without DESCRIPTION: build leaves it alone,
+      # explicit projr_ignore_auto() refreshes it.
+      prior <- c(
+        "# Manual rule",
+        "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
+        "^stale_entry$",
+        "# End of projr section"
+      )
+      writeLines(prior, ".Rbuildignore")
+
+      projr_build_dev(project = project, scripts = "analysis.R")
+      expect_identical(readLines(".Rbuildignore"), prior)
+
+      projr_ignore_auto()
+      refreshed <- readLines(".Rbuildignore")
+      expect_true("# Manual rule" %in% refreshed)
+      expect_false("^stale_entry$" %in% refreshed)
+      expect_true(any(grepl("_output", refreshed, fixed = TRUE)))
+      expect_true("^data\\.csv$" %in% refreshed)
+      expect_true(any(grepl("analysis", refreshed, fixed = TRUE)))
+    },
+    force = TRUE,
+    quiet = TRUE
   )
 })

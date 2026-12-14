@@ -181,6 +181,7 @@ test_that("document sources and user rules survive ignores for successful and fa
   root <- withr::local_tempdir()
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     processx::run("git", "init")
+    writeLines(c("Package: docnative", "Version: 0.1.0-1"), "DESCRIPTION")
     writeLines("/my-git-file", ".gitignore")
     writeLines("^my-package-file$", ".Rbuildignore")
     writeLines("0.1.0-1", "VERSION")

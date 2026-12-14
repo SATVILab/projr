@@ -32,7 +32,14 @@
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_ignore_auto <- function() {
+  old <- options(projr.ignore_rbuild_existing = TRUE)
+  on.exit(options(old), add = TRUE)
   .ignore_auto(FALSE)
+}
+
+.ignore_rbuild_should_write <- function(path = .path_get(".Rbuildignore")) {
+  file.exists(.path_get("DESCRIPTION")) ||
+    (isTRUE(getOption("projr.ignore_rbuild_existing")) && file.exists(path))
 }
 
 .ignore_auto <- function(archive_local, documents = character()) {
@@ -244,21 +251,16 @@ projr_ignore_auto <- function() {
     if (python) "/.venv/",
     .ignore_secret_files
   ))
-  if (file.exists(.path_get("DESCRIPTION"))) {
-    .ignore_auto_dir_rbuild(c(".projr", if (python) ".venv"))
-    .ignore_auto_file_rbuild(.ignore_secret_files)
-  }
+  .ignore_auto_dir_rbuild(c(".projr", if (python) ".venv"))
+  .ignore_auto_file_rbuild(.ignore_secret_files)
 }
 
 .ignore_source_staging <- function() {
   .ignore_auto_file_git(".projr-source-*/")
-  path <- .path_get(".Rbuildignore")
-  if (file.exists(path) || file.exists(.path_get("DESCRIPTION"))) {
-    .ignore_auto_path_add(
-      paste0("^", .source_stage_exclude, "(/|$)"),
-      path
-    )
-  }
+  .ignore_auto_path_add(
+    paste0("^", .source_stage_exclude, "(/|$)"),
+    .path_get(".Rbuildignore")
+  )
 }
 
 # Files that conventionally hold credentials. Builds commit untracked files, so
@@ -300,6 +302,22 @@ projr_ignore_auto <- function() {
 # The README renderer writes Markdown regardless of the format in its YAML.
 .ignore_auto_readme_keep <- function() {
   c("README.md", if (file.exists(.path_get("README.Rmd"))) "README.html")
+}
+
+.ignore_auto_ext_exempt <- function(type) {
+  across_profiles <- type == "git" ||
+    file.exists(file.path(.path_get(), "DESCRIPTION"))
+  dir_paths <- .ignore_diryml_paths(type, across_profiles, ignored = FALSE)
+  dir_paths <- vapply(
+    dir_paths,
+    function(path) tryCatch(.template_expand(path), error = function(e) path),
+    character(1L),
+    USE.NAMES = FALSE
+  )
+  unique(c(
+    dir_paths,
+    .ignore_files_paths(type, across_profiles, ignored = FALSE)
+  ))
 }
 
 .ignore_auto_ext_rbuild <- function() {
@@ -351,7 +369,7 @@ projr_ignore_auto <- function() {
     path = .path_get(),
     pattern = pattern
   ) |>
-    setdiff(.ignore_auto_readme_keep())
+    setdiff(c(.ignore_auto_readme_keep(), .ignore_auto_ext_exempt("rbuild")))
   path_vec <- path_vec[
     !tolower(tools::file_ext(path_vec)) %in% names(.document_engines) |
       grepl("[.](knit|utf8)[.]md$", path_vec)
@@ -360,6 +378,9 @@ projr_ignore_auto <- function() {
 }
 
 .ignore_auto_ext_git <- function() {
+  if (!.yml_settings_git_ignore_undeclared()) {
+    return(invisible(FALSE))
+  }
   pattern <- c(
     "\\.log",
     "\\.aux",
@@ -412,9 +433,15 @@ projr_ignore_auto <- function() {
         "LICENSE.md",
         .ignore_auto_readme_keep(),
         "codemeta.json",
-        "CITATION.cff"
+        "CITATION.cff",
+        .ignore_auto_ext_exempt("git")
       )
     )
+  path_vec <- paste0(
+    "/",
+    gsub("([][?*\\\\ ])", "\\\\\\1", path_vec),
+    recycle0 = TRUE
+  )
   .ignore_auto_path_add(path_vec, .path_get(".gitignore"))
 }
 
@@ -671,6 +698,9 @@ projr_ignore_auto <- function() {
 # Record discoveries outside the regenerated block without moving manual rules.
 .ignore_record_intermediates <- function(name, rules) {
   path <- .path_get(name)
+  if (name == ".Rbuildignore" && !.ignore_rbuild_should_write(path)) {
+    return(invisible(FALSE))
+  }
   lines <- .ignore_path_read(path)
   top <- .ignore_path_get_ind(lines, path)[["top"]]
   after <- if (is.na(top)) length(lines) else top - 1L
@@ -792,6 +822,9 @@ projr_ignore_auto <- function() {
   # in the text file at the specified path
   # (e.g., .gitignore, .Rbuildignore)
 
+  if (basename(path) == ".Rbuildignore" && !.ignore_rbuild_should_write(path)) {
+    return(invisible(FALSE))
+  }
   ignore <- setdiff(ignore, "")
   if (!.is_chr(ignore)) {
     return(invisible(FALSE))

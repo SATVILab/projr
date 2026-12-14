@@ -302,7 +302,7 @@ projr_path_get_files <- function(
   invisible(groups)
 }
 
-.ignore_files_rules <- function(type, across_profiles) {
+.ignore_files_paths <- function(type, across_profiles, ignored = TRUE) {
   active <- .yml_files_get()
   profiles <- if (across_profiles) {
     files <- .yml_config_file_profile(.yml_config_files())
@@ -329,31 +329,33 @@ projr_path_get_files <- function(
       })
     )
   }
-  rules <- character()
+  paths <- character()
   for (i in seq_along(groups)) {
     for (label in names(groups[[i]])) {
       group <- groups[[i]][[label]]
+      keep <- group[["ignore-even-if-inactive"]] %||% TRUE
+      .assert_flag(keep, TRUE)
       if (
-        (selected[[i]] ||
-          isTRUE(group[["ignore-even-if-inactive"]] %||% TRUE)) &&
-          .ignore_get_setting(label, type, group)
+        (selected[[i]] || keep) &&
+          identical(.ignore_get_setting(label, type, group), ignored)
       ) {
-        paths <- group$paths
-        if (!length(paths)) {
-          next
-        }
-        rules <- c(
-          rules,
-          if (type == "git") {
-            paste0("/", gsub("([][?*\\\\ ])", "\\\\\\1", paths))
-          } else {
-            paste0("^", .regex_escape(paths), "$")
-          }
-        )
+        paths <- c(paths, unname(group$paths))
       }
     }
   }
-  rules
+  unique(paths)
+}
+
+.ignore_files_rules <- function(type, across_profiles) {
+  paths <- .ignore_files_paths(type, across_profiles, ignored = TRUE)
+  if (!length(paths)) {
+    return(character())
+  }
+  if (type == "git") {
+    paste0("/", gsub("([][?*\\\\ ])", "\\\\\\1", paths))
+  } else {
+    paste0("^", .regex_escape(paths), "$")
+  }
 }
 
 .files_raw_labels <- function(profile = NULL) {
