@@ -31,7 +31,7 @@
     version = input("VERSION"),
     commit = input("COMMIT"),
     path = "project",
-    destination = input("DESTINATION") %||% "archive",
+    destination = input("DESTINATION"),
     cache = "none",
     inspect_sources = FALSE,
     finish = function(

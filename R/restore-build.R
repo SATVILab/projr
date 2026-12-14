@@ -2,8 +2,8 @@
 #'
 #' `projr_restore()` restores raw inputs from the GitHub release published by
 #' `projr_build_patch(archive_github = TRUE)` and the other production builds,
-#' or from a local archive registered under `remotes.local`.
-#' Run it inside the checked-out project. It verifies file paths and MD5s before
+#' or from a registered local, GitHub, S3 or Hugging Face archive.
+#' Run it inside the checked-out project. It verifies file paths and hashes before
 #' installing the inputs. Files already matching the recorded snapshot are kept.
 #' With no explicit destination, it can also retrieve inputs from the exact
 #' Zenodo record or draft logged by the build. A draft requires a token with
@@ -22,14 +22,15 @@
 #' @param version Character. An exact production build version. By default projr
 #'   reads the checkout's version. On the follow-up development commit it uses
 #'   the most recent completed build record in the checkout.
-#' @param destination Character. A registered remote title (`<type>:<title>`
-#'   when the title is used by both types) or a concrete release tag in the
-#'   checkout's repository. Defaults to the one registered remote whose
-#'   `content` lists the labels, or else `"archive"` (GitHub unless only
-#'   `remotes.local.archive` is registered). For a registered GitHub title, use
-#'   the repository and release tag for the selected build. A local archive is
-#'   read from the path recorded for that build, so it must be reachable from
-#'   this machine.
+#' @param destination Character. A unique archive title registered in the
+#'   checkout or the selected build's configuration. Use `"local:reports"` or
+#'   `"github:reports"` when more than one backend registers `reports`. The
+#'   recorded path or release tag for that build takes precedence. Omit this
+#'   argument to use the one remote whose `content` lists the labels, or else
+#'   the GitHub release `archive` (the local `archive` if registered without a
+#'   GitHub `archive`). To migrate a bare GitHub tag, register the tag with
+#'   [projr_yml_remote_add_github()] and supply its title. For a direct
+#'   download, use [projr_get_github()] with `repo` and `tag`.
 #' @param clear Logical. Allow replacement of existing input files that differ
 #'   from the snapshot, including extra files. The default fills missing files
 #'   and stops if local changes would be lost.
@@ -118,12 +119,19 @@ projr_restore <- function(
   restore(check_only = FALSE)
 }
 
-.restore_labels <- function(label, groups = .yml_files_get(expand = FALSE)) {
-  if (is.null(label)) {
-    return(.files_raw_labels())
+.restore_labels <- function(
+  label,
+  version,
+  destination,
+  groups = .yml_files_get(expand = FALSE)
+) {
+  labels <- label %||% .files_raw_labels()
+  if (!length(labels) && !is.null(destination)) {
+    # Even a no-op restore must reject a misspelled or ambiguous archive.
+    record <- .buildlog_record(version %||% .version_completed_file())
+    .restore_destination(labels, destination, .restore_recorded_remotes(record))
   }
-  labels <- unique(label)
-  if (length(labels)) {
+  if (length(label)) {
     .assert_directory_labels(labels)
     .assert_in(
       labels,
@@ -131,7 +139,7 @@ projr_restore <- function(
       TRUE
     )
   }
-  labels
+  unique(labels)
 }
 
 # An in-place restore may touch only names recorded for this version. Extra
@@ -155,7 +163,7 @@ projr_restore <- function(
   if_empty
 ) {
   groups <- .yml_files_get(expand = FALSE)
-  labels <- .restore_labels(label, groups)
+  labels <- .restore_labels(label, version, destination, groups)
   if (!length(labels)) {
     return(invisible(FALSE))
   }
@@ -169,7 +177,7 @@ projr_restore <- function(
   .dir_require_writable_labels(setdiff(labels, virtual), "restore")
   version <- .restore_build_version(version)
   record <- .buildlog_record(version)
-  recorded <- record$yml$remotes
+  recorded <- .restore_recorded_remotes(record)
   use_recorded_source <- is.null(destination)
   missing_version <- !.version_exists()
   if (
@@ -956,31 +964,46 @@ projr_restore <- function(
   }
 }
 
+# Historical configurations can declare archives under build.<type>, as in
+# .yml_remote_definition(). Resolve the same names before retrieving any data.
+.restore_recorded_remotes <- function(record) {
+  remotes <- record$yml$remotes
+  for (type in .opt_remote_get_type()) {
+    legacy <- record$yml$build[[type]]
+    extra <- setdiff(names(legacy), names(remotes[[type]]))
+    if (length(extra)) {
+      remotes[[type]] <- c(remotes[[type]], legacy[extra])
+    }
+  }
+  remotes
+}
+
 # Resolve `destination` to a remote type and title. A remote's declared
 # `content` lists the labels it holds. Use it to pick the remote, and to stop
 # before contacting a remote that cannot supply a label. `recorded` holds the
-# remotes in the build's own configuration. An unregistered destination is a
-# GitHub release tag.
+# remotes in the build's own configuration. Only omission permits an implicit
+# GitHub archive.
 .restore_destination <- function(labels, destination = NULL, recorded = NULL) {
   remotes <- .yml_get(NULL)[["remotes"]]
   types <- .opt_remote_get_type()
-  ids <- unlist(lapply(types, function(type) {
-    titles <- names(remotes[[type]])
-    if (length(titles)) paste0(type, ":", titles)
-  }))
-  definition <- function(id) {
-    remotes[[sub(":.*$", "", id)]][[sub("^[^:]+:", "", id)]]
-  }
-  registry <- remotes %||% list()
-  for (type in types) {
-    extra <- setdiff(names(recorded[[type]]), names(registry[[type]]))
-    registry[[type]] <- c(registry[[type]], recorded[[type]][extra])
+  registry <- recorded %||% list()
+  for (type in c(types, .opt_remote_source_type())) {
+    extra <- setdiff(names(remotes[[type]]), names(registry[[type]]))
+    registry[[type]] <- c(registry[[type]], remotes[[type]][extra])
   }
   known <- unlist(lapply(types, function(type) {
     titles <- names(registry[[type]])
     if (length(titles)) paste0(type, ":", titles)
   }))
-  declared <- Filter(function(id) "content" %in% names(definition(id)), ids)
+  # Discovery uses current declarations. A named historical archive uses
+  # the selected build's definition, just as .get_resolve() does.
+  if (!is.null(destination)) {
+    remotes <- registry
+  }
+  definition <- function(id) {
+    remotes[[sub(":.*$", "", id)]][[sub("^[^:]+:", "", id)]]
+  }
+  declared <- Filter(function(id) "content" %in% names(definition(id)), known)
   held <- stats::setNames(
     lapply(declared, function(id) {
       def <- definition(id)
@@ -1023,14 +1046,17 @@ projr_restore <- function(
       registered = id %in% known
     ))
   }
-  # Release tags cannot contain ":", so a typed name is always a remote.
-  if (
-    !grepl("^(local|github|s3|hf):", destination) &&
-      !destination %in% unlist(lapply(registry, names))
-  ) {
-    return(list(type = "github", title = destination, registered = FALSE))
-  }
   ref <- .yml_remote_ref_resolve(destination, registry, "destination")
+  if (!ref$type %in% types) {
+    stop(
+      "The ",
+      ref$type,
+      " remote ",
+      ref$title,
+      " is read-only. Use projr_source() to fetch from it.",
+      call. = FALSE
+    )
+  }
   id <- paste0(ref$type, ":", ref$title)
   # An empty declaration holds nothing.
   missing <- if (id %in% names(held)) setdiff(labels, held[[id]])

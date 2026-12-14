@@ -349,17 +349,6 @@
   c(paste0(stem, "_files"), fn)
 }
 
-.build_copy_docs_quarto_is_html_format <- function(format) {
-  html_formats <- c(
-    "html",
-    "revealjs",
-    "dashboard",
-    "s5",
-    "slidy",
-    "dzslides"
-  )
-  format %in% html_formats
-}
 
 .build_copy_docs_quarto_fn_prefix_get <- function(frontmatter, fn) {
   if (!"output-file" %in% names(frontmatter)) {

@@ -137,50 +137,6 @@
   )
 }
 
-.init_git_config_ind_get_val_prompt <- function(key) {
-  switch(
-    key,
-    "user.name" = .init_git_config_ind_get_val_prompt_user_name(),
-    "user.email" = .init_git_config_ind_get_val_prompt_user_email(),
-    stop(paste0("Unrecognised key: ", key))
-  )
-}
-
-.init_git_config_ind_get_val_prompt_user_name <- function() {
-  choice <- utils::menu(
-    c("Yes", "No"),
-    title = "Your Git user name is not set. Would you like to set it now?"
-  )
-  if (choice == 1) {
-    user_name <- readline("Please enter your Git user name: ")
-    while (!.is_string(user_name)) {
-      user_name <- readline(
-        "Git user.name cannot be empty. Please enter your Git user name: "
-      ) # nolint line_length_linter.
-    }
-  } else {
-    stop("Git user.name is required. Please configure it and try again.")
-  }
-  user_name
-}
-
-.init_git_config_ind_get_val_prompt_user_email <- function() {
-  choice <- utils::menu(
-    c("Yes", "No"),
-    title = "Your Git user email is not set. Would you like to set it now?"
-  )
-  if (choice == 1) {
-    user_email <- readline("Please enter your Git user email: ")
-    while (!.is_string(user_email)) {
-      user_email <- readline(
-        "Git user.email cannot be empty. Please enter your Git user email: "
-      ) # nolint line_length_linter.
-    }
-  } else {
-    stop("Git user.email is required. Please configure it and try again.")
-  }
-  user_email
-}
 
 .init_git_config_ind_set <- function(key, val) {
   switch(

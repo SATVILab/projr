@@ -7,7 +7,7 @@
   ]
 }
 
-.reproduce_baseline <- function(version, destination = "archive") {
+.reproduce_baseline <- function(version, destination = NULL) {
   version <- .version_v_add(version)
   record <- .buildlog_record(version)
   yml <- record$yml %||% .yml_get(NULL)
@@ -35,16 +35,17 @@
     .restore_build_snapshot(store, csv, label, version)
   })
   needed <- labels[vapply(snapshots, function(x) is.null(x$files), logical(1L))]
+  if (!is.null(destination) || length(needed)) {
+    ref <- .restore_destination(
+      needed,
+      destination,
+      .restore_recorded_remotes(record)
+    )
+  }
   if (length(needed)) {
     stage <- tempfile("projr-reproduce-manifest-")
     on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
-    archive <- .reproduce_archive_metadata(
-      destination,
-      record,
-      yml,
-      needed,
-      stage
-    )
+    archive <- .reproduce_archive_metadata(ref, record, needed, stage)
     for (label in needed) {
       if (is.null(archive)) {
         break
@@ -85,139 +86,74 @@
   lapply(snapshots, function(x) x$files)
 }
 
-.reproduce_archive_metadata <- function(
-  destination,
-  record,
-  yml,
-  labels,
-  stage
-) {
-  # A CLI-produced CAS archive can be the only source of the expected file
-  # list. Derive it from the same verified tree used for ordinary retrieval.
-  cas <- unlist(
-    lapply(names(yml$remotes), function(type) {
-      remotes <- yml$remotes[[type]]
-      titles <- names(Filter(
-        function(def) identical(def$structure, "cas"),
-        remotes
-      ))
-      if (length(titles)) c(titles, paste0(type, ":", titles))
-    }),
-    use.names = FALSE
-  )
-  if (destination %in% cas) {
-    ref <- .yml_remote_ref_resolve(destination, yml$remotes, "destination")
-    def <- .yml_remote_definition(ref$type, ref$title, yml)
-    if (identical(def$structure, "cas")) {
-      fs::dir_create(stage)
-      resolved <- .get_resolve(
-        ref$type,
-        NULL,
+.reproduce_archive_metadata <- function(ref, record, labels, stage) {
+  if (!ref$registered) {
+    # Without a registered archive, retain discovery in an unconfigured clone.
+    repo <- getOption("projr.github.repo")
+    if (is.null(repo)) {
+      url <- .gh_git_remote_url(c("-C", "."), "origin")
+      if (
+        grepl(
+          "^(https?://|ssh://git@|git@)github\\.com[/:]",
+          url,
+          ignore.case = TRUE
+        )
+      ) {
+        repo <- .gh_owner_repo_from_url(url)
+      }
+    }
+    if (is.null(repo)) {
+      path <- .get_remote_target(
+        "local",
         ref$title,
         NULL,
-        labels,
+        record,
         record$version,
-        stage
+        .template_head()
       )
-      source <- resolved$sources[[1L]]
-      for (label in labels) {
-        if (!is.null(.cas_get_reference(source, record$version, label))) {
-          .cas_get_stage(
-            source,
-            label,
-            record$version,
-            tempfile(tmpdir = stage),
-            resolved$producer$hashing
-          )
-        }
-      }
-      return(source)
+      root <- .path_resolve_root(path)
+      return(list(
+        store = file.path(root, "manifests"),
+        csv = file.path(root, "manifest.csv")
+      ))
     }
   }
-  head <- .template_head()
-  github <- .yml_remote_definition("github", destination, yml)
-  repo <- github$repo %||% getOption("projr.github.repo")
-  if (is.null(repo)) {
-    url <- .gh_git_remote_url(c("-C", "."), "origin")
-    if (
-      grepl(
-        "^(https?://|ssh://git@|git@)github\\.com[/:]",
-        url,
-        ignore.case = TRUE
-      )
-    ) {
-      repo <- .gh_owner_repo_from_url(url)
-    }
-  }
-  if (is.null(repo)) {
-    local <- .yml_remote_definition("local", destination, yml)
-    if (!is.null(github) || (is.null(local) && destination != "archive")) {
-      return(NULL)
-    }
-    path <- .get_remote_target(
-      "local",
-      destination,
-      local,
-      record,
-      record$version,
-      head,
-      optional = TRUE
-    )
-    if (is.null(path)) {
-      return(NULL)
-    }
-    root <- .path_resolve_root(path)
-    return(list(
-      store = file.path(root, "manifests"),
-      csv = file.path(root, "manifest.csv")
-    ))
-  }
-  tag <- .get_remote_target(
-    "github",
-    destination,
-    github,
-    record,
+  fs::dir_create(stage)
+  resolved <- .get_resolve(
+    ref$type,
+    if (!ref$registered) repo,
+    if (ref$registered) ref$title,
+    if (!ref$registered) ref$title,
+    labels,
     record$version,
-    head,
-    optional = TRUE
+    stage,
+    metadata = list(
+      type = "metadata",
+      store = .manifest_project_dir(),
+      csv = .path_get("manifest.csv")
+    ),
+    # A later release can hold the same snapshot as the selected build.
+    all_snapshots = TRUE
   )
-  if (is.null(tag)) {
+  if (length(resolved$sources) == 1L) {
     return(NULL)
   }
-  token <- .with_github_token(github$token, .auth_get_github_pat_find())
-  release <- .gh_read_release_prefixed(repo, tag, token, github$prefix)
-  if (is.null(release)) {
-    return(NULL)
+  source <- resolved$sources[[2L]]
+  # CAS produces the expected file list from its verified tree.
+  if (!is.null(source$cas)) {
+    for (label in labels) {
+      if (!is.null(.cas_get_reference(source, record$version, label))) {
+        .cas_get_stage(
+          source,
+          label,
+          record$version,
+          tempfile(tmpdir = stage),
+          resolved$producer$hashing
+        )
+      }
+    }
   }
-  assets <- release$assets
-  store <- file.path(stage, "manifests")
-  csv <- file.path(store, "manifest.csv")
-  fs::dir_create(store)
-  if ("manifest.zip" %in% names(assets)) {
-    source <- list(
-      repo = repo,
-      tag = tag,
-      release = release,
-      credential = token
-    )
-    .remote_manifest_download(
-      repo,
-      tag,
-      store,
-      label = labels,
-      archive = .get_github_metadata(source, "manifest.zip", stage)
-    )
-  } else if ("manifest.csv" %in% names(assets)) {
-    .remote_file_get_all_github_httr(
-      repo,
-      tag,
-      "manifest.csv",
-      store,
-      token = token,
-      asset = assets[["manifest.csv"]]
-    )
-  }
-  list(store = store, csv = csv)
+  source
 }
 
 .reproduce_compare <- function(baseline) {

@@ -1102,13 +1102,13 @@
   # we only need to make sure it
   # exists if we are uploading to it.
   ensure_remote_dest_exists <-
-    .dsl_gpa_ua_ensure_exists(
+    .dsl_gpa_upload_ensure_exists(
       fn_add,
       version_comp,
       cue
     )
 
-  version_file <- .dsl_gpa_ua_version_file(
+  version_file <- .dsl_gpa_upload_version_file(
     fn_add,
     remote_dest_full,
     remote_dest_empty,
@@ -1142,38 +1142,11 @@
   )
 }
 
-.dsl_gpa_ua_ensure_exists <- function(fn_add, version_comp, cue) {
-  # if we're adding anything, we need to ensure it exists
-  if (.is_len_pos(fn_add)) {
-    return(TRUE)
-  }
-  # but actually, even if it's empty, if we're uploading at all,
-  # we need to make sure it exists.
-  # if there was nothing to compare against, we need to ensure it exists
-  # but `version_comp` is always NULL for `upload-all`, so this
-  # means we would always upload...
-  # that seems wrong to me.
-  # well, I guess this is okay, because
-  # either we do upload stuff, or we have an `empty`,
-  # which is fine.
-  # Well, unless people want to not just have empties? I imagine
-  # they would. But why have `upload-all` then?
-  # Okay, let's actually just make it that it's always TRUE,
-  # which it will be if `version_comp` is `NULL`.
-  # we can leave the checks for `fn_add`'s positivity
-  # and `cue` being always in case we want to revisit this in future
-  # (and to make it clear that those cases are handled correctly).
-  if (is.null(version_comp)) {
-    return(TRUE)
-  }
-  # if the cue is always, we need to ensure it exists
-  if (cue == "always") {
-    return(TRUE)
-  }
-  FALSE
+.dsl_gpa_upload_ensure_exists <- function(fn_add, version_comp, cue) {
+  .is_len_pos(fn_add) || is.null(version_comp) || cue == "always"
 }
 
-.dsl_gpa_ua_version_file <- function(
+.dsl_gpa_upload_version_file <- function(
   fn_add,
   remote_dest_full,
   remote_dest_empty,
@@ -1356,14 +1329,14 @@
   # we only need to make sure it
   # exists if we are uploading to it.
   ensure_remote_dest_exists <-
-    .dsl_gpa_um_ensure_exists(
+    .dsl_gpa_upload_ensure_exists(
       fn_add,
       version_comp,
       cue
     )
 
   #
-  version_file <- .dsl_gpa_um_version_file(
+  version_file <- .dsl_gpa_upload_version_file(
     fn_add,
     remote_dest_full,
     remote_dest_empty,
@@ -1394,58 +1367,6 @@
     "purge" = FALSE,
     "is_remote_dest_empty" = is_remote_dest_empty,
     "ensure_remote_dest_exists" = ensure_remote_dest_exists
-  )
-}
-
-.dsl_gpa_um_ensure_exists <- function(fn_add, version_comp, cue) {
-  # same as for upload all
-  # if we're adding anything, we need to ensure it exists
-  if (.is_len_pos(fn_add)) {
-    return(TRUE)
-  }
-  if (is.null(version_comp)) {
-    return(TRUE)
-  }
-  # if the cue is always, we need to ensure it exists
-  if (cue == "always") {
-    return(TRUE)
-  }
-  FALSE
-}
-
-.dsl_gpa_um_version_file <- function(
-  fn_add,
-  remote_dest_full,
-  remote_dest_empty,
-  ensure_remote_dest_exists,
-  type,
-  remote_pre,
-  label
-) {
-  # same as for upload_all
-
-  # check whether the remote exists in either form
-  remote_exists_either <- !is.null(remote_dest_full) ||
-    !is.null(remote_dest_empty)
-
-  # update label if we actually change files, or are creating the remote
-  update_label <- .is_len_pos(fn_add) ||
-    (!remote_exists_either && ensure_remote_dest_exists)
-
-  # remove the asterisk if we're uploading and
-  # it didn't exist
-  asterisk_force_rm <- !remote_exists_either && ensure_remote_dest_exists
-
-  # add the asterisk if it existed before
-  asterisk_force_add <- remote_exists_either
-
-  .dsl_gpa_version_file(
-    type,
-    remote_pre,
-    label,
-    update_label = update_label,
-    asterisk_force_rm = asterisk_force_rm,
-    asterisk_force_add = asterisk_force_add
   )
 }
 

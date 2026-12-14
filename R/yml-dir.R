@@ -9,10 +9,6 @@
 }
 
 
-.yml_dir_get_hash <- function(label, profile) {
-  .yml_dir_get_label(label, profile)[["hash"]] %@@% NULL
-}
-
 # license
 .yml_dir_set_license <- function(license, label, profile) {
   yml_dir <- .yml_dir_get_label(label, profile)
@@ -110,8 +106,6 @@
   grepl("^scripts", .dir_label_strip(x))
 }
 
-
-.yml_dir_label_detect <- function(x, label) {}
 
 .yml_dir_complete_hash_output <- function(hash) {
   hash %||% TRUE
@@ -240,18 +234,6 @@
   ]
 }
 
-.yml_dir_get_label <- function(nm, profile) {
-  .assert_in(nm, .opt_dir_get_label(profile))
-  .assert_given(profile)
-  .yml_dir_get(profile)[[nm]]
-}
-
-.yml_dir_set_label <- function(yml, nm, profile) {
-  .assert_in(nm, names(.yml_dir_get(profile)))
-  yml_projr <- .yml_get(profile)
-  yml_projr[["directories"]][[nm]] <- yml
-  .yml_set(yml_projr, profile)
-}
 
 .yml_dir_get_path <- function(label, profile) {
   if (identical(label, "data")) {
