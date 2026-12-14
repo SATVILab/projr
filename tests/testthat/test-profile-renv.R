@@ -202,8 +202,7 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
       .git_commit_all("Initial setup", add_untracked = TRUE)
 
       # Run a real production build with renv snapshotting enabled
-      .test_unset()
-      withr::defer(.test_set())
+      withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = NA))
       withr::with_envvar(c(RENV_PROFILE = NA), {
         expect_true(projr_build_patch(
           msg = "Profile build",

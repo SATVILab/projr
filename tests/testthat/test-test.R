@@ -1,61 +1,72 @@
 # Test mode functions
 # Tests for R/test.R
 
+local_clear_test_modes <- function() {
+  withr::local_envvar(
+    c(
+      R_PKG_TEST_IN_PROGRESS = NA,
+      R_PKG_TEST_CRAN = NA,
+      R_PKG_TEST_LITE = NA,
+      "_R_CHECK_PACKAGE_NAME_" = NA
+    ),
+    .local_envir = parent.frame()
+  )
+}
+
+test_that("nested project setup restores the outer test flag", {
+  skip_if(.is_test_cran())
+  local_clear_test_modes()
+
+  Sys.setenv(R_PKG_TEST_IN_PROGRESS = "true")
+  local({
+    .test_setup_project_env_var(TRUE, environment())
+    expect_identical(Sys.getenv("R_PKG_TEST_IN_PROGRESS"), "TRUE")
+  })
+  expect_identical(Sys.getenv("R_PKG_TEST_IN_PROGRESS"), "true")
+})
+
 # Test setter functions --------------------------------------------------------
 
 test_that(".test_set works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_IN_PROGRESS")
   expect_false(.is_test())
 
   # Set and verify
   .test_set()
   expect_identical(Sys.getenv("R_PKG_TEST_IN_PROGRESS"), "TRUE")
   expect_true(.is_test())
-
-  # Clean up
-  .test_unset()
 })
 
 test_that(".test_set_cran works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_CRAN")
   expect_false(.is_test_cran())
 
   # Set and verify
   .test_set_cran()
   expect_identical(Sys.getenv("R_PKG_TEST_CRAN"), "TRUE")
   expect_true(.is_test_cran())
-
-  # Clean up
-  .test_unset_cran()
 })
 
 test_that(".test_set_lite works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_LITE")
   expect_false(.is_test_lite())
 
   # Set and verify
   .test_set_lite()
   expect_identical(Sys.getenv("R_PKG_TEST_LITE"), "TRUE")
   expect_true(.is_test_lite())
-
-  # Clean up
-  .test_unset_lite()
 })
 
 test_that(".test_set_debug works (backward compatibility)", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_LITE")
   expect_false(.is_test_lite())
   expect_false(.is_test_debug())
 
@@ -64,15 +75,13 @@ test_that(".test_set_debug works (backward compatibility)", {
   expect_identical(Sys.getenv("R_PKG_TEST_LITE"), "TRUE")
   expect_true(.is_test_lite())
   expect_true(.is_test_debug())
-
-  # Clean up
-  .test_unset_debug()
 })
 
 # Test unsetter functions ------------------------------------------------------
 
 test_that(".test_unset works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
   # Set and verify it's set
   .test_set()
@@ -86,6 +95,7 @@ test_that(".test_unset works", {
 
 test_that(".test_unset_cran works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
   # Set and verify it's set
   .test_set_cran()
@@ -99,6 +109,7 @@ test_that(".test_unset_cran works", {
 
 test_that(".test_unset_lite works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
   # Set and verify it's set
   .test_set_lite()
@@ -112,6 +123,7 @@ test_that(".test_unset_lite works", {
 
 test_that(".test_unset_debug works (backward compatibility)", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
   # Set via debug and verify it's set
   .test_set_debug()
@@ -128,9 +140,8 @@ test_that(".test_unset_debug works (backward compatibility)", {
 
 test_that(".is_test works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_IN_PROGRESS")
   expect_false(.is_test())
 
   # Various values
@@ -142,16 +153,12 @@ test_that(".is_test works", {
 
   Sys.setenv(R_PKG_TEST_IN_PROGRESS = "")
   expect_false(.is_test())
-
-  # Clean up
-  Sys.unsetenv("R_PKG_TEST_IN_PROGRESS")
 })
 
 test_that(".is_test_cran works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_CRAN")
   expect_false(.is_test_cran())
 
   # Various values
@@ -163,16 +170,12 @@ test_that(".is_test_cran works", {
 
   Sys.setenv(R_PKG_TEST_CRAN = "")
   expect_false(.is_test_cran())
-
-  # Clean up
-  Sys.unsetenv("R_PKG_TEST_CRAN")
 })
 
 test_that(".is_test_lite works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_LITE")
   expect_false(.is_test_lite())
 
   # Various values
@@ -184,16 +187,12 @@ test_that(".is_test_lite works", {
 
   Sys.setenv(R_PKG_TEST_LITE = "")
   expect_false(.is_test_lite())
-
-  # Clean up
-  Sys.unsetenv("R_PKG_TEST_LITE")
 })
 
 test_that(".is_test_debug works (backward compatibility)", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_LITE")
   expect_false(.is_test_debug())
 
   # Set LITE and verify debug also returns true
@@ -204,20 +203,13 @@ test_that(".is_test_debug works (backward compatibility)", {
   Sys.setenv(R_PKG_TEST_LITE = "FALSE")
   expect_false(.is_test_lite())
   expect_false(.is_test_debug())
-
-  # Clean up
-  Sys.unsetenv("R_PKG_TEST_LITE")
 })
 
 # Test interactions between modes ----------------------------------------------
 
 test_that("multiple test modes can coexist", {
   skip_if(.is_test_cran())
-
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_IN_PROGRESS")
-  Sys.unsetenv("R_PKG_TEST_CRAN")
-  Sys.unsetenv("R_PKG_TEST_LITE")
+  local_clear_test_modes()
 
   # Set multiple modes
   .test_set()
@@ -248,9 +240,7 @@ test_that("multiple test modes can coexist", {
 
 test_that("environment variables persist across function calls", {
   skip_if(.is_test_cran())
-
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_LITE")
+  local_clear_test_modes()
 
   # Set in one context
   local({
@@ -261,16 +251,11 @@ test_that("environment variables persist across function calls", {
   local({
     expect_true(.is_test_lite())
   })
-
-  # Clean up
-  .test_unset_lite()
 })
 
 test_that("backward compatibility functions work identically to new ones", {
   skip_if(.is_test_cran())
-
-  # Clean state
-  Sys.unsetenv("R_PKG_TEST_LITE")
+  local_clear_test_modes()
 
   # Test set_debug = set_lite
   .test_set_debug()
@@ -293,11 +278,7 @@ test_that("backward compatibility functions work identically to new ones", {
 
 test_that("unsetting already unset variables works", {
   skip_if(.is_test_cran())
-
-  # Ensure variables are not set
-  Sys.unsetenv("R_PKG_TEST_IN_PROGRESS")
-  Sys.unsetenv("R_PKG_TEST_CRAN")
-  Sys.unsetenv("R_PKG_TEST_LITE")
+  local_clear_test_modes()
 
   # Unset again should not cause errors
   expect_silent(.test_unset())
@@ -308,6 +289,7 @@ test_that("unsetting already unset variables works", {
 
 test_that("setting already set variables works", {
   skip_if(.is_test_cran())
+  local_clear_test_modes()
 
   # Set variables
   .test_set()
@@ -319,9 +301,4 @@ test_that("setting already set variables works", {
   expect_silent(.test_set_cran())
   expect_silent(.test_set_lite())
   expect_silent(.test_set_debug())
-
-  # Clean up
-  .test_unset()
-  .test_unset_cran()
-  .test_unset_lite()
 })

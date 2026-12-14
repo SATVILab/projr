@@ -70,8 +70,7 @@
 
 .test_setup_project_env_var <- function(set_env_var, env) {
   if (set_env_var) {
-    .test_set()
-    withr::defer(.test_unset(), envir = env)
+    withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"), .local_envir = env)
   }
   invisible(TRUE)
 }

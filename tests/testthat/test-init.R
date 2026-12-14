@@ -5,8 +5,7 @@ test_that("projr_init works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
   usethis::with_project(
     path = dir_test,
@@ -49,8 +48,7 @@ test_that(".init_yml works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
   usethis::with_project(
     path = dir_test,
@@ -86,8 +84,7 @@ test_that(".init_description works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
   usethis::with_project(
     path = dir_test,
@@ -118,8 +115,7 @@ test_that(".init_ignore works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
   usethis::with_project(
     path = dir_test,
@@ -150,8 +146,7 @@ test_that(".init_renv works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
   usethis::with_project(
     path = dir_test,
@@ -188,8 +183,7 @@ test_that("projr_init with various parameters works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -325,8 +319,7 @@ test_that("projr_init_full accepts a licence and R Markdown", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -358,8 +351,7 @@ test_that("projr_init_cite works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -401,8 +393,7 @@ test_that("projr_init_git works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -453,8 +444,7 @@ test_that("projr_init_license works with different license types", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -544,8 +534,7 @@ test_that("projr_init_renv works", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -604,8 +593,7 @@ test_that(".init_dir_std creates directories when enabled", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -656,8 +644,7 @@ test_that(".init_readme_std handles various scenarios", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -747,8 +734,7 @@ test_that(".init_desc_std creates DESCRIPTION when enabled", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -826,8 +812,7 @@ test_that(".init_license_std handles various license types", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -892,8 +877,7 @@ test_that(".init_cite_std creates citation files when DESCRIPTION exists", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -971,8 +955,7 @@ test_that(".init_yml_std creates _projr.yml when enabled", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1036,8 +1019,7 @@ test_that(".init_engine_std handles different literate documentation engines", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1139,8 +1121,7 @@ test_that(".init_std_git initializes git repository correctly", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1216,8 +1197,7 @@ test_that(".init_git_git initializes git with commit", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1254,8 +1234,7 @@ test_that(".init_git_git initializes git without commit", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1290,8 +1269,7 @@ test_that("projr_init_ignore creates ignore files", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1336,8 +1314,7 @@ test_that("projr_init_ignore updates existing ignore files", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1407,8 +1384,7 @@ test_that("projr_init_license works with non-proprietary licenses without names"
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1439,8 +1415,7 @@ test_that(".init_cite_std_readme adds citation to README.Rmd when it exists", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1469,8 +1444,7 @@ test_that(".init_cite_std_readme adds citation to README.md when README.Rmd does
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1499,8 +1473,7 @@ test_that(".init_cite_std_readme returns FALSE when no README exists", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1523,8 +1496,7 @@ test_that(".init_readme_std_check returns FALSE when README.md exists and readme
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1556,8 +1528,7 @@ test_that(".init_engine_std_bookdown handles existing files correctly", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1644,8 +1615,7 @@ test_that(".init_engine_std_quarto_project handles file existence combinations",
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1690,8 +1660,7 @@ test_that("projr_init handles VERSION file already existing", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(
@@ -1720,8 +1689,7 @@ test_that("projr_init handles DESCRIPTION file already existing", {
     unlink(dir_test, recursive = TRUE)
   }
   .dir_create(dir_test)
-  .test_set()
-  withr::defer(.test_unset())
+  withr::local_envvar(c(R_PKG_TEST_IN_PROGRESS = "TRUE"))
   withr::defer(unlink(dir_test, recursive = TRUE))
 
   usethis::with_project(

@@ -1,7 +1,6 @@
 test_that("projr_profile_get, _set and _create work", {
   skip_if(.is_test_cran())
   dir_test <- .dir_get_tmp_random_path()
-  withr::defer(.test_unset())
   withr::defer(unlink(dir_test, recursive = TRUE))
   .dir_create(dir_test)
   fn_vec <- list.files(testthat::test_path("./project_structure"))
@@ -47,31 +46,31 @@ test_that("projr_profile_get, _set and _create work", {
       expect_error(projr_profile_create())
       expect_error(projr_profile_create(profile = "!"))
 
-      .test_unset()
-      suppressMessages(
-        expect_message(
-          .profile_create(
-            profile = "test_a-bc",
-            silent = FALSE
-          ),
-          "Added the following profile: test_a-bc"
-        )
-      )
-      suppressMessages(
-        expect_message(
-          .profile_create(
-            profile = "test_a-bc",
-            silent = FALSE
-          ),
-          "projr profile test_a-bc already exists"
-        )
-      )
-      expect_false(
+      withr::with_envvar(c(R_PKG_TEST_IN_PROGRESS = NA), {
         suppressMessages(
-          .profile_create(profile = "test_a-bc")
+          expect_message(
+            .profile_create(
+              profile = "test_a-bc",
+              silent = FALSE
+            ),
+            "Added the following profile: test_a-bc"
+          )
         )
-      )
-      .test_set()
+        suppressMessages(
+          expect_message(
+            .profile_create(
+              profile = "test_a-bc",
+              silent = FALSE
+            ),
+            "projr profile test_a-bc already exists"
+          )
+        )
+        expect_false(
+          suppressMessages(
+            .profile_create(profile = "test_a-bc")
+          )
+        )
+      })
 
       # test creating profile
       # -----------------------
@@ -125,7 +124,6 @@ test_that("projr_profile_get, _set and _create work", {
       .profile_delete(projr_profile_get())
       expect_false(file.exists("_projr-xyz.yml"))
       Sys.unsetenv("PROJR_PROFILE")
-      .test_unset()
     },
     quiet = TRUE,
     force = TRUE
