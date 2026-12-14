@@ -630,8 +630,9 @@ test_that("a stale production build preserves the winning publication byte for b
     local({
       acquire <- .pub_claim
       local_mocked_bindings(.pub_claim = function(...) {
-        # A nested dev build must leave the outer preflight observations intact.
-        projr_build_dev(scripts = character(), project = loser)
+        # A nested build in a different checkout must preserve the outer
+        # preflight. The publishing checkout still holds its build lock.
+        projr_build_dev(scripts = character(), project = winner)
         fs::file_move(saved, archive)
         acquire(...)
       })
