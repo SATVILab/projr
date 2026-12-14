@@ -4,6 +4,10 @@ Thank you for your interest in contributing to `projr`.
 
 ## Reporting bugs and requesting features
 
+- Report vulnerabilities privately as described in
+  [SECURITY.md](https://satvilab.github.io/projr/SECURITY.md). Remove
+  tokens, private data and identifying paths from public examples,
+  configuration snippets and logs.
 - Please check [existing
   issues](https://github.com/SATVILab/projr/issues) before opening a new
   one.

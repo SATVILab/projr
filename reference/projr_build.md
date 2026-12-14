@@ -117,15 +117,15 @@ projr_build_patch(
 
 - archive_github:
 
-  `TRUE`,`FALSE` orcharacter vector of directory labels. If `TRUE`, then
-  all directories (`raw-data`, `output`, etc) are uploaded to a GitHub
-  release named `archive` as versioned files (e.g. `output-v0.1.2.zip`).
-  If `FALSE`, then no directories are uploaded. If a character vector,
-  then only the directories specified are uploaded. Default is `FALSE`.
-  Ignored if a release named `archive` is already selected under
-  `build.dest` in the `projr` configuration file. Otherwise,
-  `remotes.github.archive` is registered in `_projr.yml` if absent,
-  without adding it to `build.dest`.
+  `TRUE`, `FALSE` or a character vector of directory labels. If `TRUE`,
+  then all directories (`raw-data`, `output`, etc) are uploaded to a
+  GitHub release named `archive` as versioned files (e.g.
+  `output-v0.1.2.zip`). If `FALSE`, then no directories are uploaded. If
+  a character vector, then only the directories specified are uploaded.
+  Default is `FALSE`. Ignored if a release named `archive` is already
+  selected under `build.dest` in the `projr` configuration file.
+  Otherwise, `remotes.github.archive` is registered in `_projr.yml` if
+  absent, without adding it to `build.dest`.
 
 - archive_local:
 
@@ -215,8 +215,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-build/.projr/.snapshot-6f54cb…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-build/.projr/.snapshot-6f54cb…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-build/.projr/.snapshot-746cb2…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-build/.projr/.snapshot-746cb2…
 #> 
 #> • Setting build version to 0.0.1
 #> 
@@ -227,8 +227,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-build/.projr/.snapshot-b7af75…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-build/.projr/.snapshot-b7af75…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-build/.projr/.snapshot-63d2aa…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-build/.projr/.snapshot-63d2aa…
 #> 
 #> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.

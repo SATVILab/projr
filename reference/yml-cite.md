@@ -71,9 +71,8 @@ projr_yml_cite_set_default(
 
 - simplify_default:
 
-  logical. If `TRUE`, then if all the settings are the same and equl to
-  the default (`FALSE`), then the settings are not recorded in the
-  `projr` configuration file (as the default will be equal to it).
+  logical. If `TRUE`, omit the citation settings from the configuration
+  file when they all have their default value (`FALSE`).
 
 - profile:
 

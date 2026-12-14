@@ -101,6 +101,7 @@ a destination's publication claim.</p>
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="co"># Needs a stale checkout lock left by an interrupted build</span></span></span>
 <span class="r-in"><span><span class="va">token</span> <span class="op">&lt;-</span> <span class="fu">projr_build_unlock</span><span class="op">(</span>project <span class="op">=</span> <span class="st">"."</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="co"># After checking that the writer has stopped:</span></span></span>
 <span class="r-in"><span><span class="fu">projr_build_unlock</span><span class="op">(</span>project <span class="op">=</span> <span class="st">"."</span>, confirm <span class="op">=</span> <span class="va">token</span><span class="op">)</span></span></span>

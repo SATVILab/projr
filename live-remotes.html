@@ -54,13 +54,13 @@
 <th>Local fixtures</th>
 <th>S3 and Hugging Face</th>
 </tr></thead><tbody><tr><td><code>smoke</code></td>
-<td>A single checkout builds, publishes and restores after moving directories. Direct-input fixtures compare copy and direct reads.</td>
+<td>A single checkout moves directories, then restores pinned and current inputs with an empty cache. Direct-input fixtures compare copy and direct reads.</td>
 <td>Publish and restore one build</td>
 </tr><tr><td><code>standard</code></td>
 <td>Adds dependent compendium builds and broader local publishing and restore coverage.</td>
 <td>Publish two versions and restore both the pinned and current version</td>
 </tr><tr><td><code>comprehensive</code></td>
-<td>Additional build, renderer, recovery and archive cases</td>
+<td>Adds shared staging, stage reuse, renderer checks, interrupted publication and local versus cloned replay.</td>
 <td>Check that restoration protects local changes until explicitly cleared</td>
 </tr></tbody></table><p>Select the same tier on the command line or in Actions. Put Pandoc 2.8 or newer on <code>PATH</code> for the standard and comprehensive Bookdown checks, and Quarto for the comprehensive renderer checks. The Actions job sets up the renderers for the selected tier. The test output reports skipped cases.</p>
 <p>The optional backends below run real service I/O. Choose <code>all</code> in Actions to run all four jobs, with inputs and credentials supplied for the hosted services.</p>

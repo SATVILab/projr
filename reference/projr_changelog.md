@@ -50,8 +50,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-changelog/.projr/.snapshot-a5…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-changelog/.projr/.snapshot-a5…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-changelog/.projr/.snapshot-ad…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-changelog/.projr/.snapshot-ad…
 #> 
 #> • Setting build version to 0.0.1
 #> 
@@ -62,8 +62,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-changelog/.projr/.snapshot-7b…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-changelog/.projr/.snapshot-7b…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-changelog/.projr/.snapshot-95…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-changelog/.projr/.snapshot-95…
 #> 
 #> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
@@ -71,7 +71,7 @@ projr_build_patch(msg = "First build", project = dir)
 cat(projr_changelog(), sep = "\n")
 #> # CHANGELOG
 #> 
-#> - Patch (v0.0.1): runner (2026-12-14 17:34:58)
+#> - Patch (v0.0.1): runner (2026-12-14 17:41:59)
 #>   - First build
 # }
 setwd(old_wd)

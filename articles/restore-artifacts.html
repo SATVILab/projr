@@ -205,12 +205,10 @@ reachable from this machine, for example on a shared drive.</p>
 <div class="section level3">
 <h3 id="when-builds-share-the-same-inputs">When builds share the same inputs<a class="anchor" aria-label="anchor" href="#when-builds-share-the-same-inputs"></a>
 </h3>
-<p>For example, the Tutu analysis used the same four raw input files in
-v0.2.0 and v0.6.1. Its checkout records v0.2.0 as the first build with
-that file list. Its GitHub archive first recorded the list at v0.6.1.
-You can see both records in the <a href="https://github.com/MiguelRodo/comp-upskilling/blob/8d9e476fa7d73794a882f39a7f3b22d2e74172d0/.projr/manifests/raw-data/versions.csv" class="external-link">checkout’s
-version history</a> and the <a href="https://github.com/MiguelRodo/comp-upskilling/releases/tag/archive" class="external-link">release’s
-<code>manifest.zip</code></a>.</p>
+<p>Suppose you use the same four raw input files in v0.2.0 and v0.6.1,
+but only start archiving them on GitHub at v0.6.1. The checkout’s
+<code>.projr/manifests/raw-data/versions.csv</code> first records that
+file list at v0.2.0. The archive’s history starts at v0.6.1.</p>
 <p>In a checkout containing those builds, this comparison returns zero
 changed files.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">

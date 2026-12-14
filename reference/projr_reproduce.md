@@ -143,6 +143,7 @@ or
 
 ``` r
 if (FALSE) { # \dontrun{
+# Runs project code and needs a completed build for comparison
 edited <- projr_reproduce()
 subset(edited$inputs$files, status != "identical")
 edited$outputs$exact

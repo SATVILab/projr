@@ -37,6 +37,7 @@ versions come from the study and system libraries.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Writes a lockfile for an analysis and can require network access
 projr_packages_snapshot()
 } # }
 ```

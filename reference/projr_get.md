@@ -135,8 +135,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get/.projr/.snapshot-7c1eb3fa…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get/.projr/.snapshot-7c1eb3fa…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get/.projr/.snapshot-726ba837…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get/.projr/.snapshot-726ba837…
 #> 
 #> • Setting build version to 0.0.1
 #> 
@@ -147,8 +147,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get/.projr/.snapshot-43894f75…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get/.projr/.snapshot-43894f75…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get/.projr/.snapshot-c8b77994…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get/.projr/.snapshot-c8b77994…
 #> 
 #> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
@@ -158,7 +158,7 @@ out <- file.path(tempdir(), "projr-example-get-out")
 projr_get_local(path = dir, label = "output", out = out)
 #> ✔ Verified output for build v0.0.1
 #>                                         output 
-#> "/tmp/RtmpxHAEpc/projr-example-get-out/output" 
+#> "/tmp/RtmpaBuXPW/projr-example-get-out/output" 
 unlink(out, recursive = TRUE)
 # }
 setwd(old_wd)

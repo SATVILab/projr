@@ -46,6 +46,7 @@ remain available after an error. Retry to pick up what is still missing.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Downloads packages and changes the active R library
 projr_packages_restore()
 projr_packages_install()
 } # }

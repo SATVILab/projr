@@ -21,7 +21,14 @@ The path to AGENTS.md, invisibly.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+dir <- tempfile()
+dir.create(dir)
+old_wd <- setwd(dir)
+file.create("_projr.yml")
+#> [1] TRUE
 projr_agentsmd_add_projify()
-} # }
+file.exists("AGENTS.md")
+#> [1] TRUE
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
 ```

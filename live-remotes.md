@@ -19,9 +19,9 @@ accounts, tokens or remote setup.
 
 | Tier | Local fixtures | S3 and Hugging Face |
 |----|----|----|
-| `smoke` | A single checkout builds, publishes and restores after moving directories. Direct-input fixtures compare copy and direct reads. | Publish and restore one build |
+| `smoke` | A single checkout moves directories, then restores pinned and current inputs with an empty cache. Direct-input fixtures compare copy and direct reads. | Publish and restore one build |
 | `standard` | Adds dependent compendium builds and broader local publishing and restore coverage. | Publish two versions and restore both the pinned and current version |
-| `comprehensive` | Additional build, renderer, recovery and archive cases | Check that restoration protects local changes until explicitly cleared |
+| `comprehensive` | Adds shared staging, stage reuse, renderer checks, interrupted publication and local versus cloned replay. | Check that restoration protects local changes until explicitly cleared |
 
 Select the same tier on the command line or in Actions. Put Pandoc 2.8
 or newer on `PATH` for the standard and comprehensive Bookdown checks,

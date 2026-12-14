@@ -81,6 +81,7 @@ files before deletion.
 
 ``` r
 if (FALSE) { # \dontrun{
+# Needs a registered archive and deletes files after confirmation
 plan <- projr_remote_prune("local:archive", keep_last = 3L)
 projr_remote_prune("local:archive", keep_last = 3L, confirm = plan$token)
 # If the confirmed operation was interrupted

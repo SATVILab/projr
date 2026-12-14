@@ -91,8 +91,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ── Output Build: Pre-Build Preparation ─────────────────────────────────────────
 #> • Checking project configuration
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get-check/.projr/.snapshot-aa…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get-check/.projr/.snapshot-aa…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get-check/.projr/.snapshot-87…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get-check/.projr/.snapshot-87…
 #> 
 #> • Setting build version to 0.0.1
 #> 
@@ -103,14 +103,14 @@ projr_build_patch(msg = "First build", project = dir)
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get-check/.projr/.snapshot-c7…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-get-check/.projr/.snapshot-c7…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get-check/.projr/.snapshot-3d…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-get-check/.projr/.snapshot-3d…
 #> 
 #> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 projr_get_check("local", path = dir, label = "output", verify = TRUE)
-#> ✔ output [project:/tmp/RtmpxHAEpc/projr-example-get-check]: verified
+#> ✔ output [project:/tmp/RtmpaBuXPW/projr-example-get-check]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -122,7 +122,7 @@ projr_get_check("local", path = dir, label = "output", verify = TRUE)
 #> 
 #> $directories
 #>    label                                         archive version manifest
-#> 1 output project:/tmp/RtmpxHAEpc/projr-example-get-check  v0.0.1     TRUE
+#> 1 output project:/tmp/RtmpaBuXPW/projr-example-get-check  v0.0.1     TRUE
 #>   available verified   status detail
 #> 1      TRUE     TRUE verified       
 #> 

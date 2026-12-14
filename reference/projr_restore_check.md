@@ -112,8 +112,8 @@ projr_build_patch(msg = "First build", project = dir)
 #> ℹ Local base: none, proposed: v0.0.1 (base_version_not_behind).
 #> ℹ local.archive: empty, check passed
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-restore-check/.projr/.snapsho…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-restore-check/.projr/.snapsho…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-restore-check/.projr/.snapsho…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-restore-check/.projr/.snapsho…
 #> 
 #> • Setting build version to 0.0.1
 #> 
@@ -124,15 +124,15 @@ projr_build_patch(msg = "First build", project = dir)
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
 #> • Snapshotting R dependencies with pak
-#> ℹ Creating lockfile /tmp/RtmpxHAEpc/projr-example-restore-check/.projr/.snapsho…
-#> ✖ Creating lockfile /tmp/RtmpxHAEpc/projr-example-restore-check/.projr/.snapsho…
+#> ℹ Creating lockfile /tmp/RtmpaBuXPW/projr-example-restore-check/.projr/.snapsho…
+#> ✖ Creating lockfile /tmp/RtmpaBuXPW/projr-example-restore-check/.projr/.snapsho…
 #> 
-#> ℹ Updating local destination '/tmp/RtmpxHAEpc/projr-example-restore-check/_archive'
+#> ℹ Updating local destination '/tmp/RtmpaBuXPW/projr-example-restore-check/_archive'
 #> Warning: R package snapshot pre failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> Warning: R package snapshot post failed (pak): ! error in pak subprocess Caused by error: ! Could not solve package dependencies: * projr: Can't find package called projr.
 #> ✔ Build completed successfully
 projr_restore_check(destination = "archive", verify = TRUE)
-#> ✔ raw-data [local:/tmp/RtmpxHAEpc/projr-example-restore-check/_archive]: verified
+#> ✔ raw-data [local:/tmp/RtmpaBuXPW/projr-example-restore-check/_archive]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -144,7 +144,7 @@ projr_restore_check(destination = "archive", verify = TRUE)
 #> 
 #> $directories
 #>      label                                                    archive version
-#> 1 raw-data local:/tmp/RtmpxHAEpc/projr-example-restore-check/_archive  v0.0.1
+#> 1 raw-data local:/tmp/RtmpaBuXPW/projr-example-restore-check/_archive  v0.0.1
 #>   manifest available verified   status detail
 #> 1     TRUE      TRUE     TRUE verified       
 #> 
