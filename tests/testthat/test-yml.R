@@ -674,3 +674,39 @@ test_that(".yml_merge keeps sequences of mappings, replacing lower ones whole", 
     list(list(name = "C"))
   )
 })
+
+test_that("profile mappings merge settings and replace whole selections", {
+  shared <- list(
+    settings = list(parallel = list(enabled = TRUE, workers = 2)),
+    build = list(
+      dest = list(first = TRUE, second = TRUE),
+      source = list(incoming = TRUE)
+    ),
+    files = list(
+      raw = list(paths = list(one = "a", two = "b"), missing = "error")
+    )
+  )
+  profile <- list(build = list(source = list(backup = TRUE)))
+  local <- list(
+    settings = list(parallel = list(workers = 4)),
+    build = list(dest = list(first = TRUE)),
+    files = list(raw = list(paths = list(three = "c")))
+  )
+  merged <- .yml_merge(shared, profile, local)
+  expect_identical(merged$settings$parallel, list(enabled = TRUE, workers = 4))
+  expect_identical(merged$build$dest, local$build$dest)
+  expect_identical(merged$build$source, profile$build$source)
+  expect_identical(merged$files$raw$paths, local$files$raw$paths)
+  expect_identical(merged$files$raw$missing, "error")
+  local$build$source <- list()
+  expect_identical(.yml_merge(shared, profile, local)$build$source, list())
+})
+
+test_that("a mapping can override a scalar at either lower layer", {
+  scalar <- list(x = FALSE)
+  first <- list(x = list(one = 1))
+  second <- list(x = list(two = 2))
+  expect_identical(.yml_merge(scalar, first, list()), first)
+  expect_identical(.yml_merge(first, scalar, second)$x, list(one = 1, two = 2))
+  expect_identical(.yml_merge(scalar, scalar, second), second)
+})
