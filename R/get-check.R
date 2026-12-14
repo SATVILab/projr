@@ -45,7 +45,7 @@
 #'   "analysis.R"
 #' )
 #' \donttest{
-#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 #' # Builds take a few seconds
 #' projr_build_patch(msg = "First build", project = dir)
 #' projr_get_check("local", path = dir, label = "output", verify = TRUE)
@@ -113,7 +113,7 @@ projr_get_check <- function(type, ..., verify = FALSE) {
 #' dir.create("_raw_data")
 #' writeLines("a,b", "_raw_data/data.csv")
 #' \donttest{
-#' \dontshow{old_opt <- options(projr.supervise = FALSE)}
+#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 #' # Builds take a few seconds
 #' projr_build_patch(msg = "First build", project = dir)
 #' projr_restore_check(destination = "archive", verify = TRUE)

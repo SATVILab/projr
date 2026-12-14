@@ -197,7 +197,7 @@ writeLines(
 )
 
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE)}
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 # Run analysis.R, bump the patch version and move its output to _output
 projr_build_patch(msg = "First build", project = dir)
 projr_version_get()

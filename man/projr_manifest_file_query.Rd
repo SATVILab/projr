@@ -138,7 +138,7 @@ writeLines(
   "analysis.R"
 )
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE)}
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 # Builds take a few seconds
 projr_build_patch(msg = "First build", project = dir)
 version <- projr_version_get()

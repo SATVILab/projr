@@ -53,7 +53,7 @@ writeLines(
   "analysis.R"
 )
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE)}
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 projr_build_dev(project = dir)
 projr_log_view()
 \dontshow{options(old_opt)}

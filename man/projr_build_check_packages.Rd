@@ -56,7 +56,9 @@ writeLines(
   "_projr.yml"
 )
 
+\dontshow{old_opt <- options(repos = character())}
 projr_build_check_packages()
+\dontshow{options(old_opt)}
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
 }

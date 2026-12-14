@@ -78,7 +78,7 @@ projr_yml_dest_add_local("archive", content = c("raw-data", "output"), path = "_
 dir.create("_raw_data")
 writeLines("a,b", "_raw_data/data.csv")
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE)}
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 # Builds take a few seconds
 projr_build_patch(msg = "First build", project = dir)
 # Delete the raw data, then restore it from the archive

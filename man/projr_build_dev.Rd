@@ -133,7 +133,7 @@ writeLines(
 )
 
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE)}
+\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
 # Run analysis.R; the output stays in staging
 projr_build_dev(project = dir)
 projr_path_get("output", "result.txt")
