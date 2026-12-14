@@ -5,6 +5,11 @@ on:
     # Weekly offline check (Mondays 05:00 UTC)
     - cron: '0 5 * * 1'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -20,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
@@ -48,6 +54,11 @@ jobs:
             PROJR_AUTO_INSTALL=false PROJR_TEST_LIVE_GITHUB=false \
             PROJR_TEST_RENV=false \
             Rscript --vanilla .github/scripts/test-offline.R "${{ matrix.suite }}"
+          if [[ "${{ matrix.suite }}" == testthat ]]; then
+            echo "Full offline suite at $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            sed 's/^/    /' test-results/full-totals.json >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
