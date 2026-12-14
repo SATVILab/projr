@@ -112,8 +112,6 @@ projr_env_set <- function(file = NULL) {
   if (!output_run) {
     return(invisible(FALSE))
   }
-  # check implied remotes
-  .build_check_auth_remote()
   .build_env_file_required_check()
   invisible(TRUE)
 }
