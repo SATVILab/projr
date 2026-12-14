@@ -45,13 +45,7 @@ projr_ignore_auto <- function() {
 
 .ignore_state <- new.env(parent = emptyenv())
 
-.ignore_auto <- function(
-  archive_local,
-  documents = character(),
-  announce = FALSE
-) {
-  previous <- setwd(.path_get())
-  on.exit(setwd(previous))
+.ignore_auto_documents <- function(documents) {
   configured <- .ignore_auto_configured_scripts()
   documents <- c(
     documents,
@@ -61,9 +55,19 @@ projr_ignore_auto <- function() {
     .ignore_auto_scripts_documents(),
     .scripts_expand_patterns(configured, select = TRUE)
   )
-  documents <- documents[
+  documents[
     tolower(tools::file_ext(documents)) %in% names(.document_engines)
   ]
+}
+
+.ignore_auto <- function(
+  archive_local,
+  documents = character(),
+  announce = FALSE
+) {
+  previous <- setwd(.path_get())
+  on.exit(setwd(previous))
+  documents <- .ignore_auto_documents(documents)
   .cli_debug("Updating .gitignore and .Rbuildignore with projr-managed ignores")
   # Collect additions from the same helpers used for individual render updates.
   old <- .ignore_state$pending
@@ -564,7 +568,7 @@ projr_ignore_auto <- function() {
 # Ignore outputs beside document sources, including nested sources.
 # ========================================================================
 
-.ignore_auto_document_outputs <- function(scripts) {
+.ignore_auto_document_outputs <- function(scripts, preview = FALSE) {
   root <- .path_get()
   scripts <- unique(as.character(fs::path_abs(
     as.character(scripts),
@@ -625,7 +629,14 @@ projr_ignore_auto <- function() {
   files <- fs::path_rel(unique(c(files, intermediates)), start = root)
   files <- setdiff(files, .ignore_document_sources(scripts))
   directories <- fs::path_rel(unique(directories), start = root)
-  .ignore_auto_file_git(c(paste0("/", files), paste0("/", directories, "/")))
+  rules <- c(
+    paste0("/", files, recycle0 = TRUE),
+    paste0("/", directories, "/", recycle0 = TRUE)
+  )
+  if (preview) {
+    return(rules)
+  }
+  .ignore_auto_file_git(rules)
   .ignore_auto_file_rbuild(files)
   .ignore_auto_dir_rbuild(directories)
   invisible(TRUE)

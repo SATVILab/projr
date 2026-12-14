@@ -1000,6 +1000,7 @@ projr_build_dev <- function(
   if (output_run) {
     .build_exit_if_behind_upstream(output_run)
   }
+  .build_files_preflight_raw(sources, output_run)
   .source_check_download_tokens(sources)
   .build_pre_remotes_prepare(
     bump_component = bump_component,

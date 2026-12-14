@@ -1218,16 +1218,16 @@
 }
 
 .git_branch_get_git <- function() {
-  branch <- system2(
+  # A new checkout has a branch name even before its first commit.
+  result <- processx::run(
     "git",
-    args = c("rev-parse", "--abbrev-ref", "HEAD"),
-    stdout = TRUE,
-    stderr = FALSE
+    c("symbolic-ref", "--quiet", "--short", "HEAD"),
+    error_on_status = FALSE
   )
-  if (length(branch) == 0 || !nzchar(branch)) {
-    return(NULL)
+  if (result$status == 0L) {
+    return(trimws(result$stdout))
   }
-  branch
+  if (result$status == 1L) "HEAD"
 }
 
 .git_branch_get_gert <- function() {

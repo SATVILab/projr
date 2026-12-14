@@ -250,3 +250,116 @@ test_that("automatic Quarto previews use local project files without running ins
   expect_length(p$ignored, 0L)
   expect_false(dir.exists("web"))
 })
+
+test_that("a plan does not pass checkout Git settings to local probes", {
+  skip_if_not(nzchar(Sys.which("git")))
+  withr::local_dir(withr::local_tempdir())
+  processx::run("git", c("init", "--quiet"))
+  processx::run("git", c("symbolic-ref", "HEAD", "refs/heads/analysis"))
+  expect_identical(.git_branch_get_git(), "analysis")
+  withr::local_envvar(c(GIT_TRACE = NA, PROJR_PROFILE = NA))
+  writeLines("build: {steps: [], git: false}", "_projr.yml")
+  writeLines("build: {restrictions: {branch: false}}", "_projr-lab.yml")
+  writeLines(
+    c(
+      paste0("GIT_TRACE=", file.path(getwd(), "trace.log")),
+      "PROJR_PROFILE=lab"
+    ),
+    "_environment"
+  )
+  writeLines("local", "notes.csv")
+  writeLines("# Report", "report.Rmd")
+  writeLines("generated", "report.html")
+  capture.output(p <- projr_build_plan())
+  expect_false(file.exists("trace.log"))
+  expect_identical(Sys.getenv("PROJR_PROFILE"), "")
+  expect_true(any(grepl("restricted on all branches", p$blocked)))
+  expect_equal(p$ignored, "notes.csv")
+  expect_false(file.exists(".gitignore"))
+})
+
+test_that("plans distinguish filtered inputs, stage cleanup and remote checks", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c(
+      "files: {raw: [a.csv, b.csv]}",
+      "remotes: {local: {store: {path: upstream}, mirror: {path: downstream, structure: cas}}}",
+      "build:",
+      "  git: false",
+      "  steps: []",
+      "  source: {store: {content: {files-raw: {files: [a.csv]}}}}",
+      "  dest: {mirror: {content: files-raw}}",
+      "  restrictions: {not_behind_remote: [store]}",
+      "dev: {clear-old-builds: true, clear-staging: false}"
+    ),
+    "_projr.yml"
+  )
+  writeLines("local", "b.csv")
+  text <- capture.output(p <- projr_build_plan())
+  expect_false(any(grepl("Remove files absent|files-raw is missing", text)))
+  expect_equal(p$version_checks$local, "store")
+  expect_identical(p$destinations[["local:mirror"]]$strategy, "cas")
+  expect_identical(p$files[["files-raw"]]$paths, "a.csv")
+  expect_identical(p$files[["files-raw"]]$excluded, "b.csv")
+  expect_output(
+    dev <- projr_build_plan("dev"),
+    "remove other unprotected version folders"
+  )
+  expect_true(dev$clear_old_builds)
+  expect_false(dev$clear_staging)
+  expect_false(dir.exists("upstream"))
+  expect_false(dir.exists("downstream"))
+})
+
+test_that("known missing inputs stop preparation and unavailable interpreters are visible", {
+  withr::local_dir(withr::local_tempdir())
+  withr::local_envvar(c(PROJR_PYTHON = NA))
+  writeLines(
+    c(
+      "files: {raw: survey.csv}",
+      "build: {steps: [], git: false}"
+    ),
+    "_projr.yml"
+  )
+  writeLines(
+    "settings: {r: {path: absent/Rscript}, python: {path: absent/python, version: '>= 3'}}",
+    "_projr-local.yml"
+  )
+  capture.output(p <- projr_build_plan())
+  for (item in c("survey.csv", "Python", "settings.r.path")) {
+    expect_true(any(grepl(item, p$blocked, fixed = TRUE)))
+  }
+  unlink("_projr-local.yml")
+  local_mocked_bindings(.packages_prepare = function(...) {
+    stop("reached package installation")
+  })
+  expect_error(projr_build_patch(project = getwd()), "survey.csv")
+  expect_false(file.exists("VERSION"))
+})
+
+test_that("preview shows script groups inside a pipeline and GitHub release details", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c(
+      "directories: {output: {path: results}}",
+      'remotes: {github: {archive: {repo: org/research, tag: "release-@version", prefix: files}}}',
+      "settings: {parallel: {enabled: true, workers: 2}}",
+      "build:",
+      "  steps: [{pipeline: fit}, final.R]",
+      "  git: false",
+      "  dest: {archive: {content: output}}",
+      "  restrictions: {not_behind_remote: false}",
+      "pipelines: {fit: {steps: [{parallel: [one.R, two.R]}]}}"
+    ),
+    "_projr.yml"
+  )
+  file.create("one.R", "two.R", "final.R")
+  text <- capture.output(p <- projr_build_plan())
+  expect_match(
+    p$destinations[["github:archive"]]$path,
+    "org/research.*release-v0.0.1.*files"
+  )
+  expect_length(p$version_checks, 0L)
+  expect_true(any(grepl("Parallel scripts .*concurrent", text)))
+  expect_false(any(grepl("Check remote version", text)))
+})

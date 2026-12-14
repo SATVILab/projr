@@ -54,7 +54,7 @@ projr_build_plan <- function(
   on.exit(restore(), add = TRUE, after = FALSE)
   bump_component <- .build_output_get_bump_component(bump_component)
   mode <- .pipeline_mode(bump_component)
-  restore_env <- .build_env_start(ignore = FALSE)
+  restore_env <- .build_env_start(ignore = FALSE, preview = TRUE)
   on.exit(restore_env(), add = TRUE, after = FALSE)
   config <- .config_live(root, starter)
   if (!is.null(steps)) {
@@ -183,7 +183,11 @@ projr_build_plan <- function(
     pending,
     "publication.json"
   ))]
-  ignore <- .ignore_undeclared(.ignore_auto_ext_paths("git"))
+  generated <- .ignore_auto_document_outputs(
+    .ignore_auto_documents(documents),
+    preview = TRUE
+  )
+  ignore <- .ignore_undeclared(.ignore_auto_ext_paths("git"), generated)
   r <- .interpreter_settings("r")
   selected <- if (!is.null(steps)) {
     "argument"
@@ -220,9 +224,15 @@ projr_build_plan <- function(
     } else {
       .profile_get_source()
     },
-    tools = c(requirements$missing, if (isTRUE(requirements$missing_uv)) "uv"),
+    library = requirements$library,
+    missing_analysis = requirements$missing_analysis,
+    tools = c(
+      requirements$missing_tools,
+      if (isTRUE(requirements$missing_uv)) "uv"
+    ),
     staging = as.character(.dir_get_staging(profile = NULL)),
     clear_staging = clean,
+    clear_old_builds = production || .yml_dev_get_clear_old_builds(NULL),
     clear_output = clear,
     docs_collect = .build_docs_collect(),
     native_outputs = if (!.build_docs_collect()) {
@@ -255,6 +265,14 @@ projr_build_plan <- function(
         tryCatch(.git_publication_target()$tracking, error = function(e) NULL)
       }
     ),
+    version_checks = if (production) {
+      .build_version_targets(
+        bump_component,
+        archive_github,
+        archive_local,
+        always_archive
+      )$selected
+    },
     destinations = lapply(destinations, .plan_destination)
   )
   .plan_print(plan)
@@ -300,6 +318,21 @@ projr_build_plan <- function(
     check(.build_docs_check(engines, documents)),
     check(.yml_hooks_check_exist(NULL, if (production) "build" else "dev")),
     check(.build_git_preflight(production)),
+    check(.build_readme_hook_check(production)),
+    check(.build_check_restrictions(production)),
+    if (production) {
+      check(.build_git_check_build_record_ignored(
+        TRUE,
+        versions$release$desc[["run"]]
+      ))
+    },
+    check(.build_files_preflight_raw(sources, production)),
+    if (!is.null(.interpreter_settings("r")$path)) {
+      path <- .path_get(path.expand(.interpreter_settings("r")$path))
+      if (dir.exists(path) || file.access(path, 1L) != 0L) {
+        "No executable Rscript at settings.r.path."
+      }
+    },
     check(.build_env_check(production)),
     check(.source_check_download_tokens(sources)),
     unlist(
@@ -338,7 +371,8 @@ projr_build_plan <- function(
 }
 
 .plan_files <- function(clear) {
-  groups <- .yml_files_get()
+  groups <- .build_file_groups("raw")
+  configured <- .yml_files_get()
   lapply(stats::setNames(names(groups), names(groups)), function(label) {
     group <- groups[[label]]
     present <- .build_files_present(unname(group$paths))
@@ -347,13 +381,16 @@ projr_build_plan <- function(
       paths = group$paths,
       present = present,
       matches = group$matches,
-      excluded = if (length(group$matches)) {
-        .files_list(
-          names(group$matches),
-          .files_protected(NULL),
-          excluded = TRUE
-        )
-      },
+      excluded = union(
+        setdiff(configured[[label]]$paths, group$paths),
+        if (length(group$matches)) {
+          .files_list(
+            names(group$matches),
+            .files_protected(NULL),
+            excluded = TRUE
+          )
+        }
+      ),
       output = output,
       clear = if (output) clear else "never"
     )
@@ -391,8 +428,24 @@ projr_build_plan <- function(
   list(
     labels = c(dest$labels, dest$release_items),
     structure = target$structure,
-    path = target$path %||% target$prefix %||% target$title,
-    strategy = target$send$strategy,
+    path = switch(
+      dest$type,
+      local = target$path,
+      github = paste(
+        c(
+          target$repo %||% "configured repository",
+          target$title,
+          target$prefix
+        ),
+        collapse = " / "
+      ),
+      paste(c(target$bucket %||% target$repo, target$prefix), collapse = "/")
+    ),
+    strategy = if (identical(target$structure, "cas")) {
+      "cas"
+    } else {
+      target$send$strategy
+    },
     cue = target$send$cue
   )
 }

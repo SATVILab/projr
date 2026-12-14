@@ -167,6 +167,7 @@ projr_build_check_packages <- function(
     }
     if (
       .build_uses_python(engines, !output_run, stages) ||
+        !is.null(.interpreter_settings("python")$version) ||
         !is.null(.python_environment_settings())
     ) {
       # A configured executable can be a project script. Do not run it in a preview.

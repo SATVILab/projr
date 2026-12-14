@@ -1,5 +1,4 @@
-.build_preflight_destinations <- function(
-  proposed,
+.build_version_targets <- function(
   bump_component,
   archive_github,
   archive_local,
@@ -26,6 +25,24 @@
   } else {
     selected <- .build_restriction_titles(selection, archives)
   }
+  list(archives = archives, selected = selected)
+}
+
+.build_preflight_destinations <- function(
+  proposed,
+  bump_component,
+  archive_github,
+  archive_local,
+  always_archive
+) {
+  targets <- .build_version_targets(
+    bump_component,
+    archive_github,
+    archive_local,
+    always_archive
+  )
+  archives <- targets$archives
+  selected <- targets$selected
   # Capture the publication baseline before checking versions. A writer that
   # finishes between the two reads is detected here or under the publish claim.
   .pub_check_destinations(

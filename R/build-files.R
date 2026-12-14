@@ -33,14 +33,27 @@
   }
 }
 
-.build_files_check_missing <- function(class, output_run) {
+.build_files_preflight_raw <- function(sources, output_run) {
+  pending <- names(.source_by_label(Filter(
+    function(source) source$cue != "never",
+    sources
+  )))
+  # Defer warnings until the final check after fetching.
+  suppressWarnings(.build_files_check_missing("raw", output_run, pending))
+}
+
+.build_files_check_missing <- function(
+  class,
+  output_run,
+  pending = character()
+) {
   # A replay reports an absent output as a difference after collection.
   if (class == "output" && isTRUE(.build_user_state$current$replay)) {
     return(invisible(NULL))
   }
   groups <- .build_file_groups(class)
   labels <- names(groups)
-  for (label in labels[.files_class(labels) == class]) {
+  for (label in setdiff(labels[.files_class(labels) == class], pending)) {
     group <- groups[[label]]
     present <- .build_files_present(unname(group$paths))
     missing <- setdiff(group$paths, present)

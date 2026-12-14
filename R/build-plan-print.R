@@ -35,6 +35,8 @@
   }
   line("  Build tool installation: ", plan$install)
   show("Missing build tools (required before execution)", plan$tools)
+  show("Separate analysis library", plan$library)
+  show("Missing analysis packages", plan$missing_analysis)
   for (operation in names(plan$packages)) {
     action <- plan$packages[[operation]]
     if (!action$enabled) {
@@ -78,6 +80,15 @@
       paste("clear by pattern", paste(clean, collapse = ", "))
     }
   )
+  if (plan$clear_old_builds) {
+    line(
+      "    After success, remove ",
+      if (plan$mode == "dev") "other" else "all",
+      " unprotected version folders under ",
+      dirname(plan$staging),
+      "."
+    )
+  }
   if (!plan$docs_collect) {
     line("  Leave documents at native paths.")
     show("Native project output", plan$native_outputs)
@@ -107,8 +118,8 @@
     )
     if (length(files$matches)) {
       show("  Recheck matches at build time for", names(files$matches))
-      show("  Excluded", files$excluded)
     }
+    show("  Excluded", files$excluded)
     if (files$output && plan$mode == "dev") {
       line("    Scripts can overwrite these files in place.")
     }
@@ -163,7 +174,20 @@
     show("    Raw", c(step$inputs, step$input_files, step$files))
     show("    Output", c(step$outputs, step$output_files))
     show("    Pre hooks", step$pre)
+    scripts <- .parallel_groups(step$engines)
     for (i in seq_along(step$engines)) {
+      if (nzchar(scripts[[i]])) {
+        if (i == 1L || scripts[[i]] != scripts[[i - 1L]]) {
+          line(
+            "      Parallel scripts (",
+            plan$workers,
+            " workers, ",
+            if (plan$workers > 1L) "concurrent" else "sequential",
+            "). Following steps wait for every branch."
+          )
+        }
+        line("        Branch ", attr(step$engines[[i]], "parallel_branch"))
+      }
       line(
         "      ",
         names(step$engines)[i],
@@ -190,6 +214,12 @@
       paste(". Push to", plan$git$target %||% "(upstream required)")
     }
   )
+  for (type in names(plan$version_checks)) {
+    show(
+      paste("Check remote version at build time for", type),
+      plan$version_checks[[type]]
+    )
+  }
   for (key in names(plan$destinations)) {
     dest <- plan$destinations[[key]]
     line(
@@ -204,9 +234,12 @@
       ")"
     )
     line(
-      "    Check remote version and contents at build time. ",
+      "    Inspect contents at build time. Cue ",
+      dest$cue,
+      ". ",
       switch(
         dest$strategy,
+        cas = "Store missing content and record the new snapshot.",
         `sync-diff` = "Remove files absent from the new payload.",
         `sync-purge` = "If a purge is needed, remove the previous payload before uploading.",
         `upload-missing` = "Upload missing files only.",
