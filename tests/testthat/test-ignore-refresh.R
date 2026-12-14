@@ -20,6 +20,7 @@ test_that("only complete file suffixes generate root ignore rules", {
       scripts <- c(
         "parse.csv.R",
         "parse.csv.gz.R",
+        "parse.csv.zip.R",
         "study.pdf.qmd",
         "archive.json.R",
         "analysis.logbook.R",
@@ -33,6 +34,7 @@ test_that("only complete file suffixes generate root ignore rules", {
       visible <- c(
         scripts,
         inputs,
+        "analysis.Rproj",
         "report.knit.md.old",
         "study.csv.old",
         "analysis.R.old"
@@ -41,6 +43,9 @@ test_that("only complete file suffixes generate root ignore rules", {
         "data.csv",
         "result.knit.md",
         "private.csv.gz",
+        "patient.jsonl",
+        "survey.csv.zst",
+        "input.csv.zip",
         "patients.tsv.xz",
         "input.json.bz2",
         "model.rds.gz",
@@ -53,6 +58,9 @@ test_that("only complete file suffixes generate root ignore rules", {
           "private",
           "# Start of projr section",
           "/private.csv.gz",
+          "/patient.jsonl",
+          "/survey.csv.zst",
+          "/input.csv.zip",
           "/parse.csv.R",
           "/study.csv.old",
           "/surveys.csv.old",
@@ -85,7 +93,11 @@ test_that("only complete file suffixes generate root ignore rules", {
       rbuild <- function(path) {
         any(vapply(rules[nzchar(rules)], grepl, logical(1), x = path))
       }
-      expect_true(all(vapply(c(automatic, scripts[1]), rbuild, logical(1))))
+      expect_true(all(vapply(
+        c(automatic, scripts[1], "analysis.Rproj"),
+        rbuild,
+        logical(1)
+      )))
       expect_false(any(vapply(
         c(
           inputs,

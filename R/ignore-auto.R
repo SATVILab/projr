@@ -351,10 +351,10 @@ projr_ignore_auto <- function() {
   if (type == "git" && !.yml_settings_git_ignore_undeclared()) {
     return(character())
   }
-  data_suffixes <- c("csv", "tsv", "json", "rds", "RData")
+  data_suffixes <- c("csv", "tsv", "json", "jsonl", "rds", "RData")
   suffixes <- c(
     data_suffixes,
-    outer(data_suffixes, c(".gz", ".bz2", ".xz"), paste0),
+    outer(data_suffixes, c(".gz", ".bz2", ".xz", ".zip", ".zst"), paste0),
     "log",
     "aux",
     "out",
@@ -386,6 +386,7 @@ projr_ignore_auto <- function() {
     suffixes <- c(
       suffixes,
       "R",
+      "Rproj",
       "py",
       "sh",
       "yaml",
