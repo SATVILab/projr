@@ -546,7 +546,7 @@ projr_build_dev <- function(
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
   }
-  stage_files <- .build_files_preflight(
+  .build_files_preflight(
     engines,
     stages,
     !output_run,
@@ -714,6 +714,7 @@ projr_build_dev <- function(
           documents,
           version_run_on_list,
           sources = sources,
+          stages = stages,
           clear_staging = clear_staging
         )
         render_dirs <- if (any(!names(engines) %in% c("r", "python"))) {
@@ -781,7 +782,7 @@ projr_build_dev <- function(
           rendered,
           restore_project,
           .buildlog_get_pipeline(stage_state$decisions, pipeline_plan),
-          stage_files = stage_files,
+          stage_files = stage_state$files,
           quarto_profiles = .build_quarto_profiles(
             names(engines),
             args_by_engine
@@ -959,6 +960,7 @@ projr_build_dev <- function(
   documents,
   version_run_on_list,
   sources,
+  stages,
   clear_staging = TRUE
 ) {
   .cli_step("Checking project configuration")
@@ -1041,6 +1043,22 @@ projr_build_dev <- function(
   # run any pre-build hooks (backward compatible with build.script)
   # For dev builds, use dev.hooks; for production builds, use build.hooks
   .build_pre_hooks_run(.is_dev_build(bump_component))
+
+  # Hooks can add glob matches. Later stages can still supply missing files.
+  if (output_run && length(stages) && clear_output != "never") {
+    output <- .build_files_outputs()
+    if (length(output)) {
+      for (stage in stages) {
+        files <- .stage_files(
+          stage$file_patterns,
+          stage$id,
+          glob = TRUE,
+          required = FALSE
+        )
+        .files_check_stage_outputs(files, output)
+      }
+    }
+  }
 
   # Commit the checkout as it stands, before this build sets its version or
   # clears outputs: a failed build then leaves no commit claiming the version.

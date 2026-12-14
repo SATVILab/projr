@@ -104,10 +104,10 @@
   )
   .dir_check_overlaps(scripts = c(scripts, stage_files))
   if (readme) {
-    .files_check_readme(stage_files)
+    .build_readme_render_path(stage_files)
   }
   if (!length(.yml_files_get())) {
-    return(invisible(stage_files))
+    return(invisible(NULL))
   }
   .files_check(scripts = scripts, stage_files = stage_files)
   root <- .path_get()
@@ -142,25 +142,15 @@
       ))
     }
   }
-  invisible(stage_files)
-}
-
-.files_check_readme <- function(stage_files) {
-  .files_check_docs(
-    .readme_render_outputs(),
-    "README.Rmd",
-    stage_files,
-    resolve = TRUE
-  )
+  invisible(NULL)
 }
 
 .files_check_docs <- function(
   targets,
   producer = "Rendered output",
-  inputs = NULL,
+  paths = .files_paths(.yml_files_get()),
   resolve = FALSE
 ) {
-  paths <- c(.files_paths(.yml_files_get()), inputs)
   if (!length(paths) || !length(targets)) {
     return(invisible(NULL))
   }

@@ -690,6 +690,82 @@ test_that("README preflight resolves stage input aliases before hooks", {
   expect_identical(readLines("README.knit.md"), "original")
 })
 
+test_that("stage globs follow files supplied by hooks and earlier stages", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("original", "params-a.txt")
+  writeLines("writeLines('created', 'params-b.txt')", "pre.R")
+  writeLines("writeLines('ran', 'producer')", "prepare.R")
+  writeLines("writeLines('ran', 'consumer')", "run.R")
+  config <- c(
+    "pipelines:",
+    "  study:",
+    "    stages:",
+    "      prepare: {scripts: prepare.R, always-run: true}",
+    "      estimate:",
+    "        scripts: run.R",
+    "        files: ['params*.txt']",
+    "        always-run: true",
+    "build:",
+    "  git: false",
+    "  renv: never",
+    "  pipeline: study"
+  )
+  output <- "files: {output: {paths: [params-b.txt], missing: ignore}}"
+  writeLines(c(config, "  hooks: {pre: pre.R}", output), "_projr.yml")
+  for (policy in c("pre", "post")) {
+    expect_error(
+      projr_build_patch(project = root, clear_output = policy),
+      "Stage input.*params-b.txt.*output"
+    )
+    expect_false(file.exists("producer"))
+    expect_false(file.exists("consumer"))
+    expect_identical(readLines("params-a.txt"), "original")
+  }
+
+  writeLines(c(config, output), "_projr.yml")
+  writeLines("writeLines('created', 'params-b.txt')", "prepare.R")
+  expect_error(
+    projr_build_patch(project = root, clear_output = "post"),
+    "Stage input.*params-b.txt.*output"
+  )
+  expect_false(file.exists("consumer"))
+
+  writeLines(sub("params[*].txt", "*.knit.md", config), "_projr.yml")
+  writeLines("seed", "report.knit.md")
+  writeLines("# Study", "README.Rmd")
+  writeLines("writeLines('created', 'README.knit.md')", "prepare.R")
+  expect_error(projr_build_patch(project = root), "README.Rmd.*README.knit.md")
+  expect_true(file.exists("consumer"))
+  expect_identical(readLines("README.knit.md"), "created")
+})
+
+test_that("README preflight protects raw files behind nested companion links", {
+  skip_if(.is_test_select())
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  dir.create("raw")
+  dir.create("README_files")
+  if (!suppressWarnings(file.symlink("../raw", "README_files/figures"))) {
+    skip("symlinks unavailable")
+  }
+  writeLines("# Study", "README.Rmd")
+  writeLines("original", "raw/plot-1.png")
+  writeLines("writeLines('ran', 'marker')", "pre.R")
+  writeLines(
+    c(
+      "files: {raw: raw/plot-1.png}",
+      "build: {git: false, renv: never, scripts: [], hooks: {pre: pre.R}}"
+    ),
+    "_projr.yml"
+  )
+
+  expect_error(projr_build_patch(project = root), "README.Rmd.*raw/plot-1.png")
+  expect_false(file.exists("marker"))
+  expect_identical(readLines("raw/plot-1.png"), "original")
+})
+
 test_that("Quarto preflight ignores unselected markdown files inside docs", {
   skip_if(.is_test_select())
   root <- withr::local_tempdir()

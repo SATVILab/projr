@@ -151,9 +151,8 @@
     return(invisible(FALSE))
   }
   # A hook or script may have created README.Rmd after preflight.
-  .files_check_readme(stage_files)
+  readme <- .build_readme_render_path(stage_files)
   .cli_step("Rendering README.Rmd")
-  readme <- .readme_render_path()
   if (!.build_readme_rmd_render_detect_pkg_use()) {
     return(invisible(.build_user_call(
       .build_readme_rmd_render_impl,
@@ -172,21 +171,29 @@
   ))
 }
 
-.readme_render_outputs <- function() {
-  .path_get(paste0(
-    "README",
-    c(".md", ".knit.md", ".utf8.md", "_files", "_cache")
-  ))
+.build_readme_render_path <- function(stage_files) {
+  .readme_render_path(c(.files_paths(.yml_files_get()), stage_files))
 }
 
-.readme_render_path <- function() {
+.readme_render_path <- function(inputs = NULL) {
   root <- .path_get()
-  paths <- c(file.path(root, "README.Rmd"), .readme_render_outputs())
+  paths <- file.path(
+    root,
+    paste0(
+      "README",
+      c(".Rmd", ".md", ".knit.md", ".utf8.md", "_files", "_cache")
+    )
+  )
   .project_write_path(paths, root)
+  outputs <- paths[-1L]
   for (dir in paths[dir.exists(paths)]) {
     links <- fs::dir_ls(dir, recurse = TRUE, all = TRUE, type = "symlink")
-    if (length(links)) .project_write_path(links, root)
+    if (length(links)) {
+      .project_write_path(links, root)
+      outputs <- c(outputs, links)
+    }
   }
+  .files_check_docs(outputs, "README.Rmd", inputs, resolve = TRUE)
   as.character(paths[[1L]])
 }
 

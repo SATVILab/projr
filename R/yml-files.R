@@ -219,6 +219,26 @@ projr_path_get_files <- function(
   unique(c(unlist(selected, use.names = FALSE), hooks))
 }
 
+.files_check_stage_outputs <- function(
+  stage_files,
+  output = .build_files_outputs(),
+  root = fs::path_real(.path_get())
+) {
+  if (length(stage_files) && length(output)) {
+    inputs <- vapply(stage_files, .path_resolve_links, "", allow_broken = TRUE)
+    conflict <- tolower(file.path(root, output)) %in% tolower(inputs)
+    if (any(conflict)) {
+      stop(
+        "Stage input ",
+        output[conflict][[1L]],
+        " is also a declared output file.",
+        call. = FALSE
+      )
+    }
+  }
+  invisible(NULL)
+}
+
 .files_check <- function(profile = NULL, scripts = NULL, stage_files = NULL) {
   groups <- .yml_files_get(profile)
   if (!length(groups)) {
@@ -270,18 +290,7 @@ projr_path_get_files <- function(
   if (any(raw %in% output)) {
     stop("A file is declared as both raw and output.", call. = FALSE)
   }
-  if (length(stage_files) && length(output)) {
-    inputs <- vapply(stage_files, .path_resolve_links, "", allow_broken = TRUE)
-    conflict <- tolower(file.path(root, output)) %in% tolower(inputs)
-    if (any(conflict)) {
-      stop(
-        "Stage input ",
-        output[conflict][[1L]],
-        " is also a declared output file.",
-        call. = FALSE
-      )
-    }
-  }
+  .files_check_stage_outputs(stage_files, output, root)
   if (is.null(scripts)) {
     scripts <- .files_configured_scripts(profile)
   }
