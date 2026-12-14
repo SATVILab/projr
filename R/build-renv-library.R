@@ -343,7 +343,8 @@
     if (full_project) {
       inputs <- if (length(excluded)) {
         metadata <- .build_quarto_inspect(project, profile)
-        setdiff(as.character(metadata$files$input), excluded)
+        files <- as.character(metadata$files$input)
+        files[!.build_path_excluded(files, excluded, project)]
       } else {
         project
       }
@@ -367,7 +368,9 @@
       inputs <- .build_quarto_project_files(config)
     }
   }
-  inputs <- setdiff(inputs[file.exists(inputs)], excluded)
+  inputs <- inputs[
+    file.exists(inputs) & !.build_path_excluded(inputs, excluded, project)
+  ]
   length(inputs) > 0L &&
     "rmarkdown" %in%
       renv::dependencies(
