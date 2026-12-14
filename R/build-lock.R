@@ -111,8 +111,10 @@
 
 # Remove `.projr` only if this build created it and it is still empty.
 .build_lock_remove_empty_dir <- function(dir, created_dir) {
-  if (created_dir && !length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
-    unlink(dir, recursive = TRUE, expand = FALSE)
+  if (created_dir) {
+    # A newer writer may already own the directory. Only try a nonrecursive
+    # removal, with a trailing slash so a replacement file is left alone.
+    suppressWarnings(file.remove(paste0(dir, "/")))
   }
   invisible(NULL)
 }

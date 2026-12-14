@@ -455,7 +455,6 @@ test_that("a local destination is claimed for the whole publication", {
   )
   release()
   expect_false(file.exists(file.path(root, ".projr", "build.lock")))
-  expect_false(dir.exists(file.path(root, ".projr")))
 })
 
 test_that("legacy VERSION lines are kept and credentials removed", {

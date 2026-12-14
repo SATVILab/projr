@@ -45,18 +45,37 @@ test_that("a build inside the claiming build shares its claim", {
   expect_error(.build_lock_acquire(root), class = "projr_build_locked")
 })
 
-test_that("a claim removes the .projr folder it created only when empty", {
+test_that("a stale empty listing cannot delete a newer claim", {
   skip_if(.is_test_select())
-  root <- withr::local_tempdir()
-  release <- .build_lock_acquire(root)
-  expect_true(dir.exists(file.path(root, ".projr")))
-  release()
-  expect_false(dir.exists(file.path(root, ".projr")))
+  withr::local_envvar(PROJR_BUILD_LOCK = NA)
+  # Replay A's delayed cleanup after B acquires the directory. A's last
+  # listing saw an empty directory even though B now holds the claim.
+  cleanup <- .build_lock_remove_empty_dir
+  list.files <- function(...) character()
+  environment(cleanup) <- environment()
 
-  release <- .build_lock_acquire(root)
-  writeLines("keep", file.path(root, ".projr", "other"))
-  release()
-  expect_true(file.exists(file.path(root, ".projr", "other")))
+  for (claim in list(.build_lock_acquire, function(root) {
+    .pub_claim("local", root)
+  })) {
+    root <- withr::local_tempdir()
+    lock <- .build_lock_path(root)
+    release <- claim(root)
+    owner <- .build_lock_read(lock)
+    saved <- file.path(dirname(lock), "recovery", "saved")
+    fs::dir_create(dirname(saved))
+    writeLines("keep", saved)
+
+    cleanup(dirname(lock), TRUE)
+    expect_identical(.build_lock_read(lock), owner)
+    withr::with_envvar(
+      c(PROJR_BUILD_LOCK = NA),
+      expect_error(claim(root), class = "projr_build_locked")
+    )
+    release()
+    expect_false(file.exists(lock))
+    expect_identical(readLines(saved), "keep")
+    claim(root)()
+  }
 })
 
 test_that("a build stops before changing anything while another holds the claim", {
