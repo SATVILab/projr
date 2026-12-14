@@ -1614,7 +1614,17 @@ If two registered remotes publish the same label and `build.source` does
 not choose one, name it with `remote`. `version = "current"` restores
 this checkout’s recorded build, as
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
-does.
+does. Use `cue = "never"` to skip the request before remote discovery.
+With `"current"`, `cue = "if-empty"` fills missing file group members
+and skips populated directories.
+
+For a file group,
+`projr_source("files-raw", version = "current", files = "a.csv", conflict = "remote")`
+replaces only `a.csv`. The patterns match recorded paths in the
+checkout’s manifest. A current restore rejects directory filters,
+`from`, `root`, `"download-all"` and `"download-missing"` before
+installing files. Development project, URL and Zenodo sources accept
+only `"latest"` for both configured and one-off fetches.
 
 ``` r
 

@@ -292,8 +292,14 @@ builds), `inspect`, `strategy` and `conflict`.
   fetches outside a build (default `cue: if-change`), using
   `build.source` or the single registered remote publishing each label.
   Interactive conflicts ask keep/replace/cancel. `version = "current"`
-  delegates to
+  shares the restore path with
   [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md).
+  Match `files` against one file group’s checkout manifest and install
+  only those paths. Reject directory filters and path remapping before
+  restoring. For current restores, `if-empty` fills missing group
+  members and skips populated directories. Honour `never` before
+  discovery and validate effective version overrides before reading the
+  cache or fetching.
   [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md),
   [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
   and `projr_get_*()` share the get backend.
@@ -663,6 +669,13 @@ protected from cleanup and replay.
 - Keep user rules outside the managed block intact, including their
   ordering, duplicates and line endings. Seed editable `.vdoc.*` ignores
   during initialization and respect their removal on refresh.
+
+- Match complete file suffixes at the project root. Keep exempt inputs
+  visible under directories such as `surveys.csv`. During builds, report
+  newly ignored, untracked, undeclared root files once and include all
+  their names in the detailed log. Honour
+  `settings.git.ignore-undeclared: false`. Generate each complete ignore
+  file before replacing it and skip unchanged bytes.
 
 - When updating `.gitignore`, combine directory rules from active and
   inactive profiles per literal project-relative path. Apply the same

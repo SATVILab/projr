@@ -45,7 +45,7 @@ projr_source(
 
 - label:
 
-  Character. Directory labels to fetch. Defaults to each source's
+  Character. Directory or file group labels. Defaults to each source's
   selection, which is every declared raw directory unless `build.source`
   lists content.
 
@@ -60,14 +60,16 @@ projr_source(
   (`"1.2"`), an exact build (`"1.2.3"`), or `"current"` to restore the
   inputs recorded for this checkout's completed build (see
   [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)).
-  Defaults to the configured version, or `"latest"`. For URL and Zenodo
-  sources, use `"latest"` and select the checksum, record, concept or
-  draft in the remote definition.
+  Defaults to the configured version, or `"latest"`. Development
+  project, URL and Zenodo sources accept only `"latest"`. Pin a URL by
+  checksum or a Zenodo download by record in the remote definition.
 
 - cue:
 
   Character. `"if-change"` (the default here), `"always"`, `"if-empty"`
-  or `"never"`.
+  or `"never"`. With `version = "current"`, `"if-empty"` fills missing
+  file group members and skips populated directories. `"never"` skips
+  the request before remote discovery.
 
 - strategy:
 
@@ -98,6 +100,10 @@ projr_source(
   and `?` match within a folder, `**` across folders, and a leading `!`
   excludes. See the `content` settings in
   [`vignette("configuration")`](https://satvilab.github.io/projr/articles/configuration.md).
+  With `version = "current"`, `files` filters one file group using the
+  checkout's manifest. Only matching files can be replaced. This restore
+  keeps recorded paths and rejects `from`, `root`, directory filters and
+  the strategies `"download-all"` and `"download-missing"`.
 
 ## Value
 

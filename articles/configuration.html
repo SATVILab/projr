@@ -2131,7 +2131,18 @@ whether to keep the local files, replace them or cancel. Otherwise
 <code>conflict</code> decides. If two registered remotes publish the
 same label and <code>build.source</code> does not choose one, name it
 with <code>remote</code>. <code>version = "current"</code> restores this
-checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does.</p>
+checkout’s recorded build, as <code><a href="../reference/projr_restore.html">projr_restore()</a></code> does. Use
+<code>cue = "never"</code> to skip the request before remote discovery.
+With <code>"current"</code>, <code>cue = "if-empty"</code> fills missing
+file group members and skips populated directories.</p>
+<p>For a file group,
+<code>projr_source("files-raw", version = "current", files = "a.csv", conflict = "remote")</code>
+replaces only <code>a.csv</code>. The patterns match recorded paths in
+the checkout’s manifest. A current restore rejects directory filters,
+<code>from</code>, <code>root</code>, <code>"download-all"</code> and
+<code>"download-missing"</code> before installing files. Development
+project, URL and Zenodo sources accept only <code>"latest"</code> for
+both configured and one-off fetches.</p>
 <div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">projr</span><span class="fu">::</span><span class="fu"><a href="../reference/projr_source.html">projr_source</a></span><span class="op">(</span>label <span class="op">=</span> <span class="st">"raw-survey"</span>, conflict <span class="op">=</span> <span class="st">"remote"</span><span class="op">)</span></span></code></pre></div>
 </div>

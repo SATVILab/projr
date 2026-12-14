@@ -2165,9 +2165,14 @@ readable.</td>
 <code>true</code>, <code>false</code>
 </td>
 <td><code>true</code></td>
-<td>Adds extension-based <code>.gitignore</code> rules for undeclared
-root files. Declared directories and file groups with Git ignores
-disabled are always exempt.</td>
+<td>Matches complete suffixes without regard to case on undeclared root
+files, so <code>data.csv</code> and <code>private.csv.gz</code> stay out
+of Git and <code>parse.csv.R</code> stays visible. Includes
+<code>.gz</code>, <code>.bz2</code>, <code>.xz</code>, <code>.zip</code>
+and <code>.zst</code> compression for CSV, TSV, JSON, JSON Lines, RDS
+and RData files. Exempts directories and file groups with Git ignores
+disabled. Builds report newly ignored, untracked files and list them in
+the detailed log.</td>
 </tr>
 </tbody>
 </table>

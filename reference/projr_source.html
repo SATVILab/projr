@@ -118,7 +118,7 @@ Set <code>PROJR_CHECK_PATH_LENGTH=FALSE</code> to skip the check.</p>
 
 
 <dl><dt id="arg-label">label<a class="anchor" aria-label="anchor" href="#arg-label"></a></dt>
-<dd><p>Character. Directory labels to fetch. Defaults to each
+<dd><p>Character. Directory or file group labels. Defaults to each
 source's selection, which is every declared raw directory unless
 <code>build.source</code> lists content.</p></dd>
 
@@ -133,13 +133,15 @@ title or as <code>&lt;type&gt;:&lt;title&gt;</code> when the title is used by bo
 version (<code>"1.2"</code>), an exact build (<code>"1.2.3"</code>), or <code>"current"</code> to restore
 the inputs recorded for this checkout's completed build (see
 <code><a href="projr_restore.html">projr_restore()</a></code>). Defaults to the configured version, or <code>"latest"</code>.
-For URL and Zenodo sources, use <code>"latest"</code> and select the checksum,
-record, concept or draft in the remote definition.</p></dd>
+Development project, URL and Zenodo sources accept only <code>"latest"</code>.
+Pin a URL by checksum or a Zenodo download by record in the remote definition.</p></dd>
 
 
 <dt id="arg-cue">cue<a class="anchor" aria-label="anchor" href="#arg-cue"></a></dt>
 <dd><p>Character. <code>"if-change"</code> (the default here), <code>"always"</code>,
-<code>"if-empty"</code> or <code>"never"</code>.</p></dd>
+<code>"if-empty"</code> or <code>"never"</code>. With <code>version = "current"</code>, <code>"if-empty"</code> fills
+missing file group members and skips populated directories. <code>"never"</code>
+skips the request before remote discovery.</p></dd>
 
 
 <dt id="arg-strategy">strategy<a class="anchor" aria-label="anchor" href="#arg-strategy"></a></dt>
@@ -168,7 +170,11 @@ label. <code>from</code> is the remote's label (default: the configured one, els
 <code>label</code>). <code>root</code> is a folder inside it whose contents are installed
 without the <code>root</code> prefix. <code>files</code> lists globs relative to <code>root</code>: <code>*</code>
 and <code>?</code> match within a folder, <code>**</code> across folders, and a leading <code>!</code>
-excludes. See the <code>content</code> settings in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>.</p></dd>
+excludes. See the <code>content</code> settings in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>.
+With <code>version = "current"</code>, <code>files</code> filters one file group using the
+checkout's manifest. Only matching files can be replaced. This restore
+keeps recorded paths and rejects <code>from</code>, <code>root</code>, directory filters and
+the strategies <code>"download-all"</code> and <code>"download-missing"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
