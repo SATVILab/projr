@@ -202,7 +202,7 @@ including stage reuse, package preparation and remote deletion.
 
 ### Compendiums
 
-- Top-level `comp` holds `repos` (repos.list lines, passed verbatim to `repos clone --file` by `projr_comp_clone()`) and `projects` (each a directory name, or a mapping with `project`, `profile` and `build`: `dev` (default), `patch`, `minor` or `major`). A profile replaces either list whole. `projr_comp_run()` builds them sequentially, each through `callr` in its own directory with `PROJR_PROFILE` and `PROJR_RUN_CONFIG` cleared, passing `project = <root>`. Inputs between projects come from each project's `build.source` (`R/comp.R`).
+- Top-level `comp` holds `repos` (repos.list lines, passed verbatim to `repos clone --file` by `projr_comp_clone()`) and `projects` (each a directory name, or a mapping with `project`, `profile` and `build`: `dev` (default), `patch`, `minor` or `major`). A profile replaces either list whole. `projr_comp_run()` builds them sequentially, starting `Rscript` in each project's directory so its `.Rprofile` can select its libraries. Clear `PROJR_PROFILE` and `PROJR_RUN_CONFIG` and pass `project = <root>`. Inputs between projects come from each project's `build.source` (`R/comp.R`).
 
 ### Including directories in an output
 

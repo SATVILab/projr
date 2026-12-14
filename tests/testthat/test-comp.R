@@ -122,6 +122,31 @@ test_that("projr_comp_run needs approval and keeps to the compendium", {
   })
 })
 
+test_that("an early exit in the child profile stops the compendium", {
+  root <- .test_comp()
+  .build_project_approve(root)
+  home <- withr::local_tempdir()
+  writeLines("COMP_HOME=yes", file.path(home, ".Renviron"))
+  writeLines(
+    "quit(status = if (Sys.getenv('COMP_HOME') == 'yes') 0L else 1L)",
+    file.path(root, "A", ".Rprofile")
+  )
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    withr::local_envvar(c(
+      HOME = home,
+      R_USER = home,
+      R_ENVIRON_USER = "",
+      COMP_HOME = NA,
+      PROJR_PROFILE = ""
+    ))
+    expect_error(
+      projr_comp_run(),
+      "failed at A: Project build did not complete (exit status 0)",
+      fixed = TRUE
+    )
+  })
+})
+
 test_that("compendium reports read producer inputs across moves and retries", {
   skip_if(.is_test_cran())
   # Leave space for the versioned CAS locator in Windows checks.
@@ -133,6 +158,7 @@ test_that("compendium reports read producer inputs across moves and retries", {
   .build_project_approve(root)
   withr::local_envvar(c(
     PROJR_PROFILE = "",
+    R_PROFILE_USER = file.path(root, ".Rprofile"),
     R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)
   ))
   package <- getNamespaceInfo(asNamespace("projr"), "path")
