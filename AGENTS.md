@@ -473,7 +473,7 @@ Internal functions (`.` prefix) must **not** have `@export`.
 
 ### Commits / PRs
 
-- For a stable package release, merge its three-part `DESCRIPTION` version into `main`. The release workflow publishes the matching `vX.Y.Z` GitHub Release with the `R CMD build` source tarball. Tag pushes and the manual version/bump workflow also support publication. Keep released version tags fixed.
+- When publication resumes, follow [package release verification](.github/test-strategy.md#package-release-verification). A stable three-part version change on `main` or a matching tag push starts candidate checks. Publish only the tested tarball, keep released version tags fixed and use a fresh manual run for tag-only repair.
 
 - Make **minimal, surgical changes** — change as few lines as possible.
 - Run the relevant tests and Air checks before committing. Regenerate documentation for changes to help or exports. Run LITE and broader checks on integrated changes.

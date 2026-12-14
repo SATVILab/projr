@@ -1,11 +1,16 @@
 # Full test suite on every R version projr supports (R >= 4.1.0), on
 # Ubuntu, plus Windows and macOS on release and Windows on the oldest
-# version. Modelled on r-lib/actions' check-full example. Run by hand only:
-# it uses many runners.
+# version. Modelled on r-lib/actions' check-full example. Run manually or for a
+# release candidate.
 name: R-CMD-check-full
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -39,6 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
 
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
