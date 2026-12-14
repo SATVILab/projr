@@ -188,6 +188,19 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
       withr::with_envvar(c(RENV_PROFILE = NA), {
         renv::activate(project = dir_test, profile = "analysis")
       })
+      # Let the fresh clone restore renv itself from a local package source.
+      profile_lib <- withr::with_envvar(
+        c(RENV_PROFILE = "analysis"),
+        renv::paths$library(project = dir_test)
+      )
+      source <- file.path(withr::local_tempdir(), "renv")
+      fs::dir_copy(fs::path_real(find.package("renv")), source)
+      description <- file.path(profile_lib, "renv", "DESCRIPTION")
+      desc::desc_set(
+        RemoteType = "local",
+        RemoteUrl = source,
+        file = .project_write_path(description, root = dir_test)
+      )
       profile_dir <- file.path(dir_test, "renv", "profiles", "analysis")
       expect_true(dir.exists(profile_dir))
       expect_false(file.exists(file.path(dir_test, "renv.lock")))
@@ -237,6 +250,12 @@ test_that("production build snapshots profile.renv lockfile and projr_reproduce 
       expect_identical(result$dependencies$method, "renv")
       expect_true(result$dependencies$pinned)
       expect_identical(result$dependencies$renv_profile, "analysis")
+      locked <- renv::lockfile_read(profile_lock)$Packages$renv
+      packages <- result$dependencies$packages
+      expect_identical(
+        packages$version[packages$package == "renv"],
+        locked$Version
+      )
       expect_identical(
         readLines(file.path(replay_dir, "_output", "prof.txt")),
         "analysis"
