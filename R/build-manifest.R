@@ -29,7 +29,7 @@
     labels[startsWith(stripped, type)]
   })
   labels <- as.character(unlist(matches, use.names = FALSE))
-  virtual <- names(.yml_files_get())
+  virtual <- .files_labels()
   virtual <- virtual[.files_class(virtual) %in% types]
   c(
     virtual,

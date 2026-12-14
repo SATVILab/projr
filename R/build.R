@@ -531,7 +531,7 @@ projr_build_dev <- function(
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
   }
-  .build_files_preflight(
+  files_excluded <- .build_files_preflight(
     engines,
     stages,
     !output_run,
@@ -587,7 +587,11 @@ projr_build_dev <- function(
     .build_init_config(root, starter)
   }
   .project_state_upgrade(root, preserve = caller_dir)
-  restore_config <- .config_start_run(direct_inputs, config$steps)
+  restore_config <- .config_start_run(
+    direct_inputs,
+    config$steps,
+    files_excluded
+  )
   on.exit(restore_config(), add = TRUE, after = FALSE)
   if (file.exists("_environment.local")) {
     .env_file_activate_ind_ignore("_environment.local")
@@ -1064,6 +1068,7 @@ projr_build_dev <- function(
   # run any pre-build hooks
   # For dev builds, use dev.hooks; for production builds, use build.hooks
   .build_pre_hooks_run(.is_dev_build(bump_component))
+  .build_files_refresh_ignores()
 
   if (output_run && clear_output != "never") {
     .files_check_before_clear(stages)

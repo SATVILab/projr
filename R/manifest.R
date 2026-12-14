@@ -16,7 +16,7 @@
   directories <- vapply(
     label,
     function(label) {
-      if (label %in% names(.yml_files_get())) {
+      if (label %in% .files_labels()) {
         return(.build_files_payload(label))
       }
       projr_path_get_dir(label, staged = !output_run, format = "absolute")

@@ -347,16 +347,30 @@ For example, restoring `files-output-model` puts `figures/model.png` back in
 `figures/` alongside any unrelated files. Raw groups can receive files through
 `build.source` at matching paths.
 
-A group accepts a literal path, a sequence of paths or a mapping with `paths`
-and settings. Inside `paths`, use a name-to-path mapping or a sequence mixing
-paths and single-entry mappings. `projr_path_get_files("files-raw")` returns the
-paths in order and retains their optional names, including paths that do not
-exist yet. From a nested working directory it returns paths relative to that
+For a flat project, quote patterns in YAML and keep them relative to the
+project root.
+
+```yaml
+files:
+  raw: ["survey-*.csv"]
+  output: ["stats_*.csv"]
+```
+
+`*.csv` selects root files. `data/*.csv` selects files directly in `data/`.
+Within a name, `*` matches any number of characters and `?` matches one.
+Use `data/**/*.csv` to include subdirectories. Each pattern expands in place
+in byte order. A file appears once per group, at its first matching position.
+
+A group accepts a single entry, a sequence or a mapping with `paths` and
+settings. Name individual paths with a mapping or mix names and unnamed
+patterns in a sequence such as `[{survey: survey.csv}, "wave-*.csv"]`.
+`projr_path_get_files("files-raw")` retains literal paths and their names
+even before they exist. It returns current matches relative to the working
 directory. Use `format = "absolute"` for absolute paths.
 
 | Key | Values | Default | Notes |
 |---|---|---|---|
-| `files.<group>.paths` | Project-relative path, sequence or named mapping | Required in the merged configuration | **Replaced whole**. A profile that sets only `missing` inherits the paths. |
+| `files.<group>.paths` | Project-relative path or pattern, sequence or named mapping | Required in the merged configuration | **Replaced whole**. A profile that sets only `missing` inherits the paths. |
 | `files.<group>.missing` | `error`, `warn`, `ignore` | `error` in production, `warn` in development | An explicit value applies to both modes. |
 | `files.<group>.ignore`, `ignore-git`, `ignore-rbuild` | Same values as [directory ignores](#directories) | Both ignore types enabled | Git and R package settings override the shared setting. |
 | `files.<group>.ignore-even-if-inactive` | `true`, `false` | `true` | Include this group's rules when its profile is inactive. |
@@ -365,16 +379,29 @@ Production builds error on missing raw inputs after retrieval and before hooks,
 and on missing outputs after `post-output` hooks. Development builds warn and
 can overwrite shared outputs where scripts write them. A group can set
 `missing: error`, `missing: warn` or `missing: ignore` for both build modes.
-Production `clear-output` applies to the declared files. Development builds
-keep shared outputs when clearing staging.
+A pattern with no eligible matches follows the same policy. One match
+satisfies a pattern. List each file by name when all of them are required.
 
-Declared paths must be literal paths inside the project. Keep project
-configuration, build records, scripts and hooks outside these groups. A file
-can belong to two groups with compatible roles. Use the applicable `docs` label
-for rendered documents. Document collection can move a renderer-generated file
-to its docs directory, so the paths used to render or collect it cannot also
-be declared in a file group. Missing files in partial dev builds still follow
-each group's policy.
+Patterns skip hidden files and folders, `README.md` and `README.Rmd` in any
+case, project configuration and environment files, managed metadata, scripts,
+hooks and renderer products. Keep literal paths inside the project and outside
+protected paths. Use the applicable `docs` label for rendered documents.
+A file can belong to two groups with compatible roles.
+
+With `build.clear-output: never` (the default), even an unchanged matching
+file can be published. The same clearing rules apply to patterns and individual
+files. Development builds leave final files in place when clearing staging.
+Check `projr_path_get_files("files-output")` before enabling clearing.
+
+For a raw group, projr matches incoming filenames after the source's `root`
+and `files` selection. With `cue: if-empty`, it keeps existing files and fetches
+missing matches. A complete request at an unchanged exact pin works offline.
+A new pattern can use a verified cached manifest for that pin and matching
+source selection if the required objects are available. Otherwise projr reads
+the source to discover matches, including when requesting the latest version.
+`cue: never` skips this lookup. Narrowing a pattern leaves old files on disk
+and omits them from this group's next manifest and archive. Restoring a build
+uses its recorded members. Extra matches in the checkout stay in place.
 
 The `ignore`, `ignore-git`, `ignore-rbuild` and `ignore-even-if-inactive`
 settings work as for directories. Both ignore types default to enabled and

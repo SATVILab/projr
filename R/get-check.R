@@ -967,7 +967,11 @@ projr_restore_check <- function(
 ) {
   group_files <- NULL
   if (source$type == "project") {
-    group_files <- .get_project_group_paths(source, label)
+    group_files <- .get_project_group_paths(
+      source,
+      label,
+      c(names(snap$files), snap$missing_hash)
+    )
     path <- if (!is.null(group_files)) {
       "."
     } else if (label == "data") {

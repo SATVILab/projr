@@ -796,7 +796,7 @@
   paths
 }
 
-.get_project_group_paths <- function(source, label) {
+.get_project_group_paths <- function(source, label, recorded) {
   if (!startsWith(label, "files-")) {
     return(NULL)
   }
@@ -806,6 +806,10 @@
     return(NULL)
   }
   paths <- unname(.yml_files_paths(group$paths, key))
+  recorded <- recorded %||% character()
+  candidates <- recorded[!.files_excluded(recorded, character())]
+  paths <- .files_expand(list(paths = paths), candidates)$paths
+  paths <- intersect(recorded, paths)
   targets <- .files_targets(paths, source$root)
   paths[file.exists(targets)]
 }
@@ -821,9 +825,10 @@
   archived_empty = FALSE
 ) {
   if (source$type == "project") {
-    files <- .get_project_group_paths(source, label)
+    expected <- .get_expected(snap)
+    files <- .get_project_group_paths(source, label, names(expected))
     if (!is.null(files)) {
-      if (!setequal(files, names(snap$files))) {
+      if (!setequal(files, names(expected))) {
         return(FALSE)
       }
       fs::dir_create(dest)
@@ -831,8 +836,8 @@
         return(FALSE)
       }
       return(identical(
-        .restore_build_hashes(dest, hashing, expected = snap$files),
-        snap$files
+        .restore_build_hashes(dest, hashing, expected = expected),
+        expected
       ))
     }
     path <- if (label == "data") "data" else source$dirs[[label]]$path

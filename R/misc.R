@@ -851,7 +851,7 @@ projr_use_data <- function(
 .opt_dir_get_label_send <- function(profile, type = NULL) {
   .opt_dir_get_label(profile) |>
     setdiff(c("project", .yml_dir_get_label_scripts(profile))) |>
-    c(names(.yml_files_get(profile)), "package", "code") |>
+    c(.files_labels(profile), "package", "code") |>
     unique()
 }
 

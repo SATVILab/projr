@@ -17,8 +17,11 @@ A character vector of file paths.
 }
 \description{
 A group such as \code{files.raw} is looked up as \code{"files-raw"}. The vector
-retains declaration order and optional names, even for paths that do not
-exist yet. Named and unnamed entries can be mixed.
+retains literal paths and their optional names, even if the files do not
+exist yet. Unnamed wildcards expand in place to current matches in byte
+order, once per path. Use \verb{*.csv} for root files and \verb{data/**/*.csv} for
+files in \verb{data/} and its subdirectories. See \code{vignette("config-reference")}
+for exclusions and missing-file policies.
 }
 \seealso{
 \code{\link[=projr_path_get_dir]{projr_path_get_dir()}}
