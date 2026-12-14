@@ -105,7 +105,7 @@ overrides that variable and the \code{profile} key in \verb{_projr-local.yml} an
 Globs match definitions in declaration order. Each pipeline runs once.
 Use either \code{pipeline} or \code{steps} for a one-off selection.}
 
-\item{archive_github}{\code{TRUE},\code{FALSE} orcharacter vector of
+\item{archive_github}{\code{TRUE}, \code{FALSE} or a character vector of
 directory labels.
 If \code{TRUE}, then all directories (\code{raw-data}, \code{output}, etc)
 are uploaded to a GitHub release named \code{archive}

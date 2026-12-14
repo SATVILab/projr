@@ -18,6 +18,37 @@ knitr::opts_chunk$set(
 
 This article describes the three stages of a projr build and what happens at each step.
 
+## Preview the build
+
+Run the preview from the checkout before approving a build. It reads the
+active configuration and local files. It leaves the checkout unchanged, even
+when the first build would create a starter configuration.
+
+```{r, eval=FALSE}
+projr_build_plan("dev")
+plan <- projr_build_plan()
+plan$directories
+plan$sources
+plan$destinations
+```
+
+Use the same profile, steps and renderer options you will pass to the build.
+For example, `projr_build_plan("minor", profile = "paper")` previews a minor
+release under the paper profile. Without a component, the preview selects
+the smallest release increment in the configured version format.
+
+Check the staging area and the final paths separately. Development never
+clears final outputs, but scripts can still overwrite individual files.
+A wildcard can match more files after a fetch or a script. The preview
+lists current matches. Reuse depends on verifying inputs and outputs after
+earlier stages. Remote comparisons and package resolution also wait for the
+build. Scripts and hooks can make changes that projr cannot predict.
+
+The returned list is intended for inspection. Its fields may change.
+If recovery is pending, inspect `projr_build_recover()` before deciding
+whether to continue. A pending publication belongs to an already completed
+build.
+
 ## Overview
 
 projr has two build types:

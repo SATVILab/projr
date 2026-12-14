@@ -96,9 +96,9 @@ projr_build_check_packages <- function(
   bump_component = if (output_run) "patch",
   always_archive = TRUE,
   all_remotes = FALSE,
-  preview = TRUE
+  preview = TRUE,
+  stages = NULL
 ) {
-  stages <- NULL
   if (is.null(engines)) {
     stages <- .stage_plan(
       .pipeline_plan(.pipeline_mode(bump_component)),
@@ -167,6 +167,7 @@ projr_build_check_packages <- function(
     }
     if (
       .build_uses_python(engines, !output_run, stages) ||
+        !is.null(.interpreter_settings("python")$version) ||
         !is.null(.python_environment_settings())
     ) {
       # A configured executable can be a project script. Do not run it in a preview.
@@ -296,6 +297,11 @@ projr_build_check_packages <- function(
 .build_package_status <- function(plan) {
   # A project import can be an unrelated build tool at a different version.
   versions <- .build_package_versions(plan$tools)
+  # A broken wrapper can still have a DESCRIPTION on disk. The renderer
+  # already selected the CLI instead when it could run without the wrapper.
+  if ("quarto" %in% plan$renderer && !.build_quarto_pkg_available()) {
+    versions[["quarto"]] <- NA_character_
+  }
   locked <- if (
     length(plan$analysis) || (length(versions) && is.null(plan$library))
   ) {
@@ -458,7 +464,9 @@ projr_build_check_packages <- function(
       }
       if (
         source$cue == "if-empty" ||
-          (source$cue != "always" && grepl("^[0-9]", source$version))
+          (!preview &&
+            source$cue != "always" &&
+            grepl("^[0-9]", source$version))
       ) {
         if (
           !is.null(.source_offline_status(source, ref, .source_hashes(source)))

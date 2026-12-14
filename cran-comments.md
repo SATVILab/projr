@@ -1,83 +1,93 @@
-## Submission
+## First submission of projr
 
-This is the first submission of projr to CRAN.
+**Draft for #1251. Candidate and check results pending.**
 
-## Test environments
+<!--
+Before sending, replace the draft notice and pending results with evidence
+for the selected 0.x submission. Keep the logs and SHA-256 of the tarball.
 
-<!-- Fill in from the R-CMD-check-full workflow run for the submitted commit. -->
+- Match the version, commit, NEWS and citations. Check the complete
+  R-CMD-check-full matrix for this commit, from R 4.1 through devel.
+- Build with current R release or patched. Run R CMD check --as-cran on
+  the upload tarball with current R-devel (explain any fallback). Repeat
+  with --run-donttest. Check the home and temporary directories for leftovers.
+  Unset NOT_CRAN, R_PKG_TEST_LITE and R_PKG_TEST_CRAN for the ordinary
+  CRAN subset. Unset PROJR_TEST_HF_REPO, PROJR_TEST_HF_BUCKET and
+  PROJR_TEST_S3_ENDPOINT. Verify runtime, two-core limits and offline operation.
+- Review urlchecker::url_check(), spelling::spell_check_package(), Title
+  and Description. Resolve errors, warnings and notes beyond New submission.
+- When authorised, run devtools::check_win_devel() and
+  devtools::check_win_release(),
+  then rhub::rhub_check() on Linux, macOS, Windows and a sanitizer or
+  Valgrind platform. Record which jobs rebuild from the candidate source.
+- Review https://CRAN.R-project.org/web/packages/policies.html and confirm
+  permission for the optional binary download with CRAN. Submit the exact
+  checked tarball via https://CRAN.R-project.org/submit.html and confirm
+  the email. Track feedback under #1251. Keep release and tag approval separate.
+-->
 
-* GitHub Actions (R-CMD-check-full):
-  * ubuntu-latest: R devel, release, oldrel-1 to oldrel-4, 4.1
-  * macos-latest: R release
-  * windows-latest: R release, 4.1
-* Local: Ubuntu 24.04 (devcontainer), R release
-* win-builder: R devel and release (to be run before submission)
+## Test environments and R CMD check results
 
-## R CMD check results
+* Version, commit and source tarball SHA-256 pending.
+* Local OS, R version, flags, elapsed test time and results pending.
+* GitHub Actions, win-builder and R-hub environments and results pending.
+* Actual errors, warnings and notes with explanations pending.
 
-0 errors | 0 warnings | 1 note
+## Examples and tests
 
-* The note reports non-portable compilation flags (for example
-  `-Werror=format-security`, `-D_FORTIFY_SOURCE=2`) that come from the R
-  configuration of the check machine, not from the package. Remove this item
-  if the note does not appear on CI and win-builder.
-* As a new submission, a "New submission" note from the incoming checks is
-  also expected.
+The examples use temporary projects. Longer examples that build or
+retrieve files use `\donttest{}` and temporarily disable the processx
+supervisor. Each `\dontrun{}` block explains its prerequisites or side
+effects. These include network access, credentials, interactive setup,
+changes to libraries or lockfiles, running a user's analysis, pruning an
+archive, and recovering a particular Git or interrupted build state.
 
-## Notes for reviewers
+Under R CMD check, tests default to an offline subset. Test setup redirects
+home, user configuration, cache and data directories to a temporary folder,
+clears GitHub and OSF token variables and disables automatic tool
+installation. The ordinary check also disables live storage tests,
+renv initialisation and the optional uv download. Full CI
+sets `NOT_CRAN=true` for longer integration tests and uses fixture remotes.
 
-### Examples
+projr uses callr and processx to isolate R sessions and run tools such as
+Git, Python and document renderers. It waits for results and cleans up
+child processes. Script execution is sequential by default and hashing
+defaults to one core. Parallel tests use at most two workers for computation.
 
-Most exported functions have examples that run in a project created under
-`tempdir()`; they restore the working directory and delete what they create.
-Examples that run builds, restores or fetches take a few seconds each and are
-wrapped in `\donttest{}`. The remaining `\dontrun{}` examples each start with
-a comment giving the reason, which is one of:
+## Files and consent
 
-* they need credentials (GitHub, Hugging Face or Zenodo tokens);
-* they need network access (cloning or downloading from GitHub, installing
-  packages with renv, downloading uv, looking up container images);
-* they need Git state that cannot be set up in an example (a merge conflict,
-  an interrupted publication), or interactive input;
-* they edit the user's `.Renviron` file.
+Loading projr writes no files. Before the first interactive build in a
+checkout, projr asks for approval of the resolved project root. Builds
+can run scripts and hooks, change or clear files, install dependencies
+when enabled, commit and push with Git, and publish to selected archives.
+An unattended build needs saved approval or an explicit `project` root
+for that invocation. User code runs with the caller's permissions.
 
-### Writing files
+For configured directory setup, restores, raw input fetches and build
+cleanup, the default locations are the checkout, the session temporary
+directory and visible sibling directories (including their contents).
+The sibling exception excludes a shared parent that is a filesystem root,
+the user's home or an ancestor of home. Other locations require an
+interactive yes or prior approval with `projr_path_allow()`.
 
-* projr writes into a user's project only when called on it. Before a build
-  first changes a checkout, it asks for approval of that checkout's full path
-  in an interactive session (`R/build-consent.R`); an unattended build must
-  name the checkout explicitly with its `project` argument. Nothing is written
-  when the package is loaded.
-* User-level files go only to `tools::R_user_dir("projr", ...)`: build and
-  path approvals and stored tokens under `"config"`, and a small GitHub
-  release-metadata cache and uv's files under `"cache"`. The cache is pruned
-  automatically and `projr_cache_clear()` removes it.
-* Examples and tests write only to `tempdir()`. The test setup points `HOME`,
-  `R_USER_CONFIG_DIR`, `R_USER_CACHE_DIR`, `R_USER_DATA_DIR` and the XDG
-  directories at a temporary directory.
+Approvals and optional file-based credentials use
+`tools::R_user_dir("projr", "config")`. Authentication helpers can also
+use Git's credential helper or the OS keyring. `projr_init_renviron()`
+asks before appending entries to the user's environment file.
+`projr_cache_clear()` removes GitHub metadata and managed uv files
+under `tools::R_user_dir("projr", "cache")`. GitHub metadata is also
+pruned automatically.
 
-### External software and downloads
+## Optional downloads
 
-* Git, Quarto, Pandoc, Python and uv are optional
-  (`SystemRequirements`); functions that need them check for them and stop
-  with a message when they are missing.
-* The optional `uv` executable (used to run projr's Python helper for
-  Hugging Face repositories) is downloaded only after asking in an
-  interactive session, or when the user sets `PROJR_AUTO_INSTALL=TRUE`. The
-  release is pinned and its archive is verified against a SHA-256 checksum
-  recorded in the package before the executable is installed under
-  `tools::R_user_dir("projr", "cache")`. uv's own cache and the Pythons it
-  downloads go to the same directory unless the user has configured them.
-* Users can explicitly restore or install analysis packages with
-  `projr_packages_restore()`, `projr_packages_install()`, or the corresponding
-  opt-in build or development settings. Fresh reproduction installs the
-  project's dependencies separately. Builds request permission to install
-  missing build tools unless installation is enabled or disabled explicitly.
+Users can request R package installation or restoration directly, in
+build settings or by reproducing a build in a fresh clone. Snapshot
+setup can offer to install a tagged version of renvvv from GitHub into
+a temporary library. The tools are optional at package installation.
 
-### Tests
-
-Under `R CMD check` without `NOT_CRAN=true`, the test setup enables a fast,
-offline subset: tests that need network access or credentials, and slow or
-exhaustive tests, are skipped on CRAN. Tests that need Git, Quarto, Pandoc
-or Python skip when the tool is not available. Tests use at most two
-threads.
+For Python helpers, projr can use an existing uv or download it on explicit
+request, interactive approval or when automatic installation is enabled. The
+default release uses a bundled SHA-256 checksum. A user-selected version
+uses the checksum published with that release. The executable, Python
+and helper packages use projr's user cache unless the user has configured
+other uv cache or Python locations.

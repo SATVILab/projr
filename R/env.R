@@ -156,6 +156,28 @@ projr_env_set <- function(file = NULL) {
   # Approval locations and destinations for API credentials belong to the user.
   # Environment variable names are case-insensitive on Windows.
   key <- if (.Platform$OS.type == "windows") toupper(env_var_nm) else env_var_nm
+  # Do not let an unapproved checkout configure subprocesses such as Git
+  # during local inspection. Only apply inputs to the planning decisions.
+  if (
+    isTRUE(attr(previous, "preview")) &&
+      !(key %in%
+        c(
+          "AWS_SHARED_CREDENTIALS_FILE",
+          "PROJR_AUTO_INSTALL",
+          "PROJR_CLEAR_OUTPUT",
+          "PROJR_PROFILE",
+          "PROJR_PYTHON",
+          "RENV_PROFILE",
+          "QUARTO_PROFILE",
+          "QUARTO_PATH",
+          "PROJR_UV",
+          "ZENODO_TOKEN"
+        ) ||
+        startsWith(key, "ZENODO_TOKEN_") ||
+        startsWith(key, "RENV_PATHS_"))
+  ) {
+    return(invisible(FALSE))
+  }
   if (
     startsWith(key, "PROJR_BUILD_") ||
       key %in%
@@ -212,9 +234,11 @@ projr_env_set <- function(file = NULL) {
 .build_env_start <- function(
   file = NULL,
   ignore = TRUE,
-  quarto = .env_profile_get_quarto()
+  quarto = .env_profile_get_quarto(),
+  preview = FALSE
 ) {
   previous <- new.env(parent = emptyenv())
+  attr(previous, "preview") <- preview
   restore <- function() {
     values <- as.list(previous, all.names = TRUE)
     if (length(values)) {

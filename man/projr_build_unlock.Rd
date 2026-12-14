@@ -36,6 +36,7 @@ a destination's publication claim.
 }
 \examples{
 \dontrun{
+# Needs a stale checkout lock left by an interrupted build
 token <- projr_build_unlock(project = ".")
 # After checking that the writer has stopped:
 projr_build_unlock(project = ".", confirm = token)

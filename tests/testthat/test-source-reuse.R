@@ -202,6 +202,11 @@ test_that("profile changes warn only for the same resolved input location", {
     project = getwd(),
     profile = "manual"
   ))
+  expect_output(
+    preview <- projr_build_plan("dev", profile = "other"),
+    "different location.*if-empty"
+  )
+  expect_match(preview$sources[["raw-data"]]$mismatch, "different location")
   expect_warning(
     projr_build_dev(project = getwd(), profile = "other"),
     "different location.*if-empty"

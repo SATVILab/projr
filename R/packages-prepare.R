@@ -29,6 +29,7 @@
 #' @export
 #' @examples
 #' \dontrun{
+#' # Downloads packages and changes the active R library
 #' projr_packages_restore()
 #' projr_packages_install()
 #' }
@@ -175,13 +176,7 @@ projr_packages_install <- function(profile = NULL) {
   packages <- character()
   tryCatch(
     {
-      if (tool == "auto") {
-        tool <- if (restore) {
-          .packages_restore_tool(managed)
-        } else {
-          .packages_snapshot_fallback()
-        }
-      }
+      tool <- .packages_tool(operation, tool, managed)
       study <- if (!is.null(run)) run$r$library else .analysis_library()
       target <- if (!is.null(study)) {
         study

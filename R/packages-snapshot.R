@@ -20,6 +20,7 @@
 #' @export
 #' @examples
 #' \dontrun{
+#' # Writes a lockfile for an analysis and can require network access
 #' projr_packages_snapshot()
 #' }
 projr_packages_snapshot <- function(profile = NULL) {
@@ -149,14 +150,7 @@ projr_packages_snapshot <- function(profile = NULL) {
 }
 
 .packages_snapshot <- function(check_only = FALSE) {
-  tool <- .packages_settings()$tool
-  if (tool == "auto") {
-    tool <- if (.packages_renvvv_available()) {
-      "renvvv"
-    } else {
-      .packages_snapshot_fallback()
-    }
-  }
+  tool <- .packages_tool("snapshot")
   # Keep native renv's early check even for a post-only snapshot.
   # renvvv does its own discovery once, at the selected phase.
   if (check_only && tool != "renv") {

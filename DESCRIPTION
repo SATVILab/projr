@@ -33,7 +33,7 @@ SystemRequirements: Git (optional, for version control),
     'Hugging Face' remotes)
 Suggests:
     remotes, roxygen2, usethis, gert (>= 1.9.3), gh, codemeta,
-    cffr (>= 1.0.0), pkgbuild, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.1.7),
+    cffr (>= 1.0.0), pkgbuild, pkgload, rmarkdown, bookdown, knitr, quarto, testthat (>= 3.1.7),
     devtools, covr, htmltools, DT, rlang, withr, BiocManager,
     pak, paws.storage (>= 0.7.0), waldo, zip (>= 3.0.0), keyring
 Config/testthat/edition: 3

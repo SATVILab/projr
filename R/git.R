@@ -1218,16 +1218,16 @@
 }
 
 .git_branch_get_git <- function() {
-  branch <- system2(
+  # A new checkout has a branch name even before its first commit.
+  result <- processx::run(
     "git",
-    args = c("rev-parse", "--abbrev-ref", "HEAD"),
-    stdout = TRUE,
-    stderr = FALSE
+    c("symbolic-ref", "--quiet", "--short", "HEAD"),
+    error_on_status = FALSE
   )
-  if (length(branch) == 0 || !nzchar(branch)) {
-    return(NULL)
+  if (result$status == 0L) {
+    return(trimws(result$stdout))
   }
-  branch
+  if (result$status == 1L) "HEAD"
 }
 
 .git_branch_get_gert <- function() {
@@ -1424,4 +1424,19 @@
     if (ssh$status == 1L) vars["GIT_SSH_COMMAND"] <- "ssh -o BatchMode=yes"
   }
   .set_envvar(vars)
+}
+
+
+# Git can run a configured filesystem monitor even for an index read.
+# Append one override so the caller's other Git options keep their indices.
+.git_inspection_env <- function() {
+  count <- as.integer(Sys.getenv("GIT_CONFIG_COUNT", "0"))
+  settings <- c(
+    GIT_OPTIONAL_LOCKS = "0",
+    GIT_NO_LAZY_FETCH = "1",
+    GIT_CONFIG_COUNT = as.character(count + 1L)
+  )
+  settings[[paste0("GIT_CONFIG_KEY_", count)]] <- "core.fsmonitor"
+  settings[[paste0("GIT_CONFIG_VALUE_", count)]] <- "false"
+  .set_envvar(settings)
 }

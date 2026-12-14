@@ -162,7 +162,10 @@
   labels
 }
 
-.build_docs_check <- function(engines) {
+.build_docs_check <- function(
+  engines,
+  documents = .build_document_sources(engines)
+) {
   for (engine in intersect(names(engines), c("typst", "latex", "pandoc"))) {
     .build_native_document_command(engine)
   }
@@ -170,7 +173,7 @@
   for (label in labels) {
     .yml_dir_get_path(label, NULL)
   }
-  .dir_check_overlaps(scripts = .build_document_sources(engines))
+  .dir_check_overlaps(scripts = documents)
   if (!length(labels)) {
     return(invisible(NULL))
   }
@@ -350,7 +353,11 @@
   canonical(paths) %in% canonical(excluded)
 }
 
-.build_document_sources <- function(engines, quarto_profile = NULL) {
+.build_document_sources <- function(
+  engines,
+  quarto_profile = NULL,
+  inspect_quarto = TRUE
+) {
   documents <- as.character(unlist(
     engines[!names(engines) %in% c("r", "python")],
     use.names = FALSE
@@ -361,7 +368,13 @@
   ) {
     project_docs <- c(
       project_docs,
-      .build_quarto_project_sources(quarto_profile)
+      if (inspect_quarto) {
+        .build_quarto_project_sources(quarto_profile)
+      } else {
+        .build_quarto_project_files(.build_quarto_project_config(
+          quarto_profile
+        ))
+      }
     )
   }
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {

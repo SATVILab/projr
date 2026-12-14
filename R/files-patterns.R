@@ -36,7 +36,7 @@
 }
 
 # Descend only through directories that can lead to a match. Never follow links.
-.files_list <- function(patterns, protected) {
+.files_list <- function(patterns, protected, excluded = FALSE) {
   root <- .path_get()
   parents <- .files_parent_patterns(patterns)
   regex <- function(paths) {
@@ -49,9 +49,12 @@
     paths <- .path_force_rel(entries, root)
     type <- fs::file_info(entries, follow = FALSE)$type
     keep <- !.files_excluded(paths, protected, type == "directory")
+    skipped <- if (excluded) {
+      paths[!keep & type == "file" & grepl(files, paths, perl = TRUE)]
+    }
     paths <- paths[keep]
     if (!length(paths)) {
-      return(character())
+      return(c(character(), skipped))
     }
     children <- entries[keep]
     type <- type[keep]
@@ -64,7 +67,10 @@
       stop("Expected a regular file in ", dir, ".", call. = FALSE)
     }
     nested <- lapply(children[descend & type == "directory"], walk)
-    c(paths[selected], unlist(nested, use.names = FALSE))
+    c(
+      if (excluded) skipped else paths[selected],
+      unlist(nested, use.names = FALSE)
+    )
   }
   walk(root)
 }
