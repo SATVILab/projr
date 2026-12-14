@@ -957,3 +957,34 @@ test_that("short version formats skip dotted development entries in legacy histo
     expect_error(projr_manifest_changes(), "Multiple manifest entries")
   })
 })
+
+test_that("logged production versions outrank guesses about dotted development suffixes", {
+  project <- .test_setup_project(git = FALSE)
+  usethis::with_project(project, {
+    writeLines(c("## v1.0: built", "## v1.1: built"), "BUILDLOG.md")
+    fs::dir_create(".projr/builds")
+    for (version in c("v1.2.2", "v1.2.3")) {
+      writeLines(
+        sprintf('{"version":"%s"}', version),
+        paste0(".projr/builds/", version, ".json")
+      )
+    }
+    writeLines(
+      c(
+        "label,fn,version,hash",
+        "raw,data.txt,v1.2.2,a",
+        "raw,data.txt,v1.2.3,b"
+      ),
+      "manifest.csv"
+    )
+    expect_identical(projr_manifest_changes()$hash_to, "b")
+    expect_identical(projr_manifest_file_changed("data.txt")$hash_from, "a")
+    writeLines("{}", ".projr/builds/v1.2.4.json")
+    expect_error(projr_manifest_changes(), "Invalid build record for v1.2.4")
+    expect_error(
+      projr_manifest_file_changed("data.txt"),
+      "Invalid build record"
+    )
+    expect_identical(projr_manifest_changes(version_to = "1.2.3")$hash_to, "b")
+  })
+})

@@ -197,13 +197,17 @@ projr_manifest_last_change <- function(version = NULL) {
 .manifest_query_endpoints <- function(versions, version_from, version_to) {
   # Records include builds without hashed labels. Older manifests can predate the log.
   legacy <- lapply(.buildlog_legacy_paths, .buildlog_legacy_versions)
-  versions <- unique(c(.buildlog_versions(), unlist(legacy), versions))
+  records <- .buildlog_versions()
+  logged <- c(records, unlist(legacy))
+  versions <- unique(c(logged, versions))
   completed <- grep("^v[0-9]+([.][0-9]+){0,2}$", versions, value = TRUE)
-  # Stable releases in one history share a component count. A dotted
-  # development suffix adds a component, even in a major-only project.
+  # A dotted development suffix adds a component in manifest-only history.
+  # Keep logged production releases even across older version formats.
   if (length(completed)) {
     components <- lengths(strsplit(completed, ".", fixed = TRUE))
-    completed <- completed[components == min(components)]
+    completed <- completed[
+      completed %in% logged | components == min(components)
+    ]
   }
   numbers <- numeric_version(sub("^v", "", completed))
   completed <- completed[order(numbers, completed, method = "radix")]
@@ -234,7 +238,12 @@ projr_manifest_last_change <- function(version = NULL) {
     version
   }
   end <- resolve(version_to %||% "latest")
-  c(resolve(version_from %||% "previous", end), end)
+  endpoints <- c(resolve(version_from %||% "previous", end), end)
+  # A corrupt record must not turn a missing index into an empty build.
+  for (version in intersect(endpoints, records)) {
+    .buildlog_read_record(version)
+  }
+  endpoints
 }
 
 .manifest_query_range_rows <- function(
