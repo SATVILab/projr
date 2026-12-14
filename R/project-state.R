@@ -60,6 +60,8 @@
 # A build or restore can adopt files owned by previous versions of projr.
 .project_state_upgrade <- function(root, preserve = getwd()) {
   .path_check_no_links(file.path(root, ".projr"))
+  # Compare the checkout and caller using the same Windows long paths.
+  root <- as.character(fs::path_real(root))
   old <- file.path(root, "_projr")
   if (!dir.exists(old)) {
     return(invisible(FALSE))
@@ -78,6 +80,7 @@
   if (!length(paths)) {
     return(invisible(FALSE))
   }
+  preserve <- fs::path_real(preserve)
   old_dirs <- c(file.path(old, "config"), old)
   targets <- file.path(root, ".projr", paths)
   links <- c(
@@ -123,9 +126,7 @@
     }
   }
   for (directory in old_dirs) {
-    if (
-      !fs::path_has_parent(preserve, directory) && !fs::link_exists(directory)
-    ) {
+    if (!.path_within(preserve, directory) && !fs::link_exists(directory)) {
       dir_remove_empty(directory)
     }
   }
