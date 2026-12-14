@@ -83,8 +83,14 @@ test_that("the build snapshot is readable from a renderer directory and isolated
 
 test_that("a failed development build releases its configuration snapshot", {
   root <- withr::local_tempdir()
+  scratch <- withr::local_tempdir()
   withr::local_dir(root)
-  withr::local_envvar(PROJR_RUN_CONFIG = NA)
+  withr::local_envvar(c(
+    PROJR_RUN_CONFIG = NA,
+    TMPDIR = scratch,
+    TMP = scratch,
+    TEMP = scratch
+  ))
   writeLines("build: {git: false}", "_projr.yml")
   writeLines(
     c(
@@ -94,6 +100,7 @@ test_that("a failed development build releases its configuration snapshot", {
     "analysis.R"
   )
   expect_error(projr_build_dev(project = root), "script failed")
+  expect_length(list.files(scratch, "^Rscript"), 0L)
   expect_false(file.exists(readLines("snapshot.txt")))
   expect_identical(Sys.getenv("PROJR_RUN_CONFIG"), "")
 })

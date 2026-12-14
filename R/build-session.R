@@ -244,14 +244,12 @@
       )
       env["R_PROFILE"] <- startup
     }
+    # On Windows, killing a worker can leave Rscript's -e file in user temp.
+    script <- file.path(session$folder, "launch.R")
+    writeLines("base::readRDS(base::commandArgs(TRUE)[[1L]])()", script)
     session$process <- processx::process$new(
       r$rscript,
-      c(
-        if (exclude) "--no-environ",
-        "-e",
-        "base::readRDS(base::commandArgs(TRUE)[[1L]])()",
-        launcher
-      ),
+      c(if (exclude) "--no-environ", script, launcher),
       env = env,
       stdout = session$logs[[1L]],
       stderr = session$logs[[2L]],
