@@ -48,9 +48,11 @@ nested worktrees inside workers. Keep each change on a task branch. Remove
 only finished, clean worktrees you created once their work is preserved.
 
 The coordinator assigns distinct changes, tracks dependencies, checks reviews
-and integrates on the current base. For the 1.0 programme use
-`ponytail-task-to-pr` per change family with a fresh independent local
-`ponytail-review`. Follow the operator's publication and merge permissions.
+and integrates on the current base. Use a fresh independent local
+`ponytail-review` for each change family. When the operator explicitly
+requests `ponytail-task-to-pr` for a programme, apply it to each issue or
+closely related family in scope. Follow the operator's publication and
+merge permissions.
 Run focused regression tests and relevant format, generated-file and package
 checks for each change. Run broader CI on combined changes while independent
 work continues. Check integration results and address regressions before
