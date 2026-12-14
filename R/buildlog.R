@@ -189,7 +189,8 @@
 #'     "  output:",
 #'     "    path: _output",
 #'     "build:",
-#'     "  git: false"
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
 #'   ),
 #'   "_projr.yml"
 #' )
@@ -451,7 +452,8 @@ projr_buildlog <- function(version = NULL) {
 #'     "  output:",
 #'     "    path: _output",
 #'     "build:",
-#'     "  git: false"
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
 #'   ),
 #'   "_projr.yml"
 #' )

@@ -35,7 +35,8 @@
 #'     "  output:",
 #'     "    path: _output",
 #'     "build:",
-#'     "  git: false"
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
 #'   ),
 #'   "_projr.yml"
 #' )
@@ -98,7 +99,8 @@ projr_get_check <- function(type, ..., verify = FALSE) {
 #'     "  output:",
 #'     "    path: _output",
 #'     "build:",
-#'     "  git: false"
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
 #'   ),
 #'   "_projr.yml"
 #' )

@@ -51,7 +51,8 @@
 #'     "  output:",
 #'     "    path: _output",
 #'     "build:",
-#'     "  git: false"
+#'     "  git: false",
+#'     "  r-packages: {snapshot: false}"
 #'   ),
 #'   "_projr.yml"
 #' )
