@@ -360,3 +360,28 @@ test_that("new wildcard matches cannot be overwritten by a second producer", {
   expect_error(projr_build_dev(project = getwd()), "Overlapping stage output")
   expect_identical(readLines("stats-a.csv"), "first")
 })
+
+test_that("wildcard stage files cannot take a directory producer's output", {
+  config <- .stage_fixture()
+  config$directories[["output-stats"]] <- list(path = "stats")
+  config$files <- list(output = "stats/*.csv")
+  config$pipelines <- list(
+    study = list(
+      stages = list(
+        one = list(steps = "fit.R", output = list(files = "output")),
+        two = list(steps = "prepare.R", output = "output-stats")
+      )
+    )
+  )
+  writeLines(
+    c(
+      "dir.create('stats', showWarnings = FALSE)",
+      "writeLines('first', 'stats/a.csv')"
+    ),
+    "fit.R"
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(projr_build_dev(project = getwd()), "Overlapping stage output")
+  expect_identical(readLines("stats/a.csv"), "first")
+  expect_false(file.exists("ran"))
+})

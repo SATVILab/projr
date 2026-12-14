@@ -134,21 +134,7 @@
     )
   }
   # Validate configured publication directories and the build's staged paths.
-  paths <- unlist(lapply(c(FALSE, TRUE), function(staged) {
-    vapply(
-      labels,
-      function(label) {
-        path <- projr_path_get_dir(
-          label,
-          staged = staged,
-          format = "absolute",
-          create = FALSE
-        )
-        .path_resolve_links(path)
-      },
-      character(1)
-    )
-  }))
+  paths <- .stage_directory_paths(labels)
   for (i in which(names(paths) %in% outputs)) {
     label <- names(paths)[[i]]
     others <- paths[names(paths) != label]
@@ -300,6 +286,24 @@
     sort(files, method = "radix")
   })
   unique(as.character(unlist(matches, use.names = FALSE)))
+}
+
+.stage_directory_paths <- function(labels) {
+  unlist(lapply(c(FALSE, TRUE), function(staged) {
+    vapply(
+      labels,
+      function(label) {
+        path <- projr_path_get_dir(
+          label,
+          staged = staged,
+          format = "absolute",
+          create = FALSE
+        )
+        .path_resolve_links(path)
+      },
+      character(1)
+    )
+  }))
 }
 
 .stage_check_owners <- function(files, groups, produced = character()) {
