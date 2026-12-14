@@ -335,7 +335,11 @@
       post = .stage_file_hashes(stage$post),
       files = .stage_file_hashes(files),
       engines = stage$engines,
-      outputs = c(stage$outputs, stage$output_files),
+      outputs = stage$outputs,
+      groups = .yml_get(NULL)[["files"]][c(
+        stage$input_files,
+        stage$output_files
+      )],
       context = context,
       software = software
     ))

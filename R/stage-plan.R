@@ -168,7 +168,7 @@
 
   # Pipeline references split the outer list without resetting its glob matches.
   inline <- new.env(parent = emptyenv())
-  nodes <- .stage_order(nodes)
+  nodes <- .stage_order(nodes, paths)
   prior <- length(plan$pre) > 0L
   generated <- character()
   for (i in seq_along(nodes)) {
@@ -303,10 +303,11 @@
 }
 
 # Dependencies validate the researcher's order. They never rearrange it.
-.stage_order <- function(nodes) {
-  groups <- as.character(names(.yml_get(NULL)[["files"]]))
+.stage_order <- function(nodes, paths) {
+  groups <- .yml_files_get()
+  keys <- substring(names(groups) %||% character(), 7L)
   outputs <- lapply(nodes, function(node) {
-    bad <- setdiff(node$output_files, groups[startsWith(groups, "output")])
+    bad <- setdiff(node$output_files, keys[.files_class(keys) == "output"])
     if (length(bad)) {
       stop(
         node$id,
@@ -316,7 +317,10 @@
         call. = FALSE
       )
     }
-    c(node$outputs, node$output_files)
+    c(
+      node$outputs,
+      if (length(node$output_files)) paste0("files-", node$output_files)
+    )
   })
   labels <- unlist(outputs, use.names = FALSE)
   if (anyDuplicated(labels)) {
@@ -328,10 +332,41 @@
     )
   }
   producer <- stats::setNames(rep(seq_along(nodes), lengths(outputs)), labels)
+  produced <- paths[names(paths) %in% labels]
+  files <- intersect(labels, names(groups))
+  owned <- character()
+  for (key in files) {
+    members <- .files_targets(unname(groups[[key]]$paths))
+    for (path in members) {
+      owner <- c(
+        owned[path == names(owned)],
+        names(produced)[.path_within(path, produced)]
+      )
+      if (length(owner)) {
+        stop(
+          "Overlapping stage output ",
+          path,
+          " in ",
+          owner[[1L]],
+          " and ",
+          key,
+          ".",
+          call. = FALSE
+        )
+      }
+    }
+    owned <- c(owned, stats::setNames(rep(key, length(members)), members))
+  }
+  cache <- produced[names(produced) %in% .yml_dir_get_label_cache(NULL)]
   for (i in seq_along(nodes)) {
     node <- nodes[[i]]
-    dependencies <- intersect(as.character(node$files), groups)
-    missing <- setdiff(dependencies[startsWith(dependencies, "output")], labels)
+    dependencies <- intersect(as.character(node$files), keys)
+    nodes[[i]]$input_files <- dependencies
+    dependencies <- if (length(dependencies)) paste0("files-", dependencies)
+    missing <- setdiff(
+      dependencies[.files_class(dependencies) == "output"],
+      labels
+    )
     if (length(missing)) {
       stop(
         node$id,
@@ -340,6 +375,23 @@
         " needs an earlier producer.",
         call. = FALSE
       )
+    }
+    # A parameter under a produced cache is a generated dependency, even
+    # when a stale file is already in the checkout.
+    if (length(cache)) {
+      for (entry in setdiff(node$files, nodes[[i]]$input_files)) {
+        matches <- .stage_files(entry, node$id, glob = TRUE, required = FALSE)
+        if (!length(matches)) {
+          matches <- .path_get(.scripts_expand_dir_ref(entry))
+        }
+        for (file in matches) {
+          resolved <- .path_resolve_links(file, allow_broken = TRUE)
+          dependencies <- c(
+            dependencies,
+            names(cache)[.path_within(resolved, cache)]
+          )
+        }
+      }
     }
     for (label in intersect(c(node$inputs, dependencies), labels)) {
       j <- producer[[label]]
@@ -356,7 +408,6 @@
         )
       }
     }
-    nodes[[i]]$input_files <- dependencies
   }
   nodes
 }
@@ -383,7 +434,24 @@
         )
         if (.path_within(path, root)) {
           relative <- as.character(fs::path_rel(path, root))
-          if (length(.source_scope(source, label, relative))) return(TRUE)
+          if (length(.source_scope(source, label, relative))) {
+            return(TRUE)
+          }
+          if (grepl("[*?[]", relative)) {
+            patterns <- .source_select_for(source, label)$files
+            includes <- patterns[!startsWith(patterns, "!")]
+            # An exact remote selection can satisfy a broader stage glob.
+            # Two globs cannot always be resolved until the download.
+            if (
+              any(grepl("[*?[]", includes)) ||
+                any(grepl(
+                  utils::glob2rx(relative),
+                  .source_scope(source, label, includes)
+                ))
+            ) {
+              return(TRUE)
+            }
+          }
         }
       }
     }

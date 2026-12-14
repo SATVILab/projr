@@ -120,6 +120,11 @@ test_that("only a real earlier step, pre-hook or matching fetch defers missing i
   config$pipelines$study$stages$fit$raw$files <- "raw/new.csv"
   yaml::write_yaml(config, "_projr.yml")
   expect_length(.stage_plan(.pipeline_plan("build"), sources = source), 2)
+  config$pipelines$study$stages$fit$raw$files <- "raw/*.csv"
+  unlink("raw/input.csv")
+  source[[1]]$select <- list(`raw-data` = list(files = "new.csv"))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_length(.stage_plan(.pipeline_plan("build"), sources = source), 2)
   config$pipelines$study$stages$fit$raw$files <- "params.yml"
   config$dev <- list(hooks = list(pre = "prepare.R"))
   writeLines("writeLines('yes', 'params.yml')", "prepare.R")
@@ -177,4 +182,97 @@ test_that("post clearing never loses a directly written stage report", {
   )
   expect_gt(length(archived), 0L)
   expect_identical(readLines(archived[[1L]]), "correct report")
+})
+
+test_that("cache file dependencies respect producer order with or without old files", {
+  config <- .stage_fixture()
+  config$build$hooks <- list(pre = "prepare.R")
+  config$pipelines <- list(
+    study = list(
+      stages = list(
+        report = list(steps = "fit.R", raw = list(files = "fit/model")),
+        model = list(steps = "fit.R", output = "cache-fit")
+      )
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  for (old in c(FALSE, TRUE)) {
+    if (old) {
+      dir.create("fit")
+      writeLines("old result", "fit/model")
+    }
+    expect_error(
+      projr_build_patch(project = getwd()),
+      "study:report needs cache-fit from study:model"
+    )
+    expect_false(file.exists("ran"))
+  }
+})
+
+test_that("producer checks compare actual group members and keep directory labels separate", {
+  config <- .stage_fixture()
+  config$files <- list(
+    `output-first` = "summary.csv",
+    `output-second` = "summary.csv"
+  )
+  config$pipelines <- list(
+    study = list(
+      stages = list(
+        one = list(steps = "fit.R", output = list(files = "output-first")),
+        two = list(steps = "fit.R", output = list(files = "output-second"))
+      )
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  expect_error(
+    .stage_plan(.pipeline_plan("build")),
+    "Overlapping stage output.*summary.csv"
+  )
+  config$directories$output <- list(path = "out")
+  config$files <- list(output = "summary.csv")
+  config$pipelines$study$stages <- list(
+    fit = list(
+      steps = "fit.R",
+      output = list(directories = "output", files = "output")
+    )
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  expect_length(.stage_plan(.pipeline_plan("build")), 1)
+})
+
+test_that("changing a file alias invalidates an opted-in result", {
+  config <- .stage_fixture()
+  writeLines("B", "second.txt")
+  settings <- function(names) {
+    config$files <- list(
+      raw = list(
+        paths = stats::setNames(list("params.txt", "second.txt"), names)
+      ),
+      output = "result.csv"
+    )
+    config$pipelines <- list(
+      study = list(
+        stages = list(
+          fit = list(
+            steps = "fit.R",
+            raw = list(files = "raw"),
+            output = list(files = "output"),
+            reuse = TRUE
+          )
+        )
+      )
+    )
+    yaml::write_yaml(config, "_projr.yml")
+  }
+  writeLines(
+    "writeLines(readLines(projr::projr_path_get_files('files-raw')[['chosen']]), 'result.csv')",
+    "fit.R"
+  )
+  local_mocked_bindings(.stage_software = function(...) list(pinned = TRUE))
+  settings(c("chosen", "other"))
+  expect_true(projr_build_dev(project = getwd()))
+  expect_identical(readLines("result.csv"), "parameter")
+  settings(c("other", "chosen"))
+  expect_true(projr_build_dev(project = getwd()))
+  expect_identical(readLines("result.csv"), "B")
 })
