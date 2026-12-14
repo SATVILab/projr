@@ -43,24 +43,24 @@ test_that(".yml_restrictions_check_config validates restrictions structure", {
       .yml_set(yml, "default")
       expect_error(projr_yml_check(), "invalid_key")
 
-      # Valid not_behind restriction should pass
-      yml[["build"]][["restrictions"]] <- list(not_behind = TRUE)
+      # Valid not_behind_git restriction should pass
+      yml[["build"]][["restrictions"]] <- list(not_behind_git = TRUE)
       .yml_set(yml, "default")
       expect_true(projr_yml_check())
 
-      yml[["build"]][["restrictions"]] <- list(not_behind = FALSE)
+      yml[["build"]][["restrictions"]] <- list(not_behind_git = FALSE)
       .yml_set(yml, "default")
       expect_true(projr_yml_check())
 
-      # Invalid not_behind (non-logical) should fail
-      yml[["build"]][["restrictions"]] <- list(not_behind = "yes")
+      # Invalid not_behind_git (non-logical) should fail
+      yml[["build"]][["restrictions"]] <- list(not_behind_git = "yes")
       .yml_set(yml, "default")
       expect_error(projr_yml_check())
 
       # Valid combination of restrictions should pass
       yml[["build"]][["restrictions"]] <- list(
         branch = "main",
-        not_behind = FALSE
+        not_behind_git = FALSE
       )
       .yml_set(yml, "default")
       expect_true(projr_yml_check())
@@ -104,18 +104,18 @@ test_that("projr_yml_restrictions_set works correctly", {
       yml <- .yml_get("default")
       expect_true(is.null(yml[["build"]][["restrictions"]]))
 
-      # Test not_behind setting
-      projr_yml_restrictions_set(not_behind = FALSE)
+      # Test not_behind_git setting
+      projr_yml_restrictions_set(not_behind_git = FALSE)
       yml <- .yml_get("default")
       expect_equal(yml[["build"]][["restrictions"]][["not_behind_git"]], FALSE)
 
-      # Set not_behind to TRUE (default, should remove)
-      projr_yml_restrictions_set(not_behind = TRUE)
+      # Set not_behind_git to TRUE (default, should remove)
+      projr_yml_restrictions_set(not_behind_git = TRUE)
       yml <- .yml_get("default")
       expect_true(is.null(yml[["build"]][["restrictions"]]))
 
-      # Test setting both branch and not_behind
-      projr_yml_restrictions_set(branch = "main", not_behind = FALSE)
+      # Test setting both branch and not_behind_git
+      projr_yml_restrictions_set(branch = "main", not_behind_git = FALSE)
       yml <- .yml_get("default")
       expect_equal(yml[["build"]][["restrictions"]][["branch"]], "main")
       expect_equal(yml[["build"]][["restrictions"]][["not_behind_git"]], FALSE)
@@ -125,7 +125,7 @@ test_that("projr_yml_restrictions_set works correctly", {
   )
 })
 
-test_that(".yml_restrictions_get_branch and get_not_behind return correct defaults", {
+test_that(".yml_restrictions_get_branch and get_not_behind_git return correct defaults", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
 
@@ -136,7 +136,7 @@ test_that(".yml_restrictions_get_branch and get_not_behind return correct defaul
 
       # Default should be TRUE (no restrictions)
       expect_true(.yml_restrictions_get_branch("default"))
-      expect_true(.yml_restrictions_get_not_behind("default"))
+      expect_true(.yml_restrictions_get_not_behind_git("default"))
 
       # After setting to character vector
       projr_yml_restrictions_set(branch = c("main"))
@@ -146,13 +146,13 @@ test_that(".yml_restrictions_get_branch and get_not_behind return correct defaul
       projr_yml_restrictions_set(branch = FALSE)
       expect_equal(.yml_restrictions_get_branch("default"), character(0))
 
-      # Test not_behind getter
-      projr_yml_restrictions_set(not_behind = FALSE)
-      expect_false(.yml_restrictions_get_not_behind("default"))
+      # Test not_behind_git getter
+      projr_yml_restrictions_set(not_behind_git = FALSE)
+      expect_false(.yml_restrictions_get_not_behind_git("default"))
 
       # After setting back to TRUE (default)
-      projr_yml_restrictions_set(not_behind = TRUE)
-      expect_true(.yml_restrictions_get_not_behind("default"))
+      projr_yml_restrictions_set(not_behind_git = TRUE)
+      expect_true(.yml_restrictions_get_not_behind_git("default"))
     },
     force = TRUE,
     quiet = TRUE
@@ -248,7 +248,7 @@ test_that("archive restrictions validate before writing and preserve profile sel
         c(
           "build:",
           "  restrictions:",
-          "    not_behind: false",
+          "    not_behind_git: false",
           "    not_behind_remote: [github:reports, backup]",
           "    rule: target"
         ),
@@ -280,7 +280,7 @@ test_that("archive restrictions validate before writing and preserve profile sel
         c("mirror", "local:store")
       )
       writeLines(
-        "build: {restrictions: {not_behind: false}}",
+        "build: {restrictions: {not_behind_git: false}}",
         "_projr-local.yml"
       )
       expect_false(.yml_restrictions_get_not_behind_git(NULL))
@@ -290,10 +290,6 @@ test_that("archive restrictions validate before writing and preserve profile sel
       expect_error(
         projr_yml_restrictions_set(branch = FALSE, rule = "ahead"),
         "restrictions.rule"
-      )
-      expect_error(
-        projr_yml_restrictions_set(not_behind_git = TRUE, not_behind = FALSE),
-        "Conflicting"
       )
       expect_error(
         projr_yml_restrictions_set(not_behind_remote = list(osf = "reports")),
@@ -308,22 +304,21 @@ test_that("archive restrictions validate before writing and preserve profile sel
       expect_identical(readLines("_projr.yml"), previous)
 
       projr_yml_restrictions_set(
-        not_behind = FALSE,
+        not_behind_git = FALSE,
         not_behind_remote = c("reports", "backup")
       )
       saved <- yaml::read_yaml("_projr.yml")$build$restrictions
       expect_false(saved$not_behind_git)
-      expect_false("not_behind" %in% names(saved))
       expect_identical(
         .yml_restrictions_get_not_behind_remote("default"),
         c("reports", "backup")
       )
 
       writeLines(
-        "build: {restrictions: {not_behind_git: true, not_behind: false}}",
+        "build: {restrictions: {not_behind: false}}",
         "_projr-local.yml"
       )
-      expect_error(.yml_restrictions_get_not_behind_git(NULL), "Conflicting")
+      expect_error(projr_yml_check(), class = "projr_config_error")
     },
     quiet = TRUE,
     force = TRUE

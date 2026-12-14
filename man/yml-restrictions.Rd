@@ -6,9 +6,8 @@
 \usage{
 projr_yml_restrictions_set(
   branch = NULL,
-  not_behind = NULL,
-  profile = "default",
   not_behind_git = NULL,
+  profile = "default",
   not_behind_remote = NULL,
   rule = NULL
 )
@@ -17,12 +16,10 @@ projr_yml_restrictions_set(
 \item{branch}{\code{TRUE} allows any branch (default), a character vector allows
 the named branches, and \code{FALSE} prevents production builds on any branch.}
 
-\item{not_behind}{Earlier spelling of \code{not_behind_git}.}
-
-\item{profile}{Name of the profile to update. The default is \code{"default"}.}
-
 \item{not_behind_git}{Whether to check if the local branch is behind its
 Git upstream. Defaults to \code{TRUE}.}
+
+\item{profile}{Name of the profile to update. The default is \code{"default"}.}
 
 \item{not_behind_remote}{Which archives to check. \code{TRUE} (default) checks
 the destinations selected for publication by this build. \code{FALSE} skips

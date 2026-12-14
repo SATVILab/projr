@@ -1,5 +1,12 @@
 # projr (development version)
 
+* Breaking change (#1401). Use `projr_init_full()`, `projr_source()` and
+  `projr_par_get()` for initialisation, fetching inputs and reading parameters.
+  Use `parameters`, `settings.version-format`, `settings.hashing.approach` and
+  `build.restrictions.not_behind_git` in YAML. Development builds manage their
+  own version and leave final outputs in place. Use `clear_staging` to control
+  development cleanup.
+
 * Run independent pipelines together with a `parallel` group of `pipeline`
   entries in `build.steps` or `dev.steps`. Nested script groups share the worker
   limit. Builds warn if worker or hashing limits exceed available CPUs (#1382, #1304).

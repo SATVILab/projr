@@ -627,7 +627,7 @@
 # Expand `build.dest` into the `build.<type>.<title>` selections the rest of
 # the package reads. Each entry names a remote under `remotes`.
 .yml_build_dest_resolve <- function(yml) {
-  .yml_build_legacy_stop(yml[["build"]])
+  .yml_check_unresolved_build(yml[["build"]])
   dest <- yml[["build"]][["dest"]]
   if (is.null(dest)) {
     return(yml)
@@ -982,17 +982,10 @@
   from
 }
 
-# Archives used to be defined inline under `build.local`/`build.github`.
-.yml_build_legacy_stop <- function(build) {
-  legacy <- intersect(.opt_remote_get_type(), names(build))
-  if (length(legacy)) {
-    stop(
-      "build.",
-      legacy[[1L]],
-      " is no longer supported. Define each archive under remotes.",
-      legacy[[1L]],
-      ".<title> and select it with build.dest.",
-      call. = FALSE
-    )
+# Only resolved build.dest selections can contain these internal keys.
+.yml_check_unresolved_build <- function(build) {
+  invalid <- intersect(.opt_remote_get_type(), names(build))
+  if (length(invalid)) {
+    stop("Unknown setting build.", invalid[[1L]], call. = FALSE)
   }
 }

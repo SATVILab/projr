@@ -66,7 +66,6 @@ test_that("dev stages never clear final output files", {
 
   expect_true(projr_build_dev(
     project = root,
-    clear_output = "pre",
     force_stages = "primary:report"
   ))
   expect_identical(readLines("out/report.txt"), "analysis result")

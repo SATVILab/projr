@@ -65,7 +65,8 @@ test_that("version and development cleanup flags are checked before mutation", {
       before <- readLines("DESCRIPTION")
       expect_error(projr_version_set("1.2.3", only_if_exists = NA))
       expect_identical(readLines("DESCRIPTION"), before)
-      expect_error(projr_build_dev(bump = 1))
+      expect_error(projr_build_dev(bump = TRUE), "unused argument")
+      expect_error(projr_build_dev(clear_output = "pre"), "unused argument")
       # Clearing old build folders is set with dev.clear-old-builds.
       expect_error(projr_build_dev(old_dev_remove = TRUE), "unused argument")
     },

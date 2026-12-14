@@ -67,10 +67,8 @@ test_that("package metadata is authoritative and initialization preserves existi
   project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
   usethis::with_project(project, {
     config <- .yml_get("default")
-    config$metadata <- list(
-      title = "Analysis title",
-      `version-format` = "major.minor.patch-dev"
-    )
+    config$metadata <- list(title = "Analysis title")
+    config$settings[["version-format"]] <- "major.minor.patch-dev"
     .yml_set(config)
     contents <- c(
       "Package: testPackage",

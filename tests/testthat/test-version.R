@@ -12,7 +12,7 @@ test_that(".yml_metadata_get_version_format_get and _set", {
         "major.minor.patch-dev"
       )
       yml_projr <- yml_projr_init
-      yml_projr[["metadata"]][["version-format"]] <- "major.minor-dev"
+      yml_projr[["settings"]][["version-format"]] <- "major.minor-dev"
       .yml_set(yml_projr)
       expect_identical(
         .yml_metadata_get_version_format(NULL),

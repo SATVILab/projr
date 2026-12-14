@@ -133,11 +133,7 @@ test_that("projr_build_copy_pkg works", {
 
       # don't build
       # ---------------------
-      yml.error <- yml_projr_init
-      yml.error[["build"]][["package"]] <- FALSE
-      .yml_set(yml.error)
       expect_false(.build_copy_pkg(TRUE))
-      .yml_set(yml_projr_init)
 
       # build
       # ----------------------

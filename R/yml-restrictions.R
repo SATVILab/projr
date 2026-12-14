@@ -5,7 +5,6 @@
 #'   `NULL` to leave its current value in place.
 #' @param branch `TRUE` allows any branch (default), a character vector allows
 #'   the named branches, and `FALSE` prevents production builds on any branch.
-#' @param not_behind Earlier spelling of `not_behind_git`.
 #' @param profile Name of the profile to update. The default is `"default"`.
 #' @param not_behind_git Whether to check if the local branch is behind its
 #'   Git upstream. Defaults to `TRUE`.
@@ -44,16 +43,15 @@
 #' unlink(dir, recursive = TRUE)
 projr_yml_restrictions_set <- function(
   branch = NULL,
-  not_behind = NULL,
-  profile = "default",
   not_behind_git = NULL,
+  profile = "default",
   not_behind_remote = NULL,
   rule = NULL
 ) {
   profile <- profile %||% "default"
   .assert_string(profile, TRUE)
   .yml_restrictions_check_branch(branch)
-  git <- .yml_restrictions_git_value(not_behind_git, not_behind)
+  .assert_flag(not_behind_git, nm = "build.restrictions.not_behind_git")
   if (!is.null(not_behind_remote)) {
     not_behind_remote <- .yml_restrictions_remote_value(not_behind_remote)
   }
@@ -65,7 +63,7 @@ projr_yml_restrictions_set <- function(
     Negate(is.null),
     list(
       branch = if (isFALSE(branch)) list() else branch,
-      not_behind_git = git,
+      not_behind_git = not_behind_git,
       not_behind_remote = not_behind_remote,
       rule = rule
     )
@@ -100,15 +98,6 @@ projr_yml_restrictions_set <- function(
   } else {
     .assert_chr(branch)
   }
-}
-
-.yml_restrictions_git_value <- function(git, legacy) {
-  .assert_flag(git, nm = "build.restrictions.not_behind_git")
-  .assert_flag(legacy, nm = "build.restrictions.not_behind")
-  if (!is.null(git) && !is.null(legacy) && !identical(git, legacy)) {
-    stop("Conflicting values for not_behind_git and not_behind.", call. = FALSE)
-  }
-  git %||% legacy
 }
 
 .yml_restrictions_remote_titles <- function(titles) {
@@ -165,8 +154,6 @@ projr_yml_restrictions_set <- function(
 .yml_restrictions_get_not_behind_git <- function(profile) {
   .yml_restrictions_get(profile)[["not_behind_git"]] %||% TRUE
 }
-
-.yml_restrictions_get_not_behind <- .yml_restrictions_get_not_behind_git
 
 .yml_restrictions_get_not_behind_remote <- function(profile) {
   selection <- .yml_restrictions_get(profile)[["not_behind_remote"]] %||% TRUE

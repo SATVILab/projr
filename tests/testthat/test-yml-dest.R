@@ -53,10 +53,10 @@ test_that("inline archives under build.<type> are rejected", {
       yml[["build"]][["local"]] <- list(old = list(path = "_archive"))
       expect_error(
         .yml_set(yml, "default"),
-        "build.local is no longer supported"
+        "Unknown setting build.local"
       )
       yaml::write_yaml(yml, "_projr.yml")
-      expect_error(.yml_get(NULL), "build.local is no longer supported")
+      expect_error(.yml_get(NULL), "Unknown setting build.local")
     }
   )
 })

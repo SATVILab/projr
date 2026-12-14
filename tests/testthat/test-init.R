@@ -11,8 +11,12 @@ test_that("projr_init works", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # Call projr_init_all with bookdown to match test expectations
-      expect_true(projr_init_all(github = FALSE, lit_doc = "bookdown"))
+      expect_true(projr_init_full(
+        git = TRUE,
+        desc = TRUE,
+        github = FALSE,
+        lit_doc = "bookdown"
+      ))
       expect_true(file.exists("_bookdown.yml"))
       expect_true(file.exists("_output.yml"))
       expect_true(file.exists("_projr.yml"))
@@ -314,7 +318,7 @@ test_that("projr_init with various parameters works", {
   unlink(dir_test, recursive = TRUE)
 })
 
-test_that("projr_init_all works", {
+test_that("projr_init_full accepts a licence and R Markdown", {
   skip_if(.is_test_cran())
   dir_test <- .dir_get_tmp_random_path()
   if (dir.exists(dir_test)) {
@@ -328,8 +332,9 @@ test_that("projr_init_all works", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # projr_init_all should enable desc, projr_yml, and optionally lit_doc and license
-      expect_true(projr_init_all(
+      expect_true(projr_init_full(
+        git = TRUE,
+        desc = TRUE,
         github = FALSE,
         license = "cc0",
         lit_doc = "rmd"

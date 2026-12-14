@@ -387,19 +387,19 @@ test_that("existing restore functions can read registered destinations after pub
     expect_identical(readLines(input), "first")
 
     unlink(input)
-    expect_true(projr_content_update(
+    expect_true(projr_source(
       label = "raw-data",
-      type = "github",
-      title = "reports",
-      pos = "dest"
+      remote = "github:reports",
+      cue = "always",
+      conflict = "error"
     ))
     expect_identical(readLines(input), "first")
     unlink(input)
-    expect_true(projr_content_update(
+    expect_true(projr_source(
       label = "raw-data",
-      type = "local",
-      title = "mirror",
-      pos = "dest"
+      remote = "local:mirror",
+      cue = "always",
+      conflict = "error"
     ))
     expect_identical(readLines(input), "first")
   })

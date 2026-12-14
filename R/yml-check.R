@@ -50,7 +50,9 @@ projr_yml_check <- function(profile = NULL) {
       value <- if (explicit) .config_live() else .config_current()
       restore_config <- .config_scope(value)
       on.exit(restore_config(), add = TRUE)
-      .yml_check_top_level(value)
+      for (file in names(value$layers)) {
+        .yml_check_top_level(value$layers[[file]], file)
+      }
       .yml_settings_hashing(profile)
       .yml_settings_git(profile)
       .build_install_policy(profile)
@@ -267,15 +269,6 @@ projr_yml_check <- function(profile = NULL) {
 
 .yml_dir_check_label <- function(label, profile) {
   yml_label <- .yml_dir_get_label(label, profile)
-  if ("source" %in% names(yml_label)) {
-    stop(
-      "directories.",
-      label,
-      ".source is no longer supported. Register the remote under remotes ",
-      "and select it with build.source.",
-      call. = FALSE
-    )
-  }
   .assert_in(
     names(yml_label),
     c(
@@ -293,7 +286,8 @@ projr_yml_check <- function(profile = NULL) {
       "projr",
       "cache",
       "cache-store"
-    )
+    ),
+    nm = paste0("directories.", label)
   )
   .yml_dir_check_cache_flag(yml_label, label, "projr")
   .yml_dir_check_cache_flag(yml_label, label, "cache-store")
@@ -778,7 +772,7 @@ projr_yml_check <- function(profile = NULL) {
   labels <- c(names(yml[["directories"]]), .files_labels(profile))
   if (!is.null(profile)) {
     # A single profile's file is read unresolved.
-    .yml_build_legacy_stop(yml[["build"]])
+    .yml_check_unresolved_build(yml[["build"]])
   }
   registry <- yml[["remotes"]]
   .yml_check_remote_mapping(
@@ -809,13 +803,6 @@ projr_yml_check <- function(profile = NULL) {
         )
       }
       settings <- definitions[[title]]
-      if ("source" %in% names(settings)) {
-        stop(
-          key,
-          ".source is no longer supported. Select sources with build.source.",
-          call. = FALSE
-        )
-      }
       fields <- c(
         "structure",
         "send",
@@ -1269,21 +1256,6 @@ projr_yml_check <- function(profile = NULL) {
 
   .yml_metadata_fields_check(yml_metadata)
 
-  # Check version-format if present (older location; see settings)
-  if ("version-format" %in% names(yml_metadata)) {
-    .yml_version_format_set_check(yml_metadata[["version-format"]])
-    current <- .yml_get(profile)[["settings"]][["version-format"]]
-    if (
-      !is.null(current) && !identical(current, yml_metadata[["version-format"]])
-    ) {
-      stop(
-        "settings.version-format and metadata.version-format disagree. ",
-        "Keep only settings.version-format.",
-        call. = FALSE
-      )
-    }
-  }
-
   invisible(TRUE)
 }
 
@@ -1439,25 +1411,22 @@ projr_yml_check <- function(profile = NULL) {
   invisible(TRUE)
 }
 
-# A typo such as `buid:` would otherwise be dropped silently when reading.
-.yml_check_top_level <- function(value = .config_current()) {
-  allowed <- unlist(.yml_top_level_names())
-  for (file in names(value$layers)) {
-    unknown <- setdiff(names(value$layers[[file]]), allowed)
-    if (length(unknown)) {
-      stop(
-        "Unknown top-level key",
-        if (length(unknown) > 1L) "s",
-        " in ",
-        basename(.yml_get_path(file)),
-        ": ",
-        paste(unknown, collapse = ", "),
-        ". Allowed keys are ",
-        paste(setdiff(allowed, par_nm_vec[-1L]), collapse = ", "),
-        ".",
-        call. = FALSE
-      )
-    }
+.yml_check_top_level <- function(yml, file) {
+  allowed <- .yml_top_level_names()
+  unknown <- setdiff(names(yml), allowed)
+  if (length(unknown)) {
+    stop(
+      "Unknown top-level key",
+      if (length(unknown) > 1L) "s",
+      " in ",
+      basename(.yml_get_path(file)),
+      ": ",
+      paste(unknown, collapse = ", "),
+      ". Allowed keys are ",
+      paste(allowed, collapse = ", "),
+      ".",
+      call. = FALSE
+    )
   }
   invisible(TRUE)
 }
@@ -1564,8 +1533,9 @@ projr_yml_check <- function(profile = NULL) {
 }
 
 .yml_metadata_fields_check <- function(metadata) {
-  .yml_check_remote_mapping(metadata, "metadata")
-  for (field in c("title", "description", "license", "url")) {
+  fields <- c("title", "description", "license", "url")
+  .yml_check_remote_mapping(metadata, "metadata", c(fields, "authors"))
+  for (field in fields) {
     if (!is.null(metadata[[field]])) {
       .assert_string(
         metadata[[field]],

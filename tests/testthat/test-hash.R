@@ -603,10 +603,10 @@ test_that("hashing settings apply across profiles and share directory histories"
       expect_true(startsWith(first$hash, "sha256:"))
       .manifest_store_write(first)
 
-      # A local profile using the earlier spelling still overrides the named profile.
+      # A local profile overrides the named profile.
       .yml_set(
         list(
-          settings = list(`hash-engine` = "legacy", hashing = list(cores = 1L))
+          settings = list(hashing = list(approach = "legacy", cores = 1L))
         ),
         "local"
       )
