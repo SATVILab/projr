@@ -1,3 +1,22 @@
+test_that("first builds detect renv and Quarto roots inside a repository", {
+  repo <- withr::local_tempdir()
+  withr::local_dir(repo)
+  dir.create(".git")
+  fs::dir_create("analysis/nested")
+
+  writeLines("{}", "analysis/renv.lock")
+  expect_identical(.build_checkout("analysis/nested")$root, getwd())
+
+  writeLines('{"Packages": {}}', "analysis/renv.lock")
+  root <- file.path(getwd(), "analysis")
+  expect_identical(.build_checkout("analysis/nested")$root, root)
+
+  file.remove("analysis/renv.lock")
+  file.create("analysis/_quarto.yml")
+  expect_identical(.build_checkout("analysis/nested")$root, root)
+  expect_error(projr_build_dev(project = "analysis/nested"), "project root is")
+})
+
 test_that("an unapproved unattended build cannot change an implicit checkout", {
   project <- withr::local_tempdir()
   user <- withr::local_tempdir()

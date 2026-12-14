@@ -16,8 +16,8 @@
       rprojroot::has_file("VERSION") |
       rprojroot::has_file("DESCRIPTION") |
       rprojroot::criteria$is_rstudio_project |
-      rprojroot::criteria$is_renv_project |
-      rprojroot::criteria$is_quarto_project |
+      rprojroot::has_file("renv.lock", '"Packages":\\s*\\{') |
+      rprojroot::has_file("_quarto.yml") |
       rprojroot::has_file("_bookdown.yml") |
       rprojroot::has_dir(".projr/config") |
       rprojroot::has_dir("_projr/config")
