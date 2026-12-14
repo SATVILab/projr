@@ -156,18 +156,7 @@
     pipeline <- pipelines[[name]]
     .yml_check_remote_mapping(pipeline, key, c("steps", "hooks", "stages"))
     .pipeline_nodes(name, pipeline)
-    hooks <- pipeline[["hooks"]]
-    .yml_check_remote_mapping(
-      hooks,
-      paste0(key, ".hooks"),
-      .hook_keys
-    )
-    for (stage in names(hooks)) {
-      .assert_chr(
-        unlist(hooks[[stage]]),
-        nm = paste0(key, ".hooks.", stage)
-      )
-    }
+    .hooks_check_phases(pipeline[["hooks"]], paste0(key, ".hooks"))
   }
   for (mode in c("build", "dev")) {
     entries <- yml[[mode]][["steps"]]

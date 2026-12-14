@@ -404,14 +404,22 @@ test_that("lifecycle hooks run once per phase, even when the step list is empty"
 test_that("unsupported hook structures are rejected without executing their paths", {
   project <- .test_order_project()
   writeLines('file.create("unexpected")', "unwanted.R")
-  for (key in c("script", "hooks")) {
+  for (key in c("script", "hooks", "sequence", "pipeline")) {
     config <- list(
       directories = list(output = list(path = "results")),
       build = list(git = FALSE, steps = list())
     )
-    config$build[[key]] <- list(
-      action = list(stage = "pre", path = "unwanted.R")
-    )
+    legacy <- list(path = "unwanted.R", stage = "pre")
+    if (key == "pipeline") {
+      config$build$steps <- list(list(pipeline = "study"))
+      config$pipelines <- list(
+        study = list(steps = list(), hooks = list(pre = legacy))
+      )
+    } else if (key == "sequence") {
+      config$build$hooks <- list(legacy)
+    } else {
+      config$build[[key]] <- list(action = legacy)
+    }
     yaml::write_yaml(config, "_projr.yml")
     expect_error(projr_yml_check())
     expect_error(projr_build_patch(project = project))
