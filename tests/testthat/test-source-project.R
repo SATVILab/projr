@@ -506,7 +506,7 @@ test_that("fetch changes only copy sources in a mixed development build", {
   .yml_set(config)
   expect_true(projr_build_dev(
     project = consumer,
-    scripts = character(),
+    steps = character(),
     fetch = "always"
   ))
 })
