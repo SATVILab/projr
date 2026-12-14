@@ -3,8 +3,9 @@
 from base64 import b64encode
 from collections import Counter
 from hashlib import md5
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
+from socketserver import ThreadingTCPServer
 from threading import Event, Lock
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -84,6 +85,7 @@ class Handler(BaseHTTPRequestHandler):
             self.transfer()
 
 
-with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-    print(server.server_port, flush=True)
+# HTTPServer does an unnecessary reverse lookup before reporting the port.
+with ThreadingTCPServer(("127.0.0.1", 0), Handler) as server:
+    print(server.server_address[1], flush=True)
     server.serve_forever()

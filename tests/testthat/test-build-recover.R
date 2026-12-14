@@ -1,5 +1,7 @@
 .recover_fixture <- function(git = FALSE, env = parent.frame()) {
   project <- withr::local_tempdir(.local_envir = env)
+  # Recovery journals bind to the real checkout even when TMPDIR is a symlink.
+  project <- as.character(fs::path_real(project))
   withr::local_dir(project, .local_envir = env)
   withr::local_envvar(
     c(

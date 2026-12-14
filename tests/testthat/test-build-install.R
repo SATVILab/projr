@@ -340,7 +340,7 @@ test_that("inspection never executes a configured R, Python or uv wrapper", {
 test_that("an installed renderer at a different pin needs an approved project restore", {
   skip_if_not_installed("knitr")
   skip_if_not_installed("rmarkdown")
-  root <- withr::local_tempdir()
+  root <- normalizePath(withr::local_tempdir(), winslash = "/")
   withr::local_dir(root)
   withr::local_envvar(c(
     RENV_PATHS_LIBRARY = file.path(root, "library"),
