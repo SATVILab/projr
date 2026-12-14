@@ -154,10 +154,14 @@ a checkout you trust.
 For an interruption before completion, check the proposed changes to files
 and staging. Each output directory is compared as a unit. Without the Git
 command line the entire index must match before restoration. Inspect the
-index of a linked worktree manually in that case. Move edits you
-want to keep aside before retrying. Projr leaves changed or uncertain paths
-for manual review. After addressing a blocker, inspect again and confirm
-the fresh preview.
+index of a linked worktree manually in that case.
+
+Keep a separate copy of later edits. Moving an edited directory such as
+`reports/` aside can still leave recovery blocked. To retry, put back the
+contents and permissions recorded at the last checkpoint. If you cannot
+reconstruct that state, finish recovery manually and acknowledge it as
+shown below. Inspect again after fixing any blocker and confirm the fresh
+preview.
 
 ```{r eval=FALSE}
 preview <- projr_build_recover()

@@ -4,6 +4,13 @@
   root <- progress$root
   path <- .path_join_remote(root, name)
   .project_write_path(path, root)
+  reserved <- if (entry$kind == "directory") {
+    .path_join_remote(path, unlist(entry$reserved, use.names = FALSE))
+  }
+  raw <- .build_clear_raw_conflict(path, reserved)
+  if (length(raw)) {
+    stop("overlaps raw input ", names(raw), " at ", raw)
+  }
   if (entry$kind == "metadata") {
     known <- c(
       "VERSION",
@@ -38,23 +45,6 @@
         !path %in% .build_recovery_dirs(root)
     ) {
       stop("no longer a managed directory")
-    }
-    reserved <- unlist(entry$reserved, use.names = FALSE)
-    if (length(reserved)) {
-      .path_join_remote(path, reserved)
-    }
-    for (label in .yml_dir_get_label_raw(NULL)) {
-      raw <- .path_resolve_links(
-        .path_resolve_root(.dir_get(label, staged = FALSE)),
-        allow_broken = TRUE
-      )
-      if (
-        .path_within_resolved(path, raw) ||
-          (.path_within_resolved(raw, path) &&
-            !.path_force_rel(raw, path) %in% reserved)
-      ) {
-        stop("overlaps raw inputs")
-      }
     }
     store <- .path_find_cas_overlap(path)
     if (length(store)) stop("CAS store at ", store)
@@ -255,22 +245,32 @@
   progress
 }
 
-.recovery_inspect_attempt <- function(root, dir, proof) {
-  info <- fs::file_info(dir, follow = FALSE)
+.recovery_inspect_attempt <- function(root, dir) {
   result <- list(
     root = root,
     dir = dir,
-    proof = proof,
     attempt = basename(dir),
     outcome = "unknown",
     restore = character(),
     restored = character(),
     phase = "unknown",
-    version = "unknown",
-    inode = info$inode
+    version = "unknown"
   )
   tryCatch(
     {
+      result$inode <- fs::file_info(dir, follow = FALSE)$inode
+      files <- basename(fs::dir_ls(dir, all = TRUE))
+      if (!any(files %in% c("progress.json", "state.rds", "state.tmp"))) {
+        return(NULL)
+      }
+      result$proof <- .recovery_resolution(root, dir)
+      if (
+        "resolved" %in%
+          files &&
+          identical(.build_lock_read(file.path(dir, "resolved")), result$proof)
+      ) {
+        return(NULL)
+      }
       progress <- .recovery_read(root, dir)
       result$attempt <- progress$attempt
       result$phase <- progress$phase
@@ -380,19 +380,10 @@
     if (basename(dir) == "cas-github") {
       next
     }
-    files <- basename(fs::dir_ls(dir, all = TRUE))
-    if (!any(files %in% c("progress.json", "state.rds", "state.tmp"))) {
+    result <- .recovery_inspect_attempt(root, dir)
+    if (is.null(result)) {
       next
     }
-    proof <- .recovery_resolution(root, dir)
-    if (
-      "resolved" %in%
-        files &&
-        identical(.build_lock_read(file.path(dir, "resolved")), proof)
-    ) {
-      next
-    }
-    result <- .recovery_inspect_attempt(root, dir, proof)
     result$confirm <- .stage_digest(result)
     attempts[[basename(dir)]] <- result
   }

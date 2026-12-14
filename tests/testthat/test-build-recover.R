@@ -317,13 +317,16 @@ test_that("continuing once leaves the backup and blocks rollback over a newer bu
   expect_null(projr_build_recover())
 })
 
-.recover_save <- function(version = "0.0.2") {
+.recover_save <- function(
+  version = "0.0.2",
+  changes = writeLines(version, "VERSION")
+) {
   release <- .build_lock_acquire()
   on.exit(release())
   withr::local_envvar(PROJR_BUILD_UUID = uuid::UUIDgenerate())
   .build_recovery_start(version = version)
-  writeLines(version, "VERSION")
-  .recovery_checkpoint("running scripts")
+  force(changes)
+  .recovery_checkpoint("outputs collected")
   key <- paste0("run-", Sys.getenv("PROJR_BUILD_UUID"))
   rm(list = key, envir = .recovery_state)
   Sys.getenv("PROJR_BUILD_LOCK")
@@ -427,17 +430,10 @@ test_that("retry verifies a declared output file and leaves completed paths alon
   config$files <- list(output = "result.csv")
   yaml::write_yaml(config, "_projr.yml")
   writeLines("original", "result.csv")
-  release <- .build_lock_acquire()
-  withr::local_envvar(PROJR_BUILD_UUID = uuid::UUIDgenerate())
-  .build_recovery_start(version = "0.0.2")
-  writeLines("failed", "result.csv")
-  writeLines("0.0.2", "VERSION")
-  .recovery_checkpoint("outputs collected")
-  rm(
-    list = paste0("run-", Sys.getenv("PROJR_BUILD_UUID")),
-    envir = .recovery_state
-  )
-  release()
+  .recover_save(changes = {
+    writeLines("failed", "result.csv")
+    writeLines("0.0.2", "VERSION")
+  })
   plan <- suppressMessages(projr_build_recover())
   backup <- file.path(plan$dir, "file-1")
   writeLines("damaged", backup)
@@ -471,19 +467,96 @@ test_that("a file restored with its directory needs only one confirmation", {
   config <- yaml::read_yaml("_projr.yml")
   config$files <- list(output = "reports/data")
   yaml::write_yaml(config, "_projr.yml")
-  release <- .build_lock_acquire()
-  withr::local_envvar(PROJR_BUILD_UUID = uuid::UUIDgenerate())
-  .build_recovery_start(version = "0.0.2")
-  writeLines("failed", "reports/data")
-  .recovery_checkpoint("outputs collected")
-  rm(
-    list = paste0("run-", Sys.getenv("PROJR_BUILD_UUID")),
-    envir = .recovery_state
-  )
-  release()
+  .recover_save(changes = writeLines("failed", "reports/data"))
   plan <- suppressMessages(projr_build_recover())
   expect_true(all(c("reports", "reports/data") %in% plan$restore))
   expect_true(projr_build_recover(project, confirm = plan$confirm))
   expect_identical(readLines("reports/data"), "old")
   expect_silent(.build_recovery_guard(project, TRUE))
+})
+
+test_that("declaring raw files after a snapshot protects package data on retry", {
+  project <- .recover_fixture()
+  writeLines(c("Package: test", "Version: 0.0.1"), "DESCRIPTION")
+  dir.create("data")
+  writeLines("old", "data/input.txt")
+  .recover_save(changes = writeLines("new", "data/input.txt"))
+  before <- suppressMessages(projr_build_recover())
+  expect_true("data" %in% before$restore)
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(raw = "data/input.txt")
+  yaml::write_yaml(config, "_projr.yml")
+  projr_yml_check()
+  after <- suppressMessages(projr_build_recover())
+  expect_match(after$blocked$data, "raw input.*data/input.txt")
+  expect_error(
+    projr_build_recover(project, confirm = before$confirm),
+    "changed since preview"
+  )
+  expect_false(projr_build_recover(project, confirm = after$confirm))
+  expect_identical(readLines("data/input.txt"), "new")
+})
+
+test_that("unreadable evidence blocks only its own recovery and warns in development", {
+  skip_on_os("windows")
+  project <- .recover_fixture()
+  .recover_save()
+  plan <- suppressMessages(projr_build_recover())
+  path <- file.path(plan$dir, "state.rds")
+  Sys.chmod(path, "0000")
+  withr::defer(Sys.chmod(path, "0600"))
+  if (file.access(path, 4L) == 0L) {
+    hash <- .recovery_hash
+    local_mocked_bindings(.recovery_hash = function(file) {
+      if (identical(file, path)) {
+        stop("permission denied")
+      }
+      hash(file)
+    })
+  }
+  current <- suppressMessages(projr_build_recover())
+  expect_identical(current$outcome, "unknown")
+  expect_error(
+    projr_build_recover(project, confirm = current$confirm),
+    "read access"
+  )
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_warning(
+    .build_recovery_guard(project, FALSE),
+    "Unresolved build recovery"
+  )
+  expect_error(
+    .build_recovery_guard(project, TRUE),
+    "Unresolved build recovery"
+  )
+  expect_identical(readLines("VERSION"), "0.0.2")
+  .recover_save("0.0.3")
+  both <- suppressMessages(projr_build_recover())
+  expect_setequal(
+    vapply(both, `[[`, "", "outcome"),
+    c("unknown", "interrupted")
+  )
+})
+
+test_that("restoring package data leaves raw file group members in place", {
+  project <- .recover_fixture()
+  writeLines(c("Package: test", "Version: 0.0.1"), "DESCRIPTION")
+  dir.create("data")
+  writeLines("old input", "data/input.txt")
+  writeLines("old output", "data/result.txt")
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(raw = "data/input.txt")
+  yaml::write_yaml(config, "_projr.yml")
+  .recover_save(changes = {
+    writeLines("new input", "data/input.txt")
+    writeLines("failed", "data/result.txt")
+  })
+  plan <- suppressMessages(projr_build_recover())
+  expect_true("data" %in% plan$restore)
+  expect_true(projr_build_recover(project, confirm = plan$confirm))
+  expect_identical(readLines("data/input.txt"), "new input")
+  expect_identical(readLines("data/result.txt"), "old output")
 })

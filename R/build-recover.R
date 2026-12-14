@@ -308,6 +308,8 @@ projr_build_recover <- function(
     )
     if (length(attempts) > 1L) {
       message('Select one with projr_build_recover(attempt = "attempt-id").')
+    } else if (is.null(attempts[[1L]]$proof)) {
+      message("Restore read access to the backup and preview again.")
     } else if (!locked) {
       preview <- attempts[[1L]]
       call <- paste0(
@@ -337,6 +339,9 @@ projr_build_recover <- function(
     )
   }
   result <- attempts[[1L]]
+  if (is.null(result$proof)) {
+    stop("Restore read access to the backup and preview again.", call. = FALSE)
+  }
   if (action == "restore") {
     if (result$outcome != "interrupted") {
       stop(

@@ -78,6 +78,9 @@
     },
     character(1L)
   )
+  groups <- .yml_files_get()
+  raw_files <- .files_paths(groups[.files_class(names(groups)) == "raw"])
+  raw <- c(raw, file.path(root, raw_files))
   # Raw inputs and their fetch records stay in place on build failure.
   dirs <- Filter(
     function(path) {
