@@ -329,7 +329,7 @@
 
 # ignore
 .build_ignore <- function(output_run, archive_local, documents = character()) {
-  .ignore_auto(output_run && archive_local, documents)
+  .ignore_auto(output_run && archive_local, documents, announce = TRUE)
 }
 
 #' Output Git information for debug

@@ -23,27 +23,21 @@
   )]
 }
 
-.ignore_diryml <- function(create_git = FALSE) {
-  .ignore_diryml_git(create_git)
-  .ignore_diryml_rbuild()
-  invisible(TRUE)
-}
-
-.ignore_diryml_git <- function(create = FALSE) {
+.ignore_diryml_git <- function(create = FALSE, generated = character()) {
   path <- .path_get(".gitignore")
   if (!create && !file.exists(path) && !.git_repo_check_exists()) {
     return(invisible(FALSE))
   }
-  .ignore_path_write(.ignore_path_read(path), path, reset = TRUE)
+  .ignore_path_write(.ignore_path_read(path), path, generated = generated)
   invisible(TRUE)
 }
 
-.ignore_diryml_rbuild <- function() {
+.ignore_diryml_rbuild <- function(generated = character()) {
   path <- .path_get(".Rbuildignore")
   if (!.ignore_rbuild_should_write(path)) {
     return(invisible(FALSE))
   }
-  .ignore_path_write(.ignore_path_read(path), path, reset = TRUE)
+  .ignore_path_write(.ignore_path_read(path), path, generated = generated)
   invisible(TRUE)
 }
 
@@ -230,7 +224,7 @@
   paste0("^", pattern, "(/|$)")
 }
 
-.ignore_diryml_update <- function(file_vec, path, reset) {
+.ignore_diryml_update <- function(file_vec, path, generated) {
   type <- if (basename(path) == ".gitignore") "git" else "rbuild"
   rules <- .ignore_diryml_rules(type)
   indices <- .ignore_path_get_ind(file_vec, path)
@@ -239,6 +233,9 @@
     indices[["bot"]],
     file_vec
   )
+  if (!is.null(generated)) {
+    return(c(outer$start, rules, "", unique(generated), outer$end))
+  }
   content <- .ignore_path_get_content(
     indices[["top"]],
     indices[["bot"]],
@@ -251,7 +248,7 @@
   if (is.na(boundary)) {
     boundary <- match("", content)
   }
-  if (!reset && is.na(boundary) && length(content) > 0L) {
+  if (is.na(boundary) && length(content) > 0L) {
     # Older releases mixed directory and other rules. Regenerate the block
     # once and keep the caller's manual edits from either side of it.
     projr_ignore_auto()
@@ -260,5 +257,5 @@
   if (!is.na(boundary)) {
     content <- utils::tail(content, length(content) - boundary)
   }
-  c(outer$start, rules, "", if (!reset) content, outer$end)
+  c(outer$start, rules, "", content, outer$end)
 }

@@ -152,15 +152,20 @@
   file_vec,
   path,
   refresh_directories = TRUE,
-  reset = FALSE,
+  generated = NULL,
   root = .path_get()
 ) {
+  ignore_file <- basename(path) %in% c(".gitignore", ".Rbuildignore")
   if (
     refresh_directories &&
-      basename(path) %in% c(".gitignore", ".Rbuildignore") &&
-      (reset || file.exists(.yml_get_path("default")))
+      ignore_file &&
+      (!is.null(generated) || file.exists(.yml_get_path("default")))
   ) {
-    file_vec <- .ignore_diryml_update(file_vec, path, reset)
+    file_vec <- .ignore_diryml_update(file_vec, path, generated)
+  }
+  # A second line in a filename could negate a user's Git ignore rule.
+  if (ignore_file && any(grepl("[\r\n]", file_vec, useBytes = TRUE))) {
+    stop("Cannot write an ignore rule containing a newline.", call. = FALSE)
   }
   # Keep the unchanged lines byte-for-byte, including their original line endings.
   exists <- file.exists(path)
@@ -182,9 +187,6 @@
     useBytes = TRUE
   )[[1L]]
   old <- sub("[\\r\\n]+$", "", lines, perl = TRUE, useBytes = TRUE)
-  if (exists && identical(unname(file_vec), old)) {
-    return(invisible(path))
-  }
   endings <- sub("^[^\\r\\n]*", "", lines, perl = TRUE, useBytes = TRUE)
   eol <- if (any(nzchar(endings))) endings[which(nzchar(endings))[1L]] else "\n"
   result <- paste0(file_vec, eol, recycle0 = TRUE)
@@ -209,6 +211,10 @@
     result[first] <- paste0(result[first], eol)
   }
   bytes <- c(if (has_bom) bom, charToRaw(paste0(result, collapse = "")))
+
+  if (exists && identical(bytes, original)) {
+    return(invisible(path))
+  }
 
   .project_write_path(path, root)
   target <- if (exists) fs::path_real(path) else path

@@ -694,7 +694,7 @@ entries keyed before `pipeline` run first, entries keyed after it run last.
 | `settings.hashing.algorithm` | `blake3`, `sha256` | `blake3` | For new hashes, stored as `<algorithm>:<hex>`. Older bare MD5 hashes stay readable. |
 | `settings.parallel.enabled` | `true`, `false` | `false` | Runs `parallel` script branches concurrently. |
 | `settings.parallel.workers` | Positive whole number | `2` | Maximum concurrent branches. |
-| `settings.git.ignore-undeclared` | `true`, `false` | `true` | Adds extension-based `.gitignore` rules for undeclared root files. Declared directories and file groups with Git ignores disabled are always exempt. |
+| `settings.git.ignore-undeclared` | `true`, `false` | `true` | Matches complete suffixes without regard to case on undeclared root files, so `data.csv` and `private.csv.gz` stay out of Git and `parse.csv.R` stays visible. Includes `.gz`, `.bz2`, `.xz`, `.zip` and `.zst` compression for CSV, TSV, JSON, JSON Lines, RDS and RData files. Exempts directories and file groups with Git ignores disabled. Builds report newly ignored, untracked files and list them in the detailed log. |
 
 ## `parameters`
 
