@@ -208,11 +208,15 @@ to validate the active configuration.
 ### Choosing the checkout for a build
 
 The first interactive build names the full project root and asks once for
-permission to run its scripts and hooks, write its configured files, and
-perform the requested Git and archive operations. Configured directories
-can be outside the checkout. Approval is remembered for that checkout’s
-path in the user’s projr configuration directory. A fresh clone at another
-path prompts again, even if it contains the same `_projr.yml`.
+permission to run its scripts and hooks, modify or clear files, install
+dependencies when enabled, push Git commits, or publish to remotes. Some
+external directories require separate approval through `projr_path_allow()`.
+Approval is remembered for that checkout’s path in the user’s projr
+configuration directory. Interactive `projr_init()` and `projr_init_full()`
+offer the same prompt so you can approve the checkout during setup; declining
+leaves initialization intact and defers approval to the first build. A fresh
+clone or existing checkout at another path still prompts once, even if it
+contains the same `_projr.yml`.
 
 For unattended builds, pass the root of the checkout as `project`. Use
 `projr_build(project = ".", archive_github = TRUE)` when the job starts
