@@ -107,6 +107,12 @@ its directory declarations determine which labels are available.</p>
 </tr>
 </tbody>
 </table>
+<p>Run <code><a href="../reference/projr_profile_create_local.html">projr_profile_create_local()</a></code> to create a Git-ignored
+local file. The commented examples show directory and cache paths, R and
+Python executable paths and profile selection. To override one path,
+remove the leading <code>#</code> from its line and its parent keys,
+keep the indentation and edit the value. Leave other lines commented to
+inherit future changes to shared settings.</p>
 <p>Each file can live at the project root or in
 <code>.projr/config/</code>. Inside <code>.projr/config/</code>, the
 shorter names <code>default.yml</code>, <code>local.yml</code> and

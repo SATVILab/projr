@@ -1,7 +1,9 @@
 # Create a local `projr` profile
 
-Create a `projr` profile with highest precedence (i.e. its settings
-overwrite any others) that is ignored by Git.
+Create a Git-ignored `_projr-local.yml` with commented examples for
+directory and cache paths, R and Python executables and profile
+selection. Creation stops if the file exists, Git tracks the path, or an
+ignore exception would expose the local file.
 
 ## Usage
 
@@ -15,9 +17,12 @@ Invisibly returns `TRUE` if `_projr-local.yml` was created.
 
 ## Details
 
-Note that if any setting in `_projr-local.yml` is empty, then a
-lower-precendence file's setting (i.e. from `_projr-<profile>.yml` or
-`_projr.yml`) is used. Empty settings are by default indicated by `~`.
+The template leaves the active settings unchanged. Remove the leading
+`# ` from the setting you want and its parent keys, keeping the
+indentation. Edit the value for this machine. Local settings override
+named profiles and the base configuration. See
+[`vignette("config-reference", package = "projr")`](https://satvilab.github.io/projr/articles/config-reference.md)
+for all settings.
 
 ## Examples
 
@@ -35,9 +40,23 @@ writeLines(
   "_projr.yml"
 )
 
-# Settings for this machine only (ignored by Git)
+before <- projr_yml_get()
 projr_profile_create_local()
-file.exists("_projr-local.yml")
+readLines("_projr-local.yml")
+#>  [1] "# Uncomment a setting and its parent keys, keeping the indentation."         
+#>  [2] "# Edit the value for this machine. Commented settings inherit shared values."
+#>  [3] "# directories:"                                                              
+#>  [4] "#   output:"                                                                 
+#>  [5] "#     path: _output"                                                         
+#>  [6] "#   cache:"                                                                  
+#>  [7] "#     path: _tmp"                                                            
+#>  [8] "# settings:"                                                                 
+#>  [9] "#   r:"                                                                      
+#> [10] "#     path: /path/to/Rscript"                                                
+#> [11] "#   python:"                                                                 
+#> [12] "#     path: /path/to/python"                                                 
+#> [13] "# profile: cluster"                                                          
+identical(before, projr_yml_get())
 #> [1] TRUE
 projr_profile_delete_local()
 setwd(old_wd)

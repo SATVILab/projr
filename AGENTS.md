@@ -735,7 +735,9 @@ protected from cleanup and replay.
   Stage metadata (manifests) in a temporary directory and upload
   `FORMAT` last. Claim a destination with a conditional
   `If-None-Match: *` PUT of `<prefix>/.projr/build.lock`. Never put
-  credentials in `_projr.yml`.
+  credentials in `_projr.yml`. Reuse S3 clients only within one build or
+  standalone remote operation, keyed by endpoint, region, profile and
+  effective addressing mode. Release them on success and failure.
 - `remotes.hf.<title>` (`repo` required; `repo-type`, `revision`,
   `prefix`, `token`) uses the same layout in a Hugging Face Hub
   repository (`R/remote-hf.R`, transport in `R/remote-hf-client.R`).
