@@ -251,6 +251,10 @@ test_that("disabled alternatives cannot filter a different source's published in
   full$content[["files-raw"]]$files <- "b.csv"
   config$build$source <- list(sample = sample, full = full)
   .yml_set(config)
+  expect_identical(
+    .source_reuse(.build_sources(FALSE))[["files-raw"]]$configured_remote,
+    "local:full"
+  )
   expect_true(projr_build_patch(project = getwd()))
   expect_identical(
     readLines("published/files-raw/v0.0.1/b.csv"),
@@ -302,4 +306,78 @@ test_that("late edits made during a transfer survive installation and rollback",
   expect_identical(readLines("inputs/a.csv"), "first a")
   expect_identical(readLines("inputs/b.csv"), "late edit")
   expect_identical(.pub_file_bytes(.source_record_path("raw-data")), record)
+})
+
+test_that("development fetch overrides preserve pinned selections and local edits", {
+  config <- .test_reuse_project()
+  config$directories <- list(`raw-data` = list(path = "inputs"))
+  archived <- config$build
+  archived$source$sample$content[["files-raw"]]$files <- "a.csv"
+  archived$source$full <- list(
+    version = "1.0.0",
+    content = list(`raw-data` = list(from = "output", root = "bundle"))
+  )
+  config$build$source <- list()
+  .yml_set(config)
+  yaml::write_yaml(list(build = archived), "_projr-archived.yml")
+  run <- function(...) {
+    projr_build_dev(project = getwd(), profile = "archived", ...)
+  }
+  expect_true(run())
+  expect_identical(readLines("inputs/b.csv"), "second b")
+  expect_identical(readLines("a.csv"), "first a")
+  expect_false(file.exists("b.csv"))
+
+  writeLines("edited", "a.csv")
+  unlink("inputs/a.csv")
+  config$files$raw <- c("a.csv", "b.csv")
+  .yml_set(config)
+  archived$source$sample$content[["files-raw"]]$files <- "*.csv"
+  archived$source$sample$cue <- "never"
+  yaml::write_yaml(list(build = archived), "_projr-archived.yml")
+  expect_true(run(fetch = "if-empty"))
+  expect_identical(readLines("a.csv"), "edited")
+  expect_identical(readLines("b.csv"), "first b")
+  expect_false(file.exists("inputs/a.csv"))
+  expect_error(run(fetch = "always"), "local changes")
+  expect_identical(readLines("a.csv"), "edited")
+  writeLines("first a", "a.csv")
+  expect_true(run(fetch = "if-change"))
+  expect_identical(readLines("inputs/a.csv"), "second a")
+
+  local_mocked_bindings(.get_resolve = function(...) {
+    stop("unexpected discovery")
+  })
+  expect_true(run(fetch = TRUE))
+  expect_true(run())
+  archived$source$sample$version <- "2.0.0"
+  archived$source$sample$cue <- "always"
+  yaml::write_yaml(list(build = archived), "_projr-archived.yml")
+  expect_warning(
+    expect_warning(run(fetch = FALSE), "a.csv.*v1.0.0.*2.0.0.*never"),
+    "b.csv.*v1.0.0.*2.0.0.*never"
+  )
+  expect_error(run(), "unexpected discovery")
+})
+
+test_that("fetch overrides leave pre-hooks active with an empty source selection", {
+  config <- .test_reuse_project(group = FALSE)
+  config$build$source <- list()
+  config$dev <- list(hooks = list(pre = "restore.R"))
+  .yml_set(config)
+  writeLines("writeLines('restored', 'ran.txt')", "restore.R")
+  expect_true(projr_build_dev(project = getwd(), fetch = FALSE))
+  expect_identical(readLines("ran.txt"), "restored")
+  expect_false(file.exists("inputs/a.csv"))
+})
+
+test_that("fetch rejects remote names and invalid cues before build writes", {
+  project <- withr::local_tempdir()
+  for (invalid in list("sample", "never", NULL, NA, 1, c(TRUE, FALSE))) {
+    expect_error(
+      projr_build_dev(project = project, fetch = invalid),
+      "fetch must"
+    )
+  }
+  expect_length(list.files(project, all.files = TRUE, no.. = TRUE), 0L)
 })

@@ -1058,6 +1058,13 @@ remote's name applies to that remote only.
 | `strategy` | `sync-diff` (default) and `sync-purge` mirror whole labels. File filters protect paths outside the selection. `download-all` never deletes. `download-missing` never overwrites. |
 | `conflict` | `error` (default) stops the build. `local` keeps local edits and `remote` replaces them. |
 
+For a development build, `projr_build_dev(fetch = FALSE)` skips looking up
+and copying remote files. Use `fetch = "if-empty"`, `"if-change"` or
+`"always"` to change the cue for every copy source for one run. Pins,
+file selections and conflict rules still apply. Omit `fetch` or use `TRUE`
+to keep the active profile's settings, including `cue: never`. The override
+leaves direct mappings alone. Scripts and hooks can still download files.
+
 Before any hook or script runs, the build plans every fetch, downloading
 only into a temporary staging folder. It stops on a conflict before changing
 any files, then installs the verified files before hashing raw inputs. A
