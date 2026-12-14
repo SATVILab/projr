@@ -758,13 +758,11 @@
       c(.opt_remote_get_type(), .opt_remote_source_type())
     )
   }
-  # A Zenodo archive a build sends to is read as its GitHub-shaped remote.
-  if (
-    "zenodo" %in%
-      types &&
-      identical(remotes[["github"]][[title]]$transport, "zenodo")
-  ) {
-    types <- "github"
+  # Coalesce the synthetic GitHub transport only. A local or S3 archive
+  # sharing the Zenodo title is still a separate choice.
+  zenodo <- identical(remotes[["github"]][[title]]$transport, "zenodo")
+  if (zenodo && ("zenodo" %in% types || key == "destination")) {
+    types <- setdiff(types, "github")
   }
   if (!length(types)) {
     stop(
@@ -802,6 +800,9 @@
       ". It is read-only; select it with build.source.",
       call. = FALSE
     )
+  }
+  if (zenodo && types == "zenodo") {
+    types <- "github"
   }
   list(type = types, title = title)
 }

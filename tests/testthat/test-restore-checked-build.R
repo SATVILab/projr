@@ -448,3 +448,37 @@ test_that("restore reads a checkout's inputs from a local archive", {
     force = TRUE
   )
 })
+
+test_that("a Zenodo transport cannot hide a local archive with the same title", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c(
+      "remotes:",
+      "  local: {reports: {path: shared}}",
+      "  zenodo: {reports: {concept: '42', prefix: demo}}",
+      "build: {dest: ['zenodo:reports', 'local:reports']}"
+    ),
+    "_projr.yml"
+  )
+  for (registry in list(
+    NULL,
+    .restore_recorded_remotes(list(yml = .yml_get(NULL)))
+  )) {
+    expect_error(
+      .restore_destination("output", "reports", registry),
+      "local:reports.*zenodo:reports"
+    )
+    expect_identical(
+      .restore_destination("output", "local:reports", registry)$type,
+      "local"
+    )
+    expect_identical(
+      .restore_destination("output", "zenodo:reports", registry)$type,
+      "github"
+    )
+    expect_error(
+      .restore_destination("output", "github:reports", registry),
+      "not declared"
+    )
+  }
+})
