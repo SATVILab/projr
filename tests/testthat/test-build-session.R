@@ -150,9 +150,7 @@ test_that("R sessions isolate the caller, each branch and the resumed sequence",
   writeLines(
     c(
       'stopifnot(!interactive(), !length(readLines("stdin", n = 1L)))',
-      # Older Rscript -e leaves one empty line on the R console.
-      'console <- readLines(stdin(), n = 2L)',
-      'stopifnot(!length(console) || identical(console, ""))',
+      'stopifnot(!length(readLines(stdin(), n = 2L)))',
       'stopifnot(!exists("private_object"), Sys.getenv("Test") == "caller")',
       'source("helper.R")',
       'lookup <- "from script"',
