@@ -639,13 +639,7 @@ projr_build_dev <- function(
   run <- .build_user_state$current
   run$quarto_environment <- attr(restore_environment, "quarto")
   run$check_uv <- python$check_uv
-  # Git can consult a terminal or a graphical credential manager even when
-  # its caller has no stdin. Preserve the caller's credential configuration.
-  git_prompt <- .set_envvar(c(
-    GIT_TERMINAL_PROMPT = "0",
-    GCM_INTERACTIVE = "never",
-    SSH_ASKPASS_REQUIRE = "never"
-  ))
+  git_prompt <- .build_git_unattended()
   on.exit(.set_envvar(git_prompt), add = TRUE, after = FALSE)
 
   build_type <- if (output_run) "output" else "dev"

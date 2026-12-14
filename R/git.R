@@ -1397,3 +1397,30 @@
   )
   invisible(TRUE)
 }
+
+# Git consults askpass before GIT_TERMINAL_PROMPT. An empty override
+# suppresses the configured helper too. Respect custom SSH transports.
+.build_git_unattended <- function() {
+  vars <- c(
+    GIT_TERMINAL_PROMPT = "0",
+    GIT_ASKPASS = "",
+    GCM_INTERACTIVE = "never",
+    SSH_ASKPASS_REQUIRE = "never"
+  )
+  if (
+    nzchar(Sys.which("git")) &&
+      !any(nzchar(Sys.getenv(c(
+        "GIT_SSH",
+        "GIT_SSH_COMMAND",
+        "GIT_SSH_VARIANT"
+      ))))
+  ) {
+    ssh <- processx::run(
+      "git",
+      c("config", "--get", "core.sshCommand"),
+      error_on_status = FALSE
+    )
+    if (ssh$status == 1L) vars["GIT_SSH_COMMAND"] <- "ssh -o BatchMode=yes"
+  }
+  .set_envvar(vars)
+}
