@@ -1,4 +1,4 @@
-# projr (development version)
+# projr 0.27.0
 
 * First builds and previews now work with rprojroot 2.0.2 (#1406).
 
