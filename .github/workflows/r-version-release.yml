@@ -206,7 +206,7 @@ jobs:
               [[ "$draft" =~ ^[1-9][0-9]*$ ]] ||
                 { echo "Missing draft ID for $TAG. Inspect the release." >&2; exit 1; }
               RELEASE=$draft
-              state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG" "$draft")
+              state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG" draft "$draft" "$ASSET")
               [[ "$state" == "$draft:" ]] ||
                 { echo "Cannot verify empty draft $draft for $TAG." >&2; exit 1; }
             fi
@@ -219,13 +219,13 @@ jobs:
             [[ "$ASSET" =~ ^[1-9][0-9]*$ ]] ||
               { echo "Missing asset ID for $package. Inspect the release." >&2; exit 1; }
             if [[ -n "$draft" ]]; then
-              state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG" "$draft")
+              state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG" draft "$draft" "$ASSET")
               [[ "$state" == "$draft:$ASSET" ]] ||
                 { echo "Cannot verify the draft package for $TAG." >&2; exit 1; }
               verify_tag
               gh api -X PATCH "$endpoint/$draft" -F draft=false -f make_latest="$LATEST" --silent
             fi
-            state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG")
+            state=$(python3 "$RUNNER_TEMP/release-state.py" "$TAG" published "$RELEASE" "$ASSET")
           fi
           [[ "$state" == "$RELEASE:$ASSET" ]] ||
             { echo "Cannot verify the published package for $TAG." >&2; exit 1; }
