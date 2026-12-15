@@ -150,7 +150,10 @@ benchmarks run projr builds in their own fixtures.
 
 ### Before upload
 
-The release run selects the exact commit and checks its citations. A retry
+The triggering commit must be reachable from `main`, including on tag pushes
+and manual retries. The build verifies that the selected commit is the
+triggering commit or one of its ancestors before installing dependencies.
+The release run checks the selected commit’s citations. A retry
 with an existing stable tag uses the tagged commit even if `main` advanced.
 The following read-only checks block a new package upload.
 

@@ -13,6 +13,12 @@ workflow=.github/workflows/r-version-release.yml
 # A failed or skipped check skips build. Only tag repair can bypass build.
 grep -Fq 'needs: [select, checks, compatibility, offline, benchmarks]' "$workflow"
 grep -Fq "(needs.select.outputs.asset != '' || needs.build.result == 'success')" "$workflow"
+sed -n '/^      - name: Require release history/,/^      - name: Select the stable/p' "$workflow" |
+  sed '1,/^        run: |$/d; $d; s/^          //' > "$tmp/history"
+sed -n '/^      - name: Verify and check out/,/^      - uses: r-lib/p' "$workflow" |
+  sed '1,/^        run: |$/d; $d; s/^          //' > "$tmp/checkout"
+grep -q 'git merge-base' "$tmp/history"
+grep -q 'git checkout' "$tmp/checkout"
 sed -n '/^      - name: Build, install/,/^      - uses: actions\/upload-artifact/p' "$workflow" |
   sed '1,/^        run: |$/d; $d; s/^          //' > "$tmp/build"
 sed -n '/^      - name: Create or verify/,/^      - name: Check whether/p' "$workflow" |
@@ -139,6 +145,15 @@ git add .
 git commit -qm release
 stable=$(git rev-parse HEAD)
 export COMMIT="$stable"
+git update-ref refs/remotes/origin/main "$stable"
+git switch -q --detach
+git commit --allow-empty -qm off-main
+outside=$(git rev-parse HEAD)
+reject 'must be on main' bash "$tmp/history"
+git switch -q main
+bash "$tmp/history"
+COMMIT="$outside" reject 'Invalid release commit' bash "$tmp/checkout"
+COMMIT=HEAD reject 'Invalid release commit' bash "$tmp/checkout"
 git tag v9.1.1
 # Install a real miniature package in the candidate step, including a failed
 # install. A failed gate cannot supply the digest needed by the write job.
@@ -209,6 +224,9 @@ FIXTURE=complete reject 'changed since selection' bash "$tmp/prepare"
 
 git switch -q main
 git commit --allow-empty -qm later
+bash "$tmp/checkout"
+[[ $(git rev-parse HEAD) == "$stable" ]]
+git switch -q main
 export FIXTURE=complete ASSET=42
 select_release
 grep -qx "commit=$stable" "$GITHUB_OUTPUT"

@@ -35,6 +35,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Require release history on main
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main ||
+            { echo "Release commit must be on main." >&2; exit 1; }
       - name: Select the stable package version
         id: stable
         shell: bash
@@ -80,8 +84,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.select.outputs.commit }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Verify and check out the selected commit
+        env:
+          COMMIT: ${{ needs.select.outputs.commit }}
+        run: |
+          # A retry can select an older release on the triggering commit's history.
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$COMMIT" HEAD ||
+            { echo "Invalid release commit." >&2; exit 1; }
+          git checkout --detach "$COMMIT"
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
