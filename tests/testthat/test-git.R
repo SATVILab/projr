@@ -26,6 +26,8 @@ test_that(".git_ functions work", {
       # config
       # ---------------------
       .test_setup_project_git_config()
+      # Git and gert share this index but can read different global settings.
+      gert::git_config_set("core.autocrlf", "false")
       expect_identical(.git_config_get_name_git(), "DarthVader")
 
       # adding and committing individual fules
