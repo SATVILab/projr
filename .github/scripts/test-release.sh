@@ -68,6 +68,18 @@ if case.startswith("new-"):
             release["assets"] = []
         elif case == "new-wrong-draft-asset" or (case == "new-replaced" and published.exists()):
             asset["id"] = 43
+        # The first listing after each write still reflects the previous state.
+        if case == "new-release":
+            stage = "published" if published.exists() else "uploaded" if uploaded else "created"
+            stale = root / ("stale-" + stage)
+            if not stale.exists():
+                stale.touch()
+                if stage == "created":
+                    case = "absent"
+                elif stage == "uploaded":
+                    release["assets"] = []
+                else:
+                    release["draft"] = True
 elif case in ("draft", "prerelease"):
     release[case] = True
 elif case in ("missing", "immutable"):
