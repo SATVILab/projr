@@ -1,5 +1,13 @@
 # projr 0.27.0
 
+* Breaking change. Replace `build.scripts` and `dev.scripts` with
+  `build.steps` and `dev.steps`. Use `steps =` in R. Place a pipeline
+  in the list with `- pipeline: analysis` where it should run. A dev
+  list replaces the whole build list. Keep hooks separate.
+* Within a pipeline, use `steps` for scripts and documents. Declare stages
+  in execution order with `raw` and `output`. Stages run on every build
+  unless you opt into reuse with `reuse: true` (#1374, #1375).
+
 * First builds and previews now work with rprojroot 2.0.2 (#1406).
 
 * Inspect a development or production build offline before approving it with
