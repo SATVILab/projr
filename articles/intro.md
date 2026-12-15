@@ -138,7 +138,7 @@ dev.off()
 If you later change the output path in `_projr.yml`,
 [`projr_path_get()`](https://satvilab.github.io/projr/reference/projr_path_get.md)
 adapts automatically. It replaces hard-coded paths and
-[`file.path()`](https://rdrr.io/r/base/file.path.html)/`here::here()`
+[`file.path()`](https://rdrr.io/r/base/file.path.html)/[`here::here()`](https://here.r-lib.org/reference/here.html)
 calls.
 
 #### `build`
