@@ -190,8 +190,14 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
   libraries <- if (restore) .libPaths()
   startup <- file.path(root, ".Rprofile")
   task <- tempfile("projr-comp-")
+  script <- paste0(task, ".R")
   done <- paste0(task, ".done")
-  on.exit(unlink(c(task, done)))
+  on.exit(unlink(c(task, script, done)))
+  # On Windows, Rscript -e can leave its input file in user temp.
+  writeLines(
+    "base::eval(base::readRDS(base::commandArgs(TRUE)[[1L]]), base::baseenv())",
+    script
+  )
   # callr before 3.8 resets .libPaths() after the project's .Rprofile.
   # Let Rscript run it once. Nested sessions choose their own startup files.
   saveRDS(
@@ -239,12 +245,7 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
   env[names(overrides)] <- overrides
   result <- processx::run(
     .r_interpreter(list())$rscript,
-    c(
-      "--no-site-file",
-      "-e",
-      "base::eval(base::readRDS(base::commandArgs(TRUE)[[1L]]), base::baseenv())",
-      task
-    ),
+    c("--no-site-file", script, task),
     wd = root,
     env = env,
     echo = TRUE,

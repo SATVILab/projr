@@ -166,10 +166,14 @@ test_that("compendium reports read producer inputs across moves and retries", {
   withr::defer(unlink(root, recursive = TRUE))
   analysis <- file.path(root, "A")
   report <- file.path(root, "Report")
-  fs::dir_create(c(analysis, report))
+  scratch <- file.path(root, "tmp")
+  fs::dir_create(c(analysis, report, scratch))
   .build_project_approve(root)
   withr::local_envvar(c(
     PROJR_PROFILE = "",
+    TMPDIR = scratch,
+    TMP = scratch,
+    TEMP = scratch,
     R_PROFILE_USER = file.path(root, ".Rprofile"),
     R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)
   ))
@@ -430,4 +434,5 @@ test_that("compendium reports read producer inputs across moves and retries", {
     expect_identical(inventory(store), stored)
     expect_identical(getwd(), cwd)
   })
+  expect_length(list.files(scratch, "^Rscript"), 0L)
 })
