@@ -84,7 +84,8 @@
     list(
       build = build,
       baseline = baseline[!.reproduce_raw(names(baseline))],
-      inputs = .reproduce_compare(baseline, raw = TRUE),
+      input_baseline = baseline[.reproduce_raw(names(baseline))],
+      input_report = tempfile("inputs-", tmpdir = dirname(build$path)),
       renv_profile = renv_profile,
       lockfile = lockfile,
       interpreter_versions = interpreter_versions,
@@ -233,10 +234,11 @@
       plan$interpreter_versions,
       list(r = as.character(getRversion()))
     )
-    .reproduce_run(
+    replay <- .reproduce_run(
       plan$build$version,
       tempdir(),
       renv_profile = plan$renv_profile,
+      input_baseline = plan$input_baseline,
       lockfile = if (file.exists("/replay/packages/pkg.lock")) {
         "/replay/packages/pkg.lock"
       } else {
@@ -246,10 +248,17 @@
       quarto = plan$quarto,
       cellar = "/replay/cellar"
     )
+    # The renderer observes inputs after pre-hooks and before analysis can
+    # change them again. Keep this evidence beside the checkout in /replay.
+    inputs <- jsonlite::toJSON(replay$inputs, auto_unbox = TRUE)
+    if (!claim_file_create(plan$input_report, inputs)) {
+      stop("The replay input report already exists.", call. = FALSE)
+    }
     return(invisible(NULL))
   }
   .reproduce_check_dirs(sources = character())
-  result <- .reproduce_comparison(plan$baseline, plan$inputs)
+  inputs <- .gha_reproduce_inputs(plan$input_report, plan$input_baseline)
+  result <- .reproduce_comparison(plan$baseline, inputs)
   writeLines(
     utils::capture.output(print(result$directories, row.names = FALSE)),
     stderr()
@@ -267,4 +276,47 @@
   )
   cat(jsonlite::toJSON(report, auto_unbox = TRUE, pretty = TRUE), "\n")
   quit(save = "no", status = if (isTRUE(result$exact)) 0L else 1L)
+}
+
+.gha_reproduce_inputs <- function(path, baseline) {
+  # Only deserialize R objects from the read-only plan. Treat the replay's
+  # report as data, including when no input directories were selected.
+  if (!fs::is_file(path) || fs::link_exists(path)) {
+    stop("Expected a regular replay input report.", call. = FALSE)
+  }
+  inputs <- jsonlite::read_json(path, simplifyVector = TRUE)
+  if (identical(inputs$directories, list())) {
+    inputs$directories <- data.frame()
+  }
+  dirs <- inputs$directories
+  if (
+    !is.data.frame(dirs) ||
+      !all(names(baseline) %in% dirs$label) ||
+      (nrow(dirs) && !is.logical(dirs$exact)) ||
+      !identical(inputs$exact, nrow(dirs) > 0L && all(dirs$exact))
+  ) {
+    stop("Invalid replay input report.", call. = FALSE)
+  }
+  # A positive report must account for every recorded directory and file.
+  if (isTRUE(inputs$exact)) {
+    files <- inputs$files
+    expected <- lapply(baseline, function(x) {
+      sort(as.character(names(x)), method = "radix")
+    })
+    paths <- unlist(expected, use.names = FALSE)
+    if (
+      any(vapply(baseline, is.null, logical(1))) ||
+        !identical(dirs$label, names(baseline)) ||
+        !identical(dirs$status, rep("compared", length(baseline))) ||
+        !identical(
+          as.character(files$label),
+          rep(names(baseline), lengths(expected))
+        ) ||
+        !identical(as.character(files$path), paths) ||
+        !identical(as.character(files$status), rep("identical", length(paths)))
+    ) {
+      stop("Invalid replay input report.", call. = FALSE)
+    }
+  }
+  inputs
 }

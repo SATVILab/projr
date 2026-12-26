@@ -96,5 +96,5 @@ unlink(dir, recursive = TRUE)
 }
 \seealso{
 \code{projr_ignore_auto} for dynamically managed ignore entries, and \code{projr_unignore_manual}
-for forcing certain paths to not be ignored.
+for adding Git exceptions and removing exact manual R package rules.
 }

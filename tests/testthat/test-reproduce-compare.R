@@ -345,3 +345,107 @@ test_that("legacy build archives retain their recorded names and concrete paths"
     )
   })
 })
+
+test_that("Actions checks inputs after pre-hooks even when analysis restores them", {
+  skip_if(.is_test_cran())
+  root <- withr::local_tempdir()
+  project <- file.path(root, "project")
+  fs::dir_create(project)
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    withr::local_envvar(c(PROJR_BUILD_VERSION = "v1.0.0"))
+    writeLines(
+      c(
+        "directories: {raw-data: {path: inputs}, output: {path: results}}",
+        "build: {steps: run.R, hooks: {pre: pre.R}, git: false}"
+      ),
+      "_projr.yml"
+    )
+    fs::dir_create(c("inputs", "results"))
+    writeLines("one", "inputs/a.csv")
+    writeLines("3", "results/answer.txt")
+    baseline <- list(
+      `raw-data` = .restore_build_hashes(.path_get("inputs")),
+      output = .restore_build_hashes(.path_get("results"))
+    )
+    writeLines(
+      c(
+        'writeLines(as.character(nchar(readLines("inputs/a.csv"))), "results/answer.txt")',
+        'writeLines("one", "inputs/a.csv")'
+      ),
+      "run.R"
+    )
+
+    # Use a private plan path and the real renderer without installing a driver.
+    path <- file.path(root, "build.rds")
+    plan <- .gha_reproduce_plan
+    offline <- .gha_reproduce_offline
+    environment(plan) <- environment(offline) <- list2env(
+      list(
+        saveRDS = function(object, file) base::saveRDS(object, path),
+        readRDS = function(file) base::readRDS(path),
+        quit = function(save, status) status,
+        .reproduce_run = function(
+          version,
+          scratch,
+          renv_profile,
+          cellar,
+          lockfile,
+          ...
+        ) {
+          .reproduce_render(version, ...)
+        }
+      ),
+      parent = environment(plan)
+    )
+    for (value in c("two", "one")) {
+      writeLines(sprintf('writeLines("%s", "inputs/a.csv")', value), "pre.R")
+      plan(
+        list(path = project, version = "v1.0.0"),
+        baseline,
+        NULL,
+        NULL,
+        lockfile = NULL
+      )
+      offline()
+      expect_identical(readLines("inputs/a.csv"), "one")
+      json <- capture.output(status <- offline(compare = TRUE))
+      report <- jsonlite::parse_json(
+        paste(json, collapse = "\n"),
+        simplifyVector = TRUE
+      )
+      expect_identical(report$files$status, "identical")
+      expect_identical(
+        report$inputs$files$status,
+        if (value == "two") "changed" else "identical"
+      )
+      expect_identical(report$exact, value == "one")
+      expect_identical(status, as.integer(value == "two"))
+    }
+
+    # A replay without inputs still checks its outputs. A missing or incomplete
+    # report must not be interpreted as an empty input selection.
+    input_report <- readRDS(path)$input_report
+    writeLines('{"directories":[],"files":[],"exact":false}', input_report)
+    expect_error(offline(compare = TRUE), "Invalid replay input report")
+    unlink(input_report)
+    expect_error(offline(compare = TRUE), "regular replay input report")
+    writeLines(
+      c(
+        "directories: {output: {path: results}}",
+        "build: {steps: [], git: false}"
+      ),
+      "_projr.yml"
+    )
+    plan(
+      list(path = project, version = "v1.0.0"),
+      list(output = character()),
+      NULL,
+      NULL,
+      lockfile = NULL
+    )
+    offline()
+    json <- capture.output(status <- offline(compare = TRUE))
+    expect_identical(status, 0L)
+    expect_true(jsonlite::parse_json(paste(json, collapse = "\n"))$exact)
+  })
+})

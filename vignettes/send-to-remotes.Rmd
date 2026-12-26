@@ -607,9 +607,9 @@ the publishing checkout.
 
 ### split
 
-A GitHub release holds each label as one ZIP. `split` (off by default) caps
-each archive by uncompressed size, file count, or both. A larger archive is
-uploaded as parts named `<archive>-partNNofMM.zip`, such as
+By default, a GitHub release holds each label as one ZIP. Use `split` to
+limit the size of each uploaded payload part, its file count, or both.
+Whole files travel in numbered ZIPs named `<archive>-partNNofMM.zip`, such as
 `output-v1.2.3-part01of03.zip`:
 
 ```yaml
@@ -623,15 +623,45 @@ build:
         raw-data: false # never split
 ```
 
-Settings apply to every label sent to the remote. A key named after a
-directory label overrides them for that label, and `false` turns splitting
-off for it. `mode: fixed` (the default) fills each part up to the limits;
-`mode: even` balances the parts. A single file larger than `max-size` stops
-the upload. `split` can also be set under `remotes.github.<title>.send`.
-Readers need no settings: they download every part, check that none is
-missing and verify the merged files against the manifest. A directory label
-cannot be named `max-size`, `max-files` or `mode`. Splitting applies to GitHub
-releases only.
+Settings apply to every label sent to the remote. A label key overrides
+them for that label, and `false` turns splitting off for it. `mode: fixed`
+(the default) fills each part up to the limits. `mode: even` balances the
+parts. The size calculation allows for ZIP headers as well as uncompressed
+file sizes. The limit applies to the label's payload, separately from
+the release metadata in `projr.zip`.
+
+If a file would exceed `max-size` on its own, projr sends its bytes in
+numbered `.bin` parts followed by its original path in `.path` parts.
+With splitting enabled, projr also uses this format for relative paths of
+256 UTF-8 bytes or more because R can fail to locate those ZIP members.
+Archive names ending in `-partNNofMM.zip` are reserved for numbered parts,
+even when splitting is off. Generated part names must fit in 255 UTF-8
+bytes, including any release prefix, part number and checksum.
+
+You can include a large file in a managed directory or select it directly.
+This example archives a single RAR file at the project root.
+
+```yaml
+files:
+  raw:
+    paths: [survey.rar]
+build:
+  dest:
+    archive:
+      content: [files-raw]
+      split: {max-size: 1.9GB}
+```
+
+Keep every part on the release. Run `projr_restore("files-raw")` in the
+checkout to recover `survey.rar`. projr joins the bytes in order and
+checks the path and file checksum before verifying the restored files
+against the manifest. No reader settings or manual unpacking are needed.
+For a label larger than the default 20 GB download and unpacking limit,
+raise `PROJR_MAX_DOWNLOAD_SIZE` before restoring.
+
+You can also set `split` under `remotes.github.<title>.send`. Zenodo drafts
+support the same option. A label cannot be named `max-size`, `max-files`
+or `mode`.
 
 ## Publishing to the same archive from several titles
 

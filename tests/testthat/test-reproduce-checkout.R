@@ -83,6 +83,14 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
       record("v0.10.0", "Competing analysis")
       save("Record a competing v0.10.0")
       git("merge", "--quiet", "--no-ff", "-X", "theirs", "integration")
+      git("checkout", "-q", "-b", "removed")
+      unlink(c(".projr/builds/v0.9.0.json", ".projr/builds/v0.10.0.json"))
+      save("Remove both a unique and a disputed record")
+      git("checkout", "-q", "-b", "repeated")
+      record("v0.9.0")
+      save("Restore identical record")
+      unlink(".projr/builds/v0.9.0.json")
+      save("Remove identical record again")
       git("checkout", "-q", "analysis")
       git("clone", "--quiet", "--bare", "--", producer, upstream)
       git(
@@ -141,6 +149,16 @@ test_that("a fresh clone selects a recorded build and its code on the requested 
         readLines(file.path(resolved$path, "analysis.R")),
         "print(3)"
       )
+      expect_error(
+        reproduce(branch = "removed", version = "0.10.0"),
+        "Ambiguous.*v0.10.0"
+      )
+      for (branch in c("removed", "repeated")) {
+        expect_identical(
+          reproduce(branch = branch, version = "0.9.0")$build_commit,
+          merged
+        )
+      }
       expect_identical(
         reproduce(branch = "integration", version = "0.9.0")$build_commit,
         merged

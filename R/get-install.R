@@ -1029,13 +1029,19 @@
   if (!length(asset)) {
     return(FALSE)
   }
+  entry <- source$release$assets[[asset[1L]]]
+  if (!is.null(entry$parts)) {
+    # The joined file may be larger than the session's temporary filesystem.
+    workspace <- .dir_create_private("parts-", dirname(dest))
+    on.exit(unlink(workspace, recursive = TRUE, expand = FALSE))
+  }
   zip <- .remote_file_get_all_github_httr(
     source$repo,
     source$tag,
     asset[1L],
     workspace,
     token = source$credential,
-    asset = source$release$assets[[asset[1L]]]
+    asset = entry
   )
   .restore_build_unpack(zip, dest, snap$files, hashing, snap$fetch)
   TRUE
@@ -1072,6 +1078,32 @@
   root
 }
 
+# Latest layouts share one key. Archive versions can alias after normalisation.
+.get_remote_keys <- function(source, label, version, snap, key_fn) {
+  versions <- if (source$structure == "archive") {
+    unique(c(version, snap$versions))
+  } else {
+    version
+  }
+  keys <- vapply(
+    versions,
+    function(v) {
+      key_fn(.remote_get_path_rel_hierarchy(
+        source$root,
+        source$append,
+        label,
+        source$structure,
+        v,
+        pre = FALSE,
+        empty = FALSE
+      ))
+    },
+    character(1L),
+    USE.NAMES = FALSE
+  )
+  unique(keys)
+}
+
 # Read a label's files for `version` (or an earlier matching snapshot) from an
 # S3 source, then verify names and hashes against the snapshot.
 .get_s3_label <- function(source, label, version, snap, dest, hashing) {
@@ -1079,16 +1111,7 @@
   if (!length(snap$files)) {
     return(TRUE)
   }
-  for (v in unique(c(version, snap$versions))) {
-    key <- .s3_key(.remote_get_path_rel_hierarchy(
-      source$root,
-      source$append,
-      label,
-      source$structure,
-      v,
-      pre = FALSE,
-      empty = FALSE
-    ))
+  for (key in .get_remote_keys(source, label, version, snap, .s3_key)) {
     files <- .remote_file_ls_s3(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next
@@ -1118,16 +1141,7 @@
   if (!length(snap$files)) {
     return(TRUE)
   }
-  for (v in unique(c(version, snap$versions))) {
-    key <- .hf_key(.remote_get_path_rel_hierarchy(
-      source$root,
-      source$append,
-      label,
-      source$structure,
-      v,
-      pre = FALSE,
-      empty = FALSE
-    ))
+  for (key in .get_remote_keys(source, label, version, snap, .hf_key)) {
     files <- .remote_file_ls_hf(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next

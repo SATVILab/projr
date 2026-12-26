@@ -824,7 +824,7 @@
       curl::curl_escape(.gh_asset_name(asset_name))
     )
   }
-  .pub_github_backup(scope, asset_name)
+  .pub_github_backup(scope, asset_name, uploading = TRUE)
   if (!is.null(existing$parts)) {
     for (part in existing$parts) {
       .gh_release_asset_delete_id(repo, part$id, api_url, tok)
@@ -958,6 +958,10 @@
     # during recovery must still conflict on its subsequent replacement.
     assets <- .gh_release_for_upload(repo, tag, api_url, scope$token)$assets
   }
+  # A stored final part is already hidden inside the completed group.
+  if (grepl(.gh_split_part_pattern, asset_name)) {
+    assets <- .pub_github_physical(assets)
+  }
   asset <- Find(function(x) identical(x$name, asset_name), assets)
   if (is.null(asset)) {
     return(NULL)
@@ -992,7 +996,10 @@
     asset = asset
   )
   if (
-    identical(unname(tools::md5sum(stored)), unname(tools::md5sum(file_path)))
+    identical(
+      .hash_file_batch(stored, "cpp", "sha256"),
+      .hash_file_batch(file_path, "cpp", "sha256")
+    )
   ) {
     asset
   } else {

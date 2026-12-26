@@ -501,11 +501,7 @@
       c(content_vec, release_items)[[1L]]
     )
     if (identical(target$transport, "zenodo")) {
-      .zen_quota_check(
-        target,
-        content_vec,
-        .build_get_output_run(bump_component)
-      )
+      .zen_quota_check(entries, .build_get_output_run(bump_component))
     }
     # Hold one claim for the whole publication, and check the history before
     # anything is sent.
@@ -532,6 +528,14 @@
         prepared <- .pub_take_prepared(type, title) %||%
           .pub_prepare(type, remote_pre)
         observed <- .pub_check_observation(type, prepared)
+        if (github) {
+          .gh_split_check_archives(
+            entries,
+            prepared$history$dirs$asset,
+            .pub_state$github$release$assets,
+            projr_version_get()
+          )
+        }
         if (type == "local") {
           .prune_check_pending(remote_pre)
           .prune_assert_active(
