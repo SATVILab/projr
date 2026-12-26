@@ -1,5 +1,20 @@
+.quarto_root_file <- function() {
+  paths <- .path_get(c("_quarto.yml", "_quarto.yaml"))
+  if (!file.exists(paths[1L]) && file.exists(paths[2L])) {
+    paths[2L]
+  } else {
+    paths[1L]
+  }
+}
+
+# Quarto treats YAML 1.1 aliases such as Yes, No and On as labels.
+.quarto_booleans <- list(
+  "bool#yes" = function(x) if (tolower(x) == "true") TRUE else x,
+  "bool#no" = function(x) if (tolower(x) == "false") FALSE else x
+)
+
 .quarto_project_present <- function() {
-  file.exists(.path_get("_quarto.yml")) ||
+  file.exists(.quarto_root_file()) ||
     !is.null(.config_current(required = FALSE)$merged[["quarto-project"]])
 }
 
@@ -8,13 +23,13 @@
     path,
     eval.expr = FALSE,
     readLines.warn = FALSE,
-    handlers = list(seq = identity)
+    handlers = c(.quarto_booleans, list(seq = identity))
   )
 }
 
 # Resolve project settings without running Quarto or creating its cache.
 .quarto_layers <- function(profile) {
-  main <- .path_get("_quarto.yml")
+  main <- .quarto_root_file()
   base <- if (file.exists(main)) .quarto_read(main)
   local <- .path_get(c("_quarto.yml.local", "_quarto.yaml.local"))
   local <- utils::head(local[file.exists(local)], 1L)
@@ -74,32 +89,31 @@
   .yml_merge(base, settings, NULL, parents = "quarto-project")
 }
 
-# Profile selections and project input lists need Quarto's additive merge for read-only planning.
+# Quarto combines native arrays, including nested format resources.
+# The projr overlay replaces sequences only after these layers are combined.
 .quarto_native <- function(layers) {
-  config <- layers$base
-  for (layer in layers$layers) {
-    merged <- .quarto_merge(config, layer)
-    for (key in c("default", "group")) {
-      previous <- config$profile[[key]]
-      current <- layer$profile[[key]]
-      if (is.list(previous) || is.list(current)) {
-        merged$profile[[key]] <- unique(c(as.list(previous), as.list(current)))
-      }
+  sequence <- function(x) is.list(x) && is.null(names(x))
+  combine <- function(base, layer) {
+    if (is.null(base)) {
+      return(layer)
     }
-    merged$project$render <- c(config$project$render, layer$project$render)
-    merged$project$resources <- c(
-      config$project$resources,
-      layer$project$resources
-    )
-    merged$book$chapters <- c(config$book$chapters, layer$book$chapters)
-    merged$book$appendices <- c(config$book$appendices, layer$book$appendices)
-    merged$manuscript$notebooks <- c(
-      config$manuscript$notebooks,
-      layer$manuscript$notebooks
-    )
-    config <- merged
+    if (is.null(layer)) {
+      return(base)
+    }
+    if (sequence(base) || sequence(layer)) {
+      before <- if (sequence(base)) base else list(base)
+      after <- if (sequence(layer)) layer else list(layer)
+      return(unique(c(before, after)))
+    }
+    if (!is.list(base) || !is.list(layer)) {
+      return(layer)
+    }
+    for (key in names(layer)) {
+      base[[key]] <- combine(base[[key]], layer[[key]])
+    }
+    base
   }
-  config
+  Reduce(combine, layers$layers, init = layers$base)
 }
 
 # Quarto treats a part title as a link only when it names an existing file.
@@ -257,7 +271,7 @@
       .quarto_write(remaining, path)
     }
   }
-  path <- .path_get("_quarto.yml")
+  path <- .quarto_root_file()
   # A pre-build hook may have created the file since the initial backup.
   if (file.exists(path) || fs::is_link(path)) {
     path <- fs::path_real(path)
@@ -411,7 +425,7 @@
     "include-before-body",
     "include-after-body"
   )
-  collect <- function(node, resource = FALSE) {
+  collect <- function(node, resource = FALSE, navigation = FALSE) {
     if (is.character(node) && resource) {
       return(node)
     }
@@ -421,28 +435,42 @@
     fields <- names(node)
     unlist(
       lapply(seq_along(node), function(i) {
-        key <- fields[i]
+        key <- fields[i] %||% ""
+        link <- navigation && key %in% c("href", "file", "url")
+        child <- resource && key %in% c("", "light", "dark", "file", "path")
         collect(
           node[[i]],
-          (!is.null(key) && key %in% keys) ||
-            (resource &&
-              (is.null(key) || key %in% c("light", "dark", "file", "path")))
+          key %in% keys || link || child,
+          navigation || key %in% c("navbar", "sidebar", "page-footer")
         )
       }),
       use.names = FALSE
     )
   }
-  assets <- unique(collect(config))
+  # Quarto runs the first token, which may be a double-quoted path.
+  commands <- unlist(
+    config$project[c("pre-render", "post-render")],
+    use.names = FALSE
+  )
+  scripts <- vapply(
+    commands,
+    function(command) {
+      sub('^"([^"]+)".*$|^([^ ]+).*$', '\\1\\2', trimws(command))
+    },
+    "",
+    USE.NAMES = FALSE
+  )
+  assets <- unique(c(collect(config), scripts))
   assets <- assets[!grepl("^[[:alpha:]]+:|^//|[\r\n]", assets)]
   if (!length(assets)) {
     return(character())
   }
-  paths <- .path_resolve_root(sub("^/", "", assets))
+  paths <- .path_resolve_root(sub("^/", "", sub("[?#].*$", "", assets)))
   paths[fs::is_file(paths)]
 }
 
 .quarto_config_files <- function(profile) {
-  main <- .path_get("_quarto.yml")
+  main <- .quarto_root_file()
   layers <- .quarto_layers(profile)
   config <- .quarto_merge(.quarto_native(layers), layers$settings)
   paths <- c(

@@ -1,7 +1,7 @@
 # Helper function to retrieve the entire Quarto YAML configuration
 .yml_quarto_get <- function() {
   # Construct the path to the `_quarto.yml` file within the project directory
-  path_yml <- .path_get("_quarto.yml")
+  path_yml <- .quarto_root_file()
 
   # Check if the YAML file exists; if not, return an empty list
   if (!file.exists(path_yml)) {
@@ -9,13 +9,18 @@
   }
 
   # Read and parse the YAML file into an R list using the yaml package
-  yaml::read_yaml(path_yml, eval.expr = FALSE, readLines.warn = FALSE)
+  yaml::read_yaml(
+    path_yml,
+    eval.expr = FALSE,
+    readLines.warn = FALSE,
+    handlers = .quarto_booleans
+  )
 }
 
 # Helper function to write updates to the Quarto YAML configuration
 .yml_quarto_set <- function(list_save) {
   # Construct the path to the `_quarto.yml` file within the project directory
-  path_yml <- .path_get("_quarto.yml")
+  path_yml <- .quarto_root_file()
 
   # Ensure that specific YAML keys are stored as lists rather than strings
   # This is necessary because Quarto expects certain fields to be lists
@@ -104,7 +109,7 @@
   }
 
   # Define the path to your _quarto.yml file
-  path_yml_quarto <- .path_get("_quarto.yml")
+  path_yml_quarto <- .quarto_root_file()
 
   # Read the YAML file into R as lines
   yml_lines <- readLines(path_yml_quarto, warn = FALSE)
@@ -173,7 +178,8 @@
   if (grepl("^project:\\s*\\{", project_block[[1L]])) {
     section <- yaml::yaml.load(
       paste(project_block, collapse = "\n"),
-      eval.expr = FALSE
+      eval.expr = FALSE,
+      handlers = .quarto_booleans
     )
     section$project[["output-dir"]] <- as.character(path)
     return(strsplit(yaml::as.yaml(section), "\n", fixed = TRUE)[[1L]])

@@ -237,7 +237,11 @@
     .build_files_check_missing("raw", TRUE)
   }
   sources <- .reproduce_sources(engines, stages, quarto_profile)
-  project_files <- Sys.glob(.path_get(c("_quarto*.yml", "_bookdown.yml")))
+  project_files <- Sys.glob(.path_get(c(
+    "_quarto*.yml",
+    "_quarto*.yaml",
+    "_bookdown.yml"
+  )))
   if (
     any(names(engines) %in% c("quarto_project", "bookdown")) &&
       any(fs::link_exists(project_files))

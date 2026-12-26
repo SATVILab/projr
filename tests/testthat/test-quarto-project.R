@@ -1130,3 +1130,123 @@ test_that("Quarto discovers and excludes long Markdown extensions", {
     }
   })
 })
+
+test_that("native profile assets combine before a projr list replaces them", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("body {}", "docs/style.css")
+    file.create("print.css", "index.qmd", "prepare.R")
+    writeLines(
+      c(
+        "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project']}",
+        "directories: {docs: {path: docs}}",
+        "profile: {quarto: print}",
+        "quarto-project: {book: {chapters: [index.qmd, generated.qmd]}}"
+      ),
+      "_projr.yml"
+    )
+    writeLines(
+      c("project: {type: book}", "format: {html: {css: [docs/style.css]}}"),
+      "_quarto.yml"
+    )
+    writeLines("format: {html: {css: [print.css]}}", "_quarto-print.yml")
+    expect_error(projr_build_plan("patch"), "docs/style.css")
+    expect_error(projr_build_patch(project = root), "docs/style.css")
+    expect_identical(readLines("docs/style.css"), "body {}")
+    writeLines(
+      "quarto-project: {format: {html: {css: [print.css]}}}",
+      "_projr-local.yml"
+    )
+    expect_false("style.css" %in% basename(.quarto_config_files("print")))
+  })
+})
+
+test_that("render scripts and local navigation links survive output clearing", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    file.create("index.qmd")
+    writeLines("writeLines('built','prepared.txt')", "docs/setup.R")
+    writeLines("original", "docs/data.csv")
+    config <- c(
+      "build: {git: false, clear-output: post}",
+      "directories: {docs: {path: docs}}",
+      "quarto-project:",
+      "  project:",
+      "    type: website",
+      "    render: [index.qmd]"
+    )
+    for (setting in c(
+      "    pre-render: docs/setup.R",
+      "    post-render: [docs/setup.R --check]",
+      "  website: {navbar: {left: [{text: Download, href: docs/data.csv}]}}"
+    )) {
+      writeLines(c(config, setting), "_projr.yml")
+      path <- if (grepl("render", setting)) "docs/setup.R" else "docs/data.csv"
+      expect_error(projr_build_plan("patch"), path)
+      expect_error(projr_build_patch(project = root), path)
+      expect_true(file.exists(path))
+      expect_false(file.exists("prepared.txt"))
+    }
+    writeLines(
+      c(
+        config,
+        "  website: {navbar: {left: [{text: docs/setup.R, href: 'https://example.org/docs/data.csv'}]}}"
+      ),
+      "_projr.yml"
+    )
+    expect_length(.quarto_config_files(NULL), 0L)
+  })
+})
+
+test_that("Quarto YAML roots and labels survive staging without changing projr booleans", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    file.create("index.qmd", "draft.qmd")
+    writeLines(
+      c("build: {git: No}", "directories: {docs: {path: docs}}"),
+      "_projr.yml"
+    )
+    writeLines(
+      c(
+        "project: {type: website, render: [index.qmd]}",
+        "website: {title: No, navbar: {left: [{text: Yes, href: index.qmd}]}}"
+      ),
+      "_quarto.yaml"
+    )
+    expect_identical(names(.engines_get()), "quarto_project")
+    writeLines(
+      "quarto-project: {website: {description: On, search: false}}",
+      "_projr-local.yml"
+    )
+    expect_false(.yml_get(NULL)$build$git)
+    expect_identical(
+      .yml_parse(
+        "quarto-project: {labels: [Yes, No, On, Off, true, FALSE]}",
+        "test"
+      )[["quarto-project"]]$labels,
+      list("Yes", "No", "On", "Off", TRUE, FALSE)
+    )
+    original <- .config_file_bytes("_quarto.yaml")
+    engines <- .engines_get()
+    restore <- .build_engines_backup_project(engines)
+    .build_engines_override_project(engines, restore)
+    website <- .quarto_read("_quarto.yaml")$website
+    expect_identical(website$title, "No")
+    expect_identical(website$navbar$left[[1]]$text, "Yes")
+    expect_identical(website$description, "On")
+    expect_false(website$search)
+    expect_false(file.exists("_quarto.yml"))
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      expect_identical(
+        basename(.build_quarto_project_inspect()$files$input),
+        "index.qmd"
+      )
+    }
+    restore()
+    expect_identical(.config_file_bytes("_quarto.yaml"), original)
+    writeLines("project: {type: book}", "_quarto.yml")
+    expect_identical(.build_quarto_project_config()$project$type, "book")
+  })
+})

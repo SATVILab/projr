@@ -483,10 +483,11 @@ quarto-project:
 ```
 
 This edition inherits the appendix and HTML settings. Use `appendices: []`
-to omit all appendices. If `_quarto.yml` exists, its settings and active
-Quarto profiles form the base. Projr applies the merged `quarto-project`
-mapping over that base. Nested mappings merge by key and sequences replace
-earlier sequences. Quarto validates the resulting project. For a website,
+to omit all appendices. Projr reads `_quarto.yml` first and falls back to
+`_quarto.yaml`. Native settings and active Quarto profiles form the base.
+Projr applies the merged `quarto-project` mapping over that base. Nested
+mappings merge by key and sequences replace earlier sequences.
+Quarto validates the resulting project. For a website,
 put `project: {type: website}` and `website` settings such as `navbar`
 under the same `quarto-project` key.
 
@@ -533,8 +534,9 @@ whenever it renders any remaining chapters. Quarto also includes local
 pages linked from the book footer and a root `404.qmd` if present. Projr
 removes excluded footer links. If Quarto still includes an excluded page,
 such as its automatic 404 page, projr stops before rendering the book.
-Keep source documents, active Quarto metadata files, stylesheets, logos
-and `project.resources` outside directories that the build clears.
+Keep source documents, active Quarto metadata files, stylesheets, logos,
+render scripts, linked downloads and `project.resources` outside directories
+that the build clears.
 
 For a one-off Quarto profile, use `args_engine = list(profile = "print")`.
 Projr also accepts `c("--profile", "print")` or `"--profile=print"` in

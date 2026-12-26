@@ -387,7 +387,7 @@
 
 .build_engines_backup_project <- function(engines) {
   if ("quarto_project" %in% names(engines)) {
-    path <- .path_get("_quarto.yml")
+    path <- .quarto_root_file()
   } else if ("bookdown" %in% names(engines)) {
     path <- .path_get("_bookdown.yml")
   } else {
@@ -495,7 +495,7 @@
       call. = FALSE
     )
   }
-  main <- as.character(fs::path_real(.path_get("_quarto.yml")))
+  main <- as.character(fs::path_real(.quarto_root_file()))
   # Quarto also reports non-YAML files such as _environment. Only edit
   # the root and the selected profile and metadata layers.
   files <- c(main, names(.quarto_layers(profile)$layers))

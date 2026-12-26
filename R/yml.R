@@ -143,7 +143,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
       text,
       error.label = path,
       eval.expr = FALSE,
-      handlers = list(seq = identity)
+      handlers = c(.quarto_booleans, list(seq = identity))
     )
     value["quarto-project"] <- nested["quarto-project"]
   }
