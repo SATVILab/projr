@@ -140,6 +140,26 @@
   }
 }
 
+.pub_verify_files <- function(path, label, rows) {
+  if (!nrow(rows)) {
+    return(invisible(NULL))
+  }
+  expected <- .restore_build_files(rows)
+  actual <- .restore_build_hashes(
+    path,
+    expected = expected,
+    only = names(expected)
+  )
+  if (!identical(actual, expected)) {
+    stop(
+      "Files changed after the build recorded the manifest for ",
+      label,
+      ".",
+      call. = FALSE
+    )
+  }
+}
+
 .pub_pending_start <- function(
   bump_component,
   archive_github,
@@ -186,7 +206,7 @@
     ))
     dest <- file.path(payload, .stage_digest(label))
     fs::dir_create(dest)
-    rows <- .dsl_get_manifest_source(label)
+    rows <- .manifest_read_project(label, .version_get_v())
     recorded <- nrow(rows) > 0L
     rows <- rows[!is.na(rows$fn) & nzchar(rows$fn), , drop = FALSE]
     if (label %in% cas_labels && dir.exists(source)) {
@@ -213,30 +233,7 @@
         stop("Could not freeze the files for ", label, call. = FALSE)
       }
     }
-    if (nrow(rows)) {
-      spec <- .hash_spec_detect(rows$hash)
-      actual <- unname(.hash_file(
-        file.path(dest, rows$fn),
-        algorithm = if (!is.null(spec) && !isTRUE(spec$mixed)) {
-          spec$algorithm
-        } else {
-          .yml_settings_hash_algorithm()
-        },
-        prefix = if (!is.null(spec) && !isTRUE(spec$mixed)) {
-          spec$prefix
-        } else {
-          TRUE
-        }
-      ))
-      if (!identical(actual, rows$hash)) {
-        stop(
-          "Files changed after the build recorded the manifest for ",
-          label,
-          ".",
-          call. = FALSE
-        )
-      }
-    }
+    .pub_verify_files(dest, label, rows)
   }
   manifests <- .manifest_project_dir()
   .hash_dir_files(manifests, allow_links = FALSE)

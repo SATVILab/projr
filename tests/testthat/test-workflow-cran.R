@@ -157,6 +157,7 @@ test_that("CRAN workflow: multiple content types to local remote", {
         structure = "archive"
       )
 
+      .yml_dir_nm_set_hash(TRUE, "cache", "default")
       projr_yml_dest_add_local(
         title = "cache-latest",
         content = "cache",
@@ -174,12 +175,10 @@ test_that("CRAN workflow: multiple content types to local remote", {
         "raw-data",
         "v0.0.1"
       )))
-      # Cache with content creates cache-empty directory (projr convention for empty or actual content)
-      expect_true(dir.exists(file.path(
-        temp_remote_base,
-        "cache",
-        "cache-empty"
-      )))
+      expect_identical(
+        readLines(file.path(temp_remote_base, "cache", "cache", "cache.txt")),
+        "cache file"
+      )
 
       # Clear and restore raw-data
       file.remove(file.path(raw_data_dir, "raw.txt"))

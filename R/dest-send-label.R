@@ -816,7 +816,11 @@
 #' @keywords internal
 #' @noRd
 .dsl_get_manifest_source <- function(label) {
-  .remote_get_manifest("project", label = label, version = projr_version_get())
+  rows <- .manifest_read_project(label, .version_get_v())
+  if (!nrow(rows)) {
+    stop("Missing current build manifest for ", label, ".", call. = FALSE)
+  }
+  rows
 }
 
 #' @title File listing helper for upload-missing
@@ -1286,7 +1290,7 @@
 # A send changes only the selected label at the current build version.
 # The store owns all earlier versions and the other labels in the destination.
 .dsl_gpa_manifest <- function(type, remote_pre, label, strategy) {
-  source <- .manifest_get_add_project(label = label)
+  source <- .dsl_get_manifest_source(label)
   if (strategy %in% c("sync-purge", "sync-diff")) {
     return(source)
   }
@@ -1785,10 +1789,37 @@
       remote_pre
     )
   }
-  if (replace && (purge || length(fn_rm) || length(fn_add))) {
+  replace <- replace && (purge || length(fn_rm) || length(fn_add))
+  if (replace) {
     # Sync plans have a complete local copy. Keep the old asset in place
     # until the replacement ZIP is ready, including a removal-only sync.
     fn_add <- .dsl_get_fn_source(label)
+  }
+  if (is.null(.pub_state$frozen)) {
+    rows <- .dsl_get_manifest_source(label)
+    # An unchanged archive may need no uploads even if a script edited the inputs.
+    kept <- nzchar(rows$fn) & !rows$fn %in% fn_add
+    .pub_verify_files(path_dir_local, label, rows[kept, , drop = FALSE])
+    if (length(fn_add)) {
+      # Freeze only this transfer's files, before any purge or upload.
+      root <- .path_resolve_root(.dir_get_staging(
+        create = TRUE,
+        profile = NULL
+      ))
+      stage <- .dir_create_private("p-", root)
+      on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
+      if (!.dir_copy_file(fn_add, path_dir_local, stage)) {
+        stop("Could not freeze the files for ", label, call. = FALSE)
+      }
+      .pub_verify_files(
+        stage,
+        label,
+        rows[match(fn_add, rows$fn), , drop = FALSE]
+      )
+      path_dir_local <- stage
+    }
+  }
+  if (replace) {
     if (length(fn_add)) {
       remote_dest_full <- .dsl_ip_a_get_remote_add(
         remote_dest_full,

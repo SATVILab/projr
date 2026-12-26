@@ -1,0 +1,133 @@
+.publication_project <- function(archive, hash = TRUE, steps = list()) {
+  yaml::write_yaml(
+    list(
+      directories = list(`raw-data` = list(path = "inputs", hash = hash)),
+      remotes = list(
+        local = list(store = list(path = archive, structure = "latest"))
+      ),
+      build = list(
+        git = FALSE,
+        `r-packages` = list(snapshot = FALSE),
+        steps = steps,
+        dest = list(store = list(content = "raw-data"))
+      )
+    ),
+    "_projr.yml"
+  )
+}
+
+test_that("ordinary archives require a current manifest and accept a recorded empty directory", {
+  skip_if(.is_test_cran())
+  project <- withr::local_tempdir()
+  archive <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .publication_project(archive)
+    dir.create("inputs")
+    writeLines("original", "inputs/x.csv")
+    expect_true(projr_build_patch("Original", project = project))
+    version <- projr_version_get()
+    before <- .stage_directory(archive)
+    .publication_project(archive, hash = FALSE, steps = "run.R")
+    writeLines("file.create('ran')", "run.R")
+    expect_error(projr_build_plan("patch"), "raw-data[.]hash")
+    expect_error(
+      projr_build_patch("Disabled", project = project),
+      "raw-data[.]hash"
+    )
+    expect_false(file.exists("ran"))
+    expect_identical(projr_version_get(), version)
+    expect_identical(.stage_directory(archive), before)
+    expect_identical(readLines("inputs/x.csv"), "original")
+
+    .publication_project(archive, steps = "run.R")
+    writeLines('unlink(projr::projr_path_get_staging("manifest.csv"))', "run.R")
+    expect_error(
+      projr_build_patch("Lost manifest", project = project),
+      "manifest.*raw-data"
+    )
+    expect_identical(.stage_directory(archive), before)
+    expect_identical(readLines("inputs/x.csv"), "original")
+
+    .publication_project(archive)
+    unlink("inputs/x.csv")
+    expect_true(projr_build_patch("Empty", project = project))
+    writeLines("stale", "inputs/x.csv")
+    expect_true(projr_restore("raw-data", destination = "store", clear = TRUE))
+    expect_false(file.exists("inputs/x.csv"))
+  })
+})
+
+test_that("a step changing recorded inputs cannot replace a trusted latest archive", {
+  skip_if(.is_test_cran())
+  project <- withr::local_tempdir()
+  archive <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .publication_project(archive)
+    dir.create("inputs")
+    writeLines("original", "inputs/x.csv")
+    expect_true(projr_build_patch("Original", project = project))
+    version <- projr_version_get()
+    paths <- file.path(
+      archive,
+      c("VERSION", "VERSION-history.csv", "BUILD-history.csv", "raw-data/x.csv")
+    )
+    before <- tools::md5sum(paths)
+
+    .publication_project(archive, steps = "run.R")
+    writeLines("writeLines('later', 'inputs/x.csv')", "run.R")
+    # The first send would reuse the archive. The second needs a new file.
+    for (initial in c("original", "initial")) {
+      writeLines(initial, "inputs/x.csv")
+      expect_error(
+        projr_build_patch("Modified", project = project),
+        "changed.*raw-data"
+      )
+      expect_identical(readLines("inputs/x.csv"), "later")
+      expect_identical(tools::md5sum(paths), before)
+    }
+    restored <- projr_get_local(
+      remote = "store",
+      label = "raw-data",
+      version = version,
+      out = withr::local_tempdir()
+    )
+    expect_identical(
+      readLines(file.path(restored[["raw-data"]], "x.csv")),
+      "original"
+    )
+  })
+})
+
+test_that("ordinary sends freeze only changed files before the transfer starts", {
+  skip_if(.is_test_cran())
+  project <- withr::local_tempdir()
+  archive <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .publication_project(archive)
+    dir.create("inputs")
+    writeLines("first", "inputs/x.csv")
+    writeLines("unchanged", "inputs/y.csv")
+    expect_true(projr_build_patch("First", project = project))
+
+    writeLines("second", "inputs/x.csv")
+    send <- .remote_file_add_local
+    local_mocked_bindings(.remote_file_add_local = function(
+      fn,
+      path_dir_local,
+      remote
+    ) {
+      if ("x.csv" %in% fn) {
+        expect_identical(list.files(path_dir_local), "x.csv")
+        writeLines("later", "inputs/x.csv")
+      }
+      send(fn, path_dir_local, remote)
+    })
+    expect_true(projr_build_patch("Second", project = project))
+    expect_identical(readLines("inputs/x.csv"), "later")
+    expect_identical(readLines(file.path(archive, "raw-data/x.csv")), "second")
+    expect_identical(
+      readLines(file.path(archive, "raw-data/y.csv")),
+      "unchanged"
+    )
+  })
+})

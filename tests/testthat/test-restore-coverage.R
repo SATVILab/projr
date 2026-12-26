@@ -48,6 +48,7 @@ test_that("projr_source reports a label the remote did not publish", {
     code = {
       # Setup content for raw-data
       .test_content_setup_label("raw-data")
+      .yml_dir_nm_set_hash(TRUE, "cache", "default")
       .test_content_setup_label("cache")
 
       # Setup remote but only for cache

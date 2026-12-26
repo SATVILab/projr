@@ -1184,6 +1184,16 @@ projr_build_dev <- function(
 
   if (output_run) {
     .recovery_checkpoint("metadata written", metadata_only = TRUE)
+    plan <- .dest_send_plan(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
+    # A missing snapshot must fail before any destination can be changed.
+    for (label in .dest_manifest_labels(plan)) {
+      .dsl_get_manifest_source(label)
+    }
   }
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
@@ -1199,12 +1209,6 @@ projr_build_dev <- function(
   pending <- NULL
   if (pushing) {
     target <- .git_publication_target()
-    plan <- .dest_send_plan(
-      bump_component,
-      archive_github,
-      archive_local,
-      always_archive
-    )
     git_tag <- .template_git_tag()
     version_release <- any(vapply(
       plan,
@@ -1235,7 +1239,8 @@ projr_build_dev <- function(
       bump_component,
       archive_github,
       archive_local,
-      always_archive
+      always_archive,
+      plan = if (output_run) plan
     )
   }
   .build_clear_old(
@@ -1365,7 +1370,8 @@ projr_build_dev <- function(
   bump_component,
   archive_github,
   archive_local,
-  always_archive
+  always_archive,
+  plan
 ) {
   # Lenient: prepare all required GitHub releases for this build (non-blocking)
   .dest_prepare_github_releases(
@@ -1380,7 +1386,8 @@ projr_build_dev <- function(
     bump_component,
     archive_github,
     archive_local,
-    always_archive
+    always_archive,
+    plan = plan
   )
 }
 

@@ -22,17 +22,19 @@
   bump_component,
   archive_github,
   archive_local,
-  always_archive
+  always_archive,
+  plan = NULL
 ) {
   if (!.dest_send_check(bump_component)) {
     return(invisible(FALSE))
   }
-  plan <- .dest_send_plan(
-    bump_component,
-    archive_github,
-    archive_local,
-    always_archive
-  )
+  plan <- plan %||%
+    .dest_send_plan(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
   artifacts <- .dest_generated_items(plan)
   if (length(artifacts)) {
     workspace <- .dir_create_tmp_random()
@@ -139,7 +141,34 @@
     }
   }
   .dest_check_local_layout(result)
+  labels <- .dest_manifest_labels(result)
+  if (length(labels)) {
+    hashed <- c(
+      .build_manifest_pre_get_label(),
+      .build_manifest_post_get_label()
+    )
+    missing <- setdiff(labels, hashed)
+    if (length(missing)) {
+      label <- missing[[1L]]
+      stop(
+        "Cannot publish ",
+        label,
+        " without a manifest. Set directories.",
+        label,
+        ".hash to true or remove the label from the destination.",
+        call. = FALSE,
+        class = "projr_config_error"
+      )
+    }
+  }
   result
+}
+
+# CAS records its own tree. Generated archives get a manifest after the commit.
+.dest_manifest_labels <- function(plan) {
+  ordinary <- Filter(function(x) !identical(x$target$structure, "cas"), plan)
+  labels <- unlist(lapply(ordinary, `[[`, "labels"), use.names = FALSE)
+  setdiff(labels, .dest_generated_items(ordinary))
 }
 
 #' @title Determine whether send operations should run

@@ -26,7 +26,17 @@ Supported remote types:
   Cloudflare R2, Backblaze B2, MinIO and others
 - Hugging Face Hub dataset and model repositories
 
-Archive directories by their configured labels, such as `raw-data`, `output`, or `docs`. Select `cache` explicitly to include it. GitHub supplies its own source-code download for the commit at the release tag.
+Archive directories by their configured labels, such as `raw-data`, `output`, or `docs`. GitHub supplies its own source-code download for the commit at the release tag.
+
+For `latest` and `archive` destinations, keep hashing enabled for each
+selected directory. To publish a cache, select its label explicitly and set
+`directories.cache.hash: true`. A missing manifest stops the build. A recorded
+empty directory can replace a populated one. CAS destinations use their own
+content hashes.
+
+Build steps should leave recorded inputs unchanged. When publishing without
+a Git push, projr stages the files needed for each ordinary transfer under
+the build staging directory and checks their hashes before sending them.
 
 Put the address of a named archive under `remotes` and select it under
 `build.dest`. This example publishes documents to a GitHub release named
