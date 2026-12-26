@@ -99,7 +99,11 @@
     if (!length(paths)) {
       return(character())
     }
-    children <- .hash_path_join(directory, basename(paths))
+    # Keep basename() from expanding a literal leading tilde to a home path.
+    children <- .hash_path_join(
+      directory,
+      basename(.hash_path_join(".", paths))
+    )
     if (.Platform$OS.type != "windows" && l10n_info()$`UTF-8`) {
       # fs converts to UTF-8. Keep native bytes for paths that are already
       # in a UTF-8 locale but contain malformed sequences.

@@ -380,3 +380,27 @@ test_that("a bucket can add a single path starting with a literal tilde", {
     expect_identical(readLines(file.path(restored[["raw-data"]], name)), name)
   }
 })
+
+test_that("a dangling link cannot hide a literal tilde directory during publication", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  project <- withr::local_tempdir()
+  archive <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .publication_project(archive)
+    dir.create("inputs/~", recursive = TRUE)
+    writeLines("original", "inputs/~/x")
+    expect_true(projr_build_patch("First", project = project))
+
+    # Trigger the fallback walker with the name basename("~") would return.
+    alias <- file.path("inputs", basename(path.expand("~")))
+    skip_if_not(file.symlink("absent", alias))
+    expect_identical(.hash_dir_files("inputs"), "~/x")
+    expect_true(projr_build_patch("Second", project = project))
+    expect_identical(readLines(file.path(archive, "raw-data/~/x")), "original")
+
+    unlink(alias)
+    expect_true(projr_restore("raw-data", destination = "store", clear = TRUE))
+    expect_identical(readLines("inputs/~/x"), "original")
+  })
+})
