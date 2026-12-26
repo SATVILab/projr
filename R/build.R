@@ -1181,6 +1181,7 @@ projr_build_dev <- function(
   )
 
   .build_readme_rmd_render(output_run, stage_files)
+  pushing <- output_run && .yml_git_get_push(NULL)
 
   if (output_run) {
     .recovery_checkpoint("metadata written", metadata_only = TRUE)
@@ -1190,9 +1191,14 @@ projr_build_dev <- function(
       archive_local,
       always_archive
     )
-    # A missing snapshot must fail before any destination can be changed.
+    # Check every label before opening a release or claiming any destination.
+    # Pushed builds verify all frozen copies together before pushing.
     for (label in .dest_manifest_labels(plan)) {
-      .dsl_get_manifest_source(label)
+      path <- .pub_payload_dir(label, staged = FALSE, create = FALSE)
+      rows <- .pub_manifest_files(path, label)
+      if (!pushing) {
+        .pub_verify_files(path, label, rows)
+      }
     }
   }
   # record (version, rmd, git)
@@ -1205,7 +1211,6 @@ projr_build_dev <- function(
     .cli_info("Created Git commit for the post stage")
   }
 
-  pushing <- output_run && .yml_git_get_push(NULL)
   pending <- NULL
   if (pushing) {
     target <- .git_publication_target()

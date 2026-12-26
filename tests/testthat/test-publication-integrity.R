@@ -48,8 +48,21 @@ test_that("ordinary archives require a current manifest and accept a recorded em
     expect_identical(.stage_directory(archive), before)
     expect_identical(readLines("inputs/x.csv"), "original")
 
+    for (name in c("y.csv", "x.csv")) {
+      if (name == "x.csv") {
+        unlink("inputs/x.csv")
+      }
+      writeLines(sprintf("writeLines('added', 'inputs/%s')", name), "run.R")
+      expect_error(
+        projr_build_patch("Added input", project = project),
+        "File list changed.*raw-data"
+      )
+      expect_identical(readLines(file.path("inputs", name)), "added")
+      expect_identical(.stage_directory(archive), before)
+      unlink(file.path("inputs", name))
+    }
+
     .publication_project(archive)
-    unlink("inputs/x.csv")
     expect_true(projr_build_patch("Empty", project = project))
     writeLines("stale", "inputs/x.csv")
     expect_true(projr_restore("raw-data", destination = "store", clear = TRUE))
@@ -130,4 +143,59 @@ test_that("ordinary sends freeze only changed files before the transfer starts",
       "unchanged"
     )
   })
+})
+
+.check_hf_inputs <- function(kind) {
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(
+    repo = "ns/data",
+    `repo-type` = kind,
+    structure = "latest"
+  ))
+  config <- yaml::read_yaml("_projr.yml")
+  config$build[["r-packages"]] <- list(snapshot = FALSE)
+  labels <- "raw-data"
+  if (kind == "dataset") {
+    config$directories[["raw-first"]] <- list(path = "first")
+    dir.create("first")
+    writeLines("original", "first/x")
+    labels <- c("raw-first", labels)
+  }
+  config$build$dest$hub$content <- labels
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch("Original", project = project))
+  before <- fake$head
+
+  config$build$steps <- "run.R"
+  yaml::write_yaml(config, "_projr.yml")
+  if (kind == "dataset") {
+    writeLines("updated", "first/x")
+  }
+  writeLines("writeLines('later', '_raw_data/a.txt')", "run.R")
+  expect_error(
+    projr_build_patch("Modified", project = project),
+    "changed.*raw-data"
+  )
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
+  if (kind == "dataset") {
+    expect_identical(fake$read("raw-first/x"), "original")
+  }
+  restored <- projr_get(
+    "hf",
+    remote = "hub",
+    label = "raw-data",
+    out = withr::local_tempdir()
+  )
+  expect_identical(readLines(file.path(restored[["raw-data"]], "a.txt")), "a")
+}
+
+test_that("a later changed input stops publication before the first dataset write", {
+  skip_if(.is_test_cran())
+  .check_hf_inputs("dataset")
+})
+
+test_that("a changed input leaves the last bucket publication unlocked", {
+  skip_if(.is_test_cran())
+  .check_hf_inputs("bucket")
 })

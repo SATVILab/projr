@@ -1796,7 +1796,7 @@
     fn_add <- .dsl_get_fn_source(label)
   }
   if (is.null(.pub_state$frozen)) {
-    rows <- .dsl_get_manifest_source(label)
+    rows <- .pub_manifest_files(path_dir_local, label)
     # An unchanged archive may need no uploads even if a script edited the inputs.
     kept <- nzchar(rows$fn) & !rows$fn %in% fn_add
     .pub_verify_files(path_dir_local, label, rows[kept, , drop = FALSE])

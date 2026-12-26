@@ -140,11 +140,29 @@
   }
 }
 
+# Include newly created paths, even when the original directory was empty.
+.pub_manifest_files <- function(path, label) {
+  rows <- .dsl_get_manifest_source(label)
+  files <- .hash_dir_files(path, .build_label_get_dir_exc(label, path))
+  if (!setequal(files, rows$fn[nzchar(rows$fn)])) {
+    stop(
+      "File list changed after recording the manifest for ",
+      label,
+      ".",
+      call. = FALSE
+    )
+  }
+  rows
+}
+
 .pub_verify_files <- function(path, label, rows) {
   if (!nrow(rows)) {
     return(invisible(NULL))
   }
   expected <- .restore_build_files(rows)
+  if (!length(expected)) {
+    return(invisible(NULL))
+  }
   actual <- .restore_build_hashes(
     path,
     expected = expected,
@@ -198,6 +216,7 @@
   labels <- unique(unlist(lapply(plan, `[[`, "labels"), use.names = FALSE))
   artifacts <- .dest_generated_items(plan)
   labels <- setdiff(labels, artifacts)
+  ordinary <- .dest_manifest_labels(plan)
   for (label in labels) {
     source <- .path_resolve_root(.pub_payload_dir(
       label,
@@ -206,7 +225,11 @@
     ))
     dest <- file.path(payload, .stage_digest(label))
     fs::dir_create(dest)
-    rows <- .manifest_read_project(label, .version_get_v())
+    rows <- if (label %in% ordinary) {
+      .pub_manifest_files(source, label)
+    } else {
+      .manifest_read_project(label, .version_get_v())
+    }
     recorded <- nrow(rows) > 0L
     rows <- rows[!is.na(rows$fn) & nzchar(rows$fn), , drop = FALSE]
     if (label %in% cas_labels && dir.exists(source)) {
