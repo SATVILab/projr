@@ -264,29 +264,55 @@ test_that("an exact pin with only a managed license stays usable offline", {
 })
 
 test_that("a filtered pin rechecks a changed managed license", {
-  for (cue in c("if-change", "if-empty")) {
-    base <- withr::local_tempdir()
-    archive <- .test_source_archive(base, latest = c(LICENSE = "upstream"))
-    project <- .test_source_project(base, archive, "upstream")
-    usethis::with_project(project, quiet = TRUE, force = TRUE, {
-      config <- .yml_get("default")
-      config$directories$`raw-data`$license <- "CC-BY"
-      .yml_set(config)
-      fetch <- function(cue) {
-        projr_source(
-          "raw-data",
-          version = "0.2.0",
-          files = "LICENSE",
-          cue = cue
-        )
+  for (kind in c("archive", "legacy", "cas")) {
+    for (cue in c("if-change", "if-empty")) {
+      base <- withr::local_tempdir()
+      if (kind == "cas") {
+        archive <- file.path(base, "archive")
+        input <- file.path(base, "src")
+        fs::dir_create(input)
+        writeLines("upstream", file.path(input, "LICENSE"))
+        .cas_store_publish(archive, c("raw-data" = input), "v0.2.0")
+      } else {
+        archive <- .test_source_archive(base, latest = c(LICENSE = "upstream"))
       }
-      expect_true(fetch("if-change"))
-      expect_false(file.exists("inputs/LICENSE"))
-      config$directories$`raw-data`$license <- NULL
-      .yml_set(config)
-      expect_true(fetch(cue))
-      expect_identical(readLines("inputs/LICENSE"), "upstream")
-    })
+      project <- .test_source_project(base, archive, "upstream")
+      usethis::with_project(project, quiet = TRUE, force = TRUE, {
+        config <- .yml_get("default")
+        if (kind == "cas") {
+          config$remotes$local$upstream$structure <- "cas"
+        }
+        config$directories$`raw-data`$license <- "CC-BY"
+        .yml_set(config)
+        fetch <- function(cue) {
+          projr_source(
+            "raw-data",
+            version = "0.2.0",
+            files = "LICENSE",
+            cue = cue
+          )
+        }
+        expect_true(fetch("if-change"))
+        expect_false(file.exists("inputs/LICENSE"))
+        if (kind == "legacy") {
+          path <- .source_record_path("raw-data")
+          old <- jsonlite::read_json(path)
+          old$managed <- NULL
+          jsonlite::write_json(old, path, auto_unbox = TRUE, null = "null")
+        }
+        if (kind == "cas") {
+          expect_true(fetch("always"))
+          expect_identical(.source_record_read("raw-data")$managed, "LICENSE")
+        }
+        config$directories$`raw-data`$license <- NULL
+        .yml_set(config)
+        expect_true(fetch(cue))
+        if (kind == "cas") {
+          expect_true(fetch("if-empty"))
+        }
+        expect_identical(readLines("inputs/LICENSE"), "upstream")
+      })
+    }
   }
 })
 

@@ -637,6 +637,24 @@ projr_source <- function(
     )
 }
 
+# Reuse the installed subset only while its exclusions still apply. A CAS
+# tree ID describes the whole tree, so it cannot validate an empty filter.
+.source_record_reusable <- function(record, source, label) {
+  if (!.source_selection_matches(record, source, label)) {
+    return(FALSE)
+  }
+  if (length(record$managed)) {
+    return(identical(record$managed, .source_managed_files(label)))
+  }
+  if (length(record$files) || isTRUE(record$empty_group)) {
+    return(TRUE)
+  }
+  if (isTRUE(record$cas)) {
+    return(is.null(record$selection))
+  }
+  !.source_empty_mismatch(record)
+}
+
 .source_pinned_record <- function(source, ref, label, version) {
   record <- .source_record_read(label)
   recorded_key <- record$source_key %||% record$cache_key
@@ -646,23 +664,7 @@ projr_source <- function(
     is.null(recorded_key) ||
       !identical(record$remote, ref) ||
       !identical(record$version, version) ||
-      !.source_selection_matches(record, source, label)
-  ) {
-    return(NULL)
-  }
-  # A filtered pin can also have omitted a previously managed LICENSE.
-  if (
-    length(record$managed) &&
-      !identical(record$managed, .source_managed_files(label))
-  ) {
-    return(NULL)
-  }
-  # The installed selection can omit managed files or file group members.
-  if (
-    is.null(record$selection) &&
-      !isTRUE(record$empty_group) &&
-      .source_empty_mismatch(record) &&
-      !length(record$managed)
+      !.source_record_reusable(record, source, label)
   ) {
     return(NULL)
   }
@@ -1119,7 +1121,23 @@ projr_source <- function(
           )
         }
       } else {
+        later <- character()
         install <- function(candidate) {
+          # A later release may contain unrelated data. Only use its archive
+          # when it independently identifies the producer's pinned snapshot.
+          if (candidate$version %in% later) {
+            candidate$sources <- Filter(
+              function(s) {
+                if (s$type %in% c("metadata", "project")) {
+                  return(TRUE)
+                }
+                is.null(s$cas) &&
+                  candidate$version %in%
+                    .restore_matching_versions(s$store, from, snapshot)
+              },
+              candidate$sources
+            )
+          }
           tryCatch(
             .get_install(
               candidate$sources,
@@ -1166,10 +1184,14 @@ projr_source <- function(
             source$type == "project" &&
             !isTRUE(plan$cas)
         ) {
-          # Both omitted and repeated rows can refer to earlier releases.
-          # Always verify against the selected label version above.
-          previous <- setdiff(c(version, snapshot$versions), resolved$version)
-          for (v in previous) {
+          # Any build carrying the pinned snapshot may hold the last copy.
+          matches <- .restore_matching_versions(store$store, from, snapshot)
+          later <- setdiff(matches, snapshot$versions)
+          versions <- setdiff(
+            c(version, snapshot$versions, later),
+            resolved$version
+          )
+          for (v in versions) {
             candidate <- .source_project_label(
               source,
               resolved,
@@ -1219,7 +1241,7 @@ projr_source <- function(
           isTRUE(record$cas) &&
           identical(record$remote, ref) &&
           identical(record$snapshot, plan$snapshot) &&
-          .source_selection_matches(record, source, label) &&
+          .source_record_reusable(record, source, label) &&
           identical(
             .source_local_for(label, local, record$files),
             record$files
@@ -1229,6 +1251,8 @@ projr_source <- function(
               all(unlist(record$directories) %in% .cas_read_dirs(path))))
       ) {
         plan$files <- record$files
+        plan$managed <- record$managed
+        plan$empty_group <- record$empty_group
         plan$directories <- unlist(record$directories, use.names = FALSE)
         plan$status <- "current"
         return(plan)

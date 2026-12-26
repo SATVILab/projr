@@ -274,7 +274,7 @@
   record
 }
 
-.source_address_changed <- function(type, previous, def) {
+.source_address_changed <- function(type, previous, def, payload = FALSE) {
   keys <- switch(
     type,
     local = "path",
@@ -283,6 +283,13 @@
     hf = c("repo", "repo-type", "revision", "prefix"),
     character()
   )
+  # The same concrete destination can serve a different layout or label set.
+  if (payload) {
+    keys <- union(
+      keys,
+      c("path", "prefix", "structure", "path-append-label", "content", "source")
+    )
+  }
   any(vapply(
     keys,
     function(key) !identical(previous[[key]], def[[key]]),

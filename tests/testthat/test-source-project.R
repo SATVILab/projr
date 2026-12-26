@@ -306,6 +306,105 @@ test_that("a local project finds its moved archive only after a missing payload"
   })
 })
 
+test_that("a local project pin finds the same snapshot after layout and version changes", {
+  for (layout in c("flat", "latest", "content", "later")) {
+    base <- withr::local_tempdir()
+    producer <- .test_project_producer(base)
+    store <- file.path(producer, ".projr", "manifests")
+    later <- layout == "later"
+    dest <- if (later) "../archive/@version" else "../archive"
+    original <- current <- list(path = dest)
+    if (layout == "flat") {
+      current[["path-append-label"]] <- FALSE
+    }
+    if (layout == "latest") {
+      current$structure <- "latest"
+    }
+    if (layout == "content") {
+      original$content <- "docs"
+      current$content <- "output"
+    }
+    config <- function(def) {
+      list(
+        directories = list(output = list(path = "_output")),
+        remotes = list(local = list(share = def))
+      )
+    }
+    yaml::write_yaml(config(current), file.path(producer, "_projr.yml"))
+    writeLines(
+      c(
+        "#### v0.2.0: second",
+        "#### v0.1.0: first",
+        "**`projr` config**",
+        "",
+        "```yaml",
+        yaml::as.yaml(config(original)),
+        "```"
+      ),
+      file.path(producer, ".projr", "BUILDLOG.md")
+    )
+    archive <- file.path(base, "archive")
+    row <- .manifest_store_read(store, version = "v0.1.0")
+    if (later) {
+      archive <- file.path(archive, "v0.2.0")
+      row$version <- "v0.2.0"
+      .manifest_store_write(row, store, legacy_path = NULL)
+    }
+    payload <- file.path(
+      archive,
+      switch(
+        layout,
+        flat = "v0.1.0",
+        latest = "output",
+        content = "output/v0.1.0",
+        later = "output/v0.2.0"
+      )
+    )
+    fs::dir_create(dirname(payload))
+    fs::file_move(file.path(producer, "_output"), payload)
+    .manifest_store_write(
+      row,
+      file.path(archive, "manifests"),
+      legacy_path = NULL
+    )
+    consumer <- .test_project_consumer(
+      base,
+      list(path = "../producer"),
+      list(`raw-data` = "output")
+    )
+    usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+      fetch <- function(pin) {
+        projr_source(version = pin, cue = "always", inspect = "file")
+      }
+      for (pin in c("0.1", "0.1.0")) {
+        unlink("inputs/x.txt")
+        expect_true(fetch(pin))
+        expect_identical(readLines("inputs/x.txt"), "built")
+        expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
+      }
+      if (later) {
+        record <- .source_record_read("raw-data")
+        writeLines("bad", file.path(payload, "x.txt"))
+        expect_error(fetch("0.1.0"), "hashes do not match")
+        row$hash <- unname(tools::md5sum(file.path(payload, "x.txt")))
+        unlink(file.path(payload, "x.txt"))
+        expect_error(fetch("0.1.0"), "No matching files")
+        # Right bytes, wrong archive evidence.
+        writeLines("built", file.path(payload, "x.txt"))
+        fs::dir_delete(file.path(archive, "manifests"))
+        .manifest_store_write(
+          row,
+          file.path(archive, "manifests"),
+          legacy_path = NULL
+        )
+        expect_error(fetch("0.1.0"), "No matching files")
+        expect_identical(readLines("inputs/x.txt"), "built")
+        expect_identical(.source_record_read("raw-data"), record)
+      }
+    })
+  }
+})
+
 test_that("a dev-stage project remote copies the producer's dev build", {
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)

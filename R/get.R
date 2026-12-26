@@ -428,7 +428,7 @@ projr_get_github <- function(
       all_versions &&
         is.null(remote) &&
         !is.null(current) &&
-        .source_address_changed(type, def, current)
+        .source_address_changed(type, def, current, payload = TRUE)
     ) {
       moved <- c(moved, key)
     }
