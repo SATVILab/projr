@@ -45,6 +45,10 @@
 #' @param steps Character vector or list. Replace the entire configured sequence
 #'   for this build. For example, `list("prepare.R", list(pipeline = "fit"),
 #'   "report.qmd")`. Use `character()` to record a build without running steps.
+#'   Use `"@quarto-project"` to render a Quarto project once at that point.
+#'   Without Quarto project settings, the marker creates a temporary default
+#'   project. To select specific chapters of a configured book, list its
+#'   documents instead. Books keep their appendices.
 #'   Lifecycle hooks remain independent. The default `NULL` uses `build.steps`
 #'   or automatic discovery. To group independent pipelines, use a step such
 #'   as `list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))`.
@@ -313,7 +317,12 @@ projr_build_patch <- function(
 #' script or standalone document twice runs it twice. A repeated project document is an error.
 #' If a selection includes Quarto or Bookdown project documents, those
 #' documents render together at the position of the last selected project
-#' document. The project YAML is restored after rendering and post-build hooks.
+#' document. Use `"@quarto-project"` to place one project render between scripts.
+#' The marker uses `_quarto.yml` or `_quarto.yaml` with overrides from the
+#' `quarto-project` mapping in `_projr.yml` and its profiles. Without either,
+#' Quarto discovers documents in a temporary default project. Selected
+#' chapters retain book appendices. Projr restores the project YAML after
+#' collection and post-output hooks, including on failure.
 #' @param profile character.
 #' `projr` profile to use. Sets `PROJR_PROFILE` for the build, so it
 #' overrides that variable and the `profile` key in `_projr-local.yml` and
@@ -463,23 +472,20 @@ projr_build_dev <- function(
   }
   steps <- .build_steps(steps, pipeline)
   root <- getwd()
-  recovery <- .build_recovery_guard(
-    root,
-    missing(bump_component) || .build_get_output_run(bump_component)
-  )
+  mode <- .pipeline_mode(bump_component)
+  recovery <- .build_recovery_guard(root, mode == "build")
   starter <- if (is.null(.path_project_root(FALSE))) .build_starter_config(root)
   restore_planning <- .config_scope(.config_live(root, starter))
   on.exit(restore_planning(), add = TRUE, after = FALSE)
-  bump_component <- .build_output_get_bump_component(bump_component)
   restore_environment <- .build_env_start(ignore = FALSE)
   on.exit(restore_environment(), add = TRUE, after = FALSE)
   config <- .config_live(root, starter)
-  mode <- .pipeline_mode(bump_component)
   if (!is.null(steps)) {
     config$steps[[mode]] <- steps
   }
   restore_planning()
   restore_planning <- .config_scope(config)
+  bump_component <- .build_output_get_bump_component(bump_component)
   r_settings <- .interpreter_settings("r")
   r_version <- as.character(getRversion())
   .interpreter_check(r_version, r_settings, "Calling R")
@@ -512,8 +518,11 @@ projr_build_dev <- function(
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   pipeline_plan <- .pipeline_plan(mode)
-  quarto_profile <- .build_quarto_override(args_engine)
-  stages <- .stage_plan(pipeline_plan, quarto_profile, sources = sources)
+  stages <- .stage_plan(
+    pipeline_plan,
+    .build_quarto_override(args_engine),
+    sources = sources
+  )
   .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
@@ -523,14 +532,19 @@ projr_build_dev <- function(
       steps,
       bump_component,
       profile = NULL,
-      quarto_profile = quarto_profile
+      quarto_profile = .build_quarto_override(args_engine)
     ),
     error = identity
   )
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
+    config$quarto_output <- .quarto_output_override(args_by_engine[[
+      "quarto_project"
+    ]])
+    restore_planning()
+    restore_planning <- .config_scope(config)
   }
-  files_excluded <- .build_files_preflight(
+  preflight <- .build_files_preflight(
     engines,
     stages,
     !output_run,
@@ -591,7 +605,8 @@ projr_build_dev <- function(
   restore_config <- .config_start_run(
     direct_inputs,
     config$steps,
-    files_excluded
+    preflight$excluded,
+    config$quarto_output
   )
   on.exit(restore_config(), add = TRUE, after = FALSE)
   if (file.exists("_environment.local")) {
@@ -624,6 +639,7 @@ projr_build_dev <- function(
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
   run <- .build_user_state$current
+  run$native_inputs <- preflight$native_inputs
   run$quarto_environment <- attr(restore_environment, "quarto")
   run$check_uv <- python$check_uv
   git_prompt <- .build_git_unattended()
@@ -1097,6 +1113,7 @@ projr_build_dev <- function(
 
   if (output_run && clear_output != "never") {
     .files_check_before_clear(stages)
+    .quarto_check_before_clear(engines, quarto_profiles[["quarto_project"]])
   }
 
   # Commit the checkout as it stands, before this build sets its version or
@@ -1181,9 +1198,28 @@ projr_build_dev <- function(
   )
 
   .build_readme_rmd_render(output_run, stage_files)
+  pushing <- output_run && .yml_git_get_push(NULL)
 
+  check_labels <- function(plan) {
+    # Check every label before opening a release or claiming any destination.
+    # Pushed builds verify all frozen copies together before pushing.
+    for (label in .dest_manifest_labels(plan)) {
+      path <- .pub_payload_dir(label, staged = FALSE, create = FALSE)
+      rows <- .pub_manifest_files(path, label)
+      if (!pushing) {
+        .pub_check_transfer(path, label, rows, plan)
+      }
+    }
+  }
   if (output_run) {
     .recovery_checkpoint("metadata written", metadata_only = TRUE)
+    plan <- .dest_send_plan(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
+    check_labels(plan)
   }
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
@@ -1193,18 +1229,15 @@ projr_build_dev <- function(
   }
   if (!isFALSE(committed)) {
     .cli_info("Created Git commit for the post stage")
+    # A local Git hook can change inputs after the pre-commit check.
+    if (output_run && !pushing) {
+      check_labels(plan)
+    }
   }
 
-  pushing <- output_run && .yml_git_get_push(NULL)
   pending <- NULL
   if (pushing) {
     target <- .git_publication_target()
-    plan <- .dest_send_plan(
-      bump_component,
-      archive_github,
-      archive_local,
-      always_archive
-    )
     git_tag <- .template_git_tag()
     version_release <- any(vapply(
       plan,
@@ -1235,7 +1268,8 @@ projr_build_dev <- function(
       bump_component,
       archive_github,
       archive_local,
-      always_archive
+      always_archive,
+      plan = if (output_run) plan
     )
   }
   .build_clear_old(
@@ -1365,7 +1399,8 @@ projr_build_dev <- function(
   bump_component,
   archive_github,
   archive_local,
-  always_archive
+  always_archive,
+  plan
 ) {
   # Lenient: prepare all required GitHub releases for this build (non-blocking)
   .dest_prepare_github_releases(
@@ -1380,7 +1415,8 @@ projr_build_dev <- function(
     bump_component,
     archive_github,
     archive_local,
-    always_archive
+    always_archive,
+    plan = plan
   )
 }
 
@@ -1411,14 +1447,11 @@ projr_build_dev <- function(
   steps
 }
 
+# Pass this lazily. Only grouping a Quarto book with selected Markdown
+# files needs project options before the other engines are known.
 .build_quarto_override <- function(args_engine) {
-  if (is.list(args_engine)) {
-    if (is.list(args_engine[["quarto_project"]])) {
-      args_engine[["quarto_project"]][["profile"]]
-    } else {
-      args_engine[["profile"]]
-    }
-  }
+  args <- .build_args_by_engine(list(quarto_project = NULL), args_engine)
+  args[["quarto_project"]][["profile"]]
 }
 
 .build_versions <- function(bump_component) {

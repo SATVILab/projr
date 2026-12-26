@@ -463,9 +463,9 @@ projr_init_git <- function(commit = TRUE) {
 # quarto project
 .init_engine_std_quarto_project <- function() {
   .dep_install("quarto")
-  path_yml <- .project_write_path(.path_get("_quarto.yml"))
+  path_yml <- .project_write_path(.quarto_root_file())
   if (file.exists(path_yml)) {
-    .cli_debug("_quarto.yml already exists, so skipping.")
+    .cli_debug("{basename(path_yml)} already exists, so skipping.")
     skipped <- 1
   } else {
     .init_engine_quarto_projects_content_yml() |>

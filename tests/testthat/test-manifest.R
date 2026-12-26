@@ -527,7 +527,7 @@ test_that(".manifest_version_get_latest returns earliest version", {
   )
 })
 
-test_that(".manifest_get_add_project gets version-specific additions", {
+test_that(".dsl_get_manifest_source requires the requested version and label", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
   usethis::with_project(
@@ -541,21 +541,17 @@ test_that(".manifest_get_add_project gets version-specific additions", {
       current_version <- projr_version_get()
 
       # Test: Get additions for current version and label
-      manifest_input <- .zero_tbl_get_manifest()
-      additions <- .manifest_get_add_project(manifest_input, "output")
+      additions <- .dsl_get_manifest_source("output")
 
       # Should have files from current version
       expect_true(nrow(additions) > 0)
       expect_true(all(additions$label == "output"))
       expect_identical(unique(additions$version), paste0("v", current_version))
 
-      # Test: Get additions for non-existent label returns empty
-      empty_additions <- .manifest_get_add_project(
-        manifest_input,
-        "nonexistent"
+      expect_error(
+        .dsl_get_manifest_source("nonexistent"),
+        "manifest.*nonexistent"
       )
-      expect_identical(nrow(empty_additions), 1L) # Returns 1 row with empty fn/hash
-      expect_identical(empty_additions$fn, "")
     }
   )
 })

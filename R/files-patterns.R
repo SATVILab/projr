@@ -149,13 +149,15 @@
     },
     ""
   )
+  configured <- .files_configured_scripts(profile)
   renderer <- c(
     if (file.exists(.path_get("_bookdown.yml"))) {
       .yml_bd_get_output_dir() %||% "_book"
     },
-    if (file.exists(.path_get("_quarto.yml"))) {
+    if (.quarto_project_present(configured)) {
       c(
-        .yml_quarto_get_output_dir() %||% c("_site", "_book"),
+        .build_quarto_project_config()$project[["output-dir"]] %||%
+          c("_site", "_book"),
         "_freeze",
         "_extensions"
       )
@@ -163,7 +165,7 @@
   )
   scripts <- unique(as.character(fs::path_abs(
     c(
-      .files_configured_scripts(profile),
+      configured,
       .scripts_expand_patterns(
         .ignore_auto_configured_scripts(),
         select = TRUE,

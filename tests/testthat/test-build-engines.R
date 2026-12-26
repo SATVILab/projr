@@ -47,14 +47,16 @@ test_that("engine steps keep explicit order and put the automatic project first"
         if (is_quarto) "quarto_project" else "bookdown"
       )
       if (project == "quarto_book") {
-        .yml_quarto_set(list(
-          project = list(type = "book"),
-          book = list(
-            title = "Test book",
-            chapters = "index.qmd",
-            appendices = "excluded.qmd"
-          )
-        ))
+        writeLines(
+          c(
+            "project: {type: book}",
+            "book:",
+            "  title: Test book",
+            "  chapters: [index.qmd]",
+            "  appendices: [excluded.qmd]"
+          ),
+          "_quarto.yml"
+        )
       }
       extension <- if (is_quarto) "qmd" else "Rmd"
       config_file <- if (is_quarto) "_quarto.yml" else "_bookdown.yml"
@@ -103,7 +105,11 @@ test_that("engine steps keep explicit order and put the automatic project first"
           "# Excluded",
           "",
           "```{r}",
-          "stop('excluded chapter ran')",
+          if (project == "quarto_book") {
+            "cat('appendix\\n', file = 'order.txt', append = TRUE)"
+          } else {
+            "stop('excluded chapter ran')"
+          },
           "```"
         ),
         excluded
@@ -201,7 +207,14 @@ test_that("engine steps keep explicit order and put the automatic project first"
       )
       expect_identical(
         readLines("order.txt"),
-        c("first", "middle", "chapter1", "chapter2", "last")
+        c(
+          "first",
+          "middle",
+          "chapter1",
+          "chapter2",
+          if (project == "quarto_book") "appendix",
+          "last"
+        )
       )
       expect_identical(readLines("post-selection.txt"), chapters)
       expect_identical(
@@ -209,12 +222,11 @@ test_that("engine steps keep explicit order and put the automatic project first"
         original
       )
       if (is_quarto) {
-        expect_null(.yml_quarto_get()[["project"]][["render"]])
+        restored <- .quarto_read(config_file)
+        expect_null(restored$project$render)
         if (project == "quarto_book") {
-          expect_identical(
-            .yml_quarto_get()[["book"]][["appendices"]],
-            excluded
-          )
+          expect_identical(restored$book$chapters, list("index.qmd"))
+          expect_identical(restored$book$appendices, list(excluded))
         }
       } else {
         expect_identical(.yml_bd_get()[["rmd_files"]], "index.Rmd")

@@ -90,13 +90,44 @@
   # Exclusions prune subtrees, and links and filesystem errors need the
   # original per-directory checks.
   walk <- function(directory, prefix, ancestors) {
-    names <- list.files(directory, all.files = TRUE, no.. = TRUE)
+    # list.files() silently returns an empty result on a failed listing.
+    # dir_map() reports the error and keeps native names before fs normalizes them.
+    entries <- fs::dir_map(directory, identity, all = TRUE)
+    names <- sort(basename(as.character(entries)))
+    # Only list.files() preserves the historical order of collation ties.
+    if (is.unsorted(names, strictly = TRUE)) {
+      listed <- list.files(directory, all.files = TRUE, no.. = TRUE)
+      if (!setequal(names, listed)) {
+        stop(
+          "Directory listing changed during scan: ",
+          directory,
+          call. = FALSE
+        )
+      }
+      names <- listed
+    }
     paths <- if (nzchar(prefix)) .hash_path_join(prefix, names) else names
     paths <- .path_filter_spec(paths, dir_exc)
     if (!length(paths)) {
       return(character())
     }
-    children <- .hash_path_join(directory, basename(paths))
+    # fs treats a literal Unix backslash as a separator and could inspect
+    # a different file or directory. Check native names after exclusions.
+    if (!.is_windows()) {
+      unsafe <- grepl("\\", paths, fixed = TRUE, useBytes = TRUE)
+      if (any(unsafe)) {
+        stop(
+          "Cannot verify a filename with a literal backslash: ",
+          encodeString(paths[unsafe][[1L]]),
+          call. = FALSE
+        )
+      }
+    }
+    # Keep basename() from expanding a literal leading tilde to a home path.
+    children <- .hash_path_join(
+      directory,
+      basename(.hash_path_join(".", paths))
+    )
     if (.Platform$OS.type != "windows" && l10n_info()$`UTF-8`) {
       # fs converts to UTF-8. Keep native bytes for paths that are already
       # in a UTF-8 locale but contain malformed sequences.

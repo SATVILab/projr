@@ -1218,27 +1218,32 @@ projr_restore_check <- function(
       issues = .check_missing_issues(label, snap)
     ))
   }
-  entries <- utils::unzip(zip, list = TRUE)$Name
-  files <- entries[!endsWith(entries, "/")]
-  if (anyDuplicated(files) || !all(.path_rel_is_safe(files))) {
-    return(list(
-      ok = FALSE,
-      available = TRUE,
-      verified = FALSE,
-      status = "verification_failed",
-      detail = "Archive contains duplicate or unsafe file paths.",
-      issues = list(.check_issue_row(label, "", "error"))
-    ))
-  }
-  stage <- tempfile("projr-check-gh-", tmpdir = workspace)
-  fs::dir_create(stage)
-  on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
-  if (length(files)) {
-    .size_check_zip(zip, files)
-    withCallingHandlers(
-      utils::unzip(zip, files = files, exdir = stage),
-      warning = function(w) stop(conditionMessage(w), call. = FALSE)
-    )
+  if (dir.exists(zip)) {
+    stage <- zip
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
+  } else {
+    entries <- utils::unzip(zip, list = TRUE)$Name
+    files <- entries[!endsWith(entries, "/")]
+    if (anyDuplicated(files) || !all(.path_rel_is_safe(files))) {
+      return(list(
+        ok = FALSE,
+        available = TRUE,
+        verified = FALSE,
+        status = "verification_failed",
+        detail = "Archive contains duplicate or unsafe file paths.",
+        issues = list(.check_issue_row(label, "", "error"))
+      ))
+    }
+    stage <- tempfile("projr-check-gh-", tmpdir = workspace)
+    fs::dir_create(stage)
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
+    if (length(files)) {
+      .size_check_zip(zip, files)
+      withCallingHandlers(
+        utils::unzip(zip, files = files, exdir = stage),
+        warning = function(w) stop(conditionMessage(w), call. = FALSE)
+      )
+    }
   }
   issues <- .check_compare_dir(
     stage,
@@ -1276,16 +1281,7 @@ projr_restore_check <- function(
   key_fn <- if (kind == "s3") .s3_key else .hf_key
   ls_fn <- if (kind == "s3") .remote_file_ls_s3 else .remote_file_ls_hf
   best <- NULL
-  for (v in unique(c(version, snap$versions))) {
-    key <- key_fn(.remote_get_path_rel_hierarchy(
-      source$root,
-      source$append,
-      label,
-      source$structure,
-      v,
-      pre = FALSE,
-      empty = FALSE
-    ))
+  for (key in .get_remote_keys(source, label, version, snap, key_fn)) {
     files <- ls_fn(.get_listing_root(key, source))
     if (!length(files)) {
       next
@@ -1308,22 +1304,26 @@ projr_restore_check <- function(
       next
     }
     stage <- tempfile("projr-check-remote-", tmpdir = workspace)
-    fs::dir_create(stage)
-    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
-    if (kind == "s3") {
-      .s3_get_files(key, files, stage)
-    } else {
-      .hf_get_many(
-        .hf_key_vec(file.path(key, files)),
-        .path_join_remote(stage, files)
-      )
-    }
-    issues <- .check_compare_dir(
-      stage,
-      snap$files,
-      hashing,
-      label,
-      snap$missing_hash
+    issues <- tryCatch(
+      {
+        fs::dir_create(stage)
+        if (kind == "s3") {
+          .s3_get_files(key, files, stage)
+        } else {
+          .hf_get_many(
+            .hf_key_vec(file.path(key, files)),
+            .path_join_remote(stage, files)
+          )
+        }
+        .check_compare_dir(
+          stage,
+          snap$files,
+          hashing,
+          label,
+          snap$missing_hash
+        )
+      },
+      finally = unlink(stage, recursive = TRUE, expand = FALSE)
     )
     if (!length(issues)) {
       return(list(ok = TRUE, available = TRUE, verified = TRUE))

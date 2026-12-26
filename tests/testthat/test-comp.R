@@ -517,7 +517,8 @@ test_that("explicit restore uses the loaded projr and keeps the member library f
     file.path(member, "renv.lock")
   )
   site <- withr::local_tempdir()
-  launch <- .comp_build_project
+  # Source references can load the instrumented projr before the fixture driver.
+  launch <- removeSource(.comp_build_project)
   environment(launch) <- baseenv()
   callr::r(
     function(launch, member, driver, other, target, site) {

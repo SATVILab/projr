@@ -289,12 +289,7 @@
 }
 
 .git_add_file_gert <- function(files) {
-  patterns <- stringi::stri_replace_all_fixed(
-    files,
-    c("\\", "*", "?", "["),
-    c("\\\\", "[*]", "[?]", "[[]"),
-    vectorize_all = FALSE
-  )
+  patterns <- .git_literal_paths_gert(files)
   if (any(patterns != files)) {
     if (!"pathspec" %in% names(formals(gert::git_status))) {
       stop(
@@ -308,6 +303,23 @@
     }
   }
   gert::git_add(patterns)
+}
+
+.git_literal_paths_gert <- function(files) {
+  patterns <- stringi::stri_replace_all_fixed(
+    files,
+    c("\\", "[", "*", "?"),
+    c("\\\\", "[[]", "[*]", "[?]"),
+    vectorize_all = FALSE
+  )
+  # Leading # and ! introduce comments and negated patterns in libgit2.
+  special <- startsWith(patterns, "#") | startsWith(patterns, "!")
+  patterns[special] <- paste0("\\", patterns[special])
+  # libgit2 trims trailing whitespace before matching a pathspec.
+  if (any(grepl("[\n\f\v]", patterns))) {
+    stop("Use the Git CLI to stage paths with line breaks.", call. = FALSE)
+  }
+  sub("([ \t\r])\\z", "[\\1]", patterns, perl = TRUE)
 }
 
 .git_commit_file_gert <- function(file, msg, ...) {
@@ -612,6 +624,153 @@
   invisible(TRUE)
 }
 
+# Use Git names literally: dirname() expands a leading tilde.
+.git_paths_with_parents <- function(paths) {
+  paths <- unique(paths)
+  parents <- paths
+  while (length(parents)) {
+    nested <- parents[grepl("/", parents, fixed = TRUE)]
+    parents <- unique(sub("/[^/]*$", "", nested))
+    paths <- union(paths, parents)
+  }
+  paths
+}
+
+# Gert reports each untracked directory as one name. Check siblings inside
+# those directories too, without following links or descending into ignored trees.
+.git_new_case_alias_gert <- function(dirs) {
+  dirs <- file.path(".", dirs)
+  while (length(dirs)) {
+    children <- fs::dir_ls(dirs, all = TRUE)
+    children <- children[
+      !gert::git_ignore_path_is_ignored(sub("^\\./", "", children))
+    ]
+    if (anyDuplicated(tolower(children))) {
+      return(TRUE)
+    }
+    dirs <- children[fs::is_dir(children, follow = FALSE)]
+  }
+  FALSE
+}
+
+.git_check_deletions_gert <- function(paths, removed) {
+  # Gert reports files below inaccessible directories as deleted or typechanged.
+  parents <- sub("/[^/]*$", "", paths[grepl("/", paths, fixed = TRUE)])
+  parents <- file.path(".", .git_paths_with_parents(parents))
+  # Git tracks a replacement link itself, never files below it. Only inspect
+  # children of directories already confirmed to be real working-tree folders.
+  dirs <- "."
+  verified <- character()
+  while (length(dirs)) {
+    blocked <- dirs[file.access(dirs, if (.is_windows()) 4L else 5L) != 0L]
+    if (length(blocked)) {
+      stop(
+        "Cannot verify Git deletions under inaccessible directory ",
+        blocked[[1L]],
+        ".",
+        call. = FALSE
+      )
+    }
+    verified <- c(verified, dirs)
+    children <- parents[sub("/[^/]*$", "", parents) %in% dirs]
+    links <- Sys.readlink(children)
+    children <- children[is.na(links) | !nzchar(links)]
+    dirs <- children[dir.exists(children)]
+  }
+  removed <- removed[sub("/[^/]*$", "", file.path(".", removed)) %in% verified]
+
+  # An ignored case alias can make gert report an intact path as deleted.
+  deleted <- file.path(".", removed)
+  links <- Sys.readlink(deleted)
+  present <- (file.exists(deleted) & !dir.exists(deleted)) |
+    (!is.na(links) & nzchar(links))
+  if (any(present)) {
+    stop(
+      "Git reports a deletion but the path still exists: ",
+      removed[present][[1L]],
+      ". Use the Git CLI.",
+      call. = FALSE
+    )
+  }
+
+  # Only version 2 rules out extended flags without inspecting the entries.
+  index <- file.path(.git_directory(getwd()), "index")
+  if (
+    identical(
+      readBin(index, "raw", 8L),
+      c(charToRaw("DIRC"), as.raw(c(0, 0, 0, 2)))
+    )
+  ) {
+    return(invisible(TRUE))
+  }
+  if (
+    !.git_system_check_git() ||
+      any(startsWith(.git_run_write(c("ls-files", "-t"), stdout = TRUE), "S "))
+  ) {
+    stop(
+      "Cannot safely stage deletions with gert in an index that may contain skip-worktree entries. Use the Git CLI.",
+      call. = FALSE
+    )
+  }
+}
+
+.git_check_paths_gert <- function(changes, removed, patterns, add_untracked) {
+  suspect <- changes$file[changes$status %in% c("deleted", "typechange")]
+  if (length(suspect)) {
+    .git_check_deletions_gert(suspect, removed)
+  }
+  config <- gert::git_config()
+  ignore_case <- any(
+    !tolower(config$value[config$name == "core.ignorecase"]) %in%
+      c("false", "no", "off", "0")
+  )
+  if (!ignore_case && !any(patterns != removed)) {
+    return(invisible(TRUE))
+  }
+  other <- setdiff(gert::git_ls()$path, removed)
+  if (ignore_case) {
+    # Status may omit a deletion entirely when only the case changed.
+    missing <- file.path(".", other)
+    missing <- missing[!file.exists(missing)]
+    links <- Sys.readlink(missing)
+    if (any(is.na(links) | !nzchar(links))) {
+      stop(
+        "A tracked path is missing from Git status. Check filename case or use the Git CLI.",
+        call. = FALSE
+      )
+    }
+
+    # Include new directories and their parents before staging anything.
+    paths <- .git_paths_with_parents(c(other, sub("/$", "", changes$file)))
+    dirs <- changes$file[changes$status == "new" & endsWith(changes$file, "/")]
+    if (
+      anyDuplicated(tolower(paths)) ||
+        anyDuplicated(tolower(changes$file)) ||
+        (add_untracked && .git_new_case_alias_gert(dirs))
+    ) {
+      stop(
+        "Git would stage files outside the selected paths. Check filename case or use the Git CLI.",
+        call. = FALSE
+      )
+    }
+  }
+  # git_rm also matches literal spellings of escaped patterns.
+  if (length(removed)) {
+    candidates <- c(removed, patterns)
+    if (ignore_case) {
+      other <- tolower(other)
+      candidates <- tolower(candidates)
+    }
+    if (any(candidates %in% .git_paths_with_parents(other))) {
+      stop(
+        "Git would remove files outside the selected paths. Use the Git CLI.",
+        call. = FALSE
+      )
+    }
+  }
+  invisible(TRUE)
+}
+
 .git_commit_all <- function(
   msg = NULL,
   add_untracked = TRUE,
@@ -625,12 +784,22 @@
     }
     return(.git_commit_staged_git(msg))
   }
-  add_vec <- .git_modified_get()
-  if (add_untracked) {
-    add_vec <- c(add_vec, .git_new_get())
+  changes <- gert::git_status(staged = FALSE)
+  removed <- changes$file[changes$status == "deleted"]
+  include <- c("modified", "typechange", if (add_untracked) "new")
+  add_vec <- changes$file[changes$status %in% include]
+  patterns <- .git_literal_paths_gert(removed)
+  .git_check_paths_gert(changes, removed, patterns, add_untracked)
+  # Adding a deleted path can stage untracked files in a replacement directory.
+  if (length(removed)) {
+    gert::git_rm(patterns)
+    if (!is.null(on_staged) && length(add_vec)) {
+      on_staged()
+    }
   }
   if (length(add_vec)) {
-    .git_add_file_gert(add_vec)
+    # A directory pathspec containing escaped brackets can miss its children.
+    if (add_untracked) gert::git_add(".") else .git_add_file_gert(add_vec)
   }
   if (!is.null(on_staged)) {
     on_staged()

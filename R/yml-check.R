@@ -1431,6 +1431,12 @@ projr_yml_check <- function(profile = NULL) {
 }
 
 .yml_check_top_level <- function(yml, file) {
+  if ("quarto-project" %in% names(yml)) {
+    project <- yml[["quarto-project"]]
+    if (!is.list(project) || is.null(names(project))) {
+      stop("quarto-project must be a YAML mapping.", call. = FALSE)
+    }
+  }
   allowed <- .yml_top_level_names()
   unknown <- setdiff(names(yml), allowed)
   if (length(unknown)) {

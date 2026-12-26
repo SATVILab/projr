@@ -257,23 +257,25 @@ projr_path_get_files <- function(
     selection <- selection %||% character()
     excludes <- substring(selection[startsWith(selection, "!")], 2L)
     exc <- .scripts_expand_patterns(excludes, missing = missing)
-    if (automatic || (length(selection) && all(startsWith(selection, "!")))) {
-      scripts <- .scripts_get_inc_all(missing)
+    automatic <- automatic ||
+      (length(selection) && all(startsWith(selection, "!")))
+    # A project can read a restored output through a link with another extension.
+    inputs <- character()
+    if (
+      !is.null(missing) &&
+        (automatic || "@quarto-project" %in% selection) &&
+        .quarto_project_present(selection)
+    ) {
+      inputs <- .build_quarto_project_files(
+        .build_quarto_project_config(),
+        missing
+      )
+    }
+    if (automatic) {
+      scripts <- union(.scripts_get_inc_all(missing), inputs)
       if (
         !is.null(missing) &&
-          file.exists(.path_get("_quarto.yml")) &&
-          tolower(tools::file_ext(missing)) %in% c("qmd", "rmd", "ipynb", "md")
-      ) {
-        inputs <- .build_quarto_project_files(
-          .build_quarto_project_config(),
-          missing
-        )
-        scripts <- union(scripts, inputs)
-      }
-      if (
-        !is.null(missing) &&
-          file.exists(.path_get("_bookdown.yml")) &&
-          tolower(tools::file_ext(missing)) %in% c("rmd", "md")
+          file.exists(.path_get("_bookdown.yml"))
       ) {
         chapters <- unlist(
           .build_bookdown_sources(missing = missing),
@@ -302,7 +304,11 @@ projr_path_get_files <- function(
       exc_literals[!grepl("[*?\\[]", exc_literals)],
       start = root
     ))
-    unique(.scripts_drop(c(resolved, literals), c(exc, exc_literals), missing))
+    unique(.scripts_drop(
+      c(resolved, literals, inputs),
+      c(exc, exc_literals),
+      missing
+    ))
   }
   selected <- lapply(c("patch", "dev"), function(mode) {
     plan <- .pipeline_plan(.pipeline_mode(mode))

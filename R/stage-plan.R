@@ -98,7 +98,6 @@
 .stage_plan <- function(
   plan,
   quarto_profile = NULL,
-  inspect_quarto = TRUE,
   sources = .yml_build_source_get()
 ) {
   nodes <- plan[["stages"]]
@@ -156,6 +155,8 @@
   inline <- new.env(parent = emptyenv())
   nodes <- .stage_order(nodes, paths)
   groups <- .pipeline_groups(nodes)
+  # A marker in one pipeline owns Quarto documents across the whole selection.
+  quarto_project <- .quarto_project_present(trimws(plan$scripts))
   prior <- length(plan$pre) > 0L
   generated <- character()
   for (i in seq_along(nodes)) {
@@ -174,7 +175,11 @@
       node$scripts,
       seen = if (startsWith(node$id, ":inline")) inline
     )
-    engines <- .engines_get(scripts, quarto_profile, inspect_quarto)
+    engines <- .engines_get(
+      scripts,
+      quarto_profile,
+      quarto_project = quarto_project
+    )
     node$engines <- engines
     node$selection <- scripts
     if (!node$barrier) {
@@ -236,12 +241,16 @@
         logical(1)
       ))
     ) {
-      selection <- unlist(lapply(nodes[span], `[[`, "selection"))
+      selections <- lapply(nodes[span], `[[`, "selection")
+      selection <- unlist(selections)
+      attr(selection, "excluded_documents") <- .stage_excluded_documents(
+        selections
+      )
       last <- max(span)
       nodes[[last]]$engines <- .engines_get(
         selection,
         quarto_profile,
-        inspect_quarto
+        quarto_project = quarto_project
       )
       nodes[[last]]$scripts <- as.character(selection)
       nodes <- nodes[-setdiff(span, last)]

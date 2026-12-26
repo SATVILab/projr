@@ -82,12 +82,31 @@
 
 # `*` and `?` match within one path segment; `**` matches any number of
 # segments. Names starting with "." match too.
-.source_glob_regex <- function(pattern) {
+.source_glob_regex <- function(pattern, extended = FALSE) {
+  braces <- 0L
   out <- character()
   i <- 1L
   chars <- strsplit(pattern, "", fixed = TRUE)[[1L]]
   while (i <= length(chars)) {
     char <- chars[[i]]
+    if (extended && char == "[") {
+      end <- i + match("]", chars[-seq_len(i)])
+      if (is.na(end)) {
+        stop("Unclosed character class in render pattern: ", pattern)
+      }
+      if (chars[[i + 1L]] == "!") {
+        chars[[i + 1L]] <- "^"
+      }
+      out <- c(out, paste(chars[i:end], collapse = ""))
+      i <- end + 1L
+      next
+    }
+    if (extended && (char == "{" || (braces && char %in% c(",", "}")))) {
+      braces <- braces + (char == "{") - (char == "}")
+      out <- c(out, switch(char, "{" = "(", "," = "|", "}" = ")"))
+      i <- i + 1L
+      next
+    }
     if (char == "*" && i < length(chars) && chars[[i + 1L]] == "*") {
       # `**/` also matches no folder at all.
       if (i + 1L < length(chars) && chars[[i + 2L]] == "/") {
@@ -212,26 +231,30 @@
 
 .source_present <- function(source, ref, label, local) {
   paths <- .source_receiver(source, label, request = TRUE)
+  present <- names(local) %||% local
   if (is.null(paths)) {
-    return(length(local) > 0L)
+    if (length(local)) return(TRUE)
+  } else if (!any(grepl("[*?]", paths)) && all(paths %in% present)) {
+    return(TRUE)
   }
-  if (any(grepl("[*?]", paths))) {
-    # Local matches alone cannot tell us which remote names are missing.
-    if (!grepl("^[0-9]+[.][0-9]+[.][0-9]+$", source$version)) {
-      return(FALSE)
-    }
-    record <- .source_pinned_record(
-      source,
-      ref,
-      label,
-      .version_v_add(source$version)
-    )
-    if (is.null(record)) {
-      return(FALSE)
-    }
-    paths <- names(record$files)
+  # An exact pin can establish which missing names were absent upstream,
+  # including a verified empty directory or a partial literal group.
+  if (!isTRUE(grepl("^[0-9]+[.][0-9]+[.][0-9]+$", source$version))) {
+    return(FALSE)
   }
-  all(paths %in% (names(local) %||% local))
+  record <- .source_pinned_record(
+    source,
+    ref,
+    label,
+    .version_v_add(source$version)
+  )
+  if (is.null(record)) {
+    return(FALSE)
+  }
+  if (is.null(paths)) {
+    return(!length(record$files))
+  }
+  all(names(record$files) %in% present)
 }
 
 # Identifies a selection in fetch records, so changing it counts as a change.
@@ -262,6 +285,15 @@
     return(record)
   }
   previous <- .yml_remote_definition(type, title, record$yml)
+  # Keep recorded template expansions only while the configured address
+  # still describes the same source.
+  if (.source_address_changed(type, previous, def)) {
+    record$destinations[[type]][[title]] <- NULL
+  }
+  record
+}
+
+.source_address_changed <- function(type, previous, def, payload = FALSE) {
   keys <- switch(
     type,
     local = "path",
@@ -270,15 +302,18 @@
     hf = c("repo", "repo-type", "revision", "prefix"),
     character()
   )
-  # Keep recorded template expansions only while the configured address
-  # still describes the same source.
-  for (key in keys) {
-    if (!identical(previous[[key]], def[[key]])) {
-      record$destinations[[type]][[title]] <- NULL
-      break
-    }
+  # The same concrete destination can serve a different layout or label set.
+  if (payload) {
+    keys <- union(
+      keys,
+      c("path", "prefix", "structure", "path-append-label", "content", "source")
+    )
   }
-  record
+  any(vapply(
+    keys,
+    function(key) !identical(previous[[key]], def[[key]]),
+    logical(1)
+  ))
 }
 
 .source_remote_identity <- function(type, title, def, record, version) {
@@ -364,7 +399,7 @@
   source$select[[label]]$files <- NULL
   key <- .source_identity_key(source, label, version)
   record <- .content_cache_record_read(.content_cache_record("source", key))
-  if (is.null(record) || isTRUE(record$cas)) {
+  if (is.null(record) || isTRUE(record$cas) || .source_empty_mismatch(record)) {
     return(NULL)
   }
   paths <- .source_select(

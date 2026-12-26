@@ -24,6 +24,44 @@ test_that("a first preview needs no approval and creates no project or user file
   }
 })
 
+test_that("preview and build use the active profile for the default bump", {
+  withr::local_envvar(c(PROJR_PROFILE = NA_character_))
+  check <- function(expected, profile = NULL, bump_component) {
+    root <- withr::local_tempdir()
+    withr::local_dir(root)
+    writeLines(
+      c(
+        "build: {git: false, r-packages: {snapshot: false}, steps: []}",
+        "settings: {version-format: major-dev}"
+      ),
+      "_projr.yml"
+    )
+    writeLines(
+      "settings: {version-format: major.minor.patch-dev}",
+      "_projr-study.yml"
+    )
+    if (is.null(profile)) {
+      writeLines("PROJR_PROFILE=study", "_environment.local")
+    }
+    writeLines("4.2.5", "VERSION")
+    capture.output(plan <- projr_build_plan(bump_component, profile = profile))
+    expect_identical(plan$proposed, expected)
+    expect_identical(Sys.getenv("PROJR_PROFILE"), "")
+    expect_identical(readLines("VERSION"), "4.2.5")
+    expect_true(projr_build(
+      bump_component,
+      msg = "test",
+      profile = profile,
+      project = root
+    ))
+    expect_identical(readLines("VERSION"), expected)
+    expect_identical(Sys.getenv("PROJR_PROFILE"), "")
+  }
+  check("v4.2.6")
+  check("v4.2.6", profile = "study")
+  check("v4.3.0", bump_component = "minor")
+})
+
 test_that("profiles, output policies and publication agree with the selected build", {
   root <- withr::local_tempdir()
   withr::local_dir(root)

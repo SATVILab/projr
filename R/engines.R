@@ -12,26 +12,25 @@
 .engines_get <- function(
   scripts = NULL,
   quarto_profile = NULL,
-  inspect_quarto = TRUE
+  quarto_project = .quarto_project_present(scripts)
 ) {
   if (!is.null(scripts) && !length(scripts)) {
     return(list())
   }
 
-  project_configs <- c(
-    quarto_project = "_quarto.yml",
-    bookdown = "_bookdown.yml"
+  project <- c(
+    if (quarto_project) "quarto_project",
+    if (file.exists(.path_get("_bookdown.yml"))) "bookdown"
   )
-  project <- names(project_configs)[file.exists(.path_get(unname(
-    project_configs
-  )))]
   if (length(project) > 1L) {
     stop("Both Quarto and Bookdown projects are present.", call. = FALSE)
   }
 
+  excluded <- attr(scripts, "excluded_documents", exact = TRUE)
   automatic <- is.null(scripts) || all(startsWith(scripts, "!"))
   automatic_project <- automatic && length(project) > 0L
   if (automatic) {
+    patterns <- scripts
     excluded <- if (length(scripts)) .scripts_get_exc(scripts) else character()
     scripts <- if (automatic_project) {
       .scripts_get_inc_all_code()
@@ -39,6 +38,7 @@
       .scripts_get_inc_all()
     }
     scripts <- unique(.scripts_drop(scripts[!dir.exists(scripts)], excluded))
+    if (identical(project, "quarto_project")) excluded <- patterns
   }
   scripts <- scripts[
     !fs::path_abs(scripts, start = .path_get()) %in%
@@ -48,6 +48,16 @@
   engine_by_extension <- c(.document_engines, r = "r", py = "python")
   extensions <- tolower(tools::file_ext(scripts))
   engines <- unname(engine_by_extension[extensions])
+  marker <- which(scripts == "@quarto-project")
+  if (length(marker)) {
+    if (length(marker) > 1L || any(extensions %in% c("qmd", "ipynb"))) {
+      stop(
+        "Use @quarto-project once and without explicit Quarto documents.",
+        call. = FALSE
+      )
+    }
+    engines[marker] <- "quarto_project"
+  }
   if (anyNA(engines)) {
     stop(
       "Unsupported build script: ",
@@ -73,34 +83,23 @@
     }
   }
 
-  if (automatic_project) {
+  if (length(marker)) {
+    steps[marker] <- list(NULL)
+  } else if (automatic_project) {
     steps <- c(stats::setNames(list(NULL), project), steps)
-    types <- if (project == "bookdown") {
-      c("rmd", "md")
-    } else {
-      c("qmd", "rmd", "md", "ipynb")
-    }
-    documents <- excluded[tolower(tools::file_ext(excluded)) %in% types]
-    if (length(documents)) {
-      attr(steps, "excluded_documents") <- documents
-    }
-    return(steps)
-  }
-  if (length(project) > 0L) {
-    extension <- if (project == "quarto_project") "qmd" else "rmd"
-    chapters <- which(extensions == extension)
-    if (project == "quarto_project" && any(extensions == "ipynb")) {
-      members <- if (inspect_quarto) {
-        .build_quarto_project_inspect(quarto_profile)$files$input
-      } else {
-        config <- .build_quarto_project_config(quarto_profile)
-        .build_quarto_project_files(config)
+  } else if (length(project) > 0L) {
+    types <- if (project == "quarto_project") c("qmd", "ipynb") else "rmd"
+    chapters <- which(extensions %in% types)
+    # A selected book already renders its retained appendices and references.
+    # Keep other Markdown steps with their own standalone renderers.
+    markdown <- which(extensions %in% c("md", "rmd"))
+    if (project == "quarto_project" && length(chapters) && length(markdown)) {
+      config <- .build_quarto_project_config(quarto_profile)
+      if (identical(config$project$type, "book")) {
+        retained <- .quarto_retained_book_files(config$book)
+        matches <- .build_path_excluded(scripts[markdown], retained)
+        chapters <- sort(c(chapters, markdown[matches]))
       }
-      chapters <- which(
-        extensions == "qmd" |
-          (extensions == "ipynb" &
-            fs::path_abs(scripts, start = .path_get()) %in% members)
-      )
     }
     if (length(chapters) > 0L) {
       grouped_chapters <- intersect(chapters, grouped)
@@ -155,6 +154,19 @@
       names(steps)[last_chapter] <- project
       steps <- steps[setdiff(seq_along(steps), utils::head(chapters, -1L))]
     }
+  }
+  # Quarto decides which files are renderable, including notebook scripts.
+  if (length(marker) && length(excluded)) {
+    attr(steps, "excluded_documents") <- excluded
+  } else if (length(excluded) && any(names(steps) %in% project)) {
+    types <- if (project == "bookdown") {
+      c("rmd", "md")
+    } else {
+      .quarto_extensions
+    }
+    ext <- tolower(tools::file_ext(excluded))
+    documents <- excluded[ext %in% types | grepl("[*?[]", ext) | !nzchar(ext)]
+    if (length(documents)) attr(steps, "excluded_documents") <- documents
   }
   steps
 }

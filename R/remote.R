@@ -826,11 +826,14 @@
 #' @noRd
 .remote_hash <- function(type, remote_final, version, label) {
   .assert_in_single(type, .opt_remote_get_type(), TRUE)
-  hash_tbl <- .change_get_file_dir(
-    # nolint
-    type,
-    remote_final
-  ) |>
+  if (type == "github") {
+    dir <- .dir_create_tmp_random()
+    on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+    .change_get_file_dir_github(remote_final, dir)
+  } else {
+    dir <- .change_get_file_dir(type, remote_final)
+  }
+  hash_tbl <- dir |>
     .hash_dir(
       version,
       dir_exc = .remote_local_metadata_pattern(remote_final)

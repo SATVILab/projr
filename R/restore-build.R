@@ -675,8 +675,8 @@ projr_restore <- function(
   NULL
 }
 
-.buildlog_legacy_versions <- function(path) {
-  text <- .buildlog_read_legacy(path)
+.buildlog_legacy_versions <- function(path, read = .buildlog_read_legacy) {
+  text <- read(path)
   if (is.null(text)) {
     return(character())
   }
@@ -723,10 +723,11 @@ projr_restore <- function(
   }
   numbers <- numeric_version(sub("^v", "", versions))
   versions <- versions[order(numbers, versions, method = "radix")]
-  versions <- versions[seq_len(match(version, versions))]
+  selected <- match(version, versions)
   list(
     files = .restore_build_files(rows),
-    versions = versions,
+    versions = versions[seq_len(selected)],
+    later_versions = versions[-seq_len(selected)],
     rows = rows,
     id = id
   )
@@ -954,7 +955,11 @@ projr_restore <- function(
   if (length(zip) != 1L || !file.exists(zip)) {
     stop("Missing archive download.", call. = FALSE)
   }
-  entries <- utils::unzip(zip, list = TRUE)$Name
+  entries <- if (dir.exists(zip)) {
+    list.files(zip, recursive = TRUE, all.files = TRUE)
+  } else {
+    utils::unzip(zip, list = TRUE)$Name
+  }
   files <- entries[!endsWith(entries, "/")]
   if (anyDuplicated(files) || !setequal(files, names(expected))) {
     stop(
@@ -968,12 +973,16 @@ projr_restore <- function(
     files <- intersect(files, fetch)
     expected <- expected[names(expected) %in% fetch]
   }
-  .size_check_zip(zip, files)
-  .path_assert_length(file.path(directory, files))
-  withCallingHandlers(
-    utils::unzip(zip, files = files, exdir = directory),
-    warning = function(w) stop(conditionMessage(w), call. = FALSE)
-  )
+  if (dir.exists(zip)) {
+    .dir_move_file(files, zip, directory)
+  } else {
+    .size_check_zip(zip, files)
+    .path_assert_length(file.path(directory, files))
+    withCallingHandlers(
+      utils::unzip(zip, files = files, exdir = directory),
+      warning = function(w) stop(conditionMessage(w), call. = FALSE)
+    )
+  }
   if (
     !identical(
       .restore_build_hashes(directory, hashing, expected = expected),

@@ -456,3 +456,37 @@ test_that("a linked .gitignore cannot silently expose generated data", {
   expect_identical(git("ls-files", "--", "private.csv"), "")
   expect_identical(readLines("shared-ignore"), "manual.csv")
 })
+
+test_that("Git ignore updates reject bare CR and preserve the original bytes", {
+  skip_if_not(nzchar(Sys.which("git")))
+  project <- withr::local_tempdir()
+  usethis::with_project(project, force = TRUE, quiet = TRUE, {
+    processx::run("git", c("init", "--quiet"))
+    writeLines("directories: {output: {path: _output}}", "_projr.yml")
+    file.create("result.csv")
+    path <- ".gitignore"
+    bytes <- function() readBin(path, "raw", file.size(path))
+    for (text in c(
+      "# local\rscratch/\r",
+      "# local\r\nscratch/\rkeep/\n",
+      "# local\nlast\r"
+    )) {
+      original <- charToRaw(text)
+      writeBin(original, path)
+      expect_error(projr_ignore_auto(), "bare CR.*LF or CRLF")
+      expect_identical(bytes(), original)
+    }
+    for (eol in c("\n", "\r\n")) {
+      writeBin(charToRaw(paste0("# local", eol, "scratch/", eol)), path)
+      projr_ignore_auto()
+      result <- processx::run(
+        "git",
+        c("check-ignore", "-v", "--", "result.csv")
+      )
+      expect_match(result$stdout, ".gitignore:", fixed = TRUE)
+      original <- bytes()
+      projr_ignore_auto()
+      expect_identical(bytes(), original)
+    }
+  })
+})

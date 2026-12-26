@@ -104,15 +104,195 @@ projr_yml_git_set <- function(
     add_untracked <- all
     push <- all
   }
-  .yml_git_set_ind(
-    commit = commit,
-    add_untracked = add_untracked,
-    push = push,
-    simplify_default = simplify_default,
-    profile = profile
+  edits <- Filter(
+    Negate(is.null),
+    list(commit = commit, `add-untracked` = add_untracked, push = push)
   )
+  if (!length(edits)) {
+    return(invisible(TRUE))
+  }
+  target <- profile %||% "default"
+  current <- .yml_git_get(profile)
+  # With profile = NULL the active value may differ from the base file.
+  write_git <- function(value) {
+    if (!identical(.yml_git_get(target), value)) {
+      .yml_git_set(value, target)
+    }
+    invisible(TRUE)
+  }
+  views <- .yml_git_views(target)
+  before <- views(current)
+  git <- if (is.logical(current)) {
+    list(commit = current, `add-untracked` = current, push = current)
+  } else {
+    current %||% list()
+  }
+  git[names(edits)] <- edits
+  after <- views(git)
 
-  .yml_git_simplify(simplify_identical, simplify_default, profile)
+  # Mappings replace inherited scalars. Restore any lost fields explicitly,
+  # then check that a single mapping works for every affected profile.
+  for (key in setdiff(names(before), names(edits))) {
+    if (identical(before[[key]], after[[key]])) {
+      next
+    }
+    if (is.logical(current) && all(unlist(edits) == current)) {
+      return(write_git(current))
+    }
+    changed <- which(!mapply(identical, before[[key]], after[[key]]))
+    git[[key]] <- before[[key]][[changed[1L]]]
+    after <- views(git)
+    if (!identical(before[[key]], after[[key]])) {
+      stop(
+        "Editing build.git in profile '",
+        target,
+        "' would change inherited '",
+        key,
+        "'. Set the intended Git options explicitly or edit the overriding profile.",
+        call. = FALSE
+      )
+    }
+  }
+
+  git <- .yml_git_get_ordered(git)
+  if (is.null(git$tag)) {
+    if (simplify_default && all(unlist(git)) && identical(views(NULL), after)) {
+      git <- NULL
+    } else if (
+      simplify_identical &&
+        length(unique(unlist(git))) == 1L &&
+        identical(views(git[[1L]]), after)
+    ) {
+      git <- git[[1L]]
+    }
+  }
+  write_git(git)
+}
+
+# Capture Git layers once and use the normal merge rules for each proposed edit.
+.yml_git_views <- function(target) {
+  # A nested config may serve several names, including default or local.
+  declared <- unique(c("default", "local", target, .yml_config_profiles()))
+  paths <- vapply(
+    declared,
+    function(name) {
+      .path_resolve_links(.yml_get_path(name))
+    },
+    character(1)
+  )
+  targets <- declared[paths == paths[[target]]]
+  here <- .yml_git_checkout_views(
+    targets,
+    declared,
+    .profile_config(),
+    .profile_get_var()
+  )
+  if ("local" %in% targets || !file.exists(paths[["local"]])) {
+    return(here)
+  }
+
+  # A checkout without the local file also has its own default and always profiles.
+  base <- .profile_config_read("default")$projr
+  config <- list(profile = base$default, always = base$always)
+  active <- .profile_resolve_projr(Sys.getenv("PROJR_PROFILE"), config)
+  omitted <- declared[paths == paths[["local"]]]
+  shared <- .yml_git_checkout_views(targets, declared, config, active, omitted)
+  function(value) Map(c, here(value), shared(value))
+}
+
+.yml_git_checkout_views <- function(
+  targets,
+  declared,
+  config,
+  active,
+  omitted = character()
+) {
+  configured <- .profile_resolve_projr("", config)
+  profiles <- setdiff(
+    c(declared, active, configured),
+    c("local", "default")
+  )
+  layers <- lapply(c("default", profiles, "local"), function(name) {
+    if (name %in% omitted) {
+      return(list())
+    }
+    # A nested default or local file may select profiles even though its
+    # alternate name would not be allowed to do so as a named profile.
+    list(git = .yml_get_profile_ind_raw(name)[["build"]][["git"]])
+  })
+  names(layers) <- c("default", profiles, "local")
+  selections <- unique(c(
+    list(character(), active, configured),
+    lapply(profiles, function(name) .profile_resolve_projr(name, config))
+  ))
+  if (!any(targets %in% c("default", "local"))) {
+    target <- targets[[1L]]
+    # Check each other profile above and below the edited one, including always
+    # layers, without enumerating permutations of the whole project.
+    others <- setdiff(profiles, target)
+    select <- function(...) {
+      .profile_resolve_projr(paste(c(...), collapse = ","), config)
+    }
+    selections <- unique(c(
+      Filter(function(x) any(targets %in% x), selections),
+      lapply(others, function(other) select(target, other)),
+      lapply(others, function(other) select(other, target))
+    ))
+    mappings <- Filter(function(name) is.list(layers[[name]]$git), others)
+    # A new first mapping can also expose a lower mapping behind a scalar.
+    # One example of each scalar value suffices, regardless of profile count.
+    scalars <- Filter(function(name) is.logical(layers[[name]]$git), others)
+    for (middle in scalars[!duplicated(layers[scalars])]) {
+      selections <- c(
+        selections,
+        lapply(mappings, function(lower) {
+          select(target, middle, lower)
+        })
+      )
+    }
+    # For each field, one higher mapping that omits it exposes every lower
+    # provider through a scalar. Other higher mappings have the same effect.
+    for (key in c("commit", "add-untracked", "push", "tag")) {
+      providers <- Filter(
+        function(name) key %in% names(layers[[name]]$git),
+        mappings
+      )
+      higher <- setdiff(mappings, providers)
+      if (length(higher)) {
+        selections <- c(
+          selections,
+          lapply(providers, function(lower) {
+            select(higher[[1L]], target, lower)
+          })
+        )
+      }
+    }
+    selections <- unique(selections)
+  }
+  function(value) {
+    layers[targets] <- list(list(git = value))
+    results <- list()
+    for (selection in selections) {
+      named <- .yml_profiles_merge(selection, function(name) layers[[name]])
+      git <- .yml_merge(
+        layers$default,
+        named,
+        layers$local
+      )$git
+      enabled <- !isFALSE(git)
+      if (!is.list(git)) {
+        git <- list()
+      }
+      results[[length(results) + 1L]] <- list(
+        commit = git$commit %||% enabled,
+        `add-untracked` = git[["add-untracked"]] %||% enabled,
+        push = git$push %||% enabled,
+        tag = git$tag %||% FALSE
+      )
+    }
+    lapply(names(results[[1L]]), function(key) lapply(results, `[[`, key)) |>
+      stats::setNames(names(results[[1L]]))
+  }
 }
 
 .yml_git_set_check <- function(
@@ -136,24 +316,6 @@ projr_yml_git_set <- function(
   .assert_string(profile)
 }
 
-.yml_git_set_ind <- function(
-  commit,
-  add_untracked,
-  push,
-  simplify_default,
-  profile
-) {
-  if (!is.null(commit)) {
-    .yml_git_set_commit(commit, simplify_default, profile)
-  }
-  if (!is.null(add_untracked)) {
-    .yml_git_set_add_untracked(add_untracked, simplify_default, profile)
-  }
-  if (!is.null(push)) {
-    .yml_git_set_push(push, simplify_default, profile)
-  }
-}
-
 #' @rdname yml-git
 #' @export
 projr_yml_git_set_default <- function(
@@ -167,23 +329,6 @@ projr_yml_git_set_default <- function(
     simplify_identical = simplify_identical,
     simplify_default = simplify_default
   )
-}
-
-# Generic setter for git fields (commit, add-untracked, push)
-.yml_git_set_field <- function(
-  field_name,
-  field_value,
-  simplify_default,
-  profile
-) {
-  field_value_pre <- .yml_git_get_field(field_name, profile)
-  if (isTRUE(field_value_pre) && isTRUE(field_value) && simplify_default) {
-    return(invisible(FALSE))
-  }
-  field_list <- list()
-  field_list[[field_name]] <- field_value
-  .yml_git_set_mix(field_list, profile)
-  invisible(TRUE)
 }
 
 # Generic getter for git fields with optional override logic
@@ -214,28 +359,16 @@ projr_yml_git_set_default <- function(
 }
 
 .yml_git_set_commit <- function(commit, simplify_default, profile) {
-  .yml_git_set_field("commit", commit, simplify_default, profile)
+  projr_yml_git_set(
+    commit = commit,
+    simplify_default = simplify_default,
+    simplify_identical = FALSE,
+    profile = profile
+  )
 }
 
 .yml_git_get_commit <- function(profile) {
   .yml_git_get_field("commit", profile)
-}
-
-.yml_git_set_mix <- function(git_list_single, profile) {
-  .yml_git_get_combn_with_written(
-    git_list_single,
-    profile
-  ) |>
-    .yml_git_get_ordered() |>
-    .yml_git_set(profile)
-}
-
-.yml_git_get_combn_with_written <- function(git_list_single, profile) {
-  yml_git <- .yml_git_get(profile)
-  git_list_single |>
-    append(
-      yml_git[setdiff(names(yml_git), names(git_list_single))]
-    )
 }
 
 .yml_git_get_ordered <- function(yml_git) {
@@ -250,7 +383,12 @@ projr_yml_git_set_default <- function(
   simplify_default,
   profile
 ) {
-  .yml_git_set_field("add-untracked", add_untracked, simplify_default, profile)
+  projr_yml_git_set(
+    add_untracked = add_untracked,
+    simplify_default = simplify_default,
+    simplify_identical = FALSE,
+    profile = profile
+  )
 }
 
 .yml_git_get_add_untracked <- function(profile) {
@@ -259,7 +397,12 @@ projr_yml_git_set_default <- function(
 }
 
 .yml_git_set_push <- function(push, simplify_default, profile) {
-  .yml_git_set_field("push", push, simplify_default, profile)
+  projr_yml_git_set(
+    push = push,
+    simplify_default = simplify_default,
+    simplify_identical = FALSE,
+    profile = profile
+  )
 }
 
 .yml_git_get_push <- function(profile) {
@@ -290,43 +433,4 @@ projr_yml_git_set_default <- function(
 
 .yml_git_set <- function(yml_git, profile) {
   .yml_build_set_nm(yml_git, "git", profile)
-}
-
-.yml_git_simplify <- function(simplify_identical, simplify_default, profile) {
-  if ("tag" %in% names(.yml_git_get(profile))) {
-    return(invisible(FALSE))
-  }
-  .yml_git_simplify_identical(simplify_identical, profile)
-  .yml_git_simplify_default(simplify_default, profile)
-}
-
-.yml_git_simplify_identical <- function(simplify_identical, profile) {
-  if (!simplify_identical) {
-    return(invisible(FALSE))
-  }
-
-  commit <- .yml_git_get_commit(profile)
-  push <- .yml_git_get_push(profile)
-  add_untracked <- .yml_git_get_add_untracked(profile)
-  if (all(c(commit, push, add_untracked))) {
-    .yml_git_set(TRUE, profile)
-  } else if (!any(c(commit, push, add_untracked))) {
-    .yml_git_set(FALSE, profile)
-  }
-
-  invisible(TRUE)
-}
-
-.yml_git_simplify_default <- function(simplify_default, profile) {
-  if (!simplify_default) {
-    return(invisible(FALSE))
-  }
-
-  commit <- .yml_git_get_commit(profile)
-  push <- .yml_git_get_push(profile)
-  add_untracked <- .yml_git_get_add_untracked(profile)
-  if (all(c(commit, push, add_untracked))) {
-    .yml_git_set(NULL, profile)
-  }
-  invisible(TRUE)
 }

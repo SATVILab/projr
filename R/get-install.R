@@ -84,7 +84,11 @@
           call. = FALSE
         )
       }
-      dirs <- c(source$dirs, producer$yml$directories)
+      dirs <- if (is.null(source$path_version)) {
+        c(source$dirs, producer$yml$directories)
+      } else {
+        source$dirs
+      }
       for (dir in dirs) {
         if (is.null(dir$path)) {
           next
@@ -94,7 +98,7 @@
           "",
           dir,
           NULL,
-          version,
+          source$path_version %||% version,
           producer$head,
           optional = TRUE
         )
@@ -595,14 +599,17 @@
       unlink(dest, recursive = TRUE, expand = FALSE)
     }
     if (!found) {
-      stop(
-        "No matching files for ",
-        label,
-        " at ",
-        version,
-        ". No matching archive was found.",
-        call. = FALSE
-      )
+      stop(errorCondition(
+        paste0(
+          "No matching files for ",
+          label,
+          " at ",
+          version,
+          ". No matching archive was found."
+        ),
+        class = "projr_no_matching_archive",
+        call = NULL
+      ))
     }
     if (require_archive) {
       snapshots[[label]] <- snap$id %||% NA_character_
@@ -859,7 +866,7 @@
       label,
       list(path = path),
       NULL,
-      version,
+      source$path_version %||% version,
       producer$head,
       optional = TRUE
     )
@@ -884,7 +891,13 @@
       character(1)
     )
   }
+  verify_archive <- isTRUE(source$project_archive) &&
+    source$structure == "archive"
   for (path in unique(candidates)) {
+    if (isTRUE(source$project_archive)) {
+      .get_check_archive_access(path)
+      .path_check_no_links(source$root, fs::path_rel(path, source$root))
+    }
     if (
       source$type == "project" &&
         !length(snap$files) &&
@@ -896,7 +909,7 @@
     if (!dir.exists(path) || fs::link_exists(path)) {
       next
     }
-    if (source$type == "local") {
+    if (source$type == "local" && !isTRUE(source$project_archive)) {
       .path_check_no_links(source$root, fs::path_rel(path, source$root))
     }
     path <- as.character(fs::path_real(path))
@@ -925,6 +938,13 @@
       )
     }
     if (!setequal(files, names(snap$files))) {
+      if (verify_archive && length(files)) {
+        stop(
+          "Archive file list does not match the manifest at ",
+          path,
+          call. = FALSE
+        )
+      }
       next
     }
     if (length(files)) {
@@ -938,6 +958,9 @@
       )
     ) {
       return(TRUE)
+    }
+    if (verify_archive) {
+      stop("Archive hashes do not match the manifest at ", path, call. = FALSE)
     }
     unlink(
       file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),
@@ -1029,13 +1052,19 @@
   if (!length(asset)) {
     return(FALSE)
   }
+  entry <- source$release$assets[[asset[1L]]]
+  if (!is.null(entry$parts)) {
+    # The joined file may be larger than the session's temporary filesystem.
+    workspace <- .dir_create_private("parts-", dirname(dest))
+    on.exit(unlink(workspace, recursive = TRUE, expand = FALSE))
+  }
   zip <- .remote_file_get_all_github_httr(
     source$repo,
     source$tag,
     asset[1L],
     workspace,
     token = source$credential,
-    asset = source$release$assets[[asset[1L]]]
+    asset = entry
   )
   .restore_build_unpack(zip, dest, snap$files, hashing, snap$fetch)
   TRUE
@@ -1072,6 +1101,32 @@
   root
 }
 
+# Latest layouts share one key. Archive versions can alias after normalisation.
+.get_remote_keys <- function(source, label, version, snap, key_fn) {
+  versions <- if (source$structure == "archive") {
+    unique(c(version, snap$versions))
+  } else {
+    version
+  }
+  keys <- vapply(
+    versions,
+    function(v) {
+      key_fn(.remote_get_path_rel_hierarchy(
+        source$root,
+        source$append,
+        label,
+        source$structure,
+        v,
+        pre = FALSE,
+        empty = FALSE
+      ))
+    },
+    character(1L),
+    USE.NAMES = FALSE
+  )
+  unique(keys)
+}
+
 # Read a label's files for `version` (or an earlier matching snapshot) from an
 # S3 source, then verify names and hashes against the snapshot.
 .get_s3_label <- function(source, label, version, snap, dest, hashing) {
@@ -1079,16 +1134,7 @@
   if (!length(snap$files)) {
     return(TRUE)
   }
-  for (v in unique(c(version, snap$versions))) {
-    key <- .s3_key(.remote_get_path_rel_hierarchy(
-      source$root,
-      source$append,
-      label,
-      source$structure,
-      v,
-      pre = FALSE,
-      empty = FALSE
-    ))
+  for (key in .get_remote_keys(source, label, version, snap, .s3_key)) {
     files <- .remote_file_ls_s3(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next
@@ -1118,16 +1164,7 @@
   if (!length(snap$files)) {
     return(TRUE)
   }
-  for (v in unique(c(version, snap$versions))) {
-    key <- .hf_key(.remote_get_path_rel_hierarchy(
-      source$root,
-      source$append,
-      label,
-      source$structure,
-      v,
-      pre = FALSE,
-      empty = FALSE
-    ))
+  for (key in .get_remote_keys(source, label, version, snap, .hf_key)) {
     files <- .remote_file_ls_hf(.get_listing_root(key, source))
     if (!setequal(files, names(snap$files))) {
       next

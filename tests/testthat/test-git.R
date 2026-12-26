@@ -242,6 +242,418 @@ test_that("Git and gert clone, push and fetch from a local bare upstream", {
   })
 }
 
+test_that("both Git backends commit tracked deletions independently of new files", {
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  for (use_gert in c(FALSE, TRUE)) {
+    withr::local_envvar(PROJR_GIT_USE_GERT = as.character(use_gert))
+    for (add in c(FALSE, TRUE)) {
+      usethis::with_project(
+        withr::local_tempdir(),
+        {
+          gert::git_init()
+          .test_setup_project_git_config()
+          git <- function(...) processx::run("git", c(...))$stdout
+          writeLines("old", "old script[1].R")
+          writeLines("keep", "file1")
+          writeLines("delete", "file[1]")
+          writeLines("before", "current.R")
+          .git_commit_all("Initial scripts")
+
+          file.remove("old script[1].R", "file[1]")
+          dir.create("old script[1].R")
+          writeLines("new", "old script[1].R/new")
+          writeLines("after", "current.R")
+          .git_commit_all("Replace scripts", add_untracked = add)
+
+          expected <- c("current.R", "file1", if (add) "old script[1].R/new")
+          tree <- git("ls-tree", "-r", "--name-only", "HEAD")
+          expect_setequal(strsplit(tree, "\n")[[1L]], expected)
+          expect_identical(trimws(git("show", "HEAD:current.R")), "after")
+          expect_identical(git("diff", "--cached", "--name-only"), "")
+          expect_identical(git("diff", "--name-only"), "")
+          expect_identical(readLines("old script[1].R/new"), "new")
+        },
+        force = TRUE,
+        quiet = TRUE
+      )
+    }
+  }
+})
+
+test_that("both Git backends stage a tracked script replaced by a link", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  for (use_gert in c(FALSE, TRUE)) {
+    withr::local_envvar(PROJR_GIT_USE_GERT = as.character(use_gert))
+    for (add in c(FALSE, TRUE)) {
+      usethis::with_project(
+        withr::local_tempdir(),
+        quiet = TRUE,
+        force = TRUE,
+        {
+          gert::git_init()
+          .test_setup_project_git_config()
+          git <- function(...) processx::run("git", c(...))$stdout
+          writeLines("old", "old.R")
+          writeLines("first", "current.R")
+          .git_commit_all("Initial scripts")
+          file.remove("old.R")
+          skip_if_not(file.symlink("current.R", "old.R"))
+          writeLines("second", "current.R")
+          .git_commit_all("Link", add_untracked = add)
+          expect_match(git("ls-tree", "HEAD", "old.R"), "^120000 ")
+          expect_match(git("ls-files", "--stage", "old.R"), "^120000 ")
+          expect_identical(git("show", "HEAD:old.R"), "current.R")
+          expect_identical(git("status", "--short"), "")
+        }
+      )
+    }
+  }
+})
+
+test_that("gert stages deletion of former children without following a replacement link", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  withr::local_envvar(
+    PROJR_GIT_USE_GERT = "TRUE",
+    PATH = withr::local_tempdir()
+  )
+  for (add in c(FALSE, TRUE)) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      dir.create("x/nested", recursive = TRUE)
+      writeLines("keep", "x/nested/file.R")
+      writeLines("first", "current.R")
+      gert::git_add(".")
+      gert::git_commit("Initial scripts")
+      expect_true(file.rename("x", "folder"))
+      skip_if_not(file.symlink("folder", "x"))
+      writeLines("second", "current.R")
+      .git_commit_all("Move and link", add_untracked = add)
+      expected <- c("current.R", if (add) c("x", "folder/nested/file.R"))
+      expect_setequal(gert::git_ls(ref = "HEAD")$path, expected)
+      expect_setequal(gert::git_ls()$path, expected)
+      expect_identical(Sys.readlink("x"), "folder")
+      expect_identical(readLines("folder/nested/file.R"), "keep")
+    })
+  }
+})
+
+test_that("gert treats wildcards and trailing whitespace literally in deletions", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (add in c(FALSE, TRUE)) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      removed <- c("foo*.R", "file*", "foo?", "a?.R", "foo.R ", "bar.R\t")
+      kept <- c(
+        "foo[x].R",
+        "foo[more].R",
+        "foo1",
+        "a[1].R",
+        "current.R",
+        "foo.R",
+        "bar.R"
+      )
+      for (path in c(removed, kept)) {
+        writeLines("first", path)
+      }
+      processx::run("git", c("add", "--all"))
+      gert::git_commit("Initial files")
+      file.remove(removed)
+      writeLines("second", "current.R")
+      .git_commit_all("Second", add_untracked = add)
+      expect_true(all(file.exists(kept)))
+      expect_setequal(gert::git_ls(ref = "HEAD")$path, kept)
+      expect_setequal(gert::git_ls()$path, kept)
+      expect_equal(nrow(gert::git_status()), 0L)
+    })
+  }
+})
+
+test_that("gert stages literal leading punctuation alongside a tilde directory", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (special in c("#old.R", "!", "!foo[1].R")) {
+    for (add in c(FALSE, TRUE)) {
+      usethis::with_project(
+        withr::local_tempdir(),
+        quiet = TRUE,
+        force = TRUE,
+        {
+          gert::git_init()
+          .test_setup_project_git_config()
+          dir.create("./~")
+          writeLines("keep", "./~/x")
+          writeLines("first", special)
+          gert::git_add(".")
+          gert::git_commit("Initial files")
+
+          writeLines("second", special)
+          writeLines("other", "other.R")
+          .git_commit_all("Edit", add_untracked = add)
+          kept <- c("~/x", if (add) "other.R")
+          expect_setequal(gert::git_ls(ref = "HEAD")$path, c(kept, special))
+          expect_false(special %in% gert::git_status()$file)
+
+          file.remove(special)
+          .git_commit_all("Delete", add_untracked = add)
+          expect_setequal(gert::git_ls(ref = "HEAD")$path, kept)
+          expect_setequal(gert::git_ls()$path, kept)
+          expect_identical(readLines("./~/x"), "keep")
+        }
+      )
+    }
+  }
+})
+
+test_that("gert refuses a deletion pattern that also names a tracked file", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("delete", "file[1]")
+    writeLines("keep", "file[[]1]")
+    gert::git_add(".")
+    gert::git_commit("Initial files")
+    file.remove("file[1]")
+    expect_error(.git_commit_all("Delete"), "outside the selected paths")
+    expect_setequal(gert::git_ls()$path, c("file[1]", "file[[]1]"))
+  })
+})
+
+test_that("gert rejects case aliases before staging deletions", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (paths in list(
+    c("foo[1].R", "FOO[[]1].R"),
+    c("old.R", "Old.R"),
+    c("file", "FILE/nested/sibling")
+  )) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      writeLines("delete", paths[1])
+      skip_if(file.exists(toupper(paths[1])), "case-insensitive filesystem")
+      if (dirname(paths[2]) != ".") {
+        dir.create(dirname(paths[2]), recursive = TRUE)
+      }
+      writeLines("keep", paths[2])
+      gert::git_add(".")
+      gert::git_commit("Initial files")
+      gert::git_config_set("core.ignorecase", "true")
+      file.remove(paths[1])
+      expect_error(.git_commit_all("Delete"), "outside the selected paths")
+      expect_setequal(gert::git_ls()$path, paths)
+    })
+  }
+})
+
+test_that("gert refuses case-only renames and ambiguous type changes before staging", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (rename in c(TRUE, FALSE)) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      writeLines("old", "old.R")
+      skip_if(file.exists("OLD.R"), "case-insensitive filesystem")
+      writeLines("first", "current.R")
+      writeLines("remove", "removed.R")
+      gert::git_add(".")
+      head <- gert::git_commit("Initial files")
+      gert::git_config_set("core.ignorecase", "true")
+      if (rename) {
+        file.rename("old.R", "OLD.R")
+      } else {
+        file.remove("old.R")
+        skip_if_not(file.symlink("current.R", "old.R"))
+        dir.create("OLD.R")
+        writeLines("private", "OLD.R/private.txt")
+      }
+      file.remove("removed.R")
+      writeLines("second", "current.R")
+      before <- .pub_file_bytes(".git/index")
+      for (add in c(FALSE, TRUE)) {
+        expect_error(
+          .git_commit_all("Second", add_untracked = add),
+          "Check filename case"
+        )
+        expect_identical(.pub_file_bytes(".git/index"), before)
+        expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+      }
+    })
+  }
+})
+
+test_that("gert checks case aliases inside new directories only when adding them", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("old", "current.R")
+    gert::git_add(".")
+    gert::git_commit("Initial file")
+    gert::git_config_set("core.ignorecase", "true")
+    dir.create("new/scripts", recursive = TRUE)
+    writeLines("first", "new/scripts/old.R")
+    skip_if(file.exists("new/scripts/OLD.R"), "case-insensitive filesystem")
+    writeLines("other", "new/scripts/OLD.R")
+    writeLines("edited", "current.R")
+    before <- .pub_file_bytes(".git/index")
+    expect_error(.git_commit_all("Include"), "Check filename case")
+    expect_identical(.pub_file_bytes(".git/index"), before)
+    .git_commit_all("Exclude", add_untracked = FALSE)
+    expect_identical(gert::git_ls(ref = "HEAD")$path, "current.R")
+  })
+})
+
+test_that("gert refuses absent skip-worktree files with or without the Git CLI", {
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("keep", "excluded.R")
+    writeLines("first", "current.R")
+    gert::git_add(".")
+    head <- gert::git_commit("Initial files")
+    processx::run("git", c("update-index", "--skip-worktree", "excluded.R"))
+    file.remove("excluded.R")
+    writeLines("second", "current.R")
+    before <- .pub_file_bytes(".git/index")
+    for (path in c(Sys.getenv("PATH"), withr::local_tempdir())) {
+      withr::with_envvar(c(PATH = path), {
+        for (add in c(FALSE, TRUE)) {
+          expect_error(.git_commit_all("Second", add), "skip-worktree")
+          expect_identical(.pub_file_bytes(".git/index"), before)
+          expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+        }
+      })
+    }
+  })
+})
+
+test_that("gert refuses unverified deletions below inaccessible directories", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    dir.create("hidden/data", recursive = TRUE)
+    writeLines("keep", "hidden/data/file.csv")
+    writeLines("first", "current.R")
+    gert::git_add(".")
+    head <- gert::git_commit("Initial files")
+    writeLines("second", "current.R")
+    before <- .pub_file_bytes(".git/index")
+    for (mode in c("0111", "0000")) {
+      Sys.chmod("hidden", mode)
+      tryCatch(
+        {
+          skip_if(
+            file.access("hidden", 4L) == 0L,
+            "can still list the directory"
+          )
+          for (add in c(FALSE, TRUE)) {
+            expect_error(
+              .git_commit_all("Second", add),
+              "inaccessible directory"
+            )
+            expect_identical(.pub_file_bytes(".git/index"), before)
+            expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+          }
+        },
+        finally = Sys.chmod("hidden", "0755")
+      )
+    }
+  })
+})
+
+test_that("gert keeps an intact script when an ignored case alias hides it", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    dir.create("x")
+    skip_if(dir.exists("X"), "case-insensitive filesystem")
+    writeLines("private.csv", ".gitignore")
+    writeLines("original", "x/file.R")
+    writeLines("first", "current.R")
+    gert::git_add(".")
+    head <- gert::git_commit("Initial files")
+    gert::git_config_set("core.ignorecase", "true")
+    dir.create("X")
+    writeLines("private", "X/private.csv")
+    writeLines("second", "current.R")
+    changes <- gert::git_status(staged = FALSE)
+    skip_if_not(
+      "x/file.R" %in% changes$file[changes$status == "deleted"],
+      "gert sees the tracked file"
+    )
+    before <- .pub_file_bytes(".git/index")
+    for (add in c(FALSE, TRUE)) {
+      expect_error(.git_commit_all("Second", add), "path still exists.*x/file")
+      expect_identical(.pub_file_bytes(".git/index"), before)
+      expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+    }
+    expect_identical(readLines("x/file.R"), "original")
+  })
+})
+
+test_that("gert refuses a reported deletion of a dangling symlink", {
+  skip_on_os("windows")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    skip_if_not(file.symlink("missing", "link"))
+    expect_error(
+      .git_check_deletions_gert("link", "link"),
+      "path still exists.*link"
+    )
+  })
+})
+
+test_that("gert restores staging after an add fails following a removal", {
+  skip_if_not_installed("gert")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("old", "old.R")
+    writeLines("first", "item[1].R")
+    gert::git_add(".")
+    gert::git_commit("Initial files")
+    file.remove("old.R")
+    writeLines("second", "item[1].R")
+    writeLines("untracked", "item[[]1].R")
+    writeLines("build: {steps: [], git: {push: false}}", "_projr.yml")
+    writeLines("0.0.1", "VERSION")
+    withr::local_envvar(
+      PATH = withr::local_tempdir(),
+      PROJR_GIT_USE_GERT = "TRUE"
+    )
+    .build_recovery_start(getwd())
+    before <- .pub_file_bytes(".git/index")
+    staged <- .build_recovery_git_index("pre")
+    expect_error(
+      .git_commit_all("Delete", add_untracked = FALSE, on_staged = staged),
+      "outside the selected paths"
+    )
+    expect_true(.build_recovery_restore())
+    expect_identical(.pub_file_bytes(".git/index"), before)
+  })
+})
+
 test_that("git reports repository identity and the latest commit", {
   .test_git_identity("git")
 })

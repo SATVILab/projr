@@ -811,9 +811,8 @@
   if (.is_len_0(fn)) {
     return(invisible(FALSE))
   }
-  .path_force_abs(fn, path_dir_from) |>
-    .file_filter_exists() |>
-    .is_len_pos()
+  # The transfer already validated relative names. A leading ~ is literal.
+  any(file.exists(file.path(path_dir_from, fn)))
 }
 
 .dir_copy_file_tree <- function(fn, path_dir_to) {

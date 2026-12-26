@@ -1,0 +1,642 @@
+.quarto_root_file <- function() {
+  paths <- .path_get(c("_quarto.yml", "_quarto.yaml"))
+  if (!file.exists(paths[1L]) && file.exists(paths[2L])) {
+    paths[2L]
+  } else {
+    paths[1L]
+  }
+}
+
+# Quarto treats YAML 1.1 aliases such as Yes, No and On as labels.
+.quarto_booleans <- list(
+  "bool#yes" = function(x) if (tolower(x) == "true") TRUE else x,
+  "bool#no" = function(x) if (tolower(x) == "false") FALSE else x
+)
+
+.quarto_project_present <- function(scripts = NULL) {
+  "@quarto-project" %in%
+    scripts ||
+    file.exists(.quarto_root_file()) ||
+    !is.null(.config_current(required = FALSE)$merged[["quarto-project"]])
+}
+
+.quarto_read <- function(path) {
+  yaml::read_yaml(
+    path,
+    eval.expr = FALSE,
+    readLines.warn = FALSE,
+    handlers = c(.quarto_booleans, list(seq = identity))
+  )
+}
+
+# Project options have already been normalized to a single CLI flag.
+.quarto_output_override <- function(options) {
+  at <- match("--output-dir", options$quarto_args)
+  if (!is.na(at)) options$quarto_args[[at + 1L]]
+}
+
+# Quarto YAML uses / for the project root. Keep filesystem paths supplied
+# by projr or returned in Quarto's inspected file lists unchanged.
+.quarto_reference <- function(path) {
+  if (!is.null(path)) sub("^/+", "", path)
+}
+
+.quarto_notebook_file <- function(entry) {
+  .quarto_reference(if (is.list(entry)) entry$notebook else entry)
+}
+
+.quarto_filter_notebooks <- function(notebooks, excluded) {
+  Filter(
+    function(entry) {
+      !.build_path_excluded(.quarto_notebook_file(entry), excluded)
+    },
+    notebooks
+  )
+}
+
+# Resolve project settings without running Quarto or creating its cache.
+.quarto_layers <- function(profile) {
+  main <- .quarto_root_file()
+  base <- if (file.exists(main)) .quarto_read(main)
+  local <- .path_get(c("_quarto.yml.local", "_quarto.yaml.local"))
+  local <- utils::head(local[file.exists(local)], 1L)
+  config <- .config_current()
+  settings <- config$merged[["quarto-project"]]
+  # Only an explicit marker selects a project without either configuration.
+  if (!file.exists(main) && is.null(settings)) {
+    settings <- list(project = list(type = "default"))
+  }
+  if (length(config$quarto_output)) {
+    settings$project[["output-dir"]] <- config$quarto_output
+  }
+  # Quarto reads root metadata before choosing profiles. Profile files
+  # themselves do not supply further project metadata includes.
+  root <- .quarto_merge(base, settings)
+  includes <- c(
+    root[["metadata-file"]],
+    unlist(root[["metadata-files"]], use.names = FALSE)
+  )
+  layers <- list()
+  if (length(includes)) {
+    files <- .path_resolve_root(.quarto_reference(includes))
+    files <- unique(files[file.exists(files)])
+    layers <- stats::setNames(lapply(files, .quarto_read), files)
+  }
+  native <- .quarto_native(list(base = base, layers = layers))
+  selection <- .quarto_merge(native, settings)$profile
+  if (!length(profile)) {
+    profile <- .env_profile_get_quarto()
+  }
+  if (!length(profile) && length(local)) {
+    profile <- .quarto_read(local)$profile$default
+  }
+  if (!length(profile)) {
+    profile <- selection$default
+  }
+  profiles <- unique(unlist(strsplit(
+    unlist(profile, use.names = FALSE) %||% character(),
+    "[ ,]+"
+  )))
+  # Quarto adds the implicit Connect profile before filling empty groups.
+  if (
+    !length(profiles) && identical(Sys.getenv("RSTUDIO_PRODUCT"), "CONNECT")
+  ) {
+    profiles <- "connect"
+  }
+  groups <- selection$group
+  if (length(groups) && is.character(groups[[1L]])) {
+    groups <- list(groups)
+  }
+  for (group in groups) {
+    if (!any(profiles %in% unlist(group))) profiles <- c(profiles, group[[1L]])
+  }
+  paths <- character()
+  for (name in rev(profiles[nzchar(profiles)])) {
+    if (grepl("[/\\\\]|[[:cntrl:]]", name)) {
+      stop(
+        "Quarto profile names must be single filename components.",
+        call. = FALSE
+      )
+    }
+    files <- .path_get(paste0("_quarto-", name, c(".yml", ".yaml")))
+    paths <- c(paths, utils::head(files[file.exists(files)], 1L))
+  }
+  paths <- unique(c(paths, local))
+  layers <- c(layers, stats::setNames(lapply(paths, .quarto_read), paths))
+  list(base = base, layers = layers, settings = settings, local = local)
+}
+
+.quarto_merge <- function(base, settings) {
+  .yml_merge(base, settings, NULL, parents = "quarto-project")
+}
+
+# Native profiles can add to a document list.
+# The projr overlay replaces sequences only after these layers are combined.
+.quarto_native <- function(layers) {
+  sequence <- function(x) is.list(x) && is.null(names(x))
+  combine <- function(base, layer) {
+    if (is.null(base)) {
+      return(layer)
+    }
+    if (is.null(layer)) {
+      return(base)
+    }
+    if (sequence(base) || sequence(layer)) {
+      before <- if (sequence(base)) base else list(base)
+      after <- if (sequence(layer)) layer else list(layer)
+      return(unique(c(before, after)))
+    }
+    if (!is.list(base) || !is.list(layer)) {
+      return(layer)
+    }
+    for (key in names(layer)) {
+      base[[key]] <- combine(base[[key]], layer[[key]])
+    }
+    base
+  }
+  Reduce(combine, layers$layers, init = layers$base)
+}
+
+# Quarto treats a part title as a link only when it names an existing file.
+# In particular, a navigation label in "text" is never a document path.
+.quarto_chapter_link <- function(entry) {
+  if (!is.list(entry)) {
+    return(.quarto_reference(entry))
+  }
+  part <- .quarto_reference(entry[["part"]])
+  if (.is_string(part) && fs::is_file(.path_resolve_root(part))) {
+    return(part)
+  }
+  .quarto_reference(entry[["href"]] %||% entry[["file"]] %||% entry[["url"]])
+}
+
+.quarto_chapter_files <- function(chapters) {
+  unlist(
+    lapply(chapters, function(entry) {
+      c(
+        .quarto_chapter_link(entry),
+        if (is.list(entry)) .quarto_chapter_files(entry$chapters)
+      )
+    }),
+    use.names = FALSE
+  )
+}
+
+# Keep parts around adjacent selections without moving a chapter back to its
+# old position. A file-backed part needs its introduction selected first.
+.quarto_chapters <- function(chapters, scripts, collapse = TRUE) {
+  selected <- as.list(scripts)
+  for (entry in Filter(is.list, chapters)) {
+    introduction <- .quarto_chapter_link(entry)
+    if (!length(entry$chapters)) {
+      at <- which(.build_path_excluded(scripts, introduction))
+      if (length(at)) {
+        selected[[at]] <- entry
+      }
+      next
+    }
+    members <- c(introduction, .quarto_chapter_files(entry$chapters))
+    positions <- which(.build_path_excluded(scripts, members))
+    if (!length(positions)) {
+      next
+    }
+    for (run in split(positions, cumsum(c(TRUE, diff(positions) != 1L)))) {
+      files <- scripts[run]
+      if (length(introduction)) {
+        if (
+          !.build_path_excluded(files[[1L]], introduction) ||
+            length(files) == 1L
+        ) {
+          selected[run] <- .quarto_chapters(
+            entry$chapters,
+            files,
+            collapse = FALSE
+          )
+          next
+        }
+        files <- files[-1L]
+      }
+      part <- entry
+      part$chapters <- .quarto_chapters(entry$chapters, files)
+      selected[run] <- list(NULL)
+      selected[[run[[1L]]]] <- part
+    }
+  }
+  if (collapse) Filter(Negate(is.null), selected) else selected
+}
+
+# Quarto expands globs even in a list of filenames. Anchor escaped names
+# so a match in a nested directory cannot join the selected documents.
+.quarto_literal_render <- function(files, type = "default") {
+  special <- grepl("[*?{[]|^!|[+@!]\\(|\\([^)]*\\|", files)
+  if (!any(special)) {
+    return(files)
+  }
+  if (type %in% c("book", "manuscript")) {
+    stop(
+      "Quarto treats the selected ",
+      type,
+      " document as a glob. Rename ",
+      files[which(special)[1L]],
+      " before rendering.",
+      call. = FALSE
+    )
+  }
+  files[special] <- paste0(
+    "./",
+    gsub("([*?{}[(|)])", "[\\1]", files[special], perl = TRUE)
+  )
+  files
+}
+
+.quarto_retained_book_files <- function(book) {
+  c(
+    .quarto_chapter_link(book$references),
+    .quarto_chapter_files(book$appendices)
+  )
+}
+
+.quarto_selection <- function(config, scripts) {
+  if (!length(scripts)) {
+    return(NULL)
+  }
+  absolute <- fs::is_absolute_path(scripts)
+  if (any(absolute)) {
+    scripts[absolute] <- as.character(fs::path_rel(
+      scripts[absolute],
+      start = .path_get()
+    ))
+  }
+  type <- config$project$type %||% "default"
+  scripts <- .quarto_literal_render(scripts, type)
+  switch(
+    type,
+    book = {
+      retained <- .quarto_retained_book_files(config$book)
+      chapters <- scripts[!.build_path_excluded(scripts, retained)]
+      list(
+        book = list(chapters = .quarto_chapters(config$book$chapters, chapters))
+      )
+    },
+    manuscript = {
+      matches <- .build_path_excluded(
+        scripts,
+        .quarto_reference(config$manuscript$article)
+      )
+      article <- if (any(matches)) scripts[matches][[1L]] else scripts[[1L]]
+      notebooks <- lapply(setdiff(scripts, article), function(file) {
+        for (entry in config$manuscript$notebooks) {
+          if (
+            is.list(entry) &&
+              .build_path_excluded(file, .quarto_notebook_file(entry))
+          ) {
+            return(entry)
+          }
+        }
+        file
+      })
+      list(manuscript = list(article = article, notebooks = notebooks))
+    },
+    list(project = list(render = as.list(scripts)))
+  )
+}
+
+.build_quarto_project_config <- function(profile = NULL, scripts = NULL) {
+  layers <- .quarto_layers(profile)
+  config <- .quarto_merge(.quarto_native(layers), layers$settings)
+  .quarto_merge(config, .quarto_selection(config, scripts))
+}
+
+# Quarto appends profile lists after reading the root. Remove just the
+# overridden leaves so the active native files still supply all other values.
+.quarto_without <- function(layer, settings) {
+  for (key in intersect(names(layer), names(settings))) {
+    if (!is.null(names(layer[[key]])) && !is.null(names(settings[[key]]))) {
+      layer[[key]] <- .quarto_without(layer[[key]], settings[[key]])
+    } else {
+      layer[[key]] <- NULL
+    }
+  }
+  layer
+}
+
+.quarto_override <- function(scripts, restore, profile, stage = FALSE) {
+  layers <- .quarto_layers(profile)
+  if (!stage && !length(scripts) && is.null(layers$settings)) {
+    return()
+  }
+  config <- .quarto_merge(.quarto_native(layers), layers$settings)
+  settings <- .quarto_merge(layers$settings, .quarto_selection(config, scripts))
+  # Exclusion checks and rendering need the same output directory, even
+  # when a native profile also specifies one.
+  if (stage) {
+    target <- .path_resolve_root(.dir_get_label_staged_path("docs"))
+    if (!.path_can_relativise(target)) {
+      stop(
+        "Quarto requires a relative path for its output directory.",
+        call. = FALSE
+      )
+    }
+    settings$project[["output-dir"]] <- .path_force_rel(target)
+  }
+  for (path in names(layers$layers)) {
+    layer <- layers$layers[[path]]
+    # The local default selected the active profiles before this overlay.
+    # Removing it here could make Quarto render a different profile.
+    overrides <- settings
+    if (path %in% layers$local) {
+      overrides$profile <- NULL
+    }
+    remaining <- .quarto_without(layer, overrides)
+    if (!identical(layer, remaining)) {
+      restore(save = as.character(fs::path_real(path)))
+      .quarto_write(remaining, path)
+    }
+  }
+  path <- .quarto_root_file()
+  # A pre-build hook may have created the file since the initial backup.
+  if (file.exists(path) || fs::is_link(path)) {
+    path <- fs::path_real(path)
+  }
+  restore(save = as.character(path))
+  .quarto_write(.quarto_merge(layers$base, settings), path)
+}
+
+.quarto_write <- function(config, path) {
+  yaml::write_yaml(
+    config,
+    .project_write_path(path),
+    handlers = list(logical = .build_quarto_yaml_logical)
+  )
+}
+
+# Inspection sees the authored output directory until the build stages it.
+.quarto_inspect_matches_build <- function(profile) {
+  file.exists(.quarto_root_file()) &&
+    is.null(.config_current()$quarto_output) &&
+    is.null(.yml_get(NULL)[["quarto-project"]]) &&
+    (!.build_docs_collect() ||
+      is.null(.build_quarto_project_config(profile)$project[["output-dir"]]))
+}
+
+# Estimate the selection for read-only plans. Quarto inspects the staged
+# project at execution, including any native patterns we cannot preview.
+.quarto_render_files <- function(render, candidates, missing = NULL) {
+  root <- .path_get()
+  parents <- if (!is.null(missing)) {
+    file.path(root, .files_parent_patterns(.path_force_rel(missing, root)))
+  }
+  is_dir <- function(path) dir.exists(path) | path %in% parents
+  exists_after <- function(path) {
+    found <- file.exists(path) | path %in% parents
+    if (!is.null(missing)) {
+      found[!found] <- vapply(
+        path[!found],
+        .recovery_literal_match,
+        logical(1),
+        path = missing
+      )
+    }
+    found
+  }
+  if (!any(grepl("[*?{[]|^!", render))) {
+    paths <- .path_resolve_root(.quarto_reference(render))
+    if (!any(is_dir(paths))) {
+      return(unique(as.character(paths[exists_after(paths)])))
+    }
+  }
+  files <- as.character(fs::path_rel(candidates, start = root))
+  dirs <- unique(dirname(files))
+  while (length(setdiff(dirname(dirs), dirs))) {
+    dirs <- union(dirs, dirname(dirs))
+  }
+  entries <- c(files, setdiff(dirs, "."))
+  match_pattern <- function(pattern) {
+    negative <- startsWith(pattern, "!")
+    pattern <- sub("^!", "", pattern)
+    anchored <- grepl("^([.]/|/)", pattern)
+    pattern <- sub("^([.]/|/)", "", pattern)
+    glob <- grepl("[*?{[]", pattern)
+    if (!negative && !glob) {
+      literal <- .path_resolve_root(pattern)
+      if (!exists_after(literal)) {
+        return(character())
+      }
+      return(as.character(fs::path_rel(literal, start = root)))
+    }
+    if (endsWith(pattern, "/") || is_dir(.path_resolve_root(pattern))) {
+      pattern <- paste0(sub("/$", "", pattern), "/**/*")
+    }
+    if (!anchored && !startsWith(pattern, "**/")) {
+      pattern <- paste0("**/", pattern)
+    }
+    tryCatch(
+      entries[grepl(.source_glob_regex(pattern, extended = TRUE), entries)],
+      error = function(e) character()
+    )
+  }
+  matches <- lapply(render, match_pattern)
+  negative <- startsWith(render, "!")
+  selected <- setdiff(unlist(matches[!negative]), unlist(matches[negative]))
+  paths <- unlist(
+    lapply(selected, function(entry) {
+      if (entry == ".") {
+        return(files)
+      }
+      if (entry %in% dirs) {
+        return(files[startsWith(files, paste0(entry, "/"))])
+      }
+      entry
+    }),
+    use.names = FALSE
+  )
+  if (!length(paths)) {
+    return(character())
+  }
+  as.character(.path_resolve_root(unique(paths)))
+}
+
+.quarto_extensions <- c("rmd", "rmarkdown", "ipynb", "qmd", "md", "markdown")
+
+# Quarto walks directories after exclusions. For broad pre-render patterns,
+# match files with any extension so Quarto still chooses the document engine.
+.quarto_late_render <- function(render) {
+  render <- as.character(render %||% "**/*")
+  positive <- !startsWith(render, "!")
+  # A pre-render command may create a literal directory as well as its pages.
+  paths <- .path_resolve_root(.quarto_reference(render))
+  literal <- !grepl("[*?{[]", render)
+  document <- nzchar(tools::file_ext(render))
+  dirs <- positive &
+    literal &
+    (dir.exists(paths) | (!document & !file.exists(paths)))
+  if (any(dirs)) {
+    relative <- sub("^([.]/|/)", "", sub("/$", "", render[dirs]))
+    render[dirs] <- paste0("./", relative, "/*")
+  }
+  trailing <- positive & endsWith(render, "/")
+  if (any(trailing)) {
+    render[trailing] <- paste0(render[trailing], "*")
+  }
+  broad <- positive & basename(render) %in% c("*", "**")
+  render[broad] <- sub("([*][*]/)?[*]+$", "**/*.*", render[broad])
+  render
+}
+
+.quarto_book_inputs <- function(config) {
+  book <- config$book
+  files <- c(
+    .quarto_chapter_files(book$chapters),
+    .quarto_retained_book_files(book)
+  )
+  if (!length(files)) {
+    return(character())
+  }
+  unique(as.character(.path_resolve_root(files)))
+}
+
+.quarto_config_files <- function(profile) {
+  main <- .quarto_root_file()
+  c(main[file.exists(main)], names(.quarto_layers(profile)$layers))
+}
+
+.build_document_inputs <- function(engines, profile, inspect_quarto) {
+  documents <- .build_document_sources(engines, profile, inspect_quarto)
+  if ("quarto_project" %in% names(engines)) {
+    documents <- c(documents, .quarto_config_files(profile))
+  }
+  unique(documents)
+}
+
+.quarto_inspected_files <- function(files) {
+  unique(c(files$input, files$config, files$resources, files$configResources))
+}
+
+# Hooks and Quarto itself can add inputs after the read-only preview.
+.quarto_check_before_clear <- function(engines, profile) {
+  if (!"quarto_project" %in% names(engines)) {
+    return(invisible(NULL))
+  }
+  inputs <- .build_document_inputs(engines, profile, inspect_quarto = FALSE)
+  .dir_check_overlaps(scripts = inputs)
+  .files_check_stage_outputs(inputs)
+  # An earlier step may still need to generate a chapter for Quarto to inspect.
+  if (
+    match("quarto_project", names(engines)) > 1L && !all(file.exists(inputs))
+  ) {
+    return(invisible(NULL))
+  }
+  restore <- .build_engines_backup_project(engines)
+  on.exit(restore())
+  selected <- .build_engines_override_project(engines, restore, profile)
+  if ("quarto_project" %in% names(selected)) {
+    actual <- .build_quarto_project_inspect(profile)
+    inputs <- .quarto_inspected_files(actual$files)
+    .dir_check_overlaps(scripts = inputs)
+    .files_check_stage_outputs(inputs)
+  }
+  invisible(NULL)
+}
+
+# Parse project flags once, before the wrapper and CLI paths diverge.
+.quarto_project_args <- function(args) {
+  # Both positional and partially matched arguments can bind wrapper input.
+  invalid_target <- function() {
+    stop(
+      "Quarto project input must be the project root. Select documents with steps.",
+      call. = FALSE
+    )
+  }
+  keys <- names(args) %||% rep("", length(args))
+  target <- which(startsWith("input", keys))
+  if (length(target)) {
+    input <- args[[target[1L]]]
+    if (
+      length(target) > 1L ||
+        (!is.null(input) &&
+          (!.is_string(input) || !.build_path_excluded(input, ".")))
+    ) {
+      invalid_target()
+    }
+    args <- args[-target]
+  }
+  # The CLI fallback converts underscores in named options to hyphens.
+  # Check equivalent spellings together before validating forwarded flags.
+  for (key in c("output_dir", "quarto_args", "pandoc_args", "profile")) {
+    alias <- chartr("_", "-", key)
+    at <- which(names(args) %in% c(key, alias))
+    if (length(at) > 1L) {
+      stop(
+        "Specify --",
+        alias,
+        " only once for a Quarto project.",
+        call. = FALSE
+      )
+    }
+    if (length(at)) names(args)[at] <- key
+  }
+  if (any(grepl("^(output[-_]dir|profile)=", names(args)))) {
+    stop(
+      "Supply output_dir and profile as named values.",
+      call. = FALSE
+    )
+  }
+  output <- args[["output_dir"]]
+  args$output_dir <- NULL
+  if (!is.null(output) && (!.is_string(output) || startsWith(output, "-"))) {
+    stop("Missing value for --output-dir.", call. = FALSE)
+  }
+  for (key in c("quarto_args", "pandoc_args")) {
+    flags <- args[[key]]
+    for (option in c("--profile", "--output-dir")) {
+      at <- which(
+        flags == option | startsWith(as.character(flags), paste0(option, "="))
+      )
+      if (!length(at)) {
+        next
+      }
+      if (
+        length(at) > 1L ||
+          (option == "--profile" && length(args$profile)) ||
+          (option == "--output-dir" && length(output))
+      ) {
+        stop(
+          "Specify ",
+          option,
+          " only once for a Quarto project.",
+          call. = FALSE
+        )
+      }
+      if (flags[[at]] == option) {
+        value <- flags[at + 1L]
+        flags <- flags[-c(at, at + 1L)]
+      } else {
+        value <- substring(flags[[at]], nchar(option) + 2L)
+        flags <- flags[-at]
+      }
+      if (!.is_string(value) || startsWith(value, "-")) {
+        stop("Missing value for ", option, ".", call. = FALSE)
+      }
+      if (option == "--profile") {
+        args$profile <- value
+      } else {
+        output <- value
+      }
+    }
+    # Leading bare CLI arguments are also render targets.
+    if (length(flags) && !startsWith(flags[[1L]], "-")) {
+      invalid_target()
+    }
+    if (length(args[[key]])) args[[key]] <- if (length(flags)) flags
+  }
+  if (length(output)) {
+    if (.build_docs_collect()) {
+      stop(
+        "Cannot use --output-dir while projr collects Quarto documents.",
+        call. = FALSE
+      )
+    }
+    args$quarto_args <- c(args$quarto_args, "--output-dir", output)
+  }
+  args
+}

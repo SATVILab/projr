@@ -121,6 +121,14 @@ test_that("links and special files send the C++ walker to the R walker", {
   backslash <- withr::local_tempdir()
   skip_if_not(file.create(file.path(backslash, "a\\b")))
   expect_true(dir_walk_cpp(backslash, character(), TRUE)$fallback)
+  expect_error(.hash_dir_files(backslash), "literal backslash")
+  expect_identical(.hash_dir_files(backslash, "a.b"), character())
+  dir.create(file.path(backslash, "ignored"))
+  file.create(file.path(backslash, "ignored/c\\d"))
+  expect_identical(
+    .test_dir_walk_r(backslash, c("a.b", "ignored")),
+    character()
+  )
 })
 
 test_that("the C++ directory walker reports a FIFO for the R walker", {

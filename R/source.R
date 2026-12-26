@@ -410,7 +410,7 @@ projr_source <- function(
       }
       next
     }
-    ws <- file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", id))
+    ws <- tempfile("discover-", tmpdir = workspace)
     fs::dir_create(ws)
     resolved[[id]] <- tryCatch(
       .get_resolve(
@@ -516,7 +516,7 @@ projr_source <- function(
     remote <- .source_plan_remote(
       sources[[ref]],
       ref,
-      file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", ref)),
+      tempfile("source-", tmpdir = workspace),
       stage,
       reads
     )
@@ -626,6 +626,35 @@ projr_source <- function(
   })
 }
 
+# Old fetches could save a missing list as empty, retaining the ID of a
+# nonempty manifest. Never reuse that result as a complete directory.
+.source_empty_mismatch <- function(record) {
+  !length(record$files) &&
+    !isTRUE(record$cas) &&
+    !identical(
+      record$snapshot,
+      .source_files_snapshot(stats::setNames(character(), character()))
+    )
+}
+
+# Reuse the installed subset only while its exclusions still apply. A CAS
+# tree ID describes the whole tree, so it cannot validate an empty filter.
+.source_record_reusable <- function(record, source, label) {
+  if (!.source_selection_matches(record, source, label)) {
+    return(FALSE)
+  }
+  if (length(record$managed)) {
+    return(identical(record$managed, .source_managed_files(label)))
+  }
+  if (length(record$files) || isTRUE(record$empty_group)) {
+    return(TRUE)
+  }
+  if (isTRUE(record$cas)) {
+    return(isTRUE(record$verified_empty))
+  }
+  !.source_empty_mismatch(record)
+}
+
 .source_pinned_record <- function(source, ref, label, version) {
   record <- .source_record_read(label)
   recorded_key <- record$source_key %||% record$cache_key
@@ -635,13 +664,22 @@ projr_source <- function(
     is.null(recorded_key) ||
       !identical(record$remote, ref) ||
       !identical(record$version, version) ||
-      !.source_selection_matches(record, source, label)
+      !.source_record_reusable(record, source, label)
   ) {
     return(NULL)
   }
   key <- .source_identity_key(source, label, version)
   if (is.null(key) || !identical(recorded_key, key)) {
     return(NULL)
+  }
+  if (isTRUE(record$cas) && !label %in% .files_labels()) {
+    path <- .source_input_path(label)
+    if (
+      !dir.exists(path) ||
+        !all(unlist(record$directories) %in% .cas_read_dirs(path))
+    ) {
+      return(NULL)
+    }
   }
   record
 }
@@ -676,14 +714,6 @@ projr_source <- function(
         return(FALSE)
       }
       files <- record[["files"]]
-      shape_ok <- !isTRUE(record$cas) ||
-        {
-          path <- .source_input_path(label)
-          label %in%
-            .files_labels() ||
-            (dir.exists(path) &&
-              all(unlist(record$directories) %in% .cas_read_dirs(path)))
-        }
       local_for_record <- .source_local_for(label, local[[label]], files)
       if (!is.null(.source_select_for(source, label))) {
         local_for_record <- local_for_record[intersect(
@@ -691,11 +721,10 @@ projr_source <- function(
           names(files)
         )]
       }
-      shape_ok &&
-        identical(
-          local_for_record[sort(names(local_for_record))],
-          files[sort(names(files))]
-        )
+      identical(
+        local_for_record[sort(names(local_for_record))],
+        files[sort(names(files))]
+      )
     },
     logical(1L)
   )
@@ -729,7 +758,7 @@ projr_source <- function(
       record_path <- .content_cache_record("source", key)
       record <- .content_cache_record_read(record_path) %||%
         .source_cached_subset(source, label, .version_v_add(requested))
-      if (is.null(record)) {
+      if (is.null(record) || .source_empty_mismatch(record)) {
         next
       }
       if (
@@ -829,6 +858,7 @@ projr_source <- function(
     .source_from(source, labels),
     reads
   )
+  resolved$reads <- reads
   store <- resolved[["sources"]][[1L]]
   version <- resolved[["version"]]
   explicit <- isTRUE(source[["explicit"]])
@@ -848,6 +878,11 @@ projr_source <- function(
       .cli_info(
         "{ref} last published {from} in {label_version}; using it for build {version}."
       )
+    }
+    if (
+      label_version != version && !is.null(resolved$producer$fetch_snapshot)
+    ) {
+      resolved$producer$fetch_snapshot(label_version, from)
     }
     key <- if (grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)) {
       .source_identity_key(source, label, version)
@@ -874,6 +909,39 @@ projr_source <- function(
   plans
 }
 
+# Resolve another destination from the same producer history only when the
+# selected build could not supply the payload.
+.source_project_label <- function(source, resolved, label, version, workspace) {
+  producer <- resolved$producer
+  if (!is.null(producer$repo)) {
+    # Read the build record from the commit pinned for the producer index.
+    producer$version <- version
+    producer$record <- producer$read_record(version) %||%
+      list(version = version)
+    .get_resolve(
+      "github",
+      producer$repo,
+      NULL,
+      NULL,
+      label,
+      version,
+      workspace,
+      all_versions = TRUE,
+      reads = resolved$reads,
+      pinned_project = producer
+    )
+  } else {
+    .get_resolve_project(
+      source$title,
+      label,
+      .version_v_rm(version),
+      workspace,
+      TRUE,
+      resolved$reads
+    )
+  }
+}
+
 .source_archive_resolve <- function(
   source,
   ref,
@@ -891,13 +959,15 @@ projr_source <- function(
       source[["title"]],
       NULL,
       from,
-      if (exact) requested,
+      if (exact || (source$type == "project" && requested != "latest")) {
+        requested
+      },
       workspace,
       all_versions = TRUE,
       reads = reads
     )
   store <- resolved[["sources"]][[1L]]
-  if (requested != "latest") {
+  if (requested != "latest" && source$type != "project") {
     resolved[["version"]] <- .source_version_match(store, requested, ref)
   }
   .prune_assert_active(
@@ -909,10 +979,10 @@ projr_source <- function(
 }
 
 # The latest completed version within a requested major (`x`) or minor (`x.y`).
-.source_version_match <- function(store, requested, ref) {
+.source_version_match <- function(store, requested, ref, builds = NULL) {
   retired <- store$pub_generation$retired
   .prune_assert_active(requested, retired, store$root)
-  versions <- unique(.get_source_index(store)$version)
+  versions <- union(.get_source_index(store)$version, builds)
   versions <- versions[!.prune_is_retired(versions, retired)]
   numbers <- numeric_version(sub("^v", "", versions), strict = FALSE)
   prefix <- as.integer(strsplit(requested, ".", fixed = TRUE)[[1L]])
@@ -1051,17 +1121,116 @@ projr_source <- function(
           )
         }
       } else {
-        .get_install(
-          resolved$sources,
-          from,
-          version,
-          resolved$producer,
-          out,
-          TRUE,
-          workspace,
-          source_staging = TRUE,
-          select = if (!is.null(fetch)) stats::setNames(list(fetch), from)
-        )
+        later <- character()
+        install <- function(candidate) {
+          # A later release may contain unrelated data. Only use its archive
+          # when it independently identifies the producer's pinned snapshot.
+          if (candidate$version %in% later) {
+            candidate$sources <- Filter(
+              function(s) {
+                if (s$type %in% c("metadata", "project")) {
+                  return(TRUE)
+                }
+                if (!is.null(s$cas)) {
+                  return(!is.null(.cas_get_reference(s, version, from)))
+                }
+                if (!.manifest_store_ready(s$store)) {
+                  entry <- .restore_build_snapshot(
+                    s$store,
+                    s$csv,
+                    from,
+                    version
+                  )
+                  return(!is.null(entry$id) && identical(entry$id, snapshot$id))
+                }
+                # The archive can first publish these bytes at a different
+                # version from the producer. Match the snapshot ID itself.
+                copies <- .restore_matching_versions(s$store, from, snapshot)
+                length(copies) > 0L
+              },
+              candidate$sources
+            )
+          }
+          tryCatch(
+            .get_install(
+              candidate$sources,
+              from,
+              version,
+              candidate$producer,
+              out,
+              TRUE,
+              workspace,
+              source_staging = TRUE,
+              select = if (!is.null(fetch)) stats::setNames(list(fetch), from)
+            ),
+            projr_no_matching_archive = identity
+          )
+        }
+        try_project <- function(candidate) {
+          result <- install(candidate)
+          if (
+            !inherits(result, "projr_no_matching_archive") ||
+              !length(candidate$moved)
+          ) {
+            return(result)
+          }
+          # Reuse the pinned producer metadata. Only the destination changes.
+          producer <- candidate$producer
+          relocated <- .get_resolve(
+            if (is.null(producer$repo)) "local" else "github",
+            producer$repo %||% producer$root,
+            NULL,
+            NULL,
+            from,
+            candidate$version,
+            workspace,
+            all_versions = TRUE,
+            reads = resolved$reads,
+            pinned_project = producer,
+            relocated = candidate$moved
+          )
+          install(relocated)
+        }
+        result <- try_project(resolved)
+        if (
+          inherits(result, "projr_no_matching_archive") &&
+            source$type == "project" &&
+            !isTRUE(plan$cas)
+        ) {
+          # A consolidated archive at the latest destination can still hold
+          # the pinned payload, even if its newest payload is different.
+          builds <- unique(c(
+            .get_source_index(store, from)$version,
+            resolved$current_version,
+            if (!is.null(resolved$producer$build_versions)) {
+              resolved$producer$build_versions()
+            }
+          ))
+          current <- builds[order(
+            numeric_version(sub("^v", "", builds)),
+            decreasing = TRUE
+          )[[1L]]]
+          later <- setdiff(
+            c(snapshot$later_versions, current),
+            snapshot$versions
+          )
+          versions <- setdiff(
+            c(version, snapshot$versions, later),
+            resolved$version
+          )
+          for (v in versions) {
+            candidate <- .source_project_label(
+              source,
+              resolved,
+              from,
+              v,
+              workspace
+            )
+            result <- try_project(candidate)
+            if (!inherits(result, "projr_no_matching_archive")) break
+          }
+        }
+        if (inherits(result, "projr_no_matching_archive")) stop(result)
       }
       staging <<- if (is.null(select[["root"]])) {
         file.path(out, from)
@@ -1099,7 +1268,7 @@ projr_source <- function(
           isTRUE(record$cas) &&
           identical(record$remote, ref) &&
           identical(record$snapshot, plan$snapshot) &&
-          .source_selection_matches(record, source, label) &&
+          .source_record_reusable(record, source, label) &&
           identical(
             .source_local_for(label, local, record$files),
             record$files
@@ -1109,6 +1278,9 @@ projr_source <- function(
               all(unlist(record$directories) %in% .cas_read_dirs(path))))
       ) {
         plan$files <- record$files
+        plan$managed <- record$managed
+        plan$empty_group <- record$empty_group
+        plan$verified_empty <- record$verified_empty
         plan$directories <- unlist(record$directories, use.names = FALSE)
         plan$status <- "current"
         return(plan)
@@ -1150,6 +1322,19 @@ projr_source <- function(
     } else {
       .restore_build_snapshot(store$store, store$csv, from, version)
     }
+    # Only a verified empty file list can justify removing every input.
+    if (is.null(snapshot$files)) {
+      stop(
+        "build.source: ",
+        ref,
+        " has no complete snapshot for ",
+        from,
+        " in build ",
+        version,
+        ".",
+        call. = FALSE
+      )
+    }
     if (!isTRUE(plan$cas)) {
       plan$snapshot <- snapshot$id
     }
@@ -1184,17 +1369,27 @@ projr_source <- function(
     download()
   }
   verified <- remote
+  if (isTRUE(plan$cas) && !length(remote)) {
+    plan$verified_empty <- TRUE
+  }
   inputs <- .path_filter_spec(
     names(remote) %||% character(),
     .source_stage_exclude
   )
-  remote <- remote[setdiff(inputs, .source_managed_files(label))]
+  managed <- .source_managed_files(label)
+  remote <- remote[setdiff(inputs, managed)]
+  # A license setting alone does not prove the archive held only a license.
+  excluded <- intersect(inputs, managed)
+  if (length(excluded)) {
+    plan$managed <- excluded
+  }
   if (!is.null(file_group)) {
     incoming <- names(remote) %||% character()
     allowed <- .source_receiver(source, label, candidates = incoming)
     remote <- remote[intersect(incoming, allowed)]
     .files_check(candidates = names(remote) %||% character())
     plan$virtual <- TRUE
+    if (!length(remote)) plan$empty_group <- TRUE
   }
   plan[["files"]] <- remote
   retain <- function() {
@@ -1298,9 +1493,10 @@ projr_source <- function(
   } else {
     "current"
   }
-  # Remember a pinned wildcard listing even if every match was already
-  # present. Retained files keep their earlier or unknown origins.
-  remember_listing <- !is.null(source_key) && any(grepl("[*?]", plan$receiver))
+  # A verified listing can explain missing group members or an empty
+  # directory even when no files were written. Preserve retained origins.
+  remember_listing <- !is.null(source_key) &&
+    (!is.null(file_group) || !length(remote))
   if (
     source$cue == "if-empty" &&
       !length(write) &&
@@ -2115,6 +2311,9 @@ projr_source <- function(
     ) |>
       c(
         if (!is.null(plan$receiver)) list(receiver = as.list(plan$receiver)),
+        if (length(plan$managed)) list(managed = as.list(plan$managed)),
+        if (isTRUE(plan$empty_group)) list(empty_group = TRUE),
+        if (isTRUE(plan$verified_empty)) list(verified_empty = TRUE),
         if (!is.null(plan$source_key)) list(source_key = plan$source_key),
         if (!is.null(plan$download_selection)) {
           list(download_selection = plan$download_selection)
