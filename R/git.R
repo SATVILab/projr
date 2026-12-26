@@ -669,7 +669,7 @@
   }
   changes <- gert::git_status(staged = FALSE)
   removed <- changes$file[changes$status == "deleted"]
-  include <- c("modified", if (add_untracked) "new")
+  include <- c("modified", "typechange", if (add_untracked) "new")
   add_vec <- changes$file[changes$status %in% include]
   # Adding a deleted path can stage untracked files in a replacement directory.
   if (length(removed)) {

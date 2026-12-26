@@ -337,6 +337,55 @@ test_that("a scalar edit cannot expose disabled pushes under a local mapping", {
   })
 })
 
+test_that("inactive profile conflicts stop before writing any Git settings", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    writeLines("build: {git: {push: false}}", "_projr.yml")
+    writeLines("build: {git: true}", "_projr-release.yml")
+    writeLines("build: {git: {tag: true}}", "_projr-local.yml")
+    before <- .pub_file_bytes("_projr-release.yml")
+    expect_error(
+      projr_yml_git_set(add_untracked = FALSE, profile = "release"),
+      "would change inherited 'push'"
+    )
+    expect_identical(.pub_file_bytes("_projr-release.yml"), before)
+
+    file.remove("_projr-local.yml")
+    writeLines("build: {git: false}", "_projr.yml")
+    writeLines("build: {git: {tag: true}}", "_projr-release.yml")
+    before <- .pub_file_bytes("_projr.yml")
+    expect_error(
+      projr_yml_git_set(add_untracked = TRUE),
+      "would change inherited 'commit'"
+    )
+    expect_identical(.pub_file_bytes("_projr.yml"), before)
+  })
+})
+
+test_that("local Git edits protect inactive profiles and masked tags", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    writeLines("build: {steps: []}", "_projr.yml")
+    writeLines("build: {git: false}", "_projr-release.yml")
+    expect_error(
+      projr_yml_git_set(add_untracked = FALSE, profile = "local"),
+      "would change inherited 'commit'"
+    )
+    expect_false(file.exists("_projr-local.yml"))
+
+    writeLines("build: {git: {tag: true}}", "_projr-release.yml")
+    for (add in c(TRUE, FALSE)) {
+      Sys.setenv(PROJR_PROFILE = "")
+      writeLines("build: {git: true}", "_projr-local.yml")
+      projr_yml_git_set(add_untracked = add, profile = "local")
+      Sys.setenv(PROJR_PROFILE = "release")
+      expect_false(.yml_git_get_tag(NULL))
+      expect_true(.yml_git_get_push(NULL))
+      expect_identical(.yml_git_get_add_untracked(NULL), add)
+    }
+  })
+})
+
 test_that("editing a scalar profile does not enable a masked tag", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "test")

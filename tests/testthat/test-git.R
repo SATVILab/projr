@@ -281,6 +281,38 @@ test_that("both Git backends commit tracked deletions independently of new files
   }
 })
 
+test_that("both Git backends stage a tracked script replaced by a link", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  for (use_gert in c(FALSE, TRUE)) {
+    withr::local_envvar(PROJR_GIT_USE_GERT = as.character(use_gert))
+    for (add in c(FALSE, TRUE)) {
+      usethis::with_project(
+        withr::local_tempdir(),
+        quiet = TRUE,
+        force = TRUE,
+        {
+          gert::git_init()
+          .test_setup_project_git_config()
+          git <- function(...) processx::run("git", c(...))$stdout
+          writeLines("old", "old.R")
+          writeLines("first", "current.R")
+          .git_commit_all("Initial scripts")
+          file.remove("old.R")
+          skip_if_not(file.symlink("current.R", "old.R"))
+          writeLines("second", "current.R")
+          .git_commit_all("Link", add_untracked = add)
+          expect_match(git("ls-tree", "HEAD", "old.R"), "^120000 ")
+          expect_match(git("ls-files", "--stage", "old.R"), "^120000 ")
+          expect_identical(git("show", "HEAD:old.R"), "current.R")
+          expect_identical(git("status", "--short"), "")
+        }
+      )
+    }
+  }
+})
+
 test_that("gert treats wildcards and trailing whitespace literally in deletions", {
   skip_on_os("windows")
   skip_if_not_installed("gert")
