@@ -136,3 +136,29 @@ test_that("tracked configuration omits source URL credentials and keeps archive 
     "https://repos.invalid/org/repo analysis"
   )
 })
+
+test_that("legacy metadata skips a quoted build but preserves the original Markdown", {
+  metadata <- function(profile) {
+    c(
+      paste("- `projr` profile:", profile),
+      "**`projr` config**",
+      "```yaml",
+      paste0("directories: {output: {path: ", profile, "}}"),
+      "```"
+    )
+  }
+  lines <- c(
+    "## v1.2.3: Completed",
+    "**Description**",
+    "````markdown",
+    "## v9.9.9: Example",
+    metadata("demo"),
+    "````",
+    "**Metadata**",
+    metadata("research")
+  )
+  record <- .get_build_record(lines, "v1.2.3")
+  expect_identical(record$profile, "research")
+  expect_identical(record$yml$directories$output$path, "research")
+  expect_identical(record$markdown, lines)
+})

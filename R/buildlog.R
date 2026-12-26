@@ -144,24 +144,28 @@
 
 .buildlog_legacy_pattern <- "^#{2,4} v[0-9]+([.-][0-9]+)*:"
 
-# Keep line numbers so callers can still read the original Markdown and YAML.
-.buildlog_legacy_headers <- function(lines) {
-  headers <- grepl(.buildlog_legacy_pattern, lines)
-  fences <- grepl("^ {0,3}(`{3,}[^`]*|~{3,}.*)$", lines)
+# Mask fence contents while keeping line numbers and YAML openers. Callers
+# use the original lines to read a selected YAML block or return Markdown.
+.buildlog_legacy_markers <- function(lines) {
   fence <- NULL
-  for (i in which(headers | fences)) {
-    if (headers[i]) {
-      headers[i] <- is.null(fence)
-      next
-    }
+  for (i in grep("^ {0,3}(`{3,}[^`]*|~{3,}.*)$", lines)) {
     line <- trimws(lines[[i]])
     if (is.null(fence)) {
       fence <- regmatches(line, regexpr("^`+|^~+", line))
+      start <- i
     } else if (startsWith(line, fence) && grepl("^(`+|~+)$", line)) {
+      lines[(start + 1L):i] <- ""
       fence <- NULL
     }
   }
-  which(headers)
+  if (!is.null(fence) && start < length(lines)) {
+    lines[(start + 1L):length(lines)] <- ""
+  }
+  lines
+}
+
+.buildlog_legacy_headers <- function(lines) {
+  grep(.buildlog_legacy_pattern, .buildlog_legacy_markers(lines))
 }
 
 .buildlog_read_legacy <- function(path) {
