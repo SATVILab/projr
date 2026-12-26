@@ -43,7 +43,7 @@
 
   selected <- .scripts_drop(scripts_vec_inc, scripts_vec_exc)
   # Quarto can add documents (for example, appendices) after step selection.
-  if (any(startsWith(scripts, "!")) && .quarto_project_present()) {
+  if (any(startsWith(scripts, "!")) && .quarto_project_present(selected)) {
     attr(selected, "excluded_documents") <- scripts[startsWith(scripts, "!")]
   }
   selected
