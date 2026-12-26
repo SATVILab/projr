@@ -277,6 +277,26 @@ test_that("partial Git edits preserve inherited and overridden profile settings"
   })
 })
 
+test_that("disabling untracked files keeps Git disabled under a higher mapping", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "test")
+    writeLines("build: {git: {tag: true}}", "_projr-local.yml")
+    for (profile in c("default", "test")) {
+      writeLines("build: {steps: []}", "_projr.yml")
+      writeLines("build: {steps: []}", "_projr-test.yml")
+      writeLines(
+        "build: {steps: [], git: {commit: false, push: false, add-untracked: true}}",
+        .yml_get_path(profile)
+      )
+      projr_yml_git_set(add_untracked = FALSE, profile = profile)
+      expect_false(.yml_git_get_commit(NULL))
+      expect_false(.yml_git_get_push(NULL))
+      expect_false(.yml_git_get_add_untracked(NULL))
+      expect_false(.yml_git_get_tag(NULL))
+    }
+  })
+})
+
 test_that("editing a scalar profile does not enable a masked tag", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "test")

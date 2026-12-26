@@ -281,7 +281,7 @@ test_that("both Git backends commit tracked deletions independently of new files
   }
 })
 
-test_that("gert treats deleted stars and question marks literally", {
+test_that("gert treats wildcards and trailing whitespace literally in deletions", {
   skip_on_os("windows")
   skip_if_not_installed("gert")
   skip_if(!.git_system_check_git())
@@ -290,8 +290,16 @@ test_that("gert treats deleted stars and question marks literally", {
     usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
       gert::git_init()
       .test_setup_project_git_config()
-      removed <- c("foo*.R", "file*", "foo?", "a?.R")
-      kept <- c("foo[x].R", "foo[more].R", "foo1", "a[1].R", "current.R")
+      removed <- c("foo*.R", "file*", "foo?", "a?.R", "foo.R ", "bar.R\t")
+      kept <- c(
+        "foo[x].R",
+        "foo[more].R",
+        "foo1",
+        "a[1].R",
+        "current.R",
+        "foo.R",
+        "bar.R"
+      )
       for (path in c(removed, kept)) {
         writeLines("first", path)
       }
@@ -300,6 +308,7 @@ test_that("gert treats deleted stars and question marks literally", {
       file.remove(removed)
       writeLines("second", "current.R")
       .git_commit_all("Second", add_untracked = add)
+      expect_true(all(file.exists(kept)))
       expect_setequal(gert::git_ls(ref = "HEAD")$path, kept)
       expect_setequal(gert::git_ls()$path, kept)
       expect_equal(nrow(gert::git_status()), 0L)
@@ -326,12 +335,19 @@ test_that("gert refuses a deletion pattern that also names a tracked file", {
 test_that("gert rejects case aliases before staging deletions", {
   skip_if_not_installed("gert")
   withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
-  for (paths in list(c("foo[1].R", "FOO[[]1].R"), c("old.R", "Old.R"))) {
+  for (paths in list(
+    c("foo[1].R", "FOO[[]1].R"),
+    c("old.R", "Old.R"),
+    c("file", "FILE/nested/sibling")
+  )) {
     usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
       gert::git_init()
       .test_setup_project_git_config()
       writeLines("delete", paths[1])
-      skip_if(file.exists(paths[2]), "case-insensitive filesystem")
+      skip_if(file.exists(toupper(paths[1])), "case-insensitive filesystem")
+      if (dirname(paths[2]) != ".") {
+        dir.create(dirname(paths[2]), recursive = TRUE)
+      }
       writeLines("keep", paths[2])
       gert::git_add(".")
       gert::git_commit("Initial files")
@@ -341,6 +357,36 @@ test_that("gert rejects case aliases before staging deletions", {
       expect_setequal(gert::git_ls()$path, paths)
     })
   }
+})
+
+test_that("gert restores staging after an add fails following a removal", {
+  skip_if_not_installed("gert")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("old", "old.R")
+    writeLines("first", "item[1].R")
+    gert::git_add(".")
+    gert::git_commit("Initial files")
+    file.remove("old.R")
+    writeLines("second", "item[1].R")
+    writeLines("untracked", "item[[]1].R")
+    writeLines("build: {steps: [], git: {push: false}}", "_projr.yml")
+    writeLines("0.0.1", "VERSION")
+    withr::local_envvar(
+      PATH = withr::local_tempdir(),
+      PROJR_GIT_USE_GERT = "TRUE"
+    )
+    .build_recovery_start(getwd())
+    before <- .pub_file_bytes(".git/index")
+    staged <- .build_recovery_git_index("pre")
+    expect_error(
+      .git_commit_all("Delete", add_untracked = FALSE, on_staged = staged),
+      "outside the selected paths"
+    )
+    expect_true(.build_recovery_restore())
+    expect_identical(.pub_file_bytes(".git/index"), before)
+  })
 })
 
 test_that("git reports repository identity and the latest commit", {

@@ -306,12 +306,17 @@
 }
 
 .git_literal_paths_gert <- function(files) {
-  stringi::stri_replace_all_fixed(
+  patterns <- stringi::stri_replace_all_fixed(
     files,
     c("\\", "[", "*", "?"),
     c("\\\\", "[[]", "[*]", "[?]"),
     vectorize_all = FALSE
   )
+  # libgit2 trims trailing whitespace before matching a pathspec.
+  if (any(grepl("[\n\f\v]", patterns))) {
+    stop("Use the Git CLI to stage paths with line breaks.", call. = FALSE)
+  }
+  sub("([ \t\r])\\z", "[\\1]", patterns, perl = TRUE)
 }
 
 .git_commit_file_gert <- function(file, msg, ...) {
@@ -616,6 +621,34 @@
   invisible(TRUE)
 }
 
+.git_remove_file_gert <- function(removed) {
+  patterns <- .git_literal_paths_gert(removed)
+  # git_rm also matches literal spellings of escaped patterns and case aliases.
+  config <- gert::git_config()
+  ignore_case <- any(
+    !tolower(config$value[config$name == "core.ignorecase"]) %in%
+      c("false", "no", "off", "0")
+  )
+  if (ignore_case || any(patterns != removed)) {
+    other <- setdiff(gert::git_ls()$path, removed)
+    candidates <- c(removed, patterns)
+    if (ignore_case) {
+      other <- tolower(other)
+      candidates <- tolower(candidates)
+    }
+    while (length(other)) {
+      if (any(candidates %in% other)) {
+        stop(
+          "Git would remove files outside the selected paths. Use the Git CLI.",
+          call. = FALSE
+        )
+      }
+      other <- setdiff(dirname(other), ".")
+    }
+  }
+  gert::git_rm(patterns)
+}
+
 .git_commit_all <- function(
   msg = NULL,
   add_untracked = TRUE,
@@ -631,33 +664,15 @@
   }
   changes <- gert::git_status(staged = FALSE)
   removed <- changes$file[changes$status == "deleted"]
-  # Adding a deleted path can stage untracked files in a replacement directory.
-  if (length(removed)) {
-    patterns <- .git_literal_paths_gert(removed)
-    # git_rm also matches literal spellings of escaped patterns and case aliases.
-    config <- gert::git_config()
-    ignore_case <- any(
-      !tolower(config$value[config$name == "core.ignorecase"]) %in%
-        c("false", "no", "off", "0")
-    )
-    if (ignore_case || any(patterns != removed)) {
-      other <- setdiff(gert::git_ls()$path, removed)
-      candidates <- c(removed, patterns)
-      if (ignore_case) {
-        other <- tolower(other)
-        candidates <- tolower(candidates)
-      }
-      if (any(candidates %in% other)) {
-        stop(
-          "Git would remove files outside the selected paths. Use the Git CLI.",
-          call. = FALSE
-        )
-      }
-    }
-    gert::git_rm(patterns)
-  }
   include <- c("modified", if (add_untracked) "new")
   add_vec <- changes$file[changes$status %in% include]
+  # Adding a deleted path can stage untracked files in a replacement directory.
+  if (length(removed)) {
+    .git_remove_file_gert(removed)
+    if (!is.null(on_staged) && length(add_vec)) {
+      on_staged()
+    }
+  }
   if (length(add_vec)) {
     .git_add_file_gert(add_vec)
   }

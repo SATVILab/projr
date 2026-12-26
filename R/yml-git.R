@@ -346,6 +346,12 @@ projr_yml_git_set_default <- function(
   if (all(c(commit, push, add_untracked))) {
     .yml_git_set(TRUE, profile)
   } else if (!any(c(commit, push, add_untracked))) {
+    # A higher mapping merges these FALSE fields but replaces a scalar entirely.
+    if (!identical(profile, "local")) {
+      for (name in setdiff(c("local", .profile_get_var()), profile)) {
+        if (is.list(.yml_git_get(name))) return(invisible(FALSE))
+      }
+    }
     .yml_git_set(FALSE, profile)
   }
 
