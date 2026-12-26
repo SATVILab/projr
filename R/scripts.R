@@ -43,8 +43,8 @@
 
   selected <- .scripts_drop(scripts_vec_inc, scripts_vec_exc)
   # Quarto can add documents (for example, appendices) after step selection.
-  if (length(scripts_vec_exc) && .quarto_project_present()) {
-    attr(selected, "excluded_documents") <- scripts_vec_exc
+  if (any(startsWith(scripts, "!")) && .quarto_project_present()) {
+    attr(selected, "excluded_documents") <- scripts[startsWith(scripts, "!")]
   }
   selected
 }
@@ -54,6 +54,15 @@
 .scripts_drop <- function(scripts, excluded) {
   canonical <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
   scripts[!canonical(scripts) %in% canonical(excluded)]
+}
+
+# Resolve exclusions again at render time, after earlier scripts create files.
+.project_excluded_documents <- function(engines) {
+  excluded <- attr(engines, "excluded_documents", exact = TRUE)
+  if (length(excluded) && "quarto_project" %in% names(engines)) {
+    return(.scripts_get_exc(excluded))
+  }
+  excluded
 }
 
 .scripts_get_exc <- function(scripts) {

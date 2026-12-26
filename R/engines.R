@@ -30,6 +30,7 @@
   automatic <- is.null(scripts) || all(startsWith(scripts, "!"))
   automatic_project <- automatic && length(project) > 0L
   if (automatic) {
+    patterns <- scripts
     excluded <- if (length(scripts)) .scripts_get_exc(scripts) else character()
     scripts <- if (automatic_project) {
       .scripts_get_inc_all_code()
@@ -37,6 +38,7 @@
       .scripts_get_inc_all()
     }
     scripts <- unique(.scripts_drop(scripts[!dir.exists(scripts)], excluded))
+    if (identical(project, "quarto_project")) excluded <- patterns
   }
   scripts <- scripts[
     !fs::path_abs(scripts, start = .path_get()) %in%
@@ -149,9 +151,10 @@
     types <- if (project == "bookdown") {
       c("rmd", "md")
     } else {
-      c("qmd", "rmd", "md", "ipynb")
+      .quarto_extensions
     }
-    documents <- excluded[tolower(tools::file_ext(excluded)) %in% types]
+    ext <- tolower(tools::file_ext(excluded))
+    documents <- excluded[ext %in% types | grepl("[*?[]", ext) | !nzchar(ext)]
     if (length(documents)) attr(steps, "excluded_documents") <- documents
   }
   steps

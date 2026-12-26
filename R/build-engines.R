@@ -77,8 +77,13 @@
   engines,
   version_run_on_list,
   args_by_engine = list(),
-  collected = new.env(parent = emptyenv())
+  collected = new.env(parent = emptyenv()),
+  override = identity
 ) {
+  if (!"quarto_project" %in% names(engines)) {
+    engines <- override(engines)
+  }
+  skipped <- NULL
   docs <- .build_docs_labels(engines)
   groups <- .parallel_groups(engines)
   workers <- if (any(nzchar(groups))) .parallel_settings() else 1L
@@ -107,6 +112,11 @@
       next
     }
     engine <- names(engines)[[index]]
+    # Earlier scripts may generate chapters or new exclusion matches.
+    if (engine == "quarto_project" && !engine %in% names(override(engines))) {
+      skipped <- index
+      next
+    }
     standalone <- engine %in% .standalone_document_engines()
     outputs <- .build_engine(
       scripts = engines[[index]],
@@ -123,6 +133,9 @@
       collected[[script]] <- union(collected[[script]], outputs)
       names(engines)[[index]] <- "document_output"
     }
+  }
+  if (length(skipped)) {
+    engines <- engines[-skipped]
   }
   invisible(engines)
 }
@@ -292,7 +305,7 @@
   documents <- function(paths, recursive) {
     list.files(
       paths,
-      pattern = "[.](qmd|rmd|ipynb|md)$",
+      pattern = paste0("[.](", paste(.quarto_extensions, collapse = "|"), ")$"),
       ignore.case = TRUE,
       full.names = TRUE,
       recursive = recursive
@@ -361,7 +374,7 @@
   if (length(project_docs)) {
     root <- .path_get()
     project_docs <- as.character(fs::path_abs(project_docs, start = root))
-    excluded <- attr(engines, "excluded_documents", exact = TRUE)
+    excluded <- .project_excluded_documents(engines)
     if (length(excluded)) {
       project_docs <- project_docs[
         !.build_path_excluded(project_docs, excluded, root)
@@ -424,7 +437,7 @@
       stage = .build_docs_collect()
     )
   }
-  excluded <- attr(engines, "excluded_documents", exact = TRUE)
+  excluded <- .project_excluded_documents(engines)
   if (length(excluded)) {
     excluded <- as.character(fs::path_rel(excluded, start = .path_get()))
     render <- if (project == "quarto_project") {

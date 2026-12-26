@@ -726,11 +726,11 @@ test_that("scripts can generate book chapters before a marked project render", {
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     writeLines(
       c(
-        "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project']}",
+        "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project', '!draft.qmd']}",
         "directories: {docs: {path: docs}}",
         "quarto-project:",
         "  project: {type: book}",
-        "  book: {title: Generated, chapters: [index.qmd, generated.qmd]}"
+        "  book: {title: Generated, chapters: [index.qmd, generated.qmd, draft.qmd]}"
       ),
       "_projr.yml"
     )
@@ -738,8 +738,20 @@ test_that("scripts can generate book chapters before a marked project render", {
     writeLines("# Intro", "index.qmd")
     dir.create("docs")
     writeLines("old", "docs/old.html")
+    writeLines("# Draft", "draft.qmd")
+    writeLines(
+      "quarto-project: {format: {html: {css: docs/style.css}}}",
+      "_projr-local.yml"
+    )
+    writeLines("body {}", "docs/style.css")
+    expect_error(projr_build_plan("patch"), "docs/style.css")
+    expect_error(projr_build_patch(project = root), "docs/style.css")
+    expect_identical(readLines("docs/style.css"), "body {}")
+    expect_false(file.exists("generated.qmd"))
+    unlink("_projr-local.yml")
     expect_true(projr_build_patch(project = root))
     expect_true(file.exists("docs/generated.html"))
+    expect_false(file.exists("docs/draft.html"))
     expect_false(file.exists("docs/old.html"))
   })
 })
@@ -876,6 +888,7 @@ test_that("book labels never select or exclude files with matching names", {
       list()
     )
     part$part <- "intro.qmd"
+    expect_identical(.quarto_chapters(list(part), "extra.qmd"), part$chapters)
     expect_identical(.quarto_chapter_files(list(part)), files[2:3])
     expect_identical(
       .build_quarto_filter_chapters(list(part), "intro.qmd"),
@@ -1043,6 +1056,77 @@ test_that("Quarto exclusions survive marker and explicit selections without edit
       expect_false(file.exists(file.path(docs, "draft.html")))
       expect_identical(.config_file_bytes("_environment"), original)
       expect_false(file.exists("_quarto.yml"))
+    }
+  })
+})
+
+test_that("a website respects exclusions for files created by an earlier script", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project', '!draft.qmd']}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project:",
+        "  project: {type: website, render: [index.qmd, generated.qmd, draft.qmd]}"
+      ),
+      "_projr.yml"
+    )
+    dir.create("docs")
+    writeLines("# Intro", "index.qmd")
+    writeLines(
+      c(
+        "writeLines('# Generated', 'generated.qmd')",
+        "writeLines('# Draft', 'draft.qmd')"
+      ),
+      "prepare.R"
+    )
+    writeLines(
+      "quarto-project: {website: {title: Example, navbar: {logo: docs/logo.svg}}}",
+      "_projr-local.yml"
+    )
+    writeLines("<svg/>", "docs/logo.svg")
+    expect_error(projr_build_plan("patch"), "docs/logo.svg")
+    expect_error(projr_build_patch(project = root), "docs/logo.svg")
+    expect_identical(readLines("docs/logo.svg"), "<svg/>")
+    expect_false(file.exists("draft.qmd"))
+    unlink("_projr-local.yml")
+    expect_true(projr_build_patch(project = root))
+    expect_true(file.exists("docs/generated.html"))
+    expect_false(file.exists("docs/draft.html"))
+    unlink("generated.qmd")
+    expect_true(projr_build_dev(
+      project = root,
+      steps = c("prepare.R", "@quarto-project", "!draft.qmd")
+    ))
+    staged <- projr_path_get_dir("docs", staged = TRUE)
+    expect_true(file.exists(file.path(staged, "generated.html")))
+    expect_false(file.exists(file.path(staged, "draft.html")))
+  })
+})
+
+test_that("Quarto discovers and excludes long Markdown extensions", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("quarto-project: {project: {type: website}}", "_projr.yml")
+    files <- c("index.qmd", "draft.markdown", "misc.rmarkdown")
+    file.create(files)
+    expect_setequal(basename(.build_document_sources(.engines_get())), files)
+    exclude <- paste0("!", files[-1L])
+    for (steps in list(exclude, c("@quarto-project", exclude))) {
+      engines <- .engines_get(.scripts_get_final(steps))
+      expect_identical(basename(.build_document_sources(engines)), "index.qmd")
+      if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+        restore <- .build_engines_backup_project(engines)
+        .build_engines_override_project(engines, restore)
+        expect_identical(
+          basename(.build_quarto_project_inspect()$files$input),
+          "index.qmd"
+        )
+        restore()
+      }
     }
   })
 })

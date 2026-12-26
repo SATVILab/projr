@@ -129,7 +129,7 @@
 
 # Keep parts around adjacent selections without moving a chapter back to its
 # old position. A file-backed part needs its introduction selected first.
-.quarto_chapters <- function(chapters, scripts) {
+.quarto_chapters <- function(chapters, scripts, collapse = TRUE) {
   selected <- as.list(scripts)
   for (entry in Filter(is.list, chapters)) {
     introduction <- .quarto_chapter_link(entry)
@@ -152,6 +152,11 @@
           !.build_path_excluded(files[[1L]], introduction) ||
             length(files) == 1L
         ) {
+          selected[run] <- .quarto_chapters(
+            entry$chapters,
+            files,
+            collapse = FALSE
+          )
           next
         }
         files <- files[-1L]
@@ -162,7 +167,7 @@
       selected[[run[[1L]]]] <- part
     }
   }
-  Filter(Negate(is.null), selected)
+  if (collapse) Filter(Negate(is.null), selected) else selected
 }
 
 .quarto_selection <- function(config, scripts) {
@@ -351,6 +356,8 @@
   as.character(.path_resolve_root(unique(paths)))
 }
 
+.quarto_extensions <- c("rmd", "rmarkdown", "ipynb", "qmd", "md", "markdown")
+
 # Quarto adds navigation pages and a custom 404 page to a book's render list.
 .quarto_book_inputs <- function(config) {
   book <- config$book
@@ -373,7 +380,7 @@
       }
     }
   }
-  extensions <- c("rmd", "rmarkdown", "ipynb", "qmd", "md", "markdown")
+  extensions <- .quarto_extensions
   files <- files[tolower(tools::file_ext(files)) %in% extensions]
   fallback <- paste0("404.", extensions)
   fallback <- utils::head(fallback[file.exists(.path_get(fallback))], 1L)
@@ -384,11 +391,65 @@
   unique(as.character(.path_resolve_root(files)))
 }
 
+# Quarto inspection omits website assets and can be unavailable until a
+# script generates a chapter. Read resource fields, never navigation labels.
+.quarto_local_assets <- function(config) {
+  keys <- c(
+    "css",
+    "theme",
+    "logo",
+    "favicon",
+    "image",
+    "cover-image",
+    "background-image",
+    "bibliography",
+    "csl",
+    "template",
+    "template-partials",
+    "filters",
+    "include-in-header",
+    "include-before-body",
+    "include-after-body"
+  )
+  collect <- function(node, resource = FALSE) {
+    if (is.character(node) && resource) {
+      return(node)
+    }
+    if (!is.list(node)) {
+      return(NULL)
+    }
+    fields <- names(node)
+    unlist(
+      lapply(seq_along(node), function(i) {
+        key <- fields[i]
+        collect(
+          node[[i]],
+          (!is.null(key) && key %in% keys) ||
+            (resource &&
+              (is.null(key) || key %in% c("light", "dark", "file", "path")))
+        )
+      }),
+      use.names = FALSE
+    )
+  }
+  assets <- unique(collect(config))
+  assets <- assets[!grepl("^[[:alpha:]]+:|^//|[\r\n]", assets)]
+  if (!length(assets)) {
+    return(character())
+  }
+  paths <- .path_resolve_root(sub("^/", "", assets))
+  paths[fs::is_file(paths)]
+}
+
 .quarto_config_files <- function(profile) {
   main <- .path_get("_quarto.yml")
   layers <- .quarto_layers(profile)
   config <- .quarto_merge(.quarto_native(layers), layers$settings)
-  paths <- c(main[file.exists(main)], names(layers$layers))
+  paths <- c(
+    main[file.exists(main)],
+    names(layers$layers),
+    .quarto_local_assets(config)
+  )
   resources <- unlist(config$project$resources, use.names = FALSE)
   if (!length(resources)) {
     return(paths)

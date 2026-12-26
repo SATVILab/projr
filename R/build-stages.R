@@ -69,9 +69,10 @@
   }
   if (!length(stages)) {
     return(.build_engines(
-      override(engines),
+      engines,
       version_run_on_list,
-      args_by_engine
+      args_by_engine,
+      override = override
     ))
   }
 
@@ -149,10 +150,11 @@
         .hook_run(path, "pre-stage")
       }
       result <- .build_engines(
-        override(stage$engines),
+        stage$engines,
         version_run_on_list,
         args_by_engine,
-        collected
+        collected,
+        override
       )
       for (path in stage$post) {
         .hook_run(path, "post-stage")

@@ -315,7 +315,7 @@
         engines[names(engines) == engine],
         quarto_profiles[[engine]],
         as.character(.path_get()),
-        attr(engines, "excluded_documents", exact = TRUE),
+        .project_excluded_documents(engines),
         inspect && .build_quarto_available()
       )
     ) {
