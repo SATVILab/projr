@@ -402,14 +402,22 @@ projr_yml_check <- function(profile = NULL) {
   invisible(TRUE)
 }
 
-.dir_resolve_check_path <- function(label, profile = NULL) {
+.dir_resolve_check_path <- function(
+  label,
+  profile = NULL,
+  follow_missing = FALSE
+) {
   raw_path <- if (identical(label, "data")) {
     "data"
   } else {
     .yml_dir_get_path_raw(label, profile)
   }
   path <- tryCatch(.template_expand(raw_path), error = function(e) raw_path)
-  .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  .path_resolve_links(
+    .path_resolve_root(path),
+    allow_broken = TRUE,
+    follow_missing = follow_missing
+  )
 }
 
 .dir_configured_stage_files <- function(profile = NULL) {

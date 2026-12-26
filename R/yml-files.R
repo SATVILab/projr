@@ -280,7 +280,12 @@ projr_path_get_files <- function(
     if (is.null(plan)) {
       return(expand(.scripts_get_specified(NULL, mode, profile)))
     }
-    lapply(plan$stages, function(node) expand(node$scripts))
+    lapply(plan$stages, function(node) {
+      c(
+        expand(node$scripts),
+        .scripts_expand_dir_ref(c(node$pre, node$post), profile)
+      )
+    })
   })
   unique(c(unlist(selected, use.names = FALSE), hooks))
 }
@@ -288,10 +293,17 @@ projr_path_get_files <- function(
 .files_check_stage_outputs <- function(
   stage_files,
   output = .build_files_outputs(),
-  root = fs::path_real(.path_get())
+  root = fs::path_real(.path_get()),
+  follow_missing = FALSE
 ) {
   if (length(stage_files) && length(output)) {
-    inputs <- vapply(stage_files, .path_resolve_links, "", allow_broken = TRUE)
+    inputs <- vapply(
+      stage_files,
+      .path_resolve_links,
+      "",
+      allow_broken = TRUE,
+      follow_missing = follow_missing
+    )
     conflict <- tolower(file.path(root, output)) %in% tolower(inputs)
     if (any(conflict)) {
       stop(
@@ -310,7 +322,8 @@ projr_path_get_files <- function(
   scripts = NULL,
   stage_files = NULL,
   candidates = NULL,
-  groups = .yml_files_get(profile, candidates = candidates)
+  groups = .yml_files_get(profile, candidates = candidates),
+  follow_missing = FALSE
 ) {
   if (!length(groups)) {
     return(invisible(NULL))
@@ -365,12 +378,18 @@ projr_path_get_files <- function(
   if (any(raw %in% output)) {
     stop("A file is declared as both raw and output.", call. = FALSE)
   }
-  .files_check_stage_outputs(stage_files, output, root)
+  .files_check_stage_outputs(stage_files, output, root, follow_missing)
   if (is.null(scripts)) {
     scripts <- .files_configured_scripts(profile)
   }
   code <- as.character(fs::path_abs(scripts, start = root))
-  code <- vapply(code, .path_resolve_links, "", allow_broken = TRUE)
+  code <- vapply(
+    code,
+    .path_resolve_links,
+    "",
+    allow_broken = TRUE,
+    follow_missing = follow_missing
+  )
   if (any(tolower(file.path(root, paths)) %in% tolower(code))) {
     stop("A declared file is also a build script or hook.", call. = FALSE)
   }
@@ -379,7 +398,11 @@ projr_path_get_files <- function(
     is_output <- .yml_dir_label_class_detect_output(label)
     is_docs <- .yml_dir_label_class_detect_docs(label)
     is_cache <- .yml_dir_label_class_detect_cache(label)
-    directory <- .dir_resolve_check_path(label, profile)
+    directory <- .dir_resolve_check_path(
+      label,
+      profile,
+      follow_missing = follow_missing
+    )
     included <- .path_within(tolower(targets), tolower(directory))
     # A declared file cannot occupy the directory or any of its parents.
     conflict <- .path_within(tolower(directory), tolower(targets))

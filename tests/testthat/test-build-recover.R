@@ -1022,6 +1022,96 @@ test_that("recovery follows missing input directories through chained links", {
   expect_false(file.exists("inputs"))
 })
 
+test_that("dangling cache and docs links protect cleared directory contents", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "actual/stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "actual/stats-model.csv"
+  dir.create("actual")
+  writeLines("old", target)
+  .recover_save(changes = unlink("actual", recursive = TRUE))
+  plan <- suppressMessages(projr_build_recover())
+  skip_if_not(suppressWarnings(file.symlink("actual", "inputs")))
+  for (label in c("cache", "docs")) {
+    config$directories[[label]] <- list(path = "inputs")
+    yaml::write_yaml(config, "_projr.yml")
+    blocked <- suppressMessages(projr_build_recover())
+    expect_true(target %in% names(blocked$blocked))
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(file.exists("actual"))
+    config$directories[[label]] <- NULL
+  }
+})
+
+test_that("dangling scripts and hooks cannot become recovered outputs", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.csv"
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  skip_if_not(suppressWarnings(file.symlink(target, "alias.R")))
+  for (mode in c("build", "dev")) {
+    for (field in c("steps", "hooks")) {
+      changed <- config
+      changed[[mode]][[field]] <- if (field == "hooks") {
+        list(pre = "alias.R")
+      } else if (mode == "build") {
+        "*.R"
+      } else {
+        "alias.R"
+      }
+      yaml::write_yaml(changed, "_projr.yml")
+      blocked <- suppressMessages(projr_build_recover())
+      expect_match(blocked$blocked[[target]], "script or hook")
+      expect_error(
+        projr_build_recover(project, confirm = plan$confirm),
+        "changed since preview"
+      )
+      expect_false(file.exists(target))
+    }
+  }
+  config$build$steps <- list(list(pipeline = "study"))
+  fit <- list(steps = "run.R", hooks = list(pre = "alias.R"))
+  config$pipelines <- list(study = list(stages = list(fit = fit)))
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "script or hook")
+  expect_false(file.exists(target))
+})
+
+test_that("a stage glob with literal brackets protects a cleared output", {
+  skip_on_os("windows")
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model[1].csv"
+  pattern <- "stats-*[[]*[]].csv"
+  writeLines("old", target)
+  expect_true(.path_get(target) %in% .stage_files(pattern, "fit", glob = TRUE))
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  writeLines("settings", "stats-settings[1].csv")
+  config$build$steps <- list(list(pipeline = "study"))
+  fit <- list(steps = "run.R", raw = list(files = pattern))
+  config$pipelines <- list(study = list(stages = list(fit = fit)))
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "Stage input")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

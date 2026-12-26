@@ -113,7 +113,12 @@
   inputs <- character()
   if (length(nodes)) {
     outputs <- unique(unlist(lapply(nodes, `[[`, "outputs"), use.names = FALSE))
-    directories <- vapply(outputs, .dir_resolve_check_path, "")
+    directories <- vapply(
+      outputs,
+      .dir_resolve_check_path,
+      "",
+      follow_missing = TRUE
+    )
     nodes <- .stage_order(nodes, directories, groups = files)
     for (node in nodes) {
       patterns <- setdiff(node$files, node$input_files)
@@ -138,14 +143,11 @@
       }
     }
   }
-  inputs <- vapply(
-    unique(inputs),
-    .path_resolve_links,
-    "",
-    allow_broken = TRUE,
+  .files_check(
+    stage_files = unique(inputs),
+    groups = files,
     follow_missing = TRUE
   )
-  .files_check(stage_files = inputs, groups = files)
   for (title in .dest_send_publish_titles("local", "patch", FALSE, FALSE)) {
     target <- .yml_dest_get_title_complete(title, "local", NULL, FALSE, FALSE)
     labels <- .dest_send_title_get_content(title, "local", FALSE)
@@ -196,9 +198,14 @@
     if (startsWith(target[[i]], ".") && !startsWith(part, ".")) {
       return(FALSE)
     }
+    # A leading ] in a bracket expression is a literal member, as in []].
     tokens <- regmatches(
       part,
-      gregexpr("\\[[!^]?[]]?(?:\\[:[a-z]+:]|[^]])+[]]|.", part, perl = TRUE)
+      gregexpr(
+        "\\[[!^]?(?:\\[:[a-z]+:]|.)(?:\\[:[a-z]+:]|[^]])*[]]|.",
+        part,
+        perl = TRUE
+      )
     )[[1L]]
     regex <- .regex_escape(tokens)
     regex[tokens == "*"] <- ".*"
