@@ -162,3 +162,30 @@ test_that("legacy metadata skips a quoted build but preserves the original Markd
   expect_identical(record$yml$directories$output$path, "research")
   expect_identical(record$markdown, lines)
 })
+
+test_that("fenced list examples end before the next metadata and real build", {
+  for (example in list(
+    c("- ```md", "  ## v9.9.9: Example", "  ```"),
+    c("1. ~~~md", "   ## v9.9.9: Example", "     ~~~"),
+    c("- ```md", "  ## v9.9.9: Example")
+  )) {
+    lines <- c(
+      "## v1.2.3: Build",
+      "",
+      "**Description**",
+      "",
+      example,
+      "",
+      "**Metadata**",
+      "- `projr` profile: research",
+      "",
+      "## v1.0.0: Earlier"
+    )
+    expect_identical(.get_build_record(lines, "v1.2.3")$profile, "research")
+    expect_identical(
+      .get_build_record(lines, "v1.0.0", missing = NULL)$version,
+      "v1.0.0"
+    )
+    expect_identical(length(.buildlog_legacy_headers(lines)), 2L)
+  }
+})

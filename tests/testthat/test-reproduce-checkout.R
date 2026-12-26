@@ -276,6 +276,15 @@ test_that("legacy builds ignore fenced examples and retain the real entry", {
       "research"
     )
     expect_null(.reproduce_legacy_build(run, "HEAD", "v9.9.9"))
+    reads <- 0L
+    count_reads <- function(command, ...) {
+      if (command == "show") {
+        reads <<- reads + 1L
+      }
+      run(command, ...)
+    }
+    expect_null(.reproduce_legacy_build(count_reads, "HEAD", "v99.0.0"))
+    expect_identical(reads, 1L)
     expect_identical(
       .reproduce_legacy_build(run, "HEAD", NULL),
       list(version = "v1.2.3", commit = run("rev-parse", "HEAD"))

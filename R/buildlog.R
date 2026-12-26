@@ -147,19 +147,35 @@
 # Mask fence contents while keeping line numbers and YAML openers. Callers
 # use the original lines to read a selected YAML block or return Markdown.
 .buildlog_legacy_markers <- function(lines) {
+  marker <- "^ {0,3}(([-+*]|[0-9]{1,9}[.)]) {1,4})?"
+  opening <- grepl(paste0(marker, "(`{3,}[^`]*|~{3,}.*)$"), lines)
+  indent <- nchar(lines) - nchar(sub("^ *", "", lines))
+  trimmed <- trimws(lines)
   fence <- NULL
-  for (i in grep("^ {0,3}(`{3,}[^`]*|~{3,}.*)$", lines)) {
-    line <- trimws(lines[[i]])
-    if (is.null(fence)) {
-      fence <- regmatches(line, regexpr("^`+|^~+", line))
-      start <- i
-    } else if (startsWith(line, fence) && grepl("^(`+|~+)$", line)) {
-      lines[(start + 1L):i] <- ""
+  for (i in seq_along(lines)) {
+    # A fenced list item ends at the list boundary even without a closer.
+    if (!is.null(fence) && indent[i] < margin && nzchar(trimmed[i])) {
       fence <- NULL
     }
-  }
-  if (!is.null(fence) && start < length(lines)) {
-    lines[(start + 1L):length(lines)] <- ""
+    if (is.null(fence)) {
+      if (!opening[i]) {
+        next
+      }
+      line <- sub(marker, "", lines[i])
+      width <- nchar(lines[i]) - nchar(line)
+      margin <- if (width == indent[i]) 0L else width
+      fence <- regmatches(line, regexpr("^`+|^~+", line))
+    } else {
+      line <- trimmed[i]
+      if (
+        indent[i] <= margin + 3L &&
+          startsWith(line, fence) &&
+          grepl("^(`+|~+)$", line)
+      ) {
+        fence <- NULL
+      }
+      lines[i] <- ""
+    }
   }
   lines
 }

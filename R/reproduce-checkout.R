@@ -277,6 +277,10 @@
   }
   header <- header_at(limit)
   if (is.na(header)) {
+    # A typo should not require reading every log that added a YAML block.
+    if (!is.null(version) && !length(history(paste0("-G", pattern)))) {
+      return(NULL)
+    }
     # The selected revision may have removed the log or a particular entry.
     for (change in history(paste0("-G", pattern, "|^ {0,3}(`{3,}|~{3,})"))) {
       header <- header_at(change)
