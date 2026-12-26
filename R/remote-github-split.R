@@ -401,6 +401,21 @@
   paste(format(sha256_stream_cpp(state, raw(), TRUE)), collapse = "")
 }
 
+# Info-ZIP records local times. Use the same zone on retry so unchanged
+# files reproduce the exact bytes of a previously uploaded part.
+.gh_split_zip <- function(paths, dir, name, stage, limit) {
+  previous <- .set_envvar(c(TZ = "UTC"))
+  on.exit(.set_envvar(previous))
+  archive <- .zip_file(paths, dir, name, stage)
+  if (length(archive) && file.size(archive) > limit) {
+    # Deflate can expand incompressible data. Start fresh so Info-ZIP
+    # cannot reuse compressed entries from the first attempt.
+    fs::file_delete(archive)
+    archive <- .zip_file(paths, dir, name, stage, compress = FALSE)
+  }
+  archive
+}
+
 # Check the actual ZIP contents without staging a second copy of the group.
 .gh_split_check_zip <- function(archive, paths, hashes) {
   entries <- utils::unzip(archive, list = TRUE)
@@ -604,7 +619,7 @@
   for (i in seq_along(plan$groups)) {
     part <- .gh_split_part_names(name, plan$count, i)
     group <- plan$groups[[i]]
-    archive <- .zip_file(group, dir, part, stage)
+    archive <- .gh_split_zip(group, dir, part, stage, plan$limit)
     .gh_split_check_zip(archive, group, plan$hashes)
     upload(archive, ".zip")
   }

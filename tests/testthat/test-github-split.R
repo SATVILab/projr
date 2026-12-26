@@ -339,19 +339,30 @@ test_that("a split archive retries verified parts and joins beside the restore d
     path <- file.path(dir, "survey.rar")
     bytes <- as.raw(seq_len(701) %% 256)
     writeBin(bytes, path)
-    fail("raw-data-v1.2.3-part02of04.bin", times = 2L)
+    note <- file.path(dir, "s")
+    writeLines("small", note)
+    withr::local_envvar(TZ = "UTC")
+    fail("raw-data-v1.2.3-part03of05.bin", times = 2L)
     expect_error(projr_build_patch("chunked", project = project), "503")
     first <- function() {
-      .gh_read_release_all("fixture/destination", "published", NULL)$assets[[
-        "raw-data-v1.2.3-part01of04.bin"
-      ]]$id
+      assets <- .gh_read_release_all(
+        "fixture/destination",
+        "published",
+        NULL
+      )$assets
+      vapply(
+        assets[paste0("raw-data-v1.2.3-part", c("01of05.zip", "02of05.bin"))],
+        function(x) x$id,
+        numeric(1)
+      )
     }
-    id <- first()
-    expect_false(is.null(id))
-    fail("raw-data-v1.2.3-part02of04.bin", stored = TRUE)
+    ids <- first()
+    withr::local_envvar(TZ = "Africa/Johannesburg")
+    fail("raw-data-v1.2.3-part03of05.bin", stored = TRUE)
     expect_true(projr_publish_retry(project = project))
-    expect_identical(first(), id)
-    unlink(path)
+    expect_identical(Sys.getenv("TZ"), "Africa/Johannesburg")
+    expect_identical(first(), ids)
+    unlink(c(path, note))
     unpack <- .restore_build_unpack
     checked <- FALSE
     local_mocked_bindings(.restore_build_unpack = function(
@@ -367,6 +378,7 @@ test_that("a split archive retries verified parts and joins beside the restore d
     expect_true(projr_restore("raw-data", destination = "share"))
     expect_true(checked)
     expect_identical(readBin(path, "raw", 702), bytes)
+    expect_identical(readLines(note), "small")
   })
 })
 
@@ -620,4 +632,35 @@ test_that("verification releases each reassembled download even on a hash mismat
   expect_true(check()$verified)
   writeBin(as.raw(255:0), file)
   expect_identical(check()$status, "verification_failed")
+})
+
+test_that("a ZIP at the split limit fits even when compression expands its bytes", {
+  .test_local_github_releases("published")
+  limit <- 128 * 1024
+  withr::local_options(projr.github.split = list(`max-size` = limit))
+  dir <- withr::local_tempdir()
+  withr::local_seed(12)
+  note <- as.raw(sample.int(256, limit - 114, replace = TRUE) - 1L)
+  writeBin(note, file.path(dir, "note.bin"))
+  writeBin(raw(200000), file.path(dir, "big.rar"))
+  for (mixed in c(FALSE, TRUE)) {
+    remote <- c(
+      tag = "published",
+      fn = if (mixed) "mixed.zip" else "single.zip"
+    )
+    files <- c("note.bin", if (mixed) "big.rar")
+    .remote_file_add_github(files, dir, remote, replace = TRUE)
+    assets <- .gh_read_release_all("fixture/project", "published", NULL)$assets
+    zip <- if (mixed) "mixed-part01of04.zip" else "single.zip"
+    expect_equal(assets[[zip]]$size, limit)
+    out <- withr::local_tempdir()
+    .remote_file_get_all_github(remote, out)
+    expect_identical(readBin(file.path(out, "note.bin"), "raw", limit), note)
+    if (mixed) {
+      expect_identical(
+        readBin(file.path(out, "big.rar"), "raw", 200001),
+        raw(200000)
+      )
+    }
+  }
 })

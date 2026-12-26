@@ -845,8 +845,16 @@
         token
       ))
     }
+    archive <- .gh_split_zip(
+      fn,
+      path_dir_local,
+      remote[["fn"]],
+      stage,
+      plan$limit
+    )
+  } else {
+    archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
   }
-  archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
   if (!length(archive) || !file.exists(archive)) {
     return(invisible(FALSE))
   }

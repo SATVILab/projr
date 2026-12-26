@@ -419,7 +419,8 @@ with_dir <- function(new, code) {
   fn_rel,
   path_dir_fn_rel,
   fn_rel_zip,
-  path_dir_fn_rel_zip = NULL
+  path_dir_fn_rel_zip = NULL,
+  compress = TRUE
 ) {
   if (length(fn_rel) == 0L) {
     return(character())
@@ -456,7 +457,7 @@ with_dir <- function(new, code) {
       status <- utils::zip(
         zipfile = path_zip,
         files = paste0("./", fn_rel),
-        flags = c("-9Xq", "-nw")
+        flags = c(if (compress) "-9Xq" else "-0Xq", "-nw")
       )
       if (status != 0L) {
         stop(
