@@ -472,14 +472,14 @@ and [parallel
 pipelines](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#parallel-pipelines).
 
 A script selection accepts `.R`, `.py`, `.Rmd`, `.qmd` and `.ipynb`
-paths or glob patterns. Notebooks use Quarto and follow its native
-project membership. Standalone notebooks accept `args_engine` options
-under `notebook`. Select `.typ`, `.tex` and `.md` by path or
-extension-specific glob, such as `"reports/*.typ"`. Typst (or Quarto’s
-bundled Typst) and `latexmk` produce PDFs, and Pandoc (or Quarto’s
-bundled Pandoc) produces standalone HTML. The root `README.Rmd` and
-`README.md` are reserved for the package README. To skip files, add an
-item such as `- exclude: reports/draft.Rmd` to either step list. Each
+paths or glob patterns. With a Quarto project, all selected `.qmd` and
+`.ipynb` files render together. Standalone notebooks accept
+`args_engine` options under `notebook`. Select `.typ`, `.tex` and `.md`
+by path or extension-specific glob, such as `"reports/*.typ"`. Typst (or
+Quarto’s bundled Typst) and `latexmk` produce PDFs, and Pandoc (or
+Quarto’s bundled Pandoc) produces standalone HTML. The root `README.Rmd`
+and `README.md` are reserved for the package README. To skip files, add
+an item such as `- exclude: reports/draft.Rmd` to either step list. Each
 `exclude` takes one path or glob pattern. Quoted strings such as
 `"!reports/draft.Rmd"` also work. Matches within a glob are
 alphabetical. Exclusions apply only within their own list. If every
@@ -509,7 +509,73 @@ qualified names such as `"primary:fit"` to force specific stages. See
 the [worked stage
 example](https://satvilab.github.io/projr/articles/scripts-and-hooks.html#dependency-aware-stages).
 
-For example, suppose a Quarto project has the following selection.
+### Quarto projects
+
+You can keep the contents of `_quarto.yml` under `quarto-project` in
+`_projr.yml`. For example, omit `build.steps` to discover this book
+automatically.
+
+``` yaml
+directories:
+  docs: {path: docs}
+quarto-project:
+  project: {type: book}
+  book:
+    title: Report
+    chapters: [index.qmd, methods.qmd, results.qmd]
+    appendices: [supplementary.qmd]
+  format:
+    html: {toc: true}
+```
+
+For a shorter edition, put the following in `.projr/config/results.yml`
+and run `projr_build_dev(profile = "results")`.
+
+``` yaml
+quarto-project:
+  book:
+    chapters: [index.qmd, results.qmd]
+```
+
+This edition inherits the appendix and HTML settings. Use
+`appendices: []` to omit all appendices. Projr reads `_quarto.yml` first
+and falls back to `_quarto.yaml`. Native settings and active Quarto
+profiles form the base. Projr applies the merged `quarto-project`
+mapping over that base. Nested mappings merge by key and sequences
+replace earlier sequences. Quarto validates the resulting project. For a
+website, put `project: {type: website}` and `website` settings such as
+`navbar` under the same `quarto-project` key.
+
+A leading slash in a Quarto chapter, appendix, manuscript document, or
+metadata include starts at the project root. For example, `/paper.qmd`
+refers to the paper beside the Quarto configuration file.
+
+In `project.render`, `"pages/*.qmd"` matches pages at any depth. Use
+`"./pages/*.qmd"` to restrict the match to the top-level `pages`
+directory. The read-only plan estimates which documents match. Quarto
+determines the final inputs when it inspects the project during the
+build.
+
+When a website step names an existing file such as `report[1].qmd`,
+projr selects that exact file. For book and manuscript steps, rename
+documents whose names Quarto would expand as patterns.
+
+Use a quoted step to place the configured project between scripts. Projr
+checks Quarto document exclusions again at that step. For example,
+`steps: [prepare.R, "@quarto-project", "!draft.qmd"]` skips `draft.qmd`
+even when `prepare.R` creates it during the build. For websites and
+default projects, exclusions also apply to pages created by Quarto’s own
+`pre-render` scripts. When combining these scripts with exclusions, use
+document patterns such as `"*.qmd"`. A pattern matching a directory can
+cause Quarto to include all its pages, even those excluded individually.
+
+``` yaml
+build:
+  steps: [prepare.R, "@quarto-project", summarise.R]
+```
+
+Alternatively, select individual project documents in place of that
+step.
 
 ``` yaml
 build:
@@ -520,17 +586,42 @@ build:
 
 Here `prepare.R` and `check-data.R` run first. Quarto builds `intro.qmd`
 and `results.qmd` together when the selection reaches `results.qmd`.
-Then `summarise.R` runs. Projr temporarily sets Quarto’s
-`project.render` (and `book.chapters` for a book), or Bookdown’s
-`rmd_files`. It keeps the selected configuration until outputs are
-collected, then restores the original YAML before the README render and
-the build commit, and also on failure. For Quarto document exclusions
-this also covers active profile and included configuration files inside
-the checkout. A Quarto book needs its index page whenever it renders any
-remaining chapters. An R-only selection runs just those scripts.
-Documents for a different engine render individually in their listed
-positions. Choose one project configuration when both `_quarto.yml` and
-`_bookdown.yml` are present.
+Then `summarise.R` runs. Explicit selections replace `project.render`
+for websites and default projects. For books they replace
+`book.chapters` in the selected order, retaining parts around adjacent
+chapters and keeping both `book.references` and `book.appendices`. For
+manuscripts the configured article remains the article if selected.
+Otherwise the first selected document becomes the article. The remaining
+documents are notebooks. Bookdown uses `rmd_files`. Projr keeps the
+selection until outputs are collected, then restores the original YAML
+before the README render and the build commit, and also on failure. It
+removes any `_quarto.yml` that it generated for this build. For Quarto
+document exclusions this also covers active profile and included
+configuration files inside the checkout. A Quarto book needs its index
+page whenever it renders any remaining chapters. Quarto also includes
+local pages linked from the book footer and a root `404.qmd` if present.
+Projr removes excluded footer links. If Quarto still includes an
+excluded page, such as its automatic 404 page, projr stops before
+rendering the book. Keep source documents and their dependencies outside
+directories you ask projr to clear. Projr checks selected documents and
+configuration files and uses the inputs Quarto reports when it can
+inspect the project. Quarto may omit linked resources or need an earlier
+step to generate a chapter before inspection.
+
+When `RSTUDIO_PRODUCT=CONNECT` and no profile or default is selected,
+Quarto activates `connect` before applying profile groups. For a one-off
+Quarto profile, use `args_engine = list(profile = "print")`. Projr also
+accepts `c("--profile", "print")` or `"--profile=print"` in
+`quarto_args` or `pandoc_args`. Specify the profile only once. With
+`docs-collect: false`, use `args_engine = list(output_dir = "site")` or
+either flag form for `--output-dir`. The argument names `output-dir`,
+`quarto-args` and `pandoc-args` also work. Specify each option only
+once. When collecting documents, projr controls the staging directory. A
+project render targets the project root. Select documents with `steps`
+and leave `args_engine$input` unset. An R-only selection runs just those
+scripts. Documents for a different engine render individually in their
+listed positions. Choose one project configuration when both
+`_quarto.yml` and `_bookdown.yml` are present.
 
 When script selection is omitted, projr builds the Quarto or Bookdown
 project using its own settings and then runs top-level R scripts

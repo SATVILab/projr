@@ -121,9 +121,11 @@ projr_build_plan(
   this build. For example,
   `list("prepare.R", list(pipeline = "fit"), "report.qmd")`. Use
   [`character()`](https://rdrr.io/r/base/character.html) to record a
-  build without running steps. Lifecycle hooks remain independent. The
-  default `NULL` uses `build.steps` or automatic discovery. To group
-  independent pipelines, use a step such as
+  build without running steps. Use `"@quarto-project"` to place a
+  complete Quarto project in the sequence, or list its documents to
+  select them. Books keep their appendices. Lifecycle hooks remain
+  independent. The default `NULL` uses `build.steps` or automatic
+  discovery. To group independent pipelines, use a step such as
   `list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))`.
 
 - clear_staging:
@@ -166,7 +168,7 @@ change as build planning evolves.
 project <- tempfile()
 dir.create(project)
 plan <- projr_build_plan("dev", project = project)
-#> Development build in /tmp/RtmpMLjYvM/file1b2c767054bb
+#> Development build in /tmp/RtmpLWhyVJ/file1b33345372e8
 #>   Create _projr.yml with starter settings.
 #>   Version (first build) -> v0.0.0-1
 #>   Build tool installation: ask
@@ -174,12 +176,12 @@ plan <- projr_build_plan("dev", project = project)
 #>   R package install off
 #>   R package snapshot off
 #>   Staging .projr/staging/v0.0.0-1, clear subdirectories except old
-#>   raw-data /tmp/RtmpMLjYvM/file1b2c767054bb/_raw_data (retain)
-#>   cache /tmp/RtmpMLjYvM/file1b2c767054bb/_tmp (retain)
-#>   output /tmp/RtmpMLjYvM/file1b2c767054bb/_output (retain)
-#>     staged at /tmp/RtmpMLjYvM/file1b2c767054bb/.projr/staging/v0.0.0-1/output
-#>   docs /tmp/RtmpMLjYvM/file1b2c767054bb/docs (retain)
-#>     staged at /tmp/RtmpMLjYvM/file1b2c767054bb/.projr/staging/v0.0.0-1/docs
+#>   raw-data /tmp/RtmpLWhyVJ/file1b33345372e8/_raw_data (retain)
+#>   cache /tmp/RtmpLWhyVJ/file1b33345372e8/_tmp (retain)
+#>   output /tmp/RtmpLWhyVJ/file1b33345372e8/_output (retain)
+#>     staged at /tmp/RtmpLWhyVJ/file1b33345372e8/.projr/staging/v0.0.0-1/output
+#>   docs /tmp/RtmpLWhyVJ/file1b33345372e8/docs (retain)
+#>     staged at /tmp/RtmpLWhyVJ/file1b33345372e8/.projr/staging/v0.0.0-1/docs
 #>   Steps from automatic discovery
 #>   Git commits: off
 #>   Scripts and hooks can make additional changes. Interpreter and dependency checks finish during preparation.

@@ -608,10 +608,13 @@ including stage reuse, package preparation and remote deletion.
   Bookdown projects reject explicit repeats of a project document
   because they render each member only once.
 - Build a Quarto or Bookdown project once at the position of its last
-  selected project document. Store selected documents in Quarto’s
-  `project.render` or `book.chapters`, or Bookdown’s `rmd_files`.
-  Standalone documents and R and Python scripts retain their positions
-  around that build.
+  selected project document. Use `"@quarto-project"` alone among scripts
+  for the configured Quarto render. Merge `quarto-project` over active
+  native settings, replacing sequences. Explicit Quarto documents
+  replace `project.render`, book chapters (keep parts and appendices),
+  or manuscript article and notebooks. Restore native files and remove
+  generated configuration after collection or failure. Bookdown uses
+  `rmd_files`.
 - An explicit selection of only R and Python scripts runs those scripts
   without rendering the project. A document for the other engine renders
   as a standalone document. A directory with both project configurations

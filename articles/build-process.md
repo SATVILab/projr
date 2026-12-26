@@ -501,14 +501,14 @@ Build or dev hooks still run in their usual phases.
 
 projr chooses a build engine for each selected script or project.
 
-| Engine            | What runs                                             |
-|-------------------|-------------------------------------------------------|
-| `r`               | A plain R script.                                     |
-| `python`          | A Python (`.py`) script, run with the system Python.  |
-| `rmd`             | R Markdown renders a standalone `.Rmd` file.          |
-| `quarto_document` | Quarto renders a standalone `.qmd` file.              |
-| `quarto_project`  | Quarto renders the project defined by `_quarto.yml`.  |
-| `bookdown`        | Bookdown renders the book defined by `_bookdown.yml`. |
+| Engine | What runs |
+|----|----|
+| `r` | A plain R script. |
+| `python` | A Python (`.py`) script, run with the system Python. |
+| `rmd` | R Markdown renders a standalone `.Rmd` file. |
+| `quarto_document` | Quarto renders a standalone `.qmd` file. |
+| `quarto_project` | Quarto renders the project defined by `_quarto.yml`, `quarto-project` or both. |
+| `bookdown` | Bookdown renders the book defined by `_bookdown.yml`. |
 
 Explicitly selected scripts run in order. A project renders its selected
 documents together at the position of its last selected document. For an

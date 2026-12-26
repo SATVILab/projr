@@ -111,7 +111,11 @@ share one <code>settings.parallel.workers</code> limit.</p>
 script or standalone document twice runs it twice. A repeated project document is an error.
 If a selection includes Quarto or Bookdown project documents, those
 documents render together at the position of the last selected project
-document. The project YAML is restored after rendering and post-build hooks.</p></dd>
+document. Configure Quarto with <code>_quarto.yml</code> or the <code>quarto-project</code>
+mapping in <code>_projr.yml</code> and its profiles. Use <code>"@quarto-project"</code> to place
+the configured render instead of selecting individual documents. Selected
+chapters retain book appendices. Projr restores the project YAML after
+collection and post-output hooks, including on failure.</p></dd>
 
 
 <dt id="arg-args-engine">args_engine<a class="anchor" aria-label="anchor" href="#arg-args-engine"></a></dt>

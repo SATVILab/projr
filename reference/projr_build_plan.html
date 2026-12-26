@@ -183,6 +183,8 @@ exact pipeline-qualified names such as <code>"primary:fit"</code>. The default
 <dt id="arg-steps">steps<a class="anchor" aria-label="anchor" href="#arg-steps"></a></dt>
 <dd><p>Character vector or list. Replace the entire configured sequence
 for this build. For example, <code>list("prepare.R", list(pipeline = "fit"), "report.qmd")</code>. Use <code><a href="https://rdrr.io/r/base/character.html" class="external-link">character()</a></code> to record a build without running steps.
+Use <code>"@quarto-project"</code> to place a complete Quarto project in the sequence,
+or list its documents to select them. Books keep their appendices.
 Lifecycle hooks remain independent. The default <code>NULL</code> uses <code>build.steps</code>
 or automatic discovery. To group independent pipelines, use a step such
 as <code>list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))</code>.</p></dd>
@@ -226,7 +228,7 @@ Its fields may change as build planning evolves.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">project</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">project</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">plan</span> <span class="op">&lt;-</span> <span class="fu">projr_build_plan</span><span class="op">(</span><span class="st">"dev"</span>, project <span class="op">=</span> <span class="va">project</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Development build in /tmp/RtmpMLjYvM/file1b2c767054bb</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Development build in /tmp/RtmpLWhyVJ/file1b33345372e8</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Create _projr.yml with starter settings.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Version (first build) -&gt; v0.0.0-1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Build tool installation: ask</span>
@@ -234,12 +236,12 @@ Its fields may change as build planning evolves.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   R package install off</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   R package snapshot off</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Staging .projr/staging/v0.0.0-1, clear subdirectories except old</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   raw-data /tmp/RtmpMLjYvM/file1b2c767054bb/_raw_data (retain)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   cache /tmp/RtmpMLjYvM/file1b2c767054bb/_tmp (retain)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   output /tmp/RtmpMLjYvM/file1b2c767054bb/_output (retain)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     staged at /tmp/RtmpMLjYvM/file1b2c767054bb/.projr/staging/v0.0.0-1/output</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   docs /tmp/RtmpMLjYvM/file1b2c767054bb/docs (retain)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     staged at /tmp/RtmpMLjYvM/file1b2c767054bb/.projr/staging/v0.0.0-1/docs</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   raw-data /tmp/RtmpLWhyVJ/file1b33345372e8/_raw_data (retain)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   cache /tmp/RtmpLWhyVJ/file1b33345372e8/_tmp (retain)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   output /tmp/RtmpLWhyVJ/file1b33345372e8/_output (retain)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     staged at /tmp/RtmpLWhyVJ/file1b33345372e8/.projr/staging/v0.0.0-1/output</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   docs /tmp/RtmpLWhyVJ/file1b33345372e8/docs (retain)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     staged at /tmp/RtmpLWhyVJ/file1b33345372e8/.projr/staging/v0.0.0-1/docs</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Steps from automatic discovery</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Git commits: off</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Scripts and hooks can make additional changes. Interpreter and dependency checks finish during preparation.</span>
