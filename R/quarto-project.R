@@ -382,7 +382,13 @@
 .quarto_late_render <- function(render) {
   render <- as.character(render %||% "**/*")
   positive <- !startsWith(render, "!")
-  dirs <- positive & dir.exists(.path_resolve_root(sub("^/", "", render)))
+  # A pre-render command may create a literal directory as well as its pages.
+  paths <- .path_resolve_root(sub("^/", "", render))
+  literal <- !grepl("[*?{[]", render)
+  document <- tolower(tools::file_ext(render)) %in% .quarto_extensions
+  dirs <- positive &
+    literal &
+    (dir.exists(paths) | (!document & !file.exists(paths)))
   if (any(dirs)) {
     relative <- sub("^([.]/|/)", "", sub("/$", "", render[dirs]))
     render[dirs] <- paste0("./", relative, "/*")
@@ -457,7 +463,6 @@
 # script generates a chapter. Read resource fields, never navigation labels.
 .quarto_local_assets <- function(config) {
   keys <- c(
-    "brand",
     "css",
     "theme",
     "logo",
@@ -533,6 +538,49 @@
   paths[fs::is_file(paths)]
 }
 
+# A project-level brand can be overridden at the root or disabled entirely.
+# Quarto uses the last nonempty default file and resolves images beside it.
+.quarto_brand_files <- function(config) {
+  brand <- config$brand %||% config$project$brand
+  if (identical(brand, FALSE)) {
+    return(character())
+  }
+  implicit <- is.null(brand) || isTRUE(brand)
+  files <- if (implicit) {
+    defaults <- c("_brand.yml", "_brand.yaml")
+    rev(c(defaults, file.path("_brand", defaults)))
+  } else {
+    unlist(brand, use.names = FALSE)
+  }
+  if (!length(files)) {
+    return(character())
+  }
+  files <- .path_resolve_root(sub("^/", "", files))
+  result <- character()
+  path <- function(x) if (is.list(x)) x$path else x
+  for (file in files[fs::is_file(files)]) {
+    data <- .quarto_read(file)
+    if (implicit && !length(data)) {
+      next
+    }
+    logo <- data$logo
+    sizes <- unlist(logo[c("small", "medium", "large")], use.names = FALSE)
+    images <- lapply(logo$images, path)
+    fonts <- lapply(data$typography$fonts, function(font) {
+      if (identical(font$source, "file")) lapply(font$files, path)
+    })
+    refs <- c(setdiff(sizes, names(images)), unlist(images), unlist(fonts))
+    refs <- refs[!grepl("^[[:alpha:]]+:|^//", refs)]
+    result <- c(result, file)
+    if (length(refs)) {
+      assets <- fs::path_abs(sub("[?#].*$", "", refs), start = dirname(file))
+      result <- c(result, assets[fs::is_file(assets)])
+    }
+    if (implicit) break
+  }
+  unique(result)
+}
+
 .quarto_config_files <- function(profile) {
   main <- .quarto_root_file()
   layers <- .quarto_layers(profile)
@@ -540,9 +588,14 @@
   paths <- c(
     main[file.exists(main)],
     names(layers$layers),
-    .quarto_local_assets(config)
+    .quarto_local_assets(config),
+    .quarto_brand_files(config)
   )
-  resources <- unlist(config$project$resources, use.names = FALSE)
+  resources <- config$project$resources
+  if (identical(config$project$type, "manuscript")) {
+    resources <- c(resources, config$manuscript$resources)
+  }
+  resources <- unlist(resources, use.names = FALSE)
   if (!length(resources)) {
     return(paths)
   }
@@ -596,6 +649,26 @@
 
 # Parse project flags once, before the wrapper and CLI paths diverge.
 .quarto_project_args <- function(args) {
+  # Both positional and partially matched arguments can bind wrapper input.
+  invalid_target <- function() {
+    stop(
+      "Quarto project input must be the project root. Select documents with steps.",
+      call. = FALSE
+    )
+  }
+  keys <- names(args) %||% rep("", length(args))
+  target <- which(startsWith("input", keys))
+  if (length(target)) {
+    input <- args[[target[1L]]]
+    if (
+      length(target) > 1L ||
+        (!is.null(input) &&
+          (!.is_string(input) || !.build_path_excluded(input, ".")))
+    ) {
+      invalid_target()
+    }
+    args <- args[-target]
+  }
   if (sum(names(args) == "output_dir") > 1L) {
     stop("Specify --output-dir only once for a Quarto project.", call. = FALSE)
   }
@@ -640,6 +713,10 @@
       } else {
         output <- value
       }
+    }
+    # Leading bare CLI arguments are also render targets.
+    if (length(flags) && !startsWith(flags[[1L]], "-")) {
+      invalid_target()
     }
     if (length(args[[key]])) args[[key]] <- if (length(flags)) flags
   }

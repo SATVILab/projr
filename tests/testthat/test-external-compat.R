@@ -169,6 +169,7 @@ test_that("a Quarto CLI fallback preserves render settings and renders once", {
   # A project target checked by preflight reaches the fallback exactly once.
   local_mocked_bindings(.build_docs_collect = function() FALSE)
   help <- paste(help, "--output-dir")
+  args$input <- NULL
   project <- .quarto_project_args(args)
   expect_identical(
     .build_native_project_output(

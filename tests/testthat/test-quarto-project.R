@@ -1310,9 +1310,9 @@ test_that("native Quarto pre-render can add wanted pages without reviving exclud
   usethis::with_project(root, quiet = TRUE, force = TRUE, {
     writeLines("directories: {docs: {path: docs}}", "_projr.yml")
     writeLines("# Index", "index.qmd")
-    dir.create("pages")
     writeLines(
       c(
+        "dir.create('pages', showWarnings = FALSE)",
         "writeLines('# Draft', 'draft.qmd')",
         "writeLines('# Public', 'pages/public.qmd')",
         "writeLines('# Private', 'pages/draft.qmd')"
@@ -1325,7 +1325,7 @@ test_that("native Quarto pre-render can add wanted pages without reviving exclud
       "  render: [index.qmd, '*']",
       "  render: [index.qmd, '**/*']"
     )) {
-      unlink(c("draft.qmd", "pages/public.qmd", "pages/draft.qmd"))
+      unlink(c("draft.qmd", "pages"), recursive = TRUE)
       writeLines(
         c(
           "# keep",
@@ -1452,5 +1452,136 @@ test_that("projr setters retain Quarto booleans and labels", {
       )
       restore()
     }
+  })
+})
+
+test_that("active Quarto brand assets survive output cleanup", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Hello", "index.qmd")
+    writeLines("<svg/>", "docs/logo.svg")
+    writeLines("logo: {medium: docs/logo.svg}", "_brand.yml")
+    config <- c(
+      "build: {git: false, clear-output: pre}",
+      "directories: {docs: {path: docs}}",
+      "quarto-project:",
+      "  website: {title: MyShop, navbar: {left: [index.qmd]}}"
+    )
+    for (brand in c("", ", brand: _brand.yml")) {
+      writeLines(
+        c(
+          config,
+          paste0("  project: {type: website, render: [index.qmd]", brand, "}")
+        ),
+        "_projr.yml"
+      )
+      expect_error(projr_build_plan("patch"), "docs/logo.svg")
+      expect_error(projr_build_patch(project = root), "docs/logo.svg")
+      expect_identical(readLines("docs/logo.svg"), "<svg/>")
+    }
+    dir.create("_brand")
+    writeLines(
+      c(
+        "logo:",
+        "  images: {mark: {path: ../docs/logo.svg, alt: ../docs/label.svg}}",
+        "  medium: {light: mark, dark: ../docs/dark.svg}",
+        "typography:",
+        "  fonts: [{family: MyFont, source: file, files: [{path: ../docs/face.woff}]}]"
+      ),
+      "_brand/_brand.yaml"
+    )
+    file.create("docs/label.svg", "docs/dark.svg", "docs/face.woff")
+    for (brand in list(TRUE, list(light = "_brand/_brand.yaml"))) {
+      expect_setequal(
+        basename(.quarto_brand_files(list(brand = brand))),
+        c("_brand.yaml", "logo.svg", "dark.svg", "face.woff")
+      )
+    }
+    expect_length(
+      .quarto_brand_files(list(
+        brand = FALSE,
+        project = list(brand = "_brand.yml")
+      )),
+      0L
+    )
+  })
+})
+
+test_that("manuscript resources are protected before notebook generation", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Article", "main.qmd")
+    writeLines("original", "docs/data.csv")
+    writeLines("writeLines('# Notebook', 'generated.qmd')", "prepare.R")
+    writeLines(
+      c(
+        "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project']}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project:",
+        "  project: {type: manuscript}",
+        "  manuscript: {article: main.qmd, notebooks: [generated.qmd], resources: [docs/data.csv]}"
+      ),
+      "_projr.yml"
+    )
+    expect_error(projr_build_plan("patch"), "docs/data.csv")
+    expect_error(
+      .quarto_check_before_clear(
+        list(r = "prepare.R", quarto_project = NULL),
+        NULL
+      ),
+      "docs/data.csv"
+    )
+    expect_error(projr_build_patch(project = root), "docs/data.csv")
+    expect_false(file.exists("generated.qmd"))
+    expect_identical(readLines("docs/data.csv"), "original")
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      writeLines("# Notebook", "generated.qmd")
+      engines <- list(quarto_project = NULL)
+      restore <- .build_engines_backup_project(engines)
+      .build_engines_override_project(engines, restore)
+      resources <- .build_quarto_project_inspect()$files$resources
+      restore()
+      expect_true("data.csv" %in% basename(resources))
+    }
+  })
+})
+
+test_that("Quarto project options cannot replace the selected render target", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("pages")
+    writeLines("# Index", "index.qmd")
+    writeLines("# Required", "pages/required.qmd")
+    writeLines(
+      c(
+        "build: {git: false}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project: {project: {type: website}}"
+      ),
+      "_projr.yml"
+    )
+    steps <- c("index.qmd", "pages/required.qmd")
+    for (options in list(
+      list(input = "index.qmd"),
+      list(quarto_project = list(input = "pages")),
+      list(inp = "index.qmd"),
+      list("index.qmd"),
+      list(quarto_args = "index.qmd"),
+      list(pandoc_args = "index.qmd")
+    )) {
+      expect_error(
+        projr_build_plan("dev", steps = steps, args_engine = options),
+        "input must be the project root"
+      )
+      expect_error(
+        projr_build_dev(project = root, steps = steps, args_engine = options),
+        "input must be the project root"
+      )
+      expect_false(file.exists("VERSION"))
+    }
+    expect_length(.quarto_project_args(list(input = ".")), 0L)
+    expect_length(.quarto_project_args(list(input = root)), 0L)
   })
 })

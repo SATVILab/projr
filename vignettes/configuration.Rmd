@@ -539,8 +539,9 @@ pages linked from the book footer and a root `404.qmd` if present. Projr
 removes excluded footer links. If Quarto still includes an excluded page,
 such as its automatic 404 page, projr stops before rendering the book.
 Keep source documents, active Quarto metadata files, stylesheets, logos,
-render scripts, brand files, linked downloads and `project.resources` outside
-directories that the build clears.
+render scripts, brand files and their images and fonts, linked downloads,
+`project.resources` and `manuscript.resources` outside directories that the
+build clears.
 
 For a one-off Quarto profile, use `args_engine = list(profile = "print")`.
 Projr also accepts `c("--profile", "print")` or `"--profile=print"` in
@@ -548,6 +549,8 @@ Projr also accepts `c("--profile", "print")` or `"--profile=print"` in
 `docs-collect: false`, use `args_engine = list(output_dir = "site")` or
 either flag form for `--output-dir`. Specify the output directory only once.
 When collecting documents, projr controls the staging directory.
+A project render targets the project root. Select documents with `steps`
+and leave `args_engine$input` unset.
 An R-only selection runs just those scripts. Documents for a different engine
 render individually in their listed positions. Choose one project configuration
 when both `_quarto.yml` and `_bookdown.yml` are present.
