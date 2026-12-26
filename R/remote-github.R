@@ -207,7 +207,7 @@
       )
     } else {
       .cli_debug(
-        "GitHub release: Could not confirm existence of GitHub release '{tag}' after waiting", # nolint
+        "GitHub release: Could not confirm existence of GitHub release '{tag}' after waiting" # nolint
       )
     }
   }
@@ -345,7 +345,7 @@
   tag <- remote[["tag"]] # nolint
   if (!grepl("-empty\\.zip$", fn)) {
     .cli_debug(
-      "GitHub release: Asset '{fn}' in release '{tag}' is not an empty asset, will not remove.", # nolint
+      "GitHub release: Asset '{fn}' in release '{tag}' is not an empty asset, will not remove." # nolint
     )
     return(invisible(FALSE))
   }
@@ -633,7 +633,7 @@
   ) {
     fn <- remote[["fn"]]
     .cli_debug(
-      "GitHub release: Asset '{fn}' not found in tag '{tag}', so no need to delete.", # nolint
+      "GitHub release: Asset '{fn}' not found in tag '{tag}', so no need to delete." # nolint
     )
     return(invisible(FALSE))
   }
