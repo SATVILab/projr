@@ -41,10 +41,14 @@ in a slash.
 }
 \details{
 Git exceptions start with \code{!} and follow the managed section. Git may
-still ignore files under an excluded parent directory. The Git helpers
+still ignore files under an excluded parent directory. The Git-only helpers
 accept an optional \code{!} prefix and a \verb{/**} suffix for directories.
 A Git exception must name a target after removing these markers.
 The combined helpers check every target before editing either file.
+They reject leading \code{!}, backslashes and Git wildcard characters, and
+anchor file exceptions to the project root so a basename cannot expose
+files in other directories. A valid Git exception can still be added
+when no matching R rule can be removed.
 
 R combines all exclusions in \code{.Rbuildignore}. An exception cannot override
 another rule. The R helpers remove exact manual rules written by

@@ -286,7 +286,7 @@ test_that("projr_unignore_manual works", {
 
       # Check .gitignore has the unignore patterns
       gitignore <- readLines(".gitignore")
-      expect_true(any(grepl("!important.txt", gitignore)))
+      expect_true(any(grepl("!/important.txt", gitignore)))
       expect_true(any(grepl("!important_dir/\\*\\*", gitignore)))
 
       # Check .Rbuildignore
@@ -331,7 +331,7 @@ test_that("projr_unignore_manual_file works", {
 
       # Check .gitignore
       gitignore <- readLines(".gitignore")
-      expect_true(any(grepl("!special_file.txt", gitignore)))
+      expect_true(any(grepl("!/special_file.txt", gitignore)))
     }
   )
 })

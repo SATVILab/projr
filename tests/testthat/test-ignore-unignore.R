@@ -33,7 +33,7 @@ test_that("projr_unignore_manual handles empty strings", {
 
       # Check that only valid.txt was added
       gitignore <- readLines(".gitignore")
-      expect_true(any(grepl("!valid.txt", gitignore)))
+      expect_true(any(grepl("!/valid.txt", gitignore)))
     }
   )
 })
@@ -99,8 +99,8 @@ test_that("projr_unignore_manual distinguishes files and directories", {
       # Check .gitignore
       gitignore <- readLines(".gitignore")
       # File should not have /**
-      expect_true(any(grepl("!myfile.txt", gitignore, fixed = TRUE)))
-      expect_false(any(grepl("!myfile.txt/**", gitignore, fixed = TRUE)))
+      expect_true(any(grepl("!/myfile.txt", gitignore, fixed = TRUE)))
+      expect_false(any(grepl("!/myfile.txt/**", gitignore, fixed = TRUE)))
       # Directory should have /**
       expect_true(any(grepl("!mydir/**", gitignore, fixed = TRUE)))
     }
@@ -182,8 +182,8 @@ test_that("projr_unignore_manual handles nonexistent paths", {
 
       # Check .gitignore - should NOT have /** (treated as file)
       gitignore <- readLines(".gitignore")
-      expect_true(any(grepl("!nonexistent.log", gitignore)))
-      expect_false(any(grepl("!nonexistent.log/\\*\\*", gitignore)))
+      expect_true(any(grepl("!/nonexistent.log", gitignore)))
+      expect_false(any(grepl("!/nonexistent.log/\\*\\*", gitignore)))
     }
   )
 })
@@ -720,12 +720,12 @@ test_that("projr_unignore_manual works with mixed existing and nonexistent paths
       gitignore <- readLines(".gitignore")
 
       # Existing file should be unignored without /**
-      expect_true(any(grepl("!existing.txt", gitignore)))
-      expect_false(any(grepl("!existing.txt/\\*\\*", gitignore)))
+      expect_true(any(grepl("!/existing.txt", gitignore)))
+      expect_false(any(grepl("!/existing.txt/\\*\\*", gitignore)))
 
       # Nonexistent file (no trailing slash) should be unignored without /**
-      expect_true(any(grepl("!nonexistent.log", gitignore)))
-      expect_false(any(grepl("!nonexistent.log/\\*\\*", gitignore)))
+      expect_true(any(grepl("!/nonexistent.log", gitignore)))
+      expect_false(any(grepl("!/nonexistent.log/\\*\\*", gitignore)))
 
       # Nonexistent path with trailing slash should be treated as directory
       # Should have /** pattern
@@ -760,7 +760,7 @@ test_that("projr_unignore_manual is idempotent", {
 
       # Check that it only appears once in the manual section
       gitignore <- readLines(".gitignore")
-      count <- sum(gitignore == "!test.txt")
+      count <- sum(gitignore == "!/test.txt")
       expect_equal(count, 1)
     }
   )
@@ -939,5 +939,70 @@ test_that("empty Git directory exceptions cannot expose unrelated files", {
     expect_true(projr_unignore_manual_dir_git(c("!docs/**", "!!figures/")))
     expect_true(all(c("!docs/**", "!figures/**") %in% readLines(".gitignore")))
     expect_identical(visible(), "")
+  })
+})
+
+test_that("combined exceptions target only literal project paths", {
+  skip_if_not(nzchar(Sys.which("git")))
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    processx::run("git", c("init", "--quiet"))
+    writeLines("build: {git: false}", "_projr.yml")
+    dirs <- c("!private", "private", "raw[1]", "raw1")
+    for (dir in dirs) {
+      dir.create(dir)
+      file.create(file.path(dir, "report.csv"))
+    }
+    file.create("report.csv")
+    writeLines(
+      c(
+        "\\!private/**",
+        "private/**",
+        "raw\\[1\\]/**",
+        "raw1/**",
+        "report.csv"
+      ),
+      ".gitignore"
+    )
+    projr_ignore_dir_rbuild("!private/")
+    projr_ignore_file_rbuild("report.csv")
+    rules <- function() {
+      lapply(c(".gitignore", ".Rbuildignore"), function(path) {
+        readBin(path, "raw", file.size(path))
+      })
+    }
+    visible <- function() {
+      processx::run(
+        "git",
+        c("ls-files", "--others", "--exclude-standard", "--", "*.csv")
+      )$stdout
+    }
+    before <- rules()
+    expect_identical(visible(), "")
+    for (path in c(
+      "!private/",
+      "raw[1]/",
+      "*/",
+      "raw?/",
+      "raw]/",
+      "raw\\1",
+      "a\nb",
+      "a\rb",
+      "./private",
+      "private/../raw1",
+      "raw+"
+    )) {
+      expect_false(projr_unignore_manual(path))
+      selection <- c("report.csv", path)
+      expect_false(projr_unignore_manual(selection))
+      expect_false(projr_unignore_manual_dir(selection))
+      expect_false(projr_unignore_manual_file(selection))
+      expect_identical(rules(), before)
+      expect_identical(visible(), "")
+    }
+    expect_true(projr_unignore_manual("report.csv"))
+    expect_identical(visible(), "report.csv\n")
+    expect_true(projr_unignore_manual_dir_git("!private/"))
+    expect_match(visible(), "private/report.csv", fixed = TRUE)
   })
 })

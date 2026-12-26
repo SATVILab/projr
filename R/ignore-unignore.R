@@ -8,10 +8,14 @@
 #'
 #' @details
 #' Git exceptions start with `!` and follow the managed section. Git may
-#' still ignore files under an excluded parent directory. The Git helpers
+#' still ignore files under an excluded parent directory. The Git-only helpers
 #' accept an optional `!` prefix and a `/**` suffix for directories.
 #' A Git exception must name a target after removing these markers.
 #' The combined helpers check every target before editing either file.
+#' They reject leading `!`, backslashes and Git wildcard characters, and
+#' anchor file exceptions to the project root so a basename cannot expose
+#' files in other directories. A valid Git exception can still be added
+#' when no matching R rule can be removed.
 #'
 #' R combines all exclusions in `.Rbuildignore`. An exception cannot override
 #' another rule. The R helpers remove exact manual rules written by
@@ -56,36 +60,19 @@
 #' setwd(old_wd)
 #' unlink(dir, recursive = TRUE)
 projr_unignore_manual <- function(unignore) {
-  unignore <- setdiff(unignore, "")
-  if (!.unignore_valid_paths(unignore) || .unignore_empty_target(unignore)) {
-    return(invisible(FALSE))
-  }
-  directory <- fs::is_dir(.path_get(unignore)) | endsWith(unignore, "/")
-  projr_unignore_manual_file_git(unignore[!directory])
-  projr_unignore_manual_dir_git(unignore[directory])
-  .unignore_manual_rbuild(unignore, directory)
+  .unignore_manual(unignore, directory = NULL, git = TRUE)
 }
 
 #' @rdname projr_unignore_manual
 #' @export
 projr_unignore_manual_dir <- function(unignore) {
-  unignore <- setdiff(unignore, "")
-  if (!.unignore_valid_paths(unignore) || .unignore_empty_target(unignore)) {
-    return(invisible(FALSE))
-  }
-  projr_unignore_manual_dir_git(unignore)
-  projr_unignore_manual_dir_rbuild(unignore)
+  .unignore_manual(unignore, directory = TRUE, git = TRUE)
 }
 
 #' @rdname projr_unignore_manual
 #' @export
 projr_unignore_manual_file <- function(unignore) {
-  unignore <- setdiff(unignore, "")
-  if (!.unignore_valid_paths(unignore) || .unignore_empty_target(unignore)) {
-    return(invisible(FALSE))
-  }
-  projr_unignore_manual_file_git(unignore)
-  projr_unignore_manual_file_rbuild(unignore)
+  .unignore_manual(unignore, directory = FALSE, git = TRUE)
 }
 
 #' @rdname projr_unignore_manual
@@ -118,13 +105,13 @@ projr_unignore_manual_dir_git <- function(unignore) {
 #' @rdname projr_unignore_manual
 #' @export
 projr_unignore_manual_file_rbuild <- function(unignore) {
-  .unignore_manual_rbuild(unignore, directory = FALSE)
+  .unignore_manual(unignore, directory = FALSE)
 }
 
 #' @rdname projr_unignore_manual
 #' @export
 projr_unignore_manual_dir_rbuild <- function(unignore) {
-  .unignore_manual_rbuild(unignore, directory = TRUE)
+  .unignore_manual(unignore, directory = TRUE)
 }
 
 # Git strips trailing spaces, so even "!/** " exposes unrelated files.
@@ -132,13 +119,13 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
   any(grepl("^!*(/|/\\*\\*)* *$", paths))
 }
 
-.unignore_valid_paths <- function(paths) {
-  .is_chr(paths) && !any(grepl("^[[:space:]]|[[:space:]]/*$", paths))
-}
-
-.unignore_manual_rbuild <- function(unignore, directory) {
+.unignore_manual <- function(unignore, directory, git = FALSE) {
   unignore <- setdiff(unignore, "")
-  if (!.unignore_valid_paths(unignore)) {
+  if (
+    !.is_chr(unignore) ||
+      any(grepl("^[[:space:]]|[[:space:]]/*$|[\r\n]", unignore)) ||
+      (git && any(grepl("^!|[][?*\\\\]", unignore)))
+  ) {
     return(invisible(FALSE))
   }
   paths <- sub("/+$", "", unignore)
@@ -148,7 +135,6 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
   if (
     any(
       !nzchar(paths) |
-        grepl("[\r\n]", paths) |
         fs::is_absolute_path(paths) |
         paths != fs::path_norm(paths) |
         grepl("^\\.\\.?(/|$)", paths) |
@@ -156,6 +142,15 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
     )
   ) {
     return(invisible(FALSE))
+  }
+  if (git) {
+    if (is.null(directory)) {
+      directory <- fs::is_dir(.path_get(paths)) | endsWith(unignore, "/")
+    }
+    # Git already anchors paths containing a slash.
+    files <- sub("^([^/]+)$", "/\\1", paths[!directory])
+    projr_unignore_manual_file_git(files)
+    projr_unignore_manual_dir_git(paths[directory])
   }
   path <- .path_get(".Rbuildignore")
   lines <- .ignore_path_read(path)
