@@ -516,7 +516,19 @@ When a website step names an existing file such as `report[1].qmd`,
 projr selects that exact file. For book and manuscript steps, rename
 documents whose names Quarto would expand as patterns.
 
-Use a quoted step to place the configured project between scripts.
+Use a quoted step to render the project once between scripts. Without
+`_quarto.yml`, `_quarto.yaml` or a `quarto-project` mapping, the marker
+creates a temporary project with `project: {type: default}`. Quarto discovers
+the documents. In this temporary project, projr runs the selected R and
+Python scripts and keeps them out of the render even if they contain
+notebook cells (`# %%`). Omit the marker in an unconfigured project to keep
+rendering standalone documents.
+
+The offline preview lists local document candidates without running Quarto.
+It can miss notebooks stored as scripts or list intermediate files that
+Quarto skips. Quarto discovers the actual inputs at render time. Projr
+applies exclusions such as `"!draft.jl"` to those inputs.
+
 Projr checks Quarto document exclusions again at that step. For example,
 `steps: [prepare.R, "@quarto-project", "!draft.qmd"]` skips `draft.qmd`
 even when `prepare.R` creates it during the build. For websites and default
@@ -526,11 +538,13 @@ document patterns such as `"*.qmd"`. A pattern matching a directory can
 cause Quarto to include all its pages, even those excluded individually.
 
 ```yaml
+directories:
+  docs: {path: docs}
 build:
   steps: [prepare.R, "@quarto-project", summarise.R]
 ```
 
-Alternatively, select individual project documents in place of that step.
+With a configured project, you can also select individual documents in place of that step.
 
 ```yaml
 build:

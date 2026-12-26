@@ -264,19 +264,30 @@
     }
     return(unique(as.character(c(.path_resolve_root(article), inputs))))
   }
-  if (!is.null(yml$project$render) && !identical(yml$project$type, "book")) {
-    if (!length(render)) {
-      return(character())
-    }
-    yml$project$render <- NULL
-    return(.quarto_render_files(render, .build_quarto_project_files(yml)))
-  }
   if (identical(yml$project$type, "book")) {
     return(.quarto_book_inputs(yml))
   }
+  if (is.null(yml$project$render)) {
+    return(.quarto_discover_files(yml))
+  }
+  if (!length(render)) {
+    return(character())
+  }
+  .quarto_render_files(render, .quarto_discover_files(yml, render))
+}
+
+.quarto_discover_files <- function(yml, render = character()) {
   root <- .path_get()
-  directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
-  directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
+  directories <- list.dirs(root, recursive = FALSE)
+  # Walk a directory link only when it was explicitly selected.
+  explicit <- !startsWith(render, "!") &
+    (!grepl("[*?{[]", render) | grepl("^([.]/|/)", render))
+  selected <- sub("/.*", "", sub("^([.]/|/)", "", render[explicit]))
+  names <- basename(directories)
+  skip <- grepl("^[._]|^(renv|env|venv|rsconnect|packrat|node_modules)$", names)
+  directories <- directories[
+    names %in% selected | !(skip | fs::is_link(directories))
+  ]
   # Collection redirects Quarto to staging. The authored output directory
   # is then eligible for discovery and may contain sources we must protect.
   output_dir <- if (.build_docs_collect()) {
@@ -302,14 +313,15 @@
       )
     ]
   }
+  # fs does not follow nested directory links, including cycles.
   documents <- function(paths, recursive) {
-    list.files(
+    as.character(fs::dir_ls(
       paths,
-      pattern = paste0("[.](", paste(.quarto_extensions, collapse = "|"), ")$"),
+      regexp = paste0("[.](", paste(.quarto_extensions, collapse = "|"), ")$"),
       ignore.case = TRUE,
-      full.names = TRUE,
-      recursive = recursive
-    )
+      type = c("file", "symlink"),
+      recurse = recursive
+    ))
   }
   inputs <- c(documents(root, FALSE), documents(directories, TRUE))
   if (length(inputs) && .is_string(output_dir)) {
@@ -460,6 +472,8 @@
     return(engines)
   }
 
+  # Check after hooks but before creating the temporary root.
+  implicit <- project == "quarto_project" && !.quarto_project_present()
   if (project == "quarto_project") {
     .quarto_override(
       engines[["quarto_project"]],
@@ -469,15 +483,16 @@
     )
   }
   patterns <- attr(engines, "excluded_documents", exact = TRUE)
-  if (length(patterns)) {
-    excluded <- .project_excluded_documents(engines)
+  if (implicit || length(patterns)) {
+    excluded <- .project_excluded_documents(engines) %||% character()
     excluded <- as.character(fs::path_rel(excluded, start = .path_get()))
     render <- if (project == "quarto_project") {
       .build_quarto_exclude(
         excluded,
         restore,
         quarto_profile,
-        if (is.null(engines[["quarto_project"]])) patterns
+        if (is.null(engines[["quarto_project"]])) patterns,
+        implicit = implicit
       )
     } else {
       .build_bookdown_exclude(excluded)
@@ -502,7 +517,13 @@
   invisible(engines)
 }
 
-.build_quarto_exclude <- function(excluded, restore, profile, patterns = NULL) {
+.build_quarto_exclude <- function(
+  excluded,
+  restore,
+  profile,
+  patterns = NULL,
+  implicit = FALSE
+) {
   # Ask Quarto which files the project would render, including nested inputs and globs.
   root <- .path_get()
   inspection <- .build_quarto_project_inspect(profile)
@@ -511,6 +532,12 @@
     as.character(unlist(inputs, use.names = FALSE)),
     start = root
   ))
+  # Quarto recognizes percent notebooks in scripts already owned by projr.
+  if (implicit) {
+    scripts <- tolower(tools::file_ext(inputs)) %in% c("r", "py")
+    excluded <- c(excluded, inputs[scripts])
+    patterns <- c(patterns, "!**/*.[rR]", "!**/*.[pP][yY]")
+  }
   project <- inspection$config$project
   manuscript <- identical(project$type, "manuscript")
   book <- identical(project$type, "book")
@@ -522,7 +549,7 @@
   if (!any(drop) && !late) {
     return(TRUE)
   }
-  if (any(drop) && all(drop)) {
+  if (!late && any(drop) && all(drop)) {
     return(FALSE)
   }
   inputs <- inputs[!drop]

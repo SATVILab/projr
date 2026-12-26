@@ -70,7 +70,7 @@ test_that("the project marker orders one render and conflicts with selected docu
     )
     file.create("prepare.R", "after.R", "index.qmd")
     steps <- .scripts_get(NULL, "patch", NULL)
-    expect_error(.engines_get(steps), "requires a Quarto project")
+    expect_identical(names(.engines_get(steps)), c("r", "quarto_project", "r"))
     writeLines(
       c(
         "quarto-project:",

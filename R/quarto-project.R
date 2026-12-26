@@ -13,8 +13,10 @@
   "bool#no" = function(x) if (tolower(x) == "false") FALSE else x
 )
 
-.quarto_project_present <- function() {
-  file.exists(.quarto_root_file()) ||
+.quarto_project_present <- function(scripts = NULL) {
+  "@quarto-project" %in%
+    scripts ||
+    file.exists(.quarto_root_file()) ||
     !is.null(.config_current(required = FALSE)$merged[["quarto-project"]])
 }
 
@@ -60,6 +62,10 @@
   local <- utils::head(local[file.exists(local)], 1L)
   config <- .config_current()
   settings <- config$merged[["quarto-project"]]
+  # Only an explicit marker selects a project without either configuration.
+  if (!file.exists(main) && is.null(settings)) {
+    settings <- list(project = list(type = "default"))
+  }
   if (length(config$quarto_output)) {
     settings$project[["output-dir"]] <- config$quarto_output
   }
@@ -366,7 +372,8 @@
 
 # Inspection sees the authored output directory until the build stages it.
 .quarto_inspect_matches_build <- function(profile) {
-  is.null(.config_current()$quarto_output) &&
+  file.exists(.quarto_root_file()) &&
+    is.null(.config_current()$quarto_output) &&
     is.null(.yml_get(NULL)[["quarto-project"]]) &&
     (!.build_docs_collect() ||
       is.null(.build_quarto_project_config(profile)$project[["output-dir"]]))

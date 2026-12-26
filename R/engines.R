@@ -9,13 +9,17 @@
 
 .standalone_document_engines <- function() unname(.document_engines)
 
-.engines_get <- function(scripts = NULL, quarto_profile = NULL) {
+.engines_get <- function(
+  scripts = NULL,
+  quarto_profile = NULL,
+  quarto_project = .quarto_project_present(scripts)
+) {
   if (!is.null(scripts) && !length(scripts)) {
     return(list())
   }
 
   project <- c(
-    if (.quarto_project_present()) "quarto_project",
+    if (quarto_project) "quarto_project",
     if (file.exists(.path_get("_bookdown.yml"))) "bookdown"
   )
   if (length(project) > 1L) {
@@ -46,9 +50,6 @@
   engines <- unname(engine_by_extension[extensions])
   marker <- which(scripts == "@quarto-project")
   if (length(marker)) {
-    if (!identical(project, "quarto_project")) {
-      stop("@quarto-project requires a Quarto project.", call. = FALSE)
-    }
     if (length(marker) > 1L || any(extensions %in% c("qmd", "ipynb"))) {
       stop(
         "Use @quarto-project once and without explicit Quarto documents.",
@@ -154,7 +155,10 @@
       steps <- steps[setdiff(seq_along(steps), utils::head(chapters, -1L))]
     }
   }
-  if (length(excluded) && any(names(steps) %in% project)) {
+  # Quarto decides which files are renderable, including notebook scripts.
+  if (length(marker) && length(excluded)) {
+    attr(steps, "excluded_documents") <- excluded
+  } else if (length(excluded) && any(names(steps) %in% project)) {
     types <- if (project == "bookdown") {
       c("rmd", "md")
     } else {

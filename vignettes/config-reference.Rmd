@@ -442,7 +442,7 @@ These keys apply to production builds unless the notes say otherwise.
 |---|---|---|---|
 | `build.r-packages.restore` | `true`, `false` | `false` | Restore locked R packages before analysis. |
 | `build.r-packages.install` | `true`, `false` | `false` | Discover and install missing dependencies after any restore. |
-| `build.steps` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` skips all scripts, documents and pipelines. To position the configured Quarto render, use `"@quarto-project"` once without individual Quarto documents. Also used by development builds without `dev.steps`. |
+| `build.steps` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` skips all scripts, documents and pipelines. Use `"@quarto-project"` once without individual Quarto documents to render the configured project or a temporary default project. Also used by development builds without `dev.steps`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
 | `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
 | `build.hooks.post` | As `pre` | None | Runs after the build is published, with the project at the completed build version. A failure here is reported but does not fail the build. |
