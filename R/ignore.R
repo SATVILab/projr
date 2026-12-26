@@ -24,6 +24,24 @@
   )
 }
 
+.ignore_path_lines <- function(text, path) {
+  if (
+    basename(path) == ".gitignore" &&
+      grepl("\r(?!\n)", text, perl = TRUE, useBytes = TRUE)
+  ) {
+    stop(
+      "Git cannot separate rules at a bare CR in .gitignore. Convert line endings to LF or CRLF before updating it.",
+      call. = FALSE
+    )
+  }
+  strsplit(
+    text,
+    "(?<=\\n)|(?<=\\r)(?!\\n)",
+    perl = TRUE,
+    useBytes = TRUE
+  )[[1L]]
+}
+
 # read the content of the specified file
 .ignore_path_read <- function(path) {
   if (!file.exists(path)) {
@@ -41,12 +59,7 @@
     return(character(0))
   }
   text <- rawToChar(raw_bytes)
-  lines <- strsplit(
-    text,
-    "(?<=\\n)|(?<=\\r)(?!\\n)",
-    perl = TRUE,
-    useBytes = TRUE
-  )[[1L]]
+  lines <- .ignore_path_lines(text, path)
   sub("[\\r\\n]+$", "", lines, perl = TRUE, useBytes = TRUE)
 }
 
@@ -193,12 +206,7 @@
   bom <- as.raw(c(0xef, 0xbb, 0xbf))
   has_bom <- identical(utils::head(original, 3L), bom)
   text <- rawToChar(if (has_bom) utils::tail(original, -3L) else original)
-  lines <- strsplit(
-    text,
-    "(?<=\\n)|(?<=\\r)(?!\\n)",
-    perl = TRUE,
-    useBytes = TRUE
-  )[[1L]]
+  lines <- .ignore_path_lines(text, path)
   old <- sub("[\\r\\n]+$", "", lines, perl = TRUE, useBytes = TRUE)
   endings <- sub("^[^\\r\\n]*", "", lines, perl = TRUE, useBytes = TRUE)
   eol <- if (any(nzchar(endings))) endings[which(nzchar(endings))[1L]] else "\n"
