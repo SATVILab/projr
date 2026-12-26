@@ -8,7 +8,10 @@
 #'
 #' @details
 #' Git exceptions start with `!` and follow the managed section. Git may
-#' still ignore files under an excluded parent directory.
+#' still ignore files under an excluded parent directory. The Git helpers
+#' accept an optional `!` prefix and a `/**` suffix for directories.
+#' A Git exception must name a target after removing these markers.
+#' The combined helpers check every target before editing either file.
 #'
 #' R combines all exclusions in `.Rbuildignore`. An exception cannot override
 #' another rule. The R helpers remove exact manual rules written by
@@ -54,7 +57,7 @@
 #' unlink(dir, recursive = TRUE)
 projr_unignore_manual <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.unignore_valid_paths(unignore)) {
+  if (!.unignore_valid_paths(unignore) || .unignore_empty_target(unignore)) {
     return(invisible(FALSE))
   }
   directory <- fs::is_dir(.path_get(unignore)) | endsWith(unignore, "/")
@@ -67,7 +70,7 @@ projr_unignore_manual <- function(unignore) {
 #' @export
 projr_unignore_manual_dir <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.unignore_valid_paths(unignore)) {
+  if (!.unignore_valid_paths(unignore) || .unignore_empty_target(unignore)) {
     return(invisible(FALSE))
   }
   projr_unignore_manual_dir_git(unignore)
@@ -78,7 +81,7 @@ projr_unignore_manual_dir <- function(unignore) {
 #' @export
 projr_unignore_manual_file <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.unignore_valid_paths(unignore)) {
+  if (!.unignore_valid_paths(unignore) || .unignore_empty_target(unignore)) {
     return(invisible(FALSE))
   }
   projr_unignore_manual_file_git(unignore)
@@ -89,7 +92,7 @@ projr_unignore_manual_file <- function(unignore) {
 #' @export
 projr_unignore_manual_file_git <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.is_chr(unignore)) {
+  if (!.is_chr(unignore) || .unignore_empty_target(unignore)) {
     return(invisible(FALSE))
   }
   # Remove any existing "!" to avoid duplication, then prepend it
@@ -102,7 +105,7 @@ projr_unignore_manual_file_git <- function(unignore) {
 #' @export
 projr_unignore_manual_dir_git <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.is_chr(unignore)) {
+  if (!.is_chr(unignore) || .unignore_empty_target(unignore)) {
     return(invisible(FALSE))
   }
   unignore <- paste0(sub("/+(\\*\\*)?$", "", unignore), "/**")
@@ -122,6 +125,11 @@ projr_unignore_manual_file_rbuild <- function(unignore) {
 #' @export
 projr_unignore_manual_dir_rbuild <- function(unignore) {
   .unignore_manual_rbuild(unignore, directory = TRUE)
+}
+
+# Git strips trailing spaces, so even "!/** " exposes unrelated files.
+.unignore_empty_target <- function(paths) {
+  any(grepl("^!*(/|/\\*\\*)* *$", paths))
 }
 
 .unignore_valid_paths <- function(paths) {

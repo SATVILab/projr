@@ -896,3 +896,48 @@ test_that("whitespace never selects another file for unignoring", {
     expect_identical(rules(), before)
   })
 })
+
+test_that("empty Git directory exceptions cannot expose unrelated files", {
+  skip_if_not(nzchar(Sys.which("git")))
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    processx::run("git", c("init", "--quiet"))
+    writeLines("build: {git: false}", "_projr.yml")
+    writeLines("private.csv", ".gitignore")
+    file.create("private.csv")
+    dir.create("!")
+    projr_ignore_dir_rbuild("!/")
+    rules <- function() lapply(c(".gitignore", ".Rbuildignore"), readLines)
+    before <- rules()
+    visible <- function() {
+      processx::run(
+        "git",
+        c("ls-files", "--others", "--exclude-standard", "--", "private.csv")
+      )$stdout
+    }
+    expect_identical(visible(), "")
+    for (path in c(
+      "/",
+      "!/",
+      "!",
+      "///",
+      "!!!///",
+      "/**",
+      "!!/**",
+      "!/**/",
+      "!/** "
+    )) {
+      expect_false(projr_unignore_manual(path))
+      expect_false(projr_unignore_manual(c("notes.txt", path)))
+      expect_false(projr_unignore_manual_dir(c("docs", path)))
+      expect_false(projr_unignore_manual_file(c("notes.txt", path)))
+      expect_false(projr_unignore_manual_dir_git(c("docs", path)))
+      expect_false(projr_unignore_manual_file_git(c("notes.txt", path)))
+      expect_identical(rules(), before)
+      expect_identical(visible(), "")
+    }
+    expect_true(projr_unignore_manual_dir_git(c("!docs/**", "!!figures/")))
+    expect_true(all(c("!docs/**", "!figures/**") %in% readLines(".gitignore")))
+    expect_identical(visible(), "")
+  })
+})
