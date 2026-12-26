@@ -68,6 +68,7 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
       )
 
       # Add latest remote for cache
+      .yml_dir_nm_set_hash(TRUE, "cache", "default")
       projr_yml_dest_add_local(
         title = "cache-latest",
         content = "cache",
@@ -81,7 +82,7 @@ test_that("comprehensive workflow: bookdown to quarto with remotes, hooks, clone
       v2 <- projr_version_get()
       expect_identical(v2, "0.0.2")
       expect_true(dir.exists("_archive/raw/raw-data/v0.0.2"))
-      expect_true(dir.exists("_archive/cache/cache-empty"))
+      expect_true(file.exists("_archive/cache/cache/file1.txt"))
 
       # ========== Phase 3: Modify content and add hooks ==========
       # Modify data
@@ -332,6 +333,7 @@ test_that("comprehensive workflow: rmarkdown with dev builds, iterative changes,
       # ========== Phase 4: Add cache content and multiple remotes ==========
       .create_test_content("cache", n_files = 3)
 
+      .yml_dir_nm_set_hash(TRUE, "cache", "default")
       projr_yml_dest_add_local(
         title = "cache-sync",
         content = "cache",
@@ -343,7 +345,7 @@ test_that("comprehensive workflow: rmarkdown with dev builds, iterative changes,
       projr::projr_build_patch()
       v6 <- projr_version_get()
       expect_identical(v6, "0.0.3")
-      expect_true(dir.exists("_archive/cache/cache-empty"))
+      expect_true(file.exists("_archive/cache/cache/file1.txt"))
 
       # ========== Phase 5: Change git settings and test ==========
       # Disable auto-commit
@@ -433,6 +435,7 @@ test_that("comprehensive workflow: quarto with multiple content types, configura
         structure = "archive"
       )
 
+      .yml_dir_nm_set_hash(TRUE, "cache", "default")
       projr_yml_dest_add_local(
         title = "cache-archive",
         content = "cache",
@@ -595,6 +598,7 @@ test_that("comprehensive workflow: from scratch with extensive iteration, clone 
       # ========== Phase 3: Add cache and multiple remotes ==========
       .create_test_content("cache", n_files = 3)
 
+      .yml_dir_nm_set_hash(TRUE, "cache", "default")
       projr_yml_dest_add_local(
         title = "cache-backup",
         content = "cache",
@@ -605,7 +609,7 @@ test_that("comprehensive workflow: from scratch with extensive iteration, clone 
 
       projr::projr_build_patch()
       v5 <- projr_version_get()
-      expect_true(dir.exists("_cache-store/cache-empty"))
+      expect_true(file.exists("_cache-store/cache/file1.txt"))
 
       # ========== Phase 4: Switch engines and add hooks ==========
       file.remove("_bookdown.yml")

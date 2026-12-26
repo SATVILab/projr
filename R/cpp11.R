@@ -16,6 +16,10 @@ claim_file_create <- function(paths, contents) {
   .Call(`_projr_claim_file_create`, paths, contents)
 }
 
+path_byte_limit_cpp <- function() {
+  .Call(`_projr_path_byte_limit_cpp`)
+}
+
 dir_walk_cpp <- function(root, prune, utf8_locale) {
   .Call(`_projr_dir_walk_cpp`, root, prune, utf8_locale)
 }
@@ -26,6 +30,10 @@ hash_files_cpp <- function(paths, algorithm, threads) {
 
 sha256_stream_cpp <- function(state, bytes, finish) {
   .Call(`_projr_sha256_stream_cpp`, state, bytes, finish)
+}
+
+split_hash_cpp <- function(paths, algorithms, checks, sizes, limits) {
+  .Call(`_projr_split_hash_cpp`, paths, algorithms, checks, sizes, limits)
 }
 
 manifest_file_order <- function(files, hashes) {

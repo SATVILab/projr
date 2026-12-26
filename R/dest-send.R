@@ -22,17 +22,19 @@
   bump_component,
   archive_github,
   archive_local,
-  always_archive
+  always_archive,
+  plan = NULL
 ) {
   if (!.dest_send_check(bump_component)) {
     return(invisible(FALSE))
   }
-  plan <- .dest_send_plan(
-    bump_component,
-    archive_github,
-    archive_local,
-    always_archive
-  )
+  plan <- plan %||%
+    .dest_send_plan(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
   artifacts <- .dest_generated_items(plan)
   if (length(artifacts)) {
     workspace <- .dir_create_tmp_random()
@@ -45,6 +47,10 @@
     previous <- .pub_state$generated
     .pub_state$generated <- workspace
     on.exit(.pub_state$generated <- previous, add = TRUE)
+    for (label in .dest_manifest_labels(plan, generated = TRUE)) {
+      path <- .pub_payload_dir(label, staged = FALSE, create = FALSE)
+      .pub_check_transfer(path, label, .pub_manifest_files(path, label), plan)
+    }
   }
   completed <- character()
   for (group in .dest_send_groups(plan)) {
@@ -139,7 +145,35 @@
     }
   }
   .dest_check_local_layout(result)
+  labels <- .dest_manifest_labels(result)
+  if (length(labels)) {
+    hashed <- c(
+      .build_manifest_pre_get_label(),
+      .build_manifest_post_get_label()
+    )
+    missing <- setdiff(labels, hashed)
+    if (length(missing)) {
+      label <- missing[[1L]]
+      stop(
+        "Cannot publish ",
+        label,
+        " without a manifest. Set directories.",
+        label,
+        ".hash to true or remove the label from the destination.",
+        call. = FALSE,
+        class = "projr_config_error"
+      )
+    }
+  }
   result
+}
+
+# CAS records its own tree. Generated archives get a manifest after the commit.
+.dest_manifest_labels <- function(plan, generated = FALSE) {
+  ordinary <- Filter(function(x) !identical(x$target$structure, "cas"), plan)
+  labels <- unlist(lapply(ordinary, `[[`, "labels"), use.names = FALSE)
+  artifacts <- .dest_generated_items(ordinary)
+  if (generated) intersect(labels, artifacts) else setdiff(labels, artifacts)
 }
 
 #' @title Determine whether send operations should run

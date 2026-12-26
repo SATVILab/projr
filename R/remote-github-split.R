@@ -471,42 +471,54 @@
 # Pin every file before the first upload. A merged archive may also contain
 # retained remote files that are outside this build's selection.
 .gh_split_prepare <- function(dir, plan, selected, label, stage) {
-  paths <- unlist(plan$groups, use.names = FALSE)
-  if (length(paths)) {
-    hashes <- .hash_file_batch(.gh_split_source(dir, paths), "cpp", "sha256")
-    plan$hashes <- stats::setNames(hashes, paths)
+  paths <- c(unlist(plan$groups, use.names = FALSE), plan$paths)
+  algorithms <- rep("sha256", length(paths))
+  if (!is.null(label)) {
+    rows <- .dsl_get_manifest_source(label)
+    expected <- rows$hash[match(selected, rows$fn)]
+    index <- match(selected, paths)
+    if (anyNA(index) || !all(.hash_is_valid(expected))) {
+      stop("Missing split file manifest entry for ", label, call. = FALSE)
+    }
+    # Legacy unprefixed hashes are MD5. Retained remote files need SHA-256 only.
+    algorithms[index] <- ifelse(
+      nchar(expected) == 32L,
+      "md5",
+      sub(":.*", "", expected)
+    )
   }
   plan$checks <- stats::setNames(
     vapply(plan$paths, function(path) tempfile(tmpdir = stage), ""),
     plan$paths
   )
-  for (i in seq_along(plan$paths)) {
-    path <- plan$paths[[i]]
-    plan$hashes[[path]] <- .gh_split_file(
-      dir,
-      path,
-      plan$sizes[[i]],
-      plan,
-      stage
+  plan$limits <- stats::setNames(
+    rep(plan$chunk, length(plan$paths)),
+    plan$paths
+  )
+  if (plan$mode == "even") {
+    even <- plan$sizes > plan$chunk
+    sizes <- plan$sizes[even]
+    plan$limits[even] <- ceiling(sizes / ceiling(sizes / plan$chunk))
+  }
+  # A second read for the manifest could validate different bytes from
+  # those pinned for the ZIP members and the cumulative part checkpoints.
+  actual <- split_hash_cpp(
+    path.expand(.gh_split_source(dir, paths)),
+    algorithms,
+    plan$checks,
+    as.double(plan$sizes),
+    as.double(plan$limits)
+  )
+  if (
+    !is.null(label) && any(actual$manifest[index] != sub("^.*:", "", expected))
+  ) {
+    stop(
+      "Split files changed after recording the manifest for ",
+      label,
+      call. = FALSE
     )
   }
-  if (!is.null(label)) {
-    rows <- .dsl_get_manifest_source(label)
-    expected <- stats::setNames(rows$hash, rows$fn)[selected]
-    actual <- .restore_build_hashes(
-      dir,
-      hashing = list(),
-      expected = expected,
-      only = selected
-    )
-    if (!identical(actual, expected[names(actual)])) {
-      stop(
-        "Split files changed after recording the manifest for ",
-        label,
-        call. = FALSE
-      )
-    }
-  }
+  plan$hashes <- stats::setNames(actual$hashes, paths)
   plan
 }
 
@@ -576,7 +588,7 @@
   state
 }
 
-.gh_split_file <- function(dir, path, size, plan, stage, upload = NULL) {
+.gh_split_file <- function(dir, path, size, plan, stage, upload) {
   source <- .gh_split_source(dir, path)
   if (file.size(source) != size) {
     stop("Invalid or changed split file: ", path, call. = FALSE)
@@ -584,39 +596,28 @@
   bytes <- charToRaw(path)
   # Keep only a 32-byte cumulative checksum per part on disk. Check it
   # before sending any bytes that could otherwise block a later retry.
-  preparing <- is.null(upload)
-  checks <- file(plan$checks[[path]], if (preparing) "wb" else "rb")
+  checks <- file(plan$checks[[path]], "rb")
   on.exit(close(checks))
   state <- raw()
   input <- file(source, "rb")
   on.exit(close(input), add = TRUE)
-  output <- if (!preparing) tempfile(tmpdir = stage)
-  limit <- plan$chunk
-  if (plan$mode == "even" && size > limit) {
-    limit <- ceiling(size / ceiling(size / limit))
-  }
+  output <- tempfile(tmpdir = stage)
+  limit <- plan$limits[[path]]
   while (size > 0) {
     n <- min(size, limit)
     state <- .gh_split_read(input, output, n, state)
     checkpoint <- sha256_stream_cpp(state, raw(), TRUE)
-    if (preparing) {
-      writeBin(checkpoint, checks)
-    } else {
-      if (!identical(checkpoint, readBin(checks, "raw", 32L))) {
-        stop("Changed split file: ", path, call. = FALSE)
-      }
-      if (file.size(output) != n) {
-        stop("Short write splitting ", path, call. = FALSE)
-      }
-      upload(output, ".bin")
+    if (!identical(checkpoint, readBin(checks, "raw", 32L))) {
+      stop("Changed split file: ", path, call. = FALSE)
     }
+    if (file.size(output) != n) {
+      stop("Short write splitting ", path, call. = FALSE)
+    }
+    upload(output, ".bin")
     size <- size - n
   }
   if (length(readBin(input, "raw", 1))) {
     stop("Changed split file: ", path, call. = FALSE)
-  }
-  if (preparing) {
-    return(.gh_split_finish(state))
   }
   hash <- .gh_split_checksum(plan$hashes[[path]], bytes)
   while (length(bytes)) {

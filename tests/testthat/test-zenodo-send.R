@@ -66,6 +66,9 @@ test_that("a checkout restores its inputs from the published Zenodo record", {
     dir.create(raw, showWarnings = FALSE)
     writeLines("sample", file.path(raw, "sample.txt"))
     writeBin(as.raw(0:255), file.path(raw, "sample.bin"))
+    local_mocked_bindings(.pub_transfer_stage = function() {
+      stop("unexpected copy")
+    })
     projr_build_patch("to zenodo", project = project)
     # Publish the draft on "Zenodo's website".
     zenodo$record <- zenodo$draft

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
@@ -54,12 +55,12 @@ NativePath to_native_path(cpp11::r_string path) {
 #endif
 }
 
-std::FILE* open_binary_native(const NativePath& path) {
+std::FILE* open_binary_native(const NativePath& path, bool write = false) {
 #ifdef _WIN32
   if (path.empty()) return nullptr;
-  return _wfopen(path.c_str(), L"rb");
+  return _wfopen(path.c_str(), write ? L"wb" : L"rb");
 #else
-  return std::fopen(path.c_str(), "rb");
+  return std::fopen(path.c_str(), write ? "wb" : "rb");
 #endif
 }
 
@@ -325,4 +326,81 @@ cpp11::raws sha256_stream_cpp(cpp11::raws state, cpp11::raws bytes, bool finish)
   cpp11::writable::raws next(sizeof(ctx));
   std::memcpy(RAW(next), &ctx, sizeof(ctx));
   return next;
+}
+
+// Bind each upload checksum to the exact buffers used for its manifest hash.
+// ZIP members precede binary files; only binary files need part checkpoints.
+[[cpp11::register]]
+cpp11::list split_hash_cpp(cpp11::strings paths, cpp11::strings algorithms,
+                           cpp11::strings checks, cpp11::doubles sizes,
+                           cpp11::doubles limits) {
+  const R_xlen_t zipped = paths.size() - checks.size();
+  if (zipped < 0 || algorithms.size() != paths.size() ||
+      sizes.size() != checks.size() || limits.size() != checks.size()) {
+    cpp11::stop("Invalid split file plan.");
+  }
+  cpp11::writable::strings hashes(paths.size()), manifest(paths.size());
+  std::vector<unsigned char> buffer(65536);
+  using File = std::unique_ptr<std::FILE, int (*)(std::FILE*)>;
+  for (R_xlen_t i = 0; i < paths.size(); ++i) {
+    File source(open_binary_native(to_native_path(paths[i])), std::fclose);
+    if (!source) cpp11::stop("Could not open split file.");
+    const R_xlen_t j = i - zipped;
+    File checkpoints(nullptr, std::fclose);
+    double limit = 0;
+    if (j >= 0) {
+      limit = limits[j];
+      if (!(limit >= 1 && limit == std::floor(limit) && std::isfinite(limit))) {
+        cpp11::stop("Invalid split part size.");
+      }
+      checkpoints.reset(open_binary_native(to_native_path(checks[j]), true));
+      if (!checkpoints) cpp11::stop("Could not open split checkpoints.");
+    }
+    const std::string algorithm = algorithms[i];
+    PROJR_SHA256_CTX sha;
+    blake3_hasher blake;
+    MD5_CTX md5;
+    projr_sha256_init(&sha);
+    if (algorithm == "blake3") projr_blake3_init(&blake);
+    else if (algorithm == "md5") projr_md5_init(&md5);
+    else if (algorithm != "sha256") cpp11::stop("Invalid split hash algorithm.");
+
+    double total = 0, left = limit;
+    unsigned char digest[32];
+    for (;;) {
+      cpp11::check_user_interrupt();
+      const size_t n = checkpoints && left < buffer.size() ?
+          static_cast<size_t>(left) : buffer.size();
+      const size_t count = std::fread(buffer.data(), 1, n, source.get());
+      if (std::ferror(source.get())) cpp11::stop("Could not read split file.");
+      if (!count) break;
+      total += count;
+      projr_sha256_update(&sha, buffer.data(), count);
+      if (algorithm == "blake3") projr_blake3_update(&blake, buffer.data(), count);
+      if (algorithm == "md5") projr_md5_update(&md5, buffer.data(), count);
+      if (checkpoints) {
+        left -= count;
+        if (total > sizes[j]) cpp11::stop("Changed split file size.");
+        if (!left || total == sizes[j]) {
+          PROJR_SHA256_CTX copy = sha;
+          projr_sha256_final(digest, &copy);
+          if (std::fwrite(digest, 1, 32, checkpoints.get()) != 32) {
+            cpp11::stop("Could not write split checkpoints.");
+          }
+          left = limit;
+        }
+      }
+    }
+    if (checkpoints) {
+      if (total != sizes[j]) cpp11::stop("Changed split file size.");
+      if (std::fclose(checkpoints.release())) cpp11::stop("Could not close split checkpoints.");
+    }
+    projr_sha256_final(digest, &sha);
+    hashes[i] = projr_digest_hex(digest, 32);
+    if (algorithm == "blake3") projr_blake3_final(&blake, digest);
+    if (algorithm == "md5") projr_md5_final(digest, &md5);
+    manifest[i] = projr_digest_hex(digest, algorithm == "md5" ? 16 : 32);
+  }
+  using namespace cpp11::literals;
+  return cpp11::writable::list({"hashes"_nm = hashes, "manifest"_nm = manifest});
 }

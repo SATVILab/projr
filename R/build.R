@@ -1178,9 +1178,28 @@ projr_build_dev <- function(
   )
 
   .build_readme_rmd_render(output_run, stage_files)
+  pushing <- output_run && .yml_git_get_push(NULL)
 
+  check_labels <- function(plan) {
+    # Check every label before opening a release or claiming any destination.
+    # Pushed builds verify all frozen copies together before pushing.
+    for (label in .dest_manifest_labels(plan)) {
+      path <- .pub_payload_dir(label, staged = FALSE, create = FALSE)
+      rows <- .pub_manifest_files(path, label)
+      if (!pushing) {
+        .pub_check_transfer(path, label, rows, plan)
+      }
+    }
+  }
   if (output_run) {
     .recovery_checkpoint("metadata written", metadata_only = TRUE)
+    plan <- .dest_send_plan(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
+    check_labels(plan)
   }
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
@@ -1190,18 +1209,15 @@ projr_build_dev <- function(
   }
   if (!isFALSE(committed)) {
     .cli_info("Created Git commit for the post stage")
+    # A local Git hook can change inputs after the pre-commit check.
+    if (output_run && !pushing) {
+      check_labels(plan)
+    }
   }
 
-  pushing <- output_run && .yml_git_get_push(NULL)
   pending <- NULL
   if (pushing) {
     target <- .git_publication_target()
-    plan <- .dest_send_plan(
-      bump_component,
-      archive_github,
-      archive_local,
-      always_archive
-    )
     git_tag <- .template_git_tag()
     version_release <- any(vapply(
       plan,
@@ -1232,7 +1248,8 @@ projr_build_dev <- function(
       bump_component,
       archive_github,
       archive_local,
-      always_archive
+      always_archive,
+      plan = if (output_run) plan
     )
   }
   .build_clear_old(
@@ -1362,7 +1379,8 @@ projr_build_dev <- function(
   bump_component,
   archive_github,
   archive_local,
-  always_archive
+  always_archive,
+  plan
 ) {
   # Lenient: prepare all required GitHub releases for this build (non-blocking)
   .dest_prepare_github_releases(
@@ -1377,7 +1395,8 @@ projr_build_dev <- function(
     bump_component,
     archive_github,
     archive_local,
-    always_archive
+    always_archive,
+    plan = plan
   )
 }
 

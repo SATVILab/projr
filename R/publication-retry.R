@@ -140,6 +140,87 @@
   }
 }
 
+# Include newly created paths, even when the original directory was empty.
+.pub_manifest_files <- function(path, label) {
+  # Apply the same source-root restriction as .dir_copy_file() before claiming.
+  .path_check_no_links(path)
+  .assert_dir_exists(path, TRUE, nm = label)
+  rows <- .dsl_get_manifest_source(label)
+  files <- .hash_dir_files(path, .build_label_get_dir_exc(label, path))
+  if (!setequal(files, rows$fn[nzchar(rows$fn)])) {
+    stop(
+      "File list changed after recording the manifest for ",
+      label,
+      ".",
+      call. = FALSE
+    )
+  }
+  rows
+}
+
+.pub_transfer_stage <- function() {
+  root <- .path_resolve_root(.dir_get_staging(create = TRUE, profile = NULL))
+  .dir_create_private("p-", root)
+}
+
+.pub_split_transfer <- function(
+  type,
+  label,
+  split = getOption("projr.github.split")
+) {
+  type == "github" && !is.null(.gh_split_for(split = split, label = label))
+}
+
+.pub_check_transfer <- function(path, label, rows, plan) {
+  files <- rows$fn[nzchar(rows$fn)]
+  destinations <- Filter(
+    function(entry) {
+      label %in% entry$labels && !identical(entry$target$structure, "cas")
+    },
+    plan
+  )
+  split <- vapply(
+    destinations,
+    function(entry) {
+      .pub_split_transfer(entry$type, label, entry$target$send$split)
+    },
+    logical(1)
+  )
+  if (length(files) && any(split)) {
+    .gh_split_source(path, files)
+  }
+  if (length(files) && any(!split)) {
+    # The destination comparison can select any subset of these files.
+    stage <- .pub_transfer_stage()
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
+    .dir_transfer_check(path, stage, files, disjoint = FALSE)
+  }
+  .pub_verify_files(path, label, rows)
+}
+
+.pub_verify_files <- function(path, label, rows) {
+  if (!nrow(rows)) {
+    return(invisible(NULL))
+  }
+  expected <- .restore_build_files(rows)
+  if (!length(expected)) {
+    return(invisible(NULL))
+  }
+  actual <- .restore_build_hashes(
+    path,
+    expected = expected,
+    only = names(expected)
+  )
+  if (!identical(actual, expected)) {
+    stop(
+      "Files changed after the build recorded the manifest for ",
+      label,
+      ".",
+      call. = FALSE
+    )
+  }
+}
+
 .pub_pending_start <- function(
   bump_component,
   archive_github,
@@ -178,6 +259,7 @@
   labels <- unique(unlist(lapply(plan, `[[`, "labels"), use.names = FALSE))
   artifacts <- .dest_generated_items(plan)
   labels <- setdiff(labels, artifacts)
+  ordinary <- .dest_manifest_labels(plan)
   for (label in labels) {
     source <- .path_resolve_root(.pub_payload_dir(
       label,
@@ -186,7 +268,11 @@
     ))
     dest <- file.path(payload, .stage_digest(label))
     fs::dir_create(dest)
-    rows <- .dsl_get_manifest_source(label)
+    rows <- if (label %in% ordinary) {
+      .pub_manifest_files(source, label)
+    } else {
+      .manifest_read_project(label, .version_get_v())
+    }
     recorded <- nrow(rows) > 0L
     rows <- rows[!is.na(rows$fn) & nzchar(rows$fn), , drop = FALSE]
     if (label %in% cas_labels && dir.exists(source)) {
@@ -213,30 +299,7 @@
         stop("Could not freeze the files for ", label, call. = FALSE)
       }
     }
-    if (nrow(rows)) {
-      spec <- .hash_spec_detect(rows$hash)
-      actual <- unname(.hash_file(
-        file.path(dest, rows$fn),
-        algorithm = if (!is.null(spec) && !isTRUE(spec$mixed)) {
-          spec$algorithm
-        } else {
-          .yml_settings_hash_algorithm()
-        },
-        prefix = if (!is.null(spec) && !isTRUE(spec$mixed)) {
-          spec$prefix
-        } else {
-          TRUE
-        }
-      ))
-      if (!identical(actual, rows$hash)) {
-        stop(
-          "Files changed after the build recorded the manifest for ",
-          label,
-          ".",
-          call. = FALSE
-        )
-      }
-    }
+    .pub_verify_files(dest, label, rows)
   }
   manifests <- .manifest_project_dir()
   .hash_dir_files(manifests, allow_links = FALSE)

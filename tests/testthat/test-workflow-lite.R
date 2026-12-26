@@ -112,6 +112,7 @@ test_that("LITE workflow: switch engines and rebuild", {
         unlink(temp_remote, recursive = TRUE)
       }
 
+      .yml_dir_nm_set_hash(TRUE, "cache", "default")
       projr_yml_dest_add_local(
         title = "cache-remote",
         content = "cache",

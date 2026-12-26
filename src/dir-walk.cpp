@@ -13,9 +13,26 @@
 #endif
 #else
 #include <dirent.h>
+#include <limits.h>
+#include <unistd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #endif
+
+// Unix path limits count bytes, including the terminating null. Windows
+// uses a separate character and registry check in .path_assert_length().
+[[cpp11::register]]
+double path_byte_limit_cpp() {
+#ifndef _WIN32
+#ifdef PATH_MAX
+  return PATH_MAX;
+#else
+  const long limit = pathconf("/", _PC_PATH_MAX);
+  if (limit > 0) return static_cast<double>(limit);
+#endif
+#endif
+  return R_PosInf;
+}
 
 // One-pass recursive listing for .hash_dir_files(). It returns relative file
 // and directory paths with `/` separators, unsorted, and a fallback flag. The

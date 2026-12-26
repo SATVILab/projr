@@ -118,19 +118,6 @@
     .zero_tbl_get_manifest()
 }
 
-# get what would be added,
-# based on the project
-# ---------------------------
-
-.manifest_get_add_project <- function(manifest, label) {
-  # nolint
-  manifest_add <- .manifest_read_project(label, .version_get_v())
-  if (nrow(manifest_add) == 0L) {
-    return(.empty_tbl_get_manifest(label, projr::projr_version_get()))
-  }
-  manifest_add
-}
-
 # writing, reading and merging
 # ---------------------------
 
