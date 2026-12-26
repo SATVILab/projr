@@ -681,7 +681,7 @@ projr_restore <- function(
     return(character())
   }
   lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
-  headers <- grep("^#{2,4} v[0-9]+([.-][0-9]+)*:", lines, value = TRUE)
+  headers <- lines[.buildlog_legacy_headers(lines)]
   sub("^#{2,4} (v[0-9.-]+):.*$", "\\1", headers)
 }
 

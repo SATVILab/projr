@@ -142,6 +142,28 @@
   }
 }
 
+.buildlog_legacy_pattern <- "^#{2,4} v[0-9]+([.-][0-9]+)*:"
+
+# Keep line numbers so callers can still read the original Markdown and YAML.
+.buildlog_legacy_headers <- function(lines) {
+  headers <- grepl(.buildlog_legacy_pattern, lines)
+  fences <- grepl("^ {0,3}(`{3,}[^`]*|~{3,}.*)$", lines)
+  fence <- NULL
+  for (i in which(headers | fences)) {
+    if (headers[i]) {
+      headers[i] <- is.null(fence)
+      next
+    }
+    line <- trimws(lines[[i]])
+    if (is.null(fence)) {
+      fence <- regmatches(line, regexpr("^`+|^~+", line))
+    } else if (startsWith(line, fence) && grepl("^(`+|~+)$", line)) {
+      fence <- NULL
+    }
+  }
+  which(headers)
+}
+
 .buildlog_read_legacy <- function(path) {
   path <- .path_get(path)
   if (file.exists(path)) {

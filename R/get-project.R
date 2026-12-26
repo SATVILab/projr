@@ -5,7 +5,7 @@
   version,
   missing = list(version = version)
 ) {
-  headers <- grep("^#{2,4} v[0-9]+([.-][0-9]+)*:", lines)
+  headers <- .buildlog_legacy_headers(lines)
   versions <- sub("^#{2,4} (v[0-9.-]+):.*", "\\1", lines[headers])
   pos <- if (is.null(version)) 1L else match(version, versions)
   if (!length(headers) || is.na(pos)) {
