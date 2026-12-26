@@ -41,7 +41,12 @@
   )
   scripts_vec_exc <- .scripts_get_exc(scripts)
 
-  .scripts_drop(scripts_vec_inc, scripts_vec_exc)
+  selected <- .scripts_drop(scripts_vec_inc, scripts_vec_exc)
+  # Quarto can add documents (for example, appendices) after step selection.
+  if (any(startsWith(scripts, "!")) && .quarto_project_present()) {
+    attr(selected, "excluded_documents") <- scripts[startsWith(scripts, "!")]
+  }
+  selected
 }
 
 # Compare resolved paths, so an exclusion written through a symlinked or
@@ -49,6 +54,18 @@
 .scripts_drop <- function(scripts, excluded) {
   canonical <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
   scripts[!canonical(scripts) %in% canonical(excluded)]
+}
+
+# Resolve exclusions again at render time, after earlier scripts create files.
+.project_excluded_documents <- function(engines) {
+  excluded <- attr(engines, "excluded_documents", exact = TRUE)
+  if (length(excluded) && "quarto_project" %in% names(engines)) {
+    # Plain pipelines apply exclusions independently before combining their
+    # selections. A surviving explicit chapter takes priority here.
+    files <- .scripts_get_exc(excluded)
+    return(files[!.build_path_excluded(files, engines[["quarto_project"]])])
+  }
+  excluded
 }
 
 .scripts_get_exc <- function(scripts) {
@@ -201,8 +218,12 @@
   root <- .path_get()
   patterns <- .scripts_expand_dir_ref(patterns)
   paths <- as.character(fs::path_abs(path.expand(patterns), start = root))
-  literal <- file.exists(paths)
+  marker <- select & patterns == "@quarto-project"
+  literal <- file.exists(paths) | marker
   matches <- lapply(seq_along(paths), function(i) {
+    if (marker[i]) {
+      return("@quarto-project")
+    }
     matched <- if (literal[i]) paths[i] else Sys.glob(paths[i])
     matched <- matched[!dir.exists(matched)]
     if (select) {

@@ -21,7 +21,7 @@
       }
       text <- rawToChar(bytes)
       Encoding(text) <- "UTF-8"
-      yaml::yaml.load(text, error.label = path, eval.expr = FALSE)
+      .yml_parse(text, path)
     },
     inputs$bytes,
     inputs$paths
@@ -150,7 +150,8 @@
 .config_start_run <- function(
   direct_inputs = NULL,
   steps = NULL,
-  files_excluded = NULL
+  files_excluded = NULL,
+  quarto_output = NULL
 ) {
   previous <- Sys.getenv("PROJR_RUN_CONFIG", unset = NA_character_)
   run <- .config_live()
@@ -161,6 +162,7 @@
   run$direct_inputs <- direct_inputs
   run$steps <- steps
   run$files_excluded <- files_excluded
+  run$quarto_output <- quarto_output
   folder <- .dir_create_private("projr-config-", tempdir())
   tryCatch(.config_publish_run(run, folder), error = function(e) {
     unlink(folder, recursive = TRUE, expand = FALSE)

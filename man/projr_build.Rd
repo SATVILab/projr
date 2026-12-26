@@ -166,6 +166,8 @@ exact pipeline-qualified names such as \code{"primary:fit"}. The default
 
 \item{steps}{Character vector or list. Replace the entire configured sequence
 for this build. For example, \code{list("prepare.R", list(pipeline = "fit"), "report.qmd")}. Use \code{character()} to record a build without running steps.
+Use \code{"@quarto-project"} to place a complete Quarto project in the sequence,
+or list its documents to select them. Books keep their appendices.
 Lifecycle hooks remain independent. The default \code{NULL} uses \code{build.steps}
 or automatic discovery. To group independent pipelines, use a step such
 as \code{list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))}.}

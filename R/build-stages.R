@@ -4,17 +4,25 @@
   scripts,
   bump_component,
   profile,
-  quarto_profile = NULL,
-  inspect_quarto = TRUE
+  quarto_profile = NULL
 ) {
   if (!length(stages)) {
     return(.engines_get(
       .scripts_get(scripts, bump_component, profile),
-      quarto_profile,
-      inspect_quarto
+      quarto_profile
     ))
   }
-  do.call(c, lapply(stages, `[[`, "engines")) %||% list()
+  engines <- lapply(stages, `[[`, "engines")
+  combined <- do.call(c, engines) %||% list()
+  attr(combined, "excluded_documents") <- .stage_excluded_documents(engines)
+  combined
+}
+
+.stage_excluded_documents <- function(selections) {
+  unlist(
+    lapply(selections, attr, "excluded_documents", exact = TRUE),
+    use.names = FALSE
+  )
 }
 
 .stage_forced <- function(stages, force_stages) {
@@ -59,9 +67,10 @@
   }
   if (!length(stages)) {
     return(.build_engines(
-      override(engines),
+      engines,
       version_run_on_list,
-      args_by_engine
+      args_by_engine,
+      override = override
     ))
   }
 
@@ -139,10 +148,11 @@
         .hook_run(path, "pre-stage")
       }
       result <- .build_engines(
-        override(stage$engines),
+        stage$engines,
         version_run_on_list,
         args_by_engine,
-        collected
+        collected,
+        override
       )
       for (path in stage$post) {
         .hook_run(path, "post-stage")

@@ -144,7 +144,10 @@
     lit_doc,
     "Literate document setup (bookdown, project, quarto, rmd, or blank)",
     ask = full &&
-      !any(file.exists(file.path(root, c("_quarto.yml", "_bookdown.yml"))))
+      !any(file.exists(file.path(
+        root,
+        c("_quarto.yml", "_quarto.yaml", "_bookdown.yml")
+      )))
   )
   renv <- !file.exists(file.path(root, "renv.lock")) &&
     choose(renv, "Initialize renv", FALSE)

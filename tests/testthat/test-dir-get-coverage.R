@@ -210,106 +210,18 @@ test_that(".dir_get_label_staged_path constructs correct paths", {
   )
 })
 
-test_that(".dir_set_docs_staged works for docs label", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-
-      # Create a quarto project
-      writeLines("project:\n  type: website", "_quarto.yml")
-
-      # Should set docs path for quarto project
-      result <- .dir_set_docs_staged("_site", "docs")
-      expect_true(result)
-
-      # Non-docs labels should return FALSE
-      result_non_docs <- .dir_set_docs_staged("_output", "output")
-      expect_false(result_non_docs)
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
-test_that(".dir_set_docs_staged_check identifies docs label", {
-  skip_if(.is_test_cran())
-
-  # Docs label should return TRUE
-  expect_true(.dir_set_docs_staged_check("docs"))
-
-  # Other labels should return FALSE
-  expect_false(.dir_set_docs_staged_check("output"))
-  expect_false(.dir_set_docs_staged_check("cache"))
-  expect_false(.dir_set_docs_staged_check("raw-data"))
-})
-
-# ==============================================================================
-# Quarto directory functions
-# ==============================================================================
-
-test_that(".dir_set_docs_quarto_project sets paths correctly", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-
-      # Create quarto project
-      writeLines("project:\n  type: website", "_quarto.yml")
-
-      # Should set output dir in both _quarto.yml and _projr.yml
-      result <- .dir_set_docs_quarto_project("custom_site")
-      expect_true(result)
-
-      # Verify it was set in _quarto.yml
-      quarto_yml <- yaml::read_yaml("_quarto.yml")
-      expect_identical(quarto_yml$project$`output-dir`, "custom_site")
-
-      # Verify it was set in _projr.yml
-      projr_yml <- .yml_get(NULL)
-      expect_identical(projr_yml$directories$docs$path, "docs")
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
-})
-
-# ==============================================================================
-# Bookdown directory functions
-# ==============================================================================
-
-test_that(".dir_set_docs_bookdown sets paths correctly", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)
-
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      .init()
-
-      # Create bookdown project
-      writeLines("book_filename: 'test'", "_bookdown.yml")
-
-      # Should set output dir in both _bookdown.yml and _projr.yml
-      .dir_set_docs_bookdown("custom_book")
-
-      # Verify it was set in _bookdown.yml
-      bd_yml <- yaml::read_yaml("_bookdown.yml")
-      expect_identical(bd_yml$output_dir, "custom_book")
-
-      # Verify it was set in _projr.yml
-      projr_yml <- .yml_get(NULL)
-      expect_identical(projr_yml$directories$docs$path, "docs")
-    },
-    force = TRUE,
-    quiet = TRUE
-  )
+test_that("Bookdown stages its output without changing the configured docs path", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("directories: {docs: {path: published}}", "_projr.yml")
+  writeLines("book_filename: test", "_bookdown.yml")
+  original <- .config_file_bytes("_bookdown.yml")
+  engines <- list(bookdown = NULL)
+  restore <- .build_engines_backup_project(engines)
+  .build_engines_override_project(engines, restore)
+  expect_identical(.yml_bd_get_output_dir(), .dir_get_label_staged_path("docs"))
+  expect_identical(.yml_get(NULL)$directories$docs$path, "published")
+  restore()
+  expect_identical(.config_file_bytes("_bookdown.yml"), original)
 })
 
 # ==============================================================================

@@ -142,11 +142,12 @@
   invisible(NULL)
 }
 
-.build_native_project_output <- function(engine, options) {
+.build_native_project_output <- function(engine, options, project = NULL) {
   if (engine == "bookdown") {
     path <- options$output_dir %||% .yml_bd_get_output_dir() %||% "_book"
   } else {
-    project <- .build_quarto_project_config(options$profile)$project
+    project <- project %||%
+      .build_quarto_project_config(options$profile)$project
     path <- project[["output-dir"]] %||%
       switch(
         project$type %||% "default",
@@ -154,25 +155,35 @@
         book = "_book",
         manuscript = "_manuscript"
       )
-    extra <- c(options$quarto_args, options$pandoc_args)
-    for (i in grep("^--output-dir(=|$)", extra)) {
-      path <- if (extra[[i]] == "--output-dir") {
-        extra[i + 1L]
-      } else {
-        sub("^--output-dir=", "", extra[[i]])
-      }
-    }
+    path <- .quarto_output_override(options) %||% path
   }
   path
 }
 
 # A native site or book renderer can replace its entire output directory.
 # Validate that target before hooks and again just before handing it over.
-.build_native_project_check <- function(engine, options, inputs = character()) {
+.build_native_project_check <- function(
+  engine,
+  options,
+  inputs = character(),
+  inspect = FALSE
+) {
   if (.build_docs_collect()) {
     return(invisible(NULL))
   }
-  path <- .build_native_project_output(engine, options)
+  # Only execution can inspect the final YAML after overrides and hooks.
+  actual <- NULL
+  if (inspect && engine == "quarto_project") {
+    actual <- .build_quarto_project_inspect(options$profile)
+    # A preparation step can redirect output over later steps or hooks.
+    inputs <- c(
+      inputs,
+      .build_user_state$current$native_inputs,
+      .quarto_config_files(options$profile),
+      .quarto_inspected_files(actual$files)
+    )
+  }
+  path <- .build_native_project_output(engine, options, actual$config$project)
   if (is.null(path)) {
     return(invisible(NULL))
   }
@@ -215,7 +226,7 @@
   }
   scripts <- c(
     unlist(engines, use.names = FALSE),
-    .build_document_sources(engines, quarto_profile, inspect_quarto),
+    .build_document_inputs(engines, quarto_profile, inspect_quarto),
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE
@@ -226,9 +237,10 @@
     lapply(stages, `[[`, "files"),
     use.names = FALSE
   )
-  .dir_check_overlaps(scripts = c(scripts, stage_files))
+  protected <- c(scripts, stage_files)
+  .dir_check_overlaps(scripts = protected)
   for (engine in intersect(names(engines), c("quarto_project", "bookdown"))) {
-    .build_native_project_check(engine, args[[engine]], c(scripts, stage_files))
+    .build_native_project_check(engine, args[[engine]], protected)
   }
   if (readme) {
     .build_readme_render_path(stage_files)
@@ -236,7 +248,7 @@
   config <- .config_current()
   replay <- isTRUE(.build_user_state$current$replay)
   if (!replay && !length(config$merged$files)) {
-    return(invisible(NULL))
+    return(invisible(list(native_inputs = protected)))
   }
   outputs <- character()
   for (i in which(names(engines) %in% .standalone_document_engines())) {
@@ -261,7 +273,7 @@
   on.exit(restore())
   groups <- .files_check(scripts = scripts, stage_files = stage_files)
   .files_check_docs(outputs, paths = .files_paths(groups))
-  invisible(config$files_excluded)
+  invisible(list(excluded = config$files_excluded, native_inputs = protected))
 }
 
 .build_files_document_paths <- function(script, engine, options) {

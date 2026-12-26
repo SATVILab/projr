@@ -90,7 +90,11 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     top <- elem_local %||% elem_profile %||% elem_default
     # Only mappings have keys to combine. Whole selections below can also
     # be mappings, or an explicit empty list overriding inherited values.
-    if (!is.list(top) || (length(top) && is.null(names(top)))) {
+    if (
+      !is.list(top) ||
+        (is.null(names(top)) &&
+          (length(top) || "quarto-project" %in% parents))
+    ) {
       return(top)
     }
     if (
@@ -130,12 +134,28 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     stats::setNames(nm_vec)
 }
 
+# Quarto distinguishes singleton sequences from scalars even in arbitrary
+# nested settings. Keep the existing simplified representation elsewhere.
+.yml_parse <- function(text, path) {
+  value <- yaml::yaml.load(text, error.label = path, eval.expr = FALSE)
+  if ("quarto-project" %in% names(value)) {
+    nested <- yaml::yaml.load(
+      text,
+      error.label = path,
+      eval.expr = FALSE,
+      handlers = c(.quarto_booleans, list(seq = identity))
+    )
+    value["quarto-project"] <- nested["quarto-project"]
+  }
+  value
+}
+
 .yml_get_default_raw <- function() {
   path_yml <- .yml_get_path("default")
   if (!file.exists(path_yml)) {
     return(list())
   }
-  yaml::read_yaml(path_yml, eval.expr = FALSE, readLines.warn = FALSE)
+  .yml_parse(rawToChar(.config_file_bytes(path_yml)), path_yml)
 }
 
 .yml_get_default <- function() {
@@ -226,7 +246,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   if (!file.exists(path_profile)) {
     return(list())
   }
-  yaml::read_yaml(path_profile, eval.expr = FALSE, readLines.warn = FALSE)
+  .yml_parse(rawToChar(.config_file_bytes(path_profile)), path_profile)
 }
 
 .yml_get_profile_list_min_3 <- function(
@@ -277,6 +297,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
     "metadata",
     "profile",
     "pipelines",
+    "quarto-project",
     "comp"
   )
 }
@@ -285,7 +306,20 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   .yml_check_top_level(list_save, profile)
   # Merged settings expand build.dest into build.<type>; never save that form.
   .yml_check_unresolved_build(list_save[["build"]])
-  path_yml <- .yml_get_path(profile)
+  .yml_write(list_save, .yml_get_path(profile))
+}
+
+.yml_write <- function(list_save, path_yml) {
+  # Preserve Quarto's YAML 1.2 booleans without changing other projr fields.
+  quarto <- list_save[["quarto-project"]]
+  if (is.list(quarto)) {
+    list_save[["quarto-project"]] <- rapply(
+      quarto,
+      .build_quarto_yaml_logical,
+      classes = "logical",
+      how = "replace"
+    )
+  }
   yaml::write_yaml(list_save, .project_write_path(path_yml))
   .newline_append(path_yml)
   .config_state$live <- NULL
@@ -354,11 +388,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 }
 
 .yml_set_root <- function(list_save) {
-  path_yml <- .yml_get_path("default")
-  yaml::write_yaml(list_save, .project_write_path(path_yml))
-  .newline_append(path_yml)
-  .config_state$live <- NULL
-  invisible(TRUE)
+  .yml_write(list_save, .yml_get_path("default"))
 }
 
 .desc_get <- function() {

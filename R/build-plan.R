@@ -88,11 +88,9 @@ projr_build_plan <- function(
   restore <- .config_scope(config)
 
   pipeline_plan <- .pipeline_plan(mode)
-  quarto <- .build_quarto_override(args_engine)
   stages <- .stage_plan(
     pipeline_plan,
-    quarto,
-    inspect_quarto = FALSE,
+    .build_quarto_override(args_engine),
     sources = sources
   )
   forced <- .stage_forced(stages, force_stages)
@@ -101,10 +99,12 @@ projr_build_plan <- function(
     steps,
     bump_component,
     NULL,
-    quarto,
-    inspect_quarto = FALSE
+    .build_quarto_override(args_engine)
   )
   args <- .build_args_by_engine(engines, args_engine)
+  config$quarto_output <- .quarto_output_override(args[["quarto_project"]])
+  restore()
+  restore <- .config_scope(config)
   profiles <- .build_quarto_profiles(names(engines), args)
   config$files_excluded <- .build_files_preflight(
     engines,
@@ -113,7 +113,7 @@ projr_build_plan <- function(
     args,
     readme = .build_readme_rmd_render_check(production),
     inspect_quarto = FALSE
-  )
+  )$excluded
   restore()
   restore <- .config_scope(config)
   .build_check_writable_paths(clear)

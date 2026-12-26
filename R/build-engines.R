@@ -13,9 +13,8 @@
   )
   keys <- names(args_engine)
   if (length(selected) == 1L && !any(keys %in% known)) {
-    return(stats::setNames(list(args_engine), selected))
-  }
-  if (
+    args_engine <- stats::setNames(list(args_engine), selected)
+  } else if (
     is.null(keys) ||
       anyDuplicated(keys) ||
       !all(keys %in% known) ||
@@ -29,7 +28,11 @@
       call. = FALSE
     )
   }
-  args_engine[intersect(selected, keys)]
+  args <- args_engine[intersect(selected, names(args_engine))]
+  if ("quarto_project" %in% names(args)) {
+    args$quarto_project <- .quarto_project_args(args$quarto_project)
+  }
+  args
 }
 
 # A configured Quarto profile applies only when neither args_engine nor
@@ -74,8 +77,13 @@
   engines,
   version_run_on_list,
   args_by_engine = list(),
-  collected = new.env(parent = emptyenv())
+  collected = new.env(parent = emptyenv()),
+  override = identity
 ) {
+  if (!"quarto_project" %in% names(engines)) {
+    engines <- override(engines)
+  }
+  skipped <- NULL
   docs <- .build_docs_labels(engines)
   groups <- .parallel_groups(engines)
   workers <- if (any(nzchar(groups))) .parallel_settings() else 1L
@@ -104,6 +112,11 @@
       next
     }
     engine <- names(engines)[[index]]
+    # Earlier scripts may generate chapters or new exclusion matches.
+    if (engine == "quarto_project" && !engine %in% names(override(engines))) {
+      skipped <- index
+      next
+    }
     standalone <- engine %in% .standalone_document_engines()
     outputs <- .build_engine(
       scripts = engines[[index]],
@@ -120,6 +133,9 @@
       collected[[script]] <- union(collected[[script]], outputs)
       names(engines)[[index]] <- "document_output"
     }
+  }
+  if (length(skipped)) {
+    engines <- engines[-skipped]
   }
   invisible(engines)
 }
@@ -230,84 +246,44 @@
   .build_quarto_project_files(.build_quarto_project_config(profile))
 }
 
-# Read the fields used for dependency discovery without creating Quarto's cache.
-.build_quarto_project_config <- function(profile = NULL) {
-  config <- .yml_quarto_get()
-  profile <- profile %||% .env_profile_get_quarto()
-  # Quarto appends lists and gives the first active profile precedence for scalars.
-  profiles <- trimws(unlist(strsplit(profile, ",", fixed = TRUE)))
-  for (name in rev(profiles)) {
-    if (grepl("[/\\\\]|[[:cntrl:]]", name)) {
-      stop(
-        "Quarto profile names must be single filename components.",
-        call. = FALSE
-      )
-    }
-    paths <- .path_get(paste0("_quarto-", name, c(".yml", ".yaml")))
-    paths <- paths[file.exists(paths)]
-    if (!length(paths)) {
-      next
-    }
-    layer <- yaml::read_yaml(
-      paths[[1L]],
-      eval.expr = FALSE,
-      readLines.warn = FALSE
-    )
-    config$project[["output-dir"]] <- layer$project[["output-dir"]] %||%
-      config$project[["output-dir"]]
-    config$project$type <- layer$project$type %||% config$project$type
-    config$project$render <- c(config$project$render, layer$project$render)
-    config$book$chapters <- c(config$book$chapters, layer$book$chapters)
-    config$book$appendices <- c(config$book$appendices, layer$book$appendices)
-    config$engine <- layer$engine %||% config$engine
-    config$knitr <- layer$knitr %||% config$knitr
-  }
-  config
-}
-
 .build_quarto_project_files <- function(yml) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
-  if (length(render)) {
-    defaults <- yml
-    defaults$project$render <- NULL
-    candidates <- if (any(grepl("**", render, fixed = TRUE))) {
-      .build_quarto_project_files(defaults)
+  if (identical(yml$project$type, "manuscript")) {
+    article <- .quarto_reference(yml$manuscript$article) %||%
+      if (file.exists(.path_get("index.qmd"))) "index.qmd" else "index.ipynb"
+    if (is.null(yml$manuscript$notebooks)) {
+      yml$project$type <- "default"
+      inputs <- .build_quarto_project_files(yml)
+    } else {
+      notebooks <- vapply(
+        yml$manuscript$notebooks,
+        .quarto_notebook_file,
+        ""
+      )
+      inputs <- if (length(notebooks)) .path_resolve_root(notebooks)
     }
-    expand <- function(patterns) {
-      if (!length(patterns)) {
-        return(character())
-      }
-      as.character(unique(unlist(
-        lapply(patterns, function(p) {
-          full <- .path_resolve_root(p)
-          if (file.exists(full)) {
-            return(full)
-          }
-          if (grepl("**", p, fixed = TRUE)) {
-            rel <- fs::path_rel(candidates, start = .path_get())
-            return(candidates[grepl(.source_glob_regex(p), rel)])
-          }
-          Sys.glob(full)
-        }),
-        use.names = FALSE
-      )))
-    }
-    inc <- expand(render[!startsWith(render, "!")])
-    exc <- expand(sub("^!", "", render[startsWith(render, "!")]))
-    return(setdiff(inc, exc))
+    return(unique(as.character(c(.path_resolve_root(article), inputs))))
   }
-  book <- c(
-    as.character(unlist(yml$book$chapters, use.names = FALSE)),
-    as.character(unlist(yml$book$appendices, use.names = FALSE))
-  )
-  book <- book[grepl("\\.(qmd|rmd|ipynb|md)$", book, ignore.case = TRUE)]
-  if (length(book)) {
-    return(as.character(.path_resolve_root(book)))
+  if (!is.null(yml$project$render) && !identical(yml$project$type, "book")) {
+    if (!length(render)) {
+      return(character())
+    }
+    yml$project$render <- NULL
+    return(.quarto_render_files(render, .build_quarto_project_files(yml)))
+  }
+  if (identical(yml$project$type, "book")) {
+    return(.quarto_book_inputs(yml))
   }
   root <- .path_get()
   directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
   directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
-  output_dir <- yml$project[["output-dir"]]
+  # Collection redirects Quarto to staging. The authored output directory
+  # is then eligible for discovery and may contain sources we must protect.
+  output_dir <- if (.build_docs_collect()) {
+    .dir_get_label_staged_path("docs")
+  } else {
+    yml$project[["output-dir"]]
+  }
   if (.is_string(output_dir)) {
     out_resolved <- .path_resolve_links(
       .path_resolve_root(output_dir),
@@ -326,20 +302,28 @@
       )
     ]
   }
-  inputs <- c(
-    .scripts_get_inc_all_qmd(),
-    .scripts_get_inc_all_rmd(),
-    .scripts_get_inc_all_notebooks(),
+  documents <- function(paths, recursive) {
     list.files(
-      directories,
-      pattern = "\\.(qmd|rmd|ipynb|md)$",
+      paths,
+      pattern = paste0("[.](", paste(.quarto_extensions, collapse = "|"), ")$"),
       ignore.case = TRUE,
       full.names = TRUE,
-      recursive = TRUE
+      recursive = recursive
     )
+  }
+  inputs <- c(documents(root, FALSE), documents(directories, TRUE))
+  if (length(inputs) && .is_string(output_dir)) {
+    inputs <- inputs[
+      !fs::path_has_parent(inputs, .path_resolve_root(output_dir))
+    ]
+  }
+  # Quarto omits hidden paths and repository guidance during discovery.
+  hidden <- grepl("(^|/)_", fs::path_rel(inputs, start = root))
+  guidance <- grepl(
+    "^README[.][Rrq]?md$|^(AGENTS|CLAUDE)([.]local)?[.]md$|[.]llms[.]md$",
+    basename(inputs)
   )
-  # Quarto skips README documents and underscore-prefixed files by default.
-  inputs[!grepl("^(_|README[.][Rrq]?md$)", basename(inputs))]
+  inputs[!hidden & !guidance]
 }
 
 .build_path_excluded <- function(paths, excluded, root = .path_get()) {
@@ -356,29 +340,60 @@
   canonical(paths) %in% canonical(excluded)
 }
 
+# Markdown and R Markdown can be standalone steps or inputs discovered by
+# Quarto. Check after exclusions and again after applying project overrides.
+.check_quarto_standalone_inputs <- function(engines, project_docs) {
+  if (!"quarto_project" %in% names(engines)) {
+    return(invisible(NULL))
+  }
+  standalone <- unlist(
+    engines[names(engines) %in% c("rmd", "pandoc")],
+    use.names = FALSE
+  )
+  if (!length(standalone)) {
+    return(invisible(NULL))
+  }
+  overlap <- standalone[.build_path_excluded(standalone, project_docs)]
+  if (length(overlap)) {
+    stop(
+      if (is.null(engines[["quarto_project"]])) {
+        "@quarto-project"
+      } else {
+        "The Quarto project"
+      },
+      " already renders ",
+      overlap[[1L]],
+      ". Remove the duplicate standalone step.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 .build_document_sources <- function(
   engines,
   quarto_profile = NULL,
   inspect_quarto = TRUE
 ) {
   documents <- as.character(unlist(
-    engines[!names(engines) %in% c("r", "python")],
+    engines[!names(engines) %in% c("r", "python", "quarto_project")],
     use.names = FALSE
   ))
   project_docs <- character()
-  if (
-    "quarto_project" %in% names(engines) && is.null(engines[["quarto_project"]])
-  ) {
-    project_docs <- c(
-      project_docs,
-      if (inspect_quarto) {
-        .build_quarto_project_sources(quarto_profile)
-      } else {
-        .build_quarto_project_files(.build_quarto_project_config(
-          quarto_profile
-        ))
-      }
-    )
+  if ("quarto_project" %in% names(engines)) {
+    scripts <- engines[["quarto_project"]]
+    project_docs <- if (
+      inspect_quarto &&
+        is.null(scripts) &&
+        .quarto_inspect_matches_build(quarto_profile)
+    ) {
+      .build_quarto_project_sources(quarto_profile)
+    } else {
+      .build_quarto_project_files(.build_quarto_project_config(
+        quarto_profile,
+        scripts
+      ))
+    }
   }
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {
     project_docs <- c(
@@ -389,12 +404,13 @@
   if (length(project_docs)) {
     root <- .path_get()
     project_docs <- as.character(fs::path_abs(project_docs, start = root))
-    excluded <- attr(engines, "excluded_documents", exact = TRUE)
+    excluded <- .project_excluded_documents(engines)
     if (length(excluded)) {
       project_docs <- project_docs[
         !.build_path_excluded(project_docs, excluded, root)
       ]
     }
+    .check_quarto_standalone_inputs(engines, project_docs)
     documents <- c(documents, project_docs)
   }
   documents
@@ -402,7 +418,7 @@
 
 .build_engines_backup_project <- function(engines) {
   if ("quarto_project" %in% names(engines)) {
-    path <- .path_get("_quarto.yml")
+    path <- .quarto_root_file()
   } else if ("bookdown" %in% names(engines)) {
     path <- .path_get("_bookdown.yml")
   } else {
@@ -413,16 +429,24 @@
   restore <- function(save = NULL) {
     if (is.null(save)) {
       for (path in names(originals)) {
-        writeBin(originals[[path]], .project_write_path(path))
+        if (is.null(originals[[path]])) {
+          if (file.exists(path) && !file.remove(.project_write_path(path))) {
+            stop("Could not remove generated ", path, call. = FALSE)
+          }
+        } else {
+          writeBin(originals[[path]], .project_write_path(path))
+        }
       }
       originals <<- list()
-    } else if (is.null(originals[[save]])) {
+    } else if (!save %in% names(originals)) {
       .project_write_path(save)
-      originals[[save]] <<- readBin(save, "raw", n = file.size(save))
+      originals[save] <<- list(.config_file_bytes(save))
     }
     invisible(NULL)
   }
-  restore(save = as.character(fs::path_real(path)))
+  if (file.exists(path) || fs::is_link(path)) {
+    restore(save = as.character(fs::path_real(path)))
+  }
   restore
 }
 
@@ -436,11 +460,25 @@
     return(engines)
   }
 
-  excluded <- attr(engines, "excluded_documents", exact = TRUE)
-  if (length(excluded)) {
+  if (project == "quarto_project") {
+    .quarto_override(
+      engines[["quarto_project"]],
+      restore,
+      quarto_profile,
+      stage = .build_docs_collect()
+    )
+  }
+  patterns <- attr(engines, "excluded_documents", exact = TRUE)
+  if (length(patterns)) {
+    excluded <- .project_excluded_documents(engines)
     excluded <- as.character(fs::path_rel(excluded, start = .path_get()))
     render <- if (project == "quarto_project") {
-      .build_quarto_exclude(excluded, restore, quarto_profile)
+      .build_quarto_exclude(
+        excluded,
+        restore,
+        quarto_profile,
+        if (is.null(engines[["quarto_project"]])) patterns
+      )
     } else {
       .build_bookdown_exclude(excluded)
     }
@@ -448,19 +486,14 @@
       return(engines[names(engines) != project])
     }
   }
-  if (.build_docs_collect()) {
-    .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
+  .check_quarto_standalone_inputs(
+    engines,
+    .build_quarto_project_inspect(quarto_profile)$files$input
+  )
+  if (project == "bookdown" && .build_docs_collect()) {
+    .yml_bd_set_output_dir(.dir_get_label_staged_path("docs"))
   }
-  if (!is.null(engines[["quarto_project"]])) {
-    scripts <- as.list(engines[["quarto_project"]])
-    config <- .yml_quarto_get()
-    config[["project"]][["render"]] <- scripts
-    if (identical(config[["project"]][["type"]], "book")) {
-      config[["book"]][["chapters"]] <- scripts
-      config[["book"]][["appendices"]] <- NULL
-    }
-    .yml_quarto_set(config)
-  } else if (!is.null(engines[["bookdown"]])) {
+  if (!is.null(engines[["bookdown"]])) {
     config <- .yml_bd_get()
     config[["rmd_files"]] <- as.list(engines[["bookdown"]])
     config[["rmd_subdir"]] <- FALSE
@@ -469,7 +502,7 @@
   invisible(engines)
 }
 
-.build_quarto_exclude <- function(excluded, restore, profile) {
+.build_quarto_exclude <- function(excluded, restore, profile, patterns = NULL) {
   # Ask Quarto which files the project would render, including nested inputs and globs.
   root <- .path_get()
   inspection <- .build_quarto_project_inspect(profile)
@@ -478,42 +511,81 @@
     as.character(unlist(inputs, use.names = FALSE)),
     start = root
   ))
-  if (!any(.build_path_excluded(inputs, excluded, root))) {
+  project <- inspection$config$project
+  manuscript <- identical(project$type, "manuscript")
+  book <- identical(project$type, "book")
+  late <- !book &&
+    !manuscript &&
+    length(patterns) &&
+    length(project[["pre-render"]])
+  drop <- .build_path_excluded(inputs, excluded, root)
+  if (!any(drop) && !late) {
     return(TRUE)
   }
-  inputs <- inputs[!.build_path_excluded(inputs, excluded, root)]
-  if (!length(inputs)) {
+  if (any(drop) && all(drop)) {
     return(FALSE)
   }
+  inputs <- inputs[!drop]
 
-  book <- identical(inspection$config$project$type, "book")
+  if (
+    manuscript &&
+      !.build_path_excluded(
+        .quarto_reference(inspection$config$manuscript$article),
+        inputs
+      )
+  ) {
+    stop(
+      "Quarto manuscripts require their article when notebooks are selected.",
+      call. = FALSE
+    )
+  }
   if (book && !any(startsWith(inputs, "index."))) {
     stop(
       "Quarto books require an index page when other chapters are selected.",
       call. = FALSE
     )
   }
-  main <- as.character(fs::path_real(.path_get("_quarto.yml")))
-  # Quarto merges render lists and book chapters across the active YAML files.
-  # An excluded chapter in an include or profile can override the root selection.
-  files <- inspection$files$config
-  for (path in unique(as.character(fs::path_real(files[file.exists(files)])))) {
-    original <- yaml::read_yaml(
-      path,
-      handlers = list(seq = identity),
-      eval.expr = FALSE,
-      readLines.warn = FALSE
-    )
+  if (late) {
+    # Quarto repeats discovery after its own pre-render commands. Keep
+    # positive globs live and anchor projr exclusions at the project root.
+    render <- .quarto_late_render(project$render)
+    omit <- .scripts_expand_dir_ref(substring(patterns, 2L))
+    # Match .scripts_expand_patterns(): an existing filename takes precedence
+    # over glob syntax. Keep unmatched patterns live for generated pages.
+    paths <- fs::path_abs(path.expand(omit), start = root)
+    literal <- file.exists(paths) & !dir.exists(paths)
+    omit <- as.character(fs::path_rel(paths, start = root))
+    omit[literal] <- .quarto_literal_render(omit[literal])
+    render <- c(render, paste0("!./", sub("^[.]/", "", omit)))
+  } else {
+    render <- .quarto_literal_render(inputs, project$type %||% "default")
+  }
+  main <- as.character(fs::path_real(.quarto_root_file()))
+  # Quarto also reports non-YAML files such as _environment. Only edit
+  # the root and the selected profile and metadata layers.
+  files <- c(main, names(.quarto_layers(profile)$layers))
+  for (path in unique(as.character(fs::path_real(files)))) {
+    original <- .quarto_read(path)
     config <- original
     if (path == main) {
-      config$project$render <- as.list(inputs)
+      config$project$render <- as.list(render)
     } else if (length(config$project$render)) {
       patterns <- unlist(config$project$render, use.names = FALSE)
       if (
-        !all(startsWith(patterns, "!") | fs::path_norm(patterns) %in% inputs)
+        late ||
+          !all(
+            startsWith(patterns, "!") |
+              fs::path_norm(.quarto_reference(patterns)) %in% inputs
+          )
       ) {
         config$project$render <- NULL
       }
+    }
+    if (manuscript && !is.null(config$manuscript$notebooks)) {
+      config$manuscript$notebooks <- .quarto_filter_notebooks(
+        config$manuscript$notebooks,
+        excluded
+      )
     }
     if (book) {
       for (field in c("chapters", "appendices")) {
@@ -522,6 +594,24 @@
             config$book[[field]],
             excluded
           )
+        }
+      }
+      for (key in c("book", "website")) {
+        footer <- config[[key]][["page-footer"]]
+        if (is.list(footer)) {
+          for (region in intersect(
+            names(footer),
+            c("left", "right", "center")
+          )) {
+            if (is.list(footer[[region]])) {
+              config[[key]][["page-footer"]][[
+                region
+              ]] <- .build_quarto_filter_chapters(
+                footer[[region]],
+                excluded
+              )
+            }
+          }
         }
       }
       references <- config$book$references
@@ -541,8 +631,18 @@
         )
       }
       restore(save = path)
-      yaml::write_yaml(config, path)
+      .quarto_write(config, path)
     }
+  }
+  remaining <- .build_quarto_project_inspect(profile)$files$input
+  rejected <- remaining[.build_path_excluded(remaining, excluded)]
+  if (length(rejected)) {
+    stop(
+      "Quarto would still render an excluded ",
+      if (book) "book page: " else "document: ",
+      rejected[[1L]],
+      call. = FALSE
+    )
   }
   TRUE
 }
@@ -550,37 +650,25 @@
 .build_quarto_filter_chapters <- function(chapters, excluded) {
   result <- list()
   for (chapter in chapters) {
-    if (is.list(chapter)) {
-      if (!is.null(chapter$chapters)) {
-        chapter$chapters <- .build_quarto_filter_chapters(
-          chapter$chapters,
-          excluded
-        )
-        if (!length(chapter$chapters)) {
-          # A part with its own file can still render after all its children are excluded.
-          if (
-            !is.null(chapter$part) &&
-              file.exists(chapter$part) &&
-              !.build_path_excluded(chapter$part, excluded)
-          ) {
-            result <- c(result, list(chapter$part))
-          }
-          next
+    link <- .quarto_chapter_link(chapter)
+    drop <- length(link) && .build_path_excluded(link, excluded)
+    if (is.list(chapter) && !is.null(chapter$chapters)) {
+      chapter$chapters <- .build_quarto_filter_chapters(
+        chapter$chapters,
+        excluded
+      )
+      if (!length(chapter$chapters)) {
+        if (length(link) && !drop) {
+          result <- c(result, list(link))
         }
+        next
       }
-      # A part may have its own introductory document. Keep its remaining children.
-      if (
-        !is.null(chapter$part) && .build_path_excluded(chapter$part, excluded)
-      ) {
+      # An excluded part introduction does not exclude its children.
+      if (drop) {
         result <- c(result, chapter$chapters)
         next
       }
-      if (
-        !is.null(chapter$href) && .build_path_excluded(chapter$href, excluded)
-      ) {
-        next
-      }
-    } else if (.build_path_excluded(chapter, excluded)) {
+    } else if (drop) {
       next
     }
     result <- c(result, list(chapter))

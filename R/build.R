@@ -45,6 +45,8 @@
 #' @param steps Character vector or list. Replace the entire configured sequence
 #'   for this build. For example, `list("prepare.R", list(pipeline = "fit"),
 #'   "report.qmd")`. Use `character()` to record a build without running steps.
+#'   Use `"@quarto-project"` to place a complete Quarto project in the sequence,
+#'   or list its documents to select them. Books keep their appendices.
 #'   Lifecycle hooks remain independent. The default `NULL` uses `build.steps`
 #'   or automatic discovery. To group independent pipelines, use a step such
 #'   as `list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))`.
@@ -313,7 +315,11 @@ projr_build_patch <- function(
 #' script or standalone document twice runs it twice. A repeated project document is an error.
 #' If a selection includes Quarto or Bookdown project documents, those
 #' documents render together at the position of the last selected project
-#' document. The project YAML is restored after rendering and post-build hooks.
+#' document. Configure Quarto with `_quarto.yml` or the `quarto-project`
+#' mapping in `_projr.yml` and its profiles. Use `"@quarto-project"` to place
+#' the configured render instead of selecting individual documents. Selected
+#' chapters retain book appendices. Projr restores the project YAML after
+#' collection and post-output hooks, including on failure.
 #' @param profile character.
 #' `projr` profile to use. Sets `PROJR_PROFILE` for the build, so it
 #' overrides that variable and the `profile` key in `_projr-local.yml` and
@@ -509,8 +515,11 @@ projr_build_dev <- function(
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   pipeline_plan <- .pipeline_plan(mode)
-  quarto_profile <- .build_quarto_override(args_engine)
-  stages <- .stage_plan(pipeline_plan, quarto_profile, sources = sources)
+  stages <- .stage_plan(
+    pipeline_plan,
+    .build_quarto_override(args_engine),
+    sources = sources
+  )
   .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
@@ -520,14 +529,19 @@ projr_build_dev <- function(
       steps,
       bump_component,
       profile = NULL,
-      quarto_profile = quarto_profile
+      quarto_profile = .build_quarto_override(args_engine)
     ),
     error = identity
   )
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
+    config$quarto_output <- .quarto_output_override(args_by_engine[[
+      "quarto_project"
+    ]])
+    restore_planning()
+    restore_planning <- .config_scope(config)
   }
-  files_excluded <- .build_files_preflight(
+  preflight <- .build_files_preflight(
     engines,
     stages,
     !output_run,
@@ -588,7 +602,8 @@ projr_build_dev <- function(
   restore_config <- .config_start_run(
     direct_inputs,
     config$steps,
-    files_excluded
+    preflight$excluded,
+    config$quarto_output
   )
   on.exit(restore_config(), add = TRUE, after = FALSE)
   if (file.exists("_environment.local")) {
@@ -621,6 +636,7 @@ projr_build_dev <- function(
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
   run <- .build_user_state$current
+  run$native_inputs <- preflight$native_inputs
   run$quarto_environment <- attr(restore_environment, "quarto")
   run$check_uv <- python$check_uv
   git_prompt <- .build_git_unattended()
@@ -1094,6 +1110,7 @@ projr_build_dev <- function(
 
   if (output_run && clear_output != "never") {
     .files_check_before_clear(stages)
+    .quarto_check_before_clear(engines, quarto_profiles[["quarto_project"]])
   }
 
   # Commit the checkout as it stands, before this build sets its version or
@@ -1427,14 +1444,11 @@ projr_build_dev <- function(
   steps
 }
 
+# Pass this lazily. Only grouping a Quarto book with selected Markdown
+# files needs project options before the other engines are known.
 .build_quarto_override <- function(args_engine) {
-  if (is.list(args_engine)) {
-    if (is.list(args_engine[["quarto_project"]])) {
-      args_engine[["quarto_project"]][["profile"]]
-    } else {
-      args_engine[["profile"]]
-    }
-  }
+  args <- .build_args_by_engine(list(quarto_project = NULL), args_engine)
+  args[["quarto_project"]][["profile"]]
 }
 
 .build_versions <- function(bump_component) {

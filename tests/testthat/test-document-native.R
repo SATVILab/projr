@@ -74,19 +74,15 @@ test_that("explicit formats, notebook discovery and Quarto membership preserve o
       c("chapter.qmd", "member.ipynb", "outside.ipynb", "run.R")
     )
     writeLines("project: {type: website}", "_quarto.yml")
-    local_mocked_bindings(
-      .build_quarto_project_inspect = function(profile) {
-        expect_identical(profile, "reports")
-        list(files = list(input = .path_get(c("chapter.qmd", "member.ipynb"))))
-      }
-    )
     engines <- .engines_get(
       c("member.ipynb", "run.R", "chapter.qmd", "outside.ipynb", "README.md"),
       "reports"
     )
-    expect_identical(names(engines), c("r", "quarto_project", "notebook"))
-    expect_identical(engines$quarto_project, c("member.ipynb", "chapter.qmd"))
-    expect_identical(engines$notebook, "outside.ipynb")
+    expect_identical(names(engines), c("r", "quarto_project"))
+    expect_identical(
+      engines$quarto_project,
+      c("member.ipynb", "chapter.qmd", "outside.ipynb")
+    )
   })
 })
 
@@ -255,5 +251,30 @@ test_that("document sources and user rules survive ignores for successful and fa
     }
     expect_identical(readLines(".gitignore")[[1L]], "/my-git-file")
     expect_identical(readLines(".Rbuildignore")[[1L]], "^my-package-file$")
+  })
+})
+
+test_that("a native profile can supply a book with a notebook appendix", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("build: {docs-collect: false}", "_projr.yml")
+    writeLines("project: {type: default}", "_quarto.yml")
+    writeLines(
+      c(
+        "project: {type: book}",
+        "book: {chapters: [index.qmd], appendices: [extra.ipynb]}"
+      ),
+      "_quarto-print.yml"
+    )
+    .test_native_notebook("extra.ipynb", "marker")
+    before <- .config_file_bytes("extra.ipynb")
+    local_mocked_bindings(.build_quarto_project_inspect = function(profile) {
+      expect_identical(profile, "print")
+      list(files = list(input = .path_get(c("index.qmd", "extra.ipynb"))))
+    })
+    restore <- .build_project_notebook_execution("index.qmd", "print")
+    expect_true(.notebook_execute(.build_frontmatter_get("extra.ipynb")))
+    restore()
+    expect_identical(.config_file_bytes("extra.ipynb"), before)
   })
 })

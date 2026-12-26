@@ -13,7 +13,7 @@
     )
   } else {
     if (engine %in% c("bookdown", "quarto_project")) {
-      .build_native_project_check(engine, args_engine, scripts)
+      .build_native_project_check(engine, args_engine, scripts, inspect = TRUE)
     }
     if (engine %in% c("bookdown", "quarto_project") && length(scripts)) {
       .cli_debug(
@@ -163,12 +163,12 @@
     )
     on.exit(restore(), add = TRUE)
   }
-  if (
-    .build_docs_collect() &&
-      (length(args_engine[["profile"]]) || nzchar(Sys.getenv("QUARTO_PROFILE")))
-  ) {
-    # A profile can override the staging directory set in the root Quarto YAML.
-    output_dir <- .yml_quarto_get_output_dir()
+  if (.build_docs_collect()) {
+    # Even implicit Quarto profiles can override the root staging directory.
+    root <- .quarto_root_file()
+    output_dir <- if (file.exists(root)) {
+      .quarto_read(root)$project[["output-dir"]]
+    }
     if (length(output_dir)) {
       args_engine$quarto_args <- c(
         args_engine$quarto_args,

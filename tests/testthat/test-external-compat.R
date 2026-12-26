@@ -165,6 +165,25 @@ test_that("a Quarto CLI fallback preserves render settings and renders once", {
     "output_dir \\(--output-dir\\).*Update the quarto R package.*Quarto CLI"
   )
   expect_length(renders, 1L)
+
+  # A project target checked by preflight reaches the fallback exactly once.
+  local_mocked_bindings(.build_docs_collect = function() FALSE)
+  help <- paste(help, "--output-dir")
+  args$input <- NULL
+  names(args)[names(args) == "output_dir"] <- "output-dir"
+  project <- .quarto_project_args(args)
+  expect_identical(
+    .build_native_project_output(
+      "quarto_project",
+      project,
+      list(type = "website")
+    ),
+    "staged"
+  )
+  .build_quarto_render_compat(project, wrapper)
+  expect_length(renders, 2L)
+  expect_identical(tail(renders[[2L]], 2L), c("--output-dir", "staged"))
+  expect_equal(sum(renders[[2L]] == "--output-dir"), 1L)
 })
 
 test_that("installed Quarto renders once with the requested metadata and parameters", {
