@@ -814,3 +814,48 @@ test_that("projr_unignore_manual_dir_rbuild handles empty and non-character inpu
     }
   )
 })
+
+test_that("unsafe or incomplete package rule selections leave every line intact", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    unsafe <- c("./inst/notes.txt", "inst/report[[ab].txt")
+    rules <- c("^inst/notes", utils::glob2rx(unsafe), "^inst/private/")
+    writeLines(rules, ".Rbuildignore")
+    for (path in unsafe) {
+      expect_false(projr_unignore_manual_file_rbuild(path))
+      expect_identical(readLines(".Rbuildignore"), rules)
+    }
+    expect_false(projr_unignore_manual_dir_rbuild(c("inst/private", "missing")))
+    expect_identical(readLines(".Rbuildignore"), rules)
+    expect_true(projr_unignore_manual_dir_rbuild("inst/private"))
+    expect_identical(readLines(".Rbuildignore"), rules[-4])
+  })
+})
+
+test_that("combined unignore removes selected parent and child rules together", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    paths <- c("inst/notes.txt", "inst/", "other/")
+    projr_ignore(paths)
+    expect_true(projr_unignore_manual(paths))
+    expect_false(any(grepl("^\\^(inst|other)", readLines(".Rbuildignore"))))
+    expect_true(all(
+      c("!inst/**", "!other/**", "!inst/notes.txt") %in% readLines(".gitignore")
+    ))
+  })
+})
+
+test_that("manual package rule removal preserves mixed endings between duplicates", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    writeBin(charToRaw("^a$\r\n^keep$\n^a$\r\n"), ".Rbuildignore")
+    expect_true(projr_unignore_manual_file_rbuild("a"))
+    expect_identical(
+      readBin(".Rbuildignore", "raw", 100L),
+      charToRaw("^keep$\n")
+    )
+  })
+})

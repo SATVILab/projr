@@ -13,7 +13,9 @@
 #' R combines all exclusions in `.Rbuildignore`. An exception cannot override
 #' another rule. The R helpers remove exact manual rules written by
 #' [projr_ignore_file_rbuild()] and [projr_ignore_dir_rbuild()] outside the
-#' managed section. Supply literal project-relative paths without wildcards.
+#' managed section. Supply literal project-relative paths without wildcards,
+#' `./` or `../`. The R helpers leave the file unchanged if a selected path
+#' lacks a manual rule or its generated pattern is not fully literal.
 #' Review any remaining exclusions, including those on parent directories.
 #' Change managed rules through project settings. Check the source tarball
 #' from `R CMD build` to confirm inclusion, since R also applies built-in
@@ -53,23 +55,10 @@ projr_unignore_manual <- function(unignore) {
   if (!.is_chr(unignore)) {
     return(invisible(FALSE))
   }
-  unignore_file <- unignore[fs::is_file(unignore)]
-  unignore_dir <- unignore[fs::is_dir(unignore)] |>
-    c(unignore[grepl("/$", unignore)]) |>
-    unique()
-  unignore_nonexistent <- setdiff(
-    unignore,
-    c(unignore_file, unignore_dir)
-  )
-
-  # Keep Git exceptions separate from removal of manual package rules.
-  projr_unignore_manual_file_git(c(unignore_file, unignore_nonexistent))
-  projr_unignore_manual_dir_git(unignore_dir)
-  files <- c(unignore_file, unignore_nonexistent)
-  file_ok <- !length(files) || projr_unignore_manual_file_rbuild(files)
-  dir_ok <- !length(unignore_dir) ||
-    projr_unignore_manual_dir_rbuild(unignore_dir)
-  invisible(file_ok && dir_ok)
+  directory <- fs::is_dir(unignore) | endsWith(unignore, "/")
+  projr_unignore_manual_file_git(unignore[!directory])
+  projr_unignore_manual_dir_git(unignore[directory])
+  .unignore_manual_rbuild(unignore, directory)
 }
 
 #' @rdname projr_unignore_manual
@@ -114,12 +103,7 @@ projr_unignore_manual_dir_git <- function(unignore) {
   if (!.is_chr(unignore)) {
     return(invisible(FALSE))
   }
-  # Ensure trailing "/**" if not already present
-  unignore <- if (grepl("/\\*\\*$", unignore)) {
-    unignore
-  } else {
-    paste0(unignore, "/**")
-  }
+  unignore <- paste0(sub("/+(\\*\\*)?$", "", unignore), "/**")
   # Remove any existing "!" and prepend it
   unignore <- gsub("^!+", "", unignore)
   unignore <- paste0("!", unignore)
@@ -144,9 +128,19 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
     return(invisible(FALSE))
   }
   paths <- trimws(sub("/+$", "", unignore))
-  # glob2rx expands wildcards and leaves some regex operators unescaped.
-  # Removing such a rule could also expose unrelated files.
-  if (any(!nzchar(paths) | grepl("[*?+|^$\\\\\r\n]", paths))) {
+  # R lists package files using canonical relative paths. glob2rx can
+  # also leave active regex operators in a rule.
+  exact <- utils::glob2rx(paths)
+  if (
+    any(
+      !nzchar(paths) |
+        grepl("[\r\n]", paths) |
+        fs::is_absolute_path(paths) |
+        paths != fs::path_norm(paths) |
+        grepl("^\\.\\.?(/|$)", paths) |
+        exact != paste0("^", .regex_escape(paths), "$")
+    )
+  ) {
     return(invisible(FALSE))
   }
   path <- .path_get(".Rbuildignore")
@@ -156,15 +150,12 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
   if (!is.na(indices[["top"]])) {
     manual[indices[["top"]]:indices[["bot"]]] <- FALSE
   }
-  exact <- utils::glob2rx(paths)
-  patterns <- exact
-  if (directory) {
-    patterns <- c(patterns, sub("\\$$", "/", exact))
-  }
-  remove <- manual & lines %in% patterns
-  if (!any(remove)) {
+  prefix <- sub("\\$$", "/", exact)
+  rules <- lines[manual]
+  if (!all(exact %in% rules | (directory & prefix %in% rules))) {
     return(invisible(FALSE))
   }
+  remove <- manual & lines %in% c(exact, prefix[directory])
   remaining <- lines[!remove]
   targets <- paths
   parents <- dirname(paths)
@@ -172,9 +163,7 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
     targets <- c(targets, parents)
     parents <- dirname(parents)
   }
-  if (directory) {
-    targets <- c(targets, paste0(paths, "/"))
-  }
+  targets <- c(targets, paste0(paths[directory], "/", recycle0 = TRUE))
   for (rule in remaining[nzchar(remaining)]) {
     if (any(grepl(rule, targets, perl = TRUE, ignore.case = TRUE))) {
       warning(
@@ -185,8 +174,8 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
       return(invisible(FALSE))
     }
   }
-  .ignore_path_write(remaining, path, refresh_directories = FALSE)
-  invisible(all(exact %in% lines[remove]))
+  .ignore_path_write(lines, path, refresh_directories = FALSE, remove = remove)
+  invisible(TRUE)
 }
 
 # ===========================================================================

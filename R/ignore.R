@@ -176,7 +176,8 @@
   path,
   refresh_directories = TRUE,
   generated = NULL,
-  root = .path_get()
+  root = .path_get(),
+  remove = NULL
 ) {
   if (basename(path) == ".gitignore") {
     .ignore_check_git_file(path)
@@ -230,6 +231,13 @@
   }
   if (first && first < length(result) && endings[first] == "") {
     result[first] <- paste0(result[first], eol)
+  }
+  if (!is.null(remove)) {
+    # Duplicate rules may surround unrelated lines with different endings.
+    if (!identical(old, file_vec)) {
+      stop("Ignore rules changed before removal.", call. = FALSE)
+    }
+    result <- lines[!remove]
   }
   bytes <- c(if (has_bom) bom, charToRaw(paste0(result, collapse = "")))
 

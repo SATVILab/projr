@@ -46,7 +46,9 @@ still ignore files under an excluded parent directory.
 R combines all exclusions in \code{.Rbuildignore}. An exception cannot override
 another rule. The R helpers remove exact manual rules written by
 \code{\link[=projr_ignore_file_rbuild]{projr_ignore_file_rbuild()}} and \code{\link[=projr_ignore_dir_rbuild]{projr_ignore_dir_rbuild()}} outside the
-managed section. Supply literal project-relative paths without wildcards.
+managed section. Supply literal project-relative paths without wildcards,
+\verb{./} or \verb{../}. The R helpers leave the file unchanged if a selected path
+lacks a manual rule or its generated pattern is not fully literal.
 Review any remaining exclusions, including those on parent directories.
 Change managed rules through project settings. Check the source tarball
 from \verb{R CMD build} to confirm inclusion, since R also applies built-in
