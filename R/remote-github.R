@@ -673,7 +673,8 @@
   }
   repo <- .gh_repo_get()
   scope <- .pub_github_scope(repo, remote[["tag"]], api_url, token)
-  if (is.null(scope$workspace)) {
+  # Zenodo version IDs are opaque. Keep them out of filesystem paths.
+  if (is.null(scope$workspace) || .zen_active()) {
     dir_save_zip <- .dir_create_tmp_random()
     on.exit(unlink(dir_save_zip, recursive = TRUE), add = TRUE)
   } else {

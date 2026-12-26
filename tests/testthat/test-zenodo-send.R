@@ -440,3 +440,99 @@ test_that("Zenodo quota counts every retained part on a removal-only latest sync
     expect_identical(zenodo$files[["102"]], before)
   })
 })
+
+.test_zenodo_latest <- function(strategy = "sync-diff") {
+  config <- .yml_get("default")
+  config$build$steps <- character()
+  config$build$local <- NULL
+  config$build$dest <- list(
+    deposit = list(
+      content = "raw-data",
+      strategy = strategy,
+      split = list(`max-size` = 128)
+    )
+  )
+  config$remotes$zenodo <- list(
+    deposit = list(concept = 100L, prefix = "team-a", structure = "latest")
+  )
+  .yml_set(config)
+  dir <- config$directories[["raw-data"]]$path
+  fs::dir_create(dir)
+  dir
+}
+
+test_that("Zenodo keeps the marker and lock in the peak count until replacement", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    dir <- .test_zenodo_latest()
+    projr_build_patch("empty", project = project)
+    before <- zenodo$files[["102"]]
+    expect_true("team-a-raw-data-empty.zip" %in% names(before))
+    writeBin(as.raw(0:255), file.path(dir, "x"))
+    withr::local_envvar(PROJR_ZENODO_MAX_FILES = "5")
+    local_mocked_bindings(.zen_upload = function(...) stop("unexpected upload"))
+    expect_error(
+      projr_build_patch("full", project = project),
+      "publication lock is 6 files.*Nothing was sent"
+    )
+    expect_identical(zenodo$files[["102"]], before)
+  })
+})
+
+test_that("Zenodo quota uses each title's split settings in either order", {
+  skip_if(.is_test_cran())
+  check <- function(reverse) {
+    project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+    zenodo <- .test_local_zenodo()
+    usethis::with_project(project, {
+      config <- .yml_get("default")
+      config$build$steps <- character()
+      config$build$local <- NULL
+      config$directories[["raw-other"]] <- list(path = "other")
+      config$build$dest <- list(
+        deposit = list(content = "raw-data"),
+        second = list(content = "raw-other", split = list(`max-size` = 128))
+      )
+      remote <- list(concept = 100L, prefix = "team-a")
+      config$remotes$zenodo <- list(deposit = remote, second = remote)
+      if (reverse) {
+        config$build$dest <- rev(config$build$dest)
+        config$remotes$zenodo <- rev(config$remotes$zenodo)
+      }
+      .yml_set(config)
+      dir <- config$directories[["raw-data"]]$path
+      fs::dir_create(c(dir, "other"))
+      writeBin(raw(3), file.path(dir, "small"))
+      writeBin(raw(512), file.path("other", "x.bin"))
+      withr::local_envvar(PROJR_ZENODO_MAX_FILES = "4")
+      expect_error(
+        projr_build_patch("shared", project = project),
+        "in 8 files.*Nothing was sent"
+      )
+      expect_length(zenodo$files[["102"]], 0L)
+    })
+  }
+  check(FALSE)
+  check(TRUE)
+})
+
+test_that("Zenodo merges retained split files under the publication claim", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    dir <- .test_zenodo_latest("upload-all")
+    withr::local_envvar(PROJR_ZENODO_MAX_FILES = "8")
+    writeBin(as.raw(0:255), file.path(dir, "x.bin"))
+    projr_build_patch("first", project = project)
+    unlink(file.path(dir, "x.bin"))
+    writeBin(as.raw(255:0), file.path(dir, "y.bin"))
+    expect_true(projr_build_patch("append", project = project))
+    files <- zenodo$files[["102"]]
+    piece <- function(i) files[[sprintf("team-a-raw-data-part%02dof06.bin", i)]]
+    expect_identical(c(piece(1), piece(2)), as.raw(0:255))
+    expect_identical(c(piece(4), piece(5)), as.raw(255:0))
+  })
+})
