@@ -40,6 +40,14 @@ Keep later edits and inspect unverified paths manually. Each managed
 directory is checked as a unit. Arbitrary script changes and external
 effects cannot be reversed. A completed build must be preserved. Use
 \code{\link[=projr_publish_retry]{projr_publish_retry()}} for pending publication.
+
+If \code{files.output} selects \verb{stats-*.csv} and a build clears \code{stats-model.csv},
+recovery checks the missing name against current declarations and
+exclusions. A new input conflict invalidates the old confirmation.
+Resolve the conflict, preview again and use the new token.
+
+Checking bracket patterns in stage inputs requires a writable R
+temporary directory outside the checkout.
 }
 \examples{
 \dontrun{
