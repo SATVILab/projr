@@ -721,7 +721,76 @@
   )
 }
 
-.quarto_config_files <- function(profile) {
+# Render Markdown to HTML so raw tags and Markdown destinations share one
+# parser. Supply bytes, since read_html also accepts paths and URLs.
+.quarto_markup_links <- function(text) {
+  text <- unique(text[grepl("[<[]", text)])
+  unlist(
+    lapply(text, function(value) {
+      html <- commonmark::markdown_html(value)
+      page <- xml2::read_html(
+        charToRaw(enc2utf8(paste0("<body>", html, "</body>"))),
+        encoding = "UTF-8",
+        options = c("NONET", "RECOVER", "NOERROR", "NOWARNING")
+      )
+      xml2::xml_text(xml2::xml_find_all(page, "//@href | //@src | //@poster"))
+    }),
+    use.names = FALSE
+  )
+}
+
+# Quarto expands header and footer filenames from each selected page's
+# directory. Other site text can link to files without itself being a path.
+.quarto_page_assets <- function(config, documents) {
+  margins <- c("margin-header", "margin-footer")
+  sites <- config[c("website", "site", "book")]
+  fragments <- lapply(sites, function(site) {
+    if (!is.list(site)) {
+      return(NULL)
+    }
+    sidebars <- site[["sidebar"]]
+    if (!is.null(names(sidebars))) {
+      sidebars <- list(sidebars)
+    }
+    c(
+      site[c("body-header", "body-footer", margins)],
+      lapply(sidebars, function(bar) {
+        if (is.list(bar)) bar[c("header", "footer")]
+      })
+    )
+  })
+  formats <- config[["format"]]
+  fragments <- c(
+    fragments,
+    config[margins],
+    lapply(formats, function(format) {
+      if (is.list(format)) format[margins]
+    })
+  )
+  text <- unlist(c(sites, fragments), use.names = FALSE)
+  refs <- unique(c(
+    unlist(fragments, use.names = FALSE),
+    .quarto_markup_links(text)
+  ))
+  if (!length(refs)) {
+    return(character())
+  }
+
+  root <- .path_get()
+  refs <- as.character(refs)
+  rooted <- startsWith(refs, "/")
+  paths <- fs::path_abs(.quarto_asset_paths(refs[rooted]), start = root)
+  relative <- .quarto_asset_paths(refs[!rooted])
+  dirs <- unique(c(root, dirname(fs::path_abs(documents, start = root))))
+  for (dir in dirs) {
+    paths <- c(paths, fs::path_abs(relative, start = dir))
+  }
+  paths <- unique(paths[fs::path_has_parent(paths, root)])
+  paths <- paths[file.exists(paths)]
+  paths[fs::is_file(paths)]
+}
+
+.quarto_config_files <- function(profile, documents = character()) {
   main <- .quarto_root_file()
   layers <- .quarto_layers(profile)
   config <- .quarto_merge(.quarto_native(layers), layers$settings)
@@ -730,6 +799,7 @@
     names(layers$layers),
     .quarto_language_files(config[["language"]]),
     .quarto_local_assets(config),
+    .quarto_page_assets(config, documents),
     .quarto_brand_files(config)
   )
   resources <- config$project$resources
@@ -807,7 +877,7 @@
   }
   pending <- match("quarto_project", names(engines)) > 1L &&
     !all(file.exists(documents))
-  paths <- c(documents, .quarto_config_files(profile))
+  paths <- c(documents, .quarto_config_files(profile, documents))
   if (pending) {
     config <- .build_quarto_project_config(profile, engines[["quarto_project"]])
     if (identical(config$project$type, "manuscript")) {
@@ -840,8 +910,11 @@
   on.exit(restore())
   selected <- .build_engines_override_project(engines, restore, profile)
   if ("quarto_project" %in% names(selected)) {
-    actual <- .build_quarto_project_inspect(profile)$files
-    inputs <- .quarto_inspected_files(actual)
+    actual <- .build_quarto_project_inspect(profile)
+    inputs <- c(
+      .quarto_inspected_files(actual$files),
+      .quarto_page_assets(actual$config, actual$files$input)
+    )
     .dir_check_overlaps(scripts = inputs)
     .files_check_stage_outputs(inputs)
   }

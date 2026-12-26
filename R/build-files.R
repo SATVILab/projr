@@ -180,7 +180,7 @@
     inputs <- c(
       inputs,
       .build_user_state$current$native_inputs,
-      .quarto_config_files(options$profile),
+      .quarto_config_files(options$profile, actual$files$input),
       .quarto_inspected_files(actual$files)
     )
   }

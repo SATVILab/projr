@@ -26,7 +26,7 @@ Depends:
 Imports:
     renv (>= 1.1.6), jsonlite, yaml (>= 2.3.4), rprojroot, desc, fs, digest (>= 0.6.26),
     cli, uuid, filelock, callr, processx, ps (>= 1.8.0), gitcreds, curl (>= 6.0.0), askpass, stringi,
-    commonmark (>= 1.8.1)
+    commonmark (>= 1.8.1), xml2
 LinkingTo: cpp11
 SystemRequirements: Git (optional, for version control),
     Quarto CLI (optional, for Quarto documents), Pandoc (optional, for

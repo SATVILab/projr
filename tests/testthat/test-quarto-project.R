@@ -2073,3 +2073,82 @@ test_that("Quarto translation files include only active language families", {
     expect_false("labels.yaml" %in% basename(.quarto_config_files(NULL)))
   })
 })
+
+test_that("Quarto preserves page fragments and downloads in site markup", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("book")
+    dir.create("docs")
+    writeLines("# Home", "book/a.qmd")
+    base <- c(
+      "build: {git: false, clear-output: pre}",
+      "directories: {docs: {path: docs}}",
+      "quarto-project:",
+      "  project: {type: website, render: [book/a.qmd]}",
+      "  website:"
+    )
+    fields <- c(
+      "body-header",
+      "body-footer",
+      "margin-header",
+      "margin-footer",
+      "header",
+      "footer"
+    )
+    fragments <- paste0("docs/", fields, ".html")
+    for (i in seq_along(fields)) {
+      writeLines(paste0("<span>fragment-", i, "</span>"), fragments[i])
+    }
+    file.create(
+      "docs/news.csv",
+      "docs/test.csv",
+      "docs/my image.png",
+      "docs/plain.csv"
+    )
+    settings <- c(
+      paste0("    ", fields[1:4], ": ../", fragments[1:4]),
+      "    sidebar: {header: ../docs/header.html, footer: ../docs/footer.html, contents: [book/a.qmd]}",
+      "    page-footer: '[Download](/docs/test.csv)'",
+      "    announcement: '[News](/docs/news.csv)'"
+    )
+    writeLines(c(base, settings), "_projr.yml")
+    inputs <- .quarto_config_files(NULL, "book/a.qmd")
+    expect_setequal(
+      as.character(fs::path_rel(inputs)),
+      c("book/a.qmd", fragments, "docs/news.csv", "docs/test.csv")
+    )
+    expect_error(projr_build_patch(project = root), "docs/")
+    expect_true(all(file.exists(fragments)))
+    for (line in settings[6:7]) {
+      writeLines(c(base, line), "_projr.yml")
+      expect_error(projr_build_plan("patch"), "docs/(test|news).csv")
+    }
+    writeLines(
+      c(
+        base,
+        "    page-footer: 'Read docs/plain.csv or [online](https://example.org/docs/test.csv) or `[code](/docs/news.csv)`'"
+      ),
+      "_projr.yml"
+    )
+    expect_length(.quarto_config_files(NULL, "book/a.qmd"), 0)
+    expect_length(.quarto_markup_links("<!-- no links -->"), 0L)
+    book <- list(
+      book = list(
+        sidebar = list(list(header = "/docs/header.html")),
+        "page-footer" = list(
+          left = "![alt](../docs/my%20image.png?raw=1#x)",
+          right = '<a href="/docs/test.csv">get</a><img src="../docs/news.csv">'
+        )
+      )
+    )
+    expect_setequal(
+      as.character(fs::path_rel(.quarto_page_assets(book, "book/a.qmd"))),
+      c(
+        "docs/header.html",
+        "docs/test.csv",
+        "docs/news.csv",
+        "docs/my image.png"
+      )
+    )
+  })
+})
