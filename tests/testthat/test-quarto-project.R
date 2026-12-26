@@ -963,7 +963,12 @@ test_that("Quarto project flags cannot bypass profile and output checks", {
       c("--output-dir", "source-data"),
       "--output-dir=source-data"
     )) {
-      for (name in c("quarto_args", "pandoc_args")) {
+      for (name in c(
+        "quarto_args",
+        "pandoc_args",
+        "quarto-args",
+        "pandoc-args"
+      )) {
         args <- stats::setNames(list(flags), name)
         expect_error(
           projr_build_plan("dev", args_engine = args),
@@ -976,19 +981,37 @@ test_that("Quarto project flags cannot bypass profile and output checks", {
         expect_identical(readLines("source-data/data.csv"), "keep")
       }
     }
-    direct <- list(output_dir = "source-data")
+    for (direct in list(
+      list(output_dir = "source-data"),
+      list("output-dir" = "source-data")
+    )) {
+      expect_error(
+        projr_build_plan("dev", args_engine = direct),
+        "overlaps raw input"
+      )
+      expect_error(
+        projr_build_dev(project = root, args_engine = direct, fetch = FALSE),
+        "overlaps raw input"
+      )
+      expect_identical(readLines("source-data/data.csv"), "keep")
+      expect_error(
+        .quarto_project_args(c(
+          direct,
+          list(quarto_args = "--output-dir=safe")
+        )),
+        "only once"
+      )
+    }
     expect_error(
-      projr_build_plan("dev", args_engine = direct),
-      "overlaps raw input"
-    )
-    expect_error(
-      projr_build_dev(project = root, args_engine = direct, fetch = FALSE),
-      "overlaps raw input"
-    )
-    expect_identical(readLines("source-data/data.csv"), "keep")
-    expect_error(
-      .quarto_project_args(c(direct, list(quarto_args = "--output-dir=safe"))),
+      .quarto_project_args(list(
+        output_dir = "safe",
+        "output-dir" = "source-data"
+      )),
       "only once"
+    )
+    expect_error(
+      .quarto_project_args(list("output-dir=source-data" = TRUE)),
+      "named values"
     )
     expect_false(file.exists("_quarto.yml"))
     args <- list(
@@ -1461,7 +1484,6 @@ test_that("active Quarto brand assets survive output cleanup", {
     dir.create("docs")
     writeLines("# Hello", "index.qmd")
     writeLines("<svg/>", "docs/logo.svg")
-    writeLines("logo: {medium: docs/logo.svg}", "_brand.yml")
     config <- c(
       "build: {git: false, clear-output: pre}",
       "directories: {docs: {path: docs}}",
@@ -1469,6 +1491,8 @@ test_that("active Quarto brand assets survive output cleanup", {
       "  website: {title: MyShop, navbar: {left: [index.qmd]}}"
     )
     for (brand in c("", ", brand: _brand.yml")) {
+      logo <- if (nzchar(brand)) "docs/logo.svg" else "/docs/logo.svg"
+      writeLines(paste0("logo: {medium: ", logo, "}"), "_brand.yml")
       writeLines(
         c(
           config,
@@ -1583,5 +1607,42 @@ test_that("Quarto project options cannot replace the selected render target", {
     }
     expect_length(.quarto_project_args(list(input = ".")), 0L)
     expect_length(.quarto_project_args(list(input = root)), 0L)
+  })
+})
+
+test_that("inline Quarto brand settings are read as assets and preserve native discovery", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("assets")
+    writeLines(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>',
+      "assets/logo.svg"
+    )
+    writeLines("# Index", "index.qmd")
+    writeLines(
+      c("build: {git: false}", "directories: {docs: {path: docs}}"),
+      "_projr.yml"
+    )
+    writeLines(
+      c("project: {type: website}", "brand: {logo: {medium: assets/logo.svg}}"),
+      "_quarto.yml"
+    )
+    original <- .config_file_bytes("_quarto.yml")
+    expect_true("logo.svg" %in% basename(.quarto_config_files(NULL)))
+    expect_identical(
+      as.character(projr_build_plan("dev")$documents),
+      "index.qmd"
+    )
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      expect_true(projr_build_dev(project = root))
+      docs <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(docs, "index.html")))
+      expect_identical(.config_file_bytes("_quarto.yml"), original)
+    }
+    writeLines("logo: {medium: /assets/extra.svg}", "_brand.yml")
+    file.create("assets/extra.svg")
+    expect_true(all(
+      c("logo.svg", "extra.svg") %in% basename(.quarto_config_files(NULL))
+    ))
   })
 })

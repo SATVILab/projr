@@ -170,6 +170,7 @@ test_that("a Quarto CLI fallback preserves render settings and renders once", {
   local_mocked_bindings(.build_docs_collect = function() FALSE)
   help <- paste(help, "--output-dir")
   args$input <- NULL
+  names(args)[names(args) == "output_dir"] <- "output-dir"
   project <- .quarto_project_args(args)
   expect_identical(
     .build_native_project_output(

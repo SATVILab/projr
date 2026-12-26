@@ -538,44 +538,78 @@
   paths[fs::is_file(paths)]
 }
 
+# Only image and font paths are files. Names, labels and other inline
+# settings must never be opened as YAML.
+.quarto_brand_assets <- function(data, directory) {
+  if (!is.list(data)) {
+    return(character())
+  }
+  path <- function(x) {
+    if (is.character(x)) {
+      return(x)
+    }
+    if (is.list(x)) {
+      unlist(lapply(x[c("light", "dark", "path")], path), use.names = FALSE)
+    }
+  }
+  logo <- data$logo
+  if (is.list(logo)) {
+    images <- lapply(logo$images, path)
+    sizes <- unlist(
+      lapply(logo[c("small", "medium", "large")], path),
+      use.names = FALSE
+    )
+    logo <- c(setdiff(sizes, names(images)), unlist(images))
+  }
+  fonts <- if (is.list(data$typography)) {
+    lapply(data$typography$fonts, function(font) {
+      if (is.list(font) && identical(font$source, "file")) {
+        lapply(font$files, path)
+      }
+    })
+  }
+  refs <- c(logo, unlist(fonts))
+  refs <- refs[!grepl("^[[:alpha:]]+:|^//", refs)]
+  if (!length(refs)) {
+    return(character())
+  }
+  # Quarto joins even a slash-prefixed path to the brand directory.
+  refs <- sub("^/", "", sub("[?#].*$", "", refs))
+  assets <- fs::path_abs(refs, start = directory)
+  assets[fs::is_file(assets)]
+}
+
 # A project-level brand can be overridden at the root or disabled entirely.
-# Quarto uses the last nonempty default file and resolves images beside it.
+# Inline settings still allow Quarto's last nonempty default file to apply.
 .quarto_brand_files <- function(config) {
   brand <- config$brand %||% config$project$brand
   if (identical(brand, FALSE)) {
     return(character())
   }
-  implicit <- is.null(brand) || isTRUE(brand)
+  result <- character()
+  modes <- intersect(names(brand), c("light", "dark"))
+  implicit <- !is.character(brand) && !length(modes)
   files <- if (implicit) {
+    if (is.list(brand)) {
+      result <- .quarto_brand_assets(brand, .path_get())
+    }
     defaults <- c("_brand.yml", "_brand.yaml")
     rev(c(defaults, file.path("_brand", defaults)))
+  } else if (length(modes)) {
+    unlist(Filter(is.character, brand[modes]), use.names = FALSE)
   } else {
-    unlist(brand, use.names = FALSE)
+    brand
   }
   if (!length(files)) {
-    return(character())
+    return(result)
   }
   files <- .path_resolve_root(sub("^/", "", files))
-  result <- character()
-  path <- function(x) if (is.list(x)) x$path else x
   for (file in files[fs::is_file(files)]) {
     data <- .quarto_read(file)
     if (implicit && !length(data)) {
       next
     }
-    logo <- data$logo
-    sizes <- unlist(logo[c("small", "medium", "large")], use.names = FALSE)
-    images <- lapply(logo$images, path)
-    fonts <- lapply(data$typography$fonts, function(font) {
-      if (identical(font$source, "file")) lapply(font$files, path)
-    })
-    refs <- c(setdiff(sizes, names(images)), unlist(images), unlist(fonts))
-    refs <- refs[!grepl("^[[:alpha:]]+:|^//", refs)]
-    result <- c(result, file)
-    if (length(refs)) {
-      assets <- fs::path_abs(sub("[?#].*$", "", refs), start = dirname(file))
-      result <- c(result, assets[fs::is_file(assets)])
-    }
+    result <- c(result, file, .quarto_brand_assets(data, dirname(file)))
     if (implicit) break
   }
   unique(result)
@@ -669,8 +703,26 @@
     }
     args <- args[-target]
   }
-  if (sum(names(args) == "output_dir") > 1L) {
-    stop("Specify --output-dir only once for a Quarto project.", call. = FALSE)
+  # The CLI fallback converts underscores in named options to hyphens.
+  # Check equivalent spellings together before validating forwarded flags.
+  for (key in c("output_dir", "quarto_args", "pandoc_args", "profile")) {
+    alias <- chartr("_", "-", key)
+    at <- which(names(args) %in% c(key, alias))
+    if (length(at) > 1L) {
+      stop(
+        "Specify --",
+        alias,
+        " only once for a Quarto project.",
+        call. = FALSE
+      )
+    }
+    if (length(at)) names(args)[at] <- key
+  }
+  if (any(grepl("^(output[-_]dir|profile)=", names(args)))) {
+    stop(
+      "Supply output_dir and profile as named values.",
+      call. = FALSE
+    )
   }
   output <- args[["output_dir"]]
   args$output_dir <- NULL

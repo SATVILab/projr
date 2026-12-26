@@ -547,7 +547,8 @@ For a one-off Quarto profile, use `args_engine = list(profile = "print")`.
 Projr also accepts `c("--profile", "print")` or `"--profile=print"` in
 `quarto_args` or `pandoc_args`. Specify the profile only once. With
 `docs-collect: false`, use `args_engine = list(output_dir = "site")` or
-either flag form for `--output-dir`. Specify the output directory only once.
+either flag form for `--output-dir`. The argument names `output-dir`,
+`quarto-args` and `pandoc-args` also work. Specify each option only once.
 When collecting documents, projr controls the staging directory.
 A project render targets the project root. Select documents with `steps`
 and leave `args_engine$input` unset.
