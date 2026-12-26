@@ -372,6 +372,49 @@
 
 .quarto_extensions <- c("rmd", "rmarkdown", "ipynb", "qmd", "md", "markdown")
 
+# Quarto walks matched directories after applying negatives. Limit broad
+# patterns to documents so this walk cannot add excluded drafts back.
+.quarto_late_render <- function(render) {
+  render <- as.character(render %||% "**/*")
+  positive <- !startsWith(render, "!")
+  dirs <- positive & dir.exists(.path_resolve_root(sub("^/", "", render)))
+  if (any(dirs)) {
+    relative <- sub("^([.]/|/)", "", sub("/$", "", render[dirs]))
+    render[dirs] <- paste0("./", relative, "/*")
+  }
+  trailing <- positive & endsWith(render, "/")
+  if (any(trailing)) {
+    render[trailing] <- paste0(render[trailing], "*")
+  }
+  broad <- positive & basename(render) %in% c("*", "**")
+  ambiguous <- positive &
+    !broad &
+    grepl("[*?{[]", render) &
+    !grepl("[.]([a-zA-Z]+|[{][a-zA-Z,]+[}])$", render)
+  if (any(ambiguous)) {
+    stop(
+      "Cannot safely exclude pages after Quarto pre-render with pattern ",
+      render[which(ambiguous)[1L]],
+      ". Use document extensions or **/*.",
+      call. = FALSE
+    )
+  }
+  if (any(broad)) {
+    extensions <- gsub(
+      "([a-z])",
+      "[\\1\\U\\1\\E]",
+      .quarto_extensions,
+      perl = TRUE
+    )
+    documents <- paste0("**/*.{", paste(extensions, collapse = ","), "}")
+    render[broad] <- paste0(
+      sub("([*][*]/)?[*]+$", "", render[broad]),
+      documents
+    )
+  }
+  render
+}
+
 # Quarto adds navigation pages and a custom 404 page to a book's render list.
 .quarto_book_inputs <- function(config) {
   book <- config$book
@@ -409,6 +452,7 @@
 # script generates a chapter. Read resource fields, never navigation labels.
 .quarto_local_assets <- function(config) {
   keys <- c(
+    "brand",
     "css",
     "theme",
     "logo",
@@ -447,47 +491,37 @@
       use.names = FALSE
     )
   }
-  # Quarto splits commands on spaces outside double quotes. A script may
-  # run directly or follow an interpreter and its options.
+  # Quarto splits commands on spaces outside double quotes. Wrappers and
+  # interpreter options can put the script anywhere among the arguments.
   commands <- unlist(
     config$project[c("pre-render", "post-render")],
     use.names = FALSE
   )
   scripts <- unlist(
     lapply(commands, function(command) {
-      words <- scan(
+      scan(
         text = command,
         what = "",
         quote = '"',
         quiet = TRUE,
         na.strings = NULL
       )
-      if (!length(words)) {
-        return(NULL)
-      }
-      program <- sub("[.]exe$", "", tolower(basename(words[1L])))
-      if (
-        !grepl(
-          "^(rscript|python[0-9.]*|julia|node|lua|bash|sh|pwsh|powershell|quarto)$",
-          program
-        )
-      ) {
-        return(words[1L])
-      }
-      args <- words[-1L]
-      if (program == "quarto" && identical(args[1L], "run")) {
-        args <- args[-1L]
-      }
-      c(words[1L], utils::head(args[!startsWith(args, "-")], 1L))
     }),
     use.names = FALSE
   )
-  assets <- unique(c(collect(config), scripts))
+  scripts <- sub("^--[^=]+=", "", scripts)
+  links <- sub(
+    "^/(?=[^/])",
+    "",
+    sub("[?#].*$", "", collect(config)),
+    perl = TRUE
+  )
+  assets <- unique(c(links, scripts))
   assets <- assets[!grepl("^[[:alpha:]]+:|^//|[\r\n]", assets)]
   if (!length(assets)) {
     return(character())
   }
-  paths <- .path_resolve_root(sub("^/", "", sub("[?#].*$", "", assets)))
+  paths <- .path_resolve_root(assets)
   paths[fs::is_file(paths)]
 }
 
@@ -554,7 +588,14 @@
 
 # Parse project flags once, before the wrapper and CLI paths diverge.
 .quarto_project_args <- function(args) {
-  output <- NULL
+  if (sum(names(args) == "output_dir") > 1L) {
+    stop("Specify --output-dir only once for a Quarto project.", call. = FALSE)
+  }
+  output <- args[["output_dir"]]
+  args$output_dir <- NULL
+  if (!is.null(output) && (!.is_string(output) || startsWith(output, "-"))) {
+    stop("Missing value for --output-dir.", call. = FALSE)
+  }
   for (key in c("quarto_args", "pandoc_args")) {
     flags <- args[[key]]
     for (option in c("--profile", "--output-dir")) {

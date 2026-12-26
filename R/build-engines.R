@@ -505,14 +505,7 @@
   if (late) {
     # Quarto repeats discovery after its own pre-render commands. Keep
     # positive globs live and anchor projr exclusions at the project root.
-    render <- as.character(project$render %||% "**/*.*")
-    # Walking a matched directory would add its excluded files back.
-    dirs <- !startsWith(render, "!") &
-      dir.exists(.path_resolve_root(sub("^/", "", render)))
-    if (any(dirs)) {
-      relative <- sub("^([.]/|/)", "", sub("/$", "", render[dirs]))
-      render[dirs] <- paste0("./", relative, "/**/*.*")
-    }
+    render <- .quarto_late_render(project$render)
     omit <- .scripts_expand_dir_ref(substring(patterns, 2L))
     omit <- fs::path_rel(fs::path_abs(omit, start = root), start = root)
     render <- c(render, paste0("!./", omit))

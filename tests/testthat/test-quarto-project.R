@@ -976,6 +976,20 @@ test_that("Quarto project flags cannot bypass profile and output checks", {
         expect_identical(readLines("source-data/data.csv"), "keep")
       }
     }
+    direct <- list(output_dir = "source-data")
+    expect_error(
+      projr_build_plan("dev", args_engine = direct),
+      "overlaps raw input"
+    )
+    expect_error(
+      projr_build_dev(project = root, args_engine = direct, fetch = FALSE),
+      "overlaps raw input"
+    )
+    expect_identical(readLines("source-data/data.csv"), "keep")
+    expect_error(
+      .quarto_project_args(c(direct, list(quarto_args = "--output-dir=safe"))),
+      "only once"
+    )
     expect_false(file.exists("_quarto.yml"))
     args <- list(
       quarto_args = c("--profile=public", "--quiet"),
@@ -1016,6 +1030,7 @@ test_that("Quarto project flags cannot bypass profile and output checks", {
     )
     writeLines("build: {docs-collect: true}", "_projr-local.yml")
     expect_error(.quarto_project_args(args), "collects Quarto documents")
+    expect_error(.quarto_project_args(direct), "collects Quarto documents")
     expect_false(file.exists("VERSION"))
   })
 })
@@ -1169,6 +1184,8 @@ test_that("render scripts and local navigation links survive output clearing", {
     file.create("index.qmd")
     writeLines("writeLines('built','prepared.txt')", "docs/setup.R")
     writeLines("original", "docs/data.csv")
+    writeLines("print('prepared')", "docs/setup.py")
+    writeLines("meta: {name: Example}", "docs/_brand.yml")
     config <- c(
       "build: {git: false, clear-output: post}",
       "directories: {docs: {path: docs}}",
@@ -1178,6 +1195,10 @@ test_that("render scripts and local navigation links survive output clearing", {
       "    render: [index.qmd]"
     )
     for (setting in c(
+      "    brand: docs/_brand.yml",
+      "    pre-render: python3 -W ignore docs/setup.py",
+      "    pre-render: env python3 docs/setup.py",
+      "    pre-render: R --file=docs/setup.R",
       "    pre-render: docs/setup.R",
       "    pre-render: Rscript docs/setup.R",
       '    post-render: Rscript --vanilla "docs/setup.R"',
@@ -1186,7 +1207,7 @@ test_that("render scripts and local navigation links survive output clearing", {
       "  website: {navbar: {left: [{text: Download, href: docs/data.csv}]}}"
     )) {
       writeLines(c(config, setting), "_projr.yml")
-      path <- if (grepl("render", setting)) "docs/setup.R" else "docs/data.csv"
+      path <- regmatches(setting, regexpr("docs/[a-zA-Z_.]+", setting))
       expect_error(projr_build_plan("patch"), path)
       expect_error(projr_build_patch(project = root), path)
       expect_true(file.exists(path))
@@ -1263,6 +1284,16 @@ test_that("Quarto YAML roots and labels survive staging without changing projr b
   })
 })
 
+test_that("late exclusions reject ambiguous directory globs", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    expect_error(.quarto_late_render("pages*"), "Cannot safely exclude")
+    patterns <- c("*.qmd", "pages/*.{qmd,md}", "!draft*")
+    expect_identical(.quarto_late_render(patterns), patterns)
+  })
+})
+
 test_that("native Quarto pre-render can add wanted pages without reviving excluded drafts", {
   skip_if(.is_test_cran())
   skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
@@ -1279,7 +1310,12 @@ test_that("native Quarto pre-render can add wanted pages without reviving exclud
       ),
       "gen.R"
     )
-    for (selection in c("", "  render: [index.qmd, pages]")) {
+    for (selection in c(
+      "",
+      "  render: [index.qmd, pages]",
+      "  render: [index.qmd, '*']",
+      "  render: [index.qmd, '**/*']"
+    )) {
       unlink(c("draft.qmd", "pages/public.qmd", "pages/draft.qmd"))
       writeLines(
         c(
