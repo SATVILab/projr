@@ -204,6 +204,30 @@
   if (collapse) Filter(Negate(is.null), selected) else selected
 }
 
+# Quarto expands globs even in a list of filenames. Anchor escaped names
+# so a match in a nested directory cannot join the selected documents.
+.quarto_literal_render <- function(files, type = "default") {
+  special <- grepl("[*?{[]|^!|[+@!]\\(|\\([^)]*\\|", files)
+  if (!any(special)) {
+    return(files)
+  }
+  if (type %in% c("book", "manuscript")) {
+    stop(
+      "Quarto treats the selected ",
+      type,
+      " document as a glob. Rename ",
+      files[which(special)[1L]],
+      " before rendering.",
+      call. = FALSE
+    )
+  }
+  files[special] <- paste0(
+    "./",
+    gsub("([*?{}[(|)])", "[\\1]", files[special], perl = TRUE)
+  )
+  files
+}
+
 .quarto_selection <- function(config, scripts) {
   if (!length(scripts)) {
     return(NULL)
@@ -215,8 +239,10 @@
       start = .path_get()
     ))
   }
+  type <- config$project$type %||% "default"
+  scripts <- .quarto_literal_render(scripts, type)
   switch(
-    config$project$type %||% "default",
+    type,
     book = {
       retained <- c(
         .quarto_chapter_files(config$book$appendices),

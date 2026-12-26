@@ -175,7 +175,14 @@
   actual <- NULL
   if (inspect && engine == "quarto_project") {
     actual <- .build_quarto_project_inspect(options$profile)
-    inputs <- c(inputs, .quarto_inspected_files(actual$files))
+    # A preparation step can change the output target or introduce assets
+    # omitted by inspection. Keep later steps, hooks and stage files safe.
+    inputs <- c(
+      inputs,
+      .build_user_state$current$native_inputs,
+      .quarto_config_files(options$profile),
+      .quarto_inspected_files(actual$files)
+    )
   }
   path <- .build_native_project_output(engine, options, actual$config$project)
   if (is.null(path)) {
@@ -234,9 +241,10 @@
     lapply(stages, `[[`, "files"),
     use.names = FALSE
   )
-  .dir_check_overlaps(scripts = c(scripts, stage_files))
+  protected <- c(scripts, stage_files)
+  .dir_check_overlaps(scripts = protected)
   for (engine in intersect(names(engines), c("quarto_project", "bookdown"))) {
-    .build_native_project_check(engine, args[[engine]], c(scripts, stage_files))
+    .build_native_project_check(engine, args[[engine]], protected)
   }
   if (readme) {
     .build_readme_render_path(stage_files)
@@ -244,7 +252,7 @@
   config <- .config_current()
   replay <- isTRUE(.build_user_state$current$replay)
   if (!replay && !length(config$merged$files)) {
-    return(invisible(NULL))
+    return(invisible(list(native_inputs = protected)))
   }
   outputs <- character()
   for (i in which(names(engines) %in% .standalone_document_engines())) {
@@ -269,7 +277,7 @@
   on.exit(restore())
   groups <- .files_check(scripts = scripts, stage_files = stage_files)
   .files_check_docs(outputs, paths = .files_paths(groups))
-  invisible(config$files_excluded)
+  invisible(list(excluded = config$files_excluded, native_inputs = protected))
 }
 
 .build_files_document_paths <- function(script, engine, options) {

@@ -232,7 +232,12 @@
   run <- .build_user_state$current
   run$replay <- TRUE
   run$executing <- TRUE
-  .build_files_preflight(engines, stages, FALSE, args)
+  run$native_inputs <- .build_files_preflight(
+    engines,
+    stages,
+    FALSE,
+    args
+  )$native_inputs
   if (!is.null(version)) {
     .build_files_check_missing("raw", TRUE)
   }

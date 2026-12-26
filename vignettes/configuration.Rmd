@@ -501,6 +501,10 @@ Projr checks selected inputs before clearing outputs. Use `"{a,b}.qmd"`
 or explicit paths for alternatives. The preview cannot check extended
 patterns such as `"@(a|b).qmd"` and stops if it encounters one.
 
+When a website step names an existing file such as `report[1].qmd`,
+projr selects that exact file. For book and manuscript steps, rename
+documents whose names Quarto would expand as patterns.
+
 Use a quoted step to place the configured project between scripts.
 Projr checks Quarto document exclusions again at that step. For example,
 `steps: [prepare.R, "@quarto-project", "!draft.qmd"]` skips `draft.qmd`

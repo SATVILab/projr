@@ -116,7 +116,7 @@ projr_build_plan <- function(
     args,
     readme = .build_readme_rmd_render_check(production),
     inspect_quarto = FALSE
-  )
+  )$excluded
   restore()
   restore <- .config_scope(config)
   .build_check_writable_paths(clear)

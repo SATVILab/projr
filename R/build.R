@@ -520,7 +520,7 @@ projr_build_dev <- function(
     restore_planning()
     restore_planning <- .config_scope(config)
   }
-  files_excluded <- .build_files_preflight(
+  preflight <- .build_files_preflight(
     engines,
     stages,
     !output_run,
@@ -581,7 +581,7 @@ projr_build_dev <- function(
   restore_config <- .config_start_run(
     direct_inputs,
     config$steps,
-    files_excluded,
+    preflight$excluded,
     config$quarto_output
   )
   on.exit(restore_config(), add = TRUE, after = FALSE)
@@ -615,6 +615,7 @@ projr_build_dev <- function(
   )
   on.exit(restore_session(), add = TRUE, after = FALSE)
   run <- .build_user_state$current
+  run$native_inputs <- preflight$native_inputs
   run$quarto_environment <- attr(restore_environment, "quarto")
   run$check_uv <- python$check_uv
   git_prompt <- .build_git_unattended()

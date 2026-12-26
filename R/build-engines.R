@@ -518,7 +518,7 @@
     omit <- fs::path_rel(fs::path_abs(omit, start = root), start = root)
     render <- c(render, paste0("!./", omit))
   } else {
-    render <- inputs
+    render <- .quarto_literal_render(inputs, project$type %||% "default")
   }
   main <- as.character(fs::path_real(.quarto_root_file()))
   # Quarto also reports non-YAML files such as _environment. Only edit

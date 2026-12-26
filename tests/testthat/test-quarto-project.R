@@ -1774,3 +1774,110 @@ test_that("root-relative Quarto selections match absolute projr documents", {
     }
   })
 })
+
+test_that("Quarto rechecks redirected native outputs against earlier and current inputs", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      "build: {git: false, docs-collect: false}\nquarto-project: {project: {type: website, render: [index.qmd]}}",
+      "_projr.yml"
+    )
+    writeLines("# Home", "index.qmd")
+    dir.create("site")
+    writeLines("# Later", "site/finish.R")
+    writeLines("<svg/>", "site/logo.svg")
+    steps <- c("prepare.R", "@quarto-project")
+    for (later in c(TRUE, FALSE)) {
+      generated <- c(
+        "project: {output-dir: site}",
+        if (!later) "website: {navbar: {logo: site/logo.svg}}"
+      )
+      writeLines(
+        paste0("writeLines(", deparse1(generated), ", '_quarto.yml')"),
+        "prepare.R"
+      )
+      expect_error(
+        projr_build_dev(
+          project = root,
+          steps = c(steps, if (later) "site/finish.R"),
+          fetch = FALSE
+        ),
+        "Native document output overlaps protected project files"
+      )
+      expect_identical(readLines("site/finish.R"), "# Later")
+      expect_identical(readLines("site/logo.svg"), "<svg/>")
+      expect_identical(readLines("_quarto.yml"), generated)
+      unlink("_quarto.yml")
+    }
+    writeLines(
+      "writeLines('project: {output-dir: safe}', '_quarto.yml')",
+      "prepare.R"
+    )
+    expect_true(projr_build_dev(
+      project = root,
+      steps = c(steps, "site/finish.R"),
+      fetch = FALSE
+    ))
+    expect_true(file.exists("safe/index.html"))
+  })
+})
+
+test_that("explicit Quarto website steps preserve literal glob characters", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "build: {git: false, steps: ['report[1].qmd']}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project: {project: {type: website}}"
+      ),
+      "_projr.yml"
+    )
+    dir.create("nested")
+    literals <- c("report[1].qmd", "report{1,2}.qmd")
+    if (.Platform$OS.type != "windows") {
+      literals <- c(literals, "report*.qmd", "report?.qmd", "report(a|b).qmd")
+    }
+    for (name in c(literals, "nested/report[1].qmd", "report1.qmd")) {
+      writeLines("# Page", name)
+    }
+    expect_identical(
+      as.character(projr_build_plan("dev")$documents),
+      "report[1].qmd"
+    )
+    expect_setequal(
+      basename(.build_quarto_project_files(.build_quarto_project_config(
+        scripts = literals
+      ))),
+      literals
+    )
+    # An authored render glob retains its normal meaning.
+    expect_identical(
+      basename(.quarto_render_files(
+        "report[1].qmd",
+        .path_get(c("report1.qmd", literals))
+      )),
+      "report1.qmd"
+    )
+    for (type in c("book", "manuscript")) {
+      expect_error(
+        .quarto_selection(list(project = list(type = type)), literals),
+        "as a glob"
+      )
+    }
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      engines <- .engines_get(literals)
+      restore <- .build_engines_backup_project(engines)
+      .build_engines_override_project(engines, restore)
+      inputs <- .build_quarto_project_inspect()$files$input
+      restore()
+      expect_equal(sort(basename(inputs)), sort(literals))
+      expect_true(projr_build_dev(project = root, fetch = FALSE))
+      docs <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(docs, "report[1].html")))
+      expect_false(file.exists(file.path(docs, "report1.html")))
+    }
+  })
+})
