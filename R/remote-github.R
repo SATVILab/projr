@@ -849,8 +849,12 @@
   settings <- .gh_split_for(remote[["fn"]], label = split_label)
   if (!is.null(settings)) {
     plan <- .gh_split_plan(fn, path_dir_local, settings)
+    parts <- plan$count > 1L || length(plan$paths) > 0L
+    if (parts) {
+      .gh_split_check_length(remote[["fn"]], plan)
+    }
     plan <- .gh_split_prepare(path_dir_local, plan, selected, label, stage)
-    if (plan$count > 1L || length(plan$paths)) {
+    if (parts) {
       return(.gh_split_upload(
         repo,
         tag,

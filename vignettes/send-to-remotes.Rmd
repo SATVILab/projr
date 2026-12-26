@@ -625,7 +625,9 @@ numbered `.bin` parts followed by its original path in `.path` parts.
 With splitting enabled, projr also uses this format for relative paths of
 256 UTF-8 bytes or more because R can fail to locate those ZIP members.
 Archive names ending in `-partNNofMM.zip` are reserved for numbered parts,
-even when splitting is off.
+even when splitting is off. Generated part names must fit in 255 UTF-8
+bytes, including any release prefix, part number and checksum.
+
 You can include a large file in a managed directory or select it directly.
 This example archives a single RAR file at the project root.
 

@@ -903,3 +903,125 @@ test_that("long member paths round trip with size and file-count splitting", {
     expect_identical(readBin(file.path(out, "x.rar"), "raw", 1031), raw(1030))
   }
 })
+
+test_that("latest split names round trip at 255 bytes and fail at 256", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  check <- function(n) {
+    project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+    repo <- "fixture/destination"
+    .test_local_github_releases(
+      "published",
+      repo = repo,
+      checkout_repo = "fixture/source"
+    )
+    usethis::with_project(project, {
+      config <- .yml_get("default")
+      config$build$steps <- character()
+      config$build$local <- NULL
+      label <- paste0("raw-", strrep("a", n))
+      config$directories[[label]] <- list(path = "other")
+      config$build$dest <- list(
+        share = list(content = label, split = list(`max-size` = 128))
+      )
+      config$remotes$github <- list(
+        share = list(repo = repo, tag = "published", structure = "latest")
+      )
+      .yml_set(config)
+      fs::dir_create("other")
+      path <- "other/x.bin"
+      writeBin(as.raw(0:255), path)
+      assets <- function() .gh_read_release_all(repo, "published", NULL)$assets
+      if (n == 171) {
+        expect_error(
+          projr_build_patch("too long", project = project),
+          "exceeds 255 bytes"
+        )
+        expect_length(assets(), 0L)
+      } else {
+        expect_true(projr_build_patch("fits", project = project))
+        expect_equal(max(nchar(names(assets()), "bytes")), 255L)
+        download <- .change_get_file_dir_github
+        copies <- character()
+        local_mocked_bindings(.change_get_file_dir_github = function(
+          remote,
+          dir
+        ) {
+          download(remote, dir)
+          copies <<- c(copies, dir)
+          dir
+        })
+        expect_true(projr_build_patch("unchanged", project = project))
+        expect_true(length(copies) > 0)
+        expect_false(any(dir.exists(copies)))
+        unlink(path)
+        expect_true(projr_restore(label, destination = "share"))
+        expect_identical(readBin(path, "raw", 257), as.raw(0:255))
+      }
+    })
+  }
+  check(170)
+  check(171)
+})
+
+test_that("wider numbering cannot displace a valid split archive", {
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 128))
+  dir <- withr::local_tempdir()
+  remote <- c(tag = "published", fn = paste0(strrep("a", 174), ".zip"))
+  path <- file.path(dir, "x")
+  writeBin(raw(256), path)
+  send <- function() .remote_file_add_github("x", dir, remote, replace = TRUE)
+  send()
+  assets <- function() {
+    .gh_read_release_all("fixture/project", "published", NULL)$assets
+  }
+  before <- assets()
+  expect_length(before, 3L)
+  writeBin(raw(99 * 128), path)
+  expect_error(send(), "exceeds 255 bytes")
+  expect_identical(assets(), before)
+  withr::local_options(projr.github.prefix = "p")
+  plan <- list(count = 2L, paths = character())
+  expect_no_error(.gh_split_check_length(
+    paste0(strrep("a", 238), ".zip"),
+    plan
+  ))
+  expect_error(
+    .gh_split_check_length(paste0(strrep("a", 237), "\u00e9.zip"), plan),
+    "exceeds 255 bytes"
+  )
+})
+
+test_that("remote hash removes failed downloads and leaves local sources alone", {
+  dir <- withr::local_tempdir()
+  file <- file.path(dir, "source")
+  writeBin(raw(1), file)
+  copy <- NULL
+  local_mocked_bindings(
+    .remote_file_get_all = function(type, remote, path_dir_save_local) {
+      copy <<- path_dir_save_local
+      file.copy(file, copy)
+      if (remote[["tag"]] == "interrupted") {
+        stop("interrupted download")
+      }
+      copy
+    },
+    .hash_dir = function(...) stop("interrupted hash")
+  )
+  expect_error(
+    .remote_hash("github", c(tag = "interrupted"), "1.2.3", "raw-data"),
+    "interrupted download"
+  )
+  expect_false(dir.exists(copy))
+  expect_error(
+    .remote_hash("github", c(tag = "published"), "1.2.3", "raw-data"),
+    "interrupted hash"
+  )
+  expect_false(dir.exists(copy))
+  expect_error(
+    .remote_hash("local", dir, "1.2.3", "raw-data"),
+    "interrupted hash"
+  )
+  expect_true(file.exists(file))
+})

@@ -281,6 +281,25 @@
   )
 }
 
+# Downloads use the asset name as a filename. Numbering has fixed width
+# within a set, and the final part carries the longest suffix.
+.gh_split_check_length <- function(name, plan) {
+  extension <- if (length(plan$paths)) {
+    paste0("-", strrep("0", 64), ".path")
+  } else {
+    ".zip"
+  }
+  last <- .gh_split_part_names(name, plan$count, plan$count, extension)
+  if (nchar(enc2utf8(.gh_asset_name(last)), "bytes") > 255L) {
+    stop(
+      "Split part name exceeds 255 bytes for ",
+      name,
+      ". Shorten the label, path or prefix.",
+      call. = FALSE
+    )
+  }
+}
+
 # Show each complete set of parts as one asset named as the unsplit archive.
 # An incomplete set stays as its parts, so the archive reads as missing.
 .gh_parts_group <- function(assets) {
