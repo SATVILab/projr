@@ -340,9 +340,17 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 # The profile a config file belongs to: "default", "local" or a profile name.
 .yml_config_file_profile <- function(files) {
   name <- sub("\\.yml$", "", basename(files))
-  name <- sub("^_projr-", "", name)
   name[name == "_projr"] <- "default"
-  name
+  sub("^_projr-(.+)$", "\\1", name)
+}
+
+# A nested prefixed filename can also be a short name for another profile.
+# Keep both spellings even when they currently resolve to the same file.
+.yml_config_profiles <- function() {
+  files <- .yml_config_files()
+  profiles <- .yml_config_file_profile(files)
+  short <- sub("\\.yml$", "", basename(files))
+  unique(c(profiles, short[dirname(files) != "."]))
 }
 
 .yml_set_root <- function(list_save) {
