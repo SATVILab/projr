@@ -166,7 +166,7 @@ change as build planning evolves.
 project <- tempfile()
 dir.create(project)
 plan <- projr_build_plan("dev", project = project)
-#> Development build in /tmp/RtmpuPB6Gc/file1ae07aa0f7a6
+#> Development build in /tmp/RtmpMLjYvM/file1b2c767054bb
 #>   Create _projr.yml with starter settings.
 #>   Version (first build) -> v0.0.0-1
 #>   Build tool installation: ask
@@ -174,12 +174,12 @@ plan <- projr_build_plan("dev", project = project)
 #>   R package install off
 #>   R package snapshot off
 #>   Staging .projr/staging/v0.0.0-1, clear subdirectories except old
-#>   raw-data /tmp/RtmpuPB6Gc/file1ae07aa0f7a6/_raw_data (retain)
-#>   cache /tmp/RtmpuPB6Gc/file1ae07aa0f7a6/_tmp (retain)
-#>   output /tmp/RtmpuPB6Gc/file1ae07aa0f7a6/_output (retain)
-#>     staged at /tmp/RtmpuPB6Gc/file1ae07aa0f7a6/.projr/staging/v0.0.0-1/output
-#>   docs /tmp/RtmpuPB6Gc/file1ae07aa0f7a6/docs (retain)
-#>     staged at /tmp/RtmpuPB6Gc/file1ae07aa0f7a6/.projr/staging/v0.0.0-1/docs
+#>   raw-data /tmp/RtmpMLjYvM/file1b2c767054bb/_raw_data (retain)
+#>   cache /tmp/RtmpMLjYvM/file1b2c767054bb/_tmp (retain)
+#>   output /tmp/RtmpMLjYvM/file1b2c767054bb/_output (retain)
+#>     staged at /tmp/RtmpMLjYvM/file1b2c767054bb/.projr/staging/v0.0.0-1/output
+#>   docs /tmp/RtmpMLjYvM/file1b2c767054bb/docs (retain)
+#>     staged at /tmp/RtmpMLjYvM/file1b2c767054bb/.projr/staging/v0.0.0-1/docs
 #>   Steps from automatic discovery
 #>   Git commits: off
 #>   Scripts and hooks can make additional changes. Interpreter and dependency checks finish during preparation.

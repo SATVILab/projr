@@ -19,8 +19,23 @@ Supported remote types:
 - Hugging Face Hub dataset and model repositories
 
 Archive directories by their configured labels, such as `raw-data`,
-`output`, or `docs`. Select `cache` explicitly to include it. GitHub
-supplies its own source-code download for the commit at the release tag.
+`output`, or `docs`. GitHub supplies its own source-code download for
+the commit at the release tag.
+
+For `latest` and `archive` destinations, keep hashing enabled for each
+selected directory. To publish a cache, select its label explicitly and
+set `directories.cache.hash: true`. A missing manifest stops the build.
+A recorded empty directory can replace a populated one. CAS destinations
+use their own content hashes.
+
+Build steps should leave recorded inputs unchanged. When publishing
+without a Git push, projr stages the files needed for each ordinary
+transfer under the build staging directory and checks their hashes
+before sending them. For GitHub and Zenodo destinations with splitting
+enabled, projr checks the selected files against the manifest and
+verifies the ZIP contents or binary parts directly. This avoids a second
+full copy even when a single ZIP fits. Other destinations receiving the
+same label still stage their own uploads.
 
 Put the address of a named archive under `remotes` and select it under
 `build.dest`. This example publishes documents to a GitHub release named
