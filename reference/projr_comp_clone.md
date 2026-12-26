@@ -53,7 +53,10 @@ projr_comp_run(profile = NULL, build = NULL, restore = FALSE)
 - restore:
 
   Restore each project's `renv.lock`, or install dependencies from
-  `DESCRIPTION` when there is no lockfile, before building.
+  `DESCRIPTION` when there is no lockfile, before building. With
+  `restore = TRUE`, the child uses the calling session's copy of projr
+  for restoration and keeps the project's library search order. By
+  default the project selects its own copy of projr.
 
 ## Value
 

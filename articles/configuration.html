@@ -2210,8 +2210,12 @@ Explicit folders can be used without the <code>repos</code> command.</p>
 <code>projr_init_gha(badge = TRUE)</code>. The generated workflow
 restores each checkout’s dependencies and runs development builds.
 <code>projr_comp_run(build = "dev", restore = TRUE)</code> applies the
-same override locally. The badge is added to README.Rmd when
-available.</p>
+same override locally. With <code>restore = TRUE</code>, the child loads
+the calling session’s copy of projr to restore dependencies. The
+project’s library order applies during restoration and newly restored
+libraries take precedence for the analysis. If the project’s startup
+already loaded a different copy of projr, remove that startup call
+before restoring. The badge is added to README.Rmd when available.</p>
 </div>
 <div class="section level3">
 <h3 id="production-builds-in-github-actions">Production builds in GitHub Actions<a class="anchor" aria-label="anchor" href="#production-builds-in-github-actions"></a>

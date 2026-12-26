@@ -1699,8 +1699,12 @@ Explicit folders can be used without the `repos` command.
 For a manual GitHub Actions build, use `projr_init_gha(badge = TRUE)`.
 The generated workflow restores each checkout’s dependencies and runs
 development builds. `projr_comp_run(build = "dev", restore = TRUE)`
-applies the same override locally. The badge is added to README.Rmd when
-available.
+applies the same override locally. With `restore = TRUE`, the child
+loads the calling session’s copy of projr to restore dependencies. The
+project’s library order applies during restoration and newly restored
+libraries take precedence for the analysis. If the project’s startup
+already loaded a different copy of projr, remove that startup call
+before restoring. The badge is added to README.Rmd when available.
 
 ### Production builds in GitHub Actions
 

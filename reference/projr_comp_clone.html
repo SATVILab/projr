@@ -135,7 +135,10 @@ entry point (e.g. "build the report only") can be a profile.</p>
 
 <dt id="arg-restore">restore<a class="anchor" aria-label="anchor" href="#arg-restore"></a></dt>
 <dd><p>Restore each project's <code>renv.lock</code>, or install dependencies
-from <code>DESCRIPTION</code> when there is no lockfile, before building.</p></dd>
+from <code>DESCRIPTION</code> when there is no lockfile, before building.
+With <code>restore = TRUE</code>, the child uses the calling session's copy of
+projr for restoration and keeps the project's library search order.
+By default the project selects its own copy of projr.</p></dd>
 
 </dl></div>
     <div class="section level2">
