@@ -75,6 +75,50 @@ test_that("a project remote maps a producer's output build into our raw data", {
   })
 })
 
+test_that("a local project ignores a regular file at an implicit archive path", {
+  base <- withr::local_tempdir()
+  producer <- .test_project_producer(base)
+  archive <- file.path(producer, "_archive")
+  writeLines("ordinary file", archive)
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer"),
+    list(`raw-data` = "output")
+  )
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    fetch <- function(pin) projr_source(version = pin, cue = "always")
+    for (pin in c("0.1.0", "latest")) {
+      unlink("inputs/x.txt")
+      expect_true(fetch(pin))
+      expect_identical(readLines("inputs/x.txt"), "built")
+      expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
+    }
+    # A recorded or configured destination at the same path must be checked.
+    record <- file.path(producer, ".projr", "builds", "v0.1.0.json")
+    fs::dir_create(dirname(record))
+    jsonlite::write_json(
+      list(
+        version = "v0.1.0",
+        destinations = list(
+          local = list(archive = list(destination = "_archive"))
+        )
+      ),
+      record,
+      auto_unbox = TRUE
+    )
+    expect_error(fetch("0.1.0"), "Cannot access archive")
+    unlink(record)
+    cat(
+      "remotes: {local: {archive: {path: _archive}}}\n",
+      file = file.path(producer, "_projr.yml"),
+      append = TRUE
+    )
+    expect_error(fetch("0.1.0"), "Cannot access archive")
+    expect_identical(readLines("inputs/x.txt"), "built")
+    expect_identical(readLines(archive), "ordinary file")
+  })
+})
+
 test_that("a local project pin can reuse a directory from an earlier build", {
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)

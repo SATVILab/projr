@@ -530,6 +530,16 @@ projr_get_github <- function(
         start = root
       ))
       if (all_versions && is.null(remote)) {
+        # The default archive is only a discovery hint. A regular file
+        # there is unrelated unless the producer selected that destination.
+        if (
+          key == "archive" &&
+            is.null(def) &&
+            is.null(record$destinations[[type]][[key]]$destination) &&
+            isTRUE(fs::is_file(source$root, follow = FALSE))
+        ) {
+          next
+        }
         source$project_archive <- TRUE
         .get_check_archive_access(file.path(source$root, "manifests"))
       }
