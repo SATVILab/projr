@@ -1645,11 +1645,34 @@ test_that("selected Markdown appendices render once with the book", {
           c("report.md", "index.qmd", extra)
         )
       }
+      for (options in list(
+        list(quarto_args = "--profile=print"),
+        list(quarto_project = list(quarto_args = c("--profile", "print")))
+      )) {
+        invisible(capture.output(
+          plan <- projr_build_plan(
+            "dev",
+            steps = c("index.qmd", extra),
+            args_engine = options
+          )
+        ))
+        expect_identical(names(plan$steps[[1L]]$engines), "quarto_project")
+        expect_identical(as.character(plan$documents), c("index.qmd", extra))
+      }
       conflict <- list(quarto_project = "index.qmd", pandoc = extra)
       expect_error(
         .build_document_sources(conflict, "print", FALSE),
         "Quarto project already renders"
       )
     }
+    # A standalone document still accepts its own renderer arguments.
+    invisible(capture.output(
+      plan <- projr_build_plan(
+        "dev",
+        steps = "report.md",
+        args_engine = list(output_dir = "reports")
+      )
+    ))
+    expect_identical(names(plan$steps[[1L]]$engines), "pandoc")
   })
 })

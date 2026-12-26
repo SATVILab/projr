@@ -515,8 +515,11 @@ projr_build_dev <- function(
   # Physical stage paths depend on this build's version, including the
   # versioned staging folder. Validate them before changing the checkout.
   pipeline_plan <- .pipeline_plan(mode)
-  quarto_profile <- .build_quarto_override(args_engine)
-  stages <- .stage_plan(pipeline_plan, quarto_profile, sources = sources)
+  stages <- .stage_plan(
+    pipeline_plan,
+    .build_quarto_override(args_engine),
+    sources = sources
+  )
   .build_check_writable_paths(clear_output)
   forced <- .stage_forced(stages, force_stages)
   .pipeline_report(pipeline_plan)
@@ -526,7 +529,7 @@ projr_build_dev <- function(
       steps,
       bump_component,
       profile = NULL,
-      quarto_profile = quarto_profile
+      quarto_profile = .build_quarto_override(args_engine)
     ),
     error = identity
   )
@@ -1422,14 +1425,11 @@ projr_build_dev <- function(
   steps
 }
 
+# Pass this lazily. Only grouping a Quarto book with selected Markdown
+# files needs project options before the other engines are known.
 .build_quarto_override <- function(args_engine) {
-  if (is.list(args_engine)) {
-    if (is.list(args_engine[["quarto_project"]])) {
-      args_engine[["quarto_project"]][["profile"]]
-    } else {
-      args_engine[["profile"]]
-    }
-  }
+  args <- .build_args_by_engine(list(quarto_project = NULL), args_engine)
+  args[["quarto_project"]][["profile"]]
 }
 
 .build_versions <- function(bump_component) {

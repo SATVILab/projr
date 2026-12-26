@@ -88,15 +88,18 @@ projr_build_plan <- function(
   restore <- .config_scope(config)
 
   pipeline_plan <- .pipeline_plan(mode)
-  quarto <- .build_quarto_override(args_engine)
-  stages <- .stage_plan(pipeline_plan, quarto, sources = sources)
+  stages <- .stage_plan(
+    pipeline_plan,
+    .build_quarto_override(args_engine),
+    sources = sources
+  )
   forced <- .stage_forced(stages, force_stages)
   engines <- .build_planned_engines(
     stages,
     steps,
     bump_component,
     NULL,
-    quarto
+    .build_quarto_override(args_engine)
   )
   args <- .build_args_by_engine(engines, args_engine)
   config$quarto_output <- .quarto_output_override(args[["quarto_project"]])
