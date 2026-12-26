@@ -62,6 +62,19 @@ test_that("ordinary archives require a current manifest and accept a recorded em
       unlink(file.path("inputs", name))
     }
 
+    if (!.is_windows()) {
+      # fs would otherwise resolve the new file to the empty directory.
+      dir.create("inputs/a/b", recursive = TRUE)
+      writeLines('writeLines("later", "inputs/a\\\\b")', "run.R")
+      expect_error(
+        projr_build_patch("Added literal backslash", project = project),
+        "literal backslash"
+      )
+      expect_identical(readLines("inputs/a\\b"), "later")
+      expect_identical(.stage_directory(archive), before)
+      unlink("inputs/a\\b", expand = FALSE)
+    }
+
     .publication_project(archive)
     local_mocked_bindings(.pub_transfer_stage = function() {
       stop("unneeded stage")

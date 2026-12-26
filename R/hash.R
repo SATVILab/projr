@@ -99,6 +99,18 @@
     if (!length(paths)) {
       return(character())
     }
+    # fs treats a literal Unix backslash as a separator and could inspect
+    # a different file or directory. Check native names after exclusions.
+    if (!.is_windows()) {
+      unsafe <- grepl("\\", paths, fixed = TRUE, useBytes = TRUE)
+      if (any(unsafe)) {
+        stop(
+          "Cannot verify a filename with a literal backslash: ",
+          encodeString(paths[unsafe][[1L]]),
+          call. = FALSE
+        )
+      }
+    }
     # Keep basename() from expanding a literal leading tilde to a home path.
     children <- .hash_path_join(
       directory,
