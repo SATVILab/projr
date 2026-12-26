@@ -1276,16 +1276,7 @@ projr_restore_check <- function(
   key_fn <- if (kind == "s3") .s3_key else .hf_key
   ls_fn <- if (kind == "s3") .remote_file_ls_s3 else .remote_file_ls_hf
   best <- NULL
-  for (v in unique(c(version, snap$versions))) {
-    key <- key_fn(.remote_get_path_rel_hierarchy(
-      source$root,
-      source$append,
-      label,
-      source$structure,
-      v,
-      pre = FALSE,
-      empty = FALSE
-    ))
+  for (key in .get_remote_keys(source, label, version, snap, key_fn)) {
     files <- ls_fn(.get_listing_root(key, source))
     if (!length(files)) {
       next
@@ -1308,22 +1299,26 @@ projr_restore_check <- function(
       next
     }
     stage <- tempfile("projr-check-remote-", tmpdir = workspace)
-    fs::dir_create(stage)
-    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
-    if (kind == "s3") {
-      .s3_get_files(key, files, stage)
-    } else {
-      .hf_get_many(
-        .hf_key_vec(file.path(key, files)),
-        .path_join_remote(stage, files)
-      )
-    }
-    issues <- .check_compare_dir(
-      stage,
-      snap$files,
-      hashing,
-      label,
-      snap$missing_hash
+    issues <- tryCatch(
+      {
+        fs::dir_create(stage)
+        if (kind == "s3") {
+          .s3_get_files(key, files, stage)
+        } else {
+          .hf_get_many(
+            .hf_key_vec(file.path(key, files)),
+            .path_join_remote(stage, files)
+          )
+        }
+        .check_compare_dir(
+          stage,
+          snap$files,
+          hashing,
+          label,
+          snap$missing_hash
+        )
+      },
+      finally = unlink(stage, recursive = TRUE, expand = FALSE)
     )
     if (!length(issues)) {
       return(list(ok = TRUE, available = TRUE, verified = TRUE))
