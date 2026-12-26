@@ -7,13 +7,18 @@
 #'   component to increment.
 #'
 #' @param project Path to the project root. The default discovers the project
-#'   from the working directory. The first interactive build asks permission to
+#'   from the working directory. By default the first interactive build asks to
 #'   run its scripts and hooks, change project files and publish configured
 #'   outputs. projr remembers approval for this checkout in the user's R
 #'   configuration directory. In a noninteractive session, pass the root
 #'   explicitly (for example, `project = "."`) to authorize this build without
 #'   saving approval. Configured external directories used for build cleanup
 #'   may also need approval through [projr_path_allow()].
+#' @param approve Logical. Set `TRUE` to authorize this build once without
+#'   prompting or saving approval. Run from the checkout root or specify
+#'   the root in `project`. The default `FALSE` keeps the usual approval
+#'   rules, including saved approvals and explicit unattended roots.
+#'   Separate checks for external paths, recovery and publication still apply.
 #' @param bump_component "major", "minor", "patch" or missing.
 #' Specifies version component to increment.
 #' If missing, then is set equal to the lowest version component
@@ -143,9 +148,14 @@ projr_build <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
-  old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
+  old_wd <- setwd(.build_prepare_project(
+    project,
+    defer_writes = TRUE,
+    approve = approve
+  ))
   on.exit(setwd(old_wd), add = TRUE)
   msg <- .build_output_get_msg(msg)
 
@@ -178,7 +188,8 @@ projr_build_major <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
   projr_build(
     bump_component = "major",
@@ -192,7 +203,8 @@ projr_build_major <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    steps = steps
+    steps = steps,
+    approve = approve
   )
 }
 
@@ -209,7 +221,8 @@ projr_build_minor <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
   projr_build(
     bump_component = "minor",
@@ -223,7 +236,8 @@ projr_build_minor <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    steps = steps
+    steps = steps,
+    approve = approve
   )
 }
 
@@ -240,7 +254,8 @@ projr_build_patch <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
   projr_build(
     bump_component = "patch",
@@ -254,7 +269,8 @@ projr_build_patch <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    steps = steps
+    steps = steps,
+    approve = approve
   )
 }
 
@@ -360,10 +376,15 @@ projr_build_dev <- function(
   project = NULL,
   force_stages = FALSE,
   clear_staging = NULL,
-  fetch = TRUE
+  fetch = TRUE,
+  approve = FALSE
 ) {
   .build_fetch_check(fetch)
-  old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
+  old_wd <- setwd(.build_prepare_project(
+    project,
+    defer_writes = TRUE,
+    approve = approve
+  ))
   on.exit(setwd(old_wd), add = TRUE)
   .build(
     steps = steps,
