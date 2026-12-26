@@ -107,6 +107,39 @@ test_that("projr_source repairs a stale empty fetch record at an exact pin", {
   })
 })
 
+test_that("a pinned group rechecks a stale empty record and remembers a verified empty match", {
+  for (selector in c("x.txt", "*.txt")) {
+    base <- withr::local_tempdir()
+    archive <- .test_source_archive(base)
+    project <- .test_source_project(base, archive, "upstream")
+    usethis::with_project(project, quiet = TRUE, force = TRUE, {
+      config <- .yml_get("default")
+      config$files <- list(raw = selector)
+      config$build$source <- list(
+        upstream = list(content = list(`files-raw` = "raw-data"))
+      )
+      .yml_set(config)
+      projr_source(version = "0.2.0")
+      path <- ".projr/source/files-raw.json"
+      record <- jsonlite::read_json(path)
+      record$files <- record$written <- list()
+      for (cue in c("if-change", "if-empty")) {
+        jsonlite::write_json(record, path, auto_unbox = TRUE, null = "null")
+        unlink("x.txt")
+        expect_true(projr_source(version = "0.2.0", cue = cue))
+        expect_identical(readLines("x.txt"), "a2")
+      }
+
+      config$files$raw <- sub("txt", "csv", selector)
+      .yml_set(config)
+      expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
+      expect_true(file.rename(archive, paste0(archive, "-offline")))
+      expect_true(projr_source(version = "0.2.0"))
+      expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
+    })
+  }
+})
+
 test_that("an exact pin with only a managed license stays usable offline", {
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base, latest = c(LICENSE = "upstream"))
@@ -157,7 +190,7 @@ test_that("projr_source fetches the selected GitHub project's historical file li
   withr::local_dir(base)
   versions <- c("v0.1.0", "v0.2.0")
   .test_local_github_releases(
-    paste0("share-", versions),
+    paste0("share-", c(versions, "v0.3.0")),
     repo = "fixture/storage"
   )
   archive <- .test_source_archive(base)
@@ -188,6 +221,9 @@ test_that("projr_source fetches the selected GitHub project's historical file li
       )
     )
   )
+  current_content <- "raw-data"
+  variable_tag <- FALSE
+  commits <- 0L
   previous <- .test_github_request(function(req) {
     if (!grepl("/repos/fixture/producer/", req$url, fixed = TRUE)) {
       return(previous(req))
@@ -195,6 +231,7 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     path <- sub(".*/repos/fixture/producer/", "", sub("[?].*$", "", req$url))
     sha <- strrep("a", 40L)
     if (path == "commits/main") {
+      commits <<- commits + 1L
       return(.test_github_response(200, list(sha = sha)))
     }
     if (!startsWith(path, "contents/")) {
@@ -212,7 +249,8 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     }
     if (path %in% paste0(".projr/builds/", versions, ".json")) {
       version <- sub("[.]json$", "", basename(path))
-      if (version == "v0.3.0") {
+      yml$remotes$github$share$content <- "raw-data"
+      if (version == "v0.3.0" && !variable_tag) {
         yml$remotes$github$share$tag <- "share-v0.2.0"
       }
       return(.test_github_response(200, list(version = version, yml = yml)))
@@ -222,6 +260,7 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     if (path == ".projr/BUILDLOG.md") {
       response$body_raw <- charToRaw("#### v0.2.1: unchanged output")
     } else if (path == "_projr.yml") {
+      yml$remotes$github$share$content <- current_content
       response$body_raw <- charToRaw(yaml::as.yaml(yml))
     } else if (startsWith(path, ".projr/manifests/") && file.exists(file)) {
       response$body_raw <- readBin(file, "raw", file.size(file))
@@ -249,6 +288,15 @@ test_that("projr_source fetches the selected GitHub project's historical file li
       expect_setequal(names(record$files), c("x.txt", "y.txt"))
     }
 
+    current_content <- "docs"
+    for (pin in c("0.1", "0.1.0")) {
+      unlink(c("inputs/x.txt", "inputs/y.txt"))
+      expect_true(projr_source(version = pin, cue = "always"))
+      expect_identical(readLines("inputs/x.txt"), "a")
+      expect_identical(readLines("inputs/y.txt"), "b")
+    }
+    current_content <- "raw-data"
+
     # This build recorded docs only. The selected directory last changed
     # in v0.2.0 and is still served by that release.
     versions <- c(versions, "v0.3.0")
@@ -261,6 +309,21 @@ test_that("projr_source fetches the selected GitHub project's historical file li
       expect_true(projr_source(version = pin, cue = "always"))
       expect_identical(readLines("inputs/x.txt"), "a2")
       expect_identical(.source_record_read("raw-data")$version, "v0.3.0")
+    }
+    .remote_write_manifest(
+      "github",
+      list(tag = "share-v0.3.0"),
+      .manifest_store_read(store, version = "v0.3.0")
+    )
+    variable_tag <- TRUE
+    for (pin in c("0.3.0", "0.3", "latest", "0.2", "0.2.1")) {
+      unlink("inputs/x.txt")
+      commits <- 0L
+      expect_true(projr_source(version = pin, cue = "always"))
+      expect_identical(commits, 1L)
+      expect_identical(readLines("inputs/x.txt"), "a2")
+      expected <- if (startsWith(pin, "0.2")) "v0.2.1" else "v0.3.0"
+      expect_identical(.source_record_read("raw-data")$version, expected)
     }
     versions <- setdiff(versions, "v0.2.0")
     yml$remotes$github$share$tag <- "share-v0.2.0"

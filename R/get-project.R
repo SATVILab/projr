@@ -338,9 +338,7 @@
   # A project pin selects the producer's build before expanding destinations.
   # A completed build can reuse an earlier row for the requested directory.
   if (source_pin && is.null(record)) {
-    legacy_versions <- if (
-      partial && !any(startsWith(builds, paste0(version, ".")))
-    ) {
+    legacy_versions <- if (partial) {
       unlist(lapply(
         .buildlog_legacy_paths,
         .buildlog_legacy_versions,
@@ -384,6 +382,7 @@
     read = read,
     metadata = metadata,
     fetch_snapshot = fetch_snapshot,
+    read_record = read_record,
     head = paste0("ref: refs/heads/", branch),
     yml = yml,
     record = record,

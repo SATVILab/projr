@@ -419,14 +419,7 @@ projr_source <- function(
         ref[["title"]],
         NULL,
         NULL,
-        if (
-          exact ||
-            (ref$type == "project" &&
-              !is.null(requested) &&
-              requested != "latest")
-        ) {
-          requested
-        },
+        if (exact) requested,
         ws,
         all_versions = TRUE,
         reads = reads
@@ -660,7 +653,7 @@ projr_source <- function(
   # The installed selection can omit managed files or file group members.
   if (
     is.null(record$selection) &&
-      is.null(record$receiver) &&
+      !isTRUE(record$empty_group) &&
       .source_empty_mismatch(record) &&
       !identical(record$managed, .source_managed_files(label))
   ) {
@@ -876,13 +869,17 @@ projr_source <- function(
         "{ref} last published {from} in {label_version}; using it for build {version}."
       )
     }
-    # An unchanged label can select an earlier snapshot.
-    # Read it from the same GitHub commit as the producer's index.
-    producer <- resolved$producer
-    if (
-      !is.null(producer$fetch_snapshot) && label_version != producer$version
-    ) {
-      producer$fetch_snapshot(label_version, from)
+    label_archive <- if (source$type == "project" && label_version != version) {
+      .source_project_label(
+        source,
+        resolved,
+        from,
+        label_version,
+        workspace,
+        reads
+      )
+    } else {
+      resolved
     }
     key <- if (grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)) {
       .source_identity_key(source, label, version)
@@ -894,7 +891,7 @@ projr_source <- function(
       label,
       label_version,
       store,
-      resolved,
+      label_archive,
       workspace,
       local[[label]],
       stage,
@@ -907,6 +904,51 @@ projr_source <- function(
   }
   .pub_check_source_generations(resolved$sources)
   plans
+}
+
+# Find the payload where the producer published this directory. Keep the
+# requested build's archives as alternatives, but verify against the same list.
+.source_project_label <- function(
+  source,
+  resolved,
+  label,
+  version,
+  workspace,
+  reads
+) {
+  producer <- resolved$producer
+  if (!is.null(producer$repo)) {
+    # Both readers use the commit pinned when the producer index was read.
+    if (!is.null(producer$fetch_snapshot)) {
+      producer$fetch_snapshot(version, label)
+    }
+    producer$version <- version
+    producer$record <- producer$read_record(version) %||%
+      list(version = version)
+    earlier <- .get_resolve(
+      "github",
+      producer$repo,
+      NULL,
+      NULL,
+      label,
+      version,
+      workspace,
+      all_versions = TRUE,
+      reads = reads,
+      github_project = producer
+    )
+  } else {
+    earlier <- .get_resolve_project(
+      source$title,
+      label,
+      .version_v_rm(version),
+      workspace,
+      TRUE,
+      reads
+    )
+  }
+  earlier$sources <- c(earlier$sources, resolved$sources[-1L])
+  earlier
 }
 
 .source_archive_resolve <- function(
@@ -1250,6 +1292,7 @@ projr_source <- function(
     remote <- remote[intersect(incoming, allowed)]
     .files_check(candidates = names(remote) %||% character())
     plan$virtual <- TRUE
+    if (!length(remote)) plan$empty_group <- TRUE
   }
   plan[["files"]] <- remote
   retain <- function() {
@@ -1355,7 +1398,8 @@ projr_source <- function(
   }
   # Remember a pinned wildcard listing even if every match was already
   # present. Retained files keep their earlier or unknown origins.
-  remember_listing <- !is.null(source_key) && any(grepl("[*?]", plan$receiver))
+  remember_listing <- !is.null(source_key) &&
+    (isTRUE(plan$empty_group) || any(grepl("[*?]", plan$receiver)))
   if (
     source$cue == "if-empty" &&
       !length(write) &&
@@ -2171,6 +2215,7 @@ projr_source <- function(
       c(
         if (!is.null(plan$receiver)) list(receiver = as.list(plan$receiver)),
         if (length(plan$managed)) list(managed = as.list(plan$managed)),
+        if (isTRUE(plan$empty_group)) list(empty_group = TRUE),
         if (!is.null(plan$source_key)) list(source_key = plan$source_key),
         if (!is.null(plan$download_selection)) {
           list(download_selection = plan$download_selection)

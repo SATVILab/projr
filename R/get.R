@@ -235,7 +235,8 @@ projr_get_github <- function(
   all_versions = FALSE,
   reads = new.env(parent = emptyenv()),
   snapshot = NULL,
-  all_snapshots = FALSE
+  all_snapshots = FALSE,
+  github_project = NULL
 ) {
   if (type == "project") {
     return(.get_resolve_project(
@@ -355,15 +356,16 @@ projr_get_github <- function(
     repo <- sub("@.*$", "", direct)
     if (is.null(tag) || !is.null(snapshot)) {
       branch <- if (repo != direct) substring(direct, nchar(repo) + 2L)
-      producer <- .get_github_project(
-        repo,
-        branch,
-        version,
-        label,
-        workspace,
-        .gh_read_token(reads),
-        source_pin = all_versions && !is.null(version)
-      )
+      producer <- github_project %||%
+        .get_github_project(
+          repo,
+          branch,
+          version,
+          label,
+          workspace,
+          .gh_read_token(reads),
+          source_pin = all_versions && !is.null(version)
+        )
       if (all_versions) version <- producer$version
     } else {
       producer <- list(repo = repo)
@@ -426,7 +428,11 @@ projr_get_github <- function(
       next
     }
     # Skip a remote whose declared content cannot supply the labels.
-    held <- .yml_remote_definition(type, key, yml = producer$yml)
+    held <- if (all_versions && is.null(remote)) {
+      def
+    } else {
+      .yml_remote_definition(type, key, yml = producer$yml)
+    }
     if (is.null(remote) && is.null(tag) && "content" %in% names(held)) {
       if (identical(held$structure, "cas") && isTRUE(held$content)) {
         held$content <- label %||% TRUE

@@ -215,7 +215,8 @@
   if (is.null(paths)) {
     return(length(local) > 0L)
   }
-  if (any(grepl("[*?]", paths))) {
+  wildcard <- any(grepl("[*?]", paths))
+  if (wildcard || !all(paths %in% (names(local) %||% local))) {
     # Local matches alone cannot tell us which remote names are missing.
     if (!grepl("^[0-9]+[.][0-9]+[.][0-9]+$", source$version)) {
       return(FALSE)
@@ -228,6 +229,9 @@
     )
     if (is.null(record)) {
       return(FALSE)
+    }
+    if (!wildcard) {
+      return(isTRUE(record$empty_group))
     }
     paths <- names(record$files)
   }
