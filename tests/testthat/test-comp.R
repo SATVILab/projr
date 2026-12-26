@@ -461,8 +461,20 @@ test_that("explicit restore uses the loaded projr and keeps the member library f
     writeLines(
       if (lib == driver) {
         c(
-          ".gha_restore_dependencies <- function() writeLines(.libPaths()[1], 'restored')",
-          "projr_build_dev <- function(...) writeLines('driver', 'built')"
+          ".gha_restore_dependencies <- function() {",
+          "  stopifnot(requireNamespace('renv', quietly = TRUE))",
+          if (requireNamespace("pak", quietly = TRUE)) {
+            "  stopifnot(requireNamespace('pak', quietly = TRUE))"
+          },
+          "  writeLines(.libPaths()[1], 'restored')",
+          "  dir.create('packages')",
+          "  .libPaths(c('packages', .libPaths()), include.site = FALSE)",
+          "}",
+          "projr_build_dev <- function(...) {",
+          "  writeLines('driver', 'built')",
+          "  writeLines(.libPaths(), 'paths')",
+          "  writeLines(Sys.getenv('R_LIBS'), 'inherited')",
+          "}"
         )
       } else {
         "projr_build_dev <- function(...) writeLines('member', 'built')"
@@ -485,7 +497,7 @@ test_that("explicit restore uses the loaded projr and keeps the member library f
   }
   writeLines(
     sprintf(
-      ".libPaths(c(%s, %s, .libPaths()))",
+      ".libPaths(c(%s, %s), include.site = FALSE)",
       encodeString(member, quote = '"'),
       encodeString(other, quote = '"')
     ),
@@ -508,6 +520,15 @@ test_that("explicit restore uses the loaded projr and keeps the member library f
     args = list(launch, member, driver, other)
   )
   expect_identical(readLines(file.path(member, "built")), "driver")
+  paths <- readLines(file.path(member, "paths"))
+  expect_identical(
+    normalizePath(paths),
+    normalizePath(c(file.path(member, "packages"), member, other, .Library))
+  )
+  expect_identical(
+    readLines(file.path(member, "inherited")),
+    paste(paths, collapse = .Platform$path.sep)
+  )
   expect_identical(
     normalizePath(readLines(file.path(member, "restored"))),
     normalizePath(member)

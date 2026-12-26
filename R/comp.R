@@ -239,8 +239,13 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
               "The project's startup loaded a different copy of projr before restoration."
             )
           }
-          .libPaths(member, include.site = FALSE)
+          # A member may need renv or pak from the caller to restore itself.
+          # Keep those fallback libraries out of the subsequent analysis.
+          .libPaths(c(member, .(libraries)), include.site = FALSE)
+          fallback <- setdiff(.libPaths(), member)
           get(".gha_restore_dependencies", envir = ns)()
+          .libPaths(setdiff(.libPaths(), fallback), include.site = FALSE)
+          Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
         })
       }
       if (.(build) == "dev") {
