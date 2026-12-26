@@ -699,7 +699,11 @@
     token = token,
     overwrite = overwrite
   )
-  .unzip_remote(path_zip, path_dir_save_local)
+  if (dir.exists(path_zip)) {
+    .dir_move_file(NULL, path_zip, path_dir_save_local)
+  } else {
+    .unzip_remote(path_zip, path_dir_save_local)
+  }
   invisible(path_dir_save_local)
 }
 
@@ -825,12 +829,12 @@
   }
   settings <- .gh_split_for(remote[["fn"]])
   if (!is.null(settings)) {
-    groups <- .gh_split_groups(fn, path_dir_local, settings)
-    if (length(groups) > 1L) {
+    plan <- .gh_split_plan(fn, path_dir_local, settings)
+    if (plan$count > 1L || length(plan$paths)) {
       return(.gh_split_upload(
         repo,
         tag,
-        groups,
+        plan,
         path_dir_local,
         remote[["fn"]],
         stage,
@@ -842,6 +846,9 @@
   archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
   if (!length(archive) || !file.exists(archive)) {
     return(invisible(FALSE))
+  }
+  if (!is.null(settings) && file.size(archive) > plan$limit) {
+    stop("Archive exceeds split.max-size.", call. = FALSE)
   }
   .gh_release_asset_upload_httr(
     repo,

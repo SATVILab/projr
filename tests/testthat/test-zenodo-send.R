@@ -51,7 +51,12 @@ test_that("a checkout restores its inputs from the published Zenodo record", {
     config <- .yml_get("default")
     config$build$steps <- character()
     config$build$local <- NULL
-    config$build$dest <- list(deposit = list(content = "raw-data"))
+    config$build$dest <- list(
+      deposit = list(
+        content = "raw-data",
+        split = list(`max-size` = 128, mode = "even")
+      )
+    )
     config$remotes$zenodo <- list(
       deposit = list(concept = 100L, prefix = "team-a")
     )
@@ -60,6 +65,7 @@ test_that("a checkout restores its inputs from the published Zenodo record", {
     raw <- config$directories[["raw-data"]]$path
     dir.create(raw, showWarnings = FALSE)
     writeLines("sample", file.path(raw, "sample.txt"))
+    writeBin(as.raw(0:255), file.path(raw, "sample.bin"))
     projr_build_patch("to zenodo", project = project)
     # Publish the draft on "Zenodo's website".
     zenodo$record <- zenodo$draft
@@ -67,6 +73,10 @@ test_that("a checkout restores its inputs from the published Zenodo record", {
     unlink(raw, recursive = TRUE)
     projr_restore(destination = "deposit")
     expect_identical(readLines(file.path(raw, "sample.txt")), "sample")
+    expect_identical(
+      readBin(file.path(raw, "sample.bin"), "raw", 257),
+      as.raw(0:255)
+    )
   })
 })
 

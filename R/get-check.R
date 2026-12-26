@@ -1218,27 +1218,31 @@ projr_restore_check <- function(
       issues = .check_missing_issues(label, snap)
     ))
   }
-  entries <- utils::unzip(zip, list = TRUE)$Name
-  files <- entries[!endsWith(entries, "/")]
-  if (anyDuplicated(files) || !all(.path_rel_is_safe(files))) {
-    return(list(
-      ok = FALSE,
-      available = TRUE,
-      verified = FALSE,
-      status = "verification_failed",
-      detail = "Archive contains duplicate or unsafe file paths.",
-      issues = list(.check_issue_row(label, "", "error"))
-    ))
-  }
-  stage <- tempfile("projr-check-gh-", tmpdir = workspace)
-  fs::dir_create(stage)
-  on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
-  if (length(files)) {
-    .size_check_zip(zip, files)
-    withCallingHandlers(
-      utils::unzip(zip, files = files, exdir = stage),
-      warning = function(w) stop(conditionMessage(w), call. = FALSE)
-    )
+  if (dir.exists(zip)) {
+    stage <- zip
+  } else {
+    entries <- utils::unzip(zip, list = TRUE)$Name
+    files <- entries[!endsWith(entries, "/")]
+    if (anyDuplicated(files) || !all(.path_rel_is_safe(files))) {
+      return(list(
+        ok = FALSE,
+        available = TRUE,
+        verified = FALSE,
+        status = "verification_failed",
+        detail = "Archive contains duplicate or unsafe file paths.",
+        issues = list(.check_issue_row(label, "", "error"))
+      ))
+    }
+    stage <- tempfile("projr-check-gh-", tmpdir = workspace)
+    fs::dir_create(stage)
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
+    if (length(files)) {
+      .size_check_zip(zip, files)
+      withCallingHandlers(
+        utils::unzip(zip, files = files, exdir = stage),
+        warning = function(w) stop(conditionMessage(w), call. = FALSE)
+      )
+    }
   }
   issues <- .check_compare_dir(
     stage,

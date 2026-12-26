@@ -2,7 +2,7 @@
 # =======================================
 #
 # `split` (a send option, off by default) caps a label's archive by size or
-# file count. The archive is then uploaded as `<name>-partNNofMM.zip`. A
+# file count. Whole files use ZIP parts and larger files use binary parts. A
 # release listing groups a complete set of parts into one virtual asset named
 # as the unsplit archive (`.gh_parts_group()`), whose download merges the
 # parts, so readers need no settings.
@@ -13,7 +13,7 @@
 
 .gh_split_setting_names <- c("max-size", "max-files", "mode")
 
-.gh_split_part_pattern <- "^(.+)-part([0-9]+)of([0-9]+)\\.zip$"
+.gh_split_part_pattern <- "^(.+)-part([0-9]+)of([0-9]+)(\\.zip|\\.bin|(-[a-f0-9]{64})?\\.path)$"
 
 .gh_split_check <- function(split, key, labels) {
   if (is.null(split) || isFALSE(split)) {
@@ -57,7 +57,9 @@
 
 .gh_split_check_settings <- function(settings, key) {
   if (!is.null(settings[["max-size"]])) {
-    .size_parse(settings[["max-size"]], paste0(key, ".max-size"))
+    if (.size_parse(settings[["max-size"]], paste0(key, ".max-size")) < 1) {
+      stop(key, ".max-size must be at least one byte.", call. = FALSE)
+    }
   }
   .assert_count(
     settings[["max-files"]],
@@ -102,18 +104,65 @@
   )
 }
 
-# Group files (relative to `dir`) into parts within the limits. Sizes are
-# uncompressed, so each ZIP is no larger.
-.gh_split_groups <- function(fn, dir, settings) {
-  sizes <- file.size(file.path(dir, fn))
-  if (any(sizes > settings$size)) {
+.gh_split_source <- function(dir, paths) {
+  files <- .path_join_remote(dir, paths)
+  if (
+    any(grepl("[[:cntrl:]]", paths)) ||
+      !all(fs::is_file(files, follow = FALSE)) ||
+      !all(.path_within(fs::path_real(files), fs::path_real(dir)))
+  ) {
     stop(
-      "File ",
-      fn[sizes > settings$size][[1L]],
-      " is larger than split max-size.",
+      "Split files must be ordinary files within the selected directory.",
       call. = FALSE
     )
   }
+  files
+}
+
+# Info-ZIP -X stores two copies of each filename, 76 bytes per member
+# and a 22-byte end record. Check the final ZIP size too, before upload.
+.gh_split_plan <- function(fn, dir, settings) {
+  limit <- floor(settings$size)
+  if (is.finite(limit) && !.zen_active()) {
+    limit <- min(limit, 2^31 - 1)
+  }
+  if (limit < 1) {
+    stop("split.max-size must be at least one byte.", call. = FALSE)
+  }
+  sizes <- file.size(.gh_split_source(dir, fn))
+  weights <- sizes
+  if (is.finite(limit)) {
+    weights <- sizes + 76 + 2 * nchar(enc2utf8(fn), "bytes")
+    settings$size <- max(1, min(limit, 2^32 - 1) - 22)
+  }
+  large <- weights > settings$size
+  groups <- if (all(large)) {
+    list()
+  } else {
+    .gh_split_groups(fn[!large], dir, settings, weights[!large])
+  }
+  paths <- enc2utf8(fn[large])
+  count <- length(groups) +
+    sum(ceiling(sizes[large] / limit) + ceiling(nchar(paths, "bytes") / limit))
+  if (count > .Machine$integer.max) {
+    stop("Too many parts. Increase split.max-size.", call. = FALSE)
+  }
+  list(
+    groups = groups,
+    paths = paths,
+    sizes = sizes[large],
+    limit = limit,
+    count = count,
+    mode = settings$mode
+  )
+}
+
+.gh_split_groups <- function(
+  fn,
+  dir,
+  settings,
+  sizes = file.size(file.path(dir, fn))
+) {
   n <- max(
     1,
     ceiling(sum(sizes) / settings$size),
@@ -145,15 +194,21 @@
   unname(split(as.character(fn), factor(membership, levels = seq_len(part))))
 }
 
-.gh_split_part_names <- function(name, n) {
-  width <- max(2L, nchar(n))
+.gh_split_part_names <- function(
+  name,
+  n,
+  index = seq_len(n),
+  extension = ".zip"
+) {
+  width <- max(2L, nchar(as.integer(n)))
   sprintf(
-    "%s-part%0*dof%0*d.zip",
+    "%s-part%0*dof%0*d%s",
     sub("\\.zip$", "", name),
     width,
-    seq_len(n),
+    index,
     width,
-    n
+    n,
+    extension
   )
 }
 
@@ -178,7 +233,9 @@
   for (key in unique(paste(base, total)[is_part])) {
     members <- which(is_part & paste(base, total) == key)
     n <- total[members[[1L]]]
-    if (!setequal(index[members], seq_len(n)) || length(members) != n) {
+    if (
+      is.na(n) || length(members) != n || !setequal(index[members], seq_len(n))
+    ) {
       out <- c(out, assets[members])
       next
     }
@@ -202,14 +259,27 @@
   out
 }
 
-# Download a grouped archive's parts and merge them into `dest_dir/fn`.
+# Bind the exact UTF-8 path to the file checksum, including for empty files.
+.gh_split_checksum <- function(file, path) {
+  hash <- .hash_file_batch(file, "cpp", "sha256")
+  digest::digest(c(charToRaw(hash), path), algo = "sha256", serialize = FALSE)
+}
+
+# Each large file ends with its UTF-8 path and checksum. Even a path can
+# span parts under a tiny byte limit.
 .gh_parts_download <- function(repo, tag, asset, fn, dest_dir, api_url, token) {
-  stage <- tempfile("projr-parts-")
+  fs::dir_create(dest_dir)
+  stage <- tempfile("projr-parts-", tmpdir = dest_dir)
   merged <- file.path(stage, "merged")
-  fs::dir_create(merged)
-  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
+  fs::dir_create(merged, mode = "0700")
+  complete <- FALSE
+  on.exit(if (!complete) unlink(stage, recursive = TRUE, expand = FALSE))
+  limit <- .size_limit()
+  total <- 0
+  data <- file.path(stage, "data")
+  path <- raw()
   for (part in asset$parts) {
-    zip <- .remote_file_get_all_github_httr(
+    file <- .remote_file_get_all_github_httr(
       repo,
       tag,
       part$name,
@@ -218,33 +288,126 @@
       token = token,
       asset = part
     )
-    .unzip_remote(zip, merged)
+    if (endsWith(part$name, ".path")) {
+      if (!file.size(file) || length(path) + file.size(file) > 65535) {
+        stop("Invalid split file path length.", call. = FALSE)
+      }
+      path <- c(path, readBin(file, "raw", file.size(file)))
+      if (grepl("-[a-f0-9]{64}[.]path$", part$name)) {
+        relative <- rawToChar(path)
+        Encoding(relative) <- "UTF-8"
+        target <- .path_join_remote(merged, relative)
+        .path_assert_length(target)
+        if (file.exists(target)) {
+          stop("Duplicate split file: ", relative, call. = FALSE)
+        }
+        if (!file.exists(data)) {
+          writeBin(raw(), data)
+        }
+        hash <- .gh_split_checksum(data, path)
+        if (!endsWith(part$name, paste0("-", hash, ".path"))) {
+          stop(
+            "Split file checksum mismatch for ",
+            relative,
+            ".",
+            call. = FALSE
+          )
+        }
+        fs::dir_create(dirname(target))
+        fs::file_move(data, target)
+        path <- raw()
+      }
+    } else {
+      zip <- endsWith(part$name, ".zip")
+      if (length(path) || (zip && file.exists(data))) {
+        stop("Incomplete split file in ", fn, ".", call. = FALSE)
+      }
+      if (zip) {
+        entries <- utils::unzip(file, list = TRUE)
+        total <- total + sum(as.numeric(entries$Length))
+      } else {
+        total <- total + file.size(file)
+      }
+      if (total > limit) {
+        stop(.size_limit_message(fn), call. = FALSE)
+      }
+      if (zip) {
+        if (any(file.exists(.path_join_remote(merged, entries$Name)))) {
+          stop("Duplicate split file in ", fn, ".", call. = FALSE)
+        }
+        .unzip_remote(file, merged)
+      } else if (!file.append(data, file)) {
+        stop("Could not join split file in ", fn, ".", call. = FALSE)
+      }
+    }
+    unlink(file, expand = FALSE)
   }
-  fs::dir_create(dest_dir)
-  target <- as.character(fs::path_abs(file.path(dest_dir, fn)))
-  unlink(target)
-  files <- list.files(merged, recursive = TRUE, all.files = TRUE)
-  status <- with_dir(
-    merged,
-    utils::zip(target, paste0("./", files), flags = "-q")
-  )
-  if (status != 0L) {
-    stop("Could not merge the parts of ", fn, ".", call. = FALSE)
+  if (length(path) || file.exists(data)) {
+    stop("Incomplete split file in ", fn, ".", call. = FALSE)
   }
-  invisible(target)
+  # Keep staged files separate: R's internal unzip can truncate a member >= 4 GiB.
+  complete <- TRUE
+  invisible(merged)
 }
 
-# Replace archive `name` with one part per group.
+.gh_split_write <- function(input, output, size) {
+  dest <- file(output, "wb")
+  on.exit(close(dest))
+  while (size > 0) {
+    bytes <- readBin(input, "raw", min(size, 1024^2))
+    if (!length(bytes)) {
+      stop("Short read while splitting a file.", call. = FALSE)
+    }
+    writeBin(bytes, dest)
+    size <- size - length(bytes)
+  }
+}
+
+.gh_split_file <- function(dir, path, size, plan, stage, upload) {
+  source <- .gh_split_source(dir, path)
+  if (file.size(source) != size) {
+    stop("Invalid or changed split file: ", path, call. = FALSE)
+  }
+  bytes <- charToRaw(path)
+  hash <- .gh_split_checksum(source, bytes)
+  input <- file(source, "rb")
+  on.exit(close(input))
+  output <- tempfile(tmpdir = stage)
+  limit <- plan$limit
+  if (plan$mode == "even" && size > limit) {
+    limit <- ceiling(size / ceiling(size / limit))
+  }
+  while (size > 0) {
+    n <- min(size, limit)
+    .gh_split_write(input, output, n)
+    if (file.size(output) != n) {
+      stop("Short write splitting ", path, call. = FALSE)
+    }
+    upload(output, ".bin")
+    size <- size - n
+  }
+  if (length(readBin(input, "raw", 1))) {
+    stop("Changed split file: ", path, call. = FALSE)
+  }
+  while (length(bytes)) {
+    index <- seq_len(min(length(bytes), plan$limit))
+    writeBin(bytes[index], output)
+    bytes <- bytes[-index]
+    upload(output, if (length(bytes)) ".path" else paste0("-", hash, ".path"))
+  }
+}
+
 .gh_split_upload <- function(
   repo,
   tag,
-  groups,
+  plan,
   dir,
   name,
   stage,
   api_url = NULL,
   token = NULL
 ) {
+  .assert_directory_labels(name)
   scope <- .pub_github_scope(repo, tag, api_url, token)
   assets <- .remote_get_info_github_httr(repo, tag, api_url, token)
   existing <- Find(function(x) identical(x$name, name), assets)
@@ -254,18 +417,29 @@
       .gh_release_asset_delete_id(repo, part$id, api_url, token)
     }
   }
-  parts <- .gh_split_part_names(name, length(groups))
-  for (i in seq_along(groups)) {
-    archive <- .zip_file(groups[[i]], dir, parts[[i]], stage)
+  index <- 0L
+  upload <- function(archive, extension) {
+    index <<- index + 1L
+    if (file.size(archive) > plan$limit) {
+      stop("Archive exceeds split.max-size.", call. = FALSE)
+    }
     .gh_release_asset_upload_httr(
       repo,
       tag,
       archive,
-      asset_name = parts[[i]],
+      asset_name = .gh_split_part_names(name, plan$count, index, extension),
       overwrite = FALSE,
       api_url = api_url,
       token = token
     )
+    unlink(archive, expand = FALSE)
+  }
+  for (i in seq_along(plan$groups)) {
+    part <- .gh_split_part_names(name, plan$count, i)
+    upload(.zip_file(plan$groups[[i]], dir, part, stage), ".zip")
+  }
+  for (i in seq_along(plan$paths)) {
+    .gh_split_file(dir, plan$paths[[i]], plan$sizes[[i]], plan, stage, upload)
   }
   invisible(TRUE)
 }

@@ -26,14 +26,13 @@ test_that("split settings group files within their limits", {
     .gh_split_groups(character(), dir, even),
     list(character())
   )
-  expect_error(
-    .gh_split_groups(
-      names(sizes),
-      dir,
-      list(size = 20, files = Inf, mode = "fixed")
-    ),
-    "File d is larger than split max-size"
+  plan <- .gh_split_plan(
+    names(sizes),
+    dir,
+    list(size = 120, files = Inf, mode = "fixed")
   )
+  expect_identical(plan$paths, "d")
+  expect_equal(plan$count, 5)
   expect_identical(
     .gh_split_part_names("out-v1.zip", 2),
     c("out-v1-part01of02.zip", "out-v1-part02of02.zip")
@@ -137,4 +136,143 @@ test_that("a split archive is published in parts and restored whole", {
       c("a.txt", "b.txt", "c.txt")
     )
   })
+})
+
+test_that("oversized directory and raw file group members restore at their exact paths", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  .test_local_github_releases(
+    "published",
+    repo = "fixture/destination",
+    checkout_repo = "fixture/source"
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    config$files$raw <- list(paths = c("one.rar", "two.txt"))
+    labels <- c("raw-data", "files-raw")
+    config$build$dest <- list(
+      share = list(content = labels, split = list(`max-size` = 256))
+    )
+    config$remotes$github <- list(
+      share = list(repo = "fixture/destination", tag = "published")
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    dir <- config$directories[["raw-data"]]$path
+    fs::dir_create(file.path(dir, "nested"))
+    files <- c(
+      file.path(dir, c("nested/three.rar", "note.txt", "near.bin")),
+      "one.rar",
+      "two.txt"
+    )
+    for (i in seq_along(files)) {
+      writeBin(
+        as.raw((seq_len(c(701, 13, 250, 530, 5)[i]) + i) %% 256),
+        files[i]
+      )
+    }
+    expected <- .hash_file(files, algorithm = "sha256")
+    projr_build_patch("chunked", project = project)
+    release <- .gh_read_release_all("fixture/destination", "published", NULL)
+    parts <- release$assets[grepl("-part", names(release$assets))]
+    expect_true(all(vapply(parts, function(x) x$size <= 256, TRUE)))
+    expect_true(any(endsWith(names(parts), ".zip")))
+    expect_true(any(endsWith(names(parts), ".bin")))
+    unlink(files)
+    expect_true(
+      projr_restore_check(labels, destination = "share", verify = TRUE)$ok
+    )
+    expect_true(projr_restore(labels, destination = "share"))
+    expect_identical(.hash_file(files, algorithm = "sha256"), expected)
+  })
+})
+
+test_that("a single near-limit file uses bounded parts even when its path needs splitting", {
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 4))
+  dir <- withr::local_tempdir()
+  out <- withr::local_tempdir()
+  remote <- c(tag = "published", fn = "raw.zip")
+  writeBin(as.raw(0:3), file.path(dir, "exact.bin"))
+  .remote_file_add_github("exact.bin", dir, remote, replace = TRUE)
+  parts <- .gh_read_release_all("fixture/project", "published", NULL)$assets
+  expect_equal(vapply(unname(parts), function(x) x$size, 0), c(4, 4, 4, 1))
+  expect_false("raw.zip" %in% names(.gh_parts_group(parts[-1])))
+  expect_false("raw.zip" %in% names(.gh_parts_group(c(parts, parts[1]))))
+  expect_identical(
+    .gh_split_part_names("raw.zip", 1e6, 1L),
+    "raw-part0000001of1000000.zip"
+  )
+  .remote_file_get_all_github(remote, out)
+  expect_identical(readBin(file.path(out, "exact.bin"), "raw", 5), as.raw(0:3))
+})
+
+test_that("split files reject damage, unsafe paths, duplicates and excessive total sizes", {
+  dir <- withr::local_tempdir()
+  writeLines("original", file.path(dir, "raw.zip"))
+  bytes <- as.raw(0:7)
+  original <- withr::local_tempfile()
+  writeBin(bytes, original)
+  hash <- .gh_split_checksum(original, charToRaw("x"))
+  data <- list(bytes[1:4], bytes[5:8], charToRaw("x"))
+  names <- paste0(
+    "raw-part0",
+    1:3,
+    "of03",
+    c(".bin", ".bin", paste0("-", hash, ".path"))
+  )
+  parts <- lapply(seq_along(names), function(i) list(id = i, name = names[i]))
+  local_mocked_bindings(.remote_file_get_all_github_httr = function(
+    repo,
+    tag,
+    fn,
+    dest_dir,
+    api_url,
+    token,
+    asset
+  ) {
+    file <- file.path(dest_dir, fn)
+    writeBin(data[[asset$id]], file)
+    file
+  })
+  restore <- function(files = parts) {
+    .gh_parts_download(
+      "fixture/project",
+      "tag",
+      list(parts = files),
+      "raw.zip",
+      dir,
+      NULL,
+      NULL
+    )
+  }
+  expect_error(restore(parts[c(2, 1, 3)]), "checksum mismatch")
+  expect_error(restore(parts[1:2]), "Incomplete split file")
+  expect_error(restore(c(parts, parts)), "Duplicate split file")
+  data[[3]] <- charToRaw("changed")
+  expect_error(restore(), "checksum mismatch")
+  data[[3]] <- charToRaw("../outside")
+  expect_error(restore(), "Unsafe path")
+  withr::local_envvar(PROJR_MAX_DOWNLOAD_SIZE = "7")
+  expect_error(restore(), "size limit")
+  expect_identical(list.files(dir), "raw.zip")
+  expect_identical(readLines(file.path(dir, "raw.zip")), "original")
+})
+
+test_that("a link to an external directory cannot publish oversized files", {
+  skip_on_os("windows")
+  dir <- withr::local_tempdir()
+  other <- withr::local_tempdir()
+  writeBin(raw(512), file.path(other, "outside.bin"))
+  fs::link_create(other, file.path(dir, "linked"))
+  expect_error(
+    .gh_split_plan(
+      "linked/outside.bin",
+      dir,
+      list(size = 128, files = Inf, mode = "even")
+    ),
+    "link"
+  )
 })

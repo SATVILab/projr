@@ -345,7 +345,7 @@
   }
   quota <- .zen_quota(release$quota)
   sizes <- .zen_sizes(release$assets)
-  stems <- sub("-part[0-9]+of[0-9]+[.]zip$", ".zip", names(sizes))
+  stems <- sub(.gh_split_part_pattern, "\\1.zip", names(sizes))
   version <- .version_get_v()
   # The publication lock and the metadata bundle, which replaces its old copy.
   bundle <- names(sizes) == .gh_asset_name(.gh_bundle_name)
@@ -385,7 +385,7 @@
     settings <- .gh_split_for(paste0(label, ".zip"))
     need_files <- need_files +
       if (!is.null(settings) && length(fn)) {
-        length(.gh_split_groups(fn, dir, settings))
+        .gh_split_plan(fn, dir, settings)$count
       } else {
         1
       }
