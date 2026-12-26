@@ -401,12 +401,25 @@
   character()
 }
 
-.stage_files <- function(entries, id, glob, required = TRUE) {
+.stage_files <- function(
+  entries,
+  id,
+  glob,
+  required = TRUE,
+  include_links = FALSE
+) {
   expanded <- .scripts_expand_dir_ref(entries)
   matches <- lapply(seq_along(entries), function(i) {
     path <- as.character(.path_get(path.expand(expanded[[i]])))
     files <- if (glob && !file.exists(path)) Sys.glob(path) else path
-    files <- files[file.exists(files) & fs::is_file(files)]
+    # fs::is_file() can keep following circular links.
+    present <- file.exists(files)
+    keep <- present
+    keep[present] <- fs::is_file(files[present])
+    if (include_links) {
+      keep[!present] <- fs::link_exists(files[!present])
+    }
+    files <- files[keep]
     if (required && !length(files)) {
       stop(id, ": missing declared file '", entries[[i]], "'.", call. = FALSE)
     }

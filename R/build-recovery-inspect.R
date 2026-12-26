@@ -10,7 +10,12 @@
   # Pre-clear can leave a saved output absent from the checkout.
   missing <- if (entry$kind == "output" && !file.exists(path)) name
   files <- .yml_files_get(missing = missing)
-  raw <- .build_clear_raw_conflict(path, reserved, files)
+  raw <- .build_clear_raw_conflict(
+    path,
+    reserved,
+    files,
+    follow_missing = !is.null(missing)
+  )
   if (length(raw)) {
     stop("overlaps raw input ", names(raw), " at ", raw)
   }
@@ -112,7 +117,13 @@
     nodes <- .stage_order(nodes, directories, groups = files)
     for (node in nodes) {
       patterns <- setdiff(node$files, node$input_files)
-      live <- .stage_files(patterns, node$id, glob = TRUE, required = FALSE)
+      live <- .stage_files(
+        patterns,
+        node$id,
+        glob = TRUE,
+        required = FALSE,
+        include_links = TRUE
+      )
       inputs <- c(inputs, live)
       for (entry in .scripts_expand_dir_ref(patterns)) {
         pattern <- .path_get(path.expand(entry))
@@ -127,6 +138,13 @@
       }
     }
   }
+  inputs <- vapply(
+    unique(inputs),
+    .path_resolve_links,
+    "",
+    allow_broken = TRUE,
+    follow_missing = TRUE
+  )
   .files_check(stage_files = inputs, groups = files)
   for (title in .dest_send_publish_titles("local", "patch", FALSE, FALSE)) {
     target <- .yml_dest_get_title_complete(title, "local", NULL, FALSE, FALSE)
@@ -147,15 +165,20 @@
   suffix <- basename(pattern)
   while (grepl("[*?[]", parent)) {
     matches <- Sys.glob(parent)
-    for (dir in matches[dir.exists(matches)]) {
-      resolved <- file.path(.path_resolve_links(dir), suffix)
+    for (dir in matches[
+      dir.exists(matches) | (!file.exists(matches) & fs::link_exists(matches))
+    ]) {
+      resolved <- file.path(
+        .path_resolve_links(dir, allow_broken = TRUE, follow_missing = TRUE),
+        suffix
+      )
       if (.recovery_glob_match(resolved, path)) return(TRUE)
     }
     suffix <- file.path(basename(parent), suffix)
     parent <- dirname(parent)
   }
   resolved <- file.path(
-    .path_resolve_links(parent, allow_broken = TRUE),
+    .path_resolve_links(parent, allow_broken = TRUE, follow_missing = TRUE),
     suffix
   )
   .recovery_glob_match(resolved, path)

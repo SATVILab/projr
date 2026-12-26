@@ -1055,7 +1055,12 @@
 }
 
 # Resolve existing ancestors even when the final directory does not exist yet.
-.path_resolve_links <- function(path, allow_broken = FALSE) {
+.path_resolve_links <- function(
+  path,
+  allow_broken = FALSE,
+  follow_missing = FALSE,
+  seen = character()
+) {
   if (file.exists(path)) {
     # Windows can report a dangling directory link as existing.
     real <- tryCatch(fs::path_real(path), ENOENT = function(e) {
@@ -1066,14 +1071,28 @@
     })
     if (!is.null(real)) return(as.character(real))
   }
-  if (!allow_broken && fs::link_exists(path)) {
-    stop("Broken link: ", path, call. = FALSE)
-  }
   parent <- dirname(path)
   if (parent == path) {
     return(as.character(path))
   }
-  file.path(.path_resolve_links(parent, allow_broken), basename(path))
+  # A read-only conflict check can ask where a currently dangling input
+  # would point if the proposed file or directory were created.
+  if ((!allow_broken || follow_missing) && fs::link_exists(path)) {
+    if (!allow_broken) {
+      stop("Broken link: ", path, call. = FALSE)
+    }
+    if (path %in% seen || length(seen) >= 40L) {
+      stop("Too many symbolic links: ", path, call. = FALSE)
+    }
+    target <- as.character(fs::link_path(path))
+    if (!fs::is_absolute_path(target) || startsWith(target, "~")) {
+      target <- file.path(parent, target)
+    }
+    return(.path_resolve_links(target, TRUE, TRUE, c(seen, path)))
+  }
+  base <- .path_resolve_links(parent, allow_broken, follow_missing, seen)
+  resolved <- file.path(base, basename(path))
+  if (follow_missing) as.character(fs::path_norm(resolved)) else resolved
 }
 
 .path_can_relativise <- function(path, root = .path_get()) {

@@ -938,6 +938,90 @@ test_that("recovery checks reserved names only for selected local payloads", {
   expect_false(file.exists("flat"))
 })
 
+test_that("dangling stage input links cannot claim a restored output", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "actual/stats-*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "actual/stats-model.csv"
+  dir.create("actual")
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+
+  dir.create("params")
+  skip_if_not(suppressWarnings(file.symlink(
+    "../actual/stats-model.csv",
+    "params/stats.csv"
+  )))
+  writeLines("settings", "params/settings.csv")
+  config$build$steps <- list(list(pipeline = "study"))
+  for (pattern in c("params/stats.csv", "params/*.csv")) {
+    fit <- list(steps = "run.R", raw = list(files = pattern))
+    config$pipelines <- list(study = list(stages = list(fit = fit)))
+    yaml::write_yaml(config, "_projr.yml")
+    blocked <- suppressMessages(projr_build_recover())
+    expect_match(blocked$blocked[[target]], "Stage input")
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(file.exists(target))
+  }
+  unlink("params/stats.csv")
+  expect_true(file.symlink("other", "params/stats.csv"))
+  expect_true(file.symlink("stats.csv", "params/other"))
+  loop <- suppressMessages(projr_build_recover())
+  expect_match(loop$blocked[[target]], "symbolic links")
+  expect_false(file.exists(target))
+})
+
+test_that("recovery follows missing input directories through chained links", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "actual/sub/stats-*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "actual/sub/stats-model.csv"
+  dir.create(dirname(target), recursive = TRUE)
+  writeLines("old", target)
+  .recover_save(changes = unlink("actual", recursive = TRUE))
+  plan <- suppressMessages(projr_build_recover())
+  expect_true(target %in% plan$restore)
+
+  skip_if_not(suppressWarnings(file.symlink("actual", "alias")))
+  expect_true(file.symlink("alias", "inputs"))
+  config$directories[["raw-data"]] <- list(path = "inputs/sub")
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "raw input raw-data")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists("actual"))
+
+  config$directories[["raw-data"]] <- NULL
+  config$build$steps <- list(list(pipeline = "study"))
+  for (pattern in c("inputs/sub/*.csv", "inp*/sub/*.csv")) {
+    fit <- list(steps = "run.R", raw = list(files = pattern))
+    config$pipelines <- list(study = list(stages = list(fit = fit)))
+    yaml::write_yaml(config, "_projr.yml")
+    blocked <- suppressMessages(projr_build_recover())
+    expect_match(blocked$blocked[[target]], "Stage input")
+    expect_false(file.exists("actual"))
+  }
+
+  unlink("alias")
+  expect_true(file.symlink("elsewhere", "alias"))
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines(target), "old")
+  expect_false(file.exists("inputs"))
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

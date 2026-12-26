@@ -29,12 +29,14 @@
 .build_clear_raw_conflict <- function(
   path,
   reserved = character(),
-  files = .yml_files_get()
+  files = .yml_files_get(),
+  follow_missing = FALSE
 ) {
   for (label in .yml_dir_get_label_raw(NULL)) {
     input <- .path_resolve_links(
       .path_resolve_root(.dir_get(label, staged = FALSE)),
-      allow_broken = TRUE
+      allow_broken = TRUE,
+      follow_missing = follow_missing
     )
     if (length(reserved) && any(.path_within(input, reserved))) {
       next
