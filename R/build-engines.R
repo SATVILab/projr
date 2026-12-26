@@ -255,14 +255,8 @@
     yml$project$render <- NULL
     return(.quarto_render_files(render, .build_quarto_project_files(yml)))
   }
-  book <- c(
-    as.character(unlist(yml$book$chapters, use.names = FALSE)),
-    as.character(unlist(yml$book$references, use.names = FALSE)),
-    as.character(unlist(yml$book$appendices, use.names = FALSE))
-  )
-  book <- book[grepl("\\.(qmd|rmd|ipynb|md)$", book, ignore.case = TRUE)]
-  if (length(book)) {
-    return(as.character(.path_resolve_root(book)))
+  if (identical(yml$project$type, "book")) {
+    return(.quarto_book_inputs(yml))
   }
   root <- .path_get()
   directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
@@ -420,7 +414,12 @@
   }
 
   if (project == "quarto_project") {
-    .quarto_override(engines[["quarto_project"]], restore, quarto_profile)
+    .quarto_override(
+      engines[["quarto_project"]],
+      restore,
+      quarto_profile,
+      stage = .build_docs_collect()
+    )
   }
   excluded <- attr(engines, "excluded_documents", exact = TRUE)
   if (length(excluded)) {
@@ -434,7 +433,7 @@
       return(engines[names(engines) != project])
     }
   }
-  if (.build_docs_collect()) {
+  if (project == "bookdown" && .build_docs_collect()) {
     .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
   }
   if (!is.null(engines[["bookdown"]])) {
@@ -464,7 +463,10 @@
   }
 
   manuscript <- identical(inspection$config$project$type, "manuscript")
-  if (manuscript && !inspection$config$manuscript$article %in% inputs) {
+  if (
+    manuscript &&
+      !.build_path_excluded(inspection$config$manuscript$article, inputs)
+  ) {
     stop(
       "Quarto manuscripts require their article when notebooks are selected.",
       call. = FALSE
@@ -517,6 +519,24 @@
           )
         }
       }
+      for (key in c("book", "website")) {
+        footer <- config[[key]][["page-footer"]]
+        if (is.list(footer)) {
+          for (region in intersect(
+            names(footer),
+            c("left", "right", "center")
+          )) {
+            if (is.list(footer[[region]])) {
+              config[[key]][["page-footer"]][[
+                region
+              ]] <- .build_quarto_filter_chapters(
+                footer[[region]],
+                excluded
+              )
+            }
+          }
+        }
+      }
       references <- config$book$references
       if (
         !is.null(references) &&
@@ -535,6 +555,17 @@
       }
       restore(save = path)
       .quarto_write(config, path)
+    }
+  }
+  if (book) {
+    remaining <- .build_quarto_project_inspect(profile)$files$input
+    rejected <- remaining[.build_path_excluded(remaining, excluded)]
+    if (length(rejected)) {
+      stop(
+        "Quarto would still render an excluded book page: ",
+        rejected[[1L]],
+        call. = FALSE
+      )
     }
   }
   TRUE
@@ -568,9 +599,8 @@
         result <- c(result, chapter$chapters)
         next
       }
-      if (
-        !is.null(chapter$href) && .build_path_excluded(chapter$href, excluded)
-      ) {
+      link <- chapter$href %||% chapter$file
+      if (!is.null(link) && .build_path_excluded(link, excluded)) {
         next
       }
     } else if (.build_path_excluded(chapter, excluded)) {

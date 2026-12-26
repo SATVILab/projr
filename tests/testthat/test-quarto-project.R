@@ -576,3 +576,242 @@ test_that("manuscript articles remain protected alongside discovered notebooks",
     )
   })
 })
+
+test_that("book navigation and the 404 page are inputs alongside selected chapters", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Intro", "index.qmd")
+    writeLines("# Keep", "docs/page.qmd")
+    writeLines(c("```{r}", "1 + 1", "```"), "404.qmd")
+    base <- c(
+      "build: {git: false, clear-output: pre}",
+      "directories: {docs: {path: docs}}",
+      "quarto-project:",
+      "  project: {type: book}",
+      "  book:",
+      "    title: Check",
+      "    chapters: [index.qmd]"
+    )
+    for (region in c("left", "center", "right")) {
+      footer <- paste0(
+        "    page-footer: {",
+        region,
+        ": [{href: docs/page.qmd, text: About}]}"
+      )
+      writeLines(c(base, footer), "_projr.yml")
+      expect_error(projr_build_plan("patch"), "docs/page.qmd")
+      expect_error(projr_build_patch(project = root), "docs/page.qmd")
+      expect_identical(readLines("docs/page.qmd"), "# Keep")
+    }
+    expect_false(dir.exists(".quarto"))
+    writeLines(base, "_projr.yml")
+    selected <- .engines_get("index.qmd")
+    expect_identical(
+      basename(.build_document_sources(selected)),
+      c("index.qmd", "404.qmd")
+    )
+    expect_true(.build_renv_quarto_needs_r(
+      selected,
+      NULL,
+      getwd(),
+      NULL,
+      FALSE
+    ))
+  })
+})
+
+test_that("website discovery ignores inherited book lists and stages before exclusions", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "project: {type: book}",
+        "book: {title: Report, chapters: [index.qmd]}"
+      ),
+      "_quarto.yml"
+    )
+    writeLines(
+      c(
+        "build: {git: false, clear-output: pre}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project: {project: {type: website, output-dir: docs}}"
+      ),
+      "_projr.yml"
+    )
+    dir.create("docs")
+    writeLines("# Index", "index.qmd")
+    writeLines("# Keep", "docs/page.qmd")
+    expect_error(projr_build_plan("patch"), "docs/page.qmd")
+    expect_error(projr_build_patch(project = root), "docs/page.qmd")
+    expect_identical(readLines("docs/page.qmd"), "# Keep")
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      writeLines("project: {output-dir: docs}", "_quarto-print.yml")
+      native <- c("_quarto.yml", "_quarto-print.yml")
+      before <- lapply(native, .config_file_bytes)
+      expect_true(projr_build_dev(
+        project = root,
+        steps = "!docs/page.qmd",
+        args_engine = list(profile = "print")
+      ))
+      docs <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(docs, "index.html")))
+      expect_false(file.exists(file.path(docs, "docs", "page.html")))
+      expect_identical(lapply(native, .config_file_bytes), before)
+    }
+  })
+})
+
+test_that("the pre-clear check inspects effective Quarto inputs and restores configuration", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "build: {git: false, clear-output: pre}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project: {project: {type: website, render: [index.qmd]}}"
+      ),
+      "_projr.yml"
+    )
+    dir.create("docs")
+    writeLines("# Index", "index.qmd")
+    writeLines("# Keep", "docs/page.qmd")
+    local_mocked_bindings(.build_quarto_project_inspect = function(profile) {
+      expect_true(file.exists("_quarto.yml"))
+      list(files = list(input = .path_get(c("index.qmd", "docs/page.qmd"))))
+    })
+    expect_error(projr_build_patch(project = root), "docs/page.qmd")
+    expect_identical(readLines("docs/page.qmd"), "# Keep")
+    expect_false(file.exists("_quarto.yml"))
+  })
+})
+
+test_that("Quarto metadata includes are protected in collected and native outputs", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("project: {render: [index.qmd]}", "docs/pages.yml")
+    file.create("index.qmd", "draft.qmd")
+    for (collect in c(TRUE, FALSE)) {
+      writeLines(
+        c(
+          paste0(
+            "build: {git: false, clear-output: pre, docs-collect: ",
+            tolower(collect),
+            "}"
+          ),
+          if (collect) "directories: {docs: {path: docs}}",
+          "quarto-project:",
+          "  project: {type: website, output-dir: docs}",
+          "  metadata-file: docs/pages.yml"
+        ),
+        "_projr.yml"
+      )
+      problem <- if (collect) "docs/pages.yml" else "overlaps protected"
+      expect_error(projr_build_plan("patch"), problem)
+      expect_error(projr_build_patch(project = root), problem)
+      expect_identical(
+        readLines("docs/pages.yml"),
+        "project: {render: [index.qmd]}"
+      )
+    }
+  })
+})
+
+test_that("scripts can generate book chapters before a marked project render", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project']}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project:",
+        "  project: {type: book}",
+        "  book: {title: Generated, chapters: [index.qmd, generated.qmd]}"
+      ),
+      "_projr.yml"
+    )
+    writeLines("writeLines('# Generated', 'generated.qmd')", "prepare.R")
+    writeLines("# Intro", "index.qmd")
+    dir.create("docs")
+    writeLines("old", "docs/old.html")
+    expect_true(projr_build_patch(project = root))
+    expect_true(file.exists("docs/generated.html"))
+    expect_false(file.exists("docs/old.html"))
+  })
+})
+
+test_that("book exclusions remove linked pages and stop on an automatic 404", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "directories: {docs: {path: docs}}",
+        "quarto-project:",
+        "  project: {type: book}",
+        "  book:",
+        "    title: Report",
+        "    chapters: [index.qmd, {file: chapter.qmd, text: Text}]",
+        "    page-footer: {left: [{href: info.qmd, text: Info}]}"
+      ),
+      "_projr.yml"
+    )
+    for (name in c("index", "chapter", "info", "404")) {
+      writeLines(paste("#", name), paste0(name, ".qmd"))
+    }
+    selected <- .build_quarto_project_config(
+      scripts = c("index.qmd", "chapter.qmd")
+    )
+    expect_identical(
+      selected$book$chapters[[2]],
+      list(file = "chapter.qmd", text = "Text")
+    )
+    exclude <- c("!chapter.qmd", "!info.qmd")
+    expect_error(
+      projr_build_dev(project = root, steps = c(exclude, "!404.qmd")),
+      "excluded book page.*404.qmd"
+    )
+    expect_false(file.exists("_quarto.yml"))
+    unlink("404.qmd")
+    expect_true(projr_build_dev(project = root, steps = exclude))
+    docs <- projr_path_get_dir("docs", staged = TRUE)
+    expect_identical(list.files(docs, pattern = "[.]html$"), "index.html")
+    expect_false(file.exists("_quarto.yml"))
+  })
+})
+
+test_that("equivalent manuscript paths keep the article and notebook metadata", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "directories: {docs: {path: docs}}",
+        "quarto-project:",
+        "  project: {type: manuscript}",
+        "  manuscript: {article: ./paper.qmd, notebooks: [{notebook: ./analysis.qmd, title: Data}]}"
+      ),
+      "_projr.yml"
+    )
+    writeLines("# Paper", "paper.qmd")
+    writeLines("# Analysis", "analysis.qmd")
+    selected <- .build_quarto_project_config(
+      scripts = c("analysis.qmd", "paper.qmd")
+    )
+    expect_identical(selected$manuscript$article, "paper.qmd")
+    expect_identical(selected$manuscript$notebooks[[1]]$title, "Data")
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      engines <- .engines_get("!analysis.qmd")
+      restore <- .build_engines_backup_project(engines)
+      .build_engines_override_project(engines, restore)
+      expect_identical(
+        basename(.build_quarto_project_inspect()$files$input),
+        "paper.qmd"
+      )
+      restore()
+    }
+  })
+})

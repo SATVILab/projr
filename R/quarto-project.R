@@ -103,8 +103,9 @@
 .quarto_chapters <- function(chapters, scripts) {
   selected <- as.list(scripts)
   for (entry in Filter(is.list, chapters)) {
-    if (!is.null(entry$href)) {
-      at <- which(.build_path_excluded(scripts, entry$href))
+    link <- entry$href %||% entry$file
+    if (!is.null(link)) {
+      at <- which(.build_path_excluded(scripts, link))
       if (length(at)) selected[[at]] <- entry
     }
     if (!length(entry$chapters)) {
@@ -158,13 +159,13 @@
       )
     },
     manuscript = {
-      article <- config$manuscript$article
-      if (!length(article) || !article %in% scripts) {
-        article <- scripts[[1L]]
-      }
+      matches <- .build_path_excluded(scripts, config$manuscript$article)
+      article <- if (any(matches)) scripts[matches][[1L]] else scripts[[1L]]
       notebooks <- lapply(setdiff(scripts, article), function(file) {
         for (entry in config$manuscript$notebooks) {
-          if (is.list(entry) && identical(entry$notebook, file)) return(entry)
+          if (is.list(entry) && .build_path_excluded(file, entry$notebook)) {
+            return(entry)
+          }
         }
         file
       })
@@ -193,13 +194,27 @@
   layer
 }
 
-.quarto_override <- function(scripts, restore, profile) {
-  if (!length(scripts) && is.null(.yml_get(NULL)[["quarto-project"]])) {
+.quarto_override <- function(scripts, restore, profile, stage = FALSE) {
+  if (
+    !stage && !length(scripts) && is.null(.yml_get(NULL)[["quarto-project"]])
+  ) {
     return()
   }
   layers <- .quarto_layers(profile)
   config <- .quarto_merge(.quarto_native(layers), layers$settings)
   settings <- .quarto_merge(layers$settings, .quarto_selection(config, scripts))
+  # Exclusion checks and rendering need the same output directory, even
+  # when a native profile also specifies one.
+  if (stage) {
+    target <- .path_resolve_root(.dir_get_label_staged_path("docs"))
+    if (!.path_can_relativise(target)) {
+      stop(
+        "Quarto requires a relative path for its output directory.",
+        call. = FALSE
+      )
+    }
+    settings$project[["output-dir"]] <- .path_force_rel(target)
+  }
   for (path in names(layers$layers)) {
     layer <- layers$layers[[path]]
     # The local default selected the active profiles before this overlay.
@@ -303,4 +318,68 @@
     return(character())
   }
   as.character(.path_resolve_root(unique(paths)))
+}
+
+# Quarto adds navigation pages and a custom 404 page to a book's render list.
+.quarto_book_inputs <- function(config) {
+  book <- config$book
+  files <- unlist(
+    book[c("chapters", "references", "appendices")],
+    use.names = FALSE
+  )
+  footer <- book[["page-footer"]] %||% config$website[["page-footer"]]
+  if (is.list(footer)) {
+    for (region in footer[c("left", "right", "center")]) {
+      for (item in region) {
+        if (
+          is.list(item) &&
+            .is_string(item$href) &&
+            !grepl("^[[:alpha:]]+:", item$href)
+        ) {
+          files <- c(files, sub("^/", "", item$href))
+        }
+      }
+    }
+  }
+  extensions <- c("rmd", "rmarkdown", "ipynb", "qmd", "md", "markdown")
+  files <- files[tolower(tools::file_ext(files)) %in% extensions]
+  fallback <- paste0("404.", extensions)
+  fallback <- utils::head(fallback[file.exists(.path_get(fallback))], 1L)
+  files <- c(files, fallback)
+  if (!length(files)) {
+    return(character())
+  }
+  unique(as.character(.path_resolve_root(files)))
+}
+
+.quarto_config_files <- function(profile) {
+  main <- .path_get("_quarto.yml")
+  c(main[file.exists(main)], names(.quarto_layers(profile)$layers))
+}
+
+# Hooks and Quarto itself can add inputs after the read-only preview.
+.quarto_check_before_clear <- function(engines, profile) {
+  if (!"quarto_project" %in% names(engines)) {
+    return(invisible(NULL))
+  }
+  inputs <- .build_document_sources(engines, profile, inspect_quarto = FALSE)
+  protected <- c(inputs, .quarto_config_files(profile))
+  .dir_check_overlaps(scripts = protected)
+  .files_check_stage_outputs(protected)
+  # Quarto cannot inspect a chapter that an earlier script still has to create.
+  if (
+    match("quarto_project", names(engines)) > 1L && !all(file.exists(inputs))
+  ) {
+    return(invisible(NULL))
+  }
+  restore <- .build_engines_backup_project(engines)
+  on.exit(restore())
+  selected <- .build_engines_override_project(engines, restore, profile)
+  if ("quarto_project" %in% names(selected)) {
+    actual <- .build_quarto_project_inspect(profile)$files
+    inputs <- c(actual$input, actual$config)
+    .dir_check_overlaps(scripts = inputs)
+    .files_check_stage_outputs(inputs)
+  }
+  invisible(NULL)
 }

@@ -182,7 +182,7 @@
   actual <- NULL
   if (inspect && engine == "quarto_project") {
     actual <- .build_quarto_project_inspect(options$profile)
-    inputs <- c(inputs, actual$files$input)
+    inputs <- c(inputs, actual$files$input, actual$files$config)
   }
   path <- .build_native_project_output(engine, options, actual$config$project)
   if (is.null(path)) {
@@ -228,6 +228,9 @@
   scripts <- c(
     unlist(engines, use.names = FALSE),
     .build_document_sources(engines, quarto_profile, inspect_quarto),
+    if ("quarto_project" %in% names(engines)) {
+      .quarto_config_files(quarto_profile)
+    },
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE

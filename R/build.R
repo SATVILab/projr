@@ -1088,6 +1088,7 @@ projr_build_dev <- function(
 
   if (output_run && clear_output != "never") {
     .files_check_before_clear(stages)
+    .quarto_check_before_clear(engines, quarto_profiles[["quarto_project"]])
   }
 
   # Commit the checkout as it stands, before this build sets its version or

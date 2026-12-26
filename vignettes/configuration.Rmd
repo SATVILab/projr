@@ -526,7 +526,12 @@ README render and the build commit, and also on failure. It removes any
 `_quarto.yml` that it generated for this build.
 For Quarto document exclusions this also covers active profile and included
 configuration files inside the checkout. A Quarto book needs its index page
-whenever it renders any remaining chapters.
+whenever it renders any remaining chapters. Quarto also includes local
+pages linked from the book footer and a root `404.qmd` if present. Projr
+removes excluded footer links. If Quarto still includes an excluded page,
+such as its automatic 404 page, projr stops before rendering the book.
+Keep source documents and active Quarto metadata files outside directories
+that the build clears.
 An R-only selection runs just those scripts. Documents for a different engine
 render individually in their listed positions. Choose one project configuration
 when both `_quarto.yml` and `_bookdown.yml` are present.
