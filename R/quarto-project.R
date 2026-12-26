@@ -33,6 +33,16 @@
   if (!is.na(at)) options$quarto_args[[at + 1L]]
 }
 
+# Quarto YAML uses / for the project root. Keep filesystem paths supplied
+# by projr or returned in Quarto's inspected file lists unchanged.
+.quarto_reference <- function(path) {
+  if (!is.null(path)) sub("^/+", "", path)
+}
+
+.quarto_notebook_file <- function(entry) {
+  .quarto_reference(if (is.list(entry)) entry$notebook else entry)
+}
+
 # Resolve project settings without running Quarto or creating its cache.
 .quarto_layers <- function(profile) {
   main <- .quarto_root_file()
@@ -53,7 +63,7 @@
   )
   layers <- list()
   if (length(includes)) {
-    files <- .path_resolve_root(includes)
+    files <- .path_resolve_root(.quarto_reference(includes))
     files <- unique(files[file.exists(files)])
     layers <- stats::setNames(lapply(files, .quarto_read), files)
   }
@@ -130,13 +140,13 @@
 # In particular, a navigation label in "text" is never a document path.
 .quarto_chapter_link <- function(entry) {
   if (!is.list(entry)) {
-    return(entry)
+    return(.quarto_reference(entry))
   }
-  part <- entry[["part"]]
+  part <- .quarto_reference(entry[["part"]])
   if (.is_string(part) && fs::is_file(.path_resolve_root(part))) {
     return(part)
   }
-  entry[["href"]] %||% entry[["file"]] %||% entry[["url"]]
+  .quarto_reference(entry[["href"]] %||% entry[["file"]] %||% entry[["url"]])
 }
 
 .quarto_chapter_files <- function(chapters) {
@@ -198,6 +208,13 @@
   if (!length(scripts)) {
     return(NULL)
   }
+  absolute <- fs::is_absolute_path(scripts)
+  if (any(absolute)) {
+    scripts[absolute] <- as.character(fs::path_rel(
+      scripts[absolute],
+      start = .path_get()
+    ))
+  }
   switch(
     config$project$type %||% "default",
     book = {
@@ -211,11 +228,17 @@
       )
     },
     manuscript = {
-      matches <- .build_path_excluded(scripts, config$manuscript$article)
+      matches <- .build_path_excluded(
+        scripts,
+        .quarto_reference(config$manuscript$article)
+      )
       article <- if (any(matches)) scripts[matches][[1L]] else scripts[[1L]]
       notebooks <- lapply(setdiff(scripts, article), function(file) {
         for (entry in config$manuscript$notebooks) {
-          if (is.list(entry) && .build_path_excluded(file, entry$notebook)) {
+          if (
+            is.list(entry) &&
+              .build_path_excluded(file, .quarto_notebook_file(entry))
+          ) {
             return(entry)
           }
         }
@@ -314,7 +337,7 @@
     )
   }
   if (!resources && !any(grepl("[*?{[]|^!", render))) {
-    paths <- .path_resolve_root(sub("^/", "", render))
+    paths <- .path_resolve_root(.quarto_reference(render))
     if (!any(dir.exists(paths))) {
       return(unique(as.character(paths[file.exists(paths)])))
     }
@@ -383,7 +406,7 @@
   render <- as.character(render %||% "**/*")
   positive <- !startsWith(render, "!")
   # A pre-render command may create a literal directory as well as its pages.
-  paths <- .path_resolve_root(sub("^/", "", render))
+  paths <- .path_resolve_root(.quarto_reference(render))
   literal <- !grepl("[*?{[]", render)
   document <- tolower(tools::file_ext(render)) %in% .quarto_extensions
   dirs <- positive &
@@ -443,7 +466,7 @@
             .is_string(item$href) &&
             !grepl("^[[:alpha:]]+:", item$href)
         ) {
-          files <- c(files, sub("^/", "", item$href))
+          files <- c(files, .quarto_reference(item$href))
         }
       }
     }
@@ -457,6 +480,18 @@
     return(character())
   }
   unique(as.character(.path_resolve_root(files)))
+}
+
+# Quarto may copy a linked file by either the literal or decoded name.
+# Strip URL suffixes first so escaped question marks and hashes stay in names.
+.quarto_asset_paths <- function(links) {
+  links <- sub("[?#].*$", "", links)
+  encoded <- links[grepl("%[[:xdigit:]]{2}", links) & !grepl("%00", links)]
+  if (length(encoded)) {
+    decoded <- curl::curl_unescape(encoded)
+    links <- unique(c(links, decoded[validUTF8(decoded)]))
+  }
+  .quarto_reference(links[!grepl("^[[:alpha:]]+:|^//|[\r\n]", links)])
 }
 
 # Quarto inspection omits website assets and can be unavailable until a
@@ -523,12 +558,7 @@
     use.names = FALSE
   )
   scripts <- sub("^--[^=]+=", "", scripts)
-  links <- sub(
-    "^/(?=[^/])",
-    "",
-    sub("[?#].*$", "", collect(config)),
-    perl = TRUE
-  )
+  links <- .quarto_asset_paths(collect(config))
   assets <- unique(c(links, scripts))
   assets <- assets[!grepl("^[[:alpha:]]+:|^//|[\r\n]", assets)]
   if (!length(assets)) {
@@ -568,13 +598,10 @@
       }
     })
   }
-  refs <- c(logo, unlist(fonts))
-  refs <- refs[!grepl("^[[:alpha:]]+:|^//", refs)]
+  refs <- .quarto_asset_paths(c(logo, unlist(fonts)))
   if (!length(refs)) {
     return(character())
   }
-  # Quarto joins even a slash-prefixed path to the brand directory.
-  refs <- sub("^/", "", sub("[?#].*$", "", refs))
   assets <- fs::path_abs(refs, start = directory)
   assets[fs::is_file(assets)]
 }
@@ -603,7 +630,7 @@
   if (!length(files)) {
     return(result)
   }
-  files <- .path_resolve_root(sub("^/", "", files))
+  files <- .path_resolve_root(.quarto_reference(files))
   for (file in files[fs::is_file(files)]) {
     data <- .quarto_read(file)
     if (implicit && !length(data)) {

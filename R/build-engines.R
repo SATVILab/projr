@@ -249,7 +249,7 @@
 .build_quarto_project_files <- function(yml) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
   if (identical(yml$project$type, "manuscript")) {
-    article <- yml$manuscript$article %||%
+    article <- .quarto_reference(yml$manuscript$article) %||%
       if (file.exists(.path_get("index.qmd"))) "index.qmd" else "index.ipynb"
     if (is.null(yml$manuscript$notebooks)) {
       yml$project$type <- "default"
@@ -257,7 +257,7 @@
     } else {
       notebooks <- vapply(
         yml$manuscript$notebooks,
-        function(x) if (is.list(x)) x$notebook else x,
+        .quarto_notebook_file,
         ""
       )
       inputs <- if (length(notebooks)) .path_resolve_root(notebooks)
@@ -494,7 +494,10 @@
 
   if (
     manuscript &&
-      !.build_path_excluded(inspection$config$manuscript$article, inputs)
+      !.build_path_excluded(
+        .quarto_reference(inspection$config$manuscript$article),
+        inputs
+      )
   ) {
     stop(
       "Quarto manuscripts require their article when notebooks are selected.",
@@ -530,7 +533,10 @@
       patterns <- unlist(config$project$render, use.names = FALSE)
       if (
         late ||
-          !all(startsWith(patterns, "!") | fs::path_norm(patterns) %in% inputs)
+          !all(
+            startsWith(patterns, "!") |
+              fs::path_norm(.quarto_reference(patterns)) %in% inputs
+          )
       ) {
         config$project$render <- NULL
       }
@@ -538,8 +544,7 @@
     if (manuscript && !is.null(config$manuscript$notebooks)) {
       config$manuscript$notebooks <- Filter(
         function(entry) {
-          file <- if (is.list(entry)) entry$notebook else entry
-          !.build_path_excluded(file, excluded, root)
+          !.build_path_excluded(.quarto_notebook_file(entry), excluded, root)
         },
         config$manuscript$notebooks
       )

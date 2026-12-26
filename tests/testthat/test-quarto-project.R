@@ -1646,3 +1646,131 @@ test_that("inline Quarto brand settings are read as assets and preserve native d
     ))
   })
 })
+
+test_that("Quarto protects both URL-encoded and decoded local assets", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Home", "index.qmd")
+    for (source in c(
+      "navbar: {logo: /docs/test%20mark.svg}",
+      "navbar: {left: [{href: 'docs/test%20mark.svg?download#here', text: Link}]}",
+      "title: Brand"
+    )) {
+      writeLines(
+        c(
+          "build: {git: false, clear-output: pre}",
+          "directories: {docs: {path: docs}}",
+          "quarto-project:",
+          "  project: {type: website, render: [index.qmd]}",
+          paste0("  website: {", source, "}")
+        ),
+        "_projr.yml"
+      )
+      if (source == "title: Brand") {
+        writeLines("logo: {medium: docs/test%20mark.svg}", "_brand.yml")
+      }
+      writeLines("original", "docs/test mark.svg")
+      expect_error(projr_build_plan("patch"), "docs/test mark.svg")
+      expect_error(projr_build_patch(project = root), "docs/test mark.svg")
+      expect_identical(readLines("docs/test mark.svg"), "original")
+      file.create("docs/test%20mark.svg")
+      expect_true(all(
+        c("test mark.svg", "test%20mark.svg") %in%
+          basename(.quarto_config_files(NULL))
+      ))
+      unlink("docs/test%20mark.svg")
+    }
+    expect_setequal(
+      .quarto_asset_paths("/a%23b.csv?download#top"),
+      c("a%23b.csv", "a#b.csv")
+    )
+  })
+})
+
+test_that("Quarto project-root metadata overrides are restored", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("includes")
+    writeLines("# Home", "index.qmd")
+    writeLines("# Draft", "draft.qmd")
+    writeLines("quarto-project: {project: {render: [index.qmd]}}", "_projr.yml")
+    include <- "includes/pages.yml"
+    writeLines(c("# keep", "project: {render: [draft.qmd]}"), include)
+    original <- .config_file_bytes(include)
+    for (field in c(
+      "metadata-file: /includes/pages.yml",
+      "metadata-files: [/includes/pages.yml]"
+    )) {
+      writeLines(c("project: {type: website}", field), "_quarto.yml")
+      engines <- .engines_get()
+      restore <- .build_engines_backup_project(engines)
+      .build_engines_override_project(engines, restore)
+      expect_null(.quarto_read(include)$project$render)
+      if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+        expect_identical(
+          basename(.build_quarto_project_inspect()$files$input),
+          "index.qmd"
+        )
+      }
+      restore()
+      expect_identical(.config_file_bytes(include), original)
+    }
+  })
+})
+
+test_that("root-relative Quarto selections match absolute projr documents", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+    for (file in c("index", "res", "appendix", "paper", "notes")) {
+      writeLines(paste("#", file), paste0(file, ".qmd"))
+    }
+    for (book in c(TRUE, FALSE)) {
+      if (book) {
+        config <- "book: {title: Report, chapters: [index.qmd, {part: Results, chapters: [/res.qmd]}], appendices: [/appendix.qmd]}"
+        files <- c("index.qmd", "res.qmd", "appendix.qmd")
+      } else {
+        config <- "manuscript: {article: /paper.qmd, notebooks: [{notebook: /notes.qmd, title: Analysis}]}"
+        files <- c("notes.qmd", "paper.qmd")
+      }
+      type <- if (book) "book" else "manuscript"
+      writeLines(
+        c(paste0("project: {type: ", type, "}"), config),
+        "_quarto.yml"
+      )
+      original <- .config_file_bytes("_quarto.yml")
+      absolute <- as.character(.path_get(files))
+      expect_setequal(
+        .build_quarto_project_files(.build_quarto_project_config()),
+        absolute
+      )
+      selected <- .build_quarto_project_config(scripts = absolute)
+      if (book) {
+        expect_length(selected$book$chapters, 2L)
+        expect_identical(selected$book$chapters[[2]]$part, "Results")
+        expect_identical(selected$book$appendices, list("/appendix.qmd"))
+      } else {
+        expect_identical(selected$manuscript$article, "paper.qmd")
+        expect_identical(selected$manuscript$notebooks[[1]]$title, "Analysis")
+      }
+      if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+        excluded <- if (book) "appendix.qmd" else "notes.qmd"
+        for (steps in list(absolute, paste0("!", excluded))) {
+          engines <- .engines_get(steps)
+          restore <- .build_engines_backup_project(engines)
+          .build_engines_override_project(engines, restore)
+          inputs <- basename(.build_quarto_project_inspect()$files$input)
+          restore()
+          expected <- if (length(steps) == 1L) {
+            setdiff(files, excluded)
+          } else {
+            files
+          }
+          expect_equal(sort(inputs), sort(expected))
+          expect_identical(.config_file_bytes("_quarto.yml"), original)
+        }
+      }
+    }
+  })
+})
