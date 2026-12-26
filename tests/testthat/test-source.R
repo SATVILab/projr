@@ -410,7 +410,11 @@ test_that("projr_source fetches the selected GitHub project's historical file li
   withr::local_dir(base)
   versions <- c("v0.1.0", "v0.2.0")
   .test_local_github_releases(
-    c(paste0("share-", c(versions, "v0.3.0")), "retained-v0.4.0"),
+    c(
+      paste0("share-", c(versions, "v0.3.0")),
+      "retained-v0.4.0",
+      "retained-v0.5.0"
+    ),
     repo = "fixture/storage"
   )
   archive <- .test_source_archive(base)
@@ -575,34 +579,38 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     expect_error(projr_source(version = "0.4.0"), "no completed build matching")
     expect_error(projr_source(version = "0.4"), "no completed build matching")
 
-    # A docs-only release retains the historical raw-data archive.
-    versions <- c(versions, "v0.4.0")
-    .manifest_store_write(
-      data.frame(label = "docs", version = "v0.4.0", fn = "", hash = ""),
-      store,
-      legacy_path = NULL
-    )
+    # A docs-only release can retain the original upload or republish
+    # the same snapshot under the release's own version.
     yml$remotes$github$share$tag <- "retained-@version"
-    .remote_write_manifest(
-      "github",
-      list(tag = "retained-v0.4.0"),
-      .manifest_store_read(store, version = "v0.1.0")
-    )
-    .gh_release_asset_upload_httr(
-      "fixture/storage",
-      "retained-v0.4.0",
-      file.path(archive, "raw-data", "v0.1.0", "data.zip"),
-      asset_name = "raw-data-v0.1.0.zip"
-    )
-    for (pin in c("0.1", "0.1.0")) {
-      unlink(c("inputs/x.txt", "inputs/y.txt"))
-      listings <- commits <- 0L
-      expect_true(projr_source(version = pin, cue = "always"))
-      expect_identical(listings, 1L)
-      expect_identical(commits, 1L)
-      expect_identical(readLines("inputs/x.txt"), "a")
-      expect_identical(readLines("inputs/y.txt"), "b")
-      expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
+    for (release in c("v0.4.0", "v0.5.0")) {
+      versions <- c(versions, release)
+      .manifest_store_write(
+        data.frame(label = "docs", version = release, fn = "", hash = ""),
+        store,
+        legacy_path = NULL
+      )
+      tag <- paste0("retained-", release)
+      rows <- .manifest_store_read(store, version = "v0.1.0")
+      if (release == "v0.5.0") {
+        rows$version <- release
+      }
+      .remote_write_manifest("github", list(tag = tag), rows)
+      .gh_release_asset_upload_httr(
+        "fixture/storage",
+        tag,
+        file.path(archive, "raw-data", "v0.1.0", "data.zip"),
+        asset_name = paste0("raw-data-", rows$version[[1L]], ".zip")
+      )
+      for (pin in c("0.1", "0.1.0")) {
+        unlink(c("inputs/x.txt", "inputs/y.txt"))
+        listings <- commits <- 0L
+        expect_true(projr_source(version = pin, cue = "always"))
+        expect_identical(listings, 1L)
+        expect_identical(commits, 1L)
+        expect_identical(readLines("inputs/x.txt"), "a")
+        expect_identical(readLines("inputs/y.txt"), "b")
+        expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
+      }
     }
   })
 })

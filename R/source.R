@@ -1143,8 +1143,10 @@ projr_source <- function(
                   )
                   return(!is.null(entry$id) && identical(entry$id, snapshot$id))
                 }
+                # The archive can first publish these bytes at a different
+                # version from the producer. Match the snapshot ID itself.
                 copies <- .restore_matching_versions(s$store, from, snapshot)
-                any(copies %in% c(snapshot$versions, snapshot$later_versions))
+                length(copies) > 0L
               },
               candidate$sources
             )

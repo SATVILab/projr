@@ -312,6 +312,7 @@ test_that("a local project pin finds the same snapshot after layout and version 
     "latest",
     "content",
     "later",
+    "later-docs",
     "legacy",
     "consolidated",
     "csv",
@@ -321,7 +322,7 @@ test_that("a local project pin finds the same snapshot after layout and version 
     producer <- .test_project_producer(base)
     store <- file.path(producer, ".projr", "manifests")
     consolidated <- layout %in% c("consolidated", "csv", "cas")
-    later <- consolidated || layout %in% c("later", "legacy")
+    later <- consolidated || layout %in% c("later", "later-docs", "legacy")
     dest <- if (later) "../archive/@version" else "../archive"
     original <- current <- list(path = dest)
     if (layout == "cas") {
@@ -376,6 +377,13 @@ test_that("a local project pin finds the same snapshot after layout and version 
       if (layout == "legacy") {
         .manifest_write(rbind(first, row), file.path(producer, "manifest.csv"))
         fs::dir_delete(store)
+      } else if (layout == "later-docs") {
+        # Only the destination records output at the newer version.
+        .manifest_store_write(
+          data.frame(label = "docs", version = "v0.2.0", fn = "", hash = ""),
+          store,
+          legacy_path = NULL
+        )
       } else {
         .manifest_store_write(row, store, legacy_path = NULL)
       }
@@ -394,6 +402,7 @@ test_that("a local project pin finds the same snapshot after layout and version 
           flat = "v0.1.0",
           latest = "output",
           later = ,
+          `later-docs` = ,
           legacy = "output/v0.2.0",
           "output/v0.1.0"
         )
@@ -438,7 +447,7 @@ test_that("a local project pin finds the same snapshot after layout and version 
         expect_identical(readLines("inputs/x.txt"), "second")
         expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
       }
-      if (layout == "later") {
+      if (layout %in% c("later", "later-docs")) {
         record <- .source_record_read("raw-data")
         writeLines("bad", file.path(payload, "x.txt"))
         expect_error(fetch("0.1.0"), "hashes do not match")
