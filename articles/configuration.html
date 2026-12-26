@@ -576,7 +576,10 @@ profile can coexist with a Linux checkout.</p>
 comments, duplicate rules and exceptions. It also adds editable defaults
 for R session files, <code>.vdoc.*</code>, <code>.DS_Store</code> and
 <code>Thumbs.db</code>. You can delete those defaults after
-initialization.</p>
+initialization. Use LF or CRLF line endings in <code>.gitignore</code>.
+If any line ends with a bare carriage return, projr stops before
+rewriting the file because Git would read adjacent rules as a single
+line.</p>
 </div>
 <div class="section level2">
 <h2 id="documents-r-and-python-scripts-and-hooks">Documents, R and Python scripts and hooks<a class="anchor" aria-label="anchor" href="#documents-r-and-python-scripts-and-hooks"></a>

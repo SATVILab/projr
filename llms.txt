@@ -368,10 +368,7 @@ Functions for managing .gitignore and .Rbuildignore
   [`projr_unignore_manual_dir_git()`](https://satvilab.github.io/projr/reference/projr_unignore_manual.md)
   [`projr_unignore_manual_file_rbuild()`](https://satvilab.github.io/projr/reference/projr_unignore_manual.md)
   [`projr_unignore_manual_dir_rbuild()`](https://satvilab.github.io/projr/reference/projr_unignore_manual.md)
-  :
-
-  Manually Unignore Files or Directories in `.gitignore` and
-  `.Rbuildignore`
+  : Undo manual Git and R package ignore rules
 
 ## R analysis packages
 
