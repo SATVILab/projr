@@ -142,6 +142,8 @@
 
 # Include newly created paths, even when the original directory was empty.
 .pub_manifest_files <- function(path, label) {
+  # Apply the same source-root restriction as .dir_copy_file() before claiming.
+  .path_check_no_links(path)
   rows <- .dsl_get_manifest_source(label)
   files <- .hash_dir_files(path, .build_label_get_dir_exc(label, path))
   if (!setequal(files, rows$fn[nzchar(rows$fn)])) {

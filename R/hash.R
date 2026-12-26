@@ -90,7 +90,10 @@
   # Exclusions prune subtrees, and links and filesystem errors need the
   # original per-directory checks.
   walk <- function(directory, prefix, ancestors) {
-    names <- list.files(directory, all.files = TRUE, no.. = TRUE)
+    # list.files() silently returns an empty result on a failed listing.
+    # dir_map() reports the error and keeps native names before fs normalizes them.
+    entries <- fs::dir_map(directory, identity, all = TRUE)
+    names <- sort(basename(as.character(entries)))
     paths <- if (nzchar(prefix)) .hash_path_join(prefix, names) else names
     paths <- .path_filter_spec(paths, dir_exc)
     if (!length(paths)) {

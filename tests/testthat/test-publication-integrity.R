@@ -199,3 +199,54 @@ test_that("a changed input leaves the last bucket publication unlocked", {
   skip_if(.is_test_cran())
   .check_hf_inputs("bucket")
 })
+
+test_that("an unreadable input subtree cannot empty a latest archive", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  project <- withr::local_tempdir()
+  archive <- withr::local_tempdir()
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    .publication_project(archive)
+    private <- file.path(project, "inputs", "private")
+    fs::dir_create(private)
+    writeLines("original", "inputs/private/main.csv")
+    expect_true(projr_build_patch("Original", project = project))
+    before <- .stage_directory(archive)
+    withr::defer(Sys.chmod(private, "0700"))
+    Sys.chmod(private, "0111")
+    skip_if(file.access(private, 4L) == 0L, "Cannot restrict directory access")
+    expect_identical(.hash_dir_files("inputs", "^priv.*"), character())
+    expect_error(projr_build_patch("Unreadable", project = project), "private")
+    expect_identical(.stage_directory(archive), before)
+    expect_identical(readLines("inputs/private/main.csv"), "original")
+  })
+})
+
+test_that("linked input roots fail before claiming a bucket", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(
+    repo = "ns/data",
+    `repo-type` = "bucket",
+    structure = "latest"
+  ))
+  expect_true(projr_build_patch("Original", project = project))
+  before <- fake$head
+  fs::file_move("_raw_data", "real")
+  fs::link_create("real", "_raw_data")
+  writeLines("updated", "_raw_data/a.txt")
+  expect_error(
+    projr_build_patch("Linked", project = project),
+    "link.*_raw_data"
+  )
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
+  restored <- projr_get(
+    "hf",
+    remote = "hub",
+    label = "raw-data",
+    out = withr::local_tempdir()
+  )
+  expect_identical(readLines(file.path(restored[["raw-data"]], "a.txt")), "a")
+})
