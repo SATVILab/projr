@@ -316,6 +316,42 @@ test_that("gert treats wildcards and trailing whitespace literally in deletions"
   }
 })
 
+test_that("gert stages literal leading punctuation alongside a tilde directory", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (special in c("#old.R", "!", "!foo[1].R")) {
+    for (add in c(FALSE, TRUE)) {
+      usethis::with_project(
+        withr::local_tempdir(),
+        quiet = TRUE,
+        force = TRUE,
+        {
+          gert::git_init()
+          .test_setup_project_git_config()
+          dir.create("./~")
+          writeLines("keep", "./~/x")
+          writeLines("first", special)
+          gert::git_add(".")
+          gert::git_commit("Initial files")
+
+          writeLines("second", special)
+          writeLines("other", "other.R")
+          .git_commit_all("Edit", add_untracked = add)
+          kept <- c("~/x", if (add) "other.R")
+          expect_setequal(gert::git_ls(ref = "HEAD")$path, c(kept, special))
+          expect_false(special %in% gert::git_status()$file)
+
+          file.remove(special)
+          .git_commit_all("Delete", add_untracked = add)
+          expect_setequal(gert::git_ls(ref = "HEAD")$path, kept)
+          expect_setequal(gert::git_ls()$path, kept)
+          expect_identical(readLines("./~/x"), "keep")
+        }
+      )
+    }
+  }
+})
+
 test_that("gert refuses a deletion pattern that also names a tracked file", {
   skip_if_not_installed("gert")
   withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")

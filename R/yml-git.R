@@ -104,6 +104,14 @@ projr_yml_git_set <- function(
     add_untracked <- all
     push <- all
   }
+  edits <- Filter(
+    Negate(is.null),
+    list(commit = commit, `add-untracked` = add_untracked, push = push)
+  )
+  if (!.yml_git_check_expansion(profile, edits)) {
+    return(invisible(TRUE))
+  }
+
   # A profile's explicit TRUE may override a disabled option in a lower layer.
   if (!is.null(.yml_git_inherited(profile))) {
     simplify_default <- FALSE
@@ -119,6 +127,45 @@ projr_yml_git_set <- function(
   )
 
   .yml_git_simplify(simplify_identical, simplify_default, profile)
+}
+
+# A higher Git mapping replaces a scalar but merges with its expanded fields.
+# Check the proposed mapping before the first per-field write.
+.yml_git_check_expansion <- function(profile, edits) {
+  if (is.null(profile) || profile == "local") {
+    return(TRUE)
+  }
+  git <- .yml_git_get(profile)
+  if (is.list(git)) {
+    return(TRUE)
+  }
+  config <- .config_live()
+  before <- config$merged$build$git
+  if (!is.list(before) || !profile %in% names(config$layers)) {
+    return(TRUE)
+  }
+  if (is.logical(git) && all(unlist(edits) == git)) {
+    return(FALSE)
+  }
+
+  layers <- config$layers
+  layers[[profile]]$build$git <- .yml_git_get_combn_with_written(edits, profile)
+  after <- .config_merge_layers(layers, config$profiles)$build$git
+  fields <- c("commit", "add-untracked", "push", "tag")
+  for (key in setdiff(fields, names(edits))) {
+    default <- key != "tag"
+    if (!identical(before[[key]] %||% default, after[[key]] %||% default)) {
+      stop(
+        "Editing build.git in profile '",
+        profile,
+        "' would change inherited '",
+        key,
+        "'. Set the intended Git options explicitly or edit the overriding profile.",
+        call. = FALSE
+      )
+    }
+  }
+  TRUE
 }
 
 .yml_git_set_check <- function(
@@ -348,8 +395,9 @@ projr_yml_git_set_default <- function(
   } else if (!any(c(commit, push, add_untracked))) {
     # A higher mapping merges these FALSE fields but replaces a scalar entirely.
     if (!identical(profile, "local")) {
-      for (name in setdiff(c("local", .profile_get_var()), profile)) {
-        if (is.list(.yml_git_get(name))) return(invisible(FALSE))
+      profiles <- .yml_config_file_profile(.yml_config_files())
+      if (length(setdiff(profiles, c("default", profile)))) {
+        return(invisible(FALSE))
       }
     }
     .yml_git_set(FALSE, profile)

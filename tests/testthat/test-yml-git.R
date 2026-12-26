@@ -297,6 +297,46 @@ test_that("disabling untracked files keeps Git disabled under a higher mapping",
   })
 })
 
+test_that("inactive profiles retain disabled settings after a partial base edit", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    writeLines(
+      "build: {git: {commit: false, push: false, add-untracked: true}}",
+      "_projr.yml"
+    )
+    writeLines("build: {git: {tag: true}}", "_projr-release.yml")
+    projr_yml_git_set(add_untracked = FALSE)
+    Sys.setenv(PROJR_PROFILE = "release")
+    expect_false(.yml_git_get_commit(NULL))
+    expect_false(.yml_git_get_add_untracked(NULL))
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+  })
+})
+
+test_that("a scalar edit cannot expose disabled pushes under a local mapping", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "release")
+    writeLines("build: {git: {push: false}, steps: []}", "_projr.yml")
+    writeLines("build: {git: true}", "_projr-release.yml")
+    writeLines("build: {git: {tag: true}}", "_projr-local.yml")
+    before <- .pub_file_bytes("_projr-release.yml")
+    projr_yml_git_set(add_untracked = TRUE, profile = "release")
+    expect_identical(.pub_file_bytes("_projr-release.yml"), before)
+    expect_error(
+      projr_yml_git_set(add_untracked = FALSE, profile = "release"),
+      "would change inherited 'push'"
+    )
+    expect_identical(.pub_file_bytes("_projr-release.yml"), before)
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+    projr_yml_git_set(add_untracked = FALSE, push = FALSE, profile = "release")
+    expect_false(.yml_git_get_add_untracked(NULL))
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+  })
+})
+
 test_that("editing a scalar profile does not enable a masked tag", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "test")

@@ -312,6 +312,9 @@
     c("\\\\", "[[]", "[*]", "[?]"),
     vectorize_all = FALSE
   )
+  # Leading # and ! introduce comments and negated patterns in libgit2.
+  special <- startsWith(patterns, "#") | startsWith(patterns, "!")
+  patterns[special] <- paste0("\\", patterns[special])
   # libgit2 trims trailing whitespace before matching a pathspec.
   if (any(grepl("[\n\f\v]", patterns))) {
     stop("Use the Git CLI to stage paths with line breaks.", call. = FALSE)
@@ -643,7 +646,9 @@
           call. = FALSE
         )
       }
-      other <- setdiff(dirname(other), ".")
+      # Keep Git names lexical: dirname() expands a literal ~/ prefix.
+      nested <- other[grepl("/", other, fixed = TRUE)]
+      other <- unique(sub("/[^/]*$", "", nested))
     }
   }
   gert::git_rm(patterns)
