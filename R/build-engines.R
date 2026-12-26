@@ -280,7 +280,9 @@
   root <- .path_get()
   directories <- list.dirs(root, recursive = FALSE)
   # Walk a directory link only when it was explicitly selected.
-  selected <- sub("^([.]/|/)", "", sub("/$", "", render))
+  explicit <- !startsWith(render, "!") &
+    (!grepl("[*?{[]", render) | grepl("^([.]/|/)", render))
+  selected <- sub("/.*", "", sub("^([.]/|/)", "", render[explicit]))
   names <- basename(directories)
   skip <- grepl("^[._]|^(renv|env|venv|rsconnect|packrat|node_modules)$", names)
   directories <- directories[
@@ -547,7 +549,7 @@
   if (!any(drop) && !late) {
     return(TRUE)
   }
-  if (any(drop) && all(drop)) {
+  if (!late && any(drop) && all(drop)) {
     return(FALSE)
   }
   inputs <- inputs[!drop]

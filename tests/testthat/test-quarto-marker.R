@@ -185,18 +185,61 @@ test_that("a named Quarto directory follows its root link and prunes nested cycl
     file.create("index.qmd", "sources/drafts/report.qmd")
     expect_true(file.symlink("sources", "alias"))
     expect_true(file.symlink("..", "sources/drafts/again"))
-    writeLines(
-      "project: {type: default, render: [index.qmd, alias]}",
-      "_quarto.yml"
-    )
     writeLines("directories: {docs: {path: docs}}", "_projr.yml")
-    expect_output(
-      plan <- projr_build_plan("dev", steps = "@quarto-project"),
-      "alias/drafts/report.qmd"
+    for (entry in c(
+      "alias",
+      "alias/drafts",
+      "./alias/drafts/*.qmd",
+      "/alias/drafts/*.qmd"
+    )) {
+      writeLines(
+        sprintf("project: {type: default, render: [index.qmd, '%s']}", entry),
+        "_quarto.yml"
+      )
+      expect_output(
+        plan <- projr_build_plan("dev", steps = "@quarto-project"),
+        "alias/drafts/report.qmd"
+      )
+      expect_identical(
+        as.character(plan$documents),
+        c("index.qmd", "alias/drafts/report.qmd")
+      )
+    }
+  })
+})
+
+test_that("the marker lets a Quarto pre-render create the first report", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "directories: {docs: {path: docs}}",
+        "build: {git: false, steps: [prepare.R, '@quarto-project']}",
+        "profile: {quarto: reports}"
+      ),
+      "_projr.yml"
     )
-    expect_identical(
-      as.character(plan$documents),
-      c("index.qmd", "alias/drafts/report.qmd")
+    writeLines(
+      c(
+        "# %% [markdown]",
+        "# Prepare",
+        "# %%",
+        "cat('ran\\n', file = 'trace', append = TRUE)"
+      ),
+      "prepare.R"
     )
+    writeLines("project: {pre-render: generate.R}", "_quarto-reports.yml")
+    writeLines("writeLines('# Generated', 'generated.qmd')", "generate.R")
+    expect_true(projr_build_dev(
+      project = root,
+      fetch = FALSE,
+      args_engine = list(quarto_project = list(execute = FALSE))
+    ))
+    expect_identical(readLines("trace"), "ran")
+    docs <- projr_path_get_dir("docs", staged = TRUE)
+    expect_identical(list.files(docs, pattern = "[.]html$"), "generated.html")
+    expect_false(file.exists("_quarto.yml"))
   })
 })
