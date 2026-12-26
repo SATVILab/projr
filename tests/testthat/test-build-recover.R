@@ -879,18 +879,22 @@ test_that("a live stage glob can claim a case variant of a cleared output", {
 test_that("stage globs through directory links protect cleared outputs", {
   project <- .recover_fixture()
   config <- yaml::read_yaml("_projr.yml")
-  config$files <- list(output = "actual/stats-mod*.csv")
+  config$files <- list(output = "actual/stats-*[1].csv")
   yaml::write_yaml(config, "_projr.yml")
-  target <- "actual/stats-model.csv"
+  target <- "actual/stats-model[1].csv"
   dir.create("actual")
   writeLines("old", target)
   .recover_save(changes = .build_files_clear(.build_files_outputs()))
   plan <- suppressMessages(projr_build_recover())
 
   skip_if_not(suppressWarnings(file.symlink("actual", "params")))
-  writeLines("settings", "actual/stats-settings.csv")
+  writeLines("settings", "actual/stats-model1.csv")
   config$build$steps <- list(list(pipeline = "study"))
-  for (pattern in c("params/*.csv", "params*/*.csv")) {
+  for (pattern in c(
+    "params/*.csv",
+    "params*/*.csv",
+    "params/stats-model[1].csv"
+  )) {
     fit <- list(steps = "run.R", raw = list(files = pattern))
     config$pipelines <- list(study = list(stages = list(fit = fit)))
     yaml::write_yaml(config, "_projr.yml")
@@ -1275,33 +1279,40 @@ test_that("a stage bracket pattern does not claim a literal bracket directory", 
   expect_identical(readLines(target), "old")
 })
 
-test_that("automatic code discovery protects missing literal outputs unless excluded", {
+test_that("automatic discovery protects missing literal outputs unless excluded", {
   project <- .recover_fixture()
   config <- yaml::read_yaml("_projr.yml")
-  target <- "stats-model.R"
-  config$files <- list(output = target)
+  config$directories$docs <- list(path = "docs")
+  targets <- paste0("stats-model.", c("R", "py", "qmd", "Rmd", "ipynb"))
+  config$files <- list(output = targets)
   yaml::write_yaml(config, "_projr.yml")
-  writeLines("old", target)
+  for (target in targets) {
+    writeLines("old", target)
+  }
   .recover_save(changes = .build_files_clear(.build_files_outputs()))
   plan <- suppressMessages(projr_build_recover())
   config$build$steps <- NULL
   yaml::write_yaml(config, "_projr.yml")
   blocked <- suppressMessages(projr_build_recover())
-  expect_match(blocked$blocked[[target]], "script or hook")
+  for (target in targets) {
+    expect_match(blocked$blocked[[target]], "script or hook")
+  }
   expect_error(
     projr_build_recover(project, confirm = plan$confirm),
     "changed since preview"
   )
-  expect_false(file.exists(target))
+  expect_false(any(file.exists(targets)))
 
-  config$build$steps <- "!stats-*.R"
+  config$build$steps <- "!stats-*"
   yaml::write_yaml(config, "_projr.yml")
   retry <- suppressMessages(projr_build_recover())
   expect_true(suppressMessages(projr_build_recover(
     project,
     confirm = retry$confirm
   )))
-  expect_identical(readLines(target), "old")
+  for (target in targets) {
+    expect_identical(readLines(target), "old")
+  }
 })
 
 test_that("an interrupted publication is independent of checkout rollback", {

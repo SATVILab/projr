@@ -167,7 +167,13 @@
 # Expand existing parent directories before resolving aliases. A cleared
 # directory may still be missing below an existing link.
 .recovery_stage_match <- function(pattern, path) {
-  if (pattern == path) {
+  # A restored literal takes precedence over glob expansion, even via a link.
+  literal <- .path_resolve_links(
+    pattern,
+    allow_broken = TRUE,
+    follow_missing = TRUE
+  )
+  if (literal == path) {
     return(TRUE)
   }
   parent <- dirname(pattern)

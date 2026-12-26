@@ -58,46 +58,29 @@
 
 .scripts_get_inc_all <- function(missing = NULL) {
   c(
-    .scripts_get_inc_all_qmd(),
-    .scripts_get_inc_all_rmd(),
-    .scripts_get_inc_all_notebooks(),
+    .scripts_get_inc_all_qmd(missing),
+    .scripts_get_inc_all_rmd(missing),
+    .scripts_get_inc_all_notebooks(missing),
     .scripts_get_inc_all_code(missing)
   ) |>
     # Byte order, so every locale runs scripts in the same order.
     sort(method = "radix")
 }
 
-.scripts_get_inc_all_notebooks <- function() {
-  list.files(
-    .path_get(),
-    pattern = "[.]ipynb$",
-    ignore.case = TRUE,
-    full.names = TRUE
-  )
+.scripts_get_inc_all_notebooks <- function(missing = NULL) {
+  .scripts_list_top("[.]ipynb$", missing)
 }
 
-.scripts_get_inc_all_qmd <- function() {
-  list.files(
-    .path_get(),
-    pattern = "\\.qmd$",
-    ignore.case = TRUE,
-    full.names = TRUE
-  )
+.scripts_get_inc_all_qmd <- function(missing = NULL) {
+  .scripts_list_top("[.]qmd$", missing)
 }
 
-.scripts_get_inc_all_rmd <- function() {
-  list.files(
-    .path_get(),
-    pattern = "\\.rmd$",
-    ignore.case = TRUE,
-    full.names = TRUE
-  )
+.scripts_get_inc_all_rmd <- function(missing = NULL) {
+  .scripts_list_top("[.]rmd$", missing)
 }
 
-# Top-level R and Python scripts, in byte order.
-.scripts_get_inc_all_code <- function(missing = NULL) {
+.scripts_list_top <- function(pattern, missing) {
   root <- .path_get()
-  pattern <- "\\.(r|py)$"
   scripts <- list.files(
     root,
     pattern = pattern,
@@ -112,6 +95,13 @@
   ) {
     scripts <- c(scripts, missing)
   }
+  scripts
+}
+
+# Top-level R and Python scripts, in byte order.
+.scripts_get_inc_all_code <- function(missing = NULL) {
+  root <- .path_get()
+  scripts <- .scripts_list_top("[.](r|py)$", missing)
   scripts <- scripts[
     !startsWith(basename(scripts), "_") & basename(scripts) != "renv_repos.R"
   ]
