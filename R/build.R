@@ -697,11 +697,7 @@ projr_build_dev <- function(
   tryCatch(
     withCallingHandlers(
       {
-        # Show initial build stage header
-        .cli_stage_header(
-          "Pre-Build Preparation",
-          build_type
-        )
+        .cli_stage_header("Pre-execution", build_type)
 
         # Report script-selection errors through the normal build log.
         if (inherits(engines, "error")) {
@@ -767,9 +763,8 @@ projr_build_dev <- function(
           add = TRUE,
           after = FALSE
         )
-        # Build stage
         if (length(engines)) {
-          .cli_stage_header("Build", build_type)
+          .cli_stage_header("Execution", build_type)
         } else {
           .cli_info("No scripts or documents selected")
         }
@@ -797,8 +792,7 @@ projr_build_dev <- function(
           documents
         )
 
-        # Post-build stage
-        .cli_stage_header("Post-Build", build_type)
+        .cli_stage_header("Post-execution", build_type)
         total_time <- Sys.time() - time_start
         Sys.setenv(PROJR_BUILD_FINISHED = .pub_time_utc())
         hook_error <- .build_post(
