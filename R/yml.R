@@ -345,19 +345,12 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 }
 
 # A nested prefixed filename can also be a short name for another profile.
-# Keep that spelling when it selects a different file under root precedence.
+# Keep both spellings even when they currently resolve to the same file.
 .yml_config_profiles <- function() {
   files <- .yml_config_files()
   profiles <- .yml_config_file_profile(files)
   short <- sub("\\.yml$", "", basename(files))
-  aliases <- short[dirname(files) != "." & short != profiles]
-  if (!length(aliases)) {
-    return(unique(profiles))
-  }
-
-  candidates <- unique(c(profiles, aliases))
-  paths <- vapply(candidates, .yml_get_path, character(1))
-  candidates[!duplicated(paths)]
+  unique(c(profiles, short[dirname(files) != "."]))
 }
 
 .yml_set_root <- function(list_save) {

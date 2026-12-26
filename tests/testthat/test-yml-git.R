@@ -346,6 +346,39 @@ test_that("inactive prefixed and short profile names keep Git disabled", {
   }
 })
 
+test_that("Git edits preview all layers reading the same nested file", {
+  withr::local_envvar(PROJR_PROFILE = "")
+  check <- function(dir, alias, selection, enabled) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      dir.create(dir, recursive = TRUE)
+      if (alias != "_projr") {
+        writeLines("build: {steps: []}", "_projr.yml")
+      }
+      writeLines(
+        if (enabled) {
+          "build: {git: {add-untracked: true}}"
+        } else {
+          "build: {git: {commit: false, push: false, add-untracked: true}}"
+        },
+        file.path(dir, paste0(alias, ".yml"))
+      )
+      writeLines("build: {git: {add-untracked: false}}", "_projr-release.yml")
+      projr_yml_git_set(add_untracked = FALSE, profile = alias)
+      withr::with_envvar(c(PROJR_PROFILE = selection), {
+        expect_true(projr_yml_check())
+        expect_identical(.yml_git_get_commit(NULL), enabled)
+        expect_identical(.yml_git_get_push(NULL), enabled)
+        expect_false(.yml_git_get_add_untracked(NULL))
+      })
+    })
+  }
+  for (dir in c(".projr/config", "_projr/config")) {
+    check(dir, "_projr", "release", FALSE)
+    check(dir, "_projr-local", "", TRUE)
+    check(dir, "_projr-lab", "lab", TRUE)
+  }
+})
+
 test_that("a scalar edit cannot expose disabled pushes under a local mapping", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "release")

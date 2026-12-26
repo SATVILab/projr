@@ -171,13 +171,23 @@ projr_yml_git_set <- function(
 
 # Capture Git layers once and use the normal merge rules for each proposed edit.
 .yml_git_views <- function(target) {
-  here <- .yml_git_checkout_views(
-    target,
-    .profile_config(),
-    .profile_get_var(),
-    TRUE
+  # A nested config may serve several names, including default or local.
+  declared <- unique(c("default", "local", target, .yml_config_profiles()))
+  paths <- vapply(
+    declared,
+    function(name) {
+      .path_resolve_links(.yml_get_path(name))
+    },
+    character(1)
   )
-  if (target == "local" || !file.exists(.yml_get_path("local"))) {
+  targets <- declared[paths == paths[[target]]]
+  here <- .yml_git_checkout_views(
+    targets,
+    declared,
+    .profile_config(),
+    .profile_get_var()
+  )
+  if ("local" %in% targets || !file.exists(paths[["local"]])) {
     return(here)
   }
 
@@ -185,26 +195,33 @@ projr_yml_git_set <- function(
   base <- .profile_config_read("default")$projr
   config <- list(profile = base$default, always = base$always)
   active <- .profile_resolve_projr(Sys.getenv("PROJR_PROFILE"), config)
-  shared <- .yml_git_checkout_views(target, config, active, FALSE)
+  omitted <- declared[paths == paths[["local"]]]
+  shared <- .yml_git_checkout_views(targets, declared, config, active, omitted)
   function(value) Map(c, here(value), shared(value))
 }
 
-.yml_git_checkout_views <- function(target, config, active, local) {
+.yml_git_checkout_views <- function(
+  targets,
+  declared,
+  config,
+  active,
+  omitted = character()
+) {
   configured <- .profile_resolve_projr("", config)
-  declared <- .yml_config_profiles()
   profiles <- setdiff(
-    c(declared, target, active, configured),
+    c(declared, active, configured),
     c("local", "default")
   )
   layers <- lapply(c("default", profiles, "local"), function(name) {
-    list(git = .yml_git_get(name))
+    if (name %in% omitted) list() else list(git = .yml_git_get(name))
   })
   names(layers) <- c("default", profiles, "local")
   selections <- unique(c(
     list(character(), active, configured),
     lapply(profiles, function(name) .profile_resolve_projr(name, config))
   ))
-  if (!target %in% c("default", "local")) {
+  if (!any(targets %in% c("default", "local"))) {
+    target <- targets[[1L]]
     # Check each other profile above and below the edited one, including always
     # layers, without enumerating permutations of the whole project.
     others <- setdiff(profiles, target)
@@ -212,7 +229,7 @@ projr_yml_git_set <- function(
       .profile_resolve_projr(paste(c(...), collapse = ","), config)
     }
     selections <- unique(c(
-      Filter(function(x) target %in% x, selections),
+      Filter(function(x) any(targets %in% x), selections),
       lapply(others, function(other) select(target, other)),
       lapply(others, function(other) select(other, target))
     ))
@@ -248,14 +265,14 @@ projr_yml_git_set <- function(
     selections <- unique(selections)
   }
   function(value) {
-    layers[[target]] <- list(git = value)
+    layers[targets] <- list(list(git = value))
     results <- list()
     for (selection in selections) {
       named <- .yml_profiles_merge(selection, function(name) layers[[name]])
       git <- .yml_merge(
         layers$default,
         named,
-        if (local) layers$local else list()
+        layers$local
       )$git
       enabled <- !isFALSE(git)
       if (!is.list(git)) {
