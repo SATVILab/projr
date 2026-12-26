@@ -463,23 +463,20 @@ projr_build_dev <- function(
   }
   steps <- .build_steps(steps, pipeline)
   root <- getwd()
-  recovery <- .build_recovery_guard(
-    root,
-    missing(bump_component) || .build_get_output_run(bump_component)
-  )
+  mode <- .pipeline_mode(bump_component)
+  recovery <- .build_recovery_guard(root, mode == "build")
   starter <- if (is.null(.path_project_root(FALSE))) .build_starter_config(root)
   restore_planning <- .config_scope(.config_live(root, starter))
   on.exit(restore_planning(), add = TRUE, after = FALSE)
-  bump_component <- .build_output_get_bump_component(bump_component)
   restore_environment <- .build_env_start(ignore = FALSE)
   on.exit(restore_environment(), add = TRUE, after = FALSE)
   config <- .config_live(root, starter)
-  mode <- .pipeline_mode(bump_component)
   if (!is.null(steps)) {
     config$steps[[mode]] <- steps
   }
   restore_planning()
   restore_planning <- .config_scope(config)
+  bump_component <- .build_output_get_bump_component(bump_component)
   r_settings <- .interpreter_settings("r")
   r_version <- as.character(getRversion())
   .interpreter_check(r_version, r_settings, "Calling R")
