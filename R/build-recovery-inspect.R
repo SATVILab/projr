@@ -220,20 +220,16 @@
     if (startsWith(target[[i]], ".") && !startsWith(part, ".")) {
       return(FALSE)
     }
-    # A leading ] in a bracket expression is a literal member, as in []].
-    tokens <- regmatches(
-      part,
-      gregexpr(
-        "\\[[!^]?(?:\\[:[a-z]+:]|.)(?:\\[:[a-z]+:]|[^]])*[]]|.",
-        part,
-        perl = TRUE
-      )
-    )[[1L]]
+    if (grepl("[", part, fixed = TRUE)) {
+      if (!.recovery_bracket_match(part, target[[i]])) {
+        return(FALSE)
+      }
+      next
+    }
+    tokens <- strsplit(part, "", fixed = TRUE)[[1L]]
     regex <- .regex_escape(tokens)
     regex[tokens == "*"] <- ".*"
     regex[tokens == "?"] <- "."
-    classes <- nchar(tokens) > 1L
-    regex[classes] <- sub("^\\[!", "[^", tokens[classes])
     if (
       !grepl(
         paste0("^", paste0(regex, collapse = ""), "$"),
@@ -245,6 +241,34 @@
     }
   }
   TRUE
+}
+
+# Bracket ranges and collating elements follow the platform's glob rules.
+# Match one basename in isolation, without writing to the checkout.
+.recovery_bracket_match <- function(pattern, name) {
+  if (
+    !.path_rel_is_safe(name) ||
+      any(grepl("/", c(pattern, name), fixed = TRUE)) ||
+      !.path_rel_is_safe(pattern, windows = FALSE)
+  ) {
+    stop("Expected a single filename component.", call. = FALSE)
+  }
+  if (
+    .path_within_resolved(fs::path_real(tempdir()), fs::path_real(.path_get()))
+  ) {
+    stop(
+      "Recovery needs a temporary directory outside the project.",
+      call. = FALSE
+    )
+  }
+  dir <- .dir_create_tmp_random()
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE))
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE, after = FALSE)
+  if (!file.create(file.path(".", name))) {
+    stop("Cannot create temporary filename for recovery.", call. = FALSE)
+  }
+  name %in% basename(Sys.glob(file.path(".", pattern)))
 }
 
 .recovery_index <- function(progress) {

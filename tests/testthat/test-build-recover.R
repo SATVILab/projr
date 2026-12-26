@@ -1103,6 +1103,45 @@ test_that("dangling scripts and hooks cannot become recovered outputs", {
   expect_false(file.exists(target))
 })
 
+test_that("recovery matches bracketed stage inputs like Sys.glob", {
+  project <- .recover_fixture()
+  target <- "stats-model.csv"
+  writeLines("old", target)
+  writeLines("settings", "stats-a.csv")
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  patterns <- c(
+    "stats-[a-zA-Z0-9-_].csv",
+    "stats-[[=a=]].csv",
+    "stats-[[.a.]].csv",
+    "stats-[am]*.csv",
+    "stats-[[:alpha:]]*.csv"
+  )
+  matches <- vapply(
+    patterns,
+    function(pattern) target %in% Sys.glob(pattern),
+    logical(1)
+  )
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  config$build$steps <- list(list(pipeline = "study"))
+  for (pattern in patterns) {
+    fit <- list(steps = "run.R", raw = list(files = pattern))
+    config$pipelines <- list(study = list(stages = list(fit = fit)))
+    yaml::write_yaml(config, "_projr.yml")
+    before <- .stage_directory(project)
+    plan <- suppressMessages(projr_build_recover())
+    expect_identical(getwd(), project)
+    expect_identical(.stage_directory(project), before)
+    expect_identical(
+      target %in% plan$restore,
+      !matches[[pattern]],
+      info = pattern
+    )
+    if (matches[[pattern]]) expect_match(plan$blocked[[target]], "Stage input")
+  }
+})
+
 test_that("a stage glob with literal brackets protects a cleared output", {
   skip_on_os("windows")
   project <- .recover_fixture()
