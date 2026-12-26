@@ -438,15 +438,24 @@
   }
   for (i in seq_along(entries$Name)) {
     path <- entries$Name[[i]]
-    input <- unz(archive, path, "rb")
-    state <- tryCatch(
-      .gh_split_read(input, NULL, entries$Length[[i]], raw()),
-      finally = close(input)
-    )
-    if (!identical(.gh_split_finish(state), hashes[[path]])) {
+    actual <- .gh_split_zip_hash(archive, path, entries$Length[[i]])
+    if (!identical(actual, hashes[[path]])) {
       stop("Changed split file: ", path, call. = FALSE)
     }
   }
+}
+
+.gh_split_zip_hash <- function(archive, path, size) {
+  # unz() treats the last colon as the archive/member separator.
+  if (grepl(":", path, fixed = TRUE)) {
+    stage <- .dir_create_tmp_random()
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
+    utils::unzip(archive, files = path, exdir = stage)
+    return(.hash_file_batch(.gh_split_source(stage, path), "cpp", "sha256"))
+  }
+  input <- unz(archive, path, "rb")
+  on.exit(close(input))
+  .gh_split_finish(.gh_split_read(input, NULL, size, raw()))
 }
 
 .gh_split_read <- function(input, output, size, state) {
@@ -521,7 +530,7 @@
 
 # Readers identify a part by archive, count and index, regardless of its
 # extension. Check occupied positions before removing or uploading anything.
-.gh_split_previous <- function(assets, name, plan) {
+.gh_split_prefix <- function(assets, name, count) {
   filenames <- vapply(assets, `[[`, "", "name")
   if (sum(filenames == name) > 1L) {
     stop("Multiple release archives named ", name, ".", call. = FALSE)
@@ -531,7 +540,7 @@
     sub(pattern, "\\1.zip", filenames) == name & grepl(pattern, filenames)
   )
   members <- members[which(
-    as.numeric(sub(pattern, "\\3", filenames[members])) == plan$count
+    as.numeric(sub(pattern, "\\3", filenames[members])) == count
   )]
   previous <- assets[members]
   indices <- as.numeric(sub(pattern, "\\2", filenames[members]))
@@ -539,11 +548,18 @@
   # unchecked later parts appear to form a complete archive.
   if (
     anyDuplicated(indices) ||
-      length(indices) > plan$count ||
+      length(indices) > count ||
       !setequal(indices, seq_along(indices))
   ) {
     stop("Conflicting release parts for ", name, call. = FALSE)
   }
+  names(previous) <- as.character(as.integer(indices))
+  previous
+}
+
+.gh_split_previous <- function(assets, name, plan) {
+  previous <- .gh_split_prefix(assets, name, plan$count)
+  indices <- as.integer(names(previous))
   for (i in seq_along(indices)) {
     index <- indices[[i]]
     extension <- ".zip"
@@ -565,7 +581,6 @@
       stop("Conflicting release part: ", previous[[i]]$name, call. = FALSE)
     }
   }
-  names(previous) <- as.character(as.integer(indices))
   previous
 }
 

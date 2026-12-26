@@ -790,3 +790,23 @@ test_that("failed latest replacement restores the old parts or single ZIP", {
   check(as.raw(0:255), raw(3))
   check(raw(3), as.raw(0:255))
 })
+
+test_that("split ZIP verification accepts a colon in a Unix filename", {
+  skip_on_os("windows")
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 192))
+  dir <- withr::local_tempdir()
+  out <- withr::local_tempdir()
+  note <- "sub/report-11:00.csv"
+  fs::dir_create(file.path(dir, "sub"))
+  writeBin(as.raw(1:3), file.path(dir, note))
+  writeBin(as.raw(0:255), file.path(dir, "sample.rar"))
+  remote <- c(tag = "published", fn = "raw.zip")
+  .remote_file_add_github(c(note, "sample.rar"), dir, remote, replace = TRUE)
+  .remote_file_get_all_github(remote, out)
+  expect_identical(readBin(file.path(out, note), "raw", 4), as.raw(1:3))
+  expect_identical(
+    readBin(file.path(out, "sample.rar"), "raw", 257),
+    as.raw(0:255)
+  )
+})

@@ -441,7 +441,7 @@ test_that("Zenodo quota counts every retained part on a removal-only latest sync
   })
 })
 
-.test_zenodo_latest <- function(strategy = "sync-diff") {
+.test_zenodo_latest <- function(strategy = "sync-diff", limit = 128) {
   config <- .yml_get("default")
   config$build$steps <- character()
   config$build$local <- NULL
@@ -449,7 +449,7 @@ test_that("Zenodo quota counts every retained part on a removal-only latest sync
     deposit = list(
       content = "raw-data",
       strategy = strategy,
-      split = list(`max-size` = 128)
+      split = list(`max-size` = limit)
     )
   )
   config$remotes$zenodo <- list(
@@ -534,5 +534,95 @@ test_that("Zenodo merges retained split files under the publication claim", {
     piece <- function(i) files[[sprintf("team-a-raw-data-part%02dof06.bin", i)]]
     expect_identical(c(piece(1), piece(2)), as.raw(0:255))
     expect_identical(c(piece(4), piece(5)), as.raw(255:0))
+  })
+})
+
+test_that("a Zenodo retry counts the saved prefix only once", {
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  project <- .test_setup_project(git = TRUE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    origin <- withr::local_tempdir()
+    .test_git_init_branch("main", origin, bare = TRUE)
+    git <- function(...) processx::run("git", c(...))
+    git("branch", "-M", "main")
+    git("remote", "add", "origin", origin)
+    git("push", "-u", "origin", "main")
+    dir <- .test_zenodo_latest()
+    config <- .yml_get("default")
+    config$remotes$zenodo$deposit$structure <- "archive"
+    config$build$git <- TRUE
+    .yml_set(config)
+    writeBin(as.raw(0:255), file.path(dir, "x.bin"))
+    withr::local_envvar(PROJR_ZENODO_MAX_FILES = "5")
+    upload <- .zen_upload
+    interrupt <- TRUE
+    sent <- character()
+    local_mocked_bindings(.zen_upload = function(
+      tag,
+      file_path,
+      asset_name,
+      overwrite
+    ) {
+      sent <<- c(sent, asset_name)
+      if (interrupt && endsWith(asset_name, "part02of03.bin")) {
+        stop("interrupted")
+      }
+      upload(tag, file_path, asset_name, overwrite)
+    })
+    expect_error(projr_build_patch("split", project = project), "interrupted")
+    saved <- names(zenodo$files[["102"]])
+    expect_length(saved, 1L)
+    interrupt <- FALSE
+    sent <- character()
+    expect_true(projr_publish_retry(project = project))
+    expect_false(any(saved %in% sent))
+    expect_length(zenodo$files[["102"]], 4L)
+  })
+})
+
+test_that("Zenodo credits a complete group when replacing it with one ZIP", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    dir <- .test_zenodo_latest(limit = "128KB")
+    path <- file.path(dir, "x.bin")
+    writeBin(raw(192 * 1024), path)
+    projr_build_patch("split", project = project)
+    withr::local_seed(236)
+    writeBin(as.raw(sample.int(256, 112 * 1024, TRUE) - 1L), path)
+    withr::local_envvar(PROJR_ZENODO_QUOTA = "280KB")
+    expect_true(projr_build_patch("single", project = project))
+    expect_setequal(
+      names(zenodo$files[["102"]]),
+      c("team-a-raw-data.zip", "team-a-projr.zip")
+    )
+  })
+})
+
+test_that("disabling Zenodo splitting still counts retained remote files before upload", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    dir <- .test_zenodo_latest("upload-all", "128KB")
+    path <- file.path(dir, "x.bin")
+    writeBin(raw(192 * 1024), path)
+    projr_build_patch("split", project = project)
+    before <- zenodo$files[["102"]]
+    unlink(path)
+    writeBin(raw(112 * 1024), file.path(dir, "y.bin"))
+    config <- .yml_get("default")
+    config$build$dest$deposit$split <- FALSE
+    .yml_set(config)
+    withr::local_envvar(PROJR_ZENODO_QUOTA = "280KB")
+    local_mocked_bindings(.zen_upload = function(...) stop("unexpected upload"))
+    expect_error(
+      projr_build_patch("merge", project = project),
+      "Nothing was sent"
+    )
+    expect_identical(zenodo$files[["102"]], before)
   })
 })

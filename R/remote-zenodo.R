@@ -330,7 +330,12 @@
 .zen_upload_limit <- function(tag, asset_name) {
   release <- .zen_release(tag)
   sizes <- .zen_sizes(release$assets)
-  replaced <- sum(sizes[names(sizes) == .gh_asset_name(asset_name)])
+  name <- .gh_asset_name(asset_name)
+  existing <- release$assets[[name]]
+  if (is.null(existing) && endsWith(name, ".zip")) {
+    existing <- .gh_parts_group(release$assets)[[name]]
+  }
+  replaced <- existing$size %||% 0
   min(
     .zen_quota(release$quota)$size - sum(sizes) + replaced,
     release$quota$max_file_size %||% Inf
@@ -349,7 +354,7 @@
   sizes[order(names(sizes))]
 }
 
-.zen_quota_payload <- function(target, label, output_run) {
+.zen_quota_payload <- function(target, label, output_run, grouped) {
   dir <- .pub_payload_dir(label, staged = !output_run, create = FALSE)
   plan <- .zen_label_plan(target, label)
   latest <- target$structure == "latest"
@@ -366,14 +371,15 @@
     plan$fn_add
   }
   settings <- .gh_split_for(split = target$send$split, label = label)
-  if (length(fn)) {
+  empty <- !length(fn)
+  if (!empty) {
     paths <- if (is.null(settings)) {
       file.path(dir, fn)
     } else {
       .gh_split_source(dir, fn)
     }
     bytes <- file.size(paths)
-    if (!is.null(settings) && !sync && !is.null(plan$full)) {
+    if (!sync && !is.null(plan$full)) {
       merged <- .zen_merged_sizes(
         c(tag = target$id, fn = plan$full),
         fn,
@@ -398,12 +404,26 @@
   } else {
     .gh_split_plan(fn, dir, settings, sizes = bytes)$count
   }
+  # The draft already holds a sequential prefix on retry. The uploader
+  # verifies each part's name and bytes before reusing its observed ID.
+  saved <- if (count > 1L) {
+    name <- .remote_get_path_rel_github(
+      target[["path"]],
+      target[["path-append-label"]],
+      label,
+      target$structure,
+      projr_version_get(),
+      empty
+    )
+    .gh_split_prefix(grouped, .gh_asset_name(name), count)
+  }
+  estimated <- sum(bytes) + sum(100 + 2 * nchar(fn, "bytes")) + 100
   list(
     before = plan$full,
     after = plan$empty,
     upload = c(
-      files = count,
-      bytes = sum(bytes) + sum(100 + 2 * nchar(fn, "bytes")) + 100
+      files = count - length(saved),
+      bytes = max(0, estimated - sum(.zen_sizes(saved)))
     )
   )
 }
@@ -433,7 +453,7 @@
   peak <- remaining + sent
   for (entry in entries) {
     for (label in entry$labels) {
-      payload <- .zen_quota_payload(entry$target, label, output_run)
+      payload <- .zen_quota_payload(entry$target, label, output_run, grouped)
       if (is.null(payload)) {
         next
       }
