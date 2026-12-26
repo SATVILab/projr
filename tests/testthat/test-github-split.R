@@ -810,3 +810,96 @@ test_that("split ZIP verification accepts a colon in a Unix filename", {
     as.raw(0:255)
   )
 })
+
+test_that("latest archives cannot use numbered part names even when unsplit", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  repo <- "fixture/destination"
+  .test_local_github_releases(
+    "published",
+    repo = repo,
+    checkout_repo = "fixture/source"
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    label <- "raw-data-part01of03"
+    config$directories[[label]] <- list(path = "other")
+    config$build$dest <- list(share = list(content = c("raw-data", label)))
+    config$remotes$github <- list(
+      share = list(repo = repo, tag = "published", structure = "latest")
+    )
+    dir <- config$directories[["raw-data"]]$path
+    fs::dir_create(c(dir, "other"))
+    writeBin(as.raw(0:255), file.path(dir, "x.bin"))
+    writeBin(as.raw(1:3), file.path("other", "s"))
+    for (split in list(FALSE, list(`max-size` = 128))) {
+      config$build$dest$share$split <- split
+      .yml_set(config)
+      expect_error(
+        projr_build_patch("collision", project = project),
+        "reserved for split release parts"
+      )
+      expect_length(.gh_read_release_all(repo, "published", NULL)$assets, 0L)
+    }
+    config$remotes$github$share$structure <- "archive"
+    .yml_set(config)
+    expect_true(projr_build_patch("versioned", project = project))
+    unlink(file.path("other", "s"))
+    expect_true(projr_restore(label, destination = "share"))
+    expect_identical(readBin(file.path("other", "s"), "raw", 4), as.raw(1:3))
+  })
+})
+
+test_that("legacy archive names cannot be mistaken for reusable parts", {
+  expect_error(
+    .gh_split_check_name("part01of03.zip", prefix = "raw-data"),
+    "reserved for split release parts"
+  )
+  alias <- list(
+    path = "raw-data-part01of03.zip",
+    structure = "latest",
+    `path-append-label` = FALSE
+  )
+  expect_error(
+    .gh_split_check_archives(
+      list(list(target = alias, labels = "other")),
+      NULL,
+      list(),
+      "1.2.3"
+    ),
+    "reserved for split release parts"
+  )
+  target <- list(structure = "archive", `path-append-label` = TRUE)
+  entries <- list(list(target = target, labels = "raw-data"))
+  for (suffix in c("", "-empty")) {
+    name <- paste0("raw-data-v1.2.3", suffix, "-part01of01.zip")
+    assets <- .gh_parts_group(list(list(name = name, id = 1L)))
+    check <- function(published, version) {
+      .gh_split_check_archives(entries, published, assets, version)
+    }
+    expect_error(check(name, "1.2.3"), "previously published archive")
+    expect_no_error(check(name, "1.2.4"))
+    expect_no_error(check("raw-data-v1.2.3.zip", "1.2.3"))
+  }
+})
+
+test_that("long member paths round trip with size and file-count splitting", {
+  skip_on_os("windows")
+  .test_local_github_releases("published")
+  dir <- withr::local_tempdir()
+  path <- paste0(strrep("abc/", 63), "note")
+  fs::dir_create(dirname(file.path(dir, path)))
+  writeBin(as.raw(1:3), file.path(dir, path))
+  writeBin(raw(1030), file.path(dir, "x.rar"))
+  for (split in list(list(`max-size` = 1024), list(`max-files` = 1L))) {
+    withr::local_options(projr.github.split = split)
+    out <- withr::local_tempdir()
+    remote <- c(tag = "published", fn = "raw-v1.2.3.zip")
+    .remote_file_add_github(c(path, "x.rar"), dir, remote, replace = TRUE)
+    .remote_file_get_all_github(remote, out)
+    expect_identical(readBin(file.path(out, path), "raw", 4), as.raw(1:3))
+    expect_identical(readBin(file.path(out, "x.rar"), "raw", 1031), raw(1030))
+  }
+})

@@ -827,6 +827,7 @@
   .assert_chr_min(fn, TRUE)
   .assert_given_full(remote)
   .assert_string(path_dir_local, TRUE)
+  .gh_split_check_name(remote[["fn"]])
   stage <- .dir_create_tmp_random()
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   tag <- .remote_misc_github_tag_format(remote[["tag"]])

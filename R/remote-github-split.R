@@ -15,6 +15,53 @@
 
 .gh_split_part_pattern <- "^(.+)-part([0-9]+)of([0-9]+)(\\.zip|\\.bin|(-[a-f0-9]{64})?\\.path)$"
 
+# Readers group numbered parts even when the current send disables splitting.
+.gh_split_check_name <- function(name, prefix = .gh_prefix()) {
+  if (!is.null(prefix)) {
+    name <- paste(prefix, name, sep = "-")
+  }
+  if (grepl(.gh_split_part_pattern, name)) {
+    stop(
+      "Archive name ",
+      name,
+      " is reserved for split release parts. Rename the label.",
+      call. = FALSE
+    )
+  }
+}
+
+# Older builds could publish a standalone ZIP under a numbered part name.
+# Never reuse it as an interrupted upload or delete it as part of a group.
+.gh_split_check_archives <- function(entries, published, assets, version) {
+  prior <- grep(.gh_split_part_pattern, published, value = TRUE)
+  if (length(prior)) {
+    prior <- intersect(prior, names(.pub_github_physical(assets)))
+  }
+  bases <- sub(.gh_split_part_pattern, "\\1.zip", prior)
+  for (entry in entries) {
+    target <- entry$target
+    for (label in entry$labels) {
+      name <- .remote_get_path_rel_github(
+        target[["path"]],
+        target[["path-append-label"]],
+        label,
+        target$structure,
+        version,
+        FALSE
+      )
+      .gh_split_check_name(name, target$prefix)
+      conflict <- prior[bases %in% c(name, sub("[.]zip$", "-empty.zip", name))]
+      if (length(conflict)) {
+        stop(
+          "A previously published archive occupies a split part name: ",
+          conflict[[1L]],
+          call. = FALSE
+        )
+      }
+    }
+  }
+}
+
 .gh_split_check <- function(split, key, labels) {
   if (is.null(split) || isFALSE(split)) {
     return(invisible(TRUE))
@@ -145,19 +192,23 @@
     stop("split.max-size must be at least one byte.", call. = FALSE)
   }
   weights <- sizes
+  path_bytes <- nchar(enc2utf8(fn), "bytes")
   if (is.finite(limit)) {
-    weights <- sizes + 76 + 2 * nchar(enc2utf8(fn), "bytes")
+    weights <- sizes + 76 + 2 * path_bytes
     settings$size <- max(1, min(limit, 2^32 - 1) - 22)
   }
-  large <- weights > settings$size
+  # R cannot reliably open a ZIP member by name at 256 bytes, including
+  # during selective restore. Keep these paths in the binary format.
+  large <- weights > settings$size | path_bytes >= 256
+  chunk <- if (is.finite(limit)) limit else 2^31 - 1
   groups <- if (all(large)) {
     list()
   } else {
     .gh_split_groups(fn[!large], dir, settings, weights[!large])
   }
   paths <- enc2utf8(fn[large])
-  path_parts <- ceiling(nchar(paths, "bytes") / limit)
-  ends <- length(groups) + cumsum(ceiling(sizes[large] / limit) + path_parts)
+  path_parts <- ceiling(path_bytes[large] / chunk)
+  ends <- length(groups) + cumsum(ceiling(sizes[large] / chunk) + path_parts)
   count <- if (length(ends)) ends[[length(ends)]] else length(groups)
   if (count > .Machine$integer.max) {
     stop("Too many parts. Increase split.max-size.", call. = FALSE)
@@ -168,6 +219,7 @@
     path_parts = path_parts,
     paths = paths,
     sizes = sizes[large],
+    chunk = chunk,
     limit = limit,
     count = count,
     mode = settings$mode
@@ -492,7 +544,7 @@
   input <- file(source, "rb")
   on.exit(close(input), add = TRUE)
   output <- if (!preparing) tempfile(tmpdir = stage)
-  limit <- plan$limit
+  limit <- plan$chunk
   if (plan$mode == "even" && size > limit) {
     limit <- ceiling(size / ceiling(size / limit))
   }
@@ -521,7 +573,7 @@
   }
   hash <- .gh_split_checksum(plan$hashes[[path]], bytes)
   while (length(bytes)) {
-    index <- seq_len(min(length(bytes), plan$limit))
+    index <- seq_len(min(length(bytes), plan$chunk))
     writeBin(bytes[index], output)
     bytes <- bytes[-index]
     upload(output, if (length(bytes)) ".path" else paste0("-", hash, ".path"))

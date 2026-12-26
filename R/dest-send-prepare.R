@@ -346,14 +346,18 @@
                 target$transport
               )
         ) {
-          name <- .remote_get_path_rel_flat(
-            target$path,
+          name <- .remote_get_path_rel_github(
+            target[["path"]],
             target[["path-append-label"]],
             label,
             "latest",
             version = NULL,
             empty = FALSE
           )
+          if (identical(target$structure, "latest")) {
+            .gh_split_check_name(name, target$prefix)
+          }
+          name <- sub("[.]zip$", "", name)
           if (!is.null(target$prefix)) {
             name <- paste(target$prefix, name, sep = "-")
           }

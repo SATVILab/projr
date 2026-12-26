@@ -494,6 +494,14 @@
         prepared <- .pub_take_prepared(type, title) %||%
           .pub_prepare(type, remote_pre)
         observed <- .pub_check_observation(type, prepared)
+        if (github) {
+          .gh_split_check_archives(
+            entries,
+            prepared$history$dirs$asset,
+            .pub_state$github$release$assets,
+            projr_version_get()
+          )
+        }
         if (type == "local") {
           .prune_check_pending(remote_pre)
           .prune_assert_active(
