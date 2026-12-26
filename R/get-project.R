@@ -258,6 +258,21 @@
   builds <- if (is.null(version) || partial) {
     .buildlog_sort_versions(list_builds())
   }
+  # On a payload miss an exact pin may also need the latest release.
+  # Reuse the prefix lookup and always inspect the same producer commit.
+  history <- NULL
+  build_versions <- function() {
+    if (is.null(history)) {
+      listed <- builds %||% .buildlog_sort_versions(list_builds())
+      legacy <- unlist(lapply(
+        .buildlog_legacy_paths,
+        .buildlog_legacy_versions,
+        read = read
+      ))
+      history <<- unique(c(listed, legacy))
+    }
+    history
+  }
   read_record <- function(version, required = FALSE) {
     text <- if (
       !is.null(version) && grepl(.buildlog_version_pattern, version)
@@ -340,19 +355,8 @@
   # A project pin selects the producer's build before expanding destinations.
   # A completed build can reuse an earlier row for the requested directory.
   if (source_pin && is.null(record)) {
-    legacy_versions <- if (partial) {
-      unlist(lapply(
-        .buildlog_legacy_paths,
-        .buildlog_legacy_versions,
-        read = read
-      ))
-    }
-    version <- .source_version_match(
-      metadata,
-      requested,
-      repo,
-      c(builds, legacy_versions)
-    )
+    available <- if (partial) build_versions()
+    version <- .source_version_match(metadata, requested, repo, available)
     if (partial) record <- read_record(version, required = version %in% builds)
   }
   record <- record %||% list(version = version)
@@ -385,6 +389,7 @@
     metadata = metadata,
     fetch_snapshot = fetch_snapshot,
     read_record = read_record,
+    build_versions = build_versions,
     head = paste0("ref: refs/heads/", branch),
     yml = yml,
     record = record,

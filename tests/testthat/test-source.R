@@ -410,7 +410,7 @@ test_that("projr_source fetches the selected GitHub project's historical file li
   withr::local_dir(base)
   versions <- c("v0.1.0", "v0.2.0")
   .test_local_github_releases(
-    paste0("share-", c(versions, "v0.3.0")),
+    c(paste0("share-", c(versions, "v0.3.0")), "retained-v0.4.0"),
     repo = "fixture/storage"
   )
   archive <- .test_source_archive(base)
@@ -444,7 +444,7 @@ test_that("projr_source fetches the selected GitHub project's historical file li
   current_content <- "raw-data"
   variable_tag <- FALSE
   moved <- FALSE
-  commits <- 0L
+  listings <- commits <- 0L
   previous <- .test_github_request(function(req) {
     if (!grepl("/repos/fixture/producer/", req$url, fixed = TRUE)) {
       return(previous(req))
@@ -461,6 +461,7 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     expect_identical(.test_url_query(req$url, "ref"), sha)
     path <- sub("^contents/", "", path)
     if (path == ".projr/builds") {
+      listings <<- listings + 1L
       return(.test_github_response(
         200,
         lapply(versions, function(v) {
@@ -573,6 +574,36 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     expect_identical(.source_record_read("raw-data")$version, "v0.2.1")
     expect_error(projr_source(version = "0.4.0"), "no completed build matching")
     expect_error(projr_source(version = "0.4"), "no completed build matching")
+
+    # A docs-only release retains the historical raw-data archive.
+    versions <- c(versions, "v0.4.0")
+    .manifest_store_write(
+      data.frame(label = "docs", version = "v0.4.0", fn = "", hash = ""),
+      store,
+      legacy_path = NULL
+    )
+    yml$remotes$github$share$tag <- "retained-@version"
+    .remote_write_manifest(
+      "github",
+      list(tag = "retained-v0.4.0"),
+      .manifest_store_read(store, version = "v0.1.0")
+    )
+    .gh_release_asset_upload_httr(
+      "fixture/storage",
+      "retained-v0.4.0",
+      file.path(archive, "raw-data", "v0.1.0", "data.zip"),
+      asset_name = "raw-data-v0.1.0.zip"
+    )
+    for (pin in c("0.1", "0.1.0")) {
+      unlink(c("inputs/x.txt", "inputs/y.txt"))
+      listings <- commits <- 0L
+      expect_true(projr_source(version = pin, cue = "always"))
+      expect_identical(listings, 1L)
+      expect_identical(commits, 1L)
+      expect_identical(readLines("inputs/x.txt"), "a")
+      expect_identical(readLines("inputs/y.txt"), "b")
+      expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
+    }
   })
 })
 

@@ -1132,7 +1132,16 @@ projr_source <- function(
                   return(TRUE)
                 }
                 if (!is.null(s$cas)) {
-                  return(FALSE)
+                  return(!is.null(.cas_get_reference(s, version, from)))
+                }
+                if (!.manifest_store_ready(s$store)) {
+                  entry <- .restore_build_snapshot(
+                    s$store,
+                    s$csv,
+                    from,
+                    version
+                  )
+                  return(!is.null(entry$id) && identical(entry$id, snapshot$id))
                 }
                 copies <- .restore_matching_versions(s$store, from, snapshot)
                 any(copies %in% c(snapshot$versions, snapshot$later_versions))
@@ -1190,7 +1199,10 @@ projr_source <- function(
           # the pinned payload, even if its newest payload is different.
           builds <- unique(c(
             .get_source_index(store, from)$version,
-            resolved$current_version
+            resolved$current_version,
+            if (!is.null(resolved$producer$build_versions)) {
+              resolved$producer$build_versions()
+            }
           ))
           current <- builds[order(
             numeric_version(sub("^v", "", builds)),

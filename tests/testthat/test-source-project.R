@@ -313,14 +313,20 @@ test_that("a local project pin finds the same snapshot after layout and version 
     "content",
     "later",
     "legacy",
-    "consolidated"
+    "consolidated",
+    "csv",
+    "cas"
   )) {
     base <- withr::local_tempdir()
     producer <- .test_project_producer(base)
     store <- file.path(producer, ".projr", "manifests")
-    later <- layout %in% c("later", "legacy", "consolidated")
+    consolidated <- layout %in% c("consolidated", "csv", "cas")
+    later <- consolidated || layout %in% c("later", "legacy")
     dest <- if (later) "../archive/@version" else "../archive"
     original <- current <- list(path = dest)
+    if (layout == "cas") {
+      original$structure <- current$structure <- "cas"
+    }
     if (layout == "flat") {
       current[["path-append-label"]] <- FALSE
     }
@@ -356,8 +362,13 @@ test_that("a local project pin finds the same snapshot after layout and version 
       archive <- file.path(archive, "v0.2.0")
       first <- row
       row$version <- "v0.2.0"
-      if (layout == "consolidated") {
-        newer <- file.path(archive, "output", "v0.2.0", "x.txt")
+      if (consolidated) {
+        newer <- file.path(
+          if (layout == "cas") base else archive,
+          "output",
+          "v0.2.0",
+          "x.txt"
+        )
         fs::dir_create(dirname(newer))
         writeLines("second", newer)
         row$hash <- unname(tools::md5sum(newer))
@@ -368,27 +379,37 @@ test_that("a local project pin finds the same snapshot after layout and version 
       } else {
         .manifest_store_write(row, store, legacy_path = NULL)
       }
-      if (layout == "consolidated") row <- rbind(first, row)
+      if (consolidated) row <- rbind(first, row)
     }
-    payload <- file.path(
-      archive,
-      switch(
-        layout,
-        flat = "v0.1.0",
-        latest = "output",
-        content = "output/v0.1.0",
-        consolidated = "output/v0.1.0",
-        later = ,
-        legacy = "output/v0.2.0"
+    output <- file.path(producer, "_output")
+    if (layout == "cas") {
+      .cas_store_publish(archive, c(output = output), "v0.1.0")
+      .cas_store_publish(archive, c(output = dirname(newer)), "v0.2.0")
+      fs::dir_delete(output)
+    } else {
+      payload <- file.path(
+        archive,
+        switch(
+          layout,
+          flat = "v0.1.0",
+          latest = "output",
+          later = ,
+          legacy = "output/v0.2.0",
+          "output/v0.1.0"
+        )
       )
-    )
-    fs::dir_create(dirname(payload))
-    fs::file_move(file.path(producer, "_output"), payload)
-    .manifest_store_write(
-      row,
-      file.path(archive, "manifests"),
-      legacy_path = NULL
-    )
+      fs::dir_create(dirname(payload))
+      fs::file_move(output, payload)
+      if (layout == "csv") {
+        .manifest_write(row, file.path(archive, "manifest.csv"))
+      } else {
+        .manifest_store_write(
+          row,
+          file.path(archive, "manifests"),
+          legacy_path = NULL
+        )
+      }
+    }
     consumer <- .test_project_consumer(
       base,
       list(path = "../producer"),
@@ -404,10 +425,18 @@ test_that("a local project pin finds the same snapshot after layout and version 
         expect_identical(readLines("inputs/x.txt"), "built")
         expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
       }
-      if (layout == "consolidated") {
+      if (consolidated) {
         unlink("inputs/x.txt")
         expect_true(fetch("0.2.0"))
         expect_identical(readLines("inputs/x.txt"), "second")
+      }
+      if (layout == "cas") {
+        # A valid tree at the requested version must still agree with the producer.
+        fs::dir_delete(archive)
+        .cas_store_publish(archive, c(output = dirname(newer)), "v0.1.0")
+        expect_error(fetch("0.1.0"), "Sources disagree")
+        expect_identical(readLines("inputs/x.txt"), "second")
+        expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
       }
       if (layout == "later") {
         record <- .source_record_read("raw-data")
