@@ -178,7 +178,8 @@
 # Resolve the study library without activating renv or adding it to the driver.
 .analysis_library <- function(
   library = .interpreter_settings("r")$library,
-  validate = TRUE
+  validate = TRUE,
+  follow_missing = FALSE
 ) {
   if (is.null(library)) {
     return(NULL)
@@ -206,7 +207,11 @@
   }
   # Wildcards and file lookup also work before the library is populated.
   if (!validate) {
-    return(.path_resolve_links(path, allow_broken = TRUE))
+    return(.path_resolve_links(
+      path,
+      allow_broken = TRUE,
+      follow_missing = follow_missing
+    ))
   }
   if (!dir.exists(path)) {
     stop("Missing settings.r.library directory: ", path, call. = FALSE)

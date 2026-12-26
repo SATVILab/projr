@@ -1051,6 +1051,51 @@ test_that("dangling cache and docs links protect cleared directory contents", {
   }
 })
 
+test_that("a dangling study library cannot claim a cleared output", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  pattern <- "actual/stats-*.csv"
+  config$files <- list(output = pattern)
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "actual/stats-model.csv"
+  dir.create("actual")
+  writeLines("old", target)
+  .recover_save(changes = unlink("actual", recursive = TRUE))
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$restore, target)
+
+  skip_if_not(suppressWarnings(file.symlink("actual", "library")))
+  writeLines("settings: {r: {library: library}}", "_projr-local.yml")
+  expect_true(projr_yml_check())
+  expect_blocked <- function(reason) {
+    blocked <- suppressMessages(projr_build_recover())
+    expect_match(blocked$blocked[[target]], reason)
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(file.exists("actual"))
+  }
+
+  expect_blocked("no longer a declared output")
+  config$files$output <- target
+  yaml::write_yaml(config, "_projr.yml")
+  expect_blocked("settings.r.library")
+
+  config$files$output <- pattern
+  unlink("library")
+  dir.create("other")
+  expect_true(file.symlink("other", "library"))
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines(target), "old")
+  expect_identical(projr_path_get_files("files-output"), target)
+})
+
 test_that("dangling scripts and hooks cannot become recovered outputs", {
   project <- .recover_fixture()
   config <- yaml::read_yaml("_projr.yml")

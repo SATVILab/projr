@@ -390,7 +390,7 @@ projr_path_get_files <- function(
     return(invisible(groups))
   }
   targets <- .files_targets(paths, root)
-  study <- .analysis_library(validate = FALSE)
+  study <- .analysis_library(validate = FALSE, follow_missing = follow_missing)
   if (!is.null(study) && any(.path_within(tolower(targets), tolower(study)))) {
     stop("Declared file overlaps settings.r.library.", call. = FALSE)
   }
