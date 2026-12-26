@@ -488,6 +488,45 @@ test_that("retry verifies a declared output file and leaves completed paths alon
   expect_identical(readLines("VERSION"), "0.0.2")
 })
 
+test_that("recovery checks cleared files against current output and raw patterns", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.csv"
+  bytes <- charToRaw("original,bytes\r\n1,12\r\n")
+  writeBin(bytes, target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  expect_false(file.exists(target))
+
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$restore, target)
+  expect_false(file.exists(target))
+
+  changed <- config
+  changed$files <- NULL
+  yaml::write_yaml(changed, "_projr.yml")
+  removed <- suppressMessages(projr_build_recover())
+  expect_match(removed$blocked[[target]], "no longer a declared output")
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = removed$confirm
+  )))
+  expect_false(file.exists(target))
+
+  changed <- config
+  changed$files$raw <- "*.csv"
+  yaml::write_yaml(changed, "_projr.yml")
+  protected <- suppressMessages(projr_build_recover())
+  expect_match(protected$blocked[[target]], "overlaps raw input")
+  expect_false(file.exists(target))
+
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(projr_build_recover(project, confirm = retry$confirm))
+  expect_identical(readBin(target, "raw", n = 100), bytes)
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

@@ -94,8 +94,7 @@
   invisible(NULL)
 }
 
-.build_files_outputs <- function() {
-  groups <- .yml_files_get()
+.build_files_outputs <- function(groups = .yml_files_get()) {
   unique(.files_paths(groups[.files_class(names(groups)) == "output"]))
 }
 

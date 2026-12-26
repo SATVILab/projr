@@ -26,7 +26,11 @@
   invisible(NULL)
 }
 
-.build_clear_raw_conflict <- function(path, reserved = character()) {
+.build_clear_raw_conflict <- function(
+  path,
+  reserved = character(),
+  files = .yml_files_get()
+) {
   for (label in .yml_dir_get_label_raw(NULL)) {
     input <- .path_resolve_links(
       .path_resolve_root(.dir_get(label, staged = FALSE)),
@@ -39,7 +43,6 @@
       return(stats::setNames(input, label))
     }
   }
-  files <- .yml_files_get()
   for (label in names(files)[.files_class(names(files)) == "raw"]) {
     inputs <- file.path(.path_get(), unname(files[[label]]$paths))
     hits <- inputs[.path_within(tolower(inputs), tolower(path))]

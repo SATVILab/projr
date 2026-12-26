@@ -7,7 +7,10 @@
   reserved <- if (entry$kind == "directory") {
     .path_join_remote(path, unlist(entry$reserved, use.names = FALSE))
   }
-  raw <- .build_clear_raw_conflict(path, reserved)
+  # Pre-clear can leave a saved output absent from the checkout.
+  candidates <- if (entry$kind == "output") name
+  files <- .yml_files_get(candidates = candidates)
+  raw <- .build_clear_raw_conflict(path, reserved, files)
   if (length(raw)) {
     stop("overlaps raw input ", names(raw), " at ", raw)
   }
@@ -35,7 +38,7 @@
       stop("unknown metadata directory")
     }
   } else if (entry$kind == "output") {
-    if (!name %in% .build_files_outputs()) {
+    if (!name %in% .build_files_outputs(files)) {
       stop("no longer a declared output file")
     }
     .files_targets(name, root)
