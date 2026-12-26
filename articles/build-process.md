@@ -69,21 +69,13 @@ is a wrapper that accepts a `bump_component` argument:
 projr_build(bump_component = "patch", msg = "Release")
 ```
 
-Both follow a three-stage architecture:
+Both builds use the same phase names in the console and detailed log.
 
-    ┌─────────────┐
-    │  Pre-Build  │ ─── Preparation, validation, versioning
-    └──────┬──────┘
-           │
-           ▼
-    ┌─────────────┐
-    │    Build    │ ─── Document rendering and script execution
-    └──────┬──────┘
-           │
-           ▼
-    ┌─────────────┐
-    │ Post-Build  │ ─── Finalization, distribution, commits
-    └─────────────┘
+| Phase | What happens |
+|----|----|
+| Pre-execution | Validate settings, prepare inputs and set the version. |
+| Execution | Run the selected scripts, documents and pipelines. |
+| Post-execution | Finalize results and, for production builds, record and distribute them. |
 
 ------------------------------------------------------------------------
 
@@ -269,7 +261,7 @@ cannot replace a dependency lockfile. The detailed run log includes
 observations for later steps such as the post-build hook, after the
 build record is complete.
 
-### Stage 1: Pre-Build
+### Stage 1: Pre-execution
 
 #### Validation
 
@@ -479,7 +471,7 @@ Dangling links are skipped.
 
 ------------------------------------------------------------------------
 
-### Stage 2: Build
+### Stage 2: Execution
 
 #### Script selection
 
@@ -583,7 +575,7 @@ write.csv(results, file.path(out_dir, "results.csv"))
 
 ------------------------------------------------------------------------
 
-### Stage 3: Post-Build
+### Stage 3: Post-execution
 
 #### Artifact finalization
 

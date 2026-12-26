@@ -259,15 +259,13 @@ flowchart TD
 
 **Build Integration:**
 
-The destination send process is triggered during post-build operations:
+Production builds send files during post-execution.
 
-1.  **Pre-build** - Clear directories, hash input files
-2.  **Build** - Render documents and scripts
-3.  **Post-build** - Hash output files, commit the build, and push it
-    when configured
-4.  **Destination Send** - Upload to remotes (this workflow)
-5.  **Post-build Hooks** - Run `post` hooks on the completed build
-    version
+1.  **Pre-execution** prepares directories and hashes input files.
+2.  **Execution** runs the selected scripts, documents and pipelines.
+3.  **Post-execution** hashes outputs, commits the build and pushes it
+    when configured. It then uploads files to the selected destinations
+    and runs `post` hooks on the completed build version.
 
 For each selected destination and directory label, projr determines
 which version to compare, plans the file operations, and records the

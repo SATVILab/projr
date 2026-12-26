@@ -212,12 +212,12 @@ automatically normalized: - <code>"ccby"</code>, <code>"cc-by"</code> →
 <h3 id="build-time-behavior">Build-Time Behavior<a class="anchor" aria-label="anchor" href="#build-time-behavior"></a>
 </h3>
 <p>When licenses are configured in YAML:</p>
-<p><strong>Pre-build phase</strong> (input directories): - LICENSE files
-created/updated in <code>raw-data</code> and <code>cache</code>
+<p><strong>Pre-execution phase</strong> (input directories): - LICENSE
+files created/updated in <code>raw-data</code> and <code>cache</code>
 directories - Occurs in <strong>all builds</strong> (both dev and
 production) - Files <strong>always regenerated</strong> to match current
 configuration - Ensures consistency with project metadata</p>
-<p><strong>Post-build phase</strong> (output directories): - LICENSE
+<p><strong>Post-execution phase</strong> (output directories): - LICENSE
 files created in <code>output</code>, <code>docs</code>, and
 <code>data</code> directories<br>
 - Occurs only in <strong>production builds</strong> (not dev builds) -

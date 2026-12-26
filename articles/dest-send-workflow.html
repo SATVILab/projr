@@ -381,23 +381,19 @@ created.</p>
     style Stage2 fill:#fff9c4
     style Stage3 fill:#f3e5f5</code></pre>
 <p><strong>Build Integration:</strong></p>
-<p>The destination send process is triggered during post-build
-operations:</p>
+<p>Production builds send files during post-execution.</p>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Pre-build</strong> - Clear directories, hash input
-files</li>
+<strong>Pre-execution</strong> prepares directories and hashes input
+files.</li>
 <li>
-<strong>Build</strong> - Render documents and scripts</li>
+<strong>Execution</strong> runs the selected scripts, documents and
+pipelines.</li>
 <li>
-<strong>Post-build</strong> - Hash output files, commit the build,
-and push it when configured</li>
-<li>
-<strong>Destination Send</strong> - Upload to remotes (this
-workflow)</li>
-<li>
-<strong>Post-build Hooks</strong> - Run <code>post</code> hooks on
-the completed build version</li>
+<strong>Post-execution</strong> hashes outputs, commits the build
+and pushes it when configured. It then uploads files to the selected
+destinations and runs <code>post</code> hooks on the completed build
+version.</li>
 </ol>
 <p>For each selected destination and directory label, projr determines
 which version to compare, plans the file operations, and records the

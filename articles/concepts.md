@@ -138,20 +138,20 @@ milestone, or archive for posterity.
 
 #### Build phases
 
-Both build types follow the same phases:
+Both build types follow the same phases.
 
-1.  Run pre-build hooks
-2.  Commit to Git (if configured)
-3.  Bump version (final builds only)
-4.  In a production build, clear output directories if
-    `build.clear-output` or `PROJR_CLEAR_OUTPUT` asks for it
-5.  Hash input files for the manifest
-6.  Execute build scripts / render documents
-7.  Run post-output hooks
-8.  Hash output files, write manifest
-9.  Commit to Git (if configured)
-10. Distribute to remote destinations (final builds only)
-11. Run post-build hooks
+1.  **Pre-execution** prepares inputs and runs pre-build hooks.
+    Production builds also make the configured Git commit, bump the
+    version and hash the inputs.
+2.  **Execution** runs the selected scripts, documents and pipelines.
+3.  **Post-execution** runs post-output hooks. Production builds record
+    the results, commit changes and distribute files as configured.
+    Post-build hooks run last.
+
+Production builds clear final output directories during pre-execution
+with `build.clear-output: pre`. With `post`, they remove unchanged old
+outputs during post-execution before copying staged results. The default
+is `never`. Development builds never clear final output directories.
 
 ------------------------------------------------------------------------
 

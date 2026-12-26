@@ -205,22 +205,25 @@ milestone, or archive for posterity.</p>
 <div class="section level4">
 <h4 id="build-phases">Build phases<a class="anchor" aria-label="anchor" href="#build-phases"></a>
 </h4>
-<p>Both build types follow the same phases:</p>
+<p>Both build types follow the same phases.</p>
 <ol style="list-style-type: decimal">
-<li>Run pre-build hooks</li>
-<li>Commit to Git (if configured)</li>
-<li>Bump version (final builds only)</li>
-<li>In a production build, clear output directories if
-<code>build.clear-output</code> or <code>PROJR_CLEAR_OUTPUT</code> asks
-for it</li>
-<li>Hash input files for the manifest</li>
-<li>Execute build scripts / render documents</li>
-<li>Run post-output hooks</li>
-<li>Hash output files, write manifest</li>
-<li>Commit to Git (if configured)</li>
-<li>Distribute to remote destinations (final builds only)</li>
-<li>Run post-build hooks</li>
+<li>
+<strong>Pre-execution</strong> prepares inputs and runs pre-build
+hooks. Production builds also make the configured Git commit, bump the
+version and hash the inputs.</li>
+<li>
+<strong>Execution</strong> runs the selected scripts, documents and
+pipelines.</li>
+<li>
+<strong>Post-execution</strong> runs post-output hooks. Production
+builds record the results, commit changes and distribute files as
+configured. Post-build hooks run last.</li>
 </ol>
+<p>Production builds clear final output directories during pre-execution
+with <code>build.clear-output: pre</code>. With <code>post</code>, they
+remove unchanged old outputs during post-execution before copying staged
+results. The default is <code>never</code>. Development builds never
+clear final output directories.</p>
 <hr>
 </div>
 </div>

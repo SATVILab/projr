@@ -110,13 +110,13 @@ directories:
 
 When licenses are configured in YAML:
 
-**Pre-build phase** (input directories): - LICENSE files created/updated
-in `raw-data` and `cache` directories - Occurs in **all builds** (both
-dev and production) - Files **always regenerated** to match current
-configuration - Ensures consistency with project metadata
+**Pre-execution phase** (input directories): - LICENSE files
+created/updated in `raw-data` and `cache` directories - Occurs in **all
+builds** (both dev and production) - Files **always regenerated** to
+match current configuration - Ensures consistency with project metadata
 
-**Post-build phase** (output directories): - LICENSE files created in
-`output`, `docs`, and `data` directories  
+**Post-execution phase** (output directories): - LICENSE files created
+in `output`, `docs`, and `data` directories  
 - Occurs only in **production builds** (not dev builds) - Files
 generated fresh for each build
 
