@@ -1804,7 +1804,8 @@
         fn_add,
         path_dir_local,
         remote_dest_full,
-        replace = TRUE
+        replace = TRUE,
+        label = label
       )
     } else if (!is.null(remote_dest_full)) {
       .remote_final_rm(type, remote_dest_full)
@@ -1921,7 +1922,7 @@
     path_append_label,
     version
   )
-  .remote_file_add(type, remote_add, path_dir_local, fn_add)
+  .remote_file_add(type, remote_add, path_dir_local, fn_add, label = label)
   remote_add
 }
 

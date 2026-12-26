@@ -290,6 +290,7 @@ test_that("a same-length edit during upload cannot complete a split file", {
     dir,
     list(size = 65536, files = Inf, mode = "fixed")
   )
+  plan <- .gh_split_prepare(dir, plan, "raw.bin", NULL, dir)
   sent <- character()
   upload <- function(archive, extension) {
     sent <<- c(sent, extension)
@@ -302,7 +303,7 @@ test_that("a same-length edit during upload cannot complete a split file", {
     .gh_split_file(dir, "raw.bin", size, plan, dir, upload),
     "Changed split file"
   )
-  expect_true(length(sent) > 0L && all(sent == ".bin"))
+  expect_identical(sent, ".bin")
 })
 
 test_that("a split archive retries verified parts and joins beside the restore destination", {
@@ -460,7 +461,7 @@ test_that("split preflight checks path positions and rejects ambiguous archives"
     list(size = 4, files = Inf, mode = "fixed")
   )
   asset <- function(name) list(name = name)
-  check <- function(...) .gh_split_previous(list(...), "raw.zip", plan, dir)
+  check <- function(...) .gh_split_previous(list(...), "raw.zip", plan)
   expect_error(
     check(asset("raw.zip"), asset("raw.zip")),
     "Multiple release archives"
@@ -472,7 +473,112 @@ test_that("split preflight checks path positions and rejects ambiguous archives"
     "Conflicting release part"
   )
   expect_named(
-    check(asset("raw-part03of05.path"), asset("raw-part01of06.zip")),
-    "3"
+    check(
+      asset("raw-part03of05.path"),
+      asset("raw-part01of06.zip"),
+      asset("raw-part02of05.bin"),
+      asset("raw-part01of05.bin")
+    ),
+    c("3", "2", "1")
   )
+})
+
+test_that("a later split input cannot change while an earlier part uploads", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  repo <- "fixture/destination"
+  .test_local_github_releases(
+    "published",
+    repo = repo,
+    checkout_repo = "fixture/source"
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(
+      share = list(content = "raw-data", split = list(`max-size` = 128))
+    )
+    config$remotes$github <- list(share = list(repo = repo, tag = "published"))
+    .yml_set(config)
+    dir <- config$directories[["raw-data"]]$path
+    fs::dir_create(dir)
+    writeBin(as.raw(0:5), file.path(dir, "x.bin"))
+    later <- file.path(dir, "y.bin")
+    writeBin(as.raw(0:255), later)
+    send <- .gh_release_asset_upload_httr
+    local_mocked_bindings(.gh_release_asset_upload_httr = function(...) {
+      result <- send(...)
+      if (endsWith(list(...)$asset_name %||% "", "part01of04.zip")) {
+        writeBin(as.raw(255:0), later)
+      }
+      result
+    })
+    expect_error(
+      projr_build_patch("edited", project = project),
+      "Changed split file: y.bin"
+    )
+    assets <- .gh_read_release_all(repo, "published", NULL)$assets
+    expect_false(any(grepl("[.](bin|path)$", names(assets))))
+    withr::local_options(projr.github.split = list(`max-size` = 128))
+    expect_error(
+      .remote_file_add_github(
+        c("x.bin", "y.bin"),
+        dir,
+        c(tag = "published", fn = "raw-data.zip"),
+        replace = TRUE,
+        label = "raw-data"
+      ),
+      "changed after recording the manifest"
+    )
+  })
+})
+
+test_that("a later ZIP group or binary file must match the original split selection", {
+  dir <- withr::local_tempdir()
+  paths <- c("x.bin", "y.bin")
+  remote <- c(tag = "published", fn = "raw.zip")
+  withr::local_options(projr.github.split = list(`max-size` = 128))
+  .test_local_github_releases("published")
+  local_mocked_bindings(.gh_release_asset_upload_httr = function(...) {
+    writeBin(rev(bytes), file.path(dir, "y.bin"))
+  })
+  for (bytes in list(as.raw(0:5), as.raw(0:255))) {
+    for (path in paths) {
+      writeBin(bytes, file.path(dir, path))
+    }
+    expect_error(
+      .remote_file_add_github(paths, dir, remote, replace = TRUE),
+      "Changed split file: y.bin"
+    )
+  }
+})
+
+test_that("retry leaves a gap before conflicting later release parts untouched", {
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 128))
+  dir <- withr::local_tempdir()
+  remote <- c(tag = "published", fn = "raw.zip")
+  path <- file.path(dir, "x.bin")
+  writeBin(as.raw(0:255), path)
+  hash <- .gh_split_checksum(
+    .hash_file_batch(path, "cpp", "sha256"),
+    charToRaw("x.bin")
+  )
+  preload <- function(name, bytes) {
+    file <- file.path(dir, name)
+    writeBin(bytes, file)
+    .gh_release_asset_upload_httr("fixture/project", "published", file)
+  }
+  preload("raw-part02of03.bin", rep(as.raw(1), 128))
+  preload(paste0("raw-part03of03-", hash, ".path"), charToRaw("x.bin"))
+  assets <- function() {
+    .gh_read_release_all("fixture/project", "published", NULL)$assets
+  }
+  before <- assets()
+  expect_error(
+    .remote_file_add_github("x.bin", dir, remote, replace = TRUE),
+    "Conflicting release parts"
+  )
+  expect_identical(assets(), before)
 })

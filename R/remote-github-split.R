@@ -355,53 +355,133 @@
   invisible(merged)
 }
 
-.gh_split_write <- function(input, output, size, state) {
-  dest <- file(output, "wb")
-  on.exit(close(dest))
+# Pin every file before the first upload. A merged archive may also contain
+# retained remote files that are outside this build's selection.
+.gh_split_prepare <- function(dir, plan, selected, label, stage) {
+  paths <- unlist(plan$groups, use.names = FALSE)
+  if (length(paths)) {
+    hashes <- .hash_file_batch(.gh_split_source(dir, paths), "cpp", "sha256")
+    plan$hashes <- stats::setNames(hashes, paths)
+  }
+  plan$checks <- stats::setNames(
+    vapply(plan$paths, function(path) tempfile(tmpdir = stage), ""),
+    plan$paths
+  )
+  for (i in seq_along(plan$paths)) {
+    path <- plan$paths[[i]]
+    plan$hashes[[path]] <- .gh_split_file(
+      dir,
+      path,
+      plan$sizes[[i]],
+      plan,
+      stage
+    )
+  }
+  if (!is.null(label)) {
+    rows <- .dsl_get_manifest_source(label)
+    expected <- stats::setNames(rows$hash, rows$fn)[selected]
+    actual <- .restore_build_hashes(
+      dir,
+      hashing = list(),
+      expected = expected,
+      only = selected
+    )
+    if (!identical(actual, expected[names(actual)])) {
+      stop(
+        "Split files changed after recording the manifest for ",
+        label,
+        call. = FALSE
+      )
+    }
+  }
+  plan
+}
+
+.gh_split_finish <- function(state) {
+  paste(format(sha256_stream_cpp(state, raw(), TRUE)), collapse = "")
+}
+
+# Check the actual ZIP contents without staging a second copy of the group.
+.gh_split_check_zip <- function(archive, paths, hashes) {
+  entries <- utils::unzip(archive, list = TRUE)
+  if (anyDuplicated(entries$Name) || !setequal(entries$Name, paths)) {
+    stop("Changed split ZIP file list.", call. = FALSE)
+  }
+  for (i in seq_along(entries$Name)) {
+    path <- entries$Name[[i]]
+    input <- unz(archive, path, "rb")
+    state <- tryCatch(
+      .gh_split_read(input, NULL, entries$Length[[i]], raw()),
+      finally = close(input)
+    )
+    if (!identical(.gh_split_finish(state), hashes[[path]])) {
+      stop("Changed split file: ", path, call. = FALSE)
+    }
+  }
+}
+
+.gh_split_read <- function(input, output, size, state) {
+  if (!is.null(output)) {
+    dest <- file(output, "wb")
+    on.exit(close(dest))
+  }
   while (size > 0) {
     bytes <- readBin(input, "raw", min(size, 1024^2))
     if (!length(bytes)) {
       stop("Short read while splitting a file.", call. = FALSE)
     }
     state <- sha256_stream_cpp(state, bytes, FALSE)
-    writeBin(bytes, dest)
+    if (!is.null(output)) {
+      writeBin(bytes, dest)
+    }
     size <- size - length(bytes)
   }
   state
 }
 
-.gh_split_file <- function(dir, path, size, plan, stage, upload) {
+.gh_split_file <- function(dir, path, size, plan, stage, upload = NULL) {
   source <- .gh_split_source(dir, path)
   if (file.size(source) != size) {
     stop("Invalid or changed split file: ", path, call. = FALSE)
   }
   bytes <- charToRaw(path)
-  initial <- .hash_file_batch(source, "cpp", "sha256")
+  # Keep only a 32-byte cumulative checksum per part on disk. Check it
+  # before sending any bytes that could otherwise block a later retry.
+  preparing <- is.null(upload)
+  checks <- file(plan$checks[[path]], if (preparing) "wb" else "rb")
+  on.exit(close(checks))
   state <- raw()
   input <- file(source, "rb")
-  on.exit(close(input))
-  output <- tempfile(tmpdir = stage)
+  on.exit(close(input), add = TRUE)
+  output <- if (!preparing) tempfile(tmpdir = stage)
   limit <- plan$limit
   if (plan$mode == "even" && size > limit) {
     limit <- ceiling(size / ceiling(size / limit))
   }
   while (size > 0) {
     n <- min(size, limit)
-    state <- .gh_split_write(input, output, n, state)
-    if (file.size(output) != n) {
-      stop("Short write splitting ", path, call. = FALSE)
+    state <- .gh_split_read(input, output, n, state)
+    checkpoint <- sha256_stream_cpp(state, raw(), TRUE)
+    if (preparing) {
+      writeBin(checkpoint, checks)
+    } else {
+      if (!identical(checkpoint, readBin(checks, "raw", 32L))) {
+        stop("Changed split file: ", path, call. = FALSE)
+      }
+      if (file.size(output) != n) {
+        stop("Short write splitting ", path, call. = FALSE)
+      }
+      upload(output, ".bin")
     }
-    upload(output, ".bin")
     size <- size - n
   }
-  streamed <- paste(
-    format(sha256_stream_cpp(state, raw(), TRUE)),
-    collapse = ""
-  )
-  if (!identical(initial, streamed) || length(readBin(input, "raw", 1))) {
+  if (length(readBin(input, "raw", 1))) {
     stop("Changed split file: ", path, call. = FALSE)
   }
-  hash <- .gh_split_checksum(streamed, bytes)
+  if (preparing) {
+    return(.gh_split_finish(state))
+  }
+  hash <- .gh_split_checksum(plan$hashes[[path]], bytes)
   while (length(bytes)) {
     index <- seq_len(min(length(bytes), plan$limit))
     writeBin(bytes[index], output)
@@ -412,7 +492,7 @@
 
 # Readers identify a part by archive, count and index, regardless of its
 # extension. Check occupied positions before removing or uploading anything.
-.gh_split_previous <- function(assets, name, plan, dir) {
+.gh_split_previous <- function(assets, name, plan) {
   filenames <- vapply(assets, `[[`, "", "name")
   if (sum(filenames == name) > 1L) {
     stop("Multiple release archives named ", name, ".", call. = FALSE)
@@ -426,7 +506,13 @@
   )]
   previous <- assets[members]
   indices <- as.numeric(sub(pattern, "\\2", filenames[members]))
-  if (anyDuplicated(indices) || any(indices < 1 | indices > plan$count)) {
+  # Sequential uploads can only leave a prefix. Filling a gap could make
+  # unchecked later parts appear to form a complete archive.
+  if (
+    anyDuplicated(indices) ||
+      length(indices) > plan$count ||
+      !setequal(indices, seq_along(indices))
+  ) {
     stop("Conflicting release parts for ", name, call. = FALSE)
   }
   for (i in seq_along(indices)) {
@@ -441,7 +527,7 @@
         ".path"
       } else {
         path <- plan$paths[[file]]
-        hash <- .hash_file_batch(.gh_split_source(dir, path), "cpp", "sha256")
+        hash <- plan$hashes[[path]]
         paste0("-", .gh_split_checksum(hash, charToRaw(path)), ".path")
       }
     }
@@ -467,7 +553,7 @@
   .assert_directory_labels(name)
   scope <- .pub_github_scope(repo, tag, api_url, token)
   assets <- .remote_get_info_github_httr(repo, tag, api_url, token)
-  occupied <- .gh_split_previous(assets, name, plan, dir)
+  occupied <- .gh_split_previous(assets, name, plan)
   existing <- Find(function(x) identical(x$name, name), assets)
   if (!is.null(existing)) {
     .pub_github_backup(scope, name)
@@ -517,7 +603,10 @@
   }
   for (i in seq_along(plan$groups)) {
     part <- .gh_split_part_names(name, plan$count, i)
-    upload(.zip_file(plan$groups[[i]], dir, part, stage), ".zip")
+    group <- plan$groups[[i]]
+    archive <- .zip_file(group, dir, part, stage)
+    .gh_split_check_zip(archive, group, plan$hashes)
+    upload(archive, ".zip")
   }
   for (i in seq_along(plan$paths)) {
     .gh_split_file(dir, plan$paths[[i]], plan$sizes[[i]], plan, stage, upload)

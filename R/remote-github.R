@@ -805,7 +805,8 @@
   remote,
   api_url = NULL,
   token = NULL,
-  replace = FALSE
+  replace = FALSE,
+  label = NULL
 ) {
   .assert_chr_min(fn, TRUE)
   .assert_given_full(remote)
@@ -817,6 +818,7 @@
   if (!length(fn)) {
     return(invisible(FALSE))
   }
+  selected <- fn
   if (
     !replace && .remote_final_check_exists_direct_github(remote, api_url, token)
   ) {
@@ -831,6 +833,7 @@
   if (!is.null(settings)) {
     plan <- .gh_split_plan(fn, path_dir_local, settings)
     if (plan$count > 1L || length(plan$paths)) {
+      plan <- .gh_split_prepare(path_dir_local, plan, selected, label, stage)
       return(.gh_split_upload(
         repo,
         tag,
