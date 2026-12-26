@@ -43,10 +43,9 @@
   if (!length(profile)) {
     profile <- selection$default
   }
-  profiles <- trimws(unlist(strsplit(
+  profiles <- unique(unlist(strsplit(
     unlist(profile, use.names = FALSE) %||% character(),
-    ",",
-    fixed = TRUE
+    "[ ,]+"
   )))
   groups <- selection$group
   if (length(groups) && is.character(groups[[1L]])) {
@@ -56,7 +55,7 @@
     if (!any(profiles %in% unlist(group))) profiles <- c(profiles, group[[1L]])
   }
   paths <- character()
-  for (name in rev(profiles)) {
+  for (name in rev(profiles[nzchar(profiles)])) {
     if (grepl("[/\\\\]|[[:cntrl:]]", name)) {
       stop(
         "Quarto profile names must be single filename components.",
@@ -75,11 +74,18 @@
   .yml_merge(base, settings, NULL, parents = "quarto-project")
 }
 
-# Only project input lists need Quarto's additive merge for read-only planning.
+# Profile selections and project input lists need Quarto's additive merge for read-only planning.
 .quarto_native <- function(layers) {
   config <- layers$base
   for (layer in layers$layers) {
     merged <- .quarto_merge(config, layer)
+    for (key in c("default", "group")) {
+      previous <- config$profile[[key]]
+      current <- layer$profile[[key]]
+      if (is.list(previous) || is.list(current)) {
+        merged$profile[[key]] <- unique(c(as.list(previous), as.list(current)))
+      }
+    }
     merged$project$render <- c(config$project$render, layer$project$render)
     merged$book$chapters <- c(config$book$chapters, layer$book$chapters)
     merged$book$appendices <- c(config$book$appendices, layer$book$appendices)
@@ -98,7 +104,7 @@
   selected <- as.list(scripts)
   for (entry in Filter(is.list, chapters)) {
     if (!is.null(entry$href)) {
-      at <- which(scripts == entry$href)
+      at <- which(.build_path_excluded(scripts, entry$href))
       if (length(at)) selected[[at]] <- entry
     }
     if (!length(entry$chapters)) {
@@ -111,14 +117,17 @@
     } else {
       introduction <- NULL
     }
-    positions <- which(scripts %in% members)
+    positions <- which(.build_path_excluded(scripts, members))
     if (!length(positions)) {
       next
     }
     for (run in split(positions, cumsum(c(TRUE, diff(positions) != 1L)))) {
       files <- scripts[run]
       if (length(introduction)) {
-        if (files[[1L]] != introduction || length(files) == 1L) {
+        if (
+          !.build_path_excluded(files[[1L]], introduction) ||
+            length(files) == 1L
+        ) {
           next
         }
         files <- files[-1L]
@@ -139,8 +148,11 @@
   switch(
     config$project$type %||% "default",
     book = {
-      appendices <- unlist(config$book$appendices, use.names = FALSE)
-      chapters <- scripts[!.build_path_excluded(scripts, appendices)]
+      retained <- unlist(
+        config$book[c("appendices", "references")],
+        use.names = FALSE
+      )
+      chapters <- scripts[!.build_path_excluded(scripts, retained)]
       list(
         book = list(chapters = .quarto_chapters(config$book$chapters, chapters))
       )
@@ -221,4 +233,74 @@
       }
     )
   )
+}
+
+# Inspection sees the authored output directory until the build stages it.
+.quarto_inspect_matches_build <- function(profile) {
+  is.null(.yml_get(NULL)[["quarto-project"]]) &&
+    (!.build_docs_collect() ||
+      is.null(.build_quarto_project_config(profile)$project[["output-dir"]]))
+}
+
+# Quarto subtracts excluded entries before walking any selected directories.
+.quarto_render_files <- function(render, candidates) {
+  root <- .path_get()
+  if (any(grepl("[?*+@!][(]", render))) {
+    stop(
+      "Cannot check extended Quarto render patterns. Use explicit paths or simple globs.",
+      call. = FALSE
+    )
+  }
+  if (!any(grepl("[*?{[]|^!", render))) {
+    paths <- .path_resolve_root(sub("^/", "", render))
+    if (!any(dir.exists(paths))) {
+      return(unique(as.character(paths[file.exists(paths)])))
+    }
+  }
+  files <- as.character(fs::path_rel(candidates, start = root))
+  dirs <- unique(dirname(files))
+  while (length(setdiff(dirname(dirs), dirs))) {
+    dirs <- union(dirs, dirname(dirs))
+  }
+  entries <- c(files, setdiff(dirs, "."))
+  match_pattern <- function(pattern) {
+    negative <- startsWith(pattern, "!")
+    pattern <- sub("^!", "", pattern)
+    anchored <- grepl("^([.]/|/)", pattern)
+    pattern <- sub("^([.]/|/)", "", pattern)
+    glob <- grepl("[*?{[]", pattern)
+    if (!negative && !glob) {
+      literal <- .path_resolve_root(pattern)
+      if (!file.exists(literal)) {
+        return(character())
+      }
+      return(as.character(fs::path_rel(literal, start = root)))
+    }
+    if (endsWith(pattern, "/") || dir.exists(.path_resolve_root(pattern))) {
+      pattern <- paste0(sub("/$", "", pattern), "/**/*")
+    }
+    if (!anchored && !startsWith(pattern, "**/")) {
+      pattern <- paste0("**/", pattern)
+    }
+    entries[grepl(.source_glob_regex(pattern, extended = TRUE), entries)]
+  }
+  matches <- lapply(render, match_pattern)
+  negative <- startsWith(render, "!")
+  selected <- setdiff(unlist(matches[!negative]), unlist(matches[negative]))
+  paths <- unlist(
+    lapply(selected, function(entry) {
+      if (entry == ".") {
+        return(files)
+      }
+      if (entry %in% dirs) {
+        return(files[startsWith(files, paste0(entry, "/"))])
+      }
+      entry
+    }),
+    use.names = FALSE
+  )
+  if (!length(paths)) {
+    return(character())
+  }
+  as.character(.path_resolve_root(unique(paths)))
 }

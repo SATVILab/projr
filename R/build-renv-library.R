@@ -342,7 +342,7 @@
   # would use the wrong input list and miss retained appendices.
   if (
     is_project &&
-      (!full_project || !is.null(.yml_get(NULL)[["quarto-project"]]))
+      (!full_project || !.quarto_inspect_matches_build(profile))
   ) {
     inspect <- FALSE
   }

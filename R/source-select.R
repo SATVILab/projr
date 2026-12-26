@@ -82,12 +82,31 @@
 
 # `*` and `?` match within one path segment; `**` matches any number of
 # segments. Names starting with "." match too.
-.source_glob_regex <- function(pattern) {
+.source_glob_regex <- function(pattern, extended = FALSE) {
+  braces <- 0L
   out <- character()
   i <- 1L
   chars <- strsplit(pattern, "", fixed = TRUE)[[1L]]
   while (i <= length(chars)) {
     char <- chars[[i]]
+    if (extended && char == "[") {
+      end <- i + match("]", chars[-seq_len(i)])
+      if (is.na(end)) {
+        stop("Unclosed character class in render pattern: ", pattern)
+      }
+      if (chars[[i + 1L]] == "!") {
+        chars[[i + 1L]] <- "^"
+      }
+      out <- c(out, paste(chars[i:end], collapse = ""))
+      i <- end + 1L
+      next
+    }
+    if (extended && (char == "{" || (braces && char %in% c(",", "}")))) {
+      braces <- braces + (char == "{") - (char == "}")
+      out <- c(out, switch(char, "{" = "(", "," = "|", "}" = ")"))
+      i <- i + 1L
+      next
+    }
     if (char == "*" && i < length(chars) && chars[[i + 1L]] == "*") {
       # `**/` also matches no folder at all.
       if (i + 1L < length(chars) && chars[[i + 2L]] == "/") {

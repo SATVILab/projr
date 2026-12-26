@@ -232,59 +232,33 @@
 
 .build_quarto_project_files <- function(yml) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
-  if (
-    identical(yml$project$type, "manuscript") &&
-      !is.null(yml$manuscript$notebooks)
-  ) {
-    notebooks <- vapply(
-      yml$manuscript$notebooks,
-      function(x) if (is.list(x)) x$notebook else x,
-      ""
-    )
+  if (identical(yml$project$type, "manuscript")) {
     article <- yml$manuscript$article %||%
       if (file.exists(.path_get("index.qmd"))) "index.qmd" else "index.ipynb"
-    return(as.character(.path_resolve_root(c(article, notebooks))))
+    if (is.null(yml$manuscript$notebooks)) {
+      yml$project$type <- "default"
+      inputs <- .build_quarto_project_files(yml)
+    } else {
+      notebooks <- vapply(
+        yml$manuscript$notebooks,
+        function(x) if (is.list(x)) x$notebook else x,
+        ""
+      )
+      inputs <- if (length(notebooks)) .path_resolve_root(notebooks)
+    }
+    return(unique(as.character(c(.path_resolve_root(article), inputs))))
   }
   if (!is.null(yml$project$render) && !identical(yml$project$type, "book")) {
     if (!length(render)) {
       return(character())
     }
-    # A bare filename glob matches at any depth in Quarto. A leading
-    # directory (including ./) anchors the pattern to the project root.
-    bare <- !grepl("/", render, fixed = TRUE) & grepl("[*?]", render)
-    render[bare] <- sub("^(!?)", "\\1**/", render[bare])
-    defaults <- yml
-    defaults$project$render <- NULL
-    candidates <- if (any(grepl("**", render, fixed = TRUE))) {
-      .build_quarto_project_files(defaults)
-    }
-    expand <- function(patterns) {
-      if (!length(patterns)) {
-        return(character())
-      }
-      as.character(unique(unlist(
-        lapply(patterns, function(p) {
-          full <- .path_resolve_root(p)
-          if (file.exists(full)) {
-            return(full)
-          }
-          if (grepl("**", p, fixed = TRUE)) {
-            rel <- fs::path_rel(candidates, start = .path_get())
-            return(candidates[grepl(.source_glob_regex(p), rel)])
-          }
-          Sys.glob(full)
-        }),
-        use.names = FALSE
-      )))
-    }
-    inc <- expand(render[!startsWith(render, "!")])
-    exc <- expand(sub("^!", "", render[startsWith(render, "!")]))
-    return(setdiff(inc, exc))
+    yml$project$render <- NULL
+    return(.quarto_render_files(render, .build_quarto_project_files(yml)))
   }
   book <- c(
     as.character(unlist(yml$book$chapters, use.names = FALSE)),
-    as.character(unlist(yml$book$appendices, use.names = FALSE)),
-    as.character(unlist(yml$book$references, use.names = FALSE))
+    as.character(unlist(yml$book$references, use.names = FALSE)),
+    as.character(unlist(yml$book$appendices, use.names = FALSE))
   )
   book <- book[grepl("\\.(qmd|rmd|ipynb|md)$", book, ignore.case = TRUE)]
   if (length(book)) {
@@ -293,7 +267,13 @@
   root <- .path_get()
   directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
   directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
-  output_dir <- yml$project[["output-dir"]]
+  # Collection redirects Quarto to staging. The authored output directory
+  # is then eligible for discovery and may contain sources we must protect.
+  output_dir <- if (.build_docs_collect()) {
+    .dir_get_label_staged_path("docs")
+  } else {
+    yml$project[["output-dir"]]
+  }
   if (.is_string(output_dir)) {
     out_resolved <- .path_resolve_links(
       .path_resolve_root(output_dir),
@@ -312,20 +292,28 @@
       )
     ]
   }
-  inputs <- c(
-    .scripts_get_inc_all_qmd(),
-    .scripts_get_inc_all_rmd(),
-    .scripts_get_inc_all_notebooks(),
+  documents <- function(paths, recursive) {
     list.files(
-      directories,
-      pattern = "\\.(qmd|rmd|ipynb|md)$",
+      paths,
+      pattern = "[.](qmd|rmd|ipynb|md)$",
       ignore.case = TRUE,
       full.names = TRUE,
-      recursive = TRUE
+      recursive = recursive
     )
+  }
+  inputs <- c(documents(root, FALSE), documents(directories, TRUE))
+  if (length(inputs) && .is_string(output_dir)) {
+    inputs <- inputs[
+      !fs::path_has_parent(inputs, .path_resolve_root(output_dir))
+    ]
+  }
+  # Quarto omits hidden paths and repository guidance during discovery.
+  hidden <- grepl("(^|/)_", fs::path_rel(inputs, start = root))
+  guidance <- grepl(
+    "^README[.][Rrq]?md$|^(AGENTS|CLAUDE)([.]local)?[.]md$|[.]llms[.]md$",
+    basename(inputs)
   )
-  # Quarto skips README documents and underscore-prefixed files by default.
-  inputs[!grepl("^(_|README[.][Rrq]?md$)", basename(inputs))]
+  inputs[!hidden & !guidance]
 }
 
 .build_path_excluded <- function(paths, excluded, root = .path_get()) {
@@ -357,7 +345,7 @@
     project_docs <- if (
       inspect_quarto &&
         is.null(scripts) &&
-        is.null(.yml_get(NULL)[["quarto-project"]])
+        .quarto_inspect_matches_build(quarto_profile)
     ) {
       .build_quarto_project_sources(quarto_profile)
     } else {

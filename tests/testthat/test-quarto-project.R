@@ -39,7 +39,7 @@ test_that("quarto-project preserves singleton sequences and replaces inherited l
       "index.qmd",
       list(
         part = "Results",
-        chapters = list("first.qmd", "second.qmd", "draft.qmd")
+        chapters = list("./first.qmd", "second.qmd", "draft.qmd")
       )
     )
     expect_identical(
@@ -246,7 +246,12 @@ test_that("generated books stage the selected chapters and restore files on erro
     expect_setequal(docs(), c("index.html", "results.html", "appendix.html"))
     expect_false(dir.exists("print-site"))
     expect_identical(bytes(), before)
-    selection <- c("index.qmd", "appendix.qmd")
+    writeLines("# References", "references.qmd")
+    writeLines(
+      "quarto-project: {book: {references: references.qmd}}",
+      "_projr-local.yml"
+    )
+    selection <- c("index.qmd", "references.qmd", "appendix.qmd")
     expect_identical(
       basename(.build_document_sources(.engines_get(selection), "print")),
       selection
@@ -260,13 +265,10 @@ test_that("generated books stage the selected chapters and restore files on erro
       file.path(projr_path_get_dir("docs", staged = TRUE), "index.html"),
       warn = FALSE
     )
-    expect_equal(
-      sum(grepl(
-        'href="[^"]*appendix.html"[^>]*class="sidebar-item-text',
-        page
-      )),
-      1L
-    )
+    for (name in c("references", "appendix")) {
+      link <- paste0('href="[^"]*', name, '.html"[^>]*class="sidebar-item-text')
+      expect_equal(sum(grepl(link, page)), 1L)
+    }
     expect_identical(bytes(), before)
     writeLines("dev: {hooks: {post-output: fail.R}}", "_projr-local.yml")
     writeLines("stop('failed after rendering')", "fail.R")
@@ -423,5 +425,154 @@ test_that("Quarto keeps a pre-hook file and local profile when overriding includ
     }
     restore()
     expect_identical(bytes(), before)
+  })
+})
+
+test_that("Quarto checks protect documents before production clears collected outputs", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("pages")
+    dir.create("docs/pages", recursive = TRUE)
+    writeLines("# Public", "pages/public.qmd")
+    writeLines("# Keep", "docs/pages/source.qmd")
+    base <- c(
+      "build: {git: false, clear-output: pre}",
+      "directories: {docs: {path: docs}}"
+    )
+    for (config in c(
+      "render: ['pages/*.qmd']",
+      "render: ['[st]ource.qmd']",
+      "render: ['{source,public}.qmd']",
+      "render: ['*.{qmd,md}']",
+      "output-dir: docs"
+    )) {
+      project <- paste0("project: {type: website, ", config, "}")
+      for (native in c(FALSE, TRUE)) {
+        writeLines(
+          c(base, if (!native) paste0("quarto-project: {", project, "}")),
+          "_projr.yml"
+        )
+        if (native) {
+          writeLines(project, "_quarto.yml")
+        }
+        expect_error(projr_build_plan("patch"), "overlap|docs/pages/source.qmd")
+        expect_error(
+          projr_build_patch(project = root, msg = "Protect source"),
+          "overlap|docs/pages/source.qmd"
+        )
+        expect_identical(readLines("docs/pages/source.qmd"), "# Keep")
+        if (native) unlink("_quarto.yml")
+      }
+    }
+  })
+})
+
+test_that("Quarto globs search at every depth unless anchored", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    dir.create("pages/sub", recursive = TRUE)
+    dir.create("docs/pages", recursive = TRUE)
+    files <- c(
+      "pages/a.qmd",
+      "pages/sub/a.qmd",
+      "docs/pages/a.qmd",
+      "index.qmd",
+      "docs/index.qmd"
+    )
+    file.create(files)
+    check <- function(pattern, which) {
+      inputs <- .build_quarto_project_files(list(
+        project = list(render = pattern)
+      ))
+      expect_setequal(
+        as.character(fs::path_rel(inputs)),
+        files[which]
+      )
+    }
+    check("pages/*.qmd", c(1, 3))
+    check("./pages/*.qmd", 1)
+    check("/pages/*.qmd", 1)
+    check("pages/a.qmd", 1)
+    check("index.qmd", 4)
+    check("pages", 1:2)
+    check("pages/", 1:2)
+    check("pages/**/*.qmd", 1:3)
+    check("*/a.qmd", 1:3)
+    check("!pages/*.qmd", integer())
+    check(c("**/*.qmd", "!pages/*.qmd"), c(2, 4, 5))
+    check(c("**/*.qmd", "!./pages/*.qmd"), 2:5)
+    check(c("*.qmd", "!index.qmd"), 1:3)
+    check(c("pages", "!pages/sub/a.qmd"), 1:2)
+    check("[ab].qmd", 1:3)
+    check("{a,b}.qmd", 1:3)
+    check("[!a]*.qmd", 4:5)
+    files <- c(files, "read.md")
+    file.create("read.md", "AGENTS.md")
+    check("*.md", 6)
+    expect_error(check("@(a|b).qmd", 1:3), "extended Quarto render")
+    check("*.{qmd,md}", 1:6)
+  })
+})
+
+test_that("native profile arrays and space-separated defaults protect raw inputs", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "build: {docs-collect: false}",
+        "directories: {raw-data: {path: source-data}}",
+        "quarto-project: {project: {type: website, render: [index.qmd]}}"
+      ),
+      "_projr.yml"
+    )
+    writeLines("profile: {default: [beta]}", "additional.yml")
+    writeLines(
+      "project: {output-dir: source-data, render: [draft.qmd]}",
+      "_quarto-alpha.yml"
+    )
+    writeLines("project: {output-dir: public-site}", "_quarto-beta.yml")
+    file.create("index.qmd", "draft.qmd")
+    dir.create("source-data")
+    writeLines("original", "source-data/sentinel")
+    for (config in list(
+      c("profile: {default: [alpha]}", "metadata-file: additional.yml"),
+      "profile: {default: 'alpha beta'}"
+    )) {
+      writeLines(config, "_quarto.yml")
+      expect_error(projr_build_plan("dev"), "overlaps raw input")
+      expect_error(projr_build_dev(project = root), "overlaps raw input")
+      expect_identical(readLines("source-data/sentinel"), "original")
+    }
+    unlink("_quarto.yml")
+    local_mocked_bindings(.build_quarto_project_inspect = function(...) {
+      list(config = list(project = list(`output-dir` = "source-data")))
+    })
+    expect_error(
+      .build_native_project_check("quarto_project", list(), inspect = TRUE),
+      "overlaps raw input"
+    )
+  })
+})
+
+test_that("manuscript articles remain protected alongside discovered notebooks", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "directories: {docs: {path: docs}}",
+        "quarto-project: {project: {type: manuscript, render: [notebook.qmd]}, manuscript: {article: docs/paper.qmd}}"
+      ),
+      "_projr.yml"
+    )
+    dir.create("docs")
+    file.create("notebook.qmd", "docs/paper.qmd")
+    expect_error(projr_build_plan("patch"), "overlap|docs/paper.qmd")
+    config <- .build_quarto_project_config()
+    config$project$render <- c("docs/paper.qmd", "notebook.qmd")
+    expect_identical(
+      basename(.build_quarto_project_files(config)),
+      c("paper.qmd", "notebook.qmd")
+    )
   })
 })

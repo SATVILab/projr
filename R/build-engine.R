@@ -13,7 +13,7 @@
     )
   } else {
     if (engine %in% c("bookdown", "quarto_project")) {
-      .build_native_project_check(engine, args_engine, scripts)
+      .build_native_project_check(engine, args_engine, scripts, inspect = TRUE)
     }
     if (engine %in% c("bookdown", "quarto_project") && length(scripts)) {
       .cli_debug(

@@ -490,6 +490,12 @@ earlier sequences. Quarto validates the resulting project. For a website,
 put `project: {type: website}` and `website` settings such as `navbar`
 under the same `quarto-project` key.
 
+In `project.render`, `"pages/*.qmd"` matches pages at any depth. Use
+`"./pages/*.qmd"` to restrict the match to the top-level `pages` directory.
+Projr checks selected inputs before clearing outputs. Use `"{a,b}.qmd"`
+or explicit paths for alternatives. The preview cannot check extended
+patterns such as `"@(a|b).qmd"` and stops if it encounters one.
+
 Use a quoted step to place the configured project between scripts.
 
 ```yaml
@@ -510,7 +516,8 @@ Here `prepare.R` and `check-data.R` run first. Quarto builds `intro.qmd` and
 `results.qmd` together when the selection reaches `results.qmd`. Then
 `summarise.R` runs. Explicit selections replace `project.render` for websites
 and default projects. For books they replace `book.chapters` in the selected
-order, retaining parts around adjacent chapters and keeping `book.appendices`.
+order, retaining parts around adjacent chapters and keeping both
+`book.references` and `book.appendices`.
 For manuscripts the configured article remains the article if selected.
 Otherwise the first selected document becomes the article. The remaining
 documents are notebooks. Bookdown uses `rmd_files`. Projr keeps the selection

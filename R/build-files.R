@@ -142,11 +142,12 @@
   invisible(NULL)
 }
 
-.build_native_project_output <- function(engine, options) {
+.build_native_project_output <- function(engine, options, project = NULL) {
   if (engine == "bookdown") {
     path <- options$output_dir %||% .yml_bd_get_output_dir() %||% "_book"
   } else {
-    project <- .build_quarto_project_config(options$profile)$project
+    project <- project %||%
+      .build_quarto_project_config(options$profile)$project
     path <- project[["output-dir"]] %||%
       switch(
         project$type %||% "default",
@@ -168,11 +169,22 @@
 
 # A native site or book renderer can replace its entire output directory.
 # Validate that target before hooks and again just before handing it over.
-.build_native_project_check <- function(engine, options, inputs = character()) {
+.build_native_project_check <- function(
+  engine,
+  options,
+  inputs = character(),
+  inspect = FALSE
+) {
   if (.build_docs_collect()) {
     return(invisible(NULL))
   }
-  path <- .build_native_project_output(engine, options)
+  # Only execution can inspect the final YAML after overrides and hooks.
+  actual <- NULL
+  if (inspect && engine == "quarto_project") {
+    actual <- .build_quarto_project_inspect(options$profile)
+    inputs <- c(inputs, actual$files$input)
+  }
+  path <- .build_native_project_output(engine, options, actual$config$project)
   if (is.null(path)) {
     return(invisible(NULL))
   }
