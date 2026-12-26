@@ -227,7 +227,7 @@ to validate the active configuration.
 
 ### Choosing the checkout for a build
 
-The first interactive build names the full project root and asks once for
+By default the first interactive build names the full project root and asks once for
 permission to run its scripts and hooks, modify or clear files, install
 dependencies when enabled, push Git commits, or publish to remotes. Some
 external directories require separate approval through `projr_path_allow()`.
@@ -238,7 +238,16 @@ leaves initialization intact and defers approval to the first build. A fresh
 clone or existing checkout at another path still prompts once, even if it
 contains the same `_projr.yml`.
 
-For unattended builds, pass the root of the checkout as `project`. Use
+Use `projr_build_dev(approve = TRUE)` from the checkout root to approve a
+single build, interactively or in a script. The same option works with
+`projr_build()` and the patch, minor and major helpers. From another
+directory, also pass the checkout root as `project`. This skips the checkout
+prompt and leaves saved approvals unchanged. A one-off development build
+grants no permission for a later production build. Checks for external
+directories, recovery and publication still apply.
+
+With the default `approve = FALSE`, unattended builds can use a saved
+approval or pass the root of the checkout as `project`. Use
 `projr_build(project = ".", archive_github = TRUE)` when the job starts
 at that root, or pass the path to the root from another working directory.
 The explicit path authorizes this invocation. Git and remote destinations

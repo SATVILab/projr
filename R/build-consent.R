@@ -35,8 +35,10 @@
 .build_prepare_project <- function(
   project,
   initialize = TRUE,
-  defer_writes = FALSE
+  defer_writes = FALSE,
+  approve = FALSE
 ) {
+  .assert_flag(approve, TRUE)
   checkout <- .build_checkout(project, initialize)
   root <- checkout$root
   start <- checkout$start
@@ -48,7 +50,7 @@
   }
   interactive <- .build_is_interactive()
   explicit <- !is.null(project)
-  if (!interactive && explicit && start != root) {
+  if (start != root && (approve || (!interactive && explicit))) {
     stop(
       "The project root is ",
       root,
@@ -58,7 +60,7 @@
       call. = FALSE
     )
   }
-  if (interactive || !explicit) {
+  if (!approve && (interactive || !explicit)) {
     marker <- .build_project_approval_file(root)
     if (is.null(marker) || !utils::file_test("-f", marker)) {
       if (!interactive) {
