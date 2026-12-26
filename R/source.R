@@ -410,7 +410,7 @@ projr_source <- function(
       }
       next
     }
-    ws <- file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", id))
+    ws <- tempfile("discover-", tmpdir = workspace)
     fs::dir_create(ws)
     resolved[[id]] <- tryCatch(
       .get_resolve(
@@ -516,7 +516,7 @@ projr_source <- function(
     remote <- .source_plan_remote(
       sources[[ref]],
       ref,
-      file.path(workspace, gsub("[^A-Za-z0-9_-]", "_", ref)),
+      tempfile("source-", tmpdir = workspace),
       stage,
       reads
     )
@@ -849,6 +849,7 @@ projr_source <- function(
     .source_from(source, labels),
     reads
   )
+  resolved$reads <- reads
   store <- resolved[["sources"]][[1L]]
   version <- resolved[["version"]]
   explicit <- isTRUE(source[["explicit"]])
@@ -869,17 +870,10 @@ projr_source <- function(
         "{ref} last published {from} in {label_version}; using it for build {version}."
       )
     }
-    label_archive <- if (source$type == "project" && label_version != version) {
-      .source_project_label(
-        source,
-        resolved,
-        from,
-        label_version,
-        workspace,
-        reads
-      )
-    } else {
-      resolved
+    if (
+      label_version != version && !is.null(resolved$producer$fetch_snapshot)
+    ) {
+      resolved$producer$fetch_snapshot(label_version, from)
     }
     key <- if (grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)) {
       .source_identity_key(source, label, version)
@@ -891,7 +885,7 @@ projr_source <- function(
       label,
       label_version,
       store,
-      label_archive,
+      resolved,
       workspace,
       local[[label]],
       stage,
@@ -906,26 +900,16 @@ projr_source <- function(
   plans
 }
 
-# Find the payload where the producer published this directory. Keep the
-# requested build's archives as alternatives, but verify against the same list.
-.source_project_label <- function(
-  source,
-  resolved,
-  label,
-  version,
-  workspace,
-  reads
-) {
+# Resolve another destination from the same producer history only when the
+# selected build could not supply the payload.
+.source_project_label <- function(source, resolved, label, version, workspace) {
   producer <- resolved$producer
   if (!is.null(producer$repo)) {
-    # Both readers use the commit pinned when the producer index was read.
-    if (!is.null(producer$fetch_snapshot)) {
-      producer$fetch_snapshot(version, label)
-    }
+    # Read the build record from the commit pinned for the producer index.
     producer$version <- version
     producer$record <- producer$read_record(version) %||%
       list(version = version)
-    earlier <- .get_resolve(
+    .get_resolve(
       "github",
       producer$repo,
       NULL,
@@ -934,21 +918,19 @@ projr_source <- function(
       version,
       workspace,
       all_versions = TRUE,
-      reads = reads,
+      reads = resolved$reads,
       github_project = producer
     )
   } else {
-    earlier <- .get_resolve_project(
+    .get_resolve_project(
       source$title,
       label,
       .version_v_rm(version),
       workspace,
       TRUE,
-      reads
+      resolved$reads
     )
   }
-  earlier$sources <- c(earlier$sources, resolved$sources[-1L])
-  earlier
 }
 
 .source_archive_resolve <- function(
@@ -1130,17 +1112,44 @@ projr_source <- function(
           )
         }
       } else {
-        .get_install(
-          resolved$sources,
-          from,
-          version,
-          resolved$producer,
-          out,
-          TRUE,
-          workspace,
-          source_staging = TRUE,
-          select = if (!is.null(fetch)) stats::setNames(list(fetch), from)
-        )
+        install <- function(candidate) {
+          tryCatch(
+            .get_install(
+              candidate$sources,
+              from,
+              version,
+              candidate$producer,
+              out,
+              TRUE,
+              workspace,
+              source_staging = TRUE,
+              select = if (!is.null(fetch)) stats::setNames(list(fetch), from)
+            ),
+            projr_no_matching_archive = identity
+          )
+        }
+        result <- install(resolved)
+        if (
+          inherits(result, "projr_no_matching_archive") &&
+            source$type == "project" &&
+            !isTRUE(plan$cas)
+        ) {
+          # Both omitted and repeated rows can refer to earlier releases.
+          # Always verify against the selected label version above.
+          previous <- setdiff(c(version, snapshot$versions), resolved$version)
+          for (v in previous) {
+            candidate <- .source_project_label(
+              source,
+              resolved,
+              from,
+              v,
+              workspace
+            )
+            result <- install(candidate)
+            if (!inherits(result, "projr_no_matching_archive")) break
+          }
+        }
+        if (inherits(result, "projr_no_matching_archive")) stop(result)
       }
       staging <<- if (is.null(select[["root"]])) {
         file.path(out, from)

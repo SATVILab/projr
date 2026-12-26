@@ -284,8 +284,10 @@
   metadata <- NULL
   fetch_snapshot <- NULL
   if (!is.null(version)) {
-    store <- file.path(workspace, "producer", "manifests")
-    csv <- file.path(workspace, "producer", "manifest.csv")
+    # A missing response must never expose another producer's staged metadata.
+    directory <- tempfile("producer-", tmpdir = workspace)
+    store <- file.path(directory, "manifests")
+    csv <- file.path(directory, "manifest.csv")
     fs::dir_create(store)
     # Only fetch the indexes and immutable snapshots for the requested build.
     # A release may contain an earlier matching payload without a new index row.

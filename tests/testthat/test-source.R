@@ -140,6 +140,98 @@ test_that("a pinned group rechecks a stale empty record and remembers a verified
   }
 })
 
+test_that("if-empty checks only the literal files in the pinned snapshot", {
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$files <- list(raw = c("x.txt", "y.txt"))
+    config$build$source <- list(
+      upstream = list(content = list(`files-raw` = "raw-data"))
+    )
+    .yml_set(config)
+
+    expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
+    expect_identical(readLines("x.txt"), "a2")
+    expect_false(file.exists("y.txt"))
+    expect_true(file.rename(archive, paste0(archive, "-offline")))
+    expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
+    unlink("x.txt")
+    expect_error(
+      projr_source(version = "0.2.0", cue = "if-empty"),
+      "No published manifest"
+    )
+  })
+})
+
+test_that("project names that differ by punctuation cannot share staged metadata", {
+  base <- withr::local_tempdir()
+  project <- .test_source_project(base, .test_source_archive(base), "upstream")
+  store <- file.path(base, "empty")
+  rows <- data.frame(label = "raw-data", version = "v0.2.0", fn = "", hash = "")
+  .manifest_store_write(rows, store, legacy_path = NULL)
+  utils::write.csv(rows, file.path(store, "manifest.csv"), row.names = FALSE)
+  withr::local_envvar(c(GITHUB_PAT = "fixture-token"))
+  .test_github_request(function(req) {
+    path <- sub(".*/repos/fixture/[^/]+/", "", sub("[?].*$", "", req$url))
+    if (path == "commits/main") {
+      return(.test_github_response(200, list(sha = strrep("a", 40L))))
+    }
+    if (path == "contents/.projr/builds/v0.2.0.json") {
+      return(.test_github_response(
+        200,
+        list(
+          version = "v0.2.0",
+          yml = list(directories = list(`raw-data` = list(path = "data")))
+        )
+      ))
+    }
+    empty <- grepl("/fixture/empty/", req$url, fixed = TRUE)
+    name <- sub("^contents/[.]projr/manifests/", "", path)
+    if (legacy && path == "contents/manifest.csv") {
+      name <- "manifest.csv"
+    }
+    file <- file.path(store, name)
+    if (
+      file.exists(file) &&
+        (empty || name == "FORMAT") &&
+        legacy == (name == "manifest.csv")
+    ) {
+      response <- .test_github_response(200)
+      response$body_raw <- readBin(file, "raw", file.size(file))
+      return(response)
+    }
+    .test_github_response(404)
+  })
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    projr_source(version = "0.1.0")
+    tracked <- c("inputs/x.txt", "inputs/y.txt", ".projr/source/raw-data.json")
+    before <- tools::md5sum(tracked)
+    expect_false(anyNA(before))
+    config <- .yml_get("default")
+    config$directories$`raw-other` <- list(path = "other")
+    config$remotes <- list(
+      project = list(
+        lab.one = list(repo = "fixture/empty@main"),
+        lab_one = list(repo = "fixture/missing@main")
+      )
+    )
+    config$build$source <- list(
+      lab.one = list(content = list(`raw-other` = "raw-data")),
+      lab_one = list(content = list(`raw-data` = "raw-data"))
+    )
+    .yml_set(config)
+    for (legacy in c(FALSE, TRUE)) {
+      expect_error(
+        projr_source(version = "0.2.0", cue = "always"),
+        "project:lab_one has no raw-data"
+      )
+      expect_identical(tools::md5sum(tracked), before)
+    }
+  })
+})
+
 test_that("an exact pin with only a managed license stays usable offline", {
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base, latest = c(LICENSE = "upstream"))
@@ -324,6 +416,18 @@ test_that("projr_source fetches the selected GitHub project's historical file li
       expect_identical(readLines("inputs/x.txt"), "a2")
       expected <- if (startsWith(pin, "0.2")) "v0.2.1" else "v0.3.0"
       expect_identical(.source_record_read("raw-data")$version, expected)
+    }
+    # An explicit row for an unchanged snapshot also reuses the old release.
+    repeated <- .manifest_store_read(store, version = "v0.2.0")
+    repeated$version <- "v0.3.0"
+    .manifest_store_write(repeated, store, legacy_path = NULL)
+    for (pin in c("0.3", "0.3.0", "latest")) {
+      unlink("inputs/x.txt")
+      commits <- 0L
+      expect_true(projr_source(version = pin, cue = "always"))
+      expect_identical(commits, 1L)
+      expect_identical(readLines("inputs/x.txt"), "a2")
+      expect_identical(.source_record_read("raw-data")$version, "v0.3.0")
     }
     versions <- setdiff(versions, "v0.2.0")
     yml$remotes$github$share$tag <- "share-v0.2.0"

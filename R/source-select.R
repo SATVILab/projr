@@ -230,9 +230,7 @@
     if (is.null(record)) {
       return(FALSE)
     }
-    if (!wildcard) {
-      return(isTRUE(record$empty_group))
-    }
+    # A literal group can also declare files absent from this build.
     paths <- names(record$files)
   }
   all(paths %in% (names(local) %||% local))

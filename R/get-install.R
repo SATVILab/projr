@@ -595,14 +595,17 @@
       unlink(dest, recursive = TRUE, expand = FALSE)
     }
     if (!found) {
-      stop(
-        "No matching files for ",
-        label,
-        " at ",
-        version,
-        ". No matching archive was found.",
-        call. = FALSE
-      )
+      stop(errorCondition(
+        paste0(
+          "No matching files for ",
+          label,
+          " at ",
+          version,
+          ". No matching archive was found."
+        ),
+        class = "projr_no_matching_archive",
+        call = NULL
+      ))
     }
     if (require_archive) {
       snapshots[[label]] <- snap$id %||% NA_character_

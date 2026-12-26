@@ -79,7 +79,16 @@ test_that("a local project pin can reuse a directory from an earlier build", {
   base <- withr::local_tempdir()
   producer <- .test_project_producer(base)
   writeLines(
-    c("#### v0.2.0: unchanged output", "#### v0.1.0: build"),
+    c(
+      "#### v0.2.0: unchanged output",
+      "#### v0.1.0: build",
+      "**`projr` config**",
+      "",
+      "```yaml",
+      "directories:",
+      "  output: {path: _original}",
+      "```"
+    ),
     file.path(producer, ".projr", "BUILDLOG.md")
   )
   consumer <- .test_project_consumer(
@@ -88,11 +97,19 @@ test_that("a local project pin can reuse a directory from an earlier build", {
     list(`raw-data` = "output")
   )
   usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
-    for (pin in c("0.2", "0.2.0")) {
+    for (pin in c("0.2", "0.2.0", "latest")) {
+      unlink("inputs/x.txt")
       expect_true(projr_source(version = pin, cue = "always"))
       expect_identical(readLines("inputs/x.txt"), "built")
       expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
     }
+    expect_true(file.rename(
+      file.path(producer, "_output"),
+      file.path(producer, "_original")
+    ))
+    unlink("inputs/x.txt")
+    expect_true(projr_source(version = "0.2.0", cue = "always"))
+    expect_identical(readLines("inputs/x.txt"), "built")
     expect_error(projr_source(version = "0.3.0"), "no completed build matching")
   })
 })
