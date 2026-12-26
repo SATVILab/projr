@@ -992,7 +992,10 @@
     asset = asset
   )
   if (
-    identical(unname(tools::md5sum(stored)), unname(tools::md5sum(file_path)))
+    identical(
+      .hash_file_batch(stored, "cpp", "sha256"),
+      .hash_file_batch(file_path, "cpp", "sha256")
+    )
   ) {
     asset
   } else {

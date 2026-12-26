@@ -215,7 +215,10 @@ test_that("split files reject damage, unsafe paths, duplicates and excessive tot
   bytes <- as.raw(0:7)
   original <- withr::local_tempfile()
   writeBin(bytes, original)
-  hash <- .gh_split_checksum(original, charToRaw("x"))
+  hash <- .gh_split_checksum(
+    .hash_file_batch(original, "cpp", "sha256"),
+    charToRaw("x")
+  )
   data <- list(bytes[1:4], bytes[5:8], charToRaw("x"))
   names <- paste0(
     "raw-part0",
@@ -275,4 +278,110 @@ test_that("a link to an external directory cannot publish oversized files", {
     ),
     "link"
   )
+})
+
+test_that("a same-length edit during upload cannot complete a split file", {
+  dir <- withr::local_tempdir()
+  file <- file.path(dir, "raw.bin")
+  size <- 3 * 65536
+  writeBin(raw(size), file)
+  plan <- .gh_split_plan(
+    "raw.bin",
+    dir,
+    list(size = 65536, files = Inf, mode = "fixed")
+  )
+  sent <- character()
+  upload <- function(archive, extension) {
+    sent <<- c(sent, extension)
+    if (length(sent) == 1L) {
+      writeBin(rep(as.raw(1), size), file)
+    }
+    unlink(archive)
+  }
+  expect_error(
+    .gh_split_file(dir, "raw.bin", size, plan, dir, upload),
+    "Changed split file"
+  )
+  expect_true(length(sent) > 0L && all(sent == ".bin"))
+})
+
+test_that("a split archive retries verified parts and joins beside the restore destination", {
+  skip_if(.is_test_cran())
+  skip_if(Sys.which("git") == "")
+  project <- .test_setup_project(git = TRUE, rm_engine = TRUE)
+  fail <- .test_local_github_releases(
+    "published",
+    repo = "fixture/destination",
+    checkout_repo = "fixture/source"
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    origin <- withr::local_tempdir()
+    .test_git_init_branch("main", origin, bare = TRUE)
+    git <- function(...) processx::run("git", c(...))
+    git("branch", "-M", "main")
+    git("remote", "add", "origin", origin)
+    git("push", "-u", "origin", "main")
+    config$build$git <- TRUE
+    config$build$local <- NULL
+    config$build$dest <- list(
+      share = list(content = "raw-data", split = list(`max-size` = 256))
+    )
+    config$remotes$github <- list(
+      share = list(repo = "fixture/destination", tag = "published")
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    dir <- config$directories[["raw-data"]]$path
+    fs::dir_create(dir)
+    path <- file.path(dir, "survey.rar")
+    bytes <- as.raw(seq_len(701) %% 256)
+    writeBin(bytes, path)
+    fail("raw-data-v1.2.3-part02of04.bin", times = 2L)
+    expect_error(projr_build_patch("chunked", project = project), "503")
+    first <- function() {
+      .gh_read_release_all("fixture/destination", "published", NULL)$assets[[
+        "raw-data-v1.2.3-part01of04.bin"
+      ]]$id
+    }
+    id <- first()
+    expect_false(is.null(id))
+    expect_true(projr_publish_retry(project = project))
+    expect_identical(first(), id)
+    unlink(path)
+    unpack <- .restore_build_unpack
+    checked <- FALSE
+    local_mocked_bindings(.restore_build_unpack = function(
+      zip,
+      directory,
+      ...
+    ) {
+      expect_true(fs::path_has_parent(zip, dirname(directory)))
+      expect_false(fs::path_has_parent(zip, directory))
+      checked <<- TRUE
+      unpack(zip, directory, ...)
+    })
+    expect_true(projr_restore("raw-data", destination = "share"))
+    expect_true(checked)
+    expect_identical(readBin(path, "raw", 702), bytes)
+  })
+})
+
+test_that("retry refuses a same-sized conflicting part without replacing it", {
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 128))
+  dir <- withr::local_tempdir()
+  remote <- c(tag = "published", fn = "raw.zip")
+  writeBin(raw(256), file.path(dir, "sample.bin"))
+  other <- file.path(dir, "raw-part01of03.bin")
+  writeBin(rep(as.raw(1), 128), other)
+  asset <- .gh_release_asset_upload_httr("fixture/project", "published", other)
+  expect_error(
+    .remote_file_add_github("sample.bin", dir, remote, replace = TRUE),
+    "Conflicting release part"
+  )
+  release <- .gh_read_release_all("fixture/project", "published", NULL)
+  expect_named(release$assets, basename(other))
+  expect_identical(release$assets[[1L]]$id, asset$id)
 })

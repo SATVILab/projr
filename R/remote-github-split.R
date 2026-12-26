@@ -260,8 +260,7 @@
 }
 
 # Bind the exact UTF-8 path to the file checksum, including for empty files.
-.gh_split_checksum <- function(file, path) {
-  hash <- .hash_file_batch(file, "cpp", "sha256")
+.gh_split_checksum <- function(hash, path) {
   digest::digest(c(charToRaw(hash), path), algo = "sha256", serialize = FALSE)
 }
 
@@ -304,7 +303,10 @@
         if (!file.exists(data)) {
           writeBin(raw(), data)
         }
-        hash <- .gh_split_checksum(data, path)
+        hash <- .gh_split_checksum(
+          .hash_file_batch(data, "cpp", "sha256"),
+          path
+        )
         if (!endsWith(part$name, paste0("-", hash, ".path"))) {
           stop(
             "Split file checksum mismatch for ",
@@ -350,7 +352,7 @@
   invisible(merged)
 }
 
-.gh_split_write <- function(input, output, size) {
+.gh_split_write <- function(input, output, size, state) {
   dest <- file(output, "wb")
   on.exit(close(dest))
   while (size > 0) {
@@ -358,9 +360,11 @@
     if (!length(bytes)) {
       stop("Short read while splitting a file.", call. = FALSE)
     }
+    state <- sha256_stream_cpp(state, bytes, FALSE)
     writeBin(bytes, dest)
     size <- size - length(bytes)
   }
+  state
 }
 
 .gh_split_file <- function(dir, path, size, plan, stage, upload) {
@@ -369,7 +373,8 @@
     stop("Invalid or changed split file: ", path, call. = FALSE)
   }
   bytes <- charToRaw(path)
-  hash <- .gh_split_checksum(source, bytes)
+  initial <- .hash_file_batch(source, "cpp", "sha256")
+  state <- raw()
   input <- file(source, "rb")
   on.exit(close(input))
   output <- tempfile(tmpdir = stage)
@@ -379,16 +384,21 @@
   }
   while (size > 0) {
     n <- min(size, limit)
-    .gh_split_write(input, output, n)
+    state <- .gh_split_write(input, output, n, state)
     if (file.size(output) != n) {
       stop("Short write splitting ", path, call. = FALSE)
     }
     upload(output, ".bin")
     size <- size - n
   }
-  if (length(readBin(input, "raw", 1))) {
+  streamed <- paste(
+    format(sha256_stream_cpp(state, raw(), TRUE)),
+    collapse = ""
+  )
+  if (!identical(initial, streamed) || length(readBin(input, "raw", 1))) {
     stop("Changed split file: ", path, call. = FALSE)
   }
+  hash <- .gh_split_checksum(streamed, bytes)
   while (length(bytes)) {
     index <- seq_len(min(length(bytes), plan$limit))
     writeBin(bytes[index], output)
@@ -423,11 +433,31 @@
     if (file.size(archive) > plan$limit) {
       stop("Archive exceeds split.max-size.", call. = FALSE)
     }
+    part <- .gh_split_part_names(name, plan$count, index, extension)
+    # An interrupted archive publication may have left an ungrouped part.
+    # Only reuse the observed ID after proving its bytes match this attempt.
+    previous <- Find(function(x) identical(x$name, part), assets)
+    if (!is.null(previous)) {
+      matched <- .gh_release_asset_uploaded(
+        repo,
+        tag,
+        part,
+        archive,
+        FALSE,
+        api_url,
+        token
+      )
+      if (!is.list(matched) || !identical(matched$id, previous$id)) {
+        stop("Conflicting release part: ", part, call. = FALSE)
+      }
+      unlink(archive, expand = FALSE)
+      return(invisible(TRUE))
+    }
     .gh_release_asset_upload_httr(
       repo,
       tag,
       archive,
-      asset_name = .gh_split_part_names(name, plan$count, index, extension),
+      asset_name = part,
       overwrite = FALSE,
       api_url = api_url,
       token = token
