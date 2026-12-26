@@ -307,3 +307,25 @@ test_that("legacy builds ignore fenced examples and retain the real entry", {
     )
   })
 })
+
+test_that("a deleted legacy build can have been exposed by a list edit alone", {
+  skip_if(!nzchar(Sys.which("git")))
+  project <- .test_setup_project(git = TRUE)
+  usethis::with_project(project, {
+    run <- function(...) .git_run_write(c(...), stdout = TRUE, stderr = TRUE)
+    save <- function(lines) {
+      writeLines(lines, "BUILDLOG.md")
+      run("add", "BUILDLOG.md")
+      run("commit", "-qm", "Update log")
+      run("rev-parse", "HEAD")
+    }
+    select <- function() .reproduce_legacy_build(run, "HEAD", "v1.0.0")
+    lines <- c("", "  ```md", "## v1.0.0: Build", "")
+    save(c("Example", lines))
+    expect_null(select())
+    build <- save(c("- Example", lines))
+    expect_identical(select()$commit, build)
+    save("## v2.0.0: New")
+    expect_identical(select()$commit, build)
+  })
+})
