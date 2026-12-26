@@ -148,10 +148,9 @@
     }
   }
   .files_check(
-    scripts = .files_configured_scripts(missing = path),
     stage_files = unique(inputs),
     groups = files,
-    follow_missing = TRUE
+    missing = path
   )
   for (title in .dest_send_publish_titles("local", "patch", FALSE, FALSE)) {
     target <- .yml_dest_get_title_complete(title, "local", NULL, FALSE, FALSE)
@@ -168,6 +167,9 @@
 # Expand existing parent directories before resolving aliases. A cleared
 # directory may still be missing below an existing link.
 .recovery_stage_match <- function(pattern, path) {
+  if (pattern == path) {
+    return(TRUE)
+  }
   parent <- dirname(pattern)
   suffix <- basename(pattern)
   while (grepl("[*?[]", parent)) {
@@ -175,30 +177,35 @@
     for (dir in matches[
       dir.exists(matches) | (!file.exists(matches) & fs::link_exists(matches))
     ]) {
-      resolved <- file.path(
-        .path_resolve_links(dir, allow_broken = TRUE, follow_missing = TRUE),
-        suffix
+      resolved <- .path_resolve_links(
+        dir,
+        allow_broken = TRUE,
+        follow_missing = TRUE
       )
-      if (.recovery_glob_match(resolved, path)) return(TRUE)
+      if (.recovery_glob_match(resolved, suffix, path)) return(TRUE)
     }
     suffix <- file.path(basename(parent), suffix)
     parent <- dirname(parent)
   }
-  resolved <- file.path(
-    .path_resolve_links(parent, allow_broken = TRUE, follow_missing = TRUE),
-    suffix
+  resolved <- .path_resolve_links(
+    parent,
+    allow_broken = TRUE,
+    follow_missing = TRUE
   )
-  .recovery_glob_match(resolved, path)
+  .recovery_glob_match(resolved, suffix, path)
 }
 
 # Sys.glob() matches one path component at a time and cannot see a cleared file.
-.recovery_glob_match <- function(pattern, path) {
+.recovery_glob_match <- function(directory, pattern, path) {
+  if (!.path_within_resolved(path, directory)) {
+    return(FALSE)
+  }
   parts <- fs::path_split(pattern)[[1L]]
-  target <- fs::path_split(path)[[1L]]
+  target <- fs::path_split(fs::path_rel(path, directory))[[1L]]
   if (length(parts) != length(target)) {
     return(FALSE)
   }
-  for (i in which(parts != target)) {
+  for (i in seq_along(parts)) {
     part <- parts[[i]]
     if (startsWith(target[[i]], ".") && !startsWith(part, ".")) {
       return(FALSE)

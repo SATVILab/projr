@@ -253,17 +253,14 @@ projr_path_get_files <- function(
       selection <- trimws(selection)
       selection <- selection[nzchar(selection)]
     }
-    if (
-      is.null(selection) ||
-        (length(selection) && all(startsWith(selection, "!")))
-    ) {
-      return(.scripts_drop(
-        .scripts_get_inc_all(),
-        .scripts_get_exc(selection %||% character())
-      ))
+    automatic <- is.null(selection)
+    selection <- selection %||% character()
+    excludes <- substring(selection[startsWith(selection, "!")], 2L)
+    exc <- .scripts_expand_patterns(excludes, missing = missing)
+    if (automatic || (length(selection) && all(startsWith(selection, "!")))) {
+      return(.scripts_drop(.scripts_get_inc_all(missing), exc))
     }
     includes <- selection[!startsWith(selection, "!")]
-    excludes <- substring(selection[startsWith(selection, "!")], 2L)
     resolved <- .scripts_expand_patterns(
       includes,
       select = TRUE,
@@ -274,7 +271,6 @@ projr_path_get_files <- function(
       literals[!grepl("[*?\\[]", literals)],
       start = root
     ))
-    exc <- .scripts_expand_patterns(excludes, missing = missing)
     exc_literals <- .scripts_expand_dir_ref(excludes, profile)
     exc_literals <- as.character(fs::path_abs(
       exc_literals[!grepl("[*?\\[]", exc_literals)],
@@ -330,8 +326,9 @@ projr_path_get_files <- function(
   stage_files = NULL,
   candidates = NULL,
   groups = .yml_files_get(profile, candidates = candidates),
-  follow_missing = FALSE
+  missing = NULL
 ) {
+  follow_missing <- !is.null(missing)
   if (!length(groups)) {
     return(invisible(NULL))
   }
@@ -387,7 +384,7 @@ projr_path_get_files <- function(
   }
   .files_check_stage_outputs(stage_files, output, root, follow_missing)
   if (is.null(scripts)) {
-    scripts <- .files_configured_scripts(profile)
+    scripts <- .files_configured_scripts(profile, missing)
   }
   code <- as.character(fs::path_abs(scripts, start = root))
   code <- vapply(
@@ -410,6 +407,19 @@ projr_path_get_files <- function(
       profile,
       follow_missing = follow_missing
     )
+    # Even inactive stages must keep their inputs outside managed outputs.
+    if (
+      follow_missing &&
+        (is_output || is_docs) &&
+        .path_within_resolved(missing, directory)
+    ) {
+      .files_check_stage_outputs(
+        .dir_configured_stage_files(profile, missing),
+        .path_force_rel(missing, root),
+        root,
+        follow_missing = TRUE
+      )
+    }
     included <- .path_within(tolower(targets), tolower(directory))
     # A declared file cannot occupy the directory or any of its parents.
     conflict <- .path_within(tolower(directory), tolower(targets))

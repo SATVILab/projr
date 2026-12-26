@@ -56,12 +56,12 @@
   .scripts_expand_patterns(patterns)
 }
 
-.scripts_get_inc_all <- function() {
+.scripts_get_inc_all <- function(missing = NULL) {
   c(
     .scripts_get_inc_all_qmd(),
     .scripts_get_inc_all_rmd(),
     .scripts_get_inc_all_notebooks(),
-    .scripts_get_inc_all_code()
+    .scripts_get_inc_all_code(missing)
   ) |>
     # Byte order, so every locale runs scripts in the same order.
     sort(method = "radix")
@@ -95,14 +95,23 @@
 }
 
 # Top-level R and Python scripts, in byte order.
-.scripts_get_inc_all_code <- function() {
+.scripts_get_inc_all_code <- function(missing = NULL) {
   root <- .path_get()
+  pattern <- "\\.(r|py)$"
   scripts <- list.files(
     root,
-    pattern = "\\.(r|py)$",
+    pattern = pattern,
     ignore.case = TRUE,
     full.names = TRUE
   )
+  if (
+    !is.null(missing) &&
+      dirname(missing) == root &&
+      !startsWith(basename(missing), ".") &&
+      grepl(pattern, missing, ignore.case = TRUE)
+  ) {
+    scripts <- c(scripts, missing)
+  }
   scripts <- scripts[
     !startsWith(basename(scripts), "_") & basename(scripts) != "renv_repos.R"
   ]
