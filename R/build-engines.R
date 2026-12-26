@@ -442,7 +442,12 @@
     excluded <- .project_excluded_documents(engines)
     excluded <- as.character(fs::path_rel(excluded, start = .path_get()))
     render <- if (project == "quarto_project") {
-      .build_quarto_exclude(excluded, restore, quarto_profile, patterns)
+      .build_quarto_exclude(
+        excluded,
+        restore,
+        quarto_profile,
+        if (is.null(engines[["quarto_project"]])) patterns
+      )
     } else {
       .build_bookdown_exclude(excluded)
     }

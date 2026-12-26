@@ -514,6 +514,11 @@ projr_build_dev <- function(
   )
   if (!inherits(engines, "error")) {
     args_by_engine <- .build_args_by_engine(engines, args_engine)
+    config$quarto_output <- .quarto_output_override(args_by_engine[[
+      "quarto_project"
+    ]])
+    restore_planning()
+    restore_planning <- .config_scope(config)
   }
   files_excluded <- .build_files_preflight(
     engines,
@@ -576,7 +581,8 @@ projr_build_dev <- function(
   restore_config <- .config_start_run(
     direct_inputs,
     config$steps,
-    files_excluded
+    files_excluded,
+    config$quarto_output
   )
   on.exit(restore_config(), add = TRUE, after = FALSE)
   if (file.exists("_environment.local")) {

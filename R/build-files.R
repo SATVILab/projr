@@ -155,8 +155,7 @@
         book = "_book",
         manuscript = "_manuscript"
       )
-    at <- match("--output-dir", options$quarto_args)
-    if (!is.na(at)) path <- options$quarto_args[[at + 1L]]
+    path <- .quarto_output_override(options) %||% path
   }
   path
 }

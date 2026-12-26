@@ -306,7 +306,20 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
   .yml_check_top_level(list_save, profile)
   # Merged settings expand build.dest into build.<type>; never save that form.
   .yml_check_unresolved_build(list_save[["build"]])
-  path_yml <- .yml_get_path(profile)
+  .yml_write(list_save, .yml_get_path(profile))
+}
+
+.yml_write <- function(list_save, path_yml) {
+  # Preserve Quarto's YAML 1.2 booleans without changing other projr fields.
+  quarto <- list_save[["quarto-project"]]
+  if (is.list(quarto)) {
+    list_save[["quarto-project"]] <- rapply(
+      quarto,
+      .build_quarto_yaml_logical,
+      classes = "logical",
+      how = "replace"
+    )
+  }
   yaml::write_yaml(list_save, .project_write_path(path_yml))
   .newline_append(path_yml)
   .config_state$live <- NULL
@@ -367,11 +380,7 @@ projr_yml_get <- function(profile = NULL, check = FALSE) {
 }
 
 .yml_set_root <- function(list_save) {
-  path_yml <- .yml_get_path("default")
-  yaml::write_yaml(list_save, .project_write_path(path_yml))
-  .newline_append(path_yml)
-  .config_state$live <- NULL
-  invisible(TRUE)
+  .yml_write(list_save, .yml_get_path("default"))
 }
 
 .desc_get <- function() {

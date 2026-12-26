@@ -1203,14 +1203,23 @@ test_that("render scripts and local navigation links survive output clearing", {
       "    pre-render: Rscript docs/setup.R",
       '    post-render: Rscript --vanilla "docs/setup.R"',
       "    post-render: [docs/setup.R --check]",
+      "  website: {navbar: {logo: logo.svg, logo-href: docs/data.csv}}",
+      "  website: {other-links: [{text: Data, href: docs/data.csv}]}",
+      "  website: {code-links: {text: Code, href: docs/setup.R}}",
       "  website: {navbar: {left: [docs/data.csv]}}",
       "  website: {navbar: {left: [{text: Download, href: docs/data.csv}]}}"
     )) {
-      writeLines(c(config, setting), "_projr.yml")
+      clear <- if (grepl("logo-href", setting)) {
+        sub("post", "pre", config)
+      } else {
+        config
+      }
+      writeLines(c(clear, setting), "_projr.yml")
       path <- regmatches(setting, regexpr("docs/[a-zA-Z_.]+", setting))
       expect_error(projr_build_plan("patch"), path)
       expect_error(projr_build_patch(project = root), path)
       expect_true(file.exists(path))
+      expect_identical(readLines("docs/data.csv"), "original")
       expect_false(file.exists("prepared.txt"))
     }
     writeLines(
@@ -1340,6 +1349,108 @@ test_that("native Quarto pre-render can add wanted pages without reviving exclud
         c("index.html", "pages/public.html")
       )
       expect_identical(.config_file_bytes("_quarto.yml"), original)
+    }
+  })
+})
+
+test_that("Quarto output overrides expose former output pages to selection", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Index", "index.qmd")
+    writeLines("# Draft", "docs/draft.qmd")
+    writeLines("# Public", "docs/public.qmd")
+    writeLines(
+      c(
+        "build: {git: false, docs-collect: false}",
+        "quarto-project: {project: {type: website, output-dir: docs}}"
+      ),
+      "_projr.yml"
+    )
+    steps <- c("@quarto-project", "!docs/draft.qmd")
+    for (options in list(
+      list(output_dir = "rendered"),
+      list(quarto_args = "--output-dir=rendered")
+    )) {
+      plan <- projr_build_plan("dev", steps = steps, args_engine = options)
+      expect_setequal(
+        as.character(plan$documents),
+        c("index.qmd", "docs/public.qmd")
+      )
+      expect_true(projr_build_dev(
+        project = root,
+        steps = steps,
+        args_engine = options,
+        fetch = FALSE
+      ))
+      expect_true(file.exists("rendered/docs/public.html"))
+      expect_false(file.exists("rendered/docs/draft.html"))
+      expect_false(file.exists("_quarto.yml"))
+    }
+  })
+})
+
+test_that("plain pipeline selections survive exclusions from another list", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("# Index", "index.qmd")
+    writeLines("# Draft", "draft.qmd")
+    writeLines("project: {type: website}", "_quarto.yml")
+    writeLines(
+      c(
+        "build: {git: false, steps: [index.qmd, '!draft.qmd', {pipeline: report}]}",
+        "pipelines: {report: {steps: [draft.qmd]}}",
+        "directories: {docs: {path: docs}}"
+      ),
+      "_projr.yml"
+    )
+    expect_setequal(
+      as.character(projr_build_plan("dev")$documents),
+      c("index.qmd", "draft.qmd")
+    )
+    expect_true(projr_build_dev(project = root))
+    docs <- projr_path_get_dir("docs", staged = TRUE)
+    expect_true(all(file.exists(file.path(
+      docs,
+      c("index.html", "draft.html")
+    ))))
+  })
+})
+
+test_that("projr setters retain Quarto booleans and labels", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("# Index", "index.qmd")
+    writeLines(
+      c(
+        "build: {git: false}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project:",
+        "  project: {type: website, render: [index.qmd]}",
+        "  website: {title: No, search: false}",
+        "  format: {html: {toc: true}}"
+      ),
+      "_projr.yml"
+    )
+    original <- projr_yml_get()[["quarto-project"]]
+    projr_yml_dir_path_set("output", "results")
+    expect_identical(projr_yml_get()[["quarto-project"]], original)
+    .yml_set_root(.yml_get_default())
+    expect_identical(projr_yml_get()[["quarto-project"]], original)
+    expect_true(any(grepl("git: no", readLines("_projr.yml"))))
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      engines <- .engines_get()
+      restore <- .build_engines_backup_project(engines)
+      .build_engines_override_project(engines, restore)
+      expect_identical(
+        basename(.build_quarto_project_inspect()$files$input),
+        "index.qmd"
+      )
+      restore()
     }
   })
 })

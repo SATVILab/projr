@@ -27,13 +27,23 @@
   )
 }
 
+# Project options have already been normalized to a single CLI flag.
+.quarto_output_override <- function(options) {
+  at <- match("--output-dir", options$quarto_args)
+  if (!is.na(at)) options$quarto_args[[at + 1L]]
+}
+
 # Resolve project settings without running Quarto or creating its cache.
 .quarto_layers <- function(profile) {
   main <- .quarto_root_file()
   base <- if (file.exists(main)) .quarto_read(main)
   local <- .path_get(c("_quarto.yml.local", "_quarto.yaml.local"))
   local <- utils::head(local[file.exists(local)], 1L)
-  settings <- .yml_get(NULL)[["quarto-project"]]
+  config <- .config_current()
+  settings <- config$merged[["quarto-project"]]
+  if (length(config$quarto_output)) {
+    settings$project[["output-dir"]] <- config$quarto_output
+  }
   # Quarto reads root metadata before choosing profiles. Profile files
   # themselves do not supply further project metadata includes.
   root <- .quarto_merge(base, settings)
@@ -237,12 +247,10 @@
 }
 
 .quarto_override <- function(scripts, restore, profile, stage = FALSE) {
-  if (
-    !stage && !length(scripts) && is.null(.yml_get(NULL)[["quarto-project"]])
-  ) {
+  layers <- .quarto_layers(profile)
+  if (!stage && !length(scripts) && is.null(layers$settings)) {
     return()
   }
-  layers <- .quarto_layers(profile)
   config <- .quarto_merge(.quarto_native(layers), layers$settings)
   settings <- .quarto_merge(layers$settings, .quarto_selection(config, scripts))
   # Exclusion checks and rendering need the same output directory, even
@@ -284,17 +292,14 @@
   yaml::write_yaml(
     config,
     .project_write_path(path),
-    handlers = list(
-      logical = function(x) {
-        structure(tolower(as.character(x)), class = "verbatim")
-      }
-    )
+    handlers = list(logical = .build_quarto_yaml_logical)
   )
 }
 
 # Inspection sees the authored output directory until the build stages it.
 .quarto_inspect_matches_build <- function(profile) {
-  is.null(.yml_get(NULL)[["quarto-project"]]) &&
+  is.null(.config_current()$quarto_output) &&
+    is.null(.yml_get(NULL)[["quarto-project"]]) &&
     (!.build_docs_collect() ||
       is.null(.build_quarto_project_config(profile)$project[["output-dir"]]))
 }
@@ -456,6 +461,7 @@
     "css",
     "theme",
     "logo",
+    "logo-href",
     "favicon",
     "image",
     "cover-image",
@@ -485,7 +491,9 @@
         collect(
           node[[i]],
           key %in% keys || link || child,
-          navigation || key %in% c("navbar", "sidebar", "page-footer")
+          navigation ||
+            key %in%
+              c("navbar", "sidebar", "page-footer", "other-links", "code-links")
         )
       }),
       use.names = FALSE

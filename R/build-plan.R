@@ -105,6 +105,9 @@ projr_build_plan <- function(
     inspect_quarto = FALSE
   )
   args <- .build_args_by_engine(engines, args_engine)
+  config$quarto_output <- .quarto_output_override(args[["quarto_project"]])
+  restore()
+  restore <- .config_scope(config)
   profiles <- .build_quarto_profiles(names(engines), args)
   config$files_excluded <- .build_files_preflight(
     engines,

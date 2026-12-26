@@ -60,7 +60,10 @@
 .project_excluded_documents <- function(engines) {
   excluded <- attr(engines, "excluded_documents", exact = TRUE)
   if (length(excluded) && "quarto_project" %in% names(engines)) {
-    return(.scripts_get_exc(excluded))
+    # Plain pipelines apply exclusions independently before combining their
+    # selections. A surviving explicit chapter takes priority here.
+    files <- .scripts_get_exc(excluded)
+    return(files[!.build_path_excluded(files, engines[["quarto_project"]])])
   }
   excluded
 }
