@@ -268,7 +268,21 @@ projr_path_get_files <- function(
           .build_quarto_project_config(),
           missing
         )
-        scripts <- c(setdiff(scripts, missing), inputs)
+        scripts <- union(scripts, inputs)
+      }
+      if (
+        !is.null(missing) &&
+          file.exists(.path_get("_bookdown.yml")) &&
+          tolower(tools::file_ext(missing)) %in% c("rmd", "md")
+      ) {
+        chapters <- unlist(
+          .build_bookdown_sources(missing = missing),
+          use.names = FALSE
+        )
+        scripts <- union(
+          scripts,
+          as.character(fs::path_abs(chapters, start = root))
+        )
       }
       return(.scripts_drop(scripts, exc, missing))
     }

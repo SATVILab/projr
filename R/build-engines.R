@@ -608,23 +608,45 @@
   result
 }
 
-.build_bookdown_sources <- function(config = .yml_bd_get()) {
+.build_bookdown_sources <- function(config = .yml_bd_get(), missing = NULL) {
   old <- setwd(.path_get())
   on.exit(setwd(old), add = TRUE)
   pattern <- if (isTRUE(config$include_md)) "[.]R?md$" else "[.]Rmd$"
-  chapters <- config$rmd_files %||%
-    list.files(pattern = pattern, ignore.case = TRUE)
+  discover <- function(dirs = ".", recursive = FALSE) {
+    files <- list.files(
+      dirs,
+      pattern,
+      recursive = recursive,
+      full.names = TRUE,
+      ignore.case = TRUE
+    )
+    if (!is.null(missing) && grepl(pattern, missing, ignore.case = TRUE)) {
+      for (dir in dirs) {
+        root <- .path_resolve_links(
+          fs::path_abs(dir),
+          allow_broken = TRUE,
+          follow_missing = TRUE
+        )
+        if (!.path_within_resolved(missing, root)) {
+          next
+        }
+        relative <- fs::path_rel(missing, start = root)
+        if (
+          !grepl("(^|/)[.]", relative) &&
+            (recursive || dirname(relative) == ".")
+        ) {
+          files <- c(files, file.path(dir, relative))
+        }
+      }
+    }
+    fs::path_norm(files)
+  }
+  chapters <- config$rmd_files %||% discover()
   subdir <- config$rmd_subdir
   # Bookdown adds discovered subdirectory files even when rmd_files is set.
   extra <- if (isTRUE(subdir) || is.character(subdir)) {
     dirs <- if (isTRUE(subdir)) "." else subdir
-    files <- fs::path_norm(list.files(
-      dirs,
-      pattern,
-      recursive = TRUE,
-      full.names = TRUE,
-      ignore.case = TRUE
-    ))
+    files <- discover(dirs, recursive = TRUE)
     files[dirname(files) != "."]
   }
   groups <- if (is.null(names(chapters))) list(chapters) else chapters

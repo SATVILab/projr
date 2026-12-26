@@ -1396,6 +1396,72 @@ test_that("automatic Quarto projects protect nested inputs and honor exclusions"
   )))
 })
 
+test_that("automatic Bookdown discovery protects cleared chapters and honors exclusions", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  targets <- c("chapters/stats-model.md", "chapters/stats-model.Rmd")
+  config$files <- list(output = c("chapters/stats-*.md", targets[2]))
+  dir.create("chapters")
+  for (target in targets) {
+    writeLines("# Results", target)
+  }
+  yaml::write_yaml(config, "_projr.yml")
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  config$build$steps <- NULL
+  config$directories$docs <- list(path = "docs")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("# Home", "index.Rmd")
+  book <- list(include_md = TRUE, rmd_subdir = TRUE)
+  yaml::write_yaml(book, "_bookdown.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_true(all(targets %in% names(blocked$blocked)))
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(any(file.exists(targets)))
+
+  book$rmd_files <- list(html = "index.Rmd")
+  book$rmd_subdir <- "chapters"
+  book$include_md <- FALSE
+  yaml::write_yaml(book, "_bookdown.yml")
+  partial <- suppressMessages(projr_build_recover())
+  expect_identical(partial$restore, targets[1])
+  expect_match(partial$blocked[[targets[2]]], "script or hook")
+  config$build$steps <- "!chapters/*.Rmd"
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_setequal(retry$restore, targets)
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+})
+
+test_that("automatic root documents remain protected outside Quarto render selection", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  target <- "stats-model.qmd"
+  config$files <- list(output = target)
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("# Results", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  config$build$steps <- NULL
+  config$directories$docs <- list(path = "docs")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("# Home", "index.qmd")
+  writeLines("project: {type: website, render: [index.qmd]}", "_quarto.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "script or hook")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())
