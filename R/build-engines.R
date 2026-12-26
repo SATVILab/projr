@@ -515,8 +515,13 @@
     # positive globs live and anchor projr exclusions at the project root.
     render <- .quarto_late_render(project$render)
     omit <- .scripts_expand_dir_ref(substring(patterns, 2L))
-    omit <- fs::path_rel(fs::path_abs(omit, start = root), start = root)
-    render <- c(render, paste0("!./", omit))
+    # Match .scripts_expand_patterns(): an existing filename takes precedence
+    # over glob syntax. Keep unmatched patterns live for generated pages.
+    paths <- fs::path_abs(path.expand(omit), start = root)
+    literal <- file.exists(paths) & !dir.exists(paths)
+    omit <- as.character(fs::path_rel(paths, start = root))
+    omit[literal] <- .quarto_literal_render(omit[literal])
+    render <- c(render, paste0("!./", sub("^[.]/", "", omit)))
   } else {
     render <- .quarto_literal_render(inputs, project$type %||% "default")
   }
@@ -542,11 +547,9 @@
       }
     }
     if (manuscript && !is.null(config$manuscript$notebooks)) {
-      config$manuscript$notebooks <- Filter(
-        function(entry) {
-          !.build_path_excluded(.quarto_notebook_file(entry), excluded, root)
-        },
-        config$manuscript$notebooks
+      config$manuscript$notebooks <- .quarto_filter_notebooks(
+        config$manuscript$notebooks,
+        excluded
       )
     }
     if (book) {

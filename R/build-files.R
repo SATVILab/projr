@@ -227,10 +227,7 @@
   }
   scripts <- c(
     unlist(engines, use.names = FALSE),
-    .build_document_sources(engines, quarto_profile, inspect_quarto),
-    if ("quarto_project" %in% names(engines)) {
-      .quarto_config_files(quarto_profile)
-    },
+    .build_document_inputs(engines, quarto_profile, inspect_quarto)$paths,
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE

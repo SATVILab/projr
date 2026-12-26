@@ -1881,3 +1881,91 @@ test_that("explicit Quarto website steps preserve literal glob characters", {
     }
   })
 })
+
+test_that("pending Quarto chapters protect metadata files without treating labels as files", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Home", "index.qmd")
+    writeLines("writeLines('# Generated', 'generated.qmd')", "prepare.R")
+    writeLines("<svg/>", "docs/banner.svg")
+    writeLines("{}", "docs/custom.theme")
+    writeLines("keep", "docs/label")
+    base <- c(
+      "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project']}",
+      "directories: {docs: {path: docs}}",
+      "quarto-project:",
+      "  project: {type: book}",
+      "  book: {title: docs/label, chapters: [index.qmd, generated.qmd]}",
+      "  website: {navbar: {left: [{text: docs/label, href: index.qmd}]}}",
+      "  format:",
+      "    html:",
+      "      html-math-method: {method: docs/label}"
+    )
+    engines <- list(r = "prepare.R", quarto_project = NULL)
+    for (setting in c(
+      "      title-block-banner: docs/banner.svg",
+      "      highlight-style: docs/custom.theme"
+    )) {
+      writeLines(c(base, setting), "_projr.yml")
+      path <- sub(".*: ", "", setting)
+      before <- .config_file_bytes(path)
+      expect_error(projr_build_plan("patch"), path)
+      expect_error(.quarto_check_before_clear(engines, NULL), path)
+      expect_error(projr_build_patch(project = root), path)
+      expect_identical(.config_file_bytes(path), before)
+      expect_false(file.exists("generated.qmd"))
+    }
+    writeLines(base, "_projr.yml")
+    expect_no_error(.quarto_check_before_clear(engines, NULL))
+    expect_length(
+      .quarto_metadata_resources(list(description = strrep("a", 500L))),
+      0L
+    )
+
+    # An excluded manuscript notebook must not reappear as metadata.
+    writeLines(
+      c(
+        base[1:3],
+        "  project: {type: manuscript}",
+        "  manuscript: {article: index.qmd, notebooks: [generated.qmd, docs/notes.qmd]}"
+      ),
+      "_projr.yml"
+    )
+    writeLines("# Notes", "docs/notes.qmd")
+    attr(engines, "excluded_documents") <- "!docs/notes.qmd"
+    expect_no_error(.quarto_check_before_clear(engines, NULL))
+  })
+})
+
+test_that("Quarto pre-render preserves literal exclusions and generated globs together", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+    writeLines("project: {type: website, pre-render: gen.R}", "_quarto.yml")
+    writeLines("# Home", "index.qmd")
+    writeLines("# Private", "report[1].qmd")
+    writeLines("# Public", "report1.qmd")
+    writeLines(
+      c(
+        "writeLines('# Private', 'draft1.qmd')",
+        "writeLines('# Public', 'draft3.qmd')"
+      ),
+      "gen.R"
+    )
+    steps <- c("@quarto-project", "!report[1].qmd", "!draft[12].qmd")
+    expect_setequal(
+      as.character(projr_build_plan("dev", steps = steps)$documents),
+      c("index.qmd", "report1.qmd")
+    )
+    expect_true(projr_build_dev(project = root, steps = steps, fetch = FALSE))
+    docs <- projr_path_get_dir("docs", staged = TRUE)
+    expect_true(file.exists("draft1.qmd"))
+    expect_setequal(
+      list.files(docs, pattern = "[.]html$"),
+      c("index.html", "report1.html", "draft3.html")
+    )
+  })
+})

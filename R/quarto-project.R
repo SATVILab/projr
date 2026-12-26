@@ -43,6 +43,15 @@
   .quarto_reference(if (is.list(entry)) entry$notebook else entry)
 }
 
+.quarto_filter_notebooks <- function(notebooks, excluded) {
+  Filter(
+    function(entry) {
+      !.build_path_excluded(.quarto_notebook_file(entry), excluded)
+    },
+    notebooks
+  )
+}
+
 # Resolve project settings without running Quarto or creating its cache.
 .quarto_layers <- function(profile) {
   main <- .quarto_root_file()
@@ -532,6 +541,7 @@
     "image",
     "cover-image",
     "background-image",
+    "title-block-banner",
     "bibliography",
     "csl",
     "template",
@@ -703,6 +713,66 @@
   c(paths, .quarto_render_files(resources, files, resources = TRUE))
 }
 
+# When a chapter is still missing, mirror Quarto's projectConfigResources
+# on effective metadata. Navigation and scripts have separate rules above.
+.quarto_metadata_resources <- function(config) {
+  type <- config$project$type %||% "default"
+  ignore <- c(
+    "project",
+    if (type %in% c("book", "website")) c("website", "site"),
+    if (type == "book") "book"
+  )
+  collect <- function(node, parent = "") {
+    if (is.character(node)) {
+      return(node)
+    }
+    if (!is.list(node)) {
+      return(NULL)
+    }
+    unlist(
+      lapply(seq_along(node), function(i) {
+        key <- names(node)[i] %||% ""
+        if (
+          key %in% ignore || (parent == "html-math-method" && key == "method")
+        ) {
+          return(NULL)
+        }
+        collect(node[[i]], key)
+      }),
+      use.names = FALSE
+    )
+  }
+  refs <- unique(collect(config))
+  if (!length(refs)) {
+    return(character())
+  }
+  # Arbitrary metadata (for example prose) may exceed filename limits.
+  paths <- fs::path_abs(refs, start = .path_get())
+  paths <- paths[file.exists(paths)]
+  paths[fs::is_file(paths)]
+}
+
+.build_document_inputs <- function(engines, profile, inspect_quarto) {
+  documents <- .build_document_sources(engines, profile, inspect_quarto)
+  if (!"quarto_project" %in% names(engines)) {
+    return(list(paths = documents))
+  }
+  pending <- match("quarto_project", names(engines)) > 1L &&
+    !all(file.exists(documents))
+  paths <- c(documents, .quarto_config_files(profile))
+  if (pending) {
+    config <- .build_quarto_project_config(profile, engines[["quarto_project"]])
+    if (identical(config$project$type, "manuscript")) {
+      config$manuscript$notebooks <- .quarto_filter_notebooks(
+        config$manuscript$notebooks,
+        .project_excluded_documents(engines)
+      )
+    }
+    paths <- c(paths, .quarto_metadata_resources(config))
+  }
+  list(paths = unique(paths), pending = pending)
+}
+
 .quarto_inspected_files <- function(files) {
   unique(c(files$input, files$config, files$resources, files$configResources))
 }
@@ -712,14 +782,10 @@
   if (!"quarto_project" %in% names(engines)) {
     return(invisible(NULL))
   }
-  inputs <- .build_document_sources(engines, profile, inspect_quarto = FALSE)
-  protected <- c(inputs, .quarto_config_files(profile))
-  .dir_check_overlaps(scripts = protected)
-  .files_check_stage_outputs(protected)
-  # Quarto cannot inspect a chapter that an earlier script still has to create.
-  if (
-    match("quarto_project", names(engines)) > 1L && !all(file.exists(inputs))
-  ) {
+  inputs <- .build_document_inputs(engines, profile, inspect_quarto = FALSE)
+  .dir_check_overlaps(scripts = inputs$paths)
+  .files_check_stage_outputs(inputs$paths)
+  if (inputs$pending) {
     return(invisible(NULL))
   }
   restore <- .build_engines_backup_project(engines)
