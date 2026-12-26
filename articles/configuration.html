@@ -789,8 +789,21 @@ it inspects the project during the build.</p>
 <code>report[1].qmd</code>, projr selects that exact file. For book and
 manuscript steps, rename documents whose names Quarto would expand as
 patterns.</p>
-<p>Use a quoted step to place the configured project between scripts.
-Projr checks Quarto document exclusions again at that step. For example,
+<p>Use a quoted step to render the project once between scripts. Without
+<code>_quarto.yml</code>, <code>_quarto.yaml</code> or a
+<code>quarto-project</code> mapping, the marker creates a temporary
+project with <code>project: {type: default}</code>. Quarto discovers the
+documents. In this temporary project, projr runs the selected R and
+Python scripts and keeps them out of the render even if they contain
+notebook cells (<code># %%</code>). Omit the marker in an unconfigured
+project to keep rendering standalone documents.</p>
+<p>The offline preview lists local document candidates without running
+Quarto. It can miss notebooks stored as scripts or list intermediate
+files that Quarto skips. Quarto discovers the actual inputs at render
+time. Projr applies exclusions such as <code>"!draft.jl"</code> to those
+inputs.</p>
+<p>Projr checks Quarto document exclusions again at that step. For
+example,
 <code>steps: [prepare.R, "@quarto-project", "!draft.qmd"]</code> skips
 <code>draft.qmd</code> even when <code>prepare.R</code> creates it
 during the build. For websites and default projects, exclusions also
@@ -798,10 +811,12 @@ apply to pages created by Quarto’s own <code>pre-render</code> scripts.
 When combining these scripts with exclusions, use document patterns such
 as <code>"*.qmd"</code>. A pattern matching a directory can cause Quarto
 to include all its pages, even those excluded individually.</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">,</span><span class="at"> </span><span class="st">"@quarto-project"</span><span class="kw">,</span><span class="at"> summarise.R</span><span class="kw">]</span></span></code></pre></div>
-<p>Alternatively, select individual project documents in place of that
-step.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="fu">directories</span><span class="kw">:</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="at">  </span><span class="fu">docs</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">path</span><span class="kw">:</span><span class="at"> docs</span><span class="kw">}</span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">,</span><span class="at"> </span><span class="st">"@quarto-project"</span><span class="kw">,</span><span class="at"> summarise.R</span><span class="kw">]</span></span></code></pre></div>
+<p>With a configured project, you can also select individual documents
+in place of that step.</p>
 <div class="sourceCode" id="cb13"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
 <span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="at">  </span><span class="fu">steps</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">prepare.R</span><span class="kw">,</span><span class="at"> intro.qmd</span><span class="kw">,</span><span class="at"> check-data.R</span><span class="kw">,</span><span class="at"> results.qmd</span><span class="kw">,</span><span class="at"> summarise.R</span><span class="kw">]</span></span>
 <span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="at">  </span><span class="fu">hooks</span><span class="kw">:</span></span>

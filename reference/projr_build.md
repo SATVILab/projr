@@ -181,11 +181,13 @@ projr_build_patch(
   this build. For example,
   `list("prepare.R", list(pipeline = "fit"), "report.qmd")`. Use
   [`character()`](https://rdrr.io/r/base/character.html) to record a
-  build without running steps. Use `"@quarto-project"` to place a
-  complete Quarto project in the sequence, or list its documents to
-  select them. Books keep their appendices. Lifecycle hooks remain
-  independent. The default `NULL` uses `build.steps` or automatic
-  discovery. To group independent pipelines, use a step such as
+  build without running steps. Use `"@quarto-project"` to render a
+  Quarto project once at that point. Without Quarto project settings,
+  the marker creates a temporary default project. To select specific
+  chapters of a configured book, list its documents instead. Books keep
+  their appendices. Lifecycle hooks remain independent. The default
+  `NULL` uses `build.steps` or automatic discovery. To group independent
+  pipelines, use a step such as
   `list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))`.
 
 - approve:

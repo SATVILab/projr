@@ -58,11 +58,13 @@ projr_build_dev(
   twice runs it twice. A repeated project document is an error. If a
   selection includes Quarto or Bookdown project documents, those
   documents render together at the position of the last selected project
-  document. Configure Quarto with `_quarto.yml` or the `quarto-project`
-  mapping in `_projr.yml` and its profiles. Use `"@quarto-project"` to
-  place the configured render instead of selecting individual documents.
-  Selected chapters retain book appendices. Projr restores the project
-  YAML after collection and post-output hooks, including on failure.
+  document. Use `"@quarto-project"` to place one project render between
+  scripts. The marker uses `_quarto.yml` or `_quarto.yaml` with
+  overrides from the `quarto-project` mapping in `_projr.yml` and its
+  profiles. Without either, Quarto discovers documents in a temporary
+  default project. Selected chapters retain book appendices. Projr
+  restores the project YAML after collection and post-output hooks,
+  including on failure.
 
 - args_engine:
 
