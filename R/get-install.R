@@ -84,7 +84,11 @@
           call. = FALSE
         )
       }
-      dirs <- c(source$dirs, producer$yml$directories)
+      dirs <- if (is.null(source$path_version)) {
+        c(source$dirs, producer$yml$directories)
+      } else {
+        source$dirs
+      }
       for (dir in dirs) {
         if (is.null(dir$path)) {
           next
@@ -94,7 +98,7 @@
           "",
           dir,
           NULL,
-          version,
+          source$path_version %||% version,
           producer$head,
           optional = TRUE
         )
@@ -595,14 +599,17 @@
       unlink(dest, recursive = TRUE, expand = FALSE)
     }
     if (!found) {
-      stop(
-        "No matching files for ",
-        label,
-        " at ",
-        version,
-        ". No matching archive was found.",
-        call. = FALSE
-      )
+      stop(errorCondition(
+        paste0(
+          "No matching files for ",
+          label,
+          " at ",
+          version,
+          ". No matching archive was found."
+        ),
+        class = "projr_no_matching_archive",
+        call = NULL
+      ))
     }
     if (require_archive) {
       snapshots[[label]] <- snap$id %||% NA_character_
@@ -859,7 +866,7 @@
       label,
       list(path = path),
       NULL,
-      version,
+      source$path_version %||% version,
       producer$head,
       optional = TRUE
     )
@@ -884,7 +891,13 @@
       character(1)
     )
   }
+  verify_archive <- isTRUE(source$project_archive) &&
+    source$structure == "archive"
   for (path in unique(candidates)) {
+    if (isTRUE(source$project_archive)) {
+      .get_check_archive_access(path)
+      .path_check_no_links(source$root, fs::path_rel(path, source$root))
+    }
     if (
       source$type == "project" &&
         !length(snap$files) &&
@@ -896,7 +909,7 @@
     if (!dir.exists(path) || fs::link_exists(path)) {
       next
     }
-    if (source$type == "local") {
+    if (source$type == "local" && !isTRUE(source$project_archive)) {
       .path_check_no_links(source$root, fs::path_rel(path, source$root))
     }
     path <- as.character(fs::path_real(path))
@@ -925,6 +938,13 @@
       )
     }
     if (!setequal(files, names(snap$files))) {
+      if (verify_archive && length(files)) {
+        stop(
+          "Archive file list does not match the manifest at ",
+          path,
+          call. = FALSE
+        )
+      }
       next
     }
     if (length(files)) {
@@ -938,6 +958,9 @@
       )
     ) {
       return(TRUE)
+    }
+    if (verify_archive) {
+      stop("Archive hashes do not match the manifest at ", path, call. = FALSE)
     }
     unlink(
       file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),

@@ -68,7 +68,11 @@
   )
 }
 
-.get_legacy_build_record <- function(read, version) {
+.get_legacy_build_record <- function(
+  read,
+  version,
+  missing = list(version = version)
+) {
   for (path in .buildlog_legacy_paths) {
     log <- read(path)
     if (!is.null(log)) {
@@ -82,7 +86,7 @@
       }
     }
   }
-  list(version = version)
+  missing
 }
 
 .get_remote_target <- function(
@@ -165,7 +169,8 @@
   version,
   label,
   workspace,
-  token = .auth_get_github_pat_find()
+  token = .auth_get_github_pat_find(),
+  source_pin = FALSE
 ) {
   url <- paste0(.github_api_base(NULL), "/repos/", repo)
   get <- function(endpoint, file = FALSE, ref = NULL, optional = file) {
@@ -248,38 +253,43 @@
     )
     vapply(files, function(entry) entry$path, character(1))
   }
-  filenames <- if (is.null(version)) list_builds() else paste0(version, ".json")
-  record_version <- utils::head(.buildlog_sort_versions(filenames), 1L)
-  record_text <- if (length(record_version)) {
-    read(
-      paste0(".projr/builds/", record_version, ".json"),
-      optional = !is.null(version)
-    )
+  requested <- if (source_pin) .version_v_rm(version)
+  partial <- source_pin && !grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)
+  builds <- if (is.null(version) || partial) {
+    .buildlog_sort_versions(list_builds())
   }
-  record <- if (is.null(record_text)) {
-    .get_legacy_build_record(read, version)
-  } else {
-    .buildlog_for_consumer(.buildlog_parse_record(record_text, record_version))
+  # On a payload miss an exact pin may also need the latest release.
+  # Reuse the prefix lookup and always inspect the same producer commit.
+  history <- NULL
+  build_versions <- function() {
+    if (is.null(history)) {
+      listed <- builds %||% .buildlog_sort_versions(list_builds())
+      legacy <- unlist(lapply(
+        .buildlog_legacy_paths,
+        .buildlog_legacy_versions,
+        read = read
+      ))
+      history <<- unique(c(listed, legacy))
+    }
+    history
   }
-  config <- read("_projr.yml") %||%
-    read(".projr/config/_projr.yml") %||%
-    read(".projr/config/default.yml") %||%
-    read("_projr/config/_projr.yml") %||%
-    read("_projr/config/default.yml")
-  yml <- if (is.null(config)) {
-    record$yml
-  } else {
-    yaml::yaml.load(config, eval.expr = FALSE)
+  read_record <- function(version, required = FALSE) {
+    text <- if (
+      !is.null(version) && grepl(.buildlog_version_pattern, version)
+    ) {
+      read(paste0(".projr/builds/", version, ".json"), optional = !required)
+    }
+    if (!is.null(text)) {
+      return(.buildlog_for_consumer(.buildlog_parse_record(text, version)))
+    }
+    .get_legacy_build_record(read, version, missing = NULL)
   }
-  if (is.null(yml)) {
-    stop(
-      "No projr configuration in ",
-      repo,
-      " on ",
-      branch,
-      ". Supply tag to read a release directly.",
-      call. = FALSE
-    )
+  record <- if (!partial) {
+    if (is.null(version) && length(builds)) {
+      read_record(builds[[1L]], required = TRUE)
+    } else {
+      read_record(version)
+    }
   }
   version <- version %||% record$version
   if (is.null(version)) {
@@ -287,9 +297,12 @@
     if (grepl("^v?[0-9]+([.][0-9]+)*$", value)) version <- .version_v_add(value)
   }
   metadata <- NULL
+  fetch_snapshot <- NULL
   if (!is.null(version)) {
-    store <- file.path(workspace, "producer", "manifests")
-    csv <- file.path(workspace, "producer", "manifest.csv")
+    # A missing response must never expose another producer's staged metadata.
+    directory <- tempfile("producer-", tmpdir = workspace)
+    store <- file.path(directory, "manifests")
+    csv <- file.path(directory, "manifest.csv")
     fs::dir_create(store)
     # Only fetch the indexes and immutable snapshots for the requested build.
     # A release may contain an earlier matching payload without a new index row.
@@ -324,10 +337,13 @@
         fetch(file.path(dir, "versions.csv"))
       }
       index <- .manifest_store_index(store, label)
-      index <- index[index$version == version, , drop = FALSE]
-      if (nrow(index)) {
-        for (file in .remote_manifest_snapshots(index)) {
-          fetch(file)
+      fetch_snapshot <- function(version, label = NULL) {
+        keep <- index$version == version
+        if (!is.null(label)) {
+          keep <- keep & index$label %in% label
+        }
+        for (file in .remote_manifest_snapshots(index[keep, , drop = FALSE])) {
+          if (!file.exists(file.path(store, file))) fetch(file)
         }
       }
     } else {
@@ -336,10 +352,44 @@
     }
     metadata <- list(type = "metadata", store = store, csv = csv)
   }
+  # A project pin selects the producer's build before expanding destinations.
+  # A completed build can reuse an earlier row for the requested directory.
+  if (source_pin && is.null(record)) {
+    available <- if (partial) build_versions()
+    version <- .source_version_match(metadata, requested, repo, available)
+    if (partial) record <- read_record(version, required = version %in% builds)
+  }
+  record <- record %||% list(version = version)
+  if (!is.null(fetch_snapshot)) {
+    fetch_snapshot(version)
+  }
+  config <- read("_projr.yml") %||%
+    read(".projr/config/_projr.yml") %||%
+    read(".projr/config/default.yml") %||%
+    read("_projr/config/_projr.yml") %||%
+    read("_projr/config/default.yml")
+  yml <- if (is.null(config)) {
+    record$yml
+  } else {
+    yaml::yaml.load(config, eval.expr = FALSE)
+  }
+  if (is.null(yml)) {
+    stop(
+      "No projr configuration in ",
+      repo,
+      " on ",
+      branch,
+      ". Supply tag to read a release directly.",
+      call. = FALSE
+    )
+  }
   list(
     repo = repo,
     read = read,
     metadata = metadata,
+    fetch_snapshot = fetch_snapshot,
+    read_record = read_record,
+    build_versions = build_versions,
     head = paste0("ref: refs/heads/", branch),
     yml = yml,
     record = record,
