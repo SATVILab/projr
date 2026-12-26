@@ -436,3 +436,116 @@ test_that("compendium reports read producer inputs across moves and retries", {
   })
   expect_length(list.files(scratch, "^Rscript"), 0L)
 })
+
+test_that("explicit restore uses the loaded projr and keeps the member library first", {
+  skip_if(.is_test_cran())
+  member <- withr::local_tempdir()
+  driver <- withr::local_tempdir()
+  other <- withr::local_tempdir()
+  src <- withr::local_tempdir()
+  dir.create(file.path(src, "R"))
+  writeLines(
+    c(
+      "Package: projr",
+      "Version: 1.0.0",
+      "Title: Test Library",
+      "Description: Test library selection.",
+      "License: MIT",
+      "Author: Test Author",
+      "Maintainer: Test Author <test@example.org>"
+    ),
+    file.path(src, "DESCRIPTION")
+  )
+  writeLines("export(projr_build_dev)", file.path(src, "NAMESPACE"))
+  for (lib in c(other, driver)) {
+    writeLines(
+      if (lib == driver) {
+        c(
+          ".gha_restore_dependencies <- function() {",
+          "  stopifnot(requireNamespace('renv', quietly = TRUE))",
+          if (requireNamespace("pak", quietly = TRUE)) {
+            "  stopifnot(requireNamespace('pak', quietly = TRUE))"
+          },
+          "  writeLines(.libPaths()[1], 'restored')",
+          "  lib <- renv::paths$library(project = getwd())",
+          "  stopifnot(normalizePath(lib) %in% normalizePath(.libPaths()))",
+          "  stopifnot(!any(.Library.site %in% .libPaths()))",
+          "  renv::restore(project = getwd(), library = lib, lockfile = 'renv.lock', prompt = FALSE)",
+          "  .libPaths(c(lib, .libPaths()))",
+          "  stopifnot(any(.Library.site %in% .libPaths()))",
+          "}",
+          "projr_build_dev <- function(...) {",
+          "  writeLines('driver', 'built')",
+          "  writeLines(.libPaths(), 'paths')",
+          "  writeLines(Sys.getenv('R_LIBS'), 'inherited')",
+          "}"
+        )
+      } else {
+        "projr_build_dev <- function(...) writeLines('member', 'built')"
+      },
+      file.path(src, "R", "fixture.R")
+    )
+    processx::run(
+      file.path(R.home("bin"), "R"),
+      c(
+        "CMD",
+        "INSTALL",
+        "--no-byte-compile",
+        "--no-help",
+        "--no-html",
+        "-l",
+        lib,
+        src
+      )
+    )
+  }
+  writeLines(
+    sprintf(
+      ".libPaths(c(%s, %s), include.site = FALSE)",
+      encodeString(member, quote = '"'),
+      encodeString(other, quote = '"')
+    ),
+    file.path(member, ".Rprofile")
+  )
+  # The shared restore target starts on the caller's path only. The member
+  # explicitly excludes site libraries, which .libPaths adds back by default.
+  withr::local_envvar(c(RENV_PATHS_LIBRARY = withr::local_tempdir()))
+  target <- renv::paths$library(project = member)
+  dir.create(target, recursive = TRUE)
+  writeLines(
+    sprintf('{"R":{"Version":"%s"},"Packages":{}}', getRversion()),
+    file.path(member, "renv.lock")
+  )
+  site <- withr::local_tempdir()
+  launch <- .comp_build_project
+  environment(launch) <- baseenv()
+  callr::r(
+    function(launch, member, driver, other, target, site) {
+      Sys.setenv(R_LIBS_SITE = site)
+      .libPaths(c(other, target, .libPaths()), include.site = FALSE)
+      loadNamespace("projr", lib.loc = driver)
+      .r_interpreter <- function(...) {
+        list(rscript = file.path(R.home("bin"), "Rscript"))
+      }
+      environment(launch) <- environment()
+      launch(member, "dev", NULL)
+      stopifnot(identical(readLines(file.path(member, "built")), "member"))
+      launch(member, "dev", NULL, restore = TRUE)
+    },
+    args = list(launch, member, driver, other, target, site)
+  )
+  expect_identical(readLines(file.path(member, "built")), "driver")
+  paths <- readLines(file.path(member, "paths"))
+  expect_identical(
+    normalizePath(paths),
+    normalizePath(c(target, member, other, .Library))
+  )
+  expect_identical(
+    readLines(file.path(member, "inherited")),
+    paste(paths, collapse = .Platform$path.sep)
+  )
+  expect_identical(
+    normalizePath(readLines(file.path(member, "restored"))),
+    normalizePath(member)
+  )
+})
