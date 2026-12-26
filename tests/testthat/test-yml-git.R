@@ -401,6 +401,29 @@ test_that("a higher mapping cannot expose a push through the edited profile", {
   })
 })
 
+test_that("a local always profile cannot mask an unsafe shared Git edit", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    writeLines(
+      "build: {git: {commit: false, push: false, add-untracked: true}}",
+      "_projr.yml"
+    )
+    writeLines("build: {git: {tag: true}}", "_projr-release.yml")
+    writeLines(
+      "build: {git: {commit: false, push: false, add-untracked: false}}",
+      "_projr-desktop.yml"
+    )
+    writeLines("profile: {projr: {always: desktop}}", "_projr-local.yml")
+    projr_yml_git_set(add_untracked = FALSE)
+    expect_true(file.remove("_projr-local.yml"))
+    Sys.setenv(PROJR_PROFILE = "release")
+    expect_false(.yml_git_get_commit(NULL))
+    expect_false(.yml_git_get_add_untracked(NULL))
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+  })
+})
+
 test_that("explicit NULL copies only the active Git settings into the base", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "study")

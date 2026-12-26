@@ -653,7 +653,7 @@
   FALSE
 }
 
-.git_check_deletions_gert <- function(paths) {
+.git_check_deletions_gert <- function(paths, removed) {
   # Gert reports files below inaccessible directories as deleted or typechanged.
   parents <- sub("/[^/]*$", "", paths[grepl("/", paths, fixed = TRUE)])
   dirs <- c(".", file.path(".", .git_paths_with_parents(parents)))
@@ -664,6 +664,20 @@
       "Cannot verify Git deletions under inaccessible directory ",
       blocked[[1L]],
       ".",
+      call. = FALSE
+    )
+  }
+
+  # An ignored case alias can make gert report an intact path as deleted.
+  deleted <- file.path(".", removed)
+  links <- Sys.readlink(deleted)
+  present <- (file.exists(deleted) & !dir.exists(deleted)) |
+    (!is.na(links) & nzchar(links))
+  if (any(present)) {
+    stop(
+      "Git reports a deletion but the path still exists: ",
+      removed[present][[1L]],
+      ". Use the Git CLI.",
       call. = FALSE
     )
   }
@@ -692,7 +706,7 @@
 .git_check_paths_gert <- function(changes, removed, patterns, add_untracked) {
   suspect <- changes$file[changes$status %in% c("deleted", "typechange")]
   if (length(suspect)) {
-    .git_check_deletions_gert(suspect)
+    .git_check_deletions_gert(suspect, removed)
   }
   config <- gert::git_config()
   ignore_case <- any(

@@ -552,6 +552,49 @@ test_that("gert refuses unverified deletions below inaccessible directories", {
   })
 })
 
+test_that("gert keeps an intact script when an ignored case alias hides it", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    dir.create("x")
+    skip_if(dir.exists("X"), "case-insensitive filesystem")
+    writeLines("private.csv", ".gitignore")
+    writeLines("original", "x/file.R")
+    writeLines("first", "current.R")
+    gert::git_add(".")
+    head <- gert::git_commit("Initial files")
+    gert::git_config_set("core.ignorecase", "true")
+    dir.create("X")
+    writeLines("private", "X/private.csv")
+    writeLines("second", "current.R")
+    changes <- gert::git_status(staged = FALSE)
+    skip_if_not(
+      "x/file.R" %in% changes$file[changes$status == "deleted"],
+      "gert sees the tracked file"
+    )
+    before <- .pub_file_bytes(".git/index")
+    for (add in c(FALSE, TRUE)) {
+      expect_error(.git_commit_all("Second", add), "path still exists.*x/file")
+      expect_identical(.pub_file_bytes(".git/index"), before)
+      expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+    }
+    expect_identical(readLines("x/file.R"), "original")
+  })
+})
+
+test_that("gert refuses a reported deletion of a dangling symlink", {
+  skip_on_os("windows")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    skip_if_not(file.symlink("missing", "link"))
+    expect_error(
+      .git_check_deletions_gert("link", "link"),
+      "path still exists.*link"
+    )
+  })
+})
+
 test_that("gert restores staging after an add fails following a removal", {
   skip_if_not_installed("gert")
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {

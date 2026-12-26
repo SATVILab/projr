@@ -167,8 +167,25 @@ projr_yml_git_set <- function(
 
 # Capture Git layers once and use the normal merge rules for each proposed edit.
 .yml_git_views <- function(target) {
-  config <- .profile_config()
-  active <- .profile_get_var()
+  here <- .yml_git_checkout_views(
+    target,
+    .profile_config(),
+    .profile_get_var(),
+    TRUE
+  )
+  if (target == "local" || !file.exists(.yml_get_path("local"))) {
+    return(here)
+  }
+
+  # A checkout without the local file also has its own default and always profiles.
+  base <- .profile_config_read("default")$projr
+  config <- list(profile = base$default, always = base$always)
+  active <- .profile_resolve_projr(Sys.getenv("PROJR_PROFILE"), config)
+  shared <- .yml_git_checkout_views(target, config, active, FALSE)
+  function(value) Map(c, here(value), shared(value))
+}
+
+.yml_git_checkout_views <- function(target, config, active, local) {
   configured <- .profile_resolve_projr("", config)
   declared <- .yml_config_file_profile(.yml_config_files())
   profiles <- setdiff(
@@ -220,24 +237,21 @@ projr_yml_git_set <- function(
     results <- list()
     for (selection in selections) {
       named <- .yml_profiles_merge(selection, function(name) layers[[name]])
-      # Local settings can mask a change to the shared project configuration.
-      local <- list(layers$local)
-      if (target != "local" && !is.null(layers$local$git)) {
-        local <- c(local, list(list()))
+      git <- .yml_merge(
+        layers$default,
+        named,
+        if (local) layers$local else list()
+      )$git
+      enabled <- !isFALSE(git)
+      if (!is.list(git)) {
+        git <- list()
       }
-      for (overlay in local) {
-        git <- .yml_merge(layers$default, named, overlay)$git
-        enabled <- !isFALSE(git)
-        if (!is.list(git)) {
-          git <- list()
-        }
-        results[[length(results) + 1L]] <- list(
-          commit = git$commit %||% enabled,
-          `add-untracked` = git[["add-untracked"]] %||% enabled,
-          push = git$push %||% enabled,
-          tag = git$tag %||% FALSE
-        )
-      }
+      results[[length(results) + 1L]] <- list(
+        commit = git$commit %||% enabled,
+        `add-untracked` = git[["add-untracked"]] %||% enabled,
+        push = git$push %||% enabled,
+        tag = git$tag %||% FALSE
+      )
     }
     lapply(names(results[[1L]]), function(key) lapply(results, `[[`, key)) |>
       stats::setNames(names(results[[1L]]))
