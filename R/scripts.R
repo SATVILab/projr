@@ -201,8 +201,12 @@
   root <- .path_get()
   patterns <- .scripts_expand_dir_ref(patterns)
   paths <- as.character(fs::path_abs(path.expand(patterns), start = root))
-  literal <- file.exists(paths)
+  marker <- select & patterns == "@quarto-project"
+  literal <- file.exists(paths) | marker
   matches <- lapply(seq_along(paths), function(i) {
+    if (marker[i]) {
+      return("@quarto-project")
+    }
     matched <- if (literal[i]) paths[i] else Sys.glob(paths[i])
     matched <- matched[!dir.exists(matched)]
     if (select) {

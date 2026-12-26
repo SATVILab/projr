@@ -40,6 +40,8 @@
 #' @param steps Character vector or list. Replace the entire configured sequence
 #'   for this build. For example, `list("prepare.R", list(pipeline = "fit"),
 #'   "report.qmd")`. Use `character()` to record a build without running steps.
+#'   Use `"@quarto-project"` to place a complete Quarto project in the sequence,
+#'   or list its documents to select them. Books keep their appendices.
 #'   Lifecycle hooks remain independent. The default `NULL` uses `build.steps`
 #'   or automatic discovery. To group independent pipelines, use a step such
 #'   as `list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))`.
@@ -297,7 +299,11 @@ projr_build_patch <- function(
 #' script or standalone document twice runs it twice. A repeated project document is an error.
 #' If a selection includes Quarto or Bookdown project documents, those
 #' documents render together at the position of the last selected project
-#' document. The project YAML is restored after rendering and post-build hooks.
+#' document. Configure Quarto with `_quarto.yml` or the `quarto-project`
+#' mapping in `_projr.yml` and its profiles. Use `"@quarto-project"` to place
+#' the configured render instead of selecting individual documents. Selected
+#' chapters retain book appendices. Projr restores the project YAML after
+#' collection and post-output hooks, including on failure.
 #' @param profile character.
 #' `projr` profile to use. Sets `PROJR_PROFILE` for the build, so it
 #' overrides that variable and the `profile` key in `_projr-local.yml` and

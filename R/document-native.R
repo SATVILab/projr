@@ -471,10 +471,18 @@
   }
   complete <- FALSE
   on.exit(if (!complete) restore())
-  notebooks <- if (length(scripts)) {
+  # Selected chapters can retain additional notebooks in book appendices.
+  notebooks <- if (
+    length(scripts) && !identical(.yml_quarto_get_project_type(), "book")
+  ) {
     scripts[tolower(tools::file_ext(scripts)) == "ipynb"]
   } else {
-    list.files(.path_get(), "[.]ipynb$", recursive = TRUE, ignore.case = TRUE)
+    list.files(
+      .path_get(),
+      "[.]ipynb$",
+      recursive = TRUE,
+      ignore.case = TRUE
+    )
   }
   if (length(notebooks)) {
     project <- .build_quarto_project_inspect(profile)

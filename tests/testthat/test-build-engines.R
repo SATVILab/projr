@@ -103,7 +103,11 @@ test_that("engine steps keep explicit order and put the automatic project first"
           "# Excluded",
           "",
           "```{r}",
-          "stop('excluded chapter ran')",
+          if (project == "quarto_book") {
+            "cat('appendix\\n', file = 'order.txt', append = TRUE)"
+          } else {
+            "stop('excluded chapter ran')"
+          },
           "```"
         ),
         excluded
@@ -201,7 +205,14 @@ test_that("engine steps keep explicit order and put the automatic project first"
       )
       expect_identical(
         readLines("order.txt"),
-        c("first", "middle", "chapter1", "chapter2", "last")
+        c(
+          "first",
+          "middle",
+          "chapter1",
+          "chapter2",
+          if (project == "quarto_book") "appendix",
+          "last"
+        )
       )
       expect_identical(readLines("post-selection.txt"), chapters)
       expect_identical(

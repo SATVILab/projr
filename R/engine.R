@@ -9,7 +9,7 @@
 }
 
 .engine_get_auto <- function() {
-  if (file.exists(.path_get("_quarto.yml"))) {
+  if (.quarto_project_present()) {
     return("quarto_project")
   } else if (file.exists(.path_get("_bookdown.yml"))) {
     return("bookdown")

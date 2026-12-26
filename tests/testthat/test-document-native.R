@@ -74,19 +74,15 @@ test_that("explicit formats, notebook discovery and Quarto membership preserve o
       c("chapter.qmd", "member.ipynb", "outside.ipynb", "run.R")
     )
     writeLines("project: {type: website}", "_quarto.yml")
-    local_mocked_bindings(
-      .build_quarto_project_inspect = function(profile) {
-        expect_identical(profile, "reports")
-        list(files = list(input = .path_get(c("chapter.qmd", "member.ipynb"))))
-      }
-    )
     engines <- .engines_get(
       c("member.ipynb", "run.R", "chapter.qmd", "outside.ipynb", "README.md"),
       "reports"
     )
-    expect_identical(names(engines), c("r", "quarto_project", "notebook"))
-    expect_identical(engines$quarto_project, c("member.ipynb", "chapter.qmd"))
-    expect_identical(engines$notebook, "outside.ipynb")
+    expect_identical(names(engines), c("r", "quarto_project"))
+    expect_identical(
+      engines$quarto_project,
+      c("member.ipynb", "chapter.qmd", "outside.ipynb")
+    )
   })
 })
 

@@ -18,13 +18,10 @@
     return(list())
   }
 
-  project_configs <- c(
-    quarto_project = "_quarto.yml",
-    bookdown = "_bookdown.yml"
+  project <- c(
+    if (.quarto_project_present()) "quarto_project",
+    if (file.exists(.path_get("_bookdown.yml"))) "bookdown"
   )
-  project <- names(project_configs)[file.exists(.path_get(unname(
-    project_configs
-  )))]
   if (length(project) > 1L) {
     stop("Both Quarto and Bookdown projects are present.", call. = FALSE)
   }
@@ -48,6 +45,19 @@
   engine_by_extension <- c(.document_engines, r = "r", py = "python")
   extensions <- tolower(tools::file_ext(scripts))
   engines <- unname(engine_by_extension[extensions])
+  marker <- which(scripts == "@quarto-project")
+  if (length(marker)) {
+    if (!identical(project, "quarto_project")) {
+      stop("@quarto-project requires a Quarto project.", call. = FALSE)
+    }
+    if (length(marker) > 1L || any(extensions %in% c("qmd", "ipynb"))) {
+      stop(
+        "Use @quarto-project once and without explicit Quarto documents.",
+        call. = FALSE
+      )
+    }
+    engines[marker] <- "quarto_project"
+  }
   if (anyNA(engines)) {
     stop(
       "Unsupported build script: ",
@@ -73,6 +83,10 @@
     }
   }
 
+  if (length(marker)) {
+    steps[marker] <- list(NULL)
+    return(steps)
+  }
   if (automatic_project) {
     steps <- c(stats::setNames(list(NULL), project), steps)
     types <- if (project == "bookdown") {
@@ -87,21 +101,8 @@
     return(steps)
   }
   if (length(project) > 0L) {
-    extension <- if (project == "quarto_project") "qmd" else "rmd"
-    chapters <- which(extensions == extension)
-    if (project == "quarto_project" && any(extensions == "ipynb")) {
-      members <- if (inspect_quarto) {
-        .build_quarto_project_inspect(quarto_profile)$files$input
-      } else {
-        config <- .build_quarto_project_config(quarto_profile)
-        .build_quarto_project_files(config)
-      }
-      chapters <- which(
-        extensions == "qmd" |
-          (extensions == "ipynb" &
-            fs::path_abs(scripts, start = .path_get()) %in% members)
-      )
-    }
+    types <- if (project == "quarto_project") c("qmd", "ipynb") else "rmd"
+    chapters <- which(extensions %in% types)
     if (length(chapters) > 0L) {
       grouped_chapters <- intersect(chapters, grouped)
       if (length(grouped_chapters) > 0L) {

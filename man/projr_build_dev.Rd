@@ -45,7 +45,11 @@ Explicit selections run in order, with each glob expanded alphabetically. Listin
 script or standalone document twice runs it twice. A repeated project document is an error.
 If a selection includes Quarto or Bookdown project documents, those
 documents render together at the position of the last selected project
-document. The project YAML is restored after rendering and post-build hooks.}
+document. Configure Quarto with \verb{_quarto.yml} or the \code{quarto-project}
+mapping in \verb{_projr.yml} and its profiles. Use \code{"@quarto-project"} to place
+the configured render instead of selecting individual documents. Selected
+chapters retain book appendices. Projr restores the project YAML after
+collection and post-output hooks, including on failure.}
 
 \item{args_engine}{List of options for the selected build engines. For one
 engine, use its native arguments directly, e.g. \code{list(quiet = TRUE)} for

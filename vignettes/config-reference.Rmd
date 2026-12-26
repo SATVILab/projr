@@ -58,6 +58,8 @@ your own labels, remote titles and pipeline names.
 
 ```yaml
 profile: [site-a]                  # projr profiles, first listed wins
+quarto-project:                  # optional native Quarto settings
+  project: {type: website}
 # or: profile: {always: [remotes, directories], default: [site-a], quarto: [print], renv: analysis}
 # (same as profile: {projr: {always: [...], default: [...]}, quarto: [...], renv: analysis})
 
@@ -301,6 +303,7 @@ comp:
 | [`parameters`](#parameters) | Project-specific values for scripts. |
 | [`metadata`](#metadata) | Project title, description and authors. |
 | [`comp`](#comp) | Projects built together as a compendium. |
+| [`quarto-project`](configuration.html#quarto-projects) | Native Quarto mapping over `_quarto.yml` and active Quarto profiles. Sequences replace inherited sequences, including with `[]`. |
 | [`profile`](#profile) | Select projr, Quarto and renv profiles. Named files can select Quarto and renv only. |
 
 ## `directories`
@@ -439,7 +442,7 @@ These keys apply to production builds unless the notes say otherwise.
 |---|---|---|---|
 | `build.r-packages.restore` | `true`, `false` | `false` | Restore locked R packages before analysis. |
 | `build.r-packages.install` | `true`, `false` | `false` | Discover and install missing dependencies after any restore. |
-| `build.steps` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` skips all scripts, documents and pipelines. Also used by development builds without `dev.steps`. |
+| `build.steps` | List of entries (see below) | Automatic discovery | **Replaced whole.** `[]` skips all scripts, documents and pipelines. To position the configured Quarto render, use `"@quarto-project"` once without individual Quarto documents. Also used by development builds without `dev.steps`. |
 | `build.hooks.pre` | Path or list of `.R`/`.py` paths | None | Runs before the build. |
 | `build.hooks.post-output` | As `pre` | None | Runs after scripts and renders, before outputs are hashed. Its output changes are part of the build. |
 | `build.hooks.post` | As `pre` | None | Runs after the build is published, with the project at the completed build version. A failure here is reported but does not fail the build. |

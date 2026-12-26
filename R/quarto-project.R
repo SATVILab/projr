@@ -1,0 +1,204 @@
+.quarto_project_present <- function() {
+  file.exists(.path_get("_quarto.yml")) ||
+    !is.null(.config_current(required = FALSE)$merged[["quarto-project"]])
+}
+
+.quarto_read <- function(path) {
+  yaml::read_yaml(
+    path,
+    eval.expr = FALSE,
+    readLines.warn = FALSE,
+    handlers = list(seq = identity)
+  )
+}
+
+# Resolve project settings without running Quarto or creating its cache.
+.quarto_layers <- function(profile) {
+  main <- .path_get("_quarto.yml")
+  base <- if (file.exists(main)) .quarto_read(main)
+  local <- .path_get(c("_quarto.yml.local", "_quarto.yaml.local"))
+  local <- utils::head(local[file.exists(local)], 1L)
+  settings <- .yml_get(NULL)[["quarto-project"]]
+  defaults <- if (length(local)) .quarto_read(local)$profile$default
+  profile <- profile %||%
+    .env_profile_get_quarto() %||%
+    defaults %||%
+    settings$profile$default %||%
+    base$profile$default
+  profiles <- trimws(unlist(strsplit(
+    unlist(profile, use.names = FALSE) %||% character(),
+    ",",
+    fixed = TRUE
+  )))
+  groups <- settings$profile$group %||% base$profile$group
+  if (length(groups) && is.character(groups[[1L]])) {
+    groups <- list(groups)
+  }
+  for (group in groups) {
+    if (!any(profiles %in% unlist(group))) profiles <- c(profiles, group[[1L]])
+  }
+  paths <- character()
+  for (name in rev(profiles)) {
+    if (grepl("[/\\\\]|[[:cntrl:]]", name)) {
+      stop(
+        "Quarto profile names must be single filename components.",
+        call. = FALSE
+      )
+    }
+    files <- .path_get(paste0("_quarto-", name, c(".yml", ".yaml")))
+    paths <- c(paths, utils::head(files[file.exists(files)], 1L))
+  }
+  paths <- unique(c(paths, local))
+  layers <- stats::setNames(lapply(paths, .quarto_read), paths)
+  includes <- settings[["metadata-files"]] %||%
+    unlist(
+      lapply(c(list(base), layers), `[[`, "metadata-files"),
+      use.names = FALSE
+    )
+  if (length(includes)) {
+    files <- .path_resolve_root(unlist(includes, use.names = FALSE))
+    files <- unique(files[file.exists(files)])
+    layers <- c(layers, stats::setNames(lapply(files, .quarto_read), files))
+  }
+  list(base = base, layers = layers, settings = settings)
+}
+
+.quarto_merge <- function(base, settings) {
+  .yml_merge(base, settings, NULL, parents = "quarto-project")
+}
+
+# Only project input lists need Quarto's additive merge for read-only planning.
+.quarto_native <- function(layers) {
+  config <- layers$base
+  for (layer in layers$layers) {
+    merged <- .quarto_merge(config, layer)
+    merged$project$render <- c(config$project$render, layer$project$render)
+    merged$book$chapters <- c(config$book$chapters, layer$book$chapters)
+    merged$book$appendices <- c(config$book$appendices, layer$book$appendices)
+    merged$manuscript$notebooks <- c(
+      config$manuscript$notebooks,
+      layer$manuscript$notebooks
+    )
+    config <- merged
+  }
+  config
+}
+
+# Keep parts around adjacent selections without moving a chapter back to its
+# old position. A file-backed part needs its introduction selected first.
+.quarto_chapters <- function(chapters, scripts) {
+  selected <- as.list(scripts)
+  for (entry in Filter(is.list, chapters)) {
+    if (!is.null(entry$href)) {
+      at <- which(scripts == entry$href)
+      if (length(at)) selected[[at]] <- entry
+    }
+    if (!length(entry$chapters)) {
+      next
+    }
+    members <- unlist(entry$chapters, use.names = FALSE)
+    introduction <- entry$part
+    if (length(introduction) && file.exists(.path_resolve_root(introduction))) {
+      members <- c(introduction, members)
+    } else {
+      introduction <- NULL
+    }
+    positions <- which(scripts %in% members)
+    if (!length(positions)) {
+      next
+    }
+    for (run in split(positions, cumsum(c(TRUE, diff(positions) != 1L)))) {
+      files <- scripts[run]
+      if (length(introduction)) {
+        if (files[[1L]] != introduction || length(files) == 1L) {
+          next
+        }
+        files <- files[-1L]
+      }
+      part <- entry
+      part$chapters <- .quarto_chapters(entry$chapters, files)
+      selected[run] <- list(NULL)
+      selected[[run[[1L]]]] <- part
+    }
+  }
+  Filter(Negate(is.null), selected)
+}
+
+.quarto_selection <- function(config, scripts) {
+  if (!length(scripts)) {
+    return(NULL)
+  }
+  switch(
+    config$project$type %||% "default",
+    book = list(
+      book = list(chapters = .quarto_chapters(config$book$chapters, scripts))
+    ),
+    manuscript = {
+      article <- config$manuscript$article
+      if (!length(article) || !article %in% scripts) {
+        article <- scripts[[1L]]
+      }
+      notebooks <- lapply(setdiff(scripts, article), function(file) {
+        for (entry in config$manuscript$notebooks) {
+          if (is.list(entry) && identical(entry$notebook, file)) return(entry)
+        }
+        file
+      })
+      list(manuscript = list(article = article, notebooks = notebooks))
+    },
+    list(project = list(render = as.list(scripts)))
+  )
+}
+
+.build_quarto_project_config <- function(profile = NULL, scripts = NULL) {
+  layers <- .quarto_layers(profile)
+  config <- .quarto_merge(.quarto_native(layers), layers$settings)
+  .quarto_merge(config, .quarto_selection(config, scripts))
+}
+
+# Quarto appends profile lists after reading the root. Remove just the
+# overridden leaves so the active native files still supply all other values.
+.quarto_without <- function(layer, settings) {
+  for (key in intersect(names(layer), names(settings))) {
+    if (!is.null(names(layer[[key]])) && !is.null(names(settings[[key]]))) {
+      layer[[key]] <- .quarto_without(layer[[key]], settings[[key]])
+    } else {
+      layer[[key]] <- NULL
+    }
+  }
+  layer
+}
+
+.quarto_override <- function(scripts, restore, profile) {
+  if (!length(scripts) && is.null(.yml_get(NULL)[["quarto-project"]])) {
+    return()
+  }
+  layers <- .quarto_layers(profile)
+  config <- .quarto_merge(.quarto_native(layers), layers$settings)
+  settings <- .quarto_merge(layers$settings, .quarto_selection(config, scripts))
+  for (path in names(layers$layers)) {
+    layer <- layers$layers[[path]]
+    remaining <- .quarto_without(layer, settings)
+    if (!identical(layer, remaining)) {
+      restore(save = as.character(fs::path_real(path)))
+      .quarto_write(remaining, path)
+    }
+  }
+  path <- .path_get("_quarto.yml")
+  if (!file.exists(path)) {
+    restore(save = as.character(path))
+  }
+  .quarto_write(.quarto_merge(layers$base, settings), path)
+}
+
+.quarto_write <- function(config, path) {
+  yaml::write_yaml(
+    config,
+    .project_write_path(path),
+    handlers = list(
+      logical = function(x) {
+        structure(tolower(as.character(x)), class = "verbatim")
+      }
+    )
+  )
+}

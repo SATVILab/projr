@@ -230,44 +230,22 @@
   .build_quarto_project_files(.build_quarto_project_config(profile))
 }
 
-# Read the fields used for dependency discovery without creating Quarto's cache.
-.build_quarto_project_config <- function(profile = NULL) {
-  config <- .yml_quarto_get()
-  profile <- profile %||% .env_profile_get_quarto()
-  # Quarto appends lists and gives the first active profile precedence for scalars.
-  profiles <- trimws(unlist(strsplit(profile, ",", fixed = TRUE)))
-  for (name in rev(profiles)) {
-    if (grepl("[/\\\\]|[[:cntrl:]]", name)) {
-      stop(
-        "Quarto profile names must be single filename components.",
-        call. = FALSE
-      )
-    }
-    paths <- .path_get(paste0("_quarto-", name, c(".yml", ".yaml")))
-    paths <- paths[file.exists(paths)]
-    if (!length(paths)) {
-      next
-    }
-    layer <- yaml::read_yaml(
-      paths[[1L]],
-      eval.expr = FALSE,
-      readLines.warn = FALSE
-    )
-    config$project[["output-dir"]] <- layer$project[["output-dir"]] %||%
-      config$project[["output-dir"]]
-    config$project$type <- layer$project$type %||% config$project$type
-    config$project$render <- c(config$project$render, layer$project$render)
-    config$book$chapters <- c(config$book$chapters, layer$book$chapters)
-    config$book$appendices <- c(config$book$appendices, layer$book$appendices)
-    config$engine <- layer$engine %||% config$engine
-    config$knitr <- layer$knitr %||% config$knitr
-  }
-  config
-}
-
 .build_quarto_project_files <- function(yml) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
-  if (length(render)) {
+  if (
+    identical(yml$project$type, "manuscript") &&
+      !is.null(yml$manuscript$notebooks)
+  ) {
+    notebooks <- vapply(
+      yml$manuscript$notebooks,
+      function(x) if (is.list(x)) x$notebook else x,
+      ""
+    )
+    article <- yml$manuscript$article %||%
+      if (file.exists(.path_get("index.qmd"))) "index.qmd" else "index.ipynb"
+    return(as.character(.path_resolve_root(c(article, notebooks))))
+  }
+  if (length(render) && !identical(yml$project$type, "book")) {
     defaults <- yml
     defaults$project$render <- NULL
     candidates <- if (any(grepl("**", render, fixed = TRUE))) {
@@ -298,7 +276,8 @@
   }
   book <- c(
     as.character(unlist(yml$book$chapters, use.names = FALSE)),
-    as.character(unlist(yml$book$appendices, use.names = FALSE))
+    as.character(unlist(yml$book$appendices, use.names = FALSE)),
+    as.character(unlist(yml$book$references, use.names = FALSE))
   )
   book <- book[grepl("\\.(qmd|rmd|ipynb|md)$", book, ignore.case = TRUE)]
   if (length(book)) {
@@ -362,23 +341,24 @@
   inspect_quarto = TRUE
 ) {
   documents <- as.character(unlist(
-    engines[!names(engines) %in% c("r", "python")],
+    engines[!names(engines) %in% c("r", "python", "quarto_project")],
     use.names = FALSE
   ))
   project_docs <- character()
-  if (
-    "quarto_project" %in% names(engines) && is.null(engines[["quarto_project"]])
-  ) {
-    project_docs <- c(
-      project_docs,
-      if (inspect_quarto) {
-        .build_quarto_project_sources(quarto_profile)
-      } else {
-        .build_quarto_project_files(.build_quarto_project_config(
-          quarto_profile
-        ))
-      }
-    )
+  if ("quarto_project" %in% names(engines)) {
+    scripts <- engines[["quarto_project"]]
+    project_docs <- if (
+      inspect_quarto &&
+        is.null(scripts) &&
+        is.null(.yml_get(NULL)[["quarto-project"]])
+    ) {
+      .build_quarto_project_sources(quarto_profile)
+    } else {
+      .build_quarto_project_files(.build_quarto_project_config(
+        quarto_profile,
+        scripts
+      ))
+    }
   }
   if ("bookdown" %in% names(engines) && is.null(engines[["bookdown"]])) {
     project_docs <- c(
@@ -413,16 +393,24 @@
   restore <- function(save = NULL) {
     if (is.null(save)) {
       for (path in names(originals)) {
-        writeBin(originals[[path]], .project_write_path(path))
+        if (is.null(originals[[path]])) {
+          if (file.exists(path) && !file.remove(.project_write_path(path))) {
+            stop("Could not remove generated ", path, call. = FALSE)
+          }
+        } else {
+          writeBin(originals[[path]], .project_write_path(path))
+        }
       }
       originals <<- list()
-    } else if (is.null(originals[[save]])) {
+    } else if (!save %in% names(originals)) {
       .project_write_path(save)
-      originals[[save]] <<- readBin(save, "raw", n = file.size(save))
+      originals[save] <<- list(.config_file_bytes(save))
     }
     invisible(NULL)
   }
-  restore(save = as.character(fs::path_real(path)))
+  if (file.exists(path) || fs::is_link(path)) {
+    restore(save = as.character(fs::path_real(path)))
+  }
   restore
 }
 
@@ -436,6 +424,9 @@
     return(engines)
   }
 
+  if (project == "quarto_project") {
+    .quarto_override(engines[["quarto_project"]], restore, quarto_profile)
+  }
   excluded <- attr(engines, "excluded_documents", exact = TRUE)
   if (length(excluded)) {
     excluded <- as.character(fs::path_rel(excluded, start = .path_get()))
@@ -451,16 +442,7 @@
   if (.build_docs_collect()) {
     .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
   }
-  if (!is.null(engines[["quarto_project"]])) {
-    scripts <- as.list(engines[["quarto_project"]])
-    config <- .yml_quarto_get()
-    config[["project"]][["render"]] <- scripts
-    if (identical(config[["project"]][["type"]], "book")) {
-      config[["book"]][["chapters"]] <- scripts
-      config[["book"]][["appendices"]] <- NULL
-    }
-    .yml_quarto_set(config)
-  } else if (!is.null(engines[["bookdown"]])) {
+  if (!is.null(engines[["bookdown"]])) {
     config <- .yml_bd_get()
     config[["rmd_files"]] <- as.list(engines[["bookdown"]])
     config[["rmd_subdir"]] <- FALSE
@@ -486,6 +468,13 @@
     return(FALSE)
   }
 
+  manuscript <- identical(inspection$config$project$type, "manuscript")
+  if (manuscript && !inspection$config$manuscript$article %in% inputs) {
+    stop(
+      "Quarto manuscripts require their article when notebooks are selected.",
+      call. = FALSE
+    )
+  }
   book <- identical(inspection$config$project$type, "book")
   if (book && !any(startsWith(inputs, "index."))) {
     stop(
@@ -515,6 +504,15 @@
         config$project$render <- NULL
       }
     }
+    if (manuscript && !is.null(config$manuscript$notebooks)) {
+      config$manuscript$notebooks <- Filter(
+        function(entry) {
+          file <- if (is.list(entry)) entry$notebook else entry
+          !.build_path_excluded(file, excluded, root)
+        },
+        config$manuscript$notebooks
+      )
+    }
     if (book) {
       for (field in c("chapters", "appendices")) {
         if (!is.null(config$book[[field]])) {
@@ -541,7 +539,7 @@
         )
       }
       restore(save = path)
-      yaml::write_yaml(config, path)
+      .quarto_write(config, path)
     }
   }
   TRUE

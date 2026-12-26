@@ -338,8 +338,15 @@
   ))
   is_project <- names(selected)[[1L]] == "quarto_project"
   full_project <- is_project && is.null(selected[[1L]])
+  # The generated YAML is not on disk yet. Inspecting the native project
+  # would use the wrong input list and miss retained appendices.
+  if (
+    is_project &&
+      (!full_project || !is.null(.yml_get(NULL)[["quarto-project"]]))
+  ) {
+    inspect <- FALSE
+  }
   if (inspect) {
-    # Inspect explicit members in their project to inherit its metadata.
     if (full_project) {
       inputs <- if (length(excluded)) {
         metadata <- .build_quarto_inspect(project, profile)
@@ -360,10 +367,8 @@
   }
 
   if (is_project) {
-    config <- .build_quarto_project_config(profile)
-    if (full_project) {
-      inputs <- .build_quarto_project_files(config)
-    }
+    config <- .build_quarto_project_config(profile, selected[[1L]])
+    inputs <- .build_quarto_project_files(config)
   }
   inputs <- inputs[
     file.exists(inputs) & !.build_path_excluded(inputs, excluded, project)

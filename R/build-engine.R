@@ -163,11 +163,8 @@
     )
     on.exit(restore(), add = TRUE)
   }
-  if (
-    .build_docs_collect() &&
-      (length(args_engine[["profile"]]) || nzchar(Sys.getenv("QUARTO_PROFILE")))
-  ) {
-    # A profile can override the staging directory set in the root Quarto YAML.
+  if (.build_docs_collect()) {
+    # Even implicit Quarto profiles can override the root staging directory.
     output_dir <- .yml_quarto_get_output_dir()
     if (length(output_dir)) {
       args_engine$quarto_args <- c(
