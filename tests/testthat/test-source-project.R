@@ -307,11 +307,18 @@ test_that("a local project finds its moved archive only after a missing payload"
 })
 
 test_that("a local project pin finds the same snapshot after layout and version changes", {
-  for (layout in c("flat", "latest", "content", "later")) {
+  for (layout in c(
+    "flat",
+    "latest",
+    "content",
+    "later",
+    "legacy",
+    "consolidated"
+  )) {
     base <- withr::local_tempdir()
     producer <- .test_project_producer(base)
     store <- file.path(producer, ".projr", "manifests")
-    later <- layout == "later"
+    later <- layout %in% c("later", "legacy", "consolidated")
     dest <- if (later) "../archive/@version" else "../archive"
     original <- current <- list(path = dest)
     if (layout == "flat") {
@@ -347,8 +354,21 @@ test_that("a local project pin finds the same snapshot after layout and version 
     row <- .manifest_store_read(store, version = "v0.1.0")
     if (later) {
       archive <- file.path(archive, "v0.2.0")
+      first <- row
       row$version <- "v0.2.0"
-      .manifest_store_write(row, store, legacy_path = NULL)
+      if (layout == "consolidated") {
+        newer <- file.path(archive, "output", "v0.2.0", "x.txt")
+        fs::dir_create(dirname(newer))
+        writeLines("second", newer)
+        row$hash <- unname(tools::md5sum(newer))
+      }
+      if (layout == "legacy") {
+        .manifest_write(rbind(first, row), file.path(producer, "manifest.csv"))
+        fs::dir_delete(store)
+      } else {
+        .manifest_store_write(row, store, legacy_path = NULL)
+      }
+      if (layout == "consolidated") row <- rbind(first, row)
     }
     payload <- file.path(
       archive,
@@ -357,7 +377,9 @@ test_that("a local project pin finds the same snapshot after layout and version 
         flat = "v0.1.0",
         latest = "output",
         content = "output/v0.1.0",
-        later = "output/v0.2.0"
+        consolidated = "output/v0.1.0",
+        later = ,
+        legacy = "output/v0.2.0"
       )
     )
     fs::dir_create(dirname(payload))
@@ -382,7 +404,12 @@ test_that("a local project pin finds the same snapshot after layout and version 
         expect_identical(readLines("inputs/x.txt"), "built")
         expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
       }
-      if (later) {
+      if (layout == "consolidated") {
+        unlink("inputs/x.txt")
+        expect_true(fetch("0.2.0"))
+        expect_identical(readLines("inputs/x.txt"), "second")
+      }
+      if (layout == "later") {
         record <- .source_record_read("raw-data")
         writeLines("bad", file.path(payload, "x.txt"))
         expect_error(fetch("0.1.0"), "hashes do not match")

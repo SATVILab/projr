@@ -316,6 +316,46 @@ test_that("a filtered pin rechecks a changed managed license", {
   }
 })
 
+test_that("CAS pins distinguish verified empty selections from old exclusions", {
+  base <- withr::local_tempdir()
+  archive <- file.path(base, "archive")
+  input <- file.path(base, "source")
+  fs::dir_create(input)
+  writeLines("upstream", file.path(input, "LICENSE"))
+  .cas_store_publish(archive, c("raw-data" = input), "v0.2.0")
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$remotes$local$upstream$structure <- "cas"
+    config$directories$`raw-data`$license <- "CC-BY"
+    .yml_set(config)
+    expect_true(projr_source(version = "0.2.0"))
+    expect_false(file.exists("inputs/LICENSE"))
+    path <- .source_record_path("raw-data")
+    old <- jsonlite::read_json(path)
+    old$managed <- NULL
+    old$verified_empty <- NULL
+    jsonlite::write_json(old, path, auto_unbox = TRUE, null = "null")
+    config$directories$`raw-data`$license <- NULL
+    .yml_set(config)
+    expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
+    expect_identical(readLines("inputs/LICENSE"), "upstream")
+    unlink("inputs/LICENSE")
+    fetch <- function(cue) {
+      projr_source("raw-data", version = "0.2.0", files = "!LICENSE", cue = cue)
+    }
+    expect_true(fetch("if-change"))
+    expect_true(fetch("always"))
+    expect_true(.source_record_read("raw-data")$verified_empty)
+    local_mocked_bindings(.source_archive_resolve = function(...) {
+      stop("offline")
+    })
+    expect_true(fetch("if-change"))
+    expect_true(fetch("if-empty"))
+    expect_false(file.exists("inputs/LICENSE"))
+  })
+})
+
 test_that("if-empty requires the verified directory shape of a fileless CAS pin", {
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")

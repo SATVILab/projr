@@ -828,6 +828,7 @@ projr_get_github <- function(
         tryCatch(.restore_build_version(NULL), error = function(e) {
           resolved$version
         })
+      resolved$current_version <- checkout$path_version
       if (!identical(checkout$path_version, requested)) {
         resolved$sources <- c(resolved$sources, list(checkout))
       }

@@ -723,10 +723,11 @@ projr_restore <- function(
   }
   numbers <- numeric_version(sub("^v", "", versions))
   versions <- versions[order(numbers, versions, method = "radix")]
-  versions <- versions[seq_len(match(version, versions))]
+  selected <- match(version, versions)
   list(
     files = .restore_build_files(rows),
-    versions = versions,
+    versions = versions[seq_len(selected)],
+    later_versions = versions[-seq_len(selected)],
     rows = rows,
     id = id
   )

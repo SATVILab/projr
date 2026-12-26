@@ -650,7 +650,7 @@ projr_source <- function(
     return(TRUE)
   }
   if (isTRUE(record$cas)) {
-    return(is.null(record$selection))
+    return(isTRUE(record$verified_empty))
   }
   !.source_empty_mismatch(record)
 }
@@ -1131,9 +1131,11 @@ projr_source <- function(
                 if (s$type %in% c("metadata", "project")) {
                   return(TRUE)
                 }
-                is.null(s$cas) &&
-                  candidate$version %in%
-                    .restore_matching_versions(s$store, from, snapshot)
+                if (!is.null(s$cas)) {
+                  return(FALSE)
+                }
+                copies <- .restore_matching_versions(s$store, from, snapshot)
+                any(copies %in% c(snapshot$versions, snapshot$later_versions))
               },
               candidate$sources
             )
@@ -1184,9 +1186,20 @@ projr_source <- function(
             source$type == "project" &&
             !isTRUE(plan$cas)
         ) {
-          # Any build carrying the pinned snapshot may hold the last copy.
-          matches <- .restore_matching_versions(store$store, from, snapshot)
-          later <- setdiff(matches, snapshot$versions)
+          # A consolidated archive at the latest destination can still hold
+          # the pinned payload, even if its newest payload is different.
+          builds <- unique(c(
+            .get_source_index(store, from)$version,
+            resolved$current_version
+          ))
+          current <- builds[order(
+            numeric_version(sub("^v", "", builds)),
+            decreasing = TRUE
+          )[[1L]]]
+          later <- setdiff(
+            c(snapshot$later_versions, current),
+            snapshot$versions
+          )
           versions <- setdiff(
             c(version, snapshot$versions, later),
             resolved$version
@@ -1253,6 +1266,7 @@ projr_source <- function(
         plan$files <- record$files
         plan$managed <- record$managed
         plan$empty_group <- record$empty_group
+        plan$verified_empty <- record$verified_empty
         plan$directories <- unlist(record$directories, use.names = FALSE)
         plan$status <- "current"
         return(plan)
@@ -1341,6 +1355,9 @@ projr_source <- function(
     download()
   }
   verified <- remote
+  if (isTRUE(plan$cas) && !length(remote)) {
+    plan$verified_empty <- TRUE
+  }
   inputs <- .path_filter_spec(
     names(remote) %||% character(),
     .source_stage_exclude
@@ -2282,6 +2299,7 @@ projr_source <- function(
         if (!is.null(plan$receiver)) list(receiver = as.list(plan$receiver)),
         if (length(plan$managed)) list(managed = as.list(plan$managed)),
         if (isTRUE(plan$empty_group)) list(empty_group = TRUE),
+        if (isTRUE(plan$verified_empty)) list(verified_empty = TRUE),
         if (!is.null(plan$source_key)) list(source_key = plan$source_key),
         if (!is.null(plan$download_selection)) {
           list(download_selection = plan$download_selection)
