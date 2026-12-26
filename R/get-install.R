@@ -891,7 +891,13 @@
       character(1)
     )
   }
+  verify_archive <- isTRUE(source$project_archive) &&
+    source$structure == "archive"
   for (path in unique(candidates)) {
+    if (isTRUE(source$project_archive)) {
+      .get_check_archive_access(path)
+      .path_check_no_links(source$root, fs::path_rel(path, source$root))
+    }
     if (
       source$type == "project" &&
         !length(snap$files) &&
@@ -903,7 +909,7 @@
     if (!dir.exists(path) || fs::link_exists(path)) {
       next
     }
-    if (source$type == "local") {
+    if (source$type == "local" && !isTRUE(source$project_archive)) {
       .path_check_no_links(source$root, fs::path_rel(path, source$root))
     }
     path <- as.character(fs::path_real(path))
@@ -932,6 +938,13 @@
       )
     }
     if (!setequal(files, names(snap$files))) {
+      if (verify_archive && length(files)) {
+        stop(
+          "Archive file list does not match the manifest at ",
+          path,
+          call. = FALSE
+        )
+      }
       next
     }
     if (length(files)) {
@@ -945,6 +958,9 @@
       )
     ) {
       return(TRUE)
+    }
+    if (verify_archive) {
+      stop("Archive hashes do not match the manifest at ", path, call. = FALSE)
     }
     unlink(
       file.path(dest, list.files(dest, all.files = TRUE, no.. = TRUE)),

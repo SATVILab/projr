@@ -263,6 +263,33 @@ test_that("an exact pin with only a managed license stays usable offline", {
   })
 })
 
+test_that("a filtered pin rechecks a changed managed license", {
+  for (cue in c("if-change", "if-empty")) {
+    base <- withr::local_tempdir()
+    archive <- .test_source_archive(base, latest = c(LICENSE = "upstream"))
+    project <- .test_source_project(base, archive, "upstream")
+    usethis::with_project(project, quiet = TRUE, force = TRUE, {
+      config <- .yml_get("default")
+      config$directories$`raw-data`$license <- "CC-BY"
+      .yml_set(config)
+      fetch <- function(cue) {
+        projr_source(
+          "raw-data",
+          version = "0.2.0",
+          files = "LICENSE",
+          cue = cue
+        )
+      }
+      expect_true(fetch("if-change"))
+      expect_false(file.exists("inputs/LICENSE"))
+      config$directories$`raw-data`$license <- NULL
+      .yml_set(config)
+      expect_true(fetch(cue))
+      expect_identical(readLines("inputs/LICENSE"), "upstream")
+    })
+  }
+})
+
 test_that("if-empty requires the verified directory shape of a fileless CAS pin", {
   base <- withr::local_tempdir()
   archive <- file.path(base, "archive")
@@ -350,6 +377,7 @@ test_that("projr_source fetches the selected GitHub project's historical file li
   )
   current_content <- "raw-data"
   variable_tag <- FALSE
+  moved <- FALSE
   commits <- 0L
   previous <- .test_github_request(function(req) {
     if (!grepl("/repos/fixture/producer/", req$url, fixed = TRUE)) {
@@ -377,6 +405,9 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     if (path %in% paste0(".projr/builds/", versions, ".json")) {
       version <- sub("[.]json$", "", basename(path))
       yml$remotes$github$share$content <- "raw-data"
+      if (moved) {
+        yml$remotes$github$share$tag <- "former-@version"
+      }
       if (version == "v0.3.0" && !variable_tag) {
         yml$remotes$github$share$tag <- "share-v0.2.0"
       }
@@ -415,6 +446,12 @@ test_that("projr_source fetches the selected GitHub project's historical file li
       expect_setequal(names(record$files), c("x.txt", "y.txt"))
     }
 
+    moved <- TRUE
+    unlink(c("inputs/x.txt", "inputs/y.txt"))
+    expect_true(projr_source(version = "0.1.0", cue = "always"))
+    expect_identical(readLines("inputs/x.txt"), "a")
+    expect_identical(readLines("inputs/y.txt"), "b")
+    moved <- FALSE
     current_content <- "docs"
     for (pin in c("0.1", "0.1.0")) {
       unlink(c("inputs/x.txt", "inputs/y.txt"))

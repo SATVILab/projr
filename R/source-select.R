@@ -266,6 +266,15 @@
     return(record)
   }
   previous <- .yml_remote_definition(type, title, record$yml)
+  # Keep recorded template expansions only while the configured address
+  # still describes the same source.
+  if (.source_address_changed(type, previous, def)) {
+    record$destinations[[type]][[title]] <- NULL
+  }
+  record
+}
+
+.source_address_changed <- function(type, previous, def) {
   keys <- switch(
     type,
     local = "path",
@@ -274,15 +283,11 @@
     hf = c("repo", "repo-type", "revision", "prefix"),
     character()
   )
-  # Keep recorded template expansions only while the configured address
-  # still describes the same source.
-  for (key in keys) {
-    if (!identical(previous[[key]], def[[key]])) {
-      record$destinations[[type]][[title]] <- NULL
-      break
-    }
-  }
-  record
+  any(vapply(
+    keys,
+    function(key) !identical(previous[[key]], def[[key]]),
+    logical(1)
+  ))
 }
 
 .source_remote_identity <- function(type, title, def, record, version) {

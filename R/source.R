@@ -650,12 +650,19 @@ projr_source <- function(
   ) {
     return(NULL)
   }
+  # A filtered pin can also have omitted a previously managed LICENSE.
+  if (
+    length(record$managed) &&
+      !identical(record$managed, .source_managed_files(label))
+  ) {
+    return(NULL)
+  }
   # The installed selection can omit managed files or file group members.
   if (
     is.null(record$selection) &&
       !isTRUE(record$empty_group) &&
       .source_empty_mismatch(record) &&
-      !identical(record$managed, .source_managed_files(label))
+      !length(record$managed)
   ) {
     return(NULL)
   }
@@ -919,7 +926,7 @@ projr_source <- function(
       workspace,
       all_versions = TRUE,
       reads = resolved$reads,
-      github_project = producer
+      pinned_project = producer
     )
   } else {
     .get_resolve_project(
@@ -1128,7 +1135,32 @@ projr_source <- function(
             projr_no_matching_archive = identity
           )
         }
-        result <- install(resolved)
+        try_project <- function(candidate) {
+          result <- install(candidate)
+          if (
+            !inherits(result, "projr_no_matching_archive") ||
+              !length(candidate$moved)
+          ) {
+            return(result)
+          }
+          # Reuse the pinned producer metadata. Only the destination changes.
+          producer <- candidate$producer
+          relocated <- .get_resolve(
+            if (is.null(producer$repo)) "local" else "github",
+            producer$repo %||% producer$root,
+            NULL,
+            NULL,
+            from,
+            candidate$version,
+            workspace,
+            all_versions = TRUE,
+            reads = resolved$reads,
+            pinned_project = producer,
+            relocated = candidate$moved
+          )
+          install(relocated)
+        }
+        result <- try_project(resolved)
         if (
           inherits(result, "projr_no_matching_archive") &&
             source$type == "project" &&
@@ -1145,7 +1177,7 @@ projr_source <- function(
               v,
               workspace
             )
-            result <- install(candidate)
+            result <- try_project(candidate)
             if (!inherits(result, "projr_no_matching_archive")) break
           }
         }
@@ -1292,8 +1324,9 @@ projr_source <- function(
   managed <- .source_managed_files(label)
   remote <- remote[setdiff(inputs, managed)]
   # A license setting alone does not prove the archive held only a license.
-  if (length(managed) && setequal(names(verified), managed)) {
-    plan$managed <- managed
+  excluded <- intersect(inputs, managed)
+  if (length(excluded)) {
+    plan$managed <- excluded
   }
   if (!is.null(file_group)) {
     incoming <- names(remote) %||% character()

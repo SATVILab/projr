@@ -220,6 +220,17 @@ projr_get_github <- function(
   )
 }
 
+# An inaccessible ancestor can make a complete archive appear absent.
+.get_check_archive_access <- function(path) {
+  while (!file.exists(path) && dirname(path) != path) {
+    path <- dirname(path)
+  }
+  mode <- if (.Platform$OS.type == "windows") 4L else 5L
+  if (!dir.exists(path) || file.access(path, mode) != 0L) {
+    stop("Cannot access archive ", path, call. = FALSE)
+  }
+}
+
 # Find the manifest sources, completed version and labels a read uses,
 # downloading only metadata into `workspace`. Caller `metadata` (a checkout's
 # own manifests) is consulted first and keeps a release without a manifest.
@@ -236,7 +247,8 @@ projr_get_github <- function(
   reads = new.env(parent = emptyenv()),
   snapshot = NULL,
   all_snapshots = FALSE,
-  github_project = NULL
+  pinned_project = NULL,
+  relocated = NULL
 ) {
   if (type == "project") {
     return(.get_resolve_project(
@@ -314,7 +326,10 @@ projr_get_github <- function(
       producer = list()
     ))
   }
-  if (!is.null(remote) || type == "local") {
+  if (!is.null(pinned_project)) {
+    producer <- pinned_project
+    root <- producer$root
+  } else if (!is.null(remote) || type == "local") {
     root <- if (is.null(remote)) fs::path_real(direct) else .path_get()
     producer <- with_dir(root, {
       if (!identical(fs::path_real(.path_get()), fs::path_real(root))) {
@@ -356,16 +371,15 @@ projr_get_github <- function(
     repo <- sub("@.*$", "", direct)
     if (is.null(tag) || !is.null(snapshot)) {
       branch <- if (repo != direct) substring(direct, nchar(repo) + 2L)
-      producer <- github_project %||%
-        .get_github_project(
-          repo,
-          branch,
-          version,
-          label,
-          workspace,
-          .gh_read_token(reads),
-          source_pin = all_versions && !is.null(version)
-        )
+      producer <- .get_github_project(
+        repo,
+        branch,
+        version,
+        label,
+        workspace,
+        .gh_read_token(reads),
+        source_pin = all_versions && !is.null(version)
+      )
       if (all_versions) version <- producer$version
     } else {
       producer <- list(repo = repo)
@@ -380,7 +394,7 @@ projr_get_github <- function(
   }
   if (type == "local" && is.null(remote)) {
     sources <- list(list(
-      type = "project",
+      type = if (is.null(relocated)) "project" else "metadata",
       store = producer$store,
       csv = file.path(root, "manifest.csv"),
       root = root,
@@ -404,9 +418,20 @@ projr_get_github <- function(
       "archive"
     ))
   }
-  for (key in titles) {
-    def <- .yml_remote_definition(type, key, yml = yml) %||%
-      .yml_remote_definition(type, key, yml = producer$yml)
+  moved <- character()
+  for (key in relocated %||% titles) {
+    current <- .yml_remote_definition(type, key, yml = producer$yml)
+    def <- .yml_remote_definition(type, key, yml = yml) %||% current
+    if (!is.null(relocated)) {
+      def <- current
+    } else if (
+      all_versions &&
+        is.null(remote) &&
+        !is.null(current) &&
+        .source_address_changed(type, def, current)
+    ) {
+      moved <- c(moved, key)
+    }
     if (!is.null(remote) && !is.null(version)) {
       def <- .yml_remote_definition(type, key, record$yml) %||% def
     }
@@ -457,7 +482,7 @@ projr_get_github <- function(
       type,
       key,
       def,
-      if (all_versions && !is.null(remote)) {
+      if (all_versions && (!is.null(remote) || !is.null(relocated))) {
         .source_target_record(type, key, def, record)
       } else {
         record
@@ -504,6 +529,10 @@ projr_get_github <- function(
         fs::path_expand(target),
         start = root
       ))
+      if (all_versions && is.null(remote)) {
+        source$project_archive <- TRUE
+        .get_check_archive_access(file.path(source$root, "manifests"))
+      }
       source$pub_generation <- .pub_read_generation(type, source$root)
       requested <- archive_version %||% version
       if (any(.prune_is_retired(requested, source$pub_generation$retired))) {
@@ -727,6 +756,7 @@ projr_get_github <- function(
   list(
     sources = sources,
     label = unique(label),
+    moved = moved,
     version = version,
     producer = producer
   )
@@ -788,13 +818,17 @@ projr_get_github <- function(
     if (all_versions && resolved$sources[[1L]]$type == "project") {
       resolved$sources[[1L]]$path_version <- resolved$version
       checkout <- resolved$sources[[1L]]
+      checkout$dirs <- resolved$producer$yml$directories
+      checkout$groups <- resolved$producer$yml$files
+      if (!identical(checkout, resolved$sources[[1L]])) {
+        resolved$sources <- c(resolved$sources, list(checkout))
+      }
+      requested <- checkout$path_version
       checkout$path_version <- .buildlog_last_version() %||%
         tryCatch(.restore_build_version(NULL), error = function(e) {
           resolved$version
         })
-      checkout$dirs <- resolved$producer$yml$directories
-      checkout$groups <- resolved$producer$yml$files
-      if (!identical(checkout, resolved$sources[[1L]])) {
+      if (!identical(checkout$path_version, requested)) {
         resolved$sources <- c(resolved$sources, list(checkout))
       }
     }
