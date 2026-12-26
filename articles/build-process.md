@@ -89,13 +89,14 @@ Both follow a three-stage architecture:
 
 ### Files a build can change
 
-Before the first interactive build writes anything, projr shows the full
-path of the checkout and asks for approval for the build as a whole.
-Selected scripts and hooks can write files as they do when run directly.
-The build can create a starter configuration, update versions and ignore
-rules, clear previous results, or write to configured external
-directories. Production builds can also commit, push, and publish
-archives.
+By default the first interactive build shows the checkout path and asks
+for approval before writing files. To approve just this run, use
+`approve = TRUE` from the checkout root or specify the root as `project`
+alongside `approve = TRUE`. Selected scripts and hooks can write files
+as they do when run directly. The build can create a starter
+configuration, update versions and ignore rules, clear previous results,
+or write to configured external directories. Production builds can also
+commit, push, and publish archives.
 
 In an unattended job, supply the checkout root as `project`. For
 example, when the job starts at the root,

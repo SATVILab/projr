@@ -684,9 +684,14 @@ including stage reuse, package preparation and remote deletion.
   approval, and separate checkout paths have separate approvals.
 - Accept `project` as an explicit checkout root for an unattended build.
   This authorizes that invocation without saving approval. A
-  subdirectory never grants consent for a different root. Stop an
-  unapproved unattended build that omits `project` before writing files.
-  Remote operations still require their configured credentials.
+  subdirectory never grants consent for a different root. For
+  [`projr_build()`](https://satvilab.github.io/projr/reference/projr_build.md),
+  [`projr_build_dev()`](https://satvilab.github.io/projr/reference/projr_build_dev.md)
+  and the three bump helpers, `approve = TRUE` authorizes only this
+  invocation from the root or with an explicit root, without changing
+  saved approval. The default `FALSE` retains existing checks. Stop an
+  unattended build without approval before writing files. Remote
+  operations still require their configured credentials.
 - Keep ordinary build writes in the project, its configured paths or the
   R session’s temporary directory. User-wide R settings belong to
   explicit setup commands.

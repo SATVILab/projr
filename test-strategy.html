@@ -181,7 +181,7 @@
 <p>Publication is on hold. Once authorised, run <strong>Prepare release branch</strong> on <code>main</code>, open the pull request from its summary and review the version, citations, NEWS and <a href="#build-and-verification-benchmarks">benchmark comparison</a>. Investigate unexpected changes in elapsed time, memory and disk use. There is no time-based performance threshold. Merging a three-part version change starts <strong>R Version and Release</strong>. A matching stable tag push also starts it. The publication job uses R package tools directly. Only the tests and benchmarks run projr builds in their own fixtures.</p>
 <div class="section level3">
 <h3 id="before-upload">Before upload<a class="anchor" aria-label="anchor" href="#before-upload"></a></h3>
-<p>The release run selects the exact commit and checks its citations. A retry with an existing stable tag uses the tagged commit even if <code>main</code> advanced. The following read-only checks block a new package upload.</p>
+<p>The triggering commit must be reachable from <code>main</code>, including on tag pushes and manual retries. The build verifies that the selected commit is the triggering commit or one of its ancestors before installing dependencies. The release run checks the selected commit’s citations. A retry with an existing stable tag uses the tagged commit even if <code>main</code> advanced. The following read-only checks block a new package upload.</p>
 <ul><li>
 <a href="workflows/R-CMD-check-full.yaml">Full package checks</a> cover supported R versions on Ubuntu, Windows and macOS as shown above. The <a href="workflows/external-compatibility.yaml">compatibility matrix</a> also checks the pinned historical dependencies on R 4.1.1 and current dependencies.</li>
 <li>

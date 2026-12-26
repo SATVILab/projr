@@ -19,7 +19,8 @@ projr_build_dev(
   project = NULL,
   force_stages = FALSE,
   clear_staging = NULL,
-  fetch = TRUE
+  fetch = TRUE,
+  approve = FALSE
 )
 ```
 
@@ -95,7 +96,7 @@ projr_build_dev(
 - project:
 
   Path to the project root. The default discovers the project from the
-  working directory. The first interactive build asks permission to run
+  working directory. By default the first interactive build asks to run
   its scripts and hooks, change project files and publish configured
   outputs. projr remembers approval for this checkout in the user's R
   configuration directory. In a noninteractive session, pass the root
@@ -133,6 +134,14 @@ projr_build_dev(
   one run, retaining pins, selections and conflict checks. Direct inputs
   still resolve in place unless disabled by `cue: never`. Hooks and
   scripts can still download files themselves.
+
+- approve:
+
+  Logical. Set `TRUE` to authorize this build once without prompting or
+  saving approval. Run from the checkout root or specify the root in
+  `project`. The default `FALSE` keeps the usual approval rules,
+  including saved approvals and explicit unattended roots. Separate
+  checks for external paths, recovery and publication still apply.
 
 ## Value
 
