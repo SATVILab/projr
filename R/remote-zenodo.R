@@ -382,7 +382,7 @@
       sum(file.size(file.path(dir, fn))) +
       sum(100 + 2 * nchar(fn, "bytes")) +
       100
-    settings <- .gh_split_for(paste0(label, ".zip"))
+    settings <- .gh_split_for(label = label)
     need_files <- need_files +
       if (!is.null(settings) && length(fn)) {
         .gh_split_plan(fn, dir, settings)$count

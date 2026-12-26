@@ -1986,7 +1986,8 @@
     remaining <- .remote_file_rm_github(
       fn_rm,
       remote_rm,
-      report_remaining = TRUE
+      report_remaining = TRUE,
+      label = label
     )
     return(if (remaining) remote_rm)
   }

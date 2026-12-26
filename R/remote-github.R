@@ -432,7 +432,8 @@
     path_dir_local = path_dir_tmp_save,
     remote = remote_empty,
     api_url = api_url,
-    token = token
+    token = token,
+    split_label = label
   )
   remote_empty
 }
@@ -773,7 +774,12 @@
 # Delete individual files
 # ========================
 
-.remote_file_rm_github <- function(fn, remote, report_remaining = FALSE) {
+.remote_file_rm_github <- function(
+  fn,
+  remote,
+  report_remaining = FALSE,
+  label = NULL
+) {
   .assert_chr_min(fn, TRUE)
   if (!length(fn)) {
     return(invisible(FALSE))
@@ -787,7 +793,13 @@
   changed <- length(remaining) != length(files)
   if (changed) {
     if (length(remaining)) {
-      .remote_file_add_github(remaining, stage, remote, replace = TRUE)
+      .remote_file_add_github(
+        remaining,
+        stage,
+        remote,
+        replace = TRUE,
+        split_label = label
+      )
     } else {
       .remote_final_empty("github", remote)
     }
@@ -799,6 +811,8 @@
 # Add individual files
 # ========================
 
+# Empty markers and retained remote files use the label for split settings
+# without claiming that the payload came from the local manifest.
 .remote_file_add_github <- function(
   fn,
   path_dir_local,
@@ -806,7 +820,8 @@
   api_url = NULL,
   token = NULL,
   replace = FALSE,
-  label = NULL
+  label = NULL,
+  split_label = label
 ) {
   .assert_chr_min(fn, TRUE)
   .assert_given_full(remote)
@@ -829,11 +844,11 @@
     path_dir_local <- merged
     fn <- list.files(merged, recursive = TRUE, all.files = TRUE)
   }
-  settings <- .gh_split_for(remote[["fn"]])
+  settings <- .gh_split_for(remote[["fn"]], label = split_label)
   if (!is.null(settings)) {
     plan <- .gh_split_plan(fn, path_dir_local, settings)
+    plan <- .gh_split_prepare(path_dir_local, plan, selected, label, stage)
     if (plan$count > 1L || length(plan$paths)) {
-      plan <- .gh_split_prepare(path_dir_local, plan, selected, label, stage)
       return(.gh_split_upload(
         repo,
         tag,
@@ -852,6 +867,7 @@
       stage,
       plan$limit
     )
+    .gh_split_check_zip(archive, fn, plan$hashes)
   } else {
     archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
   }

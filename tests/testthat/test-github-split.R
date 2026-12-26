@@ -664,3 +664,84 @@ test_that("a ZIP at the split limit fits even when compression expands its bytes
     }
   }
 })
+
+test_that("an exact label takes precedence over a version-like suffix", {
+  overrides <- list(`raw-data` = FALSE, `raw-data-v2` = list(`max-size` = 128))
+  for (split in list(overrides, rev(overrides))) {
+    name <- "raw-data-v2-v0.0.1.zip"
+    expect_equal(.gh_split_for(name, split, label = "raw-data-v2")$size, 128)
+    expect_null(.gh_split_for("raw-data-v2.zip", split, label = "raw-data"))
+    expect_equal(.gh_split_for(name, split)$size, 128)
+  }
+  defaults <- list(`max-size` = 256, `raw-data` = FALSE)
+  expect_equal(
+    .gh_split_for("raw-data-v2.zip", defaults, label = "raw-data-v2")$size,
+    256
+  )
+})
+
+test_that("a later label shrinking into a single ZIP still requires the recorded bytes", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  repo <- "fixture/destination"
+  .test_local_github_releases(
+    "published",
+    repo = repo,
+    checkout_repo = "fixture/source"
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    config$directories[["raw-other"]] <- list(path = "other")
+    config$build$dest <- list(
+      share = list(
+        content = c("raw-data", "raw-other"),
+        split = list(`max-size` = 128)
+      )
+    )
+    config$remotes$github <- list(share = list(repo = repo, tag = "published"))
+    .yml_set(config)
+    dir <- config$directories[["raw-data"]]$path
+    fs::dir_create(c(dir, "other"))
+    writeBin(as.raw(0:255), file.path(dir, "x.bin"))
+    later <- file.path("other", "y.bin")
+    writeBin(as.raw(255:0), later)
+    send <- .gh_release_asset_upload_httr
+    local_mocked_bindings(.gh_release_asset_upload_httr = function(...) {
+      result <- send(...)
+      if (endsWith(list(...)$asset_name %||% "", "part01of03.bin")) {
+        writeBin(as.raw(1:3), later)
+      }
+      result
+    })
+    expect_error(
+      projr_build_patch("edited", project = project),
+      "changed after recording the manifest for raw-other"
+    )
+    assets <- .gh_read_release_all(repo, "published", NULL)$assets
+    expect_false(any(startsWith(names(assets), "raw-other-")))
+  })
+})
+
+test_that("single split-enabled ZIP contents are checked before upload", {
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 128))
+  dir <- withr::local_tempdir()
+  remote <- c(tag = "published", fn = "raw.zip")
+  path <- file.path(dir, "x")
+  writeBin(as.raw(1:3), path)
+  zip <- .gh_split_zip
+  local_mocked_bindings(.gh_split_zip = function(...) {
+    writeBin(as.raw(3:1), path)
+    zip(...)
+  })
+  expect_error(
+    .remote_file_add_github("x", dir, remote, replace = TRUE),
+    "Changed split file: x"
+  )
+  expect_length(
+    .gh_read_release_all("fixture/project", "published", NULL)$assets,
+    0
+  )
+})

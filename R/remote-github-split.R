@@ -75,20 +75,30 @@
 }
 
 # The settings for archive `fn` from the remote's `split`, or NULL.
-.gh_split_for <- function(fn, split = getOption("projr.github.split")) {
+.gh_split_for <- function(
+  fn = NULL,
+  split = getOption("projr.github.split"),
+  label = NULL
+) {
   if (is.null(split) || isFALSE(split)) {
     return(NULL)
   }
   settings <- split[intersect(names(split), .gh_split_setting_names)]
-  for (label in setdiff(names(split), .gh_split_setting_names)) {
-    pattern <- paste0("^", label, "(-v[0-9][^/]*)?(-empty)?\\.zip$")
-    if (grepl(pattern, fn)) {
-      if (isFALSE(split[[label]])) {
-        return(NULL)
-      }
-      settings <- utils::modifyList(settings, split[[label]])
-      break
+  if (is.null(label)) {
+    # Only infer a label for filename-only calls. A label may itself end in -v2.
+    labels <- setdiff(names(split), .gh_split_setting_names)
+    label <- Find(
+      function(candidate) {
+        grepl(paste0("^", candidate, "(-v[0-9][^/]*)?(-empty)?\\.zip$"), fn)
+      },
+      labels[order(nchar(labels), decreasing = TRUE)]
+    )
+  }
+  if (!is.null(label) && !is.null(split[[label]])) {
+    if (isFALSE(split[[label]])) {
+      return(NULL)
     }
+    settings <- utils::modifyList(settings, split[[label]])
   }
   if (is.null(settings[["max-size"]]) && is.null(settings[["max-files"]])) {
     return(NULL)
