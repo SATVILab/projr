@@ -283,8 +283,7 @@ After recording the manifest and before rendering `README.Rmd`, write one immuta
 | `callr` | Run isolated setup, replay and Bookdown processes |
 | `yaml` ≥ 2.3.4 | Read/write `_projr.yml` |
 | `jsonlite` | JSON serialisation |
-| `commonmark` ≥ 1.8.1 | Locate code blocks in legacy Markdown build logs and render Quarto metadata links |
-| `xml2` | Extract local destinations from Quarto metadata markup |
+| `commonmark` ≥ 1.8.1 | Locate code blocks in legacy Markdown build logs |
 | `curl` | All GitHub API and release-asset requests, through `.gh_request()` (`R/github-request.R`), including reads from a restored renv library |
 | `processx` | Run analysis R sessions and external commands (git, Python, uv) |
 | `gitcreds` | Read GitHub tokens from git's credential store |

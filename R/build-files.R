@@ -175,12 +175,11 @@
   actual <- NULL
   if (inspect && engine == "quarto_project") {
     actual <- .build_quarto_project_inspect(options$profile)
-    # A preparation step can change the output target or introduce assets
-    # omitted by inspection. Keep later steps, hooks and stage files safe.
+    # A preparation step can redirect output over later steps or hooks.
     inputs <- c(
       inputs,
       .build_user_state$current$native_inputs,
-      .quarto_config_files(options$profile, actual$files$input),
+      .quarto_config_files(options$profile),
       .quarto_inspected_files(actual$files)
     )
   }
@@ -227,7 +226,7 @@
   }
   scripts <- c(
     unlist(engines, use.names = FALSE),
-    .build_document_inputs(engines, quarto_profile, inspect_quarto)$paths,
+    .build_document_inputs(engines, quarto_profile, inspect_quarto),
     unlist(
       lapply(stages, function(stage) c(stage$pre, stage$post)),
       use.names = FALSE

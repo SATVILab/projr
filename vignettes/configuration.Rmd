@@ -504,14 +504,13 @@ put `project: {type: website}` and `website` settings such as `navbar`
 under the same `quarto-project` key.
 
 A leading slash in a Quarto chapter, appendix, manuscript document,
-translation file or metadata include starts at the project root. For example,
+or metadata include starts at the project root. For example,
 `/paper.qmd` refers to the paper beside the Quarto configuration file.
 
 In `project.render`, `"pages/*.qmd"` matches pages at any depth. Use
 `"./pages/*.qmd"` to restrict the match to the top-level `pages` directory.
-Projr checks selected inputs before clearing outputs. Use `"{a,b}.qmd"`
-or explicit paths for alternatives. The preview cannot check extended
-patterns such as `"@(a|b).qmd"` and stops if it encounters one.
+The read-only plan estimates which documents match. Quarto determines
+the final inputs when it inspects the project during the build.
 
 When a website step names an existing file such as `report[1].qmd`,
 projr selects that exact file. For book and manuscript steps, rename
@@ -523,8 +522,8 @@ Projr checks Quarto document exclusions again at that step. For example,
 even when `prepare.R` creates it during the build. For websites and default
 projects, exclusions also apply to pages created by Quarto's own
 `pre-render` scripts. When combining these scripts with exclusions, use
-document patterns such as `"*.qmd"` or `"**/*"`. Projr stops if a pattern
-such as `"pages*"` could include a directory and restore excluded pages.
+document patterns such as `"*.qmd"`. A pattern matching a directory can
+cause Quarto to include all its pages, even those excluded individually.
 
 ```yaml
 build:
@@ -558,11 +557,11 @@ whenever it renders any remaining chapters. Quarto also includes local
 pages linked from the book footer and a root `404.qmd` if present. Projr
 removes excluded footer links. If Quarto still includes an excluded page,
 such as its automatic 404 page, projr stops before rendering the book.
-Keep source documents, active Quarto metadata files, stylesheets, logos,
-render scripts, brand files and their images and fonts, linked downloads,
-`project.resources` and `manuscript.resources` outside directories that the
-build clears. For a local link such as `docs/site%20logo.svg`, projr checks
-both the literal filename and `docs/site logo.svg`.
+Keep source documents and their dependencies outside directories you
+ask projr to clear. Projr checks selected documents and configuration files
+and uses the inputs Quarto reports when it can inspect the project. Quarto
+may omit linked resources or need an earlier step to generate a chapter
+before inspection.
 
 When `RSTUDIO_PRODUCT=CONNECT` and no profile or default is selected,
 Quarto activates `connect` before applying profile groups.
