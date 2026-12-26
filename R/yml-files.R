@@ -200,7 +200,10 @@ projr_path_get_files <- function(
     paths <- .files_paths(groups)
     patterns <- paths[grepl("[*?]", paths)]
     if (length(patterns)) {
-      protected <- .files_protected(profile)
+      protected <- .files_protected(
+        profile,
+        missing = if (!is.null(missing)) .path_get(missing)
+      )
       if (is.null(candidates)) {
         candidates <- .files_list(patterns, protected)
         # A cleared output must pass the same exclusions as a live tree walk.
@@ -237,7 +240,7 @@ projr_path_get_files <- function(
   as.character(unlist(lapply(groups, `[[`, "paths"), use.names = FALSE))
 }
 
-.files_configured_scripts <- function(profile = NULL) {
+.files_configured_scripts <- function(profile = NULL, missing = NULL) {
   root <- .path_get()
   hooks <- unlist(
     lapply(.hook_phases, function(phase) {
@@ -246,34 +249,38 @@ projr_path_get_files <- function(
     use.names = FALSE
   )
   expand <- function(selection) {
-    resolved <- .scripts_get_final(selection, required = FALSE)
+    if (!is.null(selection)) {
+      selection <- trimws(selection)
+      selection <- selection[nzchar(selection)]
+    }
     if (
-      is.null(resolved) ||
-        (length(resolved) && all(startsWith(resolved, "!")))
+      is.null(selection) ||
+        (length(selection) && all(startsWith(selection, "!")))
     ) {
       return(.scripts_drop(
         .scripts_get_inc_all(),
-        .scripts_get_exc(resolved %||% character())
+        .scripts_get_exc(selection %||% character())
       ))
     }
-    literals <- .scripts_expand_dir_ref(
-      selection[!startsWith(selection, "!")],
-      profile
+    includes <- selection[!startsWith(selection, "!")]
+    excludes <- substring(selection[startsWith(selection, "!")], 2L)
+    resolved <- .scripts_expand_patterns(
+      includes,
+      select = TRUE,
+      missing = missing
     )
+    literals <- .scripts_expand_dir_ref(includes, profile)
     literals <- as.character(fs::path_abs(
       literals[!grepl("[*?\\[]", literals)],
       start = root
     ))
-    exc <- .scripts_get_exc(selection)
-    exc_literals <- .scripts_expand_dir_ref(
-      substring(selection[startsWith(selection, "!")], 2L),
-      profile
-    )
+    exc <- .scripts_expand_patterns(excludes, missing = missing)
+    exc_literals <- .scripts_expand_dir_ref(excludes, profile)
     exc_literals <- as.character(fs::path_abs(
       exc_literals[!grepl("[*?\\[]", exc_literals)],
       start = root
     ))
-    unique(c(resolved, .scripts_drop(literals, c(exc, exc_literals))))
+    unique(.scripts_drop(c(resolved, literals), c(exc, exc_literals)))
   }
   selected <- lapply(c("patch", "dev"), function(mode) {
     plan <- .pipeline_plan(.pipeline_mode(mode))

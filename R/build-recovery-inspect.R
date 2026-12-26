@@ -109,9 +109,13 @@
 
 # Check the proposed membership without running scripts or preparing transfers.
 .recovery_check_output <- function(path, files) {
-  nodes <- .pipeline_plan("build")$stages
   inputs <- character()
-  if (length(nodes)) {
+  for (mode in c("build", "dev")) {
+    # Stage ownership is exclusive within a plan, not across build modes.
+    nodes <- .pipeline_plan(mode)$stages
+    if (!length(nodes)) {
+      next
+    }
     outputs <- unique(unlist(lapply(nodes, `[[`, "outputs"), use.names = FALSE))
     directories <- vapply(
       outputs,
@@ -144,6 +148,7 @@
     }
   }
   .files_check(
+    scripts = .files_configured_scripts(missing = path),
     stage_files = unique(inputs),
     groups = files,
     follow_missing = TRUE

@@ -196,7 +196,8 @@
   patterns,
   required = FALSE,
   select = required,
-  seen = NULL
+  seen = NULL,
+  missing = NULL
 ) {
   root <- .path_get()
   patterns <- .scripts_expand_dir_ref(patterns)
@@ -205,6 +206,13 @@
   matches <- lapply(seq_along(paths), function(i) {
     matched <- if (literal[i]) paths[i] else Sys.glob(paths[i])
     matched <- matched[!dir.exists(matched)]
+    if (
+      !is.null(missing) &&
+        !literal[i] &&
+        .recovery_stage_match(paths[i], missing)
+    ) {
+      matched <- c(matched, missing)
+    }
     if (select) {
       extensions <- tolower(tools::file_ext(matched))
       supported <- extensions %in% c(names(.document_engines), "r", "py")

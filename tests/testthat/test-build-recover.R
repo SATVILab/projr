@@ -1112,6 +1112,102 @@ test_that("a stage glob with literal brackets protects a cleared output", {
   expect_false(file.exists(target))
 })
 
+test_that("recovery checks development inputs and separates build and dev owners", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.csv"
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  writeLines("settings", "stats-settings.csv")
+  config$dev <- list(steps = list(list(pipeline = "study")))
+  fit <- list(steps = "run.R", raw = list(files = "stats-*.csv"))
+  config$pipelines <- list(study = list(stages = list(fit = fit)))
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "Stage input")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+
+  config$files$output2 <- "stats-*.csv"
+  first <- list(steps = "run.R", output = list(files = "output"))
+  second <- list(steps = "run.R", output = list(files = "output2"))
+  config$pipelines$study$stages <- list(first = first, second = second)
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "Overlapping stage output")
+  expect_false(file.exists(target))
+
+  config$build$steps <- list(list(pipeline = "production"))
+  config$pipelines$production <- list(stages = list(first = first))
+  config$pipelines$study$stages <- list(second = second)
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines(target), "old")
+})
+
+test_that("explicit document globs protect missing outputs while broad globs skip them", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-mod*")
+  yaml::write_yaml(config, "_projr.yml")
+  targets <- c("stats-model.md", "stats-model.tex")
+  for (target in targets) {
+    writeLines("old", target)
+  }
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  config$directories$docs <- list(path = "docs")
+  for (ext in c("md", "tex")) {
+    writeLines("settings", paste0("stats-settings.", ext))
+  }
+  config$build$steps <- "stats-*.md"
+  config$dev <- list(steps = "stats-*.tex")
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_true(all(targets %in% names(blocked$blocked)))
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(any(file.exists(targets)))
+
+  # Configured documents stay protected from output globs even when excluded.
+  config$build$steps <- c("stats-*.md", "!stats-model.md")
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_true(targets[[1]] %in% names(blocked$blocked))
+
+  config$files$output <- targets
+  yaml::write_yaml(config, "_projr.yml")
+  literal <- suppressMessages(projr_build_recover())
+  expect_identical(literal$restore, targets[[1]])
+  expect_match(literal$blocked[[targets[[2]]]], "script or hook")
+  config$dev$steps <- c("stats-*.tex", "!stats-mod*.tex")
+  yaml::write_yaml(config, "_projr.yml")
+  excluded <- suppressMessages(projr_build_recover())
+  expect_setequal(excluded$restore, targets)
+
+  config$files$output <- "stats-mod*"
+  config$build$steps <- "stats-*"
+  config$dev <- NULL
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_setequal(projr_path_get_files("files-output"), targets)
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())
