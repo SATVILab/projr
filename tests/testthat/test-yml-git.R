@@ -382,6 +382,42 @@ test_that("an edit preserves disabled Git in combined inactive profiles", {
   })
 })
 
+test_that("a higher mapping cannot expose a push through the edited profile", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    writeLines("build: {steps: []}", "_projr.yml")
+    writeLines("build: {git: {tag: true}}", "_projr-publish.yml")
+    writeLines("build: {git: true}", "_projr-site.yml")
+    writeLines("build: {git: {push: false}}", "_projr-cluster.yml")
+    before <- .pub_file_bytes("_projr-site.yml")
+    expect_error(
+      projr_yml_git_set(add_untracked = FALSE, profile = "site"),
+      "would change inherited 'push'"
+    )
+    expect_identical(.pub_file_bytes("_projr-site.yml"), before)
+    Sys.setenv(PROJR_PROFILE = "publish,site,cluster")
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+  })
+})
+
+test_that("explicit NULL copies only the active Git settings into the base", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "study")
+    writeLines("build: {steps: []}", "_projr.yml")
+    writeLines(
+      "build: {steps: [study.R], git: {commit: false, push: false}}",
+      "_projr-study.yml"
+    )
+    projr_yml_git_set(add_untracked = FALSE, profile = NULL)
+    Sys.setenv(PROJR_PROFILE = "")
+    expect_false(.yml_git_get_commit(NULL))
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_add_untracked(NULL))
+    expect_length(.yml_get_default()$build$steps, 0L)
+  })
+})
+
 test_that("local Git edits protect inactive profiles and masked tags", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")

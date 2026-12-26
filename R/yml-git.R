@@ -112,7 +112,7 @@ projr_yml_git_set <- function(
     return(invisible(TRUE))
   }
   target <- profile %||% "default"
-  current <- .yml_git_get(target)
+  current <- .yml_git_get(profile)
   views <- .yml_git_views(target)
   before <- views(current)
   git <- if (is.logical(current)) {
@@ -159,7 +159,7 @@ projr_yml_git_set <- function(
       git <- git[[1L]]
     }
   }
-  if (!identical(current, git)) {
+  if (!identical(.yml_git_get(target), git)) {
     .yml_git_set(git, target)
   }
   invisible(TRUE)
@@ -175,6 +175,10 @@ projr_yml_git_set <- function(
     c(declared, target, active, configured),
     c("local", "default")
   )
+  layers <- lapply(c("default", profiles, "local"), function(name) {
+    list(git = .yml_git_get(name))
+  })
+  names(layers) <- c("default", profiles, "local")
   selections <- unique(c(
     list(character(), active, configured),
     lapply(profiles, function(name) .profile_resolve_projr(name, config))
@@ -183,19 +187,34 @@ projr_yml_git_set <- function(
     # Check each other profile above and below the edited one, including always
     # layers, without enumerating permutations of the whole project.
     others <- setdiff(profiles, target)
-    pair <- function(first, second) {
-      .profile_resolve_projr(paste(first, second, sep = ","), config)
+    select <- function(...) {
+      .profile_resolve_projr(paste(c(...), collapse = ","), config)
     }
     selections <- unique(c(
       Filter(function(x) target %in% x, selections),
-      lapply(others, function(other) pair(target, other)),
-      lapply(others, function(other) pair(other, target))
+      lapply(others, function(other) select(target, other)),
+      lapply(others, function(other) select(other, target))
     ))
+    # For each field, one higher mapping that omits it exposes every lower
+    # provider through a scalar. Other higher mappings have the same effect.
+    mappings <- Filter(function(name) is.list(layers[[name]]$git), others)
+    for (key in c("commit", "add-untracked", "push", "tag")) {
+      providers <- Filter(
+        function(name) key %in% names(layers[[name]]$git),
+        mappings
+      )
+      higher <- setdiff(mappings, providers)
+      if (length(higher)) {
+        selections <- c(
+          selections,
+          lapply(providers, function(lower) {
+            select(higher[[1L]], target, lower)
+          })
+        )
+      }
+    }
+    selections <- unique(selections)
   }
-  layers <- lapply(c("default", profiles, "local"), function(name) {
-    list(git = .yml_git_get(name))
-  })
-  names(layers) <- c("default", profiles, "local")
   function(value) {
     layers[[target]] <- list(git = value)
     results <- list()

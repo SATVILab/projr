@@ -653,7 +653,47 @@
   FALSE
 }
 
+.git_check_deletions_gert <- function(paths) {
+  # Gert reports files below inaccessible directories as deleted or typechanged.
+  parents <- sub("/[^/]*$", "", paths[grepl("/", paths, fixed = TRUE)])
+  dirs <- c(".", file.path(".", .git_paths_with_parents(parents)))
+  dirs <- dirs[dir.exists(dirs)]
+  blocked <- dirs[file.access(dirs, if (.is_windows()) 4L else 5L) != 0L]
+  if (length(blocked)) {
+    stop(
+      "Cannot verify Git deletions under inaccessible directory ",
+      blocked[[1L]],
+      ".",
+      call. = FALSE
+    )
+  }
+
+  # Only version 2 rules out extended flags without inspecting the entries.
+  index <- file.path(.git_directory(getwd()), "index")
+  if (
+    identical(
+      readBin(index, "raw", 8L),
+      c(charToRaw("DIRC"), as.raw(c(0, 0, 0, 2)))
+    )
+  ) {
+    return(invisible(TRUE))
+  }
+  if (
+    !.git_system_check_git() ||
+      any(startsWith(.git_run_write(c("ls-files", "-t"), stdout = TRUE), "S "))
+  ) {
+    stop(
+      "Cannot safely stage deletions with gert in an index that may contain skip-worktree entries. Use the Git CLI.",
+      call. = FALSE
+    )
+  }
+}
+
 .git_check_paths_gert <- function(changes, removed, patterns, add_untracked) {
+  suspect <- changes$file[changes$status %in% c("deleted", "typechange")]
+  if (length(suspect)) {
+    .git_check_deletions_gert(suspect)
+  }
   config <- gert::git_config()
   ignore_case <- any(
     !tolower(config$value[config$name == "core.ignorecase"]) %in%

@@ -488,6 +488,70 @@ test_that("gert checks case aliases inside new directories only when adding them
   })
 })
 
+test_that("gert refuses absent skip-worktree files with or without the Git CLI", {
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("keep", "excluded.R")
+    writeLines("first", "current.R")
+    gert::git_add(".")
+    head <- gert::git_commit("Initial files")
+    processx::run("git", c("update-index", "--skip-worktree", "excluded.R"))
+    file.remove("excluded.R")
+    writeLines("second", "current.R")
+    before <- .pub_file_bytes(".git/index")
+    for (path in c(Sys.getenv("PATH"), withr::local_tempdir())) {
+      withr::with_envvar(c(PATH = path), {
+        for (add in c(FALSE, TRUE)) {
+          expect_error(.git_commit_all("Second", add), "skip-worktree")
+          expect_identical(.pub_file_bytes(".git/index"), before)
+          expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+        }
+      })
+    }
+  })
+})
+
+test_that("gert refuses unverified deletions below inaccessible directories", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    dir.create("hidden/data", recursive = TRUE)
+    writeLines("keep", "hidden/data/file.csv")
+    writeLines("first", "current.R")
+    gert::git_add(".")
+    head <- gert::git_commit("Initial files")
+    writeLines("second", "current.R")
+    before <- .pub_file_bytes(".git/index")
+    for (mode in c("0111", "0000")) {
+      Sys.chmod("hidden", mode)
+      tryCatch(
+        {
+          skip_if(
+            file.access("hidden", 4L) == 0L,
+            "can still list the directory"
+          )
+          for (add in c(FALSE, TRUE)) {
+            expect_error(
+              .git_commit_all("Second", add),
+              "inaccessible directory"
+            )
+            expect_identical(.pub_file_bytes(".git/index"), before)
+            expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+          }
+        },
+        finally = Sys.chmod("hidden", "0755")
+      )
+    }
+  })
+})
+
 test_that("gert restores staging after an add fails following a removal", {
   skip_if_not_installed("gert")
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
