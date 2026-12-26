@@ -300,6 +300,23 @@
   }
 }
 
+# ZIP parts come first. Each following file ends in a checksummed path,
+# even when its data is empty or its path spans several parts.
+.gh_parts_complete <- function(extensions) {
+  previous <- ".zip"
+  for (extension in extensions) {
+    if (extension == ".zip" && previous != ".zip") {
+      return(FALSE)
+    }
+    if (extension == ".bin" && previous == ".path") {
+      return(FALSE)
+    }
+    previous <- extension
+  }
+  # The part pattern allows only ZIP, data, path or checksummed path.
+  !previous %in% c(".bin", ".path")
+}
+
 # Show each complete set of parts as one asset named as the unsplit archive.
 # An incomplete set stays as its parts, so the archive reads as missing.
 .gh_parts_group <- function(assets) {
@@ -315,8 +332,9 @@
     ifelse(is_part, sub(.gh_split_part_pattern, i, names_all), "0")
   }
   base <- field("\\1")
-  index <- as.integer(field("\\2"))
-  total <- as.integer(field("\\3"))
+  index <- as.numeric(field("\\2"))
+  total <- as.numeric(field("\\3"))
+  extension <- field("\\4")
   out <- assets[!is_part]
   for (key in unique(paste(base, total)[is_part])) {
     members <- which(is_part & paste(base, total) == key)
@@ -327,11 +345,21 @@
       out <- c(out, assets[members])
       next
     }
-    parts <- unname(assets[members[order(index[members])]])
+    ordered <- members[order(index[members])]
+    name <- paste0(base[ordered[[1L]]], ".zip")
+    expected <- .gh_split_part_names(name, n, extension = extension[ordered])
+    if (
+      !all(names_all[ordered] == expected) ||
+        !.gh_parts_complete(extension[ordered])
+    ) {
+      out <- c(out, assets[members])
+      next
+    }
+    parts <- unname(assets[ordered])
     out <- c(
       out,
       list(list(
-        name = paste0(base[members[[1L]]], ".zip"),
+        name = name,
         id = parts[[1L]]$id,
         size = sum(vapply(parts, function(x) as.numeric(x$size %||% 0), 0)),
         state = "uploaded",

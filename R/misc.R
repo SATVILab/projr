@@ -437,7 +437,9 @@ with_dir <- function(new, code) {
   with_dir(
     path_dir_fn_rel,
     {
-      fn_rel <- .file_filter_exists(fn_rel)
+      # A leading tilde is a literal member name, not a home directory.
+      .assert_chr_min(fn_rel, required = TRUE)
+      fn_rel <- fn_rel[file.exists(file.path(getwd(), fn_rel))]
       if (length(fn_rel) == 0L) {
         return(character())
       }

@@ -1025,3 +1025,87 @@ test_that("remote hash removes failed downloads and leaves local sources alone",
   )
   expect_true(file.exists(file))
 })
+
+test_that("only complete split file sequences become virtual assets", {
+  end <- paste0("-", strrep("a", 64), ".path")
+  parts <- function(extensions) {
+    names <- .gh_split_part_names(
+      "raw.zip",
+      length(extensions),
+      extension = extensions
+    )
+    lapply(seq_along(names), function(i) list(name = names[i], id = i))
+  }
+  for (extensions in list(
+    c(".bin", ".bin"),
+    c(".bin", ".path"),
+    c(".bin", ".zip"),
+    c(".path", ".bin", end),
+    c(end, ".zip"),
+    c(".zip", end, ".path")
+  )) {
+    assets <- parts(extensions)
+    expect_identical(.gh_parts_group(assets), assets)
+  }
+  bad <- parts(c(".bin", end))
+  bad[[1]]$name <- "raw-part1of2.bin"
+  expect_identical(.gh_parts_group(bad), bad)
+  for (extensions in list(
+    c(".zip", ".zip"),
+    end,
+    c(".zip", ".bin", ".path", ".path", end, end, ".bin", end)
+  )) {
+    assets <- parts(extensions)
+    expect_identical(.gh_parts_group(rev(assets))[[1L]]$parts, assets)
+  }
+})
+
+test_that("latest sync preserves unrelated numbered binaries and literal tilde paths", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  repo <- "fixture/destination"
+  .test_local_github_releases(
+    "published",
+    repo = repo,
+    checkout_repo = "fixture/source"
+  )
+  dir <- withr::local_tempdir()
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(
+      share = list(content = "raw-data", split = list(`max-size` = 128))
+    )
+    config$remotes$github <- list(
+      share = list(repo = repo, tag = "published", structure = "latest")
+    )
+    .yml_set(config)
+    raw <- config$directories[["raw-data"]]$path
+    fs::dir_create(file.path(raw, "~"))
+    path <- file.path(raw, "survey.rar")
+    writeBin(as.raw(0:1), path)
+    expect_true(projr_build_patch("first", project = project))
+    other <- sprintf("raw-data-empty-part%02dof02.bin", 1:2)
+    for (name in other) {
+      file <- file.path(dir, name)
+      writeBin(as.raw(1:3), file)
+      .gh_release_asset_upload_httr(repo, "published", file)
+    }
+    ids <- function() {
+      assets <- .gh_read_release_all(repo, "published", NULL)$assets
+      lapply(assets[other], `[[`, "id")
+    }
+    before <- ids()
+    expect_false(any(vapply(before, is.null, TRUE)))
+    small <- file.path(raw, "~/x")
+    writeBin(as.raw(0:255), path)
+    writeBin(as.raw(1:3), small)
+    expect_true(projr_build_patch("second", project = project))
+    expect_identical(ids(), before)
+    unlink(c(path, small))
+    expect_true(projr_restore("raw-data", destination = "share"))
+    expect_identical(readBin(path, "raw", 257), as.raw(0:255))
+    expect_identical(readBin(small, "raw", 4), as.raw(1:3))
+  })
+})
