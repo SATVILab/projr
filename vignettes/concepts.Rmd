@@ -150,12 +150,17 @@ or archive for posterity.
 Both build types follow the same phases.
 
 1. **Pre-execution** prepares inputs and runs pre-build hooks. Production
-   builds also make the configured Git commit, bump the version, clear
-   outputs when requested and hash the inputs.
+   builds also make the configured Git commit, bump the version and hash
+   the inputs.
 2. **Execution** runs the selected scripts, documents and pipelines.
 3. **Post-execution** runs post-output hooks. Production builds record the
    results, commit changes and distribute files as configured. Post-build
    hooks run last.
+
+Production builds clear final output directories during pre-execution
+with `build.clear-output: pre`. With `post`, they remove unchanged old
+outputs during post-execution before copying staged results. The default
+is `never`. Development builds never clear final output directories.
 
 ---
 
