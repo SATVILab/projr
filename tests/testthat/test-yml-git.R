@@ -379,6 +379,35 @@ test_that("Git edits preview all layers reading the same nested file", {
   }
 })
 
+test_that("nested default and local profile selectors allow Git edits", {
+  withr::local_envvar(PROJR_PROFILE = "")
+  check <- function(selector) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      dir.create(".projr/config", recursive = TRUE)
+      if (selector == "_projr-local.yml") {
+        writeLines("build: {steps: []}", "_projr.yml")
+      }
+      writeLines(
+        c("profile: study", "build: {steps: []}"),
+        file.path(".projr/config", selector)
+      )
+      writeLines("build: {steps: []}", "_projr-study.yml")
+      expect_true(projr_yml_check())
+      expect_true(projr_yml_git_set(push = FALSE))
+      expect_identical(projr_profile_get(), "study")
+      expect_false(.yml_git_get_push(NULL))
+      expect_true(.yml_git_get_commit(NULL))
+      expect_true(.yml_git_get_add_untracked(NULL))
+      writeLines("build: {git: false}", "_projr-study.yml")
+      expect_true(projr_yml_git_set(push = TRUE))
+      expect_false(.yml_git_get_push(NULL))
+      expect_false(.yml_git_get_commit(NULL))
+    })
+  }
+  check("_projr.yml")
+  check("_projr-local.yml")
+})
+
 test_that("a scalar edit cannot expose disabled pushes under a local mapping", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "release")

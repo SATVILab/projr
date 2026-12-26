@@ -213,7 +213,12 @@ projr_yml_git_set <- function(
     c("local", "default")
   )
   layers <- lapply(c("default", profiles, "local"), function(name) {
-    if (name %in% omitted) list() else list(git = .yml_git_get(name))
+    if (name %in% omitted) {
+      return(list())
+    }
+    # A nested default or local file may select profiles even though its
+    # alternate name would not be allowed to do so as a named profile.
+    list(git = .yml_get_profile_ind_raw(name)[["build"]][["git"]])
   })
   names(layers) <- c("default", profiles, "local")
   selections <- unique(c(
