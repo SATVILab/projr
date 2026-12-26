@@ -2152,3 +2152,144 @@ test_that("Quarto preserves page fragments and downloads in site markup", {
     )
   })
 })
+
+test_that("Quarto inspection accepts sidebars with missing fragment fields", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    writeLines("Main header", "fragment.html")
+    bars <- data.frame(title = c("Main", "Draft"))
+    assets <- function(bars) {
+      basename(.quarto_page_assets(
+        list(website = list(sidebar = bars)),
+        "index.qmd"
+      ))
+    }
+    expect_length(assets(bars), 0L)
+    bars$header <- c("fragment.html", NA_character_)
+    expect_identical(assets(bars), "fragment.html")
+    bars$footer <- rev(bars$header)
+    bars$header <- NULL
+    expect_identical(assets(bars), "fragment.html")
+  })
+})
+
+test_that("Quarto checks multiple inspected sidebars before clearing", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("build: {git: false, clear-output: pre}", "_projr.yml")
+    writeLines("# Home", "index.qmd")
+    writeLines("# Draft", "draft.qmd")
+    writeLines("Main header", "fragment.html")
+    writeLines(
+      c(
+        "project: {type: website, render: [index.qmd, draft.qmd]}",
+        "website:",
+        "  sidebar:",
+        "    - {title: Main, contents: [index.qmd]}",
+        "    - {title: Draft, contents: [draft.qmd]}"
+      ),
+      "_quarto.yml"
+    )
+    expect_no_error(.quarto_check_before_clear(.engines_get(), NULL))
+    writeLines(
+      sub(
+        "title: Main",
+        "title: Main, header: fragment.html",
+        readLines("_quarto.yml")
+      ),
+      "_quarto.yml"
+    )
+    actual <- .build_quarto_project_inspect()
+    expect_identical(
+      basename(.quarto_page_assets(actual$config, actual$files$input)),
+      "fragment.html"
+    )
+  })
+})
+
+test_that("Quarto protects fragments in sibling output directories", {
+  workspace <- withr::local_tempdir()
+  root <- file.path(workspace, "project")
+  dir.create(root)
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("../out")
+    writeLines("# Home", "index.qmd")
+    file <- "../out/header.html"
+    writeLines("<div>partnerbanner</div>", file)
+    config <- c(
+      "build: {git: false, clear-output: pre}",
+      "directories: {docs: {path: ../out}}",
+      "quarto-project:",
+      "  project: {type: website, render: [index.qmd]}"
+    )
+    for (header in c(file, as.character(fs::path_abs(file)))) {
+      writeLines(
+        c(config, paste0("  website: {body-header: '", header, "'}")),
+        "_projr.yml"
+      )
+      expect_error(projr_build_plan("patch"), "out/header.html")
+      expect_error(projr_build_patch(project = root), "out/header.html")
+      expect_identical(readLines(file), "<div>partnerbanner</div>")
+    }
+    writeLines(
+      c(
+        config,
+        "  website: {page-footer: 'See ../out/header.html or [online](https://example.org/out/header.html)'}"
+      ),
+      "_projr.yml"
+    )
+    expect_length(.quarto_config_files(NULL, "index.qmd"), 0L)
+  })
+})
+
+test_that("Quarto protects literal fragment names and their own downloads", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Home", "index.qmd")
+    writeLines(
+      "<a href='docs/station.csv'>Station records</a>",
+      "fragment.html"
+    )
+    writeLines("Station data", "docs/station.csv")
+    writeLines("<div>Priority</div>", "docs/chapter#4.html")
+    writeLines("[Station](/docs/station.csv?copy=1)", "fragment.md")
+    base <- c(
+      "build: {git: false, clear-output: pre}",
+      "directories: {docs: {path: docs}}",
+      "quarto-project:",
+      "  project: {type: website, render: [index.qmd]}"
+    )
+    for (file in c("fragment.html", "fragment.md", "docs/chapter#4.html")) {
+      writeLines(
+        c(base, paste0("  website: {body-header: '", file, "'}")),
+        "_projr.yml"
+      )
+      expected <- if (file == "docs/chapter#4.html") {
+        file
+      } else {
+        "docs/station.csv"
+      }
+      expect_error(projr_build_patch(project = root), expected)
+      expect_true(file.exists(expected))
+    }
+    dir.create("book")
+    writeLines("<a href='../docs/station.csv'>Station</a>", "book/header.html")
+    site <- list(website = list("body-header" = "/book/header.html"))
+    paths <- .quarto_page_assets(site, "book/a.qmd")
+    expect_setequal(
+      as.character(fs::path_rel(paths)),
+      c("book/header.html", "docs/station.csv")
+    )
+    writeLines("<!-- no links -->", "fragment.html")
+    expect_length(.quarto_fragment_links("fragment.html"), 0)
+    writeBin(
+      c(as.raw(255), charToRaw(" [station](docs/station.csv)")),
+      "fragment.md"
+    )
+    expect_identical(.quarto_fragment_links("fragment.md"), "docs/station.csv")
+  })
+})

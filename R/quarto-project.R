@@ -721,29 +721,53 @@
   )
 }
 
-# Render Markdown to HTML so raw tags and Markdown destinations share one
-# parser. Supply bytes, since read_html also accepts paths and URLs.
+# Pass a verified local HTML file directly to the parser. For inline
+# markup supply bytes so that text cannot be opened as a path or URL.
+.quarto_html_links <- function(input) {
+  page <- xml2::read_html(
+    input,
+    encoding = "UTF-8",
+    options = c("NONET", "RECOVER", "NOERROR", "NOWARNING")
+  )
+  # Empty files and comments can produce a document without a root node.
+  if (!inherits(page, "xml_node")) {
+    return(character())
+  }
+  xml2::xml_text(xml2::xml_find_all(page, "//@href | //@src | //@poster"))
+}
+
 .quarto_markup_links <- function(text) {
   text <- unique(text[grepl("[<[]", text)])
   unlist(
     lapply(text, function(value) {
       html <- commonmark::markdown_html(value)
-      page <- xml2::read_html(
-        charToRaw(enc2utf8(paste0("<body>", html, "</body>"))),
-        encoding = "UTF-8",
-        options = c("NONET", "RECOVER", "NOERROR", "NOWARNING")
-      )
-      xml2::xml_text(xml2::xml_find_all(page, "//@href | //@src | //@poster"))
+      .quarto_html_links(charToRaw(enc2utf8(paste0("<body>", html, "</body>"))))
     }),
     use.names = FALSE
   )
 }
 
+# Only read the fragment. Its destinations are inputs, not more fragments.
+.quarto_fragment_links <- function(path) {
+  if (endsWith(path, ".html")) {
+    return(.quarto_html_links(as.character(path)))
+  }
+  # Quarto expands other fragments as a single UTF-8 Markdown document.
+  con <- file(path, open = "rb", raw = TRUE)
+  on.exit(close(con))
+  lines <- readLines(con, warn = FALSE, skipNul = TRUE)
+  lines <- iconv(lines, from = "UTF-8", to = "UTF-8", sub = "\uFFFD")
+  .quarto_markup_links(paste(lines, collapse = "\n"))
+}
+
 # Quarto expands header and footer filenames from each selected page's
 # directory. Other site text can link to files without itself being a path.
 .quarto_page_assets <- function(config, documents) {
+  # Inspection can simplify arrays of mappings to data frames, where
+  # selecting even one missing column by name would fail.
+  fields <- function(node, keys) node[names(node) %in% keys]
   margins <- c("margin-header", "margin-footer")
-  sites <- config[c("website", "site", "book")]
+  sites <- fields(config, c("website", "site", "book"))
   fragments <- lapply(sites, function(site) {
     if (!is.list(site)) {
       return(NULL)
@@ -753,41 +777,50 @@
       sidebars <- list(sidebars)
     }
     c(
-      site[c("body-header", "body-footer", margins)],
-      lapply(sidebars, function(bar) {
-        if (is.list(bar)) bar[c("header", "footer")]
-      })
+      fields(site, c("body-header", "body-footer", margins)),
+      lapply(sidebars, fields, keys = c("header", "footer"))
     )
   })
   formats <- config[["format"]]
   fragments <- c(
     fragments,
-    config[margins],
-    lapply(formats, function(format) {
-      if (is.list(format)) format[margins]
-    })
+    fields(config, margins),
+    lapply(formats, fields, keys = margins)
   )
   text <- unlist(c(sites, fragments), use.names = FALSE)
-  refs <- unique(c(
-    unlist(fragments, use.names = FALSE),
-    .quarto_markup_links(text)
-  ))
-  if (!length(refs)) {
-    return(character())
-  }
-
+  fragments <- as.character(unlist(fragments, use.names = FALSE))
   root <- .path_get()
-  refs <- as.character(refs)
-  rooted <- startsWith(refs, "/")
-  paths <- fs::path_abs(.quarto_asset_paths(refs[rooted]), start = root)
-  relative <- .quarto_asset_paths(refs[!rooted])
   dirs <- unique(c(root, dirname(fs::path_abs(documents, start = root))))
-  for (dir in dirs) {
-    paths <- c(paths, fs::path_abs(relative, start = dir))
+  resolve <- function(refs, literal = FALSE) {
+    if (!length(refs)) {
+      return(character())
+    }
+    rooted <- startsWith(refs, "/")
+    # Fragment filenames are literal, including '#' and '?'. Quarto can
+    # also use absolute paths or inputs in a sibling output directory.
+    if (literal) {
+      paths <- fs::path_abs(.quarto_reference(refs[rooted]), start = root)
+      candidates <- refs
+    } else {
+      paths <- fs::path_abs(.quarto_asset_paths(refs[rooted]), start = root)
+      candidates <- .quarto_asset_paths(refs[!rooted])
+    }
+    for (dir in dirs) {
+      paths <- c(paths, fs::path_abs(candidates, start = dir))
+    }
+    paths <- unique(paths[file.exists(paths)])
+    paths[fs::is_file(paths)]
   }
-  paths <- unique(paths[fs::path_has_parent(paths, root)])
-  paths <- paths[file.exists(paths)]
-  paths[fs::is_file(paths)]
+  fragments <- fragments[
+    !is.na(fragments) &
+      !grepl("^[[:alpha:]][[:alnum:]+.-]+:|^//|[\r\n<>]", fragments)
+  ]
+  files <- resolve(fragments, literal = TRUE)
+  links <- c(
+    .quarto_markup_links(text),
+    unlist(lapply(files, .quarto_fragment_links), use.names = FALSE)
+  )
+  unique(c(files, resolve(c(fragments, links))))
 }
 
 .quarto_config_files <- function(profile, documents = character()) {
