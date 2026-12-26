@@ -33,7 +33,7 @@ test_that("projr_unignore_manual handles empty strings", {
 
       # Check that only valid.txt was added
       gitignore <- readLines(".gitignore")
-      expect_true(any(grepl("!valid.txt", gitignore)))
+      expect_true(any(grepl("!/valid.txt", gitignore)))
     }
   )
 })
@@ -99,8 +99,8 @@ test_that("projr_unignore_manual distinguishes files and directories", {
       # Check .gitignore
       gitignore <- readLines(".gitignore")
       # File should not have /**
-      expect_true(any(grepl("!myfile.txt", gitignore, fixed = TRUE)))
-      expect_false(any(grepl("!myfile.txt/**", gitignore, fixed = TRUE)))
+      expect_true(any(grepl("!/myfile.txt", gitignore, fixed = TRUE)))
+      expect_false(any(grepl("!/myfile.txt/**", gitignore, fixed = TRUE)))
       # Directory should have /**
       expect_true(any(grepl("!mydir/**", gitignore, fixed = TRUE)))
     }
@@ -182,8 +182,8 @@ test_that("projr_unignore_manual handles nonexistent paths", {
 
       # Check .gitignore - should NOT have /** (treated as file)
       gitignore <- readLines(".gitignore")
-      expect_true(any(grepl("!nonexistent.log", gitignore)))
-      expect_false(any(grepl("!nonexistent.log/\\*\\*", gitignore)))
+      expect_true(any(grepl("!/nonexistent.log", gitignore)))
+      expect_false(any(grepl("!/nonexistent.log/\\*\\*", gitignore)))
     }
   )
 })
@@ -377,127 +377,124 @@ test_that("projr_unignore_manual_dir_git handles paths without /** suffix", {
   )
 })
 
-test_that("projr_unignore_manual_file_rbuild handles trailing slashes", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
-      }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
-      )
-
-      # Unignore file with trailing slashes
-      projr_unignore_manual_file_rbuild("myfile.txt///")
-
-      # Check .Rbuildignore - trailing slashes should be removed
-      # glob2rx creates anchored patterns like ^myfile\.txt$
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("!^myfile\\.txt$", rbuildignore, fixed = TRUE)))
-    }
-  )
+test_that("manual R package exclusions are removed only for literal paths", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    path <- ".Rbuildignore"
+    expect_false(projr_unignore_manual_file_rbuild("missing"))
+    expect_false(file.exists(path))
+    markers <- c(
+      "# Start of projr section",
+      "^managed$",
+      "# End of projr section"
+    )
+    lines <- c(
+      "^myfile\\.txt$",
+      "^other$",
+      markers,
+      "^mydir/",
+      "^mydir$",
+      "^mydir2/"
+    )
+    writeLines(lines, path)
+    expect_false(projr_unignore_manual_file_rbuild("  myfile.txt///"))
+    expect_true(projr_unignore_manual_file_rbuild("myfile.txt///"))
+    expect_true(projr_unignore_manual_dir_rbuild("mydir///"))
+    expect_identical(readLines(path), c("^other$", markers, "^mydir2/"))
+    expect_false(projr_unignore_manual_dir_rbuild("managed"))
+    expect_false(projr_unignore_manual_file_rbuild("*"))
+    expect_identical(readLines(path), c("^other$", markers, "^mydir2/"))
+  })
 })
 
-test_that("projr_unignore_manual_file_rbuild handles whitespace", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
-      }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
+test_that("broader and managed R exclusions cannot be overridden", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    path <- ".Rbuildignore"
+    exact <- utils::glob2rx("inst/notes.txt")
+    for (rule in list(
+      "^INST$",
+      "\\.txt$",
+      c("# Start of projr section", exact, "# End of projr section")
+    )) {
+      lines <- c(exact, rule)
+      writeLines(lines, path)
+      expect_warning(
+        expect_false(projr_unignore_manual_file_rbuild("inst/notes.txt")),
+        "still matches"
       )
-
-      # Unignore file with whitespace
-      projr_unignore_manual_file_rbuild("  whitespace.txt  ")
-
-      # Check .Rbuildignore - whitespace should be trimmed
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("!.*whitespace", rbuildignore)))
+      expect_identical(readLines(path), lines)
     }
-  )
+  })
 })
 
-test_that("projr_unignore_manual_dir_rbuild handles trailing slashes", {
+test_that("R CMD build includes files restored by manual package helpers", {
   skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
-      }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
+  work <- withr::local_tempdir()
+  project <- file.path(work, "fixture")
+  dir.create(file.path(project, "inst", "extras"), recursive = TRUE)
+  usethis::with_project(project, force = TRUE, quiet = TRUE, {
+    writeLines(
+      c(
+        "Package: fixture",
+        "Version: 1.0.0",
+        "Title: Test Package",
+        "Description: Check inclusion in source packages.",
+        "License: MIT",
+        "Author: Test Author",
+        "Maintainer: Test Author <test@example.org>"
+      ),
+      "DESCRIPTION"
+    )
+    file.create("NAMESPACE")
+    writeLines("build: {git: false}", "_projr.yml")
+    writeLines("one", "inst/notes.txt")
+    writeLines("two", "inst/extras/notes.txt")
+    writeLines("keep", "inst/keep.txt")
+    build <- function() {
+      processx::run(
+        file.path(R.home("bin"), "R"),
+        c("CMD", "build", "--no-manual", "--no-build-vignettes", "fixture"),
+        wd = work
       )
-
-      # Unignore directory with trailing slashes
-      projr_unignore_manual_dir_rbuild("mydir///")
-
-      # Check .Rbuildignore - should have proper regex patterns
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("!.*mydir", rbuildignore)))
+      utils::untar(file.path(work, "fixture_1.0.0.tar.gz"), list = TRUE)
     }
-  )
-})
+    targets <- c("fixture/inst/notes.txt", "fixture/inst/extras/notes.txt")
+    if (!file.exists("inst/Notes.txt")) {
+      dir.create("inst/Extras")
+      variants <- c("inst/Notes.txt", "inst/Extras/notes.txt")
+      file.create(variants)
+      targets <- c(targets, paste0("fixture/", variants))
+    }
+    projr_ignore_file_rbuild("inst/notes.txt")
+    projr_ignore_dir_rbuild("inst/extras")
+    before <- build()
+    expect_true("fixture/inst/keep.txt" %in% before)
+    expect_false(any(targets %in% before))
+    expect_true(projr_unignore_manual_file_rbuild("inst/notes.txt"))
+    expect_true(projr_unignore_manual_dir_rbuild("inst/extras"))
+    expect_true(all(targets %in% build()))
 
-test_that("projr_unignore_manual_dir_rbuild creates correct regex patterns", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
+    if (nzchar(Sys.which("git"))) {
+      processx::run("git", c("init", "--quiet"))
+      dir.create("other")
+      ignored <- function() {
+        processx::run(
+          "git",
+          c("check-ignore", "--quiet", "--", "inst/notes.txt"),
+          error_on_status = FALSE
+        )$status
       }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
-      )
-
-      # Unignore directory
-      projr_unignore_manual_dir_rbuild("testdir")
-
-      # Check .Rbuildignore - should have two patterns (dir/ and glob)
-      rbuildignore <- readLines(".Rbuildignore")
-
-      # Should have patterns with ! prefix
-      expect_true(any(grepl("^!.*testdir", rbuildignore)))
-
-      # Count patterns with testdir - should have 2 (one for dir/, one for glob)
-      testdir_patterns <- rbuildignore[grepl("testdir", rbuildignore)]
-      expect_true(length(testdir_patterns) >= 2)
+      withr::with_dir("other", projr_ignore("inst"))
+      expect_identical(ignored(), 0L)
+      expect_false(any(targets %in% build()))
+      withr::with_dir("other", expect_true(projr_unignore_manual("inst")))
+      expect_identical(ignored(), 1L)
+      expect_true(all(targets %in% build()))
     }
-  )
+  })
 })
 
 test_that(".unignore_manual_path_add handles empty input", {
@@ -729,12 +726,12 @@ test_that("projr_unignore_manual works with mixed existing and nonexistent paths
       gitignore <- readLines(".gitignore")
 
       # Existing file should be unignored without /**
-      expect_true(any(grepl("!existing.txt", gitignore)))
-      expect_false(any(grepl("!existing.txt/\\*\\*", gitignore)))
+      expect_true(any(grepl("!/existing.txt", gitignore)))
+      expect_false(any(grepl("!/existing.txt/\\*\\*", gitignore)))
 
       # Nonexistent file (no trailing slash) should be unignored without /**
-      expect_true(any(grepl("!nonexistent.log", gitignore)))
-      expect_false(any(grepl("!nonexistent.log/\\*\\*", gitignore)))
+      expect_true(any(grepl("!/nonexistent.log", gitignore)))
+      expect_false(any(grepl("!/nonexistent.log/\\*\\*", gitignore)))
 
       # Nonexistent path with trailing slash should be treated as directory
       # Should have /** pattern
@@ -769,7 +766,7 @@ test_that("projr_unignore_manual is idempotent", {
 
       # Check that it only appears once in the manual section
       gitignore <- readLines(".gitignore")
-      count <- sum(gitignore == "!test.txt")
+      count <- sum(gitignore == "!/test.txt")
       expect_equal(count, 1)
     }
   )
@@ -841,4 +838,214 @@ test_that("projr_unignore_manual_dir_rbuild handles empty and non-character inpu
       expect_false(result)
     }
   )
+})
+
+test_that("unsafe or incomplete package rule selections leave every line intact", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    unsafe <- c("./inst/notes.txt", "inst/report[[ab].txt")
+    rules <- c("^inst/notes", utils::glob2rx(unsafe), "^inst/private/")
+    writeLines(rules, ".Rbuildignore")
+    for (path in unsafe) {
+      expect_false(projr_unignore_manual_file_rbuild(path))
+      expect_identical(readLines(".Rbuildignore"), rules)
+    }
+    expect_false(projr_unignore_manual_dir_rbuild(c("inst/private", "missing")))
+    expect_identical(readLines(".Rbuildignore"), rules)
+    expect_true(projr_unignore_manual_dir_rbuild("inst/private"))
+    expect_identical(readLines(".Rbuildignore"), rules[-4])
+  })
+})
+
+test_that("combined unignore removes selected parent and child rules together", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    paths <- c("inst/notes.txt", "inst/", "other/")
+    projr_ignore(paths)
+    expect_true(projr_unignore_manual(paths))
+    expect_false(any(grepl("^\\^(inst|other)", readLines(".Rbuildignore"))))
+    expect_true(all(
+      c("!inst/**", "!other/**", "!inst/notes.txt") %in% readLines(".gitignore")
+    ))
+  })
+})
+
+test_that("manual package rule removal preserves mixed endings between duplicates", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    writeBin(charToRaw("^a$\r\n^keep$\n^a$\r\n"), ".Rbuildignore")
+    expect_true(projr_unignore_manual_file_rbuild("a"))
+    expect_identical(
+      readBin(".Rbuildignore", "raw", 100L),
+      charToRaw("^keep$\n")
+    )
+  })
+})
+
+test_that("whitespace never selects another file for unignoring", {
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    dir.create("inst")
+    file.create("inst/file.txt", "inst/file.txt ")
+    projr_ignore_file("inst/file.txt")
+    rules <- function() lapply(c(".gitignore", ".Rbuildignore"), readLines)
+    before <- rules()
+    expect_false(projr_unignore_manual_file_rbuild("inst/file.txt "))
+    expect_false(projr_unignore_manual_file("inst/file.txt "))
+    expect_false(projr_unignore_manual(c("inst/file.txt", "inst/file.txt ")))
+    expect_false(projr_unignore_manual_dir("inst /"))
+    expect_identical(rules(), before)
+  })
+})
+
+test_that("empty Git directory exceptions cannot expose unrelated files", {
+  skip_if_not(nzchar(Sys.which("git")))
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    processx::run("git", c("init", "--quiet"))
+    writeLines("build: {git: false}", "_projr.yml")
+    writeLines("private.csv", ".gitignore")
+    file.create("private.csv")
+    dir.create("!")
+    projr_ignore_dir_rbuild("!/")
+    rules <- function() lapply(c(".gitignore", ".Rbuildignore"), readLines)
+    before <- rules()
+    visible <- function() {
+      processx::run(
+        "git",
+        c("ls-files", "--others", "--exclude-standard", "--", "private.csv")
+      )$stdout
+    }
+    expect_identical(visible(), "")
+    for (path in c(
+      "/",
+      "!/",
+      "!",
+      "///",
+      "!!!///",
+      "/**",
+      "!!/**",
+      "!/**/",
+      "!/** "
+    )) {
+      expect_false(projr_unignore_manual(path))
+      expect_false(projr_unignore_manual(c("notes.txt", path)))
+      expect_false(projr_unignore_manual_dir(c("docs", path)))
+      expect_false(projr_unignore_manual_file(c("notes.txt", path)))
+      expect_false(projr_unignore_manual_dir_git(c("docs", path)))
+      expect_false(projr_unignore_manual_file_git(c("notes.txt", path)))
+      expect_identical(rules(), before)
+      expect_identical(visible(), "")
+    }
+    expect_true(projr_unignore_manual_dir_git(c("!docs/**", "!!figures/")))
+    expect_true(all(c("!docs/**", "!figures/**") %in% readLines(".gitignore")))
+    expect_identical(visible(), "")
+  })
+})
+
+test_that("combined exceptions target only literal project paths", {
+  skip_if_not(nzchar(Sys.which("git")))
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    processx::run("git", c("init", "--quiet"))
+    writeLines("build: {git: false}", "_projr.yml")
+    dirs <- c("!private", "private", "raw[1]", "raw1")
+    for (dir in dirs) {
+      dir.create(dir)
+      file.create(file.path(dir, "report.csv"))
+    }
+    file.create("report.csv")
+    writeLines(
+      c(
+        "\\!private/**",
+        "private/**",
+        "raw\\[1\\]/**",
+        "raw1/**",
+        "report.csv"
+      ),
+      ".gitignore"
+    )
+    projr_ignore_dir_rbuild("!private/")
+    projr_ignore_file_rbuild("report.csv")
+    rules <- function() {
+      lapply(c(".gitignore", ".Rbuildignore"), function(path) {
+        readBin(path, "raw", file.size(path))
+      })
+    }
+    visible <- function() {
+      processx::run(
+        "git",
+        c("ls-files", "--others", "--exclude-standard", "--", "*.csv")
+      )$stdout
+    }
+    before <- rules()
+    expect_identical(visible(), "")
+    for (path in c(
+      "!private/",
+      "raw[1]/",
+      "*/",
+      "raw?/",
+      "raw]/",
+      "raw\\1",
+      "a\nb",
+      "a\rb",
+      "./private",
+      "private/../raw1",
+      "raw+"
+    )) {
+      expect_false(projr_unignore_manual(path))
+      selection <- c("report.csv", path)
+      expect_false(projr_unignore_manual(selection))
+      expect_false(projr_unignore_manual_dir(selection))
+      expect_false(projr_unignore_manual_file(selection))
+      expect_identical(rules(), before)
+      expect_identical(visible(), "")
+    }
+    expect_true(projr_unignore_manual("report.csv"))
+    expect_identical(visible(), "report.csv\n")
+    expect_true(projr_unignore_manual_dir_git("!private/"))
+    expect_match(visible(), "private/report.csv", fixed = TRUE)
+  })
+})
+
+test_that("Git exceptions override later exclusions without rewriting manual rules", {
+  skip_if_not(nzchar(Sys.which("git")))
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    processx::run("git", c("init", "--quiet"))
+    writeLines("build: {git: false}", "_projr.yml")
+    dir.create("reports")
+    file.create("report.csv", "reports/table.csv", "other.csv")
+    paths <- c("report.csv", "reports/")
+    projr_ignore(paths)
+    bytes <- function() readBin(".gitignore", "raw", file.size(".gitignore"))
+    manual <- charToRaw(
+      "!/report.csv\r\n!reports/**\n!other.csv\r\n*.csv\n# manual\r\n"
+    )
+    writeBin(c(bytes(), manual), ".gitignore")
+    writeLines("directories: {output: {path: _result}}", "_projr.yml")
+    visible <- function() {
+      processx::run(
+        "git",
+        c("ls-files", "--others", "--exclude-standard", "--", "*.csv")
+      )$stdout
+    }
+    expect_identical(visible(), "")
+    expect_true(projr_unignore_manual(paths))
+    expect_identical(visible(), "report.csv\nreports/table.csv\n")
+    expect_true(projr_unignore_manual_file_git("!other.csv"))
+    expect_identical(visible(), "other.csv\nreport.csv\nreports/table.csv\n")
+    after <- bytes()
+    expect_match(rawToChar(after), rawToChar(manual), fixed = TRUE)
+    expect_match(rawToChar(after), "_result", fixed = TRUE)
+    projr_unignore_manual(paths)
+    projr_unignore_manual_file_git("!other.csv")
+    projr_unignore_manual_dir_git("reports")
+    expect_identical(bytes(), after)
+  })
 })
