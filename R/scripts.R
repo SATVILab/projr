@@ -46,8 +46,19 @@
 
 # Compare resolved paths, so an exclusion written through a symlinked or
 # short-name directory (macOS /var, Windows RUNNER~1) still matches.
-.scripts_drop <- function(scripts, excluded) {
+.scripts_drop <- function(scripts, excluded, missing = NULL) {
   canonical <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  if (!is.null(missing) && length(excluded)) {
+    canonical <- function(x) {
+      vapply(
+        x,
+        .path_resolve_links,
+        "",
+        allow_broken = TRUE,
+        follow_missing = TRUE
+      )
+    }
+  }
   scripts[!canonical(scripts) %in% canonical(excluded)]
 }
 
@@ -202,15 +213,19 @@
   patterns <- .scripts_expand_dir_ref(patterns)
   paths <- as.character(fs::path_abs(path.expand(patterns), start = root))
   literal <- file.exists(paths)
+  if (!is.null(missing)) {
+    literal[!literal] <- vapply(
+      paths[!literal],
+      .recovery_literal_match,
+      logical(1),
+      path = missing
+    )
+  }
   matches <- lapply(seq_along(paths), function(i) {
     matched <- if (literal[i]) paths[i] else Sys.glob(paths[i])
     matched <- matched[!dir.exists(matched)]
-    if (
-      !is.null(missing) &&
-        !literal[i] &&
-        .recovery_stage_match(paths[i], missing)
-    ) {
-      matched <- c(matched, missing)
+    if (!is.null(missing) && !literal[i]) {
+      matched <- union(matched, .recovery_glob_paths(paths[i], missing))
     }
     if (select) {
       extensions <- tolower(tools::file_ext(matched))

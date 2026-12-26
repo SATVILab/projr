@@ -265,13 +265,13 @@
   config
 }
 
-.build_quarto_project_files <- function(yml) {
+.build_quarto_project_files <- function(yml, missing = NULL) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
   if (length(render)) {
     defaults <- yml
     defaults$project$render <- NULL
     candidates <- if (any(grepl("**", render, fixed = TRUE))) {
-      .build_quarto_project_files(defaults)
+      .build_quarto_project_files(defaults, missing)
     }
     expand <- function(patterns) {
       if (!length(patterns)) {
@@ -280,14 +280,20 @@
       as.character(unique(unlist(
         lapply(patterns, function(p) {
           full <- .path_resolve_root(p)
-          if (file.exists(full)) {
+          if (
+            file.exists(full) ||
+              (!is.null(missing) && .recovery_literal_match(full, missing))
+          ) {
             return(full)
           }
           if (grepl("**", p, fixed = TRUE)) {
             rel <- fs::path_rel(candidates, start = .path_get())
             return(candidates[grepl(.source_glob_regex(p), rel)])
           }
-          Sys.glob(full)
+          c(
+            Sys.glob(full),
+            if (!is.null(missing)) .recovery_glob_paths(full, missing)
+          )
         }),
         use.names = FALSE
       )))
@@ -306,6 +312,19 @@
   }
   root <- .path_get()
   directories <- list.dirs(root, full.names = TRUE, recursive = FALSE)
+  top <- NULL
+  pattern <- "[.](qmd|rmd|ipynb|md)$"
+  if (
+    !is.null(missing) &&
+      dirname(missing) != root &&
+      grepl(pattern, missing, ignore.case = TRUE)
+  ) {
+    relative <- fs::path_rel(missing, root)
+    if (!grepl("(^|/)[.]", relative)) {
+      top <- file.path(root, fs::path_split(relative)[[1L]][1L])
+      directories <- union(directories, top)
+    }
+  }
   directories <- directories[!grepl("^[._]|^renv$", basename(directories))]
   output_dir <- yml$project[["output-dir"]]
   if (.is_string(output_dir)) {
@@ -327,12 +346,13 @@
     ]
   }
   inputs <- c(
-    .scripts_get_inc_all_qmd(),
-    .scripts_get_inc_all_rmd(),
-    .scripts_get_inc_all_notebooks(),
+    .scripts_get_inc_all_qmd(missing),
+    .scripts_get_inc_all_rmd(missing),
+    .scripts_get_inc_all_notebooks(missing),
+    if (!is.null(top) && top %in% directories) missing,
     list.files(
       directories,
-      pattern = "\\.(qmd|rmd|ipynb|md)$",
+      pattern = pattern,
       ignore.case = TRUE,
       full.names = TRUE,
       recursive = TRUE

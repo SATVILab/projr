@@ -1081,6 +1081,19 @@ test_that("dangling scripts and hooks cannot become recovered outputs", {
       expect_false(file.exists(target))
     }
   }
+  dir.create("code")
+  writeLines("print(1)", "code/step1.R")
+  expect_true(file.symlink(file.path("..", target), "code/step[1].R"))
+  config$build$steps <- "code/step[1].R"
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "script or hook")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+
   config$build$steps <- list(list(pipeline = "study"))
   fit <- list(steps = "run.R", hooks = list(pre = "alias.R"))
   config$pipelines <- list(study = list(stages = list(fit = fit)))
@@ -1313,6 +1326,74 @@ test_that("automatic discovery protects missing literal outputs unless excluded"
   for (target in targets) {
     expect_identical(readLines(target), "old")
   }
+})
+
+test_that("recovery keeps excluded document paths through directory links", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$directories$docs <- list(path = "docs")
+  config$files <- list(output = "actual/stats-*.md")
+  target <- "actual/stats-model.md"
+  dir.create("actual")
+  writeLines("# Results", target)
+  writeLines("# Other", "actual/info.md")
+  skip_if_not(suppressWarnings(file.symlink("actual", "alias")))
+  config$build$steps <- c("run.R", "alias/*.md", "!alias/stats-model.md")
+  yaml::write_yaml(config, "_projr.yml")
+  expect_identical(projr_path_get_files("files-output"), target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$restore, target)
+  config$build$steps <- c("run.R", "alias/*.md", paste0("!", target))
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_identical(readLines(target), "# Results")
+})
+
+test_that("automatic Quarto projects protect nested inputs and honor exclusions", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  targets <- c("chapters/stats-model.md", "chapters/stats-model.qmd")
+  config$files <- list(output = c("chapters/stats-*.md", targets[2]))
+  dir.create("chapters")
+  for (target in targets) {
+    writeLines("# Results", target)
+  }
+  yaml::write_yaml(config, "_projr.yml")
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  config$build$steps <- NULL
+  config$directories$docs <- list(path = "docs")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("# Home", "index.qmd")
+  writeLines("# Intro", "chapters/intro.md")
+  website <- list(project = list(type = "website"))
+  patterns <- c("index.qmd", "chapters/*.md", "chapters/*.qmd")
+  for (render in list(NULL, patterns, c("index.qmd", "chapters/**/*"))) {
+    website$project$render <- render
+    yaml::write_yaml(website, "_quarto.yml")
+    blocked <- suppressMessages(projr_build_recover())
+    expect_true(all(targets %in% names(blocked$blocked)))
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(any(file.exists(targets)))
+    expect_false(dir.exists(".quarto"))
+  }
+  website$project$render <- c(patterns, "!chapters/stats-*.md")
+  yaml::write_yaml(website, "_quarto.yml")
+  config$build$steps <- "!chapters/stats-*.qmd"
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_setequal(retry$restore, targets)
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
 })
 
 test_that("an interrupted publication is independent of checkout rollback", {

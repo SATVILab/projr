@@ -167,15 +167,29 @@
 # Expand existing parent directories before resolving aliases. A cleared
 # directory may still be missing below an existing link.
 .recovery_stage_match <- function(pattern, path) {
-  # A restored literal takes precedence over glob expansion, even via a link.
-  literal <- .path_resolve_links(
-    pattern,
-    allow_broken = TRUE,
-    follow_missing = TRUE
-  )
-  if (literal == path) {
-    return(TRUE)
+  .recovery_literal_match(pattern, path) ||
+    length(.recovery_glob_paths(pattern, path)) > 0L
+}
+
+.recovery_literal_match <- function(pattern, path) {
+  .path_resolve_links(pattern, allow_broken = TRUE, follow_missing = TRUE) ==
+    path
+}
+
+# Return the spellings Sys.glob would list. A script link can have a different
+# extension from its target, and exclusions are applied before conflict checks.
+.recovery_glob_paths <- function(pattern, path) {
+  expand <- function(dir, suffix) {
+    resolved <- .path_resolve_links(
+      dir,
+      allow_broken = TRUE,
+      follow_missing = TRUE
+    )
+    if (.recovery_glob_match(resolved, suffix, path)) {
+      file.path(dir, fs::path_rel(path, resolved))
+    }
   }
+  paths <- character()
   parent <- dirname(pattern)
   suffix <- basename(pattern)
   while (grepl("[*?[]", parent)) {
@@ -183,22 +197,12 @@
     for (dir in matches[
       dir.exists(matches) | (!file.exists(matches) & fs::link_exists(matches))
     ]) {
-      resolved <- .path_resolve_links(
-        dir,
-        allow_broken = TRUE,
-        follow_missing = TRUE
-      )
-      if (.recovery_glob_match(resolved, suffix, path)) return(TRUE)
+      paths <- c(paths, expand(dir, suffix))
     }
     suffix <- file.path(basename(parent), suffix)
     parent <- dirname(parent)
   }
-  resolved <- .path_resolve_links(
-    parent,
-    allow_broken = TRUE,
-    follow_missing = TRUE
-  )
-  .recovery_glob_match(resolved, suffix, path)
+  unique(c(paths, expand(parent, suffix)))
 }
 
 # Sys.glob() matches one path component at a time and cannot see a cleared file.

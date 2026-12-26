@@ -258,7 +258,19 @@ projr_path_get_files <- function(
     excludes <- substring(selection[startsWith(selection, "!")], 2L)
     exc <- .scripts_expand_patterns(excludes, missing = missing)
     if (automatic || (length(selection) && all(startsWith(selection, "!")))) {
-      return(.scripts_drop(.scripts_get_inc_all(missing), exc))
+      scripts <- .scripts_get_inc_all(missing)
+      if (
+        !is.null(missing) &&
+          file.exists(.path_get("_quarto.yml")) &&
+          tolower(tools::file_ext(missing)) %in% c("qmd", "rmd", "ipynb", "md")
+      ) {
+        inputs <- .build_quarto_project_files(
+          .build_quarto_project_config(),
+          missing
+        )
+        scripts <- c(setdiff(scripts, missing), inputs)
+      }
+      return(.scripts_drop(scripts, exc, missing))
     }
     includes <- selection[!startsWith(selection, "!")]
     resolved <- .scripts_expand_patterns(
@@ -276,7 +288,7 @@ projr_path_get_files <- function(
       exc_literals[!grepl("[*?\\[]", exc_literals)],
       start = root
     ))
-    unique(.scripts_drop(c(resolved, literals), c(exc, exc_literals)))
+    unique(.scripts_drop(c(resolved, literals), c(exc, exc_literals), missing))
   }
   selected <- lapply(c("patch", "dev"), function(mode) {
     plan <- .pipeline_plan(.pipeline_mode(mode))
