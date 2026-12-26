@@ -467,6 +467,21 @@ test_that("explicit NULL copies only the active Git settings into the base", {
   })
 })
 
+test_that("explicit NULL copies a disabled scalar even with an inactive mapping", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "study")
+    writeLines("build: {steps: []}", "_projr.yml")
+    writeLines("build: {git: false}", "_projr-study.yml")
+    writeLines("build: {git: {tag: true}}", "_projr-release.yml")
+    expect_true(projr_yml_git_set(add_untracked = FALSE, profile = NULL))
+    Sys.setenv(PROJR_PROFILE = "")
+    expect_false(.yml_git_get("default"))
+    expect_false(.yml_git_get_commit(NULL))
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_add_untracked(NULL))
+  })
+})
+
 test_that("local Git edits protect inactive profiles and masked tags", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")

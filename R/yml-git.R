@@ -113,6 +113,13 @@ projr_yml_git_set <- function(
   }
   target <- profile %||% "default"
   current <- .yml_git_get(profile)
+  # With profile = NULL the active value may differ from the base file.
+  write_git <- function(value) {
+    if (!identical(.yml_git_get(target), value)) {
+      .yml_git_set(value, target)
+    }
+    invisible(TRUE)
+  }
   views <- .yml_git_views(target)
   before <- views(current)
   git <- if (is.logical(current)) {
@@ -130,7 +137,7 @@ projr_yml_git_set <- function(
       next
     }
     if (is.logical(current) && all(unlist(edits) == current)) {
-      return(invisible(TRUE))
+      return(write_git(current))
     }
     changed <- which(!mapply(identical, before[[key]], after[[key]]))
     git[[key]] <- before[[key]][[changed[1L]]]
@@ -159,10 +166,7 @@ projr_yml_git_set <- function(
       git <- git[[1L]]
     }
   }
-  if (!identical(.yml_git_get(target), git)) {
-    .yml_git_set(git, target)
-  }
-  invisible(TRUE)
+  write_git(git)
 }
 
 # Capture Git layers once and use the normal merge rules for each proposed edit.
