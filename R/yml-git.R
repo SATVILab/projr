@@ -212,9 +212,20 @@ projr_yml_git_set <- function(
       lapply(others, function(other) select(target, other)),
       lapply(others, function(other) select(other, target))
     ))
+    mappings <- Filter(function(name) is.list(layers[[name]]$git), others)
+    # A new first mapping can also expose a lower mapping behind a scalar.
+    # One example of each scalar value suffices, regardless of profile count.
+    scalars <- Filter(function(name) is.logical(layers[[name]]$git), others)
+    for (middle in scalars[!duplicated(layers[scalars])]) {
+      selections <- c(
+        selections,
+        lapply(mappings, function(lower) {
+          select(target, middle, lower)
+        })
+      )
+    }
     # For each field, one higher mapping that omits it exposes every lower
     # provider through a scalar. Other higher mappings have the same effect.
-    mappings <- Filter(function(name) is.list(layers[[name]]$git), others)
     for (key in c("commit", "add-untracked", "push", "tag")) {
       providers <- Filter(
         function(name) key %in% names(layers[[name]]$git),

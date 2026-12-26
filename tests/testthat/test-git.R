@@ -313,6 +313,35 @@ test_that("both Git backends stage a tracked script replaced by a link", {
   }
 })
 
+test_that("gert stages deletion of former children without following a replacement link", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  withr::local_envvar(
+    PROJR_GIT_USE_GERT = "TRUE",
+    PATH = withr::local_tempdir()
+  )
+  for (add in c(FALSE, TRUE)) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      dir.create("x/nested", recursive = TRUE)
+      writeLines("keep", "x/nested/file.R")
+      writeLines("first", "current.R")
+      gert::git_add(".")
+      gert::git_commit("Initial scripts")
+      expect_true(file.rename("x", "folder"))
+      skip_if_not(file.symlink("folder", "x"))
+      writeLines("second", "current.R")
+      .git_commit_all("Move and link", add_untracked = add)
+      expected <- c("current.R", if (add) c("x", "folder/nested/file.R"))
+      expect_setequal(gert::git_ls(ref = "HEAD")$path, expected)
+      expect_setequal(gert::git_ls()$path, expected)
+      expect_identical(Sys.readlink("x"), "folder")
+      expect_identical(readLines("folder/nested/file.R"), "keep")
+    })
+  }
+})
+
 test_that("gert treats wildcards and trailing whitespace literally in deletions", {
   skip_on_os("windows")
   skip_if_not_installed("gert")

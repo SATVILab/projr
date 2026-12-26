@@ -656,17 +656,28 @@
 .git_check_deletions_gert <- function(paths, removed) {
   # Gert reports files below inaccessible directories as deleted or typechanged.
   parents <- sub("/[^/]*$", "", paths[grepl("/", paths, fixed = TRUE)])
-  dirs <- c(".", file.path(".", .git_paths_with_parents(parents)))
-  dirs <- dirs[dir.exists(dirs)]
-  blocked <- dirs[file.access(dirs, if (.is_windows()) 4L else 5L) != 0L]
-  if (length(blocked)) {
-    stop(
-      "Cannot verify Git deletions under inaccessible directory ",
-      blocked[[1L]],
-      ".",
-      call. = FALSE
-    )
+  parents <- file.path(".", .git_paths_with_parents(parents))
+  # Git tracks a replacement link itself, never files below it. Only inspect
+  # children of directories already confirmed to be real working-tree folders.
+  dirs <- "."
+  verified <- character()
+  while (length(dirs)) {
+    blocked <- dirs[file.access(dirs, if (.is_windows()) 4L else 5L) != 0L]
+    if (length(blocked)) {
+      stop(
+        "Cannot verify Git deletions under inaccessible directory ",
+        blocked[[1L]],
+        ".",
+        call. = FALSE
+      )
+    }
+    verified <- c(verified, dirs)
+    children <- parents[sub("/[^/]*$", "", parents) %in% dirs]
+    links <- Sys.readlink(children)
+    children <- children[is.na(links) | !nzchar(links)]
+    dirs <- children[dir.exists(children)]
   }
+  removed <- removed[sub("/[^/]*$", "", file.path(".", removed)) %in% verified]
 
   # An ignored case alias can make gert report an intact path as deleted.
   deleted <- file.path(".", removed)

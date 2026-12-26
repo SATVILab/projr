@@ -401,6 +401,32 @@ test_that("a higher mapping cannot expose a push through the edited profile", {
   })
 })
 
+test_that("a new mapping cannot expose settings behind an intervening scalar", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    writeLines(
+      "build: {steps: [], git: {commit: false, push: false}}",
+      "_projr.yml"
+    )
+    writeLines("build: {steps: []}", "_projr-site.yml")
+    writeLines("build: {git: false}", "_projr-cluster.yml")
+    writeLines(
+      "build: {git: {commit: true, push: true, tag: true}}",
+      "_projr-release.yml"
+    )
+    before <- .pub_file_bytes("_projr-site.yml")
+    expect_error(
+      projr_yml_git_set(add_untracked = FALSE, profile = "site"),
+      "would change inherited 'commit'"
+    )
+    expect_identical(.pub_file_bytes("_projr-site.yml"), before)
+    Sys.setenv(PROJR_PROFILE = "site,cluster,release")
+    expect_false(.yml_git_get_commit(NULL))
+    expect_false(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+  })
+})
+
 test_that("a local always profile cannot mask an unsafe shared Git edit", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
