@@ -5,7 +5,8 @@
   version,
   missing = list(version = version)
 ) {
-  headers <- grep("^#{2,4} v[0-9]+([.-][0-9]+)*:", lines)
+  markers <- .buildlog_legacy_markers(lines)
+  headers <- grep(.buildlog_legacy_pattern, markers)
   versions <- sub("^#{2,4} (v[0-9.-]+):.*", "\\1", lines[headers])
   pos <- if (is.null(version)) 1L else match(version, versions)
   if (!length(headers) || is.na(pos)) {
@@ -14,17 +15,18 @@
   start <- headers[pos]
   end <- c(headers[-1L] - 1L, length(lines))[pos]
   entry <- lines[start:end]
+  markers <- markers[start:end]
   block <- function(heading) {
-    start <- match(heading, entry)
+    start <- match(heading, markers)
     if (is.na(start)) {
       return(NULL)
     }
-    text <- utils::tail(entry, -start)
+    text <- utils::tail(markers, -start)
     first <- match("```yaml", text)
     if (is.na(first)) {
       return(NULL)
     }
-    text <- utils::tail(text, -first)
+    text <- utils::tail(entry, -(start + first))
     last <- match("```", text)
     if (is.na(last)) {
       stop(
@@ -40,11 +42,11 @@
     )
   }
   profile_key <- "^- `projr` profile:[[:space:]]*"
-  profile_lines <- grep(profile_key, entry)
+  profile_lines <- grep(profile_key, markers)
   profiles <- sub(profile_key, "", entry[profile_lines])
   if (identical(profiles, "")) {
     # Older builds wrote the label, then one profile per line and a blank line.
-    following <- utils::tail(entry, -profile_lines)
+    following <- utils::tail(markers, -profile_lines)
     end <- match(
       TRUE,
       !nzchar(trimws(following)) | startsWith(following, "**"),

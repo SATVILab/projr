@@ -236,7 +236,7 @@
 
 .reproduce_legacy_build <- function(run, limit, version) {
   pattern <- if (is.null(version)) {
-    "^#{2,4} v[0-9]+([.-][0-9]+)*:"
+    .buildlog_legacy_pattern
   } else {
     paste0(
       "^#{2,4} ",
@@ -245,11 +245,16 @@
     )
   }
   paths <- .buildlog_legacy_paths
-  header_at <- function(revision) {
+  header_at <- function(revision, target = NULL) {
     available <- run("ls-tree", "--name-only", revision, "--", paths)
     for (logfile in intersect(paths, available)) {
       lines <- run("show", paste0(revision, ":", logfile))
-      header <- grep(pattern, lines, perl = TRUE, value = TRUE)[1L]
+      headers <- lines[.buildlog_legacy_headers(lines)]
+      header <- if (is.null(target)) {
+        grep(pattern, headers, value = TRUE)[1L]
+      } else {
+        headers[match(target, headers)]
+      }
       if (!is.na(header)) {
         return(header)
       }
@@ -272,8 +277,12 @@
   }
   header <- header_at(limit)
   if (is.na(header)) {
-    # The selected revision may have removed the log or a particular entry.
-    for (change in history(paste0("-G", pattern))) {
+    # A typo should not require reading every log that added a YAML block.
+    if (!length(history(paste0("-G", pattern)))) {
+      return(NULL)
+    }
+    # A list edit can expose a heading without changing it or its fence.
+    for (change in setdiff(history(), limit)) {
       header <- header_at(change)
       if (!is.na(header)) break
     }
@@ -283,9 +292,19 @@
   }
   # Match the full dated header across both log locations. File moves and
   # later edits to the log do not turn those commits into the original build.
+  commit <- history("--reverse", paste0("-S", header))[1L]
+  # The first literal occurrence may be an example, even with the same date.
+  if (is.na(header_at(commit, header))) {
+    for (change in history("--reverse")) {
+      if (!is.na(header_at(change, header))) {
+        commit <- change
+        break
+      }
+    }
+  }
   list(
     version = sub("^#{2,4} (v[0-9.-]+):.*", "\\1", header),
-    commit = history("--reverse", paste0("-S", header))[1L]
+    commit = commit
   )
 }
 

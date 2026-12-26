@@ -136,3 +136,94 @@ test_that("tracked configuration omits source URL credentials and keeps archive 
     "https://repos.invalid/org/repo analysis"
   )
 })
+
+test_that("legacy metadata skips a quoted build but preserves the original Markdown", {
+  metadata <- function(profile) {
+    c(
+      paste("- `projr` profile:", profile),
+      "**`projr` config**",
+      "```yaml",
+      paste0("directories: {output: {path: ", profile, "}}"),
+      "```"
+    )
+  }
+  lines <- c(
+    "## v1.2.3: Completed",
+    "**Description**",
+    "````markdown",
+    "## v9.9.9: Example",
+    metadata("demo"),
+    "````",
+    "**Metadata**",
+    metadata("research")
+  )
+  record <- .get_build_record(lines, "v1.2.3")
+  expect_identical(record$profile, "research")
+  expect_identical(record$yml$directories$output$path, "research")
+  expect_identical(record$markdown, lines)
+})
+
+test_that("fenced list examples end before the next metadata and real build", {
+  for (example in list(
+    c("* * *", "", "  ```md", "## v9.9.9: Example", "  ```"),
+    c("-", "  ```md", "  ## v9.9.9: Example", "    ```"),
+    c(
+      "- Example:",
+      "  - nested point",
+      "",
+      "  ```md",
+      "  ## v9.9.9: Example",
+      "    ```"
+    ),
+    c("- ```md", "  ## v9.9.9: Example", "  ```"),
+    c("1. ~~~md", "   ## v9.9.9: Example", "     ~~~"),
+    c("- ```md", "  ## v9.9.9: Example"),
+    c("- Example:", "", "  ```md", "  ## v9.9.9: Example", "    ```"),
+    c("- Example:", "", "  ```md", "  ## v9.9.9: Example", "  \t```"),
+    c("```md", "\t```", "## v9.9.9: Example", "```")
+  )) {
+    lines <- c(
+      "## v1.2.3: Build",
+      "",
+      "**Description**",
+      "",
+      example,
+      "",
+      "**Metadata**",
+      "- `projr` profile: research",
+      "",
+      "## v1.0.0: Earlier"
+    )
+    expect_identical(.get_build_record(lines, "v1.2.3")$profile, "research")
+    expect_identical(
+      .get_build_record(lines, "v1.0.0", missing = NULL)$version,
+      "v1.0.0"
+    )
+    expect_identical(.buildlog_legacy_headers(lines), c(1L, length(lines)))
+  }
+})
+
+test_that("legacy markers follow code block boundaries and ignore XML in prose", {
+  lines <- c(
+    'Text <code_block sourcepos="1:1-20:4"> is not a block.',
+    "## v1: Real",
+    "",
+    "```text",
+    "",
+    "## v2: Example",
+    "```",
+    "",
+    "- ```",
+    "  list example",
+    "## v3: After an unclosed list fence",
+    "~~~",
+    "## v4: Unclosed example"
+  )
+  expect_identical(.buildlog_legacy_headers(lines), c(2L, 11L))
+  expect_identical(.buildlog_legacy_headers(character()), integer())
+  expect_identical(.buildlog_legacy_headers(c("```", "```", "## v5: Real")), 3L)
+  expect_identical(
+    .buildlog_legacy_headers(c("```not`a`fence", "## v6: Real")),
+    2L
+  )
+})

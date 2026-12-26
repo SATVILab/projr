@@ -243,3 +243,89 @@ test_that("a build logged at the next pre-build uses its own earlier code", {
     force = TRUE
   )
 })
+
+test_that("legacy builds ignore fenced examples and retain the real entry", {
+  skip_if(!nzchar(Sys.which("git")))
+  project <- .test_setup_project(git = TRUE)
+  usethis::with_project(project, {
+    run <- function(...) .git_run_write(c(...), stdout = TRUE, stderr = TRUE)
+    path <- "BUILDLOG.md"
+    real <- "#### v1.2.3: Completed"
+    example <- c("  ````markdown", real, "```", "## v9.9.9: Example", "`````")
+    writeLines(example, path)
+    run("add", path)
+    run("commit", "-qm", "Quote an example")
+    writeLines(
+      c(
+        example,
+        real,
+        "~~~md",
+        "## v9.9.8: Example",
+        "~~~~",
+        "- `projr` profile: research",
+        "## v1.0.0: Earlier",
+        "```",
+        "## v9.9.7: Unclosed"
+      ),
+      path
+    )
+    run("commit", "-qm", "Record build", "--", path)
+    expect_identical(.buildlog_legacy_versions(path), c("v1.2.3", "v1.0.0"))
+    expect_identical(
+      .get_build_record(readLines(path), "v1.2.3")$profile,
+      "research"
+    )
+    expect_null(.reproduce_legacy_build(run, "HEAD", "v9.9.9"))
+    reads <- 0L
+    count_reads <- function(command, ...) {
+      if (command == "show") {
+        reads <<- reads + 1L
+      }
+      run(command, ...)
+    }
+    expect_null(.reproduce_legacy_build(count_reads, "HEAD", "v99.0.0"))
+    expect_identical(reads, 1L)
+    expect_identical(
+      .reproduce_legacy_build(run, "HEAD", NULL),
+      list(version = "v1.2.3", commit = run("rev-parse", "HEAD"))
+    )
+    expect_identical(
+      .reproduce_legacy_build(run, "HEAD", "v1.0.0")$version,
+      "v1.0.0"
+    )
+
+    # Only the fences change when an example becomes a real build.
+    lines <- readLines(path)
+    writeLines(lines[!lines %in% c("~~~md", "~~~~")], path)
+    run("commit", "-qm", "Remove fences", "--", path)
+    unfenced <- run("rev-parse", "HEAD")
+    writeLines(lines, path)
+    run("commit", "-qm", "Restore fences", "--", path)
+    expect_identical(
+      .reproduce_legacy_build(run, "HEAD", "v9.9.8")$commit,
+      unfenced
+    )
+  })
+})
+
+test_that("a deleted legacy build can have been exposed by a list edit alone", {
+  skip_if(!nzchar(Sys.which("git")))
+  project <- .test_setup_project(git = TRUE)
+  usethis::with_project(project, {
+    run <- function(...) .git_run_write(c(...), stdout = TRUE, stderr = TRUE)
+    save <- function(lines) {
+      writeLines(lines, "BUILDLOG.md")
+      run("add", "BUILDLOG.md")
+      run("commit", "-qm", "Update log")
+      run("rev-parse", "HEAD")
+    }
+    select <- function() .reproduce_legacy_build(run, "HEAD", "v1.0.0")
+    lines <- c("", "  ```md", "## v1.0.0: Build", "")
+    save(c("Example", lines))
+    expect_null(select())
+    build <- save(c("- Example", lines))
+    expect_identical(select()$commit, build)
+    save("## v2.0.0: New")
+    expect_identical(select()$commit, build)
+  })
+})

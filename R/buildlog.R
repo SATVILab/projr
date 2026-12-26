@@ -142,6 +142,32 @@
   }
 }
 
+.buildlog_legacy_pattern <- "^#{2,4} v[0-9]+([.-][0-9]+)*:"
+
+# Mask fence contents while keeping line numbers and YAML openers. Callers
+# use the original lines to read a selected YAML block or return Markdown.
+.buildlog_legacy_markers <- function(lines) {
+  xml <- commonmark::markdown_xml(lines, sourcepos = TRUE)
+  blocks <- stringi::stri_match_all_regex(
+    xml,
+    '<code_block sourcepos="([0-9]+):[0-9]+-([0-9]+):[0-9]+"[^>]*>([^<]*)</code_block>',
+    omit_no_match = TRUE
+  )[[1L]]
+  for (i in seq_len(nrow(blocks))) {
+    start <- as.integer(blocks[i, 2L])
+    end <- as.integer(blocks[i, 3L])
+    # An unclosed list fence can end at the next heading's source position.
+    # Only mask lines belonging to the code body, leaving the opener intact.
+    count <- stringi::stri_count_fixed(blocks[i, 4L], "\n")
+    lines[start + seq_len(min(end - start, count))] <- ""
+  }
+  lines
+}
+
+.buildlog_legacy_headers <- function(lines) {
+  grep(.buildlog_legacy_pattern, .buildlog_legacy_markers(lines))
+}
+
 .buildlog_read_legacy <- function(path) {
   path <- .path_get(path)
   if (file.exists(path)) {
