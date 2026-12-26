@@ -31,6 +31,34 @@ test_that("projr_yml_git_set works with all parameter", {
   )
 })
 
+test_that("partial edits preserve omitted scalar Git options", {
+  usethis::with_project(
+    withr::local_tempdir(),
+    {
+      writeLines("build: {git: false, steps: []}", "_projr.yml")
+      settings <- function() {
+        c(
+          .yml_git_get_commit(NULL),
+          .yml_git_get_add_untracked(NULL),
+          .yml_git_get_push(NULL)
+        )
+      }
+      projr_yml_git_set(add_untracked = FALSE)
+      expect_identical(settings(), c(FALSE, FALSE, FALSE))
+      projr_yml_git_set(commit = TRUE)
+      expect_identical(settings(), c(TRUE, FALSE, FALSE))
+
+      projr_yml_git_set(all = FALSE)
+      projr_yml_git_set(add_untracked = TRUE)
+      expect_identical(settings(), c(FALSE, FALSE, FALSE))
+      projr_yml_git_set(commit = TRUE)
+      expect_identical(settings(), c(TRUE, TRUE, FALSE))
+    },
+    force = TRUE,
+    quiet = TRUE
+  )
+})
+
 test_that("projr_yml_git_set works with individual parameters", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)

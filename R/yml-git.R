@@ -232,6 +232,9 @@ projr_yml_git_set_default <- function(
 
 .yml_git_get_combn_with_written <- function(git_list_single, profile) {
   yml_git <- .yml_git_get(profile)
+  if (isFALSE(yml_git)) {
+    yml_git <- list(commit = FALSE, `add-untracked` = FALSE, push = FALSE)
+  }
   git_list_single |>
     append(
       yml_git[setdiff(names(yml_git), names(git_list_single))]
@@ -306,8 +309,9 @@ projr_yml_git_set_default <- function(
   }
 
   commit <- .yml_git_get_commit(profile)
-  push <- .yml_git_get_push(profile)
-  add_untracked <- .yml_git_get_add_untracked(profile)
+  # Compare configured values even when commit temporarily disables both.
+  push <- .yml_git_get_field("push", profile)
+  add_untracked <- .yml_git_get_field("add-untracked", profile)
   if (all(c(commit, push, add_untracked))) {
     .yml_git_set(TRUE, profile)
   } else if (!any(c(commit, push, add_untracked))) {

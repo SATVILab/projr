@@ -274,7 +274,7 @@ test_that(".build_git_push errors when no git repo exists", {
     path = dir_test,
     code = {
       .init()
-      projr_yml_git_set(push = TRUE)
+      projr_yml_git_set(commit = TRUE, push = TRUE)
       expect_error(
         .build_git_push(output_run = TRUE),
         "No git repository detected but needed based on settings"

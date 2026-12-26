@@ -289,12 +289,7 @@
 }
 
 .git_add_file_gert <- function(files) {
-  patterns <- stringi::stri_replace_all_fixed(
-    files,
-    c("\\", "*", "?", "["),
-    c("\\\\", "[*]", "[?]", "[[]"),
-    vectorize_all = FALSE
-  )
+  patterns <- .git_literal_paths_gert(files)
   if (any(patterns != files)) {
     if (!"pathspec" %in% names(formals(gert::git_status))) {
       stop(
@@ -308,6 +303,15 @@
     }
   }
   gert::git_add(patterns)
+}
+
+.git_literal_paths_gert <- function(files) {
+  stringi::stri_replace_all_fixed(
+    files,
+    c("\\", "*", "?", "["),
+    c("\\\\", "[*]", "[?]", "[[]"),
+    vectorize_all = FALSE
+  )
 }
 
 .git_commit_file_gert <- function(file, msg, ...) {
@@ -625,10 +629,22 @@
     }
     return(.git_commit_staged_git(msg))
   }
-  add_vec <- .git_modified_get()
-  if (add_untracked) {
-    add_vec <- c(add_vec, .git_new_get())
+  changes <- gert::git_status(staged = FALSE)
+  removed <- changes$file[changes$status == "deleted"]
+  # Adding a deleted path can stage untracked files in a replacement directory.
+  if (length(removed)) {
+    # git_rm also removes any tracked literal spelling of the escaped pattern.
+    patterns <- .git_literal_paths_gert(removed)
+    if (
+      any(patterns != removed) &&
+        any(setdiff(patterns, removed) %in% gert::git_ls()$path)
+    ) {
+      stop("Git would remove files outside the selected paths.", call. = FALSE)
+    }
+    gert::git_rm(patterns)
   }
+  include <- c("modified", if (add_untracked) "new")
+  add_vec <- changes$file[changes$status %in% include]
   if (length(add_vec)) {
     .git_add_file_gert(add_vec)
   }

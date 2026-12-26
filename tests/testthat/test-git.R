@@ -242,6 +242,61 @@ test_that("Git and gert clone, push and fetch from a local bare upstream", {
   })
 }
 
+test_that("both Git backends commit tracked deletions independently of new files", {
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  for (use_gert in c(FALSE, TRUE)) {
+    withr::local_envvar(PROJR_GIT_USE_GERT = as.character(use_gert))
+    for (add in c(FALSE, TRUE)) {
+      usethis::with_project(
+        withr::local_tempdir(),
+        {
+          gert::git_init()
+          .test_setup_project_git_config()
+          git <- function(...) processx::run("git", c(...))$stdout
+          writeLines("old", "old script.R")
+          writeLines("keep", "file1")
+          writeLines("delete", "file[1]")
+          writeLines("before", "current.R")
+          .git_commit_all("Initial scripts")
+
+          file.remove("old script.R", "file[1]")
+          dir.create("old script.R")
+          writeLines("new", "old script.R/new")
+          writeLines("after", "current.R")
+          .git_commit_all("Replace scripts", add_untracked = add)
+
+          expected <- c("current.R", "file1", if (add) "old script.R/new")
+          tree <- git("ls-tree", "-r", "--name-only", "HEAD")
+          expect_setequal(strsplit(tree, "\n")[[1L]], expected)
+          expect_identical(trimws(git("show", "HEAD:current.R")), "after")
+          expect_identical(git("diff", "--cached", "--name-only"), "")
+          expect_identical(git("diff", "--name-only"), "")
+          expect_identical(readLines("old script.R/new"), "new")
+        },
+        force = TRUE,
+        quiet = TRUE
+      )
+    }
+  }
+})
+
+test_that("gert refuses a deletion pattern that also names a tracked file", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("delete", "file[1]")
+    writeLines("keep", "file[[]1]")
+    gert::git_add(".")
+    gert::git_commit("Initial files")
+    file.remove("file[1]")
+    expect_error(.git_commit_all("Delete"), "outside the selected paths")
+    expect_setequal(gert::git_ls()$path, c("file[1]", "file[[]1]"))
+  })
+})
+
 test_that("git reports repository identity and the latest commit", {
   .test_git_identity("git")
 })
