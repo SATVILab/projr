@@ -104,6 +104,12 @@ projr_yml_git_set <- function(
     add_untracked <- all
     push <- all
   }
+  # A profile's explicit TRUE may override a disabled option in a lower layer.
+  if (!is.null(.yml_git_inherited(profile))) {
+    simplify_default <- FALSE
+    # A scalar would also hide inherited fields such as a tag template.
+    simplify_identical <- FALSE
+  }
   .yml_git_set_ind(
     commit = commit,
     add_untracked = add_untracked,
@@ -230,10 +236,35 @@ projr_yml_git_set_default <- function(
     .yml_git_set(profile)
 }
 
+.yml_git_inherited <- function(profile) {
+  if (is.null(profile) || profile == "default") {
+    return(NULL)
+  }
+  profiles <- .profile_get_var()
+  if (profile != "local") {
+    if (!profile %in% profiles) {
+      profiles <- .profile_resolve_projr(profile, .profile_config())
+    }
+    profiles <- profiles[seq_along(profiles) > match(profile, profiles)]
+  }
+  for (name in c(profiles, "default")) {
+    git <- .yml_git_get(name)
+    if (!is.null(git)) return(git)
+  }
+  NULL
+}
+
 .yml_git_get_combn_with_written <- function(git_list_single, profile) {
   yml_git <- .yml_git_get(profile)
-  if (isFALSE(yml_git)) {
-    yml_git <- list(commit = FALSE, `add-untracked` = FALSE, push = FALSE)
+  if (!is.list(yml_git)) {
+    # A new mapping replaces an inherited scalar, but merges with other mappings.
+    inherited <- .yml_git_inherited(profile)
+    if (is.null(yml_git) && is.logical(inherited)) yml_git <- inherited
+  }
+  if (is.logical(yml_git)) {
+    yml_git <- list(commit = yml_git, `add-untracked` = yml_git, push = yml_git)
+    # A scalar disables tags even if an underlying mapping has a tag template.
+    if (!is.null(inherited)) yml_git$tag <- FALSE
   }
   git_list_single |>
     append(

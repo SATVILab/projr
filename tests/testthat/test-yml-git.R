@@ -245,6 +245,53 @@ test_that("projr_yml_git_set keeps settings when simplify_default = FALSE", {
 # projr_yml_git_set tests - profile support
 # =============================================================================
 
+test_that("partial Git edits preserve inherited and overridden profile settings", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "test")
+    writeLines("build: {steps: []}", "_projr.yml")
+    writeLines("build: {git: true}", "_projr-test.yml")
+    projr_yml_git_set(add_untracked = TRUE, profile = "test")
+    expect_null(.yml_git_get("test"))
+
+    for (add in c(FALSE, TRUE)) {
+      writeLines("build: {git: false, steps: []}", "_projr.yml")
+      writeLines("build: {steps: []}", "_projr-test.yml")
+      projr_yml_git_set(add_untracked = add, profile = "test")
+      expect_false(.yml_git_get_commit(NULL))
+      expect_false(.yml_git_get_push(NULL))
+      expect_false(.yml_git_get_add_untracked(NULL))
+
+      writeLines("build: {git: true}", "_projr-test.yml")
+      projr_yml_git_set(add_untracked = add, profile = "test")
+      expect_true(.yml_git_get_commit(NULL))
+      expect_true(.yml_git_get_push(NULL))
+      expect_identical(.yml_git_get_add_untracked(NULL), add)
+
+      writeLines("build: {git: {commit: false, push: false}}", "_projr.yml")
+      writeLines("build: {git: true}", "_projr-test.yml")
+      projr_yml_git_set(add_untracked = add, profile = "test")
+      expect_true(.yml_git_get_commit(NULL))
+      expect_true(.yml_git_get_push(NULL))
+      expect_identical(.yml_git_get_add_untracked(NULL), add)
+    }
+  })
+})
+
+test_that("editing a scalar profile does not enable a masked tag", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "test")
+    writeLines("build: {git: {tag: true}, steps: []}", "_projr.yml")
+    writeLines("build: {git: true}", "_projr-test.yml")
+    projr_yml_git_set(add_untracked = FALSE, profile = "test")
+    expect_true(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+    writeLines("build: {git: false}", "_projr-test.yml")
+    projr_yml_git_set(commit = TRUE, push = TRUE, profile = "test")
+    expect_true(.yml_git_get_push(NULL))
+    expect_false(.yml_git_get_tag(NULL))
+  })
+})
+
 test_that("projr_yml_git_set works with different profiles", {
   skip_if(.is_test_cran())
   dir_test <- .test_setup_project(git = FALSE, set_env_var = FALSE)

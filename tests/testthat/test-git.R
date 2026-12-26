@@ -281,6 +281,32 @@ test_that("both Git backends commit tracked deletions independently of new files
   }
 })
 
+test_that("gert treats deleted stars and question marks literally", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  skip_if(!.git_system_check_git())
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (add in c(FALSE, TRUE)) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      removed <- c("foo*.R", "file*", "foo?", "a?.R")
+      kept <- c("foo[x].R", "foo[more].R", "foo1", "a[1].R", "current.R")
+      for (path in c(removed, kept)) {
+        writeLines("first", path)
+      }
+      processx::run("git", c("add", "--all"))
+      gert::git_commit("Initial files")
+      file.remove(removed)
+      writeLines("second", "current.R")
+      .git_commit_all("Second", add_untracked = add)
+      expect_setequal(gert::git_ls(ref = "HEAD")$path, kept)
+      expect_setequal(gert::git_ls()$path, kept)
+      expect_equal(nrow(gert::git_status()), 0L)
+    })
+  }
+})
+
 test_that("gert refuses a deletion pattern that also names a tracked file", {
   skip_if_not_installed("gert")
   withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
@@ -295,6 +321,26 @@ test_that("gert refuses a deletion pattern that also names a tracked file", {
     expect_error(.git_commit_all("Delete"), "outside the selected paths")
     expect_setequal(gert::git_ls()$path, c("file[1]", "file[[]1]"))
   })
+})
+
+test_that("gert rejects case aliases before staging deletions", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (paths in list(c("foo[1].R", "FOO[[]1].R"), c("old.R", "Old.R"))) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      writeLines("delete", paths[1])
+      skip_if(file.exists(paths[2]), "case-insensitive filesystem")
+      writeLines("keep", paths[2])
+      gert::git_add(".")
+      gert::git_commit("Initial files")
+      gert::git_config_set("core.ignorecase", "true")
+      file.remove(paths[1])
+      expect_error(.git_commit_all("Delete"), "outside the selected paths")
+      expect_setequal(gert::git_ls()$path, paths)
+    })
+  }
 })
 
 test_that("git reports repository identity and the latest commit", {
