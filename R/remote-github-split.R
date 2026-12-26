@@ -142,13 +142,16 @@
     .gh_split_groups(fn[!large], dir, settings, weights[!large])
   }
   paths <- enc2utf8(fn[large])
-  count <- length(groups) +
-    sum(ceiling(sizes[large] / limit) + ceiling(nchar(paths, "bytes") / limit))
+  path_parts <- ceiling(nchar(paths, "bytes") / limit)
+  ends <- length(groups) + cumsum(ceiling(sizes[large] / limit) + path_parts)
+  count <- if (length(ends)) ends[[length(ends)]] else length(groups)
   if (count > .Machine$integer.max) {
     stop("Too many parts. Increase split.max-size.", call. = FALSE)
   }
   list(
     groups = groups,
+    ends = ends,
+    path_parts = path_parts,
     paths = paths,
     sizes = sizes[large],
     limit = limit,
@@ -407,6 +410,50 @@
   }
 }
 
+# Readers identify a part by archive, count and index, regardless of its
+# extension. Check occupied positions before removing or uploading anything.
+.gh_split_previous <- function(assets, name, plan, dir) {
+  filenames <- vapply(assets, `[[`, "", "name")
+  if (sum(filenames == name) > 1L) {
+    stop("Multiple release archives named ", name, ".", call. = FALSE)
+  }
+  pattern <- .gh_split_part_pattern
+  members <- which(
+    sub(pattern, "\\1.zip", filenames) == name & grepl(pattern, filenames)
+  )
+  members <- members[which(
+    as.numeric(sub(pattern, "\\3", filenames[members])) == plan$count
+  )]
+  previous <- assets[members]
+  indices <- as.numeric(sub(pattern, "\\2", filenames[members]))
+  if (anyDuplicated(indices) || any(indices < 1 | indices > plan$count)) {
+    stop("Conflicting release parts for ", name, call. = FALSE)
+  }
+  for (i in seq_along(indices)) {
+    index <- indices[[i]]
+    extension <- ".zip"
+    if (index > length(plan$groups)) {
+      file <- findInterval(index - 1, plan$ends) + 1L
+      remaining <- plan$ends[[file]] - index
+      extension <- if (remaining >= plan$path_parts[[file]]) {
+        ".bin"
+      } else if (remaining > 0) {
+        ".path"
+      } else {
+        path <- plan$paths[[file]]
+        hash <- .hash_file_batch(.gh_split_source(dir, path), "cpp", "sha256")
+        paste0("-", .gh_split_checksum(hash, charToRaw(path)), ".path")
+      }
+    }
+    expected <- .gh_split_part_names(name, plan$count, index, extension)
+    if (!identical(previous[[i]]$name, expected)) {
+      stop("Conflicting release part: ", previous[[i]]$name, call. = FALSE)
+    }
+  }
+  names(previous) <- as.character(as.integer(indices))
+  previous
+}
+
 .gh_split_upload <- function(
   repo,
   tag,
@@ -420,6 +467,7 @@
   .assert_directory_labels(name)
   scope <- .pub_github_scope(repo, tag, api_url, token)
   assets <- .remote_get_info_github_httr(repo, tag, api_url, token)
+  occupied <- .gh_split_previous(assets, name, plan, dir)
   existing <- Find(function(x) identical(x$name, name), assets)
   if (!is.null(existing)) {
     .pub_github_backup(scope, name)
@@ -436,8 +484,11 @@
     part <- .gh_split_part_names(name, plan$count, index, extension)
     # An interrupted archive publication may have left an ungrouped part.
     # Only reuse the observed ID after proving its bytes match this attempt.
-    previous <- Find(function(x) identical(x$name, part), assets)
+    previous <- occupied[[as.character(index)]]
     if (!is.null(previous)) {
+      if (!identical(previous$name, part)) {
+        stop("Conflicting release part: ", previous$name, call. = FALSE)
+      }
       matched <- .gh_release_asset_uploaded(
         repo,
         tag,

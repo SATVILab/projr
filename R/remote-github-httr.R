@@ -958,6 +958,10 @@
     # during recovery must still conflict on its subsequent replacement.
     assets <- .gh_release_for_upload(repo, tag, api_url, scope$token)$assets
   }
+  # A stored final part is already hidden inside the completed group.
+  if (grepl(.gh_split_part_pattern, asset_name)) {
+    assets <- .pub_github_physical(assets)
+  }
   asset <- Find(function(x) identical(x$name, asset_name), assets)
   if (is.null(asset)) {
     return(NULL)

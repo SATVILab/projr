@@ -347,6 +347,7 @@ test_that("a split archive retries verified parts and joins beside the restore d
     }
     id <- first()
     expect_false(is.null(id))
+    fail("raw-data-v1.2.3-part02of04.bin", stored = TRUE)
     expect_true(projr_publish_retry(project = project))
     expect_identical(first(), id)
     unlink(path)
@@ -384,4 +385,94 @@ test_that("retry refuses a same-sized conflicting part without replacing it", {
   release <- .gh_read_release_all("fixture/project", "published", NULL)
   expect_named(release$assets, basename(other))
   expect_identical(release$assets[[1L]]$id, asset$id)
+})
+
+test_that("a stale split position cannot be reused under another filename", {
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 128))
+  dir <- withr::local_tempdir()
+  writeBin(as.raw(0:255), file.path(dir, "sample.bin"))
+  writeLines("old", file.path(dir, "y"))
+  stale <- .zip_file("y", dir, "raw-part01of03.zip", dir)
+  asset <- .gh_release_asset_upload_httr("fixture/project", "published", stale)
+  remote <- c(tag = "published", fn = "raw.zip")
+  expect_error(
+    .remote_file_add_github("sample.bin", dir, remote, replace = TRUE),
+    "Conflicting release part: raw-part01of03.zip"
+  )
+  release <- .gh_read_release_all("fixture/project", "published", NULL)
+  expect_named(release$assets, basename(stale))
+  expect_identical(release$assets[[1L]]$id, asset$id)
+})
+
+test_that("a stored final part survives a lost response without leaving the latest release locked", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  fail <- .test_local_github_releases(
+    "published",
+    repo = "fixture/destination",
+    checkout_repo = "fixture/source"
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(
+      share = list(content = "raw-data", split = list(`max-size` = 128))
+    )
+    config$remotes$github <- list(
+      share = list(
+        structure = "latest",
+        repo = "fixture/destination",
+        tag = "published"
+      )
+    )
+    .yml_set(config)
+    projr_version_set("1.2.2-1")
+    dir <- config$directories[["raw-data"]]$path
+    fs::dir_create(dir)
+    path <- file.path(dir, "x.bin")
+    writeBin(raw(1), path)
+    projr_build_patch("first", project = project)
+    writeBin(as.raw(0:255), path)
+    hash <- .gh_split_checksum(
+      .hash_file_batch(path, "cpp", "sha256"),
+      charToRaw("x.bin")
+    )
+    final <- paste0("raw-data-part03of03-", hash, ".path")
+    fail(final, stored = TRUE)
+    expect_true(projr_build_patch("chunked", project = project))
+    release <- .gh_read_release_all("fixture/destination", "published", NULL)
+    expect_true(final %in% names(release$assets))
+    expect_false("projr-manifest.lock" %in% names(release$assets))
+    unlink(path)
+    expect_true(projr_restore("raw-data", destination = "share"))
+    expect_identical(readBin(path, "raw", 257), as.raw(0:255))
+  })
+})
+
+test_that("split preflight checks path positions and rejects ambiguous archives", {
+  dir <- withr::local_tempdir()
+  writeBin(raw(5), file.path(dir, "sample.bin"))
+  plan <- .gh_split_plan(
+    "sample.bin",
+    dir,
+    list(size = 4, files = Inf, mode = "fixed")
+  )
+  asset <- function(name) list(name = name)
+  check <- function(...) .gh_split_previous(list(...), "raw.zip", plan, dir)
+  expect_error(
+    check(asset("raw.zip"), asset("raw.zip")),
+    "Multiple release archives"
+  )
+  expect_error(check(asset("raw-part04of05.bin")), "Conflicting release part")
+  expect_error(check(asset("raw-part1of5.bin")), "Conflicting release part")
+  expect_error(
+    check(asset(paste0("raw-part05of05-", strrep("0", 64), ".path"))),
+    "Conflicting release part"
+  )
+  expect_named(
+    check(asset("raw-part03of05.path"), asset("raw-part01of06.zip")),
+    "3"
+  )
 })
