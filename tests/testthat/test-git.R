@@ -254,25 +254,25 @@ test_that("both Git backends commit tracked deletions independently of new files
           gert::git_init()
           .test_setup_project_git_config()
           git <- function(...) processx::run("git", c(...))$stdout
-          writeLines("old", "old script.R")
+          writeLines("old", "old script[1].R")
           writeLines("keep", "file1")
           writeLines("delete", "file[1]")
           writeLines("before", "current.R")
           .git_commit_all("Initial scripts")
 
-          file.remove("old script.R", "file[1]")
-          dir.create("old script.R")
-          writeLines("new", "old script.R/new")
+          file.remove("old script[1].R", "file[1]")
+          dir.create("old script[1].R")
+          writeLines("new", "old script[1].R/new")
           writeLines("after", "current.R")
           .git_commit_all("Replace scripts", add_untracked = add)
 
-          expected <- c("current.R", "file1", if (add) "old script.R/new")
+          expected <- c("current.R", "file1", if (add) "old script[1].R/new")
           tree <- git("ls-tree", "-r", "--name-only", "HEAD")
           expect_setequal(strsplit(tree, "\n")[[1L]], expected)
           expect_identical(trimws(git("show", "HEAD:current.R")), "after")
           expect_identical(git("diff", "--cached", "--name-only"), "")
           expect_identical(git("diff", "--name-only"), "")
-          expect_identical(readLines("old script.R/new"), "new")
+          expect_identical(readLines("old script[1].R/new"), "new")
         },
         force = TRUE,
         quiet = TRUE
@@ -425,6 +425,67 @@ test_that("gert rejects case aliases before staging deletions", {
       expect_setequal(gert::git_ls()$path, paths)
     })
   }
+})
+
+test_that("gert refuses case-only renames and ambiguous type changes before staging", {
+  skip_on_os("windows")
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  for (rename in c(TRUE, FALSE)) {
+    usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+      gert::git_init()
+      .test_setup_project_git_config()
+      writeLines("old", "old.R")
+      skip_if(file.exists("OLD.R"), "case-insensitive filesystem")
+      writeLines("first", "current.R")
+      writeLines("remove", "removed.R")
+      gert::git_add(".")
+      head <- gert::git_commit("Initial files")
+      gert::git_config_set("core.ignorecase", "true")
+      if (rename) {
+        file.rename("old.R", "OLD.R")
+      } else {
+        file.remove("old.R")
+        skip_if_not(file.symlink("current.R", "old.R"))
+        dir.create("OLD.R")
+        writeLines("private", "OLD.R/private.txt")
+      }
+      file.remove("removed.R")
+      writeLines("second", "current.R")
+      before <- .pub_file_bytes(".git/index")
+      for (add in c(FALSE, TRUE)) {
+        expect_error(
+          .git_commit_all("Second", add_untracked = add),
+          "Check filename case"
+        )
+        expect_identical(.pub_file_bytes(".git/index"), before)
+        expect_identical(gert::git_log(max = 1)$commit[[1]], head)
+      }
+    })
+  }
+})
+
+test_that("gert checks case aliases inside new directories only when adding them", {
+  skip_if_not_installed("gert")
+  withr::local_envvar(PROJR_GIT_USE_GERT = "TRUE")
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    gert::git_init()
+    .test_setup_project_git_config()
+    writeLines("old", "current.R")
+    gert::git_add(".")
+    gert::git_commit("Initial file")
+    gert::git_config_set("core.ignorecase", "true")
+    dir.create("new/scripts", recursive = TRUE)
+    writeLines("first", "new/scripts/old.R")
+    skip_if(file.exists("new/scripts/OLD.R"), "case-insensitive filesystem")
+    writeLines("other", "new/scripts/OLD.R")
+    writeLines("edited", "current.R")
+    before <- .pub_file_bytes(".git/index")
+    expect_error(.git_commit_all("Include"), "Check filename case")
+    expect_identical(.pub_file_bytes(".git/index"), before)
+    .git_commit_all("Exclude", add_untracked = FALSE)
+    expect_identical(gert::git_ls(ref = "HEAD")$path, "current.R")
+  })
 })
 
 test_that("gert restores staging after an add fails following a removal", {

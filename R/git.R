@@ -624,34 +624,86 @@
   invisible(TRUE)
 }
 
-.git_remove_file_gert <- function(removed) {
-  patterns <- .git_literal_paths_gert(removed)
-  # git_rm also matches literal spellings of escaped patterns and case aliases.
+# Use Git names literally: dirname() expands a leading tilde.
+.git_paths_with_parents <- function(paths) {
+  paths <- unique(paths)
+  parents <- paths
+  while (length(parents)) {
+    nested <- parents[grepl("/", parents, fixed = TRUE)]
+    parents <- unique(sub("/[^/]*$", "", nested))
+    paths <- union(paths, parents)
+  }
+  paths
+}
+
+# Gert reports each untracked directory as one name. Check siblings inside
+# those directories too, without following links or descending into ignored trees.
+.git_new_case_alias_gert <- function(dirs) {
+  dirs <- file.path(".", dirs)
+  while (length(dirs)) {
+    children <- fs::dir_ls(dirs, all = TRUE)
+    children <- children[
+      !gert::git_ignore_path_is_ignored(sub("^\\./", "", children))
+    ]
+    if (anyDuplicated(tolower(children))) {
+      return(TRUE)
+    }
+    dirs <- children[fs::is_dir(children, follow = FALSE)]
+  }
+  FALSE
+}
+
+.git_check_paths_gert <- function(changes, removed, patterns, add_untracked) {
   config <- gert::git_config()
   ignore_case <- any(
     !tolower(config$value[config$name == "core.ignorecase"]) %in%
       c("false", "no", "off", "0")
   )
-  if (ignore_case || any(patterns != removed)) {
-    other <- setdiff(gert::git_ls()$path, removed)
+  if (!ignore_case && !any(patterns != removed)) {
+    return(invisible(TRUE))
+  }
+  other <- setdiff(gert::git_ls()$path, removed)
+  if (ignore_case) {
+    # Status may omit a deletion entirely when only the case changed.
+    missing <- file.path(".", other)
+    missing <- missing[!file.exists(missing)]
+    links <- Sys.readlink(missing)
+    if (any(is.na(links) | !nzchar(links))) {
+      stop(
+        "A tracked path is missing from Git status. Check filename case or use the Git CLI.",
+        call. = FALSE
+      )
+    }
+
+    # Include new directories and their parents before staging anything.
+    paths <- .git_paths_with_parents(c(other, sub("/$", "", changes$file)))
+    dirs <- changes$file[changes$status == "new" & endsWith(changes$file, "/")]
+    if (
+      anyDuplicated(tolower(paths)) ||
+        anyDuplicated(tolower(changes$file)) ||
+        (add_untracked && .git_new_case_alias_gert(dirs))
+    ) {
+      stop(
+        "Git would stage files outside the selected paths. Check filename case or use the Git CLI.",
+        call. = FALSE
+      )
+    }
+  }
+  # git_rm also matches literal spellings of escaped patterns.
+  if (length(removed)) {
     candidates <- c(removed, patterns)
     if (ignore_case) {
       other <- tolower(other)
       candidates <- tolower(candidates)
     }
-    while (length(other)) {
-      if (any(candidates %in% other)) {
-        stop(
-          "Git would remove files outside the selected paths. Use the Git CLI.",
-          call. = FALSE
-        )
-      }
-      # Keep Git names lexical: dirname() expands a literal ~/ prefix.
-      nested <- other[grepl("/", other, fixed = TRUE)]
-      other <- unique(sub("/[^/]*$", "", nested))
+    if (any(candidates %in% .git_paths_with_parents(other))) {
+      stop(
+        "Git would remove files outside the selected paths. Use the Git CLI.",
+        call. = FALSE
+      )
     }
   }
-  gert::git_rm(patterns)
+  invisible(TRUE)
 }
 
 .git_commit_all <- function(
@@ -671,15 +723,18 @@
   removed <- changes$file[changes$status == "deleted"]
   include <- c("modified", "typechange", if (add_untracked) "new")
   add_vec <- changes$file[changes$status %in% include]
+  patterns <- .git_literal_paths_gert(removed)
+  .git_check_paths_gert(changes, removed, patterns, add_untracked)
   # Adding a deleted path can stage untracked files in a replacement directory.
   if (length(removed)) {
-    .git_remove_file_gert(removed)
+    gert::git_rm(patterns)
     if (!is.null(on_staged) && length(add_vec)) {
       on_staged()
     }
   }
   if (length(add_vec)) {
-    .git_add_file_gert(add_vec)
+    # A directory pathspec containing escaped brackets can miss its children.
+    if (add_untracked) gert::git_add(".") else .git_add_file_gert(add_vec)
   }
   if (!is.null(on_staged)) {
     on_staged()

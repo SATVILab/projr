@@ -180,7 +180,17 @@ projr_yml_git_set <- function(
     lapply(profiles, function(name) .profile_resolve_projr(name, config))
   ))
   if (!target %in% c("default", "local")) {
-    selections <- Filter(function(x) target %in% x, selections)
+    # Check each other profile above and below the edited one, including always
+    # layers, without enumerating permutations of the whole project.
+    others <- setdiff(profiles, target)
+    pair <- function(first, second) {
+      .profile_resolve_projr(paste(first, second, sep = ","), config)
+    }
+    selections <- unique(c(
+      Filter(function(x) target %in% x, selections),
+      lapply(others, function(other) pair(target, other)),
+      lapply(others, function(other) pair(other, target))
+    ))
   }
   layers <- lapply(c("default", profiles, "local"), function(name) {
     list(git = .yml_git_get(name))

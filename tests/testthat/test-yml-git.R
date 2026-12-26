@@ -362,6 +362,26 @@ test_that("inactive profile conflicts stop before writing any Git settings", {
   })
 })
 
+test_that("an edit preserves disabled Git in combined inactive profiles", {
+  usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
+    withr::local_envvar(PROJR_PROFILE = "")
+    writeLines("build: {steps: []}", "_projr.yml")
+    writeLines("build: {steps: []}", "_projr-site-a.yml")
+    writeLines("build: {git: false}", "_projr-cluster.yml")
+    before <- .pub_file_bytes("_projr-site-a.yml")
+    expect_error(
+      projr_yml_git_set(add_untracked = FALSE, profile = "site-a"),
+      "would change inherited 'commit'"
+    )
+    expect_identical(.pub_file_bytes("_projr-site-a.yml"), before)
+    for (selection in c("site-a,cluster", "cluster,site-a")) {
+      Sys.setenv(PROJR_PROFILE = selection)
+      expect_false(.yml_git_get_commit(NULL))
+      expect_false(.yml_git_get_push(NULL))
+    }
+  })
+})
+
 test_that("local Git edits protect inactive profiles and masked tags", {
   usethis::with_project(withr::local_tempdir(), quiet = TRUE, force = TRUE, {
     withr::local_envvar(PROJR_PROFILE = "")
