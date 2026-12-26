@@ -1006,3 +1006,37 @@ test_that("combined exceptions target only literal project paths", {
     expect_match(visible(), "private/report.csv", fixed = TRUE)
   })
 })
+
+test_that("Git exceptions override later exclusions without rewriting manual rules", {
+  skip_if_not(nzchar(Sys.which("git")))
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    processx::run("git", c("init", "--quiet"))
+    writeLines("build: {git: false}", "_projr.yml")
+    dir.create("reports")
+    file.create("report.csv", "reports/table.csv", "other.csv")
+    paths <- c("report.csv", "reports/")
+    projr_ignore(paths)
+    bytes <- function() readBin(".gitignore", "raw", file.size(".gitignore"))
+    manual <- charToRaw("!/report.csv\r\n!reports/**\n!other.csv\r\n*.csv\n")
+    writeBin(c(bytes(), manual), ".gitignore")
+    before <- bytes()
+    visible <- function() {
+      processx::run(
+        "git",
+        c("ls-files", "--others", "--exclude-standard", "--", "*.csv")
+      )$stdout
+    }
+    expect_identical(visible(), "")
+    expect_true(projr_unignore_manual(paths))
+    expect_identical(visible(), "report.csv\nreports/table.csv\n")
+    expect_true(projr_unignore_manual_file_git("!other.csv"))
+    expect_identical(visible(), "other.csv\nreport.csv\nreports/table.csv\n")
+    after <- bytes()
+    expect_identical(after[seq_along(before)], before)
+    projr_unignore_manual(paths)
+    projr_unignore_manual_file_git("!other.csv")
+    projr_unignore_manual_dir_git("reports")
+    expect_identical(bytes(), after)
+  })
+})

@@ -216,12 +216,11 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
 }
 
 .unignore_manual_path_add_get_updated_end <- function(ignore, end) {
-  if (.is_len_0(end)) {
-    ignore
-  } else if (.is_len_1(end)) {
-    end <- if (end == "") end else c(end, "")
-    c(end, ignore[!ignore %in% end])
-  } else {
-    c(end, ignore[!ignore %in% end])
+  # Git uses the last matching rule. Only reuse exceptions after all exclusions.
+  exclusions <- which(grepl("^[^!#]", end, useBytes = TRUE))
+  active <- end[seq_along(end) > max(0L, exclusions)]
+  if (.is_len_1(end) && end != "") {
+    end <- c(end, "")
   }
+  c(end, ignore[!ignore %in% active])
 }
