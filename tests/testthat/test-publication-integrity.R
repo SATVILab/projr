@@ -359,3 +359,24 @@ test_that("generated package staging is checked before claiming a bucket", {
   expect_identical(fake$head, before)
   expect_false(".projr/publish.json" %in% fake$files())
 })
+
+test_that("a bucket can add a single path starting with a literal tilde", {
+  skip_if(.is_test_cran())
+  fake <- .test_latest_bucket()
+  dir.create("_raw_data/~")
+  for (name in c("~$survey.xlsx", "~/x")) {
+    writeLines(name, file.path("_raw_data", name))
+    expect_true(projr_build_patch("Add input", project = getwd()))
+    expect_false(".projr/publish.json" %in% fake$files())
+    expect_identical(fake$read(file.path("raw-data", name)), name)
+  }
+  restored <- projr_get(
+    "hf",
+    remote = "hub",
+    label = "raw-data",
+    out = withr::local_tempdir()
+  )
+  for (name in c("~$survey.xlsx", "~/x")) {
+    expect_identical(readLines(file.path(restored[["raw-data"]], name)), name)
+  }
+})
