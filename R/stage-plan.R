@@ -466,8 +466,7 @@
 }
 
 # Dependencies validate the researcher's order. They never rearrange it.
-.stage_order <- function(nodes, paths) {
-  groups <- .yml_files_get()
+.stage_order <- function(nodes, paths, groups = .yml_files_get()) {
   keys <- substring(names(groups) %||% character(), 7L)
   outputs <- lapply(nodes, function(node) {
     bad <- setdiff(node$output_files, keys[.files_class(keys) == "output"])

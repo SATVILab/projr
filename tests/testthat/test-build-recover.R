@@ -740,6 +740,116 @@ test_that("an obstructed parent invalidates recovery before any files change", {
   expect_identical(readLines("VERSION"), "0.0.1")
 })
 
+test_that("recovery checks selected stage inputs and owners before confirming", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.csv"
+  writeLines("original", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+
+  writeLines("settings", "stats-settings.csv")
+  config$build$steps <- list(list(pipeline = "study"))
+  stages <- list(prepare = list(steps = "run.R"), fit = list(steps = "run.R"))
+  for (pattern in c(target, "stats-*.csv", "stats-[ms]*.csv")) {
+    stages$fit$raw <- list(files = pattern)
+    config$pipelines <- list(study = list(stages = stages))
+    yaml::write_yaml(config, "_projr.yml")
+    before <- .stage_directory(project)
+    blocked <- suppressMessages(projr_build_recover())
+    expect_identical(.stage_directory(project), before)
+    expect_match(blocked$blocked[[target]], "Stage input")
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(file.exists(target))
+  }
+
+  config$files$output2 <- "stats-*.csv"
+  stages$fit$raw <- NULL
+  stages$prepare$output <- list(files = "output")
+  stages$fit$output <- list(files = "output2")
+  config$pipelines$study$stages <- stages
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "Overlapping stage output")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+
+  # Consuming a produced group by name is a valid dependency.
+  config$pipelines$study$stages$fit <- list(
+    steps = "run.R",
+    raw = list(files = "output")
+  )
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines(target), "original")
+})
+
+test_that("cleared outputs cannot obstruct a selected local destination", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.csv"
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+
+  config$remotes <- list(
+    local = list(share = list(path = file.path(target, "store")))
+  )
+  config$build$dest <- "share"
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(
+    blocked$blocked[[target]],
+    "Local archive .* overlaps a declared file"
+  )
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+
+  config$remotes$local$share$path <- "store"
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_false(file.exists("store"))
+  expect_identical(readLines(target), "old")
+})
+
+test_that("recovery leaves a newly reserved package data directory free", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "dat*")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("old", "data")
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  writeLines(c("Package: test", "Version: 0.0.1"), "DESCRIPTION")
+  plan <- suppressMessages(projr_build_recover())
+  expect_match(plan$blocked$data, "package data directory")
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_false(file.exists("data"))
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

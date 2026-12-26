@@ -47,7 +47,12 @@
       if (any(file.exists(parents) & !dir.exists(parents))) {
         stop("A file blocks a destination directory.")
       }
-      .files_check(groups = files)
+      if (
+        tolower(name) == "data" && file.exists(file.path(root, "DESCRIPTION"))
+      ) {
+        stop("conflicts with the package data directory")
+      }
+      .recovery_check_output(path, files)
     }
   } else if (entry$kind == "directory") {
     if (
@@ -95,6 +100,78 @@
       stop("missing or changed backup")
     }
   }
+}
+
+# Check the proposed membership without running scripts or preparing transfers.
+.recovery_check_output <- function(path, files) {
+  nodes <- .pipeline_plan("build")$stages
+  inputs <- character()
+  if (length(nodes)) {
+    outputs <- unique(unlist(lapply(nodes, `[[`, "outputs"), use.names = FALSE))
+    directories <- vapply(outputs, .dir_resolve_check_path, "")
+    nodes <- .stage_order(nodes, directories, groups = files)
+    for (node in nodes) {
+      patterns <- setdiff(node$files, node$input_files)
+      for (entry in .scripts_expand_dir_ref(patterns)) {
+        pattern <- .path_get(path.expand(entry))
+        if (file.exists(pattern) || !grepl("[*?[]", pattern)) {
+          inputs <- c(inputs, pattern)
+        } else if (
+          .recovery_stage_match(
+            .path_resolve_links(pattern, allow_broken = TRUE),
+            path
+          )
+        ) {
+          inputs <- c(inputs, path)
+        }
+      }
+    }
+  }
+  .files_check(stage_files = inputs, groups = files)
+  for (title in .dest_send_publish_titles("local", "patch", FALSE, FALSE)) {
+    target <- .yml_dest_get_title_complete(title, "local", NULL, FALSE, FALSE)
+    labels <- .dest_send_title_get_content(title, "local", FALSE)
+    entry <- list(target = target, labels = labels)
+    writable <- .dest_local_writable_paths(
+      entry,
+      .path_resolve_links(target$id)
+    )
+    .dest_check_local_files(title, writable, path)
+  }
+}
+
+# Sys.glob() matches one path component at a time and cannot see a cleared file.
+.recovery_stage_match <- function(pattern, path) {
+  parts <- fs::path_split(pattern)[[1L]]
+  target <- fs::path_split(path)[[1L]]
+  if (length(parts) != length(target)) {
+    return(FALSE)
+  }
+  for (i in which(parts != target)) {
+    part <- parts[[i]]
+    if (startsWith(target[[i]], ".") && !startsWith(part, ".")) {
+      return(FALSE)
+    }
+    tokens <- regmatches(
+      part,
+      gregexpr("\\[[!^]?[]]?(?:\\[:[a-z]+:]|[^]])+[]]|.", part, perl = TRUE)
+    )[[1L]]
+    regex <- .regex_escape(tokens)
+    regex[tokens == "*"] <- ".*"
+    regex[tokens == "?"] <- "."
+    classes <- nchar(tokens) > 1L
+    regex[classes] <- sub("^\\[!", "[^", tokens[classes])
+    if (
+      !grepl(
+        paste0("^", paste0(regex, collapse = ""), "$"),
+        target[[i]],
+        ignore.case = .is_windows()
+      )
+    ) {
+      return(FALSE)
+    }
+  }
+  TRUE
 }
 
 .recovery_index <- function(progress) {

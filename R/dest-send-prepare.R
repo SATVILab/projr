@@ -453,21 +453,11 @@
     (!.yml_dir_label_class_detect_cache(labels) & !root_docs)
 
   groups <- .yml_files_get()
-  declared <- tolower(file.path(project, .files_paths(groups)))
+  declared <- file.path(project, .files_paths(groups))
   for (entry in archives) {
     archive <- .path_resolve_links(entry$target$id)
     writable <- .dest_local_writable_paths(entry, archive)
-    for (dir in tolower(writable)) {
-      if (
-        length(declared) &&
-          any(
-            .path_within(declared, dir) |
-              startsWith(dir, paste0(declared, "/"))
-          )
-      ) {
-        .dest_local_layout_conflict(entry$title, "a declared file", dir)
-      }
-    }
+    .dest_check_local_files(entry$title, writable, declared)
     if (
       entry$target$structure == "latest" && !entry$target[["path-append-label"]]
     ) {
@@ -536,6 +526,21 @@
     .dest_check_local_existing_layout(entry, archive, writable)
   }
   invisible(TRUE)
+}
+
+.dest_check_local_files <- function(title, writable, declared) {
+  declared <- tolower(declared)
+  for (dir in tolower(writable)) {
+    if (
+      length(declared) &&
+        any(
+          .path_within(declared, dir) |
+            startsWith(dir, paste0(declared, "/"))
+        )
+    ) {
+      .dest_local_layout_conflict(title, "a declared file", dir)
+    }
+  }
 }
 
 .dest_local_layout_conflict <- function(title, kind, path) {
