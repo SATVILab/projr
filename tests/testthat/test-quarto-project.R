@@ -1207,6 +1207,7 @@ test_that("render scripts and local navigation links survive output clearing", {
     file.create("index.qmd")
     writeLines("writeLines('built','prepared.txt')", "docs/setup.R")
     writeLines("original", "docs/data.csv")
+    original <- .config_file_bytes("docs/data.csv")
     writeLines("print('prepared')", "docs/setup.py")
     writeLines("meta: {name: Example}", "docs/_brand.yml")
     config <- c(
@@ -1229,10 +1230,13 @@ test_that("render scripts and local navigation links survive output clearing", {
       "  website: {navbar: {logo: logo.svg, logo-href: docs/data.csv}}",
       "  website: {other-links: [{text: Data, href: docs/data.csv}]}",
       "  website: {code-links: {text: Code, href: docs/setup.R}}",
+      "  website: {sidebar: {contents: [docs/data.csv]}}",
+      "  website: {sidebar: {contents: [{text: Guide, section: docs/data.csv, contents: [index.qmd]}]}}",
+      "  website: {sidebar: [{contents: [{section: Overview, contents: [{section: /docs/data.csv}]}]}]}",
       "  website: {navbar: {left: [docs/data.csv]}}",
       "  website: {navbar: {left: [{text: Download, href: docs/data.csv}]}}"
     )) {
-      clear <- if (grepl("logo-href", setting)) {
+      clear <- if (grepl("logo-href|sidebar", setting)) {
         sub("post", "pre", config)
       } else {
         config
@@ -1242,7 +1246,7 @@ test_that("render scripts and local navigation links survive output clearing", {
       expect_error(projr_build_plan("patch"), path)
       expect_error(projr_build_patch(project = root), path)
       expect_true(file.exists(path))
-      expect_identical(readLines("docs/data.csv"), "original")
+      expect_identical(.config_file_bytes("docs/data.csv"), original)
       expect_false(file.exists("prepared.txt"))
     }
     writeLines(
@@ -1253,6 +1257,14 @@ test_that("render scripts and local navigation links survive output clearing", {
       "_projr.yml"
     )
     expect_length(.quarto_config_files(NULL), 0L)
+    writeLines(
+      c(
+        config,
+        "  website: {sidebar: {contents: [{section: docs, text: docs/setup.R}, {section: index.qmd, href: docs/data.csv}]}}"
+      ),
+      "_projr.yml"
+    )
+    expect_identical(basename(.quarto_config_files(NULL)), "index.qmd")
     file.create("docs/my script.py")
     expect_identical(
       basename(.quarto_local_assets(list(
@@ -1890,6 +1902,7 @@ test_that("pending Quarto chapters protect metadata files without treating label
     writeLines("writeLines('# Generated', 'generated.qmd')", "prepare.R")
     writeLines("<svg/>", "docs/banner.svg")
     writeLines("{}", "docs/custom.theme")
+    writeLines("toc-title-document: Contents", "docs/labels.yml")
     writeLines("keep", "docs/label")
     base <- c(
       "build: {git: false, clear-output: pre, steps: [prepare.R, '@quarto-project']}",
@@ -1905,10 +1918,11 @@ test_that("pending Quarto chapters protect metadata files without treating label
     engines <- list(r = "prepare.R", quarto_project = NULL)
     for (setting in c(
       "      title-block-banner: docs/banner.svg",
-      "      highlight-style: docs/custom.theme"
+      "      highlight-style: docs/custom.theme",
+      "  language: /docs/labels.yml"
     )) {
       writeLines(c(base, setting), "_projr.yml")
-      path <- sub(".*: ", "", setting)
+      path <- sub(".*: /?", "", setting)
       before <- .config_file_bytes(path)
       expect_error(projr_build_plan("patch"), path)
       expect_error(.quarto_check_before_clear(engines, NULL), path)
@@ -1967,5 +1981,95 @@ test_that("Quarto pre-render preserves literal exclusions and generated globs to
       list.files(docs, pattern = "[.]html$"),
       c("index.html", "report1.html", "draft3.html")
     )
+  })
+})
+
+test_that("implicit Quarto Connect selection precedes group defaults and restores overrides", {
+  root <- withr::local_tempdir()
+  withr::local_envvar(c(RSTUDIO_PRODUCT = "CONNECT", QUARTO_PROFILE = NA))
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "directories: {docs: {path: docs}}",
+        "quarto-project: {project: {type: website, render: [index.qmd]}}"
+      ),
+      "_projr.yml"
+    )
+    writeLines("# Index", "index.qmd")
+    writeLines("# Draft", "draft.qmd")
+    writeLines("project: {render: [draft.qmd]}", "_quarto-preview.yml")
+    for (ext in c("yml", "yaml")) {
+      file <- paste0("_quarto-connect.", ext)
+      writeLines(c("# preserve", "project: {render: [draft.qmd]}"), file)
+      original <- .config_file_bytes(file)
+      if (ext == "yaml") {
+        writeLines("profile: {group: [preview, connect]}", "_quarto.yml")
+      }
+      expect_identical(basename(names(.quarto_layers(NULL)$layers)), file)
+      expect_identical(
+        basename(names(.quarto_layers("preview")$layers)),
+        "_quarto-preview.yml"
+      )
+      engines <- .engines_get("index.qmd")
+      restore <- .build_engines_backup_project(engines)
+      .build_engines_override_project(engines, restore)
+      expect_null(.quarto_read(file)$project$render)
+      if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+        inspected <- .build_quarto_project_inspect()$files
+        expect_identical(basename(inspected$input), "index.qmd")
+        expect_true(file %in% basename(inspected$config))
+      }
+      restore()
+      expect_identical(.config_file_bytes(file), original)
+      writeLines("profile: {default: preview}", "_quarto.yml")
+      expect_identical(
+        basename(names(.quarto_layers(NULL)$layers)),
+        "_quarto-preview.yml"
+      )
+      unlink(file)
+    }
+  })
+})
+
+test_that("Quarto translation files include only active language families", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+    writeLines("# Home", "index.qmd")
+    files <- c(
+      "docs/labels.yaml",
+      "docs/labels-fr.yaml",
+      "_language.yml",
+      "_language-fr.yml"
+    )
+    for (file in c(
+      files,
+      "docs/labels-fr.yml",
+      "docs/labels2.yaml",
+      "_language.yaml"
+    )) {
+      writeLines("toc-title-document: Contents", file)
+    }
+    writeLines(
+      c("project: {type: website}", "language: /docs/labels.yaml"),
+      "_quarto.yml"
+    )
+    expected <- c("_quarto.yml", basename(files))
+    expect_setequal(basename(.quarto_config_files(NULL)), expected)
+    if (nzchar(.build_quarto_path()) && !.is_test_cran()) {
+      expect_setequal(
+        basename(.build_quarto_project_inspect()$files$config),
+        expected
+      )
+    }
+    writeLines(
+      c(
+        "project: {type: website}",
+        "language: {toc-title-document: /docs/labels.yaml}"
+      ),
+      "_quarto.yml"
+    )
+    expect_false("labels.yaml" %in% basename(.quarto_config_files(NULL)))
   })
 })

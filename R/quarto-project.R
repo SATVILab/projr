@@ -91,6 +91,12 @@
     unlist(profile, use.names = FALSE) %||% character(),
     "[ ,]+"
   )))
+  # Quarto adds the implicit Connect profile before filling empty groups.
+  if (
+    !length(profiles) && identical(Sys.getenv("RSTUDIO_PRODUCT"), "CONNECT")
+  ) {
+    profiles <- "connect"
+  }
   groups <- selection$group
   if (length(groups) && is.character(groups[[1L]])) {
     groups <- list(groups)
@@ -551,25 +557,39 @@
     "include-before-body",
     "include-after-body"
   )
-  collect <- function(node, resource = FALSE, navigation = FALSE) {
+  navigation_keys <- c(
+    "navbar",
+    "sidebar",
+    "page-footer",
+    "other-links",
+    "code-links"
+  )
+  collect <- function(node, resource = FALSE, navigation = "") {
     if (is.character(node) && resource) {
       return(node)
     }
     if (!is.list(node)) {
       return(NULL)
     }
+    # An existing section file takes precedence over the item's href.
+    section <- node[["section"]]
+    if (navigation == "sidebar" && .is_string(section)) {
+      path <- .path_resolve_root(.quarto_reference(section))
+      if (file.exists(path) && !dir.exists(path)) {
+        node$href <- section
+        node$file <- node$url <- NULL
+      }
+    }
     fields <- names(node)
     unlist(
       lapply(seq_along(node), function(i) {
         key <- fields[i] %||% ""
-        link <- navigation && key %in% c("", "href", "file", "url")
+        link <- nzchar(navigation) && key %in% c("", "href", "file", "url")
         child <- resource && key %in% c("", "light", "dark", "file", "path")
         collect(
           node[[i]],
           key %in% keys || link || child,
-          navigation ||
-            key %in%
-              c("navbar", "sidebar", "page-footer", "other-links", "code-links")
+          if (key %in% navigation_keys) key else navigation
         )
       }),
       use.names = FALSE
@@ -678,6 +698,29 @@
   unique(result)
 }
 
+# A project language file also loads its sibling translations, e.g.
+# labels-fr.yaml. Quarto additionally reads the default _language.yml family.
+.quarto_language_files <- function(language) {
+  files <- c(
+    "_language.yml",
+    if (.is_string(language)) .quarto_reference(language)
+  )
+  unlist(
+    lapply(unique(files), function(file) {
+      path <- .path_resolve_root(file)
+      name <- basename(path)
+      stem <- tools::file_path_sans_ext(name)
+      ext <- substring(name, nchar(stem) + 1L)
+      siblings <- list.files(dirname(path), all.files = TRUE)
+      matches <- siblings == name |
+        (startsWith(siblings, paste0(stem, "-")) & endsWith(siblings, ext))
+      paths <- file.path(dirname(path), siblings[matches])
+      paths[fs::is_file(paths)]
+    }),
+    use.names = FALSE
+  )
+}
+
 .quarto_config_files <- function(profile) {
   main <- .quarto_root_file()
   layers <- .quarto_layers(profile)
@@ -685,6 +728,7 @@
   paths <- c(
     main[file.exists(main)],
     names(layers$layers),
+    .quarto_language_files(config[["language"]]),
     .quarto_local_assets(config),
     .quarto_brand_files(config)
   )
@@ -741,6 +785,10 @@
       }),
       use.names = FALSE
     )
+  }
+  # Language file paths are project-relative, even with a leading slash.
+  if (.is_string(config[["language"]])) {
+    config$language <- NULL
   }
   refs <- unique(collect(config))
   if (!length(refs)) {

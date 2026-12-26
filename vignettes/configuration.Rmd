@@ -491,9 +491,9 @@ Quarto validates the resulting project. For a website,
 put `project: {type: website}` and `website` settings such as `navbar`
 under the same `quarto-project` key.
 
-A leading slash in a Quarto chapter, appendix, manuscript document or
-metadata include starts at the project root. For example, `/paper.qmd`
-refers to the paper beside the Quarto configuration file.
+A leading slash in a Quarto chapter, appendix, manuscript document,
+translation file or metadata include starts at the project root. For example,
+`/paper.qmd` refers to the paper beside the Quarto configuration file.
 
 In `project.render`, `"pages/*.qmd"` matches pages at any depth. Use
 `"./pages/*.qmd"` to restrict the match to the top-level `pages` directory.
@@ -552,6 +552,8 @@ render scripts, brand files and their images and fonts, linked downloads,
 build clears. For a local link such as `docs/site%20logo.svg`, projr checks
 both the literal filename and `docs/site logo.svg`.
 
+When `RSTUDIO_PRODUCT=CONNECT` and no profile or default is selected,
+Quarto activates `connect` before applying profile groups.
 For a one-off Quarto profile, use `args_engine = list(profile = "print")`.
 Projr also accepts `c("--profile", "print")` or `"--profile=print"` in
 `quarto_args` or `pandoc_args`. Specify the profile only once. With
