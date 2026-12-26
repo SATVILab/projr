@@ -54,6 +54,13 @@ extern "C" SEXP _projr_sha256_stream_cpp(SEXP state, SEXP bytes, SEXP finish) {
     return cpp11::as_sexp(sha256_stream_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::raws>>(state), cpp11::as_cpp<cpp11::decay_t<cpp11::raws>>(bytes), cpp11::as_cpp<cpp11::decay_t<bool>>(finish)));
   END_CPP11
 }
+// hash-files.cpp
+cpp11::list split_hash_cpp(cpp11::strings paths, cpp11::strings algorithms, cpp11::strings checks, cpp11::doubles sizes, cpp11::doubles limits);
+extern "C" SEXP _projr_split_hash_cpp(SEXP paths, SEXP algorithms, SEXP checks, SEXP sizes, SEXP limits) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(split_hash_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(paths), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(algorithms), cpp11::as_cpp<cpp11::decay_t<cpp11::strings>>(checks), cpp11::as_cpp<cpp11::decay_t<cpp11::doubles>>(sizes), cpp11::as_cpp<cpp11::decay_t<cpp11::doubles>>(limits)));
+  END_CPP11
+}
 // manifest.cpp
 cpp11::doubles manifest_file_order(cpp11::strings files, cpp11::strings hashes);
 extern "C" SEXP _projr_manifest_file_order(SEXP files, SEXP hashes) {
@@ -88,6 +95,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_projr_manifest_file_bytes", (DL_FUNC) &_projr_manifest_file_bytes, 3},
     {"_projr_manifest_file_order", (DL_FUNC) &_projr_manifest_file_order, 2},
     {"_projr_sha256_stream_cpp",   (DL_FUNC) &_projr_sha256_stream_cpp,   3},
+    {"_projr_split_hash_cpp",      (DL_FUNC) &_projr_split_hash_cpp,      5},
     {NULL, NULL, 0}
 };
 }

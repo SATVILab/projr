@@ -28,6 +28,10 @@ sha256_stream_cpp <- function(state, bytes, finish) {
   .Call(`_projr_sha256_stream_cpp`, state, bytes, finish)
 }
 
+split_hash_cpp <- function(paths, algorithms, checks, sizes, limits) {
+  .Call(`_projr_split_hash_cpp`, paths, algorithms, checks, sizes, limits)
+}
+
 manifest_file_order <- function(files, hashes) {
   .Call(`_projr_manifest_file_order`, files, hashes)
 }

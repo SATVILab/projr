@@ -748,7 +748,7 @@ test_that("single split-enabled ZIP contents are checked before upload", {
 
 test_that("failed latest replacement restores the old parts or single ZIP", {
   skip_if(.is_test_cran())
-  check <- function(initial, replacement) {
+  check <- function(initial, replacement, mutate = FALSE) {
     project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
     repo <- "fixture/destination"
     fail <- .test_local_github_releases(
@@ -777,8 +777,40 @@ test_that("failed latest replacement restores the old parts or single ZIP", {
       }
       before <- physical()
       writeBin(replacement, path)
-      fail("projr.zip", times = 2L)
-      expect_error(projr_build_patch("second", project = project), "503")
+      if (mutate) {
+        # Present the expected bytes only for a separate manifest read.
+        # The upload and its checksums would otherwise agree on wrong bytes.
+        path <- normalizePath(path)
+        other <- rep(as.raw(2), length(replacement))
+        send <- .remote_file_add_github
+        verify <- .restore_build_hashes
+        sending <- FALSE
+        local_mocked_bindings(
+          .remote_file_add_github = function(...) {
+            if (!identical(list(...)$label, "raw-data")) {
+              return(send(...))
+            }
+            sending <<- TRUE
+            on.exit(sending <<- FALSE)
+            writeBin(other, path)
+            send(...)
+          },
+          .restore_build_hashes = function(...) {
+            if (sending) {
+              writeBin(replacement, path)
+              on.exit(writeBin(other, path))
+            }
+            verify(...)
+          }
+        )
+        expect_error(
+          projr_build_patch("second", project = project),
+          "changed after recording the manifest for raw-data"
+        )
+      } else {
+        fail("projr.zip", times = 2L)
+        expect_error(projr_build_patch("second", project = project), "503")
+      }
       expect_setequal(physical(), before)
       out <- projr_get_github(remote = "share", out = "out")
       expect_identical(
@@ -789,6 +821,56 @@ test_that("failed latest replacement restores the old parts or single ZIP", {
   }
   check(as.raw(0:255), raw(3))
   check(raw(3), as.raw(0:255))
+  for (n in c(3, 256)) {
+    check(raw(n), rep(as.raw(1), n), mutate = TRUE)
+  }
+})
+
+test_that("split preparation checks mixed manifest formats in the upload read", {
+  dir <- withr::local_tempdir()
+  paths <- c("bare", "sha", "md5", "blake", "retained")
+  sizes <- c(0, 3, 256, 131073, 1)
+  for (i in seq_along(paths)) {
+    writeBin(raw(sizes[[i]]), file.path(dir, paths[[i]]))
+  }
+  selected <- paths[4:1]
+  hashes <- vapply(
+    seq_along(selected),
+    function(i) {
+      .hash_file(
+        file.path(dir, selected[[i]]),
+        engine = "cpp",
+        cores = 1L,
+        algorithm = c("blake3", "md5", "sha256", "md5")[[i]],
+        prefix = i != 4L
+      )
+    },
+    ""
+  )
+  local_mocked_bindings(.dsl_get_manifest_source = function(label) {
+    data.frame(fn = selected, hash = hashes)
+  })
+  for (size in c(65537, Inf)) {
+    plan <- .gh_split_plan(
+      paths,
+      dir,
+      list(size = size, files = 2, mode = "even")
+    )
+    prepared <- .gh_split_prepare(dir, plan, selected, "raw-data", dir)
+    expect_identical(
+      unname(prepared$hashes[paths]),
+      .hash_file_batch(file.path(dir, paths), "cpp", "sha256")
+    )
+    for (i in seq_along(selected)) {
+      saved <- hashes[[i]]
+      hashes[[i]] <- sub(".$", if (endsWith(saved, "0")) "1" else "0", saved)
+      expect_error(
+        .gh_split_prepare(dir, plan, selected, "raw-data", dir),
+        "changed after recording the manifest"
+      )
+      hashes[[i]] <- saved
+    }
+  }
 })
 
 test_that("split ZIP verification accepts a colon in a Unix filename", {
