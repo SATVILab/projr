@@ -191,7 +191,7 @@ projr_yml_git_set <- function(
 
 .yml_git_checkout_views <- function(target, config, active, local) {
   configured <- .profile_resolve_projr("", config)
-  declared <- .yml_config_file_profile(.yml_config_files())
+  declared <- .yml_config_profiles()
   profiles <- setdiff(
     c(declared, target, active, configured),
     c("local", "default")
