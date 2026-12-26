@@ -34,6 +34,9 @@
 #' @param build Optional build mode to apply to every project for this run.
 #' @param restore Restore each project's `renv.lock`, or install dependencies
 #'   from `DESCRIPTION` when there is no lockfile, before building.
+#'   With `restore = TRUE`, the child uses the calling session's copy of
+#'   projr for restoration and keeps the project's library search order.
+#'   By default the project selects its own copy of projr.
 #' @return `projr_comp_clone()` and `projr_comp_run()` invisibly return the
 #'   cloned or built project directories.
 #' @export
@@ -187,6 +190,7 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
 # cannot leak into the child.
 .comp_build_project <- function(root, build, profile, restore = FALSE) {
   profile <- if (length(profile)) paste(profile, collapse = ",")
+  driver <- if (restore) getNamespaceInfo(asNamespace("projr"), "path")
   libraries <- if (restore) .libPaths()
   startup <- file.path(root, ".Rprofile")
   task <- tempfile("projr-comp-")
@@ -207,8 +211,37 @@ projr_comp_run <- function(profile = NULL, build = NULL, restore = FALSE) {
       }
       setwd(.(root))
       if (.(restore)) {
-        .libPaths(c(.(libraries), .libPaths()))
-        get(".gha_restore_dependencies", envir = asNamespace("projr"))()
+        local({
+          # Allow the driver to load its dependencies without changing the
+          # member's libraries or discarding the paths added by restoration.
+          member <- .libPaths()
+          .libPaths(c(.(libraries), member), include.site = FALSE)
+          if (!isNamespaceLoaded("projr")) {
+            if (file.exists(file.path(.(driver), "Meta", "package.rds"))) {
+              loadNamespace("projr", lib.loc = dirname(.(driver)))
+            } else {
+              getExportedValue("pkgload", "load_all")(
+                .(driver),
+                compile = FALSE,
+                attach = FALSE,
+                export_all = FALSE,
+                attach_testthat = FALSE,
+                quiet = TRUE
+              )
+            }
+          }
+          ns <- asNamespace("projr")
+          if (
+            normalizePath(getNamespaceInfo(ns, "path")) !=
+              normalizePath(.(driver))
+          ) {
+            stop(
+              "The project's startup loaded a different copy of projr before restoration."
+            )
+          }
+          .libPaths(member, include.site = FALSE)
+          get(".gha_restore_dependencies", envir = ns)()
+        })
       }
       if (.(build) == "dev") {
         projr::projr_build_dev(profile = .(profile), project = .(root))

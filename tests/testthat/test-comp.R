@@ -436,3 +436,80 @@ test_that("compendium reports read producer inputs across moves and retries", {
   })
   expect_length(list.files(scratch, "^Rscript"), 0L)
 })
+
+test_that("explicit restore uses the loaded projr and keeps the member library first", {
+  skip_if(.is_test_cran())
+  member <- withr::local_tempdir()
+  driver <- withr::local_tempdir()
+  other <- withr::local_tempdir()
+  src <- withr::local_tempdir()
+  dir.create(file.path(src, "R"))
+  writeLines(
+    c(
+      "Package: projr",
+      "Version: 1.0.0",
+      "Title: Test Library",
+      "Description: Test library selection.",
+      "License: MIT",
+      "Author: Test Author",
+      "Maintainer: Test Author <test@example.org>"
+    ),
+    file.path(src, "DESCRIPTION")
+  )
+  writeLines("export(projr_build_dev)", file.path(src, "NAMESPACE"))
+  for (lib in c(other, driver)) {
+    writeLines(
+      if (lib == driver) {
+        c(
+          ".gha_restore_dependencies <- function() writeLines(.libPaths()[1], 'restored')",
+          "projr_build_dev <- function(...) writeLines('driver', 'built')"
+        )
+      } else {
+        "projr_build_dev <- function(...) writeLines('member', 'built')"
+      },
+      file.path(src, "R", "fixture.R")
+    )
+    processx::run(
+      file.path(R.home("bin"), "R"),
+      c(
+        "CMD",
+        "INSTALL",
+        "--no-byte-compile",
+        "--no-help",
+        "--no-html",
+        "-l",
+        lib,
+        src
+      )
+    )
+  }
+  writeLines(
+    sprintf(
+      ".libPaths(c(%s, %s, .libPaths()))",
+      encodeString(member, quote = '"'),
+      encodeString(other, quote = '"')
+    ),
+    file.path(member, ".Rprofile")
+  )
+  launch <- .comp_build_project
+  environment(launch) <- baseenv()
+  callr::r(
+    function(launch, member, driver, other) {
+      .libPaths(c(other, .libPaths()))
+      loadNamespace("projr", lib.loc = driver)
+      .r_interpreter <- function(...) {
+        list(rscript = file.path(R.home("bin"), "Rscript"))
+      }
+      environment(launch) <- environment()
+      launch(member, "dev", NULL)
+      stopifnot(identical(readLines(file.path(member, "built")), "member"))
+      launch(member, "dev", NULL, restore = TRUE)
+    },
+    args = list(launch, member, driver, other)
+  )
+  expect_identical(readLines(file.path(member, "built")), "driver")
+  expect_identical(
+    normalizePath(readLines(file.path(member, "restored"))),
+    normalizePath(member)
+  )
+})

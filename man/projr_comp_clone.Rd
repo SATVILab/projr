@@ -16,7 +16,10 @@ projr_comp_run(profile = NULL, build = NULL, restore = FALSE)
 \item{build}{Optional build mode to apply to every project for this run.}
 
 \item{restore}{Restore each project's \code{renv.lock}, or install dependencies
-from \code{DESCRIPTION} when there is no lockfile, before building.}
+from \code{DESCRIPTION} when there is no lockfile, before building.
+With \code{restore = TRUE}, the child uses the calling session's copy of
+projr for restoration and keeps the project's library search order.
+By default the project selects its own copy of projr.}
 }
 \value{
 \code{projr_comp_clone()} and \code{projr_comp_run()} invisibly return the
