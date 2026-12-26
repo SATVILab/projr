@@ -289,10 +289,13 @@ The build validates the environment before starting:
 
 While holding the checkout lock, a production build rejects a version
 already recorded in `.projr/builds/` or a legacy `BUILDLOG.md`. It
-checks again when writing the record. Git requirements, source and
-include paths, and overlapping destinations are checked before package
-installation and raw-input downloads. When projr creates a starter
-configuration outside Git, it disables automatic commits.
+checks again when writing the record. Version headings inside fenced
+code blocks in a legacy log are examples and do not count as builds.
+
+Git requirements, source and include paths, and overlapping destinations
+are checked before package installation and raw-input downloads. When
+projr creates a starter configuration outside Git, it disables automatic
+commits.
 
 Run
 [`projr_build_check_packages()`](https://satvilab.github.io/projr/reference/projr_build_check_packages.md)

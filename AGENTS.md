@@ -1081,6 +1081,7 @@ default ordinary archive layout and its existing histories readable.
 | `callr` | Run isolated setup, replay and Bookdown processes |
 | `yaml` ≥ 2.3.4 | Read/write `_projr.yml` |
 | `jsonlite` | JSON serialisation |
+| `commonmark` ≥ 1.8.1 | Locate code blocks in legacy Markdown build logs |
 | `curl` | All GitHub API and release-asset requests, through [`.gh_request()`](https://satvilab.github.io/projr/reference/dot-gh_request.md) (`R/github-request.R`), including reads from a restored renv library |
 | `processx` | Run analysis R sessions and external commands (git, Python, uv) |
 | `gitcreds` | Read GitHub tokens from git’s credential store |

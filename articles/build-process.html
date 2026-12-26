@@ -342,11 +342,13 @@ checks</a> to change the rule or the selection.</li>
 </ol>
 <p>While holding the checkout lock, a production build rejects a version
 already recorded in <code>.projr/builds/</code> or a legacy
-<code>BUILDLOG.md</code>. It checks again when writing the record. Git
-requirements, source and include paths, and overlapping destinations are
-checked before package installation and raw-input downloads. When projr
-creates a starter configuration outside Git, it disables automatic
-commits.</p>
+<code>BUILDLOG.md</code>. It checks again when writing the record.
+Version headings inside fenced code blocks in a legacy log are examples
+and do not count as builds.</p>
+<p>Git requirements, source and include paths, and overlapping
+destinations are checked before package installation and raw-input
+downloads. When projr creates a starter configuration outside Git, it
+disables automatic commits.</p>
 <p>Run <code><a href="../reference/projr_build_check_packages.html">projr_build_check_packages()</a></code> to inspect the
 configured production build. Use <code>dev = TRUE</code> to check
 development requirements and preview production tools separately.
