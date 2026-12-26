@@ -1179,7 +1179,10 @@ test_that("render scripts and local navigation links survive output clearing", {
     )
     for (setting in c(
       "    pre-render: docs/setup.R",
+      "    pre-render: Rscript docs/setup.R",
+      '    post-render: Rscript --vanilla "docs/setup.R"',
       "    post-render: [docs/setup.R --check]",
+      "  website: {navbar: {left: [docs/data.csv]}}",
       "  website: {navbar: {left: [{text: Download, href: docs/data.csv}]}}"
     )) {
       writeLines(c(config, setting), "_projr.yml")
@@ -1197,6 +1200,15 @@ test_that("render scripts and local navigation links survive output clearing", {
       "_projr.yml"
     )
     expect_length(.quarto_config_files(NULL), 0L)
+    file.create("docs/my script.py")
+    expect_identical(
+      basename(.quarto_local_assets(list(
+        project = list(
+          `pre-render` = 'python3 -u "docs/my script.py" result.csv'
+        )
+      ))),
+      "my script.py"
+    )
   })
 })
 
@@ -1248,5 +1260,50 @@ test_that("Quarto YAML roots and labels survive staging without changing projr b
     expect_identical(.config_file_bytes("_quarto.yaml"), original)
     writeLines("project: {type: book}", "_quarto.yml")
     expect_identical(.build_quarto_project_config()$project$type, "book")
+  })
+})
+
+test_that("native Quarto pre-render can add wanted pages without reviving excluded drafts", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("directories: {docs: {path: docs}}", "_projr.yml")
+    writeLines("# Index", "index.qmd")
+    dir.create("pages")
+    writeLines(
+      c(
+        "writeLines('# Draft', 'draft.qmd')",
+        "writeLines('# Public', 'pages/public.qmd')",
+        "writeLines('# Private', 'pages/draft.qmd')"
+      ),
+      "gen.R"
+    )
+    for (selection in c("", "  render: [index.qmd, pages]")) {
+      unlink(c("draft.qmd", "pages/public.qmd", "pages/draft.qmd"))
+      writeLines(
+        c(
+          "# keep",
+          "project:",
+          "  type: website",
+          "  pre-render: gen.R",
+          selection
+        ),
+        "_quarto.yml"
+      )
+      original <- .config_file_bytes("_quarto.yml")
+      expect_true(projr_build_dev(
+        project = root,
+        steps = c("@quarto-project", "!draft.qmd", "!pages/dr*.qmd")
+      ))
+      docs <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists("draft.qmd"))
+      expect_true(file.exists("pages/draft.qmd"))
+      expect_setequal(
+        list.files(docs, recursive = TRUE, pattern = "[.]html$"),
+        c("index.html", "pages/public.html")
+      )
+      expect_identical(.config_file_bytes("_quarto.yml"), original)
+    }
   })
 })

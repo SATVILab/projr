@@ -500,7 +500,9 @@ patterns such as `"@(a|b).qmd"` and stops if it encounters one.
 Use a quoted step to place the configured project between scripts.
 Projr checks Quarto document exclusions again at that step. For example,
 `steps: [prepare.R, "@quarto-project", "!draft.qmd"]` skips `draft.qmd`
-even when `prepare.R` creates it during the build.
+even when `prepare.R` creates it during the build. For websites and default
+projects, exclusions also apply to pages created by Quarto's own
+`pre-render` scripts.
 
 ```yaml
 build:

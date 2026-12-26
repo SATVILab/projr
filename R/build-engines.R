@@ -437,11 +437,12 @@
       stage = .build_docs_collect()
     )
   }
-  excluded <- .project_excluded_documents(engines)
-  if (length(excluded)) {
+  patterns <- attr(engines, "excluded_documents", exact = TRUE)
+  if (length(patterns)) {
+    excluded <- .project_excluded_documents(engines)
     excluded <- as.character(fs::path_rel(excluded, start = .path_get()))
     render <- if (project == "quarto_project") {
-      .build_quarto_exclude(excluded, restore, quarto_profile)
+      .build_quarto_exclude(excluded, restore, quarto_profile, patterns)
     } else {
       .build_bookdown_exclude(excluded)
     }
@@ -461,7 +462,7 @@
   invisible(engines)
 }
 
-.build_quarto_exclude <- function(excluded, restore, profile) {
+.build_quarto_exclude <- function(excluded, restore, profile, patterns = NULL) {
   # Ask Quarto which files the project would render, including nested inputs and globs.
   root <- .path_get()
   inspection <- .build_quarto_project_inspect(profile)
@@ -470,15 +471,22 @@
     as.character(unlist(inputs, use.names = FALSE)),
     start = root
   ))
-  if (!any(.build_path_excluded(inputs, excluded, root))) {
+  project <- inspection$config$project
+  manuscript <- identical(project$type, "manuscript")
+  book <- identical(project$type, "book")
+  late <- !book &&
+    !manuscript &&
+    length(patterns) &&
+    length(project[["pre-render"]])
+  drop <- .build_path_excluded(inputs, excluded, root)
+  if (!any(drop) && !late) {
     return(TRUE)
   }
-  inputs <- inputs[!.build_path_excluded(inputs, excluded, root)]
-  if (!length(inputs)) {
+  if (any(drop) && all(drop)) {
     return(FALSE)
   }
+  inputs <- inputs[!drop]
 
-  manuscript <- identical(inspection$config$project$type, "manuscript")
   if (
     manuscript &&
       !.build_path_excluded(inspection$config$manuscript$article, inputs)
@@ -488,12 +496,28 @@
       call. = FALSE
     )
   }
-  book <- identical(inspection$config$project$type, "book")
   if (book && !any(startsWith(inputs, "index."))) {
     stop(
       "Quarto books require an index page when other chapters are selected.",
       call. = FALSE
     )
+  }
+  if (late) {
+    # Quarto repeats discovery after its own pre-render commands. Keep
+    # positive globs live and anchor projr exclusions at the project root.
+    render <- as.character(project$render %||% "**/*.*")
+    # Walking a matched directory would add its excluded files back.
+    dirs <- !startsWith(render, "!") &
+      dir.exists(.path_resolve_root(sub("^/", "", render)))
+    if (any(dirs)) {
+      relative <- sub("^([.]/|/)", "", sub("/$", "", render[dirs]))
+      render[dirs] <- paste0("./", relative, "/**/*.*")
+    }
+    omit <- .scripts_expand_dir_ref(substring(patterns, 2L))
+    omit <- fs::path_rel(fs::path_abs(omit, start = root), start = root)
+    render <- c(render, paste0("!./", omit))
+  } else {
+    render <- inputs
   }
   main <- as.character(fs::path_real(.quarto_root_file()))
   # Quarto also reports non-YAML files such as _environment. Only edit
@@ -503,11 +527,12 @@
     original <- .quarto_read(path)
     config <- original
     if (path == main) {
-      config$project$render <- as.list(inputs)
+      config$project$render <- as.list(render)
     } else if (length(config$project$render)) {
       patterns <- unlist(config$project$render, use.names = FALSE)
       if (
-        !all(startsWith(patterns, "!") | fs::path_norm(patterns) %in% inputs)
+        late ||
+          !all(startsWith(patterns, "!") | fs::path_norm(patterns) %in% inputs)
       ) {
         config$project$render <- NULL
       }

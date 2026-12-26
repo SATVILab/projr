@@ -436,7 +436,7 @@
     unlist(
       lapply(seq_along(node), function(i) {
         key <- fields[i] %||% ""
-        link <- navigation && key %in% c("href", "file", "url")
+        link <- navigation && key %in% c("", "href", "file", "url")
         child <- resource && key %in% c("", "light", "dark", "file", "path")
         collect(
           node[[i]],
@@ -447,18 +447,40 @@
       use.names = FALSE
     )
   }
-  # Quarto runs the first token, which may be a double-quoted path.
+  # Quarto splits commands on spaces outside double quotes. A script may
+  # run directly or follow an interpreter and its options.
   commands <- unlist(
     config$project[c("pre-render", "post-render")],
     use.names = FALSE
   )
-  scripts <- vapply(
-    commands,
-    function(command) {
-      sub('^"([^"]+)".*$|^([^ ]+).*$', '\\1\\2', trimws(command))
-    },
-    "",
-    USE.NAMES = FALSE
+  scripts <- unlist(
+    lapply(commands, function(command) {
+      words <- scan(
+        text = command,
+        what = "",
+        quote = '"',
+        quiet = TRUE,
+        na.strings = NULL
+      )
+      if (!length(words)) {
+        return(NULL)
+      }
+      program <- sub("[.]exe$", "", tolower(basename(words[1L])))
+      if (
+        !grepl(
+          "^(rscript|python[0-9.]*|julia|node|lua|bash|sh|pwsh|powershell|quarto)$",
+          program
+        )
+      ) {
+        return(words[1L])
+      }
+      args <- words[-1L]
+      if (program == "quarto" && identical(args[1L], "run")) {
+        args <- args[-1L]
+      }
+      c(words[1L], utils::head(args[!startsWith(args, "-")], 1L))
+    }),
+    use.names = FALSE
   )
   assets <- unique(c(collect(config), scripts))
   assets <- assets[!grepl("^[[:alpha:]]+:|^//|[\r\n]", assets)]
