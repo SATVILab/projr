@@ -1183,14 +1183,7 @@ projr_build_dev <- function(
   .build_readme_rmd_render(output_run, stage_files)
   pushing <- output_run && .yml_git_get_push(NULL)
 
-  if (output_run) {
-    .recovery_checkpoint("metadata written", metadata_only = TRUE)
-    plan <- .dest_send_plan(
-      bump_component,
-      archive_github,
-      archive_local,
-      always_archive
-    )
+  check_labels <- function(plan) {
     # Check every label before opening a release or claiming any destination.
     # Pushed builds verify all frozen copies together before pushing.
     for (label in .dest_manifest_labels(plan)) {
@@ -1201,6 +1194,16 @@ projr_build_dev <- function(
       }
     }
   }
+  if (output_run) {
+    .recovery_checkpoint("metadata written", metadata_only = TRUE)
+    plan <- .dest_send_plan(
+      bump_component,
+      archive_github,
+      archive_local,
+      always_archive
+    )
+    check_labels(plan)
+  }
   # record (version, rmd, git)
   # The commit records the new state; failures from here on keep it.
   committed <- .build_post_commit_git(bump_component, version_run_on_list, msg)
@@ -1209,6 +1212,10 @@ projr_build_dev <- function(
   }
   if (!isFALSE(committed)) {
     .cli_info("Created Git commit for the post stage")
+    # A local Git hook can change inputs after the pre-commit check.
+    if (output_run && !pushing) {
+      check_labels(plan)
+    }
   }
 
   pending <- NULL

@@ -238,7 +238,7 @@ test_that("an unreadable input subtree cannot empty a latest archive", {
   })
 })
 
-.test_latest_bucket <- function(env = parent.frame()) {
+.test_latest_bucket <- function(env = parent.frame(), git = FALSE) {
   fake <- .test_hf_fake(env)
   project <- .test_hf_project(
     list(
@@ -251,10 +251,56 @@ test_that("an unreadable input subtree cannot empty a latest archive", {
   config <- yaml::read_yaml("_projr.yml")
   config$build$dest$hub$content <- "raw-data"
   config$build[["r-packages"]] <- list(snapshot = FALSE)
+  if (git) {
+    config$build$git <- list(commit = TRUE, push = FALSE)
+  }
   yaml::write_yaml(config, "_projr.yml")
+  if (git) {
+    .test_git_init_branch("main")
+    .test_setup_project_git_config()
+    processx::run("git", c("add", "_projr.yml", "VERSION"))
+    processx::run("git", c("commit", "-m", "Initial"))
+  }
   expect_true(projr_build_patch("Original", project = project))
   fake
 }
+
+test_that("a local Git hook cannot change inputs and lock the previous publication", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  skip_if(Sys.which("git") == "")
+  withr::local_envvar(c(
+    GIT_CONFIG_GLOBAL = withr::local_tempfile(),
+    GIT_CONFIG_NOSYSTEM = "1",
+    PROJR_GIT_USE_GERT = "false"
+  ))
+  fake <- .test_latest_bucket(git = TRUE)
+  before <- fake$head
+  hook <- ".git/hooks/post-commit"
+  writeLines(
+    c(
+      "#!/bin/sh",
+      'if test "$(cat VERSION)" = v0.0.3; then echo later >_raw_data/a.txt; fi'
+    ),
+    hook
+  )
+  Sys.chmod(hook, "0755")
+  writeLines("initial", "_raw_data/a.txt")
+  expect_error(
+    projr_build_patch("Changed by hook", project = getwd()),
+    "changed.*raw-data"
+  )
+  expect_identical(readLines("_raw_data/a.txt"), "later")
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
+  restored <- projr_get(
+    "hf",
+    remote = "hub",
+    label = "raw-data",
+    out = withr::local_tempdir()
+  )
+  expect_identical(readLines(file.path(restored[["raw-data"]], "a.txt")), "a")
+})
 
 test_that("linked input roots fail before claiming a bucket", {
   skip_if(.is_test_cran())
