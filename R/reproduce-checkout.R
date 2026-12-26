@@ -210,14 +210,9 @@
       run("rev-parse", "--revs-only", paste0(revision, ":", path))
     }
     retained <- blob(limit)
+    originals <- vapply(commits, blob, character(1L))
     if (length(retained)) {
-      matches <- vapply(
-        commits,
-        function(commit) {
-          identical(blob(commit), retained)
-        },
-        logical(1L)
-      )
+      matches <- originals == retained
       if (!any(matches)) {
         stop(
           "The retained build record for ",
@@ -227,6 +222,15 @@
         )
       }
       commits <- commits[matches]
+    } else if (length(unique(originals)) > 1L) {
+      stop(
+        "Ambiguous build history for ",
+        version,
+        ". Restore the intended build record at ",
+        path,
+        " or select a branch with a single record.",
+        call. = FALSE
+      )
     }
   }
   if (length(commits)) {
