@@ -8,7 +8,7 @@
 \alias{projr_unignore_manual_dir_git}
 \alias{projr_unignore_manual_file_rbuild}
 \alias{projr_unignore_manual_dir_rbuild}
-\title{Manually Unignore Files or Directories in \code{.gitignore} and \code{.Rbuildignore}}
+\title{Undo manual Git and R package ignore rules}
 \usage{
 projr_unignore_manual(unignore)
 
@@ -25,41 +25,32 @@ projr_unignore_manual_file_rbuild(unignore)
 projr_unignore_manual_dir_rbuild(unignore)
 }
 \arguments{
-\item{unignore}{A character vector of file or directory paths to be unignored.
-Paths must be valid non-empty strings.}
+\item{unignore}{Character vector of file or directory paths.}
 }
 \value{
-Invisibly returns \code{TRUE} if the operation succeeds, or \code{FALSE} if the input
-contains invalid (empty) paths.
+Invisibly, \code{TRUE} for a Git update. For helpers that also edit
+\code{.Rbuildignore}, \code{TRUE} means a manual rule was removed for each path
+and no remaining rule matches those paths or their parents. Otherwise
+returns \code{FALSE}, including for empty input.
 }
 \description{
-These functions allow manual addition of files and directories to the
-\code{.gitignore} and \code{.Rbuildignore} files \strong{after} the projr-managed block,
-thereby forcing them to be \emph{not} ignored.
-\itemize{
-\item .unignore_manual\verb{: General function to unignore both files and directories in both }.gitignore\code{and}.Rbuildignore`. If a path does not
-exist, it is treated as a file.
-\item .unignore_manual_dir\verb{: Specifically unignores directories in both }.gitignore\code{and}.Rbuildignore`.
-\item .unignore_manual_file\verb{: Specifically unignores files in both }.gitignore\code{and}.Rbuildignore`.
-\item .unignore_manual_dir_git\verb{ and .unignore_manual_file_git}: Add
-directories or files explicitly (with a \code{!} prefix) to \code{.gitignore}.
-\item .unignore_manual_dir_rbuild\verb{ and .unignore_manual_file_rbuild}:
-Add directories or files explicitly (with a \code{!} prefix) to \code{.Rbuildignore}.
-}
+Add Git exceptions and remove exact manual R package exclusions.
+Use the \verb{_git} or \verb{_rbuild} helpers to change only one file.
+\code{\link[=projr_unignore_manual]{projr_unignore_manual()}} treats missing paths as files unless they end
+in a slash.
 }
 \details{
-These functions provide fine-grained control for cases where users want to
-\emph{undo} any ignoring behavior for specific paths permanently. They do not
-interact with the automated ignore management system of \code{projr}.
-\itemize{
-\item Non-existent paths provided to .unignore_manual` are assumed to be files.
-\item For \code{.gitignore}, unignored directories are automatically appended with
-\verb{/**} if missing, then prepended with \code{!}, ensuring proper Git \emph{unignore}
-syntax.
-\item For \code{.Rbuildignore}, paths are converted to regular expressions using
-\code{glob2rx()}, and then prepended with \code{!} for compatibility with R's build
-tools.
-}
+Git exceptions start with \code{!} and follow the managed section. Git may
+still ignore files under an excluded parent directory.
+
+R combines all exclusions in \code{.Rbuildignore}. An exception cannot override
+another rule. The R helpers remove exact manual rules written by
+\code{\link[=projr_ignore_file_rbuild]{projr_ignore_file_rbuild()}} and \code{\link[=projr_ignore_dir_rbuild]{projr_ignore_dir_rbuild()}} outside the
+managed section. Supply literal project-relative paths without wildcards.
+Review any remaining exclusions, including those on parent directories.
+Change managed rules through project settings. Check the source tarball
+from \verb{R CMD build} to confirm inclusion, since R also applies built-in
+exclusions and individual files in a directory can have their own rules.
 }
 \examples{
 # A minimal project in the temporary directory
@@ -75,7 +66,7 @@ writeLines(
   "_projr.yml"
 )
 
-# Keep README.md trackable even if a broader rule ignores it
+projr_ignore_file("README.md")
 projr_unignore_manual("README.md")
 projr_unignore_manual_dir("data")
 readLines(".gitignore")
@@ -83,6 +74,5 @@ setwd(old_wd)
 unlink(dir, recursive = TRUE)
 }
 \seealso{
-.ignore_manual\verb{ for manually ignoring paths, and .ignore_auto} for
-dynamically managed ignore entries.
+\code{\link[=projr_ignore]{projr_ignore()}}, \code{\link[=projr_ignore_auto]{projr_ignore_auto()}}
 }

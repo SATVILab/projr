@@ -291,7 +291,7 @@ test_that("projr_unignore_manual works", {
 
       # Check .Rbuildignore
       rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("^!", rbuildignore)))
+      expect_false(any(grepl("^!|important", rbuildignore)))
     }
   )
 })
@@ -374,12 +374,12 @@ test_that("projr_unignore_manual_file_rbuild works", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # Unignore a file in rbuild
-      projr_unignore_manual_file_rbuild("important_script.R")
+      projr_ignore_file_rbuild("important_script.R")
+      expect_true(projr_unignore_manual_file_rbuild("important_script.R"))
 
       # Check .Rbuildignore
       rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("^!.*important_script", rbuildignore)))
+      expect_false(any(grepl("important_script", rbuildignore)))
     }
   )
 })
@@ -390,12 +390,12 @@ test_that("projr_unignore_manual_dir_rbuild works", {
   usethis::with_project(
     path = dir_test,
     code = {
-      # Unignore a directory in rbuild
-      projr_unignore_manual_dir_rbuild("important_scripts")
+      projr_ignore_dir_rbuild("important_scripts")
+      expect_true(projr_unignore_manual_dir_rbuild("important_scripts"))
 
       # Check .Rbuildignore
       rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("^!.*important_scripts", rbuildignore)))
+      expect_false(any(grepl("important_scripts", rbuildignore)))
     }
   )
 })

@@ -377,127 +377,99 @@ test_that("projr_unignore_manual_dir_git handles paths without /** suffix", {
   )
 })
 
-test_that("projr_unignore_manual_file_rbuild handles trailing slashes", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
-      }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
-      )
-
-      # Unignore file with trailing slashes
-      projr_unignore_manual_file_rbuild("myfile.txt///")
-
-      # Check .Rbuildignore - trailing slashes should be removed
-      # glob2rx creates anchored patterns like ^myfile\.txt$
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("!^myfile\\.txt$", rbuildignore, fixed = TRUE)))
-    }
-  )
+test_that("manual R package exclusions are removed only for literal paths", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    path <- ".Rbuildignore"
+    expect_false(projr_unignore_manual_file_rbuild("missing"))
+    expect_false(file.exists(path))
+    markers <- c(
+      "# Start of projr section",
+      "^managed$",
+      "# End of projr section"
+    )
+    lines <- c(
+      "^myfile\\.txt$",
+      "^other$",
+      markers,
+      "^mydir/",
+      "^mydir$",
+      "^mydir2/"
+    )
+    writeLines(lines, path)
+    expect_true(projr_unignore_manual_file_rbuild("  myfile.txt///"))
+    expect_true(projr_unignore_manual_dir_rbuild("mydir///"))
+    expect_identical(readLines(path), c("^other$", markers, "^mydir2/"))
+    expect_false(projr_unignore_manual_dir_rbuild("managed"))
+    expect_false(projr_unignore_manual_file_rbuild("*"))
+    expect_identical(readLines(path), c("^other$", markers, "^mydir2/"))
+  })
 })
 
-test_that("projr_unignore_manual_file_rbuild handles whitespace", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
-      }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
+test_that("broader and managed R exclusions cannot be overridden", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    path <- ".Rbuildignore"
+    exact <- utils::glob2rx("inst/notes.txt")
+    for (rule in list(
+      "^INST$",
+      "\\.txt$",
+      c("# Start of projr section", exact, "# End of projr section")
+    )) {
+      lines <- c(exact, rule)
+      writeLines(lines, path)
+      expect_warning(
+        expect_false(projr_unignore_manual_file_rbuild("inst/notes.txt")),
+        "still matches"
       )
-
-      # Unignore file with whitespace
-      projr_unignore_manual_file_rbuild("  whitespace.txt  ")
-
-      # Check .Rbuildignore - whitespace should be trimmed
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("!.*whitespace", rbuildignore)))
+      expect_identical(readLines(path), lines)
     }
-  )
+  })
 })
 
-test_that("projr_unignore_manual_dir_rbuild handles trailing slashes", {
+test_that("R CMD build includes files restored by manual package helpers", {
   skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
-      }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
+  work <- withr::local_tempdir()
+  project <- file.path(work, "fixture")
+  dir.create(file.path(project, "inst", "extras"), recursive = TRUE)
+  usethis::with_project(project, force = TRUE, quiet = TRUE, {
+    writeLines(
+      c(
+        "Package: fixture",
+        "Version: 1.0.0",
+        "Title: Test Package",
+        "Description: Check inclusion in source packages.",
+        "License: MIT",
+        "Author: Test Author",
+        "Maintainer: Test Author <test@example.org>"
+      ),
+      "DESCRIPTION"
+    )
+    file.create("NAMESPACE")
+    writeLines("build: {git: false}", "_projr.yml")
+    writeLines("one", "inst/notes.txt")
+    writeLines("two", "inst/extras/notes.txt")
+    writeLines("keep", "inst/keep.txt")
+    build <- function() {
+      processx::run(
+        file.path(R.home("bin"), "R"),
+        c("CMD", "build", "--no-manual", "--no-build-vignettes", "fixture"),
+        wd = work
       )
-
-      # Unignore directory with trailing slashes
-      projr_unignore_manual_dir_rbuild("mydir///")
-
-      # Check .Rbuildignore - should have proper regex patterns
-      rbuildignore <- readLines(".Rbuildignore")
-      expect_true(any(grepl("!.*mydir", rbuildignore)))
+      utils::untar(file.path(work, "fixture_1.0.0.tar.gz"), list = TRUE)
     }
-  )
-})
-
-test_that("projr_unignore_manual_dir_rbuild creates correct regex patterns", {
-  skip_if(.is_test_cran())
-  dir_test <- .test_setup_project(git = FALSE, set_env_var = TRUE)
-  usethis::with_project(
-    path = dir_test,
-    code = {
-      # Remove existing .Rbuildignore
-      if (file.exists(".Rbuildignore")) {
-        unlink(".Rbuildignore")
-      }
-
-      writeLines(
-        c(
-          "# Start of projr section: do not edit by hand (update with projr_ignore_auto())",
-          "# End of projr section"
-        ),
-        ".Rbuildignore"
-      )
-
-      # Unignore directory
-      projr_unignore_manual_dir_rbuild("testdir")
-
-      # Check .Rbuildignore - should have two patterns (dir/ and glob)
-      rbuildignore <- readLines(".Rbuildignore")
-
-      # Should have patterns with ! prefix
-      expect_true(any(grepl("^!.*testdir", rbuildignore)))
-
-      # Count patterns with testdir - should have 2 (one for dir/, one for glob)
-      testdir_patterns <- rbuildignore[grepl("testdir", rbuildignore)]
-      expect_true(length(testdir_patterns) >= 2)
-    }
-  )
+    targets <- c("fixture/inst/notes.txt", "fixture/inst/extras/notes.txt")
+    projr_ignore_file_rbuild("inst/notes.txt")
+    projr_ignore_dir_rbuild("inst/extras")
+    before <- build()
+    expect_true("fixture/inst/keep.txt" %in% before)
+    expect_false(any(targets %in% before))
+    expect_true(projr_unignore_manual_file_rbuild("inst/notes.txt"))
+    expect_true(projr_unignore_manual_dir_rbuild("inst/extras"))
+    expect_true(all(targets %in% build()))
+  })
 })
 
 test_that(".unignore_manual_path_add handles empty input", {

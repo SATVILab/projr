@@ -1,44 +1,31 @@
-#' @title Manually Unignore Files or Directories in `.gitignore` and `.Rbuildignore`
+#' @title Undo manual Git and R package ignore rules
 #'
 #' @description
-#' These functions allow manual addition of files and directories to the
-#' `.gitignore` and `.Rbuildignore` files **after** the projr-managed block,
-#' thereby forcing them to be _not_ ignored.
-#'
-#' - .unignore_manual`: General function to unignore both files and
-#'   directories in both `.gitignore` and `.Rbuildignore`. If a path does not
-#'   exist, it is treated as a file.
-#' - .unignore_manual_dir`: Specifically unignores directories in both
-#'   `.gitignore` and `.Rbuildignore`.
-#' - .unignore_manual_file`: Specifically unignores files in both
-#'   `.gitignore` and `.Rbuildignore`.
-#' - .unignore_manual_dir_git` and .unignore_manual_file_git`: Add
-#'   directories or files explicitly (with a `!` prefix) to `.gitignore`.
-#' - .unignore_manual_dir_rbuild` and .unignore_manual_file_rbuild`:
-#'   Add directories or files explicitly (with a `!` prefix) to `.Rbuildignore`.
+#' Add Git exceptions and remove exact manual R package exclusions.
+#' Use the `_git` or `_rbuild` helpers to change only one file.
+#' [projr_unignore_manual()] treats missing paths as files unless they end
+#' in a slash.
 #'
 #' @details
-#' These functions provide fine-grained control for cases where users want to
-#' _undo_ any ignoring behavior for specific paths permanently. They do not
-#' interact with the automated ignore management system of `projr`.
-#' - Non-existent paths provided to .unignore_manual` are assumed to be files.
-#' - For `.gitignore`, unignored directories are automatically appended with
-#'   `/**` if missing, then prepended with `!`, ensuring proper Git _unignore_
-#'   syntax.
-#' - For `.Rbuildignore`, paths are converted to regular expressions using
-#'   `glob2rx()`, and then prepended with `!` for compatibility with R's build
-#'   tools.
+#' Git exceptions start with `!` and follow the managed section. Git may
+#' still ignore files under an excluded parent directory.
 #'
-#' @param unignore A character vector of file or directory paths to be unignored.
-#'   Paths must be valid non-empty strings.
+#' R combines all exclusions in `.Rbuildignore`. An exception cannot override
+#' another rule. The R helpers remove exact manual rules written by
+#' [projr_ignore_file_rbuild()] and [projr_ignore_dir_rbuild()] outside the
+#' managed section. Supply literal project-relative paths without wildcards.
+#' Review any remaining exclusions, including those on parent directories.
+#' Change managed rules through project settings. Check the source tarball
+#' from `R CMD build` to confirm inclusion, since R also applies built-in
+#' exclusions and individual files in a directory can have their own rules.
 #'
-#' @return
-#' Invisibly returns `TRUE` if the operation succeeds, or `FALSE` if the input
-#' contains invalid (empty) paths.
+#' @param unignore Character vector of file or directory paths.
+#' @return Invisibly, `TRUE` for a Git update. For helpers that also edit
+#'   `.Rbuildignore`, `TRUE` means a manual rule was removed for each path
+#'   and no remaining rule matches those paths or their parents. Otherwise
+#'   returns `FALSE`, including for empty input.
 #'
-#' @seealso
-#' .ignore_manual` for manually ignoring paths, and .ignore_auto` for
-#' dynamically managed ignore entries.
+#' @seealso [projr_ignore()], [projr_ignore_auto()]
 #'
 #' @export
 #' @examples
@@ -55,7 +42,7 @@
 #'   "_projr.yml"
 #' )
 #'
-#' # Keep README.md trackable even if a broader rule ignores it
+#' projr_ignore_file("README.md")
 #' projr_unignore_manual("README.md")
 #' projr_unignore_manual_dir("data")
 #' readLines(".gitignore")
@@ -75,11 +62,14 @@ projr_unignore_manual <- function(unignore) {
     c(unignore_file, unignore_dir)
   )
 
-  # Force-unignore files (or nonexistent paths) in .gitignore and .Rbuildignore
+  # Keep Git exceptions separate from removal of manual package rules.
   projr_unignore_manual_file_git(c(unignore_file, unignore_nonexistent))
   projr_unignore_manual_dir_git(unignore_dir)
-  projr_unignore_manual_file_rbuild(c(unignore_file, unignore_nonexistent))
-  projr_unignore_manual_dir_rbuild(unignore_dir)
+  files <- c(unignore_file, unignore_nonexistent)
+  file_ok <- !length(files) || projr_unignore_manual_file_rbuild(files)
+  dir_ok <- !length(unignore_dir) ||
+    projr_unignore_manual_dir_rbuild(unignore_dir)
+  invisible(file_ok && dir_ok)
 }
 
 #' @rdname projr_unignore_manual
@@ -139,38 +129,64 @@ projr_unignore_manual_dir_git <- function(unignore) {
 #' @rdname projr_unignore_manual
 #' @export
 projr_unignore_manual_file_rbuild <- function(unignore) {
-  unignore <- setdiff(unignore, "")
-  if (!.is_chr(unignore)) {
-    return(invisible(FALSE))
-  }
-  # Trim trailing slashes, convert to regex, then prepend "!"
-  unignore <- gsub("/+$", "", unignore) |>
-    trimws() |>
-    utils::glob2rx()
-  unignore <- gsub("^!+", "", unignore)
-  unignore <- paste0("!", unignore)
-  .unignore_manual_path_add(unignore, .path_get(".Rbuildignore"))
+  .unignore_manual_rbuild(unignore, directory = FALSE)
 }
 
 #' @rdname projr_unignore_manual
 #' @export
 projr_unignore_manual_dir_rbuild <- function(unignore) {
+  .unignore_manual_rbuild(unignore, directory = TRUE)
+}
+
+.unignore_manual_rbuild <- function(unignore, directory) {
   unignore <- setdiff(unignore, "")
   if (!.is_chr(unignore)) {
     return(invisible(FALSE))
   }
-  unignore <- gsub("/+$", "", unignore)
-  unignore <- trimws(unignore)
-  patterns <- utils::glob2rx(unignore)
-  patterns <- gsub("\\$$", "", patterns)
-  patterns <- paste0(patterns, "/")
-  patterns <- c(patterns, utils::glob2rx(unignore))
-
-  # Prepend "!" to each pattern
-  patterns <- gsub("^!+", "", patterns)
-  patterns <- paste0("!", patterns)
-
-  .unignore_manual_path_add(patterns, .path_get(".Rbuildignore"))
+  paths <- trimws(sub("/+$", "", unignore))
+  # glob2rx expands wildcards and leaves some regex operators unescaped.
+  # Removing such a rule could also expose unrelated files.
+  if (any(!nzchar(paths) | grepl("[*?+|^$\\\\\r\n]", paths))) {
+    return(invisible(FALSE))
+  }
+  path <- .path_get(".Rbuildignore")
+  lines <- .ignore_path_read(path)
+  indices <- .ignore_path_get_ind(lines, path)
+  manual <- rep(TRUE, length(lines))
+  if (!is.na(indices[["top"]])) {
+    manual[indices[["top"]]:indices[["bot"]]] <- FALSE
+  }
+  exact <- utils::glob2rx(paths)
+  patterns <- exact
+  if (directory) {
+    patterns <- c(patterns, sub("\\$$", "/", exact))
+  }
+  remove <- manual & lines %in% patterns
+  if (!any(remove)) {
+    return(invisible(FALSE))
+  }
+  remaining <- lines[!remove]
+  targets <- paths
+  parents <- dirname(paths)
+  while (length(parents <- setdiff(parents, c(".", "/", targets)))) {
+    targets <- c(targets, parents)
+    parents <- dirname(parents)
+  }
+  if (directory) {
+    targets <- c(targets, paste0(paths, "/"))
+  }
+  for (rule in remaining[nzchar(remaining)]) {
+    if (any(grepl(rule, targets, perl = TRUE, ignore.case = TRUE))) {
+      warning(
+        "An exclusion still matches in .Rbuildignore: ",
+        rule,
+        call. = FALSE
+      )
+      return(invisible(FALSE))
+    }
+  }
+  .ignore_path_write(remaining, path, refresh_directories = FALSE)
+  invisible(all(exact %in% lines[remove]))
 }
 
 # ===========================================================================
