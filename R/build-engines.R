@@ -340,6 +340,34 @@
   canonical(paths) %in% canonical(excluded)
 }
 
+# Markdown and R Markdown can be standalone steps or inputs discovered by
+# Quarto. Only reject a marker when the selected project also renders them.
+.check_quarto_marker_inputs <- function(engines, project_docs) {
+  if (
+    !"quarto_project" %in% names(engines) ||
+      !is.null(engines[["quarto_project"]])
+  ) {
+    return(invisible(NULL))
+  }
+  standalone <- unlist(
+    engines[names(engines) %in% c("rmd", "pandoc")],
+    use.names = FALSE
+  )
+  if (!length(standalone)) {
+    return(invisible(NULL))
+  }
+  overlap <- standalone[.build_path_excluded(standalone, project_docs)]
+  if (length(overlap)) {
+    stop(
+      "@quarto-project already renders ",
+      overlap[[1L]],
+      ". Remove the explicit step or narrow project.render.",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
 .build_document_sources <- function(
   engines,
   quarto_profile = NULL,
@@ -380,6 +408,7 @@
         !.build_path_excluded(project_docs, excluded, root)
       ]
     }
+    .check_quarto_marker_inputs(engines, project_docs)
     documents <- c(documents, project_docs)
   }
   documents
@@ -455,6 +484,10 @@
       return(engines[names(engines) != project])
     }
   }
+  .check_quarto_marker_inputs(
+    engines,
+    .build_quarto_project_inspect(quarto_profile)$files$input
+  )
   if (project == "bookdown" && .build_docs_collect()) {
     .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
   }

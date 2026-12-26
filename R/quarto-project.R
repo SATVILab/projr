@@ -552,10 +552,7 @@
     "csl",
     "template",
     "template-partials",
-    "filters",
-    "include-in-header",
-    "include-before-body",
-    "include-after-body"
+    "filters"
   )
   navigation_keys <- c(
     "navbar",
@@ -760,6 +757,43 @@
   .quarto_markup_links(paste(lines, collapse = "\n"))
 }
 
+# Smart includes accept a filename, {file: ...}, {text: ...} or a list
+# mixing them. Pandoc's shorter include variables always contain markup.
+.quarto_includes <- function(config) {
+  files <- text <- character()
+  visit <- function(node, mode = "") {
+    if (is.character(node)) {
+      if (mode == "file") {
+        files <<- c(files, node)
+      }
+      if (mode == "text") text <<- c(text, node)
+    } else if (is.list(node)) {
+      for (i in seq_along(node)) {
+        key <- names(node)[i] %||% ""
+        child <- if (
+          key %in%
+            c("include-in-header", "include-before-body", "include-after-body")
+        ) {
+          "file"
+        } else if (
+          key %in% c("header-includes", "include-before", "include-after")
+        ) {
+          "text"
+        } else if (mode == "file" && key %in% c("file", "text")) {
+          key
+        } else if (!nzchar(key)) {
+          mode
+        } else {
+          ""
+        }
+        visit(node[[i]], child)
+      }
+    }
+  }
+  visit(config)
+  list(files = files[!is.na(files)], text = text[!is.na(text)])
+}
+
 # Quarto expands header and footer filenames from each selected page's
 # directory. Other site text can link to files without itself being a path.
 .quarto_page_assets <- function(config, documents) {
@@ -787,8 +821,12 @@
     fields(config, margins),
     lapply(formats, fields, keys = margins)
   )
-  text <- unlist(c(sites, fragments), use.names = FALSE)
-  fragments <- as.character(unlist(fragments, use.names = FALSE))
+  includes <- .quarto_includes(config)
+  text <- unlist(c(sites, fragments, includes$text), use.names = FALSE)
+  fragments <- as.character(unlist(
+    c(fragments, includes$files),
+    use.names = FALSE
+  ))
   root <- .path_get()
   dirs <- unique(c(root, dirname(fs::path_abs(documents, start = root))))
   resolve <- function(refs, literal = FALSE) {

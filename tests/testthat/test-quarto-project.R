@@ -2293,3 +2293,78 @@ test_that("Quarto protects literal fragment names and their own downloads", {
     expect_identical(.quarto_fragment_links("fragment.md"), "docs/station.csv")
   })
 })
+
+test_that("the Quarto marker rejects only overlapping standalone Markdown steps", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("# Home", "index.qmd")
+    writeLines("file.create('launched')", "prepare.R")
+    base <- c("build: {git: false}", "directories: {docs: {path: docs}}")
+    for (report in c("report.md", "report.Rmd")) {
+      writeLines("# Report", report)
+      steps <- c("prepare.R", "@quarto-project", report)
+      writeLines(
+        c(base, "quarto-project: {project: {type: default}}"),
+        "_projr.yml"
+      )
+      expect_error(
+        projr_build_plan("dev", steps = steps),
+        "@quarto-project already renders"
+      )
+      expect_error(
+        projr_build_dev(project = root, steps = steps, fetch = FALSE),
+        "@quarto-project already renders"
+      )
+      expect_false(file.exists("launched"))
+      writeLines(
+        c(
+          base,
+          "quarto-project: {project: {type: default, render: [index.qmd]}}"
+        ),
+        "_projr.yml"
+      )
+      plan <- projr_build_plan("dev", steps = steps)
+      expect_setequal(as.character(plan$documents), c(report, "index.qmd"))
+      file.remove(report)
+    }
+  })
+})
+
+test_that("Quarto protects downloads, scripts and styles in project includes", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Home", "index.qmd")
+    writeLines("Station data", "docs/station.csv")
+    file.create("docs/style.css", "docs/app.js")
+    writeLines('<a href="docs/station.csv">Station data</a>', "before.html")
+    writeLines('<script src="docs/app.js"></script>', "after.html")
+    writeLines('<link rel="stylesheet" href="/docs/style.css">', "head.html")
+    base <- c(
+      "build: {git: false, clear-output: pre}",
+      "directories: {docs: {path: docs}}",
+      "quarto-project:",
+      "  project: {type: website, render: [index.qmd]}"
+    )
+    for (field in c(
+      "format: {html: {include-before-body: before.html}}",
+      "include-in-header: {file: head.html}",
+      "include-after-body: [after.html]",
+      "format: {html: {include-in-header: [{text: '<script src=\"docs/app.js\"></script>'}, {file: head.html}]}}",
+      "include-before-body: {text: '<a href=\"docs/station.csv\">Download</a>'}",
+      "header-includes: '<link href=\"/docs/style.css\" rel=\"stylesheet\">'"
+    )) {
+      writeLines(c(base, paste0("  ", field)), "_projr.yml")
+      expect_error(
+        projr_build_patch(project = root),
+        "docs/(station.csv|app.js|style.css)"
+      )
+    }
+    expect_identical(readLines("docs/station.csv"), "Station data")
+    writeLines(
+      c(base, "  include-after-body: {text: 'docs/station.csv'}"),
+      "_projr.yml"
+    )
+    expect_length(.quarto_config_files(NULL), 0L)
+  })
+})
