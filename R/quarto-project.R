@@ -243,6 +243,13 @@
   files
 }
 
+.quarto_retained_book_files <- function(book) {
+  c(
+    .quarto_chapter_link(book$references),
+    .quarto_chapter_files(book$appendices)
+  )
+}
+
 .quarto_selection <- function(config, scripts) {
   if (!length(scripts)) {
     return(NULL)
@@ -259,10 +266,7 @@
   switch(
     type,
     book = {
-      retained <- c(
-        .quarto_chapter_files(config$book$appendices),
-        .quarto_chapter_link(config$book$references)
-      )
+      retained <- .quarto_retained_book_files(config$book)
       chapters <- scripts[!.build_path_excluded(scripts, retained)]
       list(
         book = list(chapters = .quarto_chapters(config$book$chapters, chapters))
@@ -495,8 +499,7 @@
   book <- config$book
   files <- c(
     .quarto_chapter_files(book$chapters),
-    .quarto_chapter_link(book$references),
-    .quarto_chapter_files(book$appendices)
+    .quarto_retained_book_files(book)
   )
   footer <- book[["page-footer"]] %||% config$website[["page-footer"]]
   if (is.list(footer)) {

@@ -341,12 +341,9 @@
 }
 
 # Markdown and R Markdown can be standalone steps or inputs discovered by
-# Quarto. Only reject a marker when the selected project also renders them.
-.check_quarto_marker_inputs <- function(engines, project_docs) {
-  if (
-    !"quarto_project" %in% names(engines) ||
-      !is.null(engines[["quarto_project"]])
-  ) {
+# Quarto. Check after exclusions and again after applying project overrides.
+.check_quarto_standalone_inputs <- function(engines, project_docs) {
+  if (!"quarto_project" %in% names(engines)) {
     return(invisible(NULL))
   }
   standalone <- unlist(
@@ -359,9 +356,14 @@
   overlap <- standalone[.build_path_excluded(standalone, project_docs)]
   if (length(overlap)) {
     stop(
-      "@quarto-project already renders ",
+      if (is.null(engines[["quarto_project"]])) {
+        "@quarto-project"
+      } else {
+        "The Quarto project"
+      },
+      " already renders ",
       overlap[[1L]],
-      ". Remove the explicit step or narrow project.render.",
+      ". Remove the duplicate standalone step.",
       call. = FALSE
     )
   }
@@ -408,7 +410,7 @@
         !.build_path_excluded(project_docs, excluded, root)
       ]
     }
-    .check_quarto_marker_inputs(engines, project_docs)
+    .check_quarto_standalone_inputs(engines, project_docs)
     documents <- c(documents, project_docs)
   }
   documents
@@ -484,7 +486,7 @@
       return(engines[names(engines) != project])
     }
   }
-  .check_quarto_marker_inputs(
+  .check_quarto_standalone_inputs(
     engines,
     .build_quarto_project_inspect(quarto_profile)$files$input
   )

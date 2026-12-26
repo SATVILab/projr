@@ -2368,3 +2368,41 @@ test_that("Quarto protects downloads, scripts and styles in project includes", {
     expect_length(.quarto_config_files(NULL), 0L)
   })
 })
+
+test_that("selected Markdown appendices render once with the book", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c("build: {git: false}", "directories: {docs: {path: docs}}"),
+      "_projr.yml"
+    )
+    writeLines(
+      c(
+        "project: {type: book}",
+        "book: {title: Example, chapters: [index.qmd]}"
+      ),
+      "_quarto.yml"
+    )
+    file.create("index.qmd", "extra.md", "extra.Rmd", "report.md")
+    for (extra in c("extra.md", "extra.Rmd")) {
+      writeLines(
+        paste0("book: {appendices: [{file: ./", extra, ", text: Appendix}]}"),
+        "_quarto-print.yml"
+      )
+      for (steps in list(c("index.qmd", extra), c(extra, "index.qmd"))) {
+        engines <- .engines_get(c(steps, "report.md"), "print")
+        expect_identical(names(engines), c("quarto_project", "pandoc"))
+        expect_identical(engines[[2L]], "report.md")
+        expect_identical(
+          basename(.build_document_sources(engines, "print", FALSE)),
+          c("report.md", "index.qmd", extra)
+        )
+      }
+      conflict <- list(quarto_project = "index.qmd", pandoc = extra)
+      expect_error(
+        .build_document_sources(conflict, "print", FALSE),
+        "Quarto project already renders"
+      )
+    }
+  })
+})

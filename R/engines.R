@@ -93,6 +93,17 @@
   } else if (length(project) > 0L) {
     types <- if (project == "quarto_project") c("qmd", "ipynb") else "rmd"
     chapters <- which(extensions %in% types)
+    # A selected book already renders its retained appendices and references.
+    # Keep other Markdown steps with their own standalone renderers.
+    markdown <- which(extensions %in% c("md", "rmd"))
+    if (project == "quarto_project" && length(chapters) && length(markdown)) {
+      config <- .build_quarto_project_config(quarto_profile)
+      if (identical(config$project$type, "book")) {
+        retained <- .quarto_retained_book_files(config$book)
+        matches <- .build_path_excluded(scripts[markdown], retained)
+        chapters <- sort(c(chapters, markdown[matches]))
+      }
+    }
     if (length(chapters) > 0L) {
       grouped_chapters <- intersect(chapters, grouped)
       if (length(grouped_chapters) > 0L) {
