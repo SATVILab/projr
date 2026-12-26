@@ -419,7 +419,14 @@ projr_source <- function(
         ref[["title"]],
         NULL,
         NULL,
-        if (exact) requested,
+        if (
+          exact ||
+            (ref$type == "project" &&
+              !is.null(requested) &&
+              requested != "latest")
+        ) {
+          requested
+        },
         ws,
         all_versions = TRUE,
         reads = reads
@@ -626,6 +633,17 @@ projr_source <- function(
   })
 }
 
+# Old fetches could save a missing list as empty, retaining the ID of a
+# nonempty manifest. Never reuse that result as a complete directory.
+.source_empty_mismatch <- function(record) {
+  !length(record$files) &&
+    !isTRUE(record$cas) &&
+    !identical(
+      record$snapshot,
+      .source_files_snapshot(stats::setNames(character(), character()))
+    )
+}
+
 .source_pinned_record <- function(source, ref, label, version) {
   record <- .source_record_read(label)
   recorded_key <- record$source_key %||% record$cache_key
@@ -636,6 +654,15 @@ projr_source <- function(
       !identical(record$remote, ref) ||
       !identical(record$version, version) ||
       !.source_selection_matches(record, source, label)
+  ) {
+    return(NULL)
+  }
+  # The installed selection can omit managed files or file group members.
+  if (
+    is.null(record$selection) &&
+      is.null(record$receiver) &&
+      .source_empty_mismatch(record) &&
+      !identical(record$managed, .source_managed_files(label))
   ) {
     return(NULL)
   }
@@ -729,7 +756,7 @@ projr_source <- function(
       record_path <- .content_cache_record("source", key)
       record <- .content_cache_record_read(record_path) %||%
         .source_cached_subset(source, label, .version_v_add(requested))
-      if (is.null(record)) {
+      if (is.null(record) || .source_empty_mismatch(record)) {
         next
       }
       if (
@@ -849,7 +876,7 @@ projr_source <- function(
         "{ref} last published {from} in {label_version}; using it for build {version}."
       )
     }
-    # A prefix pin or an unchanged label can select an earlier snapshot.
+    # An unchanged label can select an earlier snapshot.
     # Read it from the same GitHub commit as the producer's index.
     producer <- resolved$producer
     if (
@@ -899,13 +926,15 @@ projr_source <- function(
       source[["title"]],
       NULL,
       from,
-      if (exact) requested,
+      if (exact || (source$type == "project" && requested != "latest")) {
+        requested
+      },
       workspace,
       all_versions = TRUE,
       reads = reads
     )
   store <- resolved[["sources"]][[1L]]
-  if (requested != "latest") {
+  if (requested != "latest" && source$type != "project") {
     resolved[["version"]] <- .source_version_match(store, requested, ref)
   }
   .prune_assert_active(
@@ -917,10 +946,10 @@ projr_source <- function(
 }
 
 # The latest completed version within a requested major (`x`) or minor (`x.y`).
-.source_version_match <- function(store, requested, ref) {
+.source_version_match <- function(store, requested, ref, builds = NULL) {
   retired <- store$pub_generation$retired
   .prune_assert_active(requested, retired, store$root)
-  versions <- unique(.get_source_index(store)$version)
+  versions <- union(.get_source_index(store)$version, builds)
   versions <- versions[!.prune_is_retired(versions, retired)]
   numbers <- numeric_version(sub("^v", "", versions), strict = FALSE)
   prefix <- as.integer(strsplit(requested, ".", fixed = TRUE)[[1L]])
@@ -1209,7 +1238,12 @@ projr_source <- function(
     names(remote) %||% character(),
     .source_stage_exclude
   )
-  remote <- remote[setdiff(inputs, .source_managed_files(label))]
+  managed <- .source_managed_files(label)
+  remote <- remote[setdiff(inputs, managed)]
+  # A license setting alone does not prove the archive held only a license.
+  if (length(managed) && setequal(names(verified), managed)) {
+    plan$managed <- managed
+  }
   if (!is.null(file_group)) {
     incoming <- names(remote) %||% character()
     allowed <- .source_receiver(source, label, candidates = incoming)
@@ -2136,6 +2170,7 @@ projr_source <- function(
     ) |>
       c(
         if (!is.null(plan$receiver)) list(receiver = as.list(plan$receiver)),
+        if (length(plan$managed)) list(managed = as.list(plan$managed)),
         if (!is.null(plan$source_key)) list(source_key = plan$source_key),
         if (!is.null(plan$download_selection)) {
           list(download_selection = plan$download_selection)

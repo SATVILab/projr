@@ -76,6 +76,57 @@ test_that("projr_source preserves inputs and the fetch record without a file lis
   })
 })
 
+test_that("projr_source repairs a stale empty fetch record at an exact pin", {
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$settings <- list(`cache-content` = TRUE)
+    config$directories$`raw-data`$license <- "CC-BY"
+    .yml_set(config)
+    projr_source(version = "0.2.0")
+    # Reproduce the old planner's record after syncing a missing list.
+    path <- ".projr/source/raw-data.json"
+    record <- jsonlite::read_json(path)
+    record$files <- record$written <- list()
+    cache <- .content_cache_record("source", record$source_key)
+    expect_true(file.exists(cache))
+    .content_cache_record_write(
+      cache,
+      list(files = list(), snapshot = record$snapshot)
+    )
+    jsonlite::write_json(record, path, auto_unbox = TRUE, null = "null")
+    unlink("inputs/x.txt")
+    writeLines("keep", "inputs/LICENSE")
+
+    expect_true(projr_source(version = "0.2.0"))
+    expect_identical(readLines("inputs/LICENSE"), "keep")
+    expect_identical(readLines("inputs/x.txt"), "a2")
+    expect_identical(names(.source_record_read("raw-data")$files), "x.txt")
+  })
+})
+
+test_that("an exact pin with only a managed license stays usable offline", {
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base, latest = c(LICENSE = "upstream"))
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$directories$`raw-data`$license <- "CC-BY"
+    .yml_set(config)
+    writeLines("keep", "inputs/LICENSE")
+    projr_source(version = "0.1.0")
+    projr_source(version = "0.2.0")
+    expect_identical(list.files("inputs"), "LICENSE")
+    local_mocked_bindings(.source_archive_resolve = function(...) {
+      stop("offline")
+    })
+    expect_true(projr_source(version = "0.2.0"))
+    expect_identical(readLines("inputs/LICENSE"), "keep")
+  })
+})
+
 test_that("projr_source syncs a verified empty file list", {
   base <- withr::local_tempdir()
   archive <- .test_source_archive(base)
@@ -93,6 +144,10 @@ test_that("projr_source syncs a verified empty file list", {
     expect_true(projr_source())
     expect_length(list.files("inputs"), 0L)
     expect_identical(.source_record_read("raw-data")$version, "v0.3.0")
+    local_mocked_bindings(.source_archive_resolve = function(...) {
+      stop("offline")
+    })
+    expect_true(projr_source(version = "0.3.0"))
   })
 })
 
@@ -100,21 +155,25 @@ test_that("projr_source fetches the selected GitHub project's historical file li
   skip_if(.is_test_cran())
   base <- withr::local_tempdir()
   withr::local_dir(base)
-  .test_local_github_releases("share", repo = "fixture/storage")
+  versions <- c("v0.1.0", "v0.2.0")
+  .test_local_github_releases(
+    paste0("share-", versions),
+    repo = "fixture/storage"
+  )
   archive <- .test_source_archive(base)
   store <- file.path(archive, "manifests")
-  .remote_write_manifest(
-    "github",
-    list(tag = "share"),
-    .manifest_store_read(store)
-  )
-  versions <- c("v0.1.0", "v0.2.0")
   for (version in versions) {
+    tag <- paste0("share-", version)
+    .remote_write_manifest(
+      "github",
+      list(tag = tag),
+      .manifest_store_read(store, version = version)
+    )
     withr::with_dir(file.path(archive, "raw-data", version), {
       utils::zip("data.zip", list.files(), flags = "-q")
       .gh_release_asset_upload_httr(
         "fixture/storage",
-        "share",
+        tag,
         "data.zip",
         asset_name = paste0("raw-data-", version, ".zip")
       )
@@ -124,7 +183,9 @@ test_that("projr_source fetches the selected GitHub project's historical file li
   yml <- list(
     directories = list(`raw-data` = list(path = "inputs")),
     remotes = list(
-      github = list(share = list(repo = "fixture/storage", tag = "share"))
+      github = list(
+        share = list(repo = "fixture/storage", tag = "share-@version")
+      )
     )
   )
   previous <- .test_github_request(function(req) {
@@ -151,11 +212,16 @@ test_that("projr_source fetches the selected GitHub project's historical file li
     }
     if (path %in% paste0(".projr/builds/", versions, ".json")) {
       version <- sub("[.]json$", "", basename(path))
+      if (version == "v0.3.0") {
+        yml$remotes$github$share$tag <- "share-v0.2.0"
+      }
       return(.test_github_response(200, list(version = version, yml = yml)))
     }
     response <- .test_github_response(200)
     file <- file.path(store, sub("^[.]projr/manifests/", "", path))
-    if (path == "_projr.yml") {
+    if (path == ".projr/BUILDLOG.md") {
+      response$body_raw <- charToRaw("#### v0.2.1: unchanged output")
+    } else if (path == "_projr.yml") {
       response$body_raw <- charToRaw(yaml::as.yaml(yml))
     } else if (startsWith(path, ".projr/manifests/") && file.exists(file)) {
       response$body_raw <- readBin(file, "raw", file.size(file))
@@ -182,6 +248,26 @@ test_that("projr_source fetches the selected GitHub project's historical file li
       expect_identical(record$version, "v0.1.0")
       expect_setequal(names(record$files), c("x.txt", "y.txt"))
     }
+
+    # This build recorded docs only. The selected directory last changed
+    # in v0.2.0 and is still served by that release.
+    versions <- c(versions, "v0.3.0")
+    .manifest_store_write(
+      data.frame(label = "docs", version = "v0.3.0", fn = "", hash = ""),
+      store,
+      legacy_path = NULL
+    )
+    for (pin in c("0.3", "0.3.0", "latest")) {
+      expect_true(projr_source(version = pin, cue = "always"))
+      expect_identical(readLines("inputs/x.txt"), "a2")
+      expect_identical(.source_record_read("raw-data")$version, "v0.3.0")
+    }
+    versions <- setdiff(versions, "v0.2.0")
+    yml$remotes$github$share$tag <- "share-v0.2.0"
+    expect_true(projr_source(version = "0.2", cue = "always"))
+    expect_identical(.source_record_read("raw-data")$version, "v0.2.1")
+    expect_error(projr_source(version = "0.4.0"), "no completed build matching")
+    expect_error(projr_source(version = "0.4"), "no completed build matching")
   })
 })
 

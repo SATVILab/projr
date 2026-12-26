@@ -277,9 +277,8 @@ projr_get_github <- function(
   }
   # A pin on build.source names a build in the input archive. The consumer's
   # own build log can have an unrelated entry with the same version number.
-  archive_version <- if (all_versions) version
-  # A direct project read needs its own pinned build record and file list.
-  if (all_versions && !is.null(remote)) {
+  archive_version <- if (all_versions && !is.null(remote)) version
+  if (!is.null(archive_version)) {
     version <- NULL
   }
   if (
@@ -362,8 +361,10 @@ projr_get_github <- function(
         version,
         label,
         workspace,
-        .gh_read_token(reads)
+        .gh_read_token(reads),
+        source_pin = all_versions && !is.null(version)
       )
+      if (all_versions) version <- producer$version
     } else {
       producer <- list(repo = repo)
     }
@@ -752,8 +753,18 @@ projr_get_github <- function(
       reads = reads
     ))
   }
-  .project_remote_with(
-    def,
+  .project_remote_with(def, {
+    if (all_versions && !is.null(version)) {
+      version <- .source_version_match(
+        list(store = .manifest_project_dir(), csv = .path_get("manifest.csv")),
+        version,
+        paste0("project:", title),
+        c(
+          .buildlog_versions(),
+          unlist(lapply(.buildlog_legacy_paths, .buildlog_legacy_versions))
+        )
+      )
+    }
     .get_resolve(
       "local",
       .path_get(),
@@ -765,7 +776,7 @@ projr_get_github <- function(
       all_versions = all_versions,
       reads = reads
     )
-  )
+  })
 }
 
 .get_archive_version <- function(source, workspace) {

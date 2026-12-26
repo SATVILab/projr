@@ -364,7 +364,7 @@
   source$select[[label]]$files <- NULL
   key <- .source_identity_key(source, label, version)
   record <- .content_cache_record_read(.content_cache_record("source", key))
-  if (is.null(record) || isTRUE(record$cas)) {
+  if (is.null(record) || isTRUE(record$cas) || .source_empty_mismatch(record)) {
     return(NULL)
   }
   paths <- .source_select(

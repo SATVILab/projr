@@ -675,8 +675,8 @@ projr_restore <- function(
   NULL
 }
 
-.buildlog_legacy_versions <- function(path) {
-  text <- .buildlog_read_legacy(path)
+.buildlog_legacy_versions <- function(path, read = .buildlog_read_legacy) {
+  text <- read(path)
   if (is.null(text)) {
     return(character())
   }
