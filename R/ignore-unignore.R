@@ -14,7 +14,9 @@
 #' another rule. The R helpers remove exact manual rules written by
 #' [projr_ignore_file_rbuild()] and [projr_ignore_dir_rbuild()] outside the
 #' managed section. Supply literal project-relative paths without wildcards,
-#' `./` or `../`. The R helpers leave the file unchanged if a selected path
+#' `./` or `../`. The combined and R helpers refuse paths with leading or
+#' trailing whitespace before editing either file.
+#' The R helpers leave the file unchanged if a selected path
 #' lacks a manual rule or its generated pattern is not fully literal.
 #' Review any remaining exclusions, including those on parent directories.
 #' Change managed rules through project settings. Check the source tarball
@@ -52,10 +54,10 @@
 #' unlink(dir, recursive = TRUE)
 projr_unignore_manual <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.is_chr(unignore)) {
+  if (!.unignore_valid_paths(unignore)) {
     return(invisible(FALSE))
   }
-  directory <- fs::is_dir(unignore) | endsWith(unignore, "/")
+  directory <- fs::is_dir(.path_get(unignore)) | endsWith(unignore, "/")
   projr_unignore_manual_file_git(unignore[!directory])
   projr_unignore_manual_dir_git(unignore[directory])
   .unignore_manual_rbuild(unignore, directory)
@@ -65,7 +67,7 @@ projr_unignore_manual <- function(unignore) {
 #' @export
 projr_unignore_manual_dir <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.is_chr(unignore)) {
+  if (!.unignore_valid_paths(unignore)) {
     return(invisible(FALSE))
   }
   projr_unignore_manual_dir_git(unignore)
@@ -76,7 +78,7 @@ projr_unignore_manual_dir <- function(unignore) {
 #' @export
 projr_unignore_manual_file <- function(unignore) {
   unignore <- setdiff(unignore, "")
-  if (!.is_chr(unignore)) {
+  if (!.unignore_valid_paths(unignore)) {
     return(invisible(FALSE))
   }
   projr_unignore_manual_file_git(unignore)
@@ -122,12 +124,16 @@ projr_unignore_manual_dir_rbuild <- function(unignore) {
   .unignore_manual_rbuild(unignore, directory = TRUE)
 }
 
+.unignore_valid_paths <- function(paths) {
+  .is_chr(paths) && !any(grepl("^[[:space:]]|[[:space:]]/*$", paths))
+}
+
 .unignore_manual_rbuild <- function(unignore, directory) {
   unignore <- setdiff(unignore, "")
-  if (!.is_chr(unignore)) {
+  if (!.unignore_valid_paths(unignore)) {
     return(invisible(FALSE))
   }
-  paths <- trimws(sub("/+$", "", unignore))
+  paths <- sub("/+$", "", unignore)
   # R lists package files using canonical relative paths. glob2rx can
   # also leave active regex operators in a rule.
   exact <- utils::glob2rx(paths)

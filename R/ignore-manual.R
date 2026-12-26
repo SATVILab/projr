@@ -75,18 +75,11 @@ projr_ignore <- function(ignore, force_create = TRUE) {
   if (!.is_chr(ignore)) {
     return(invisible(FALSE))
   }
-  ignore_file <- ignore[fs::is_file(ignore)]
-  ignore_dir <- ignore[fs::is_dir(ignore)] |>
-    c(ignore[grepl("/$", ignore)]) |>
-    unique()
-  ignore_nonexistent <- setdiff(
-    ignore,
-    c(ignore_file, ignore_dir)
-  )
-  projr_ignore_file_git(c(ignore_file, ignore_nonexistent), force_create)
-  projr_ignore_dir_git(ignore_dir, force_create)
-  projr_ignore_file_rbuild(c(ignore_file, ignore_nonexistent), force_create)
-  projr_ignore_dir_rbuild(ignore_dir, force_create)
+  directory <- fs::is_dir(.path_get(ignore)) | endsWith(ignore, "/")
+  projr_ignore_file_git(ignore[!directory], force_create)
+  projr_ignore_dir_git(ignore[directory], force_create)
+  projr_ignore_file_rbuild(ignore[!directory], force_create)
+  projr_ignore_dir_rbuild(ignore[directory], force_create)
 }
 
 #' @rdname projr_ignore

@@ -398,7 +398,8 @@ test_that("manual R package exclusions are removed only for literal paths", {
       "^mydir2/"
     )
     writeLines(lines, path)
-    expect_true(projr_unignore_manual_file_rbuild("  myfile.txt///"))
+    expect_false(projr_unignore_manual_file_rbuild("  myfile.txt///"))
+    expect_true(projr_unignore_manual_file_rbuild("myfile.txt///"))
     expect_true(projr_unignore_manual_dir_rbuild("mydir///"))
     expect_identical(readLines(path), c("^other$", markers, "^mydir2/"))
     expect_false(projr_unignore_manual_dir_rbuild("managed"))
@@ -469,6 +470,24 @@ test_that("R CMD build includes files restored by manual package helpers", {
     expect_true(projr_unignore_manual_file_rbuild("inst/notes.txt"))
     expect_true(projr_unignore_manual_dir_rbuild("inst/extras"))
     expect_true(all(targets %in% build()))
+
+    if (nzchar(Sys.which("git"))) {
+      processx::run("git", c("init", "--quiet"))
+      dir.create("other")
+      ignored <- function() {
+        processx::run(
+          "git",
+          c("check-ignore", "--quiet", "--", "inst/notes.txt"),
+          error_on_status = FALSE
+        )$status
+      }
+      withr::with_dir("other", projr_ignore("inst"))
+      expect_identical(ignored(), 0L)
+      expect_false(any(targets %in% build()))
+      withr::with_dir("other", expect_true(projr_unignore_manual("inst")))
+      expect_identical(ignored(), 1L)
+      expect_true(all(targets %in% build()))
+    }
   })
 })
 
@@ -857,5 +876,23 @@ test_that("manual package rule removal preserves mixed endings between duplicate
       readBin(".Rbuildignore", "raw", 100L),
       charToRaw("^keep$\n")
     )
+  })
+})
+
+test_that("whitespace never selects another file for unignoring", {
+  skip_on_os("windows")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, force = TRUE, quiet = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    dir.create("inst")
+    file.create("inst/file.txt", "inst/file.txt ")
+    projr_ignore_file("inst/file.txt")
+    rules <- function() lapply(c(".gitignore", ".Rbuildignore"), readLines)
+    before <- rules()
+    expect_false(projr_unignore_manual_file_rbuild("inst/file.txt "))
+    expect_false(projr_unignore_manual_file("inst/file.txt "))
+    expect_false(projr_unignore_manual(c("inst/file.txt", "inst/file.txt ")))
+    expect_false(projr_unignore_manual_dir("inst /"))
+    expect_identical(rules(), before)
   })
 })

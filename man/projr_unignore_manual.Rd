@@ -47,7 +47,9 @@ R combines all exclusions in \code{.Rbuildignore}. An exception cannot override
 another rule. The R helpers remove exact manual rules written by
 \code{\link[=projr_ignore_file_rbuild]{projr_ignore_file_rbuild()}} and \code{\link[=projr_ignore_dir_rbuild]{projr_ignore_dir_rbuild()}} outside the
 managed section. Supply literal project-relative paths without wildcards,
-\verb{./} or \verb{../}. The R helpers leave the file unchanged if a selected path
+\verb{./} or \verb{../}. The combined and R helpers refuse paths with leading or
+trailing whitespace before editing either file.
+The R helpers leave the file unchanged if a selected path
 lacks a manual rule or its generated pattern is not fully literal.
 Review any remaining exclusions, including those on parent directories.
 Change managed rules through project settings. Check the source tarball
