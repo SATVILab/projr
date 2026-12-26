@@ -849,6 +849,14 @@ projr_source <- function(
         "{ref} last published {from} in {label_version}; using it for build {version}."
       )
     }
+    # A prefix pin or an unchanged label can select an earlier snapshot.
+    # Read it from the same GitHub commit as the producer's index.
+    producer <- resolved$producer
+    if (
+      !is.null(producer$fetch_snapshot) && label_version != producer$version
+    ) {
+      producer$fetch_snapshot(label_version, from)
+    }
     key <- if (grepl("^v[0-9]+[.][0-9]+[.][0-9]+$", version)) {
       .source_identity_key(source, label, version)
     }
@@ -1149,6 +1157,19 @@ projr_source <- function(
       }
     } else {
       .restore_build_snapshot(store$store, store$csv, from, version)
+    }
+    # Only a verified empty file list can justify removing every input.
+    if (is.null(snapshot$files)) {
+      stop(
+        "build.source: ",
+        ref,
+        " has no complete snapshot for ",
+        from,
+        " in build ",
+        version,
+        ".",
+        call. = FALSE
+      )
     }
     if (!isTRUE(plan$cas)) {
       plan$snapshot <- snapshot$id

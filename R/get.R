@@ -278,7 +278,8 @@ projr_get_github <- function(
   # A pin on build.source names a build in the input archive. The consumer's
   # own build log can have an unrelated entry with the same version number.
   archive_version <- if (all_versions) version
-  if (all_versions) {
+  # A direct project read needs its own pinned build record and file list.
+  if (all_versions && !is.null(remote)) {
     version <- NULL
   }
   if (

@@ -287,6 +287,7 @@
     if (grepl("^v?[0-9]+([.][0-9]+)*$", value)) version <- .version_v_add(value)
   }
   metadata <- NULL
+  fetch_snapshot <- NULL
   if (!is.null(version)) {
     store <- file.path(workspace, "producer", "manifests")
     csv <- file.path(workspace, "producer", "manifest.csv")
@@ -324,12 +325,16 @@
         fetch(file.path(dir, "versions.csv"))
       }
       index <- .manifest_store_index(store, label)
-      index <- index[index$version == version, , drop = FALSE]
-      if (nrow(index)) {
-        for (file in .remote_manifest_snapshots(index)) {
-          fetch(file)
+      fetch_snapshot <- function(version, label = NULL) {
+        keep <- index$version == version
+        if (!is.null(label)) {
+          keep <- keep & index$label %in% label
+        }
+        for (file in .remote_manifest_snapshots(index[keep, , drop = FALSE])) {
+          if (!file.exists(file.path(store, file))) fetch(file)
         }
       }
+      fetch_snapshot(version)
     } else {
       legacy <- read("manifest.csv")
       if (!is.null(legacy)) writeBin(charToRaw(legacy), csv)
@@ -340,6 +345,7 @@
     repo = repo,
     read = read,
     metadata = metadata,
+    fetch_snapshot = fetch_snapshot,
     head = paste0("ref: refs/heads/", branch),
     yml = yml,
     record = record,

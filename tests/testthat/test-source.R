@@ -51,6 +51,140 @@
   .source_install(.source_plan(workspace))
 }
 
+test_that("projr_source preserves inputs and the fetch record without a file list", {
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    projr_source(version = "0.1.0")
+    tracked <- c("inputs/x.txt", "inputs/y.txt", ".projr/source/raw-data.json")
+    before <- tools::md5sum(tracked)
+    expect_false(anyNA(before))
+    store <- file.path(archive, "manifests")
+    index <- .manifest_store_index(store, "raw-data")
+    latest <- index[index$version == "v0.2.0", , drop = FALSE]
+    expect_true(file.remove(file.path(
+      store,
+      .remote_manifest_snapshots(latest)
+    )))
+
+    expect_error(
+      projr_source(),
+      "no complete snapshot for raw-data in build v0.2.0"
+    )
+    expect_identical(tools::md5sum(tracked), before)
+  })
+})
+
+test_that("projr_source syncs a verified empty file list", {
+  base <- withr::local_tempdir()
+  archive <- .test_source_archive(base)
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    projr_source(version = "0.1.0")
+    expect_setequal(list.files("inputs"), c("x.txt", "y.txt"))
+    .manifest_store_write(
+      data.frame(label = "raw-data", version = "v0.3.0", fn = "", hash = ""),
+      file.path(archive, "manifests"),
+      legacy_path = NULL
+    )
+    writeLines("v0.3.0", file.path(archive, "VERSION"))
+
+    expect_true(projr_source())
+    expect_length(list.files("inputs"), 0L)
+    expect_identical(.source_record_read("raw-data")$version, "v0.3.0")
+  })
+})
+
+test_that("projr_source fetches the selected GitHub project's historical file list", {
+  skip_if(.is_test_cran())
+  base <- withr::local_tempdir()
+  withr::local_dir(base)
+  .test_local_github_releases("share", repo = "fixture/storage")
+  archive <- .test_source_archive(base)
+  store <- file.path(archive, "manifests")
+  .remote_write_manifest(
+    "github",
+    list(tag = "share"),
+    .manifest_store_read(store)
+  )
+  versions <- c("v0.1.0", "v0.2.0")
+  for (version in versions) {
+    withr::with_dir(file.path(archive, "raw-data", version), {
+      utils::zip("data.zip", list.files(), flags = "-q")
+      .gh_release_asset_upload_httr(
+        "fixture/storage",
+        "share",
+        "data.zip",
+        asset_name = paste0("raw-data-", version, ".zip")
+      )
+    })
+  }
+
+  yml <- list(
+    directories = list(`raw-data` = list(path = "inputs")),
+    remotes = list(
+      github = list(share = list(repo = "fixture/storage", tag = "share"))
+    )
+  )
+  previous <- .test_github_request(function(req) {
+    if (!grepl("/repos/fixture/producer/", req$url, fixed = TRUE)) {
+      return(previous(req))
+    }
+    path <- sub(".*/repos/fixture/producer/", "", sub("[?].*$", "", req$url))
+    sha <- strrep("a", 40L)
+    if (path == "commits/main") {
+      return(.test_github_response(200, list(sha = sha)))
+    }
+    if (!startsWith(path, "contents/")) {
+      return(.test_github_response(404))
+    }
+    expect_identical(.test_url_query(req$url, "ref"), sha)
+    path <- sub("^contents/", "", path)
+    if (path == ".projr/builds") {
+      return(.test_github_response(
+        200,
+        lapply(versions, function(v) {
+          list(name = paste0(v, ".json"), type = "file")
+        })
+      ))
+    }
+    if (path %in% paste0(".projr/builds/", versions, ".json")) {
+      version <- sub("[.]json$", "", basename(path))
+      return(.test_github_response(200, list(version = version, yml = yml)))
+    }
+    response <- .test_github_response(200)
+    file <- file.path(store, sub("^[.]projr/manifests/", "", path))
+    if (path == "_projr.yml") {
+      response$body_raw <- charToRaw(yaml::as.yaml(yml))
+    } else if (startsWith(path, ".projr/manifests/") && file.exists(file)) {
+      response$body_raw <- readBin(file, "raw", file.size(file))
+    } else {
+      return(.test_github_response(404))
+    }
+    response
+  })
+
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$remotes <- list(
+      project = list(upstream = list(repo = "fixture/producer@main"))
+    )
+    .yml_set(config)
+    for (pin in c("0.1.0", "0.1")) {
+      projr_source()
+      expect_identical(readLines("inputs/x.txt"), "a2")
+      expect_true(projr_source(version = pin))
+      expect_identical(readLines("inputs/x.txt"), "a")
+      expect_identical(readLines("inputs/y.txt"), "b")
+      record <- .source_record_read("raw-data")
+      expect_identical(record$version, "v0.1.0")
+      expect_setequal(names(record$files), c("x.txt", "y.txt"))
+    }
+  })
+})
+
 test_that("both fetch entry points ignore abandoned stages in otherwise empty inputs", {
   base <- withr::local_tempdir()
   original <- "nested/.projr-source-abandoned/original.txt"
