@@ -238,7 +238,11 @@ test_that("an unreadable input subtree cannot empty a latest archive", {
   })
 })
 
-.test_latest_bucket <- function(env = parent.frame(), git = FALSE) {
+.test_latest_bucket <- function(
+  env = parent.frame(),
+  git = FALSE,
+  cache = NULL
+) {
   fake <- .test_hf_fake(env)
   project <- .test_hf_project(
     list(
@@ -251,6 +255,9 @@ test_that("an unreadable input subtree cannot empty a latest archive", {
   config <- yaml::read_yaml("_projr.yml")
   config$build$dest$hub$content <- "raw-data"
   config$build[["r-packages"]] <- list(snapshot = FALSE)
+  if (!is.null(cache)) {
+    config$directories$cache <- list(path = cache, projr = TRUE)
+  }
   if (git) {
     config$build$git <- list(commit = TRUE, push = FALSE)
   }
@@ -380,6 +387,44 @@ test_that("a file fitting only its original path fails before claiming a bucket"
   )
   expect_identical(fake$head, before)
   expect_false(".projr/publish.json" %in% fake$files())
+})
+
+test_that("overlong staged paths cannot collide or lock a bucket", {
+  skip_if(.is_test_cran())
+  skip_if_not(Sys.info()[["sysname"]] == "Linux")
+  limit <- path_byte_limit_cpp()
+  skip_if_not(limit == 4096)
+  cache <- paste(rep(strrep("c", 199), 18), collapse = "/")
+  fake <- .test_latest_bucket(cache = cache)
+  stage <- .path_resolve_root(.dir_get_staging(profile = NULL))
+  dirs <- paste(rep(strrep("x", 167), 2), collapse = "/")
+  prefix <- file.path(stage, "p-abcdefgh", dirs, "")
+  room <- limit - 1L - nchar(prefix, type = "bytes")
+  skip_if(room < 1L || room > 253L, "Unusual temporary directory length")
+  name <- file.path(dirs, strrep("y", room))
+  dir.create(file.path("_raw_data", dirs), recursive = TRUE)
+  path <- file.path("_raw_data", name)
+  writeLines("fits", path)
+  expect_true(projr_build_patch("Boundary", project = getwd()))
+  before <- fake$head
+
+  # The two targets differ only in the byte that would be truncated.
+  writeLines("one", paste0(path, "a"))
+  writeLines("two", paste0(path, "b"))
+  expect_no_warning(expect_error(
+    projr_build_patch("Too long", project = getwd()),
+    "path limit.*4095.*4096"
+  ))
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
+  restored <- projr_get(
+    "hf",
+    remote = "hub",
+    label = "raw-data",
+    out = withr::local_tempdir()
+  )
+  expect_identical(readLines(file.path(restored[["raw-data"]], name)), "fits")
+  expect_identical(readLines(file.path(restored[["raw-data"]], "a.txt")), "a")
 })
 
 test_that("generated package staging is checked before claiming a bucket", {

@@ -1,4 +1,4 @@
-test_that("long paths are checked only on Windows without long-path support", {
+test_that("the Windows character limits apply only without long-path support", {
   withr::local_envvar(PROJR_CHECK_PATH_LENGTH = NA)
   file <- file.path(withr::local_tempdir(), strrep("a", 200), strrep("b", 60))
   local_mocked_bindings(.is_windows = function() FALSE)
@@ -19,6 +19,19 @@ test_that("long paths are checked only on Windows without long-path support", {
   withr::local_envvar(PROJR_CHECK_PATH_LENGTH = NA)
   local_mocked_bindings(.path_long_registry = function() TRUE)
   expect_identical(.path_long_ok(), getRversion() >= "4.2.0")
+})
+
+test_that("Unix path limits count bytes and reserve the terminating null", {
+  skip_on_os("windows")
+  skip_if_not(l10n_info()[["UTF-8"]])
+  limit <- path_byte_limit_cpp()
+  skip_if_not(is.finite(limit))
+  prefix <- strrep("a", limit - 2L)
+  expect_true(.path_assert_length(paste0(prefix, "b")))
+  expect_error(
+    .path_assert_length(paste0(prefix, intToUtf8(233L))),
+    "path limit"
+  )
 })
 
 test_that("staging folders have short names", {

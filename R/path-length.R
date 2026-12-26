@@ -1,5 +1,5 @@
-# Windows path length
-# ===================
+# Path length
+# ===========
 #
 # Without long-path support, Windows rejects a file path of 260 characters or
 # more (259 usable, as the limit counts the terminating null) and a directory
@@ -9,7 +9,26 @@
 
 # Stop if a planned file, or the directory holding it, is too long.
 .path_assert_length <- function(paths) {
-  if (!length(paths) || .path_long_ok()) {
+  if (!length(paths)) {
+    return(invisible(TRUE))
+  }
+  if (.path_long_ok()) {
+    # A Unix path can be truncated during expansion. Measure the literal
+    # names first so distinct transfer targets cannot collapse to one path.
+    if (.Platform$OS.type != "windows") {
+      limit <- path_byte_limit_cpp()
+      longest <- max(nchar(paths, type = "bytes"), 0L, na.rm = TRUE)
+      if (longest >= limit) {
+        stop(
+          "Planned path exceeds the host path limit of ",
+          limit - 1L,
+          " usable bytes. The longest path has ",
+          longest,
+          " bytes. Shorten the directory or file names.",
+          call. = FALSE
+        )
+      }
+    }
     return(invisible(TRUE))
   }
   # fs refuses paths at the limit on Windows, so make them absolute with base R.

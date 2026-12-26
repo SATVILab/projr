@@ -34,6 +34,13 @@ extern "C" SEXP _projr_claim_file_create(SEXP paths, SEXP contents) {
   END_CPP11
 }
 // dir-walk.cpp
+double path_byte_limit_cpp();
+extern "C" SEXP _projr_path_byte_limit_cpp() {
+  BEGIN_CPP11
+    return cpp11::as_sexp(path_byte_limit_cpp());
+  END_CPP11
+}
+// dir-walk.cpp
 cpp11::list dir_walk_cpp(cpp11::strings root, cpp11::strings prune, bool utf8_locale);
 extern "C" SEXP _projr_dir_walk_cpp(SEXP root, SEXP prune, SEXP utf8_locale) {
   BEGIN_CPP11
@@ -94,6 +101,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_projr_hash_files_cpp",      (DL_FUNC) &_projr_hash_files_cpp,      3},
     {"_projr_manifest_file_bytes", (DL_FUNC) &_projr_manifest_file_bytes, 3},
     {"_projr_manifest_file_order", (DL_FUNC) &_projr_manifest_file_order, 2},
+    {"_projr_path_byte_limit_cpp", (DL_FUNC) &_projr_path_byte_limit_cpp, 0},
     {"_projr_sha256_stream_cpp",   (DL_FUNC) &_projr_sha256_stream_cpp,   3},
     {"_projr_split_hash_cpp",      (DL_FUNC) &_projr_split_hash_cpp,      5},
     {NULL, NULL, 0}
