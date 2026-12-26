@@ -467,8 +467,12 @@ test_that("explicit restore uses the loaded projr and keeps the member library f
             "  stopifnot(requireNamespace('pak', quietly = TRUE))"
           },
           "  writeLines(.libPaths()[1], 'restored')",
-          "  dir.create('packages')",
-          "  .libPaths(c('packages', .libPaths()), include.site = FALSE)",
+          "  lib <- renv::paths$library(project = getwd())",
+          "  stopifnot(normalizePath(lib) %in% normalizePath(.libPaths()))",
+          "  stopifnot(!any(.Library.site %in% .libPaths()))",
+          "  renv::restore(project = getwd(), library = lib, lockfile = 'renv.lock', prompt = FALSE)",
+          "  .libPaths(c(lib, .libPaths()))",
+          "  stopifnot(any(.Library.site %in% .libPaths()))",
           "}",
           "projr_build_dev <- function(...) {",
           "  writeLines('driver', 'built')",
@@ -503,11 +507,22 @@ test_that("explicit restore uses the loaded projr and keeps the member library f
     ),
     file.path(member, ".Rprofile")
   )
+  # The shared restore target starts on the caller's path only. The member
+  # explicitly excludes site libraries, which .libPaths adds back by default.
+  withr::local_envvar(c(RENV_PATHS_LIBRARY = withr::local_tempdir()))
+  target <- renv::paths$library(project = member)
+  dir.create(target, recursive = TRUE)
+  writeLines(
+    sprintf('{"R":{"Version":"%s"},"Packages":{}}', getRversion()),
+    file.path(member, "renv.lock")
+  )
+  site <- withr::local_tempdir()
   launch <- .comp_build_project
   environment(launch) <- baseenv()
   callr::r(
-    function(launch, member, driver, other) {
-      .libPaths(c(other, .libPaths()))
+    function(launch, member, driver, other, target, site) {
+      Sys.setenv(R_LIBS_SITE = site)
+      .libPaths(c(other, target, .libPaths()), include.site = FALSE)
       loadNamespace("projr", lib.loc = driver)
       .r_interpreter <- function(...) {
         list(rscript = file.path(R.home("bin"), "Rscript"))
@@ -517,13 +532,13 @@ test_that("explicit restore uses the loaded projr and keeps the member library f
       stopifnot(identical(readLines(file.path(member, "built")), "member"))
       launch(member, "dev", NULL, restore = TRUE)
     },
-    args = list(launch, member, driver, other)
+    args = list(launch, member, driver, other, target, site)
   )
   expect_identical(readLines(file.path(member, "built")), "driver")
   paths <- readLines(file.path(member, "paths"))
   expect_identical(
     normalizePath(paths),
-    normalizePath(c(file.path(member, "packages"), member, other, .Library))
+    normalizePath(c(target, member, other, .Library))
   )
   expect_identical(
     readLines(file.path(member, "inherited")),
