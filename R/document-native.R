@@ -473,7 +473,8 @@
   on.exit(if (!complete) restore())
   # Selected chapters can retain additional notebooks in book appendices.
   notebooks <- if (
-    length(scripts) && !identical(.yml_quarto_get_project_type(), "book")
+    length(scripts) &&
+      !identical(.build_quarto_project_config(profile)$project$type, "book")
   ) {
     scripts[tolower(tools::file_ext(scripts)) == "ipynb"]
   } else {

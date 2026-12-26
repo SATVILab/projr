@@ -19,18 +19,36 @@
   local <- .path_get(c("_quarto.yml.local", "_quarto.yaml.local"))
   local <- utils::head(local[file.exists(local)], 1L)
   settings <- .yml_get(NULL)[["quarto-project"]]
-  defaults <- if (length(local)) .quarto_read(local)$profile$default
-  profile <- profile %||%
-    .env_profile_get_quarto() %||%
-    defaults %||%
-    settings$profile$default %||%
-    base$profile$default
+  # Quarto reads root metadata before choosing profiles. Profile files
+  # themselves do not supply further project metadata includes.
+  root <- .quarto_merge(base, settings)
+  includes <- c(
+    root[["metadata-file"]],
+    unlist(root[["metadata-files"]], use.names = FALSE)
+  )
+  layers <- list()
+  if (length(includes)) {
+    files <- .path_resolve_root(includes)
+    files <- unique(files[file.exists(files)])
+    layers <- stats::setNames(lapply(files, .quarto_read), files)
+  }
+  native <- .quarto_native(list(base = base, layers = layers))
+  selection <- .quarto_merge(native, settings)$profile
+  if (!length(profile)) {
+    profile <- .env_profile_get_quarto()
+  }
+  if (!length(profile) && length(local)) {
+    profile <- .quarto_read(local)$profile$default
+  }
+  if (!length(profile)) {
+    profile <- selection$default
+  }
   profiles <- trimws(unlist(strsplit(
     unlist(profile, use.names = FALSE) %||% character(),
     ",",
     fixed = TRUE
   )))
-  groups <- settings$profile$group %||% base$profile$group
+  groups <- selection$group
   if (length(groups) && is.character(groups[[1L]])) {
     groups <- list(groups)
   }
@@ -49,18 +67,8 @@
     paths <- c(paths, utils::head(files[file.exists(files)], 1L))
   }
   paths <- unique(c(paths, local))
-  layers <- stats::setNames(lapply(paths, .quarto_read), paths)
-  includes <- settings[["metadata-files"]] %||%
-    unlist(
-      lapply(c(list(base), layers), `[[`, "metadata-files"),
-      use.names = FALSE
-    )
-  if (length(includes)) {
-    files <- .path_resolve_root(unlist(includes, use.names = FALSE))
-    files <- unique(files[file.exists(files)])
-    layers <- c(layers, stats::setNames(lapply(files, .quarto_read), files))
-  }
-  list(base = base, layers = layers, settings = settings)
+  layers <- c(layers, stats::setNames(lapply(paths, .quarto_read), paths))
+  list(base = base, layers = layers, settings = settings, local = local)
 }
 
 .quarto_merge <- function(base, settings) {
@@ -130,9 +138,13 @@
   }
   switch(
     config$project$type %||% "default",
-    book = list(
-      book = list(chapters = .quarto_chapters(config$book$chapters, scripts))
-    ),
+    book = {
+      appendices <- unlist(config$book$appendices, use.names = FALSE)
+      chapters <- scripts[!.build_path_excluded(scripts, appendices)]
+      list(
+        book = list(chapters = .quarto_chapters(config$book$chapters, chapters))
+      )
+    },
     manuscript = {
       article <- config$manuscript$article
       if (!length(article) || !article %in% scripts) {
@@ -178,16 +190,24 @@
   settings <- .quarto_merge(layers$settings, .quarto_selection(config, scripts))
   for (path in names(layers$layers)) {
     layer <- layers$layers[[path]]
-    remaining <- .quarto_without(layer, settings)
+    # The local default selected the active profiles before this overlay.
+    # Removing it here could make Quarto render a different profile.
+    overrides <- settings
+    if (path %in% layers$local) {
+      overrides$profile <- NULL
+    }
+    remaining <- .quarto_without(layer, overrides)
     if (!identical(layer, remaining)) {
       restore(save = as.character(fs::path_real(path)))
       .quarto_write(remaining, path)
     }
   }
   path <- .path_get("_quarto.yml")
-  if (!file.exists(path)) {
-    restore(save = as.character(path))
+  # A pre-build hook may have created the file since the initial backup.
+  if (file.exists(path) || fs::is_link(path)) {
+    path <- fs::path_real(path)
   }
+  restore(save = as.character(path))
   .quarto_write(.quarto_merge(layers$base, settings), path)
 }
 

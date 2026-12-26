@@ -245,7 +245,14 @@
       if (file.exists(.path_get("index.qmd"))) "index.qmd" else "index.ipynb"
     return(as.character(.path_resolve_root(c(article, notebooks))))
   }
-  if (length(render) && !identical(yml$project$type, "book")) {
+  if (!is.null(yml$project$render) && !identical(yml$project$type, "book")) {
+    if (!length(render)) {
+      return(character())
+    }
+    # A bare filename glob matches at any depth in Quarto. A leading
+    # directory (including ./) anchors the pattern to the project root.
+    bare <- !grepl("/", render, fixed = TRUE) & grepl("[*?]", render)
+    render[bare] <- sub("^(!?)", "\\1**/", render[bare])
     defaults <- yml
     defaults$project$render <- NULL
     candidates <- if (any(grepl("**", render, fixed = TRUE))) {
