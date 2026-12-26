@@ -1554,11 +1554,11 @@ treats the destination as empty for comparison.</td>
 </tr>
 <tr class="odd">
 <td><code>send.split</code></td>
-<td>GitHub only: caps each label’s archive by <code>max-size</code> and
-<code>max-files</code>, uploading larger archives as
-<code>-partNNofMM.zip</code> parts. A directory-label key overrides the
-settings for that label (<code>false</code> turns it off). Off by
-default. See <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
+<td>GitHub and Zenodo. Caps each label’s parts by <code>max-size</code>
+and <code>max-files</code>. Oversized files are split into binary chunks
+and restored automatically. A directory-label key overrides the settings
+for that label (<code>false</code> turns it off). Off by default. See
+<code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</td>
 </tr>
 <tr class="even">
 <td><code>send.strategy</code></td>

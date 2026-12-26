@@ -269,13 +269,17 @@ member assets, so readers name members as before; writes go through
 of `.pub_write()`. Never upload or delete a member by name. Separate
 legacy assets are read until the first bundle write and removed by the
 next one. The directory label `projr` is reserved. The `split` send
-option (GitHub only, `R/remote-github-split.R`) uploads an archive as
-`-partNNofMM.zip` parts; listings group a complete set back into one
-virtual asset (`.gh_parts_group()`) whose download merges the parts. A
-local latest destination with `path-append-label: false` shares its root
-with release metadata. Preserve that metadata across payload purges.
-Confirm an empty build from the destination’s `VERSION` and matching
-directory snapshot before clearing local files on restore.
+option for GitHub and Zenodo (`R/remote-github-split.R`) packs whole
+files into numbered ZIP parts. For a file that exceeds `max-size` with
+ZIP overhead, stream numbered `.bin` parts followed by the UTF-8 path in
+`.path` parts. Group a complete set into one virtual asset
+(`.gh_parts_group()`). Join and verify the files in private staging.
+Avoid repacking large files into a single ZIP because R can truncate
+members of 4 GiB or more. A local latest destination with
+`path-append-label: false` shares its root with release metadata.
+Preserve that metadata across payload purges. Confirm an empty build
+from the destination’s `VERSION` and matching directory snapshot before
+clearing local files on restore.
 
 Use
 [`projr_restore()`](https://satvilab.github.io/projr/reference/projr_restore.md)
