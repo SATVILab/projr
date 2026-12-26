@@ -229,6 +229,18 @@
       last
     )
   }
+  # A directory refresh and appended exceptions can move the manual tail
+  # away from both ends. Align it on the managed block's end marker.
+  old_end <- grep(match_str_bottom, old, useBytes = TRUE)
+  new_end <- grep(match_str_bottom, file_vec, useBytes = TRUE)
+  if (length(old_end) == 1L && length(new_end) == 1L) {
+    from <- old_end:length(old)
+    to <- from - old_end + new_end
+    if (max(to) < length(file_vec) && identical(old[from], file_vec[to])) {
+      keep <- nzchar(endings[from])
+      result[to[keep]] <- lines[from[keep]]
+    }
+  }
   if (first && first < length(result) && endings[first] == "") {
     result[first] <- paste0(result[first], eol)
   }

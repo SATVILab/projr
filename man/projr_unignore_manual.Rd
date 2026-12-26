@@ -58,6 +58,8 @@ managed section. Supply literal project-relative paths without wildcards,
 trailing whitespace before editing either file.
 The R helpers leave the file unchanged if a selected path
 lacks a manual rule or its generated pattern is not fully literal.
+R matches exclusions without regard to case. Removing a single rule can
+include every case variant of a file or directory name in the source package.
 Review any remaining exclusions, including those on parent directories.
 Change managed rules through project settings. Check the source tarball
 from \verb{R CMD build} to confirm inclusion, since R also applies built-in

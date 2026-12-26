@@ -462,6 +462,12 @@ test_that("R CMD build includes files restored by manual package helpers", {
       utils::untar(file.path(work, "fixture_1.0.0.tar.gz"), list = TRUE)
     }
     targets <- c("fixture/inst/notes.txt", "fixture/inst/extras/notes.txt")
+    if (!file.exists("inst/Notes.txt")) {
+      dir.create("inst/Extras")
+      variants <- c("inst/Notes.txt", "inst/Extras/notes.txt")
+      file.create(variants)
+      targets <- c(targets, paste0("fixture/", variants))
+    }
     projr_ignore_file_rbuild("inst/notes.txt")
     projr_ignore_dir_rbuild("inst/extras")
     before <- build()
@@ -1018,9 +1024,11 @@ test_that("Git exceptions override later exclusions without rewriting manual rul
     paths <- c("report.csv", "reports/")
     projr_ignore(paths)
     bytes <- function() readBin(".gitignore", "raw", file.size(".gitignore"))
-    manual <- charToRaw("!/report.csv\r\n!reports/**\n!other.csv\r\n*.csv\n")
+    manual <- charToRaw(
+      "!/report.csv\r\n!reports/**\n!other.csv\r\n*.csv\n# manual\r\n"
+    )
     writeBin(c(bytes(), manual), ".gitignore")
-    before <- bytes()
+    writeLines("directories: {output: {path: _result}}", "_projr.yml")
     visible <- function() {
       processx::run(
         "git",
@@ -1033,7 +1041,8 @@ test_that("Git exceptions override later exclusions without rewriting manual rul
     expect_true(projr_unignore_manual_file_git("!other.csv"))
     expect_identical(visible(), "other.csv\nreport.csv\nreports/table.csv\n")
     after <- bytes()
-    expect_identical(after[seq_along(before)], before)
+    expect_match(rawToChar(after), rawToChar(manual), fixed = TRUE)
+    expect_match(rawToChar(after), "_result", fixed = TRUE)
     projr_unignore_manual(paths)
     projr_unignore_manual_file_git("!other.csv")
     projr_unignore_manual_dir_git("reports")
