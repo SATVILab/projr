@@ -49,7 +49,7 @@
     on.exit(.pub_state$generated <- previous, add = TRUE)
     for (label in .dest_manifest_labels(plan, generated = TRUE)) {
       path <- .pub_payload_dir(label, staged = FALSE, create = FALSE)
-      .pub_check_transfer(path, label, .pub_manifest_files(path, label))
+      .pub_check_transfer(path, label, .pub_manifest_files(path, label), plan)
     }
   }
   completed <- character()

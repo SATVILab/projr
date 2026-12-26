@@ -1109,3 +1109,50 @@ test_that("latest sync preserves unrelated numbered binaries and literal tilde p
     expect_identical(readBin(small, "raw", 4), as.raw(1:3))
   })
 })
+
+test_that("only ordinary destinations stage transfers of a shared split label", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  repo <- "fixture/destination"
+  .test_local_github_releases(
+    "published",
+    repo = repo,
+    checkout_repo = "fixture/source"
+  )
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(
+      share = list(content = "raw-data", split = list(`max-files` = 1L))
+    )
+    config$remotes$github <- list(share = list(repo = repo, tag = "published"))
+    .yml_set(config)
+    dir <- config$directories[["raw-data"]]$path
+    fs::dir_create(dir)
+    writeLines("first", file.path(dir, "x"))
+    writeLines("second", file.path(dir, "y"))
+    stage <- .pub_transfer_stage
+    stages <- 0L
+    local_mocked_bindings(.pub_transfer_stage = function() {
+      stages <<- stages + 1L
+      stage()
+    })
+    expect_true(projr_build_patch("Split", project = project))
+    expect_identical(stages, 0L)
+    assets <- .gh_read_release_all(repo, "published", NULL)$assets
+    expect_equal(sum(grepl("part0[12]of02[.]zip$", names(assets))), 2L)
+
+    archive <- withr::local_tempdir()
+    config$remotes$local <- list(
+      copy = list(path = archive, structure = "latest")
+    )
+    config$build$dest$copy <- list(content = "raw-data")
+    .yml_set(config)
+    writeLines("changed", file.path(dir, "x"))
+    expect_true(projr_build_patch("Both", project = project))
+    # One preflight probe and one copy for the local upload.
+    expect_identical(stages, 2L)
+    expect_identical(readLines(file.path(archive, "raw-data/x")), "changed")
+  })
+})

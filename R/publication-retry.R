@@ -163,9 +163,33 @@
   .dir_create_private("p-", root)
 }
 
-.pub_check_transfer <- function(path, label, rows) {
+.pub_split_transfer <- function(
+  type,
+  label,
+  split = getOption("projr.github.split")
+) {
+  type == "github" && !is.null(.gh_split_for(split = split, label = label))
+}
+
+.pub_check_transfer <- function(path, label, rows, plan) {
   files <- rows$fn[nzchar(rows$fn)]
-  if (length(files)) {
+  destinations <- Filter(
+    function(entry) {
+      label %in% entry$labels && !identical(entry$target$structure, "cas")
+    },
+    plan
+  )
+  split <- vapply(
+    destinations,
+    function(entry) {
+      .pub_split_transfer(entry$type, label, entry$target$send$split)
+    },
+    logical(1)
+  )
+  if (length(files) && any(split)) {
+    .gh_split_source(path, files)
+  }
+  if (length(files) && any(!split)) {
     # The destination comparison can select any subset of these files.
     stage <- .pub_transfer_stage()
     on.exit(unlink(stage, recursive = TRUE, expand = FALSE))

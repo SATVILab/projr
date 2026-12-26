@@ -37,6 +37,10 @@ content hashes.
 Build steps should leave recorded inputs unchanged. When publishing without
 a Git push, projr stages the files needed for each ordinary transfer under
 the build staging directory and checks their hashes before sending them.
+For GitHub and Zenodo destinations with splitting enabled, projr checks the
+selected files against the manifest and verifies the ZIP contents or binary
+parts directly. This avoids a second full copy even when a single ZIP fits.
+Other destinations receiving the same label still stage their own uploads.
 
 Put the address of a named archive under `remotes` and select it under
 `build.dest`. This example publishes documents to a GitHub release named

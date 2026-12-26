@@ -1800,8 +1800,8 @@
     # An unchanged archive may need no uploads even if a script edited the inputs.
     kept <- nzchar(rows$fn) & !rows$fn %in% fn_add
     .pub_verify_files(path_dir_local, label, rows[kept, , drop = FALSE])
-    if (length(fn_add)) {
-      # Freeze only this transfer's files, before any purge or upload.
+    # Split uploads check the manifest and the actual ZIP or binary part bytes.
+    if (length(fn_add) && !.pub_split_transfer(type, label)) {
       stage <- .pub_transfer_stage()
       on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
       if (!.dir_copy_file(fn_add, path_dir_local, stage)) {

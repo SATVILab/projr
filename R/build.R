@@ -1187,7 +1187,7 @@ projr_build_dev <- function(
       path <- .pub_payload_dir(label, staged = FALSE, create = FALSE)
       rows <- .pub_manifest_files(path, label)
       if (!pushing) {
-        .pub_check_transfer(path, label, rows)
+        .pub_check_transfer(path, label, rows, plan)
       }
     }
   }
