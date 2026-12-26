@@ -165,7 +165,10 @@
   }
   if (.build_docs_collect()) {
     # Even implicit Quarto profiles can override the root staging directory.
-    output_dir <- .yml_quarto_get_output_dir()
+    root <- .quarto_root_file()
+    output_dir <- if (file.exists(root)) {
+      .quarto_read(root)$project[["output-dir"]]
+    }
     if (length(output_dir)) {
       args_engine$quarto_args <- c(
         args_engine$quarto_args,

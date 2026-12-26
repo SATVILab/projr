@@ -4,14 +4,12 @@
   scripts,
   bump_component,
   profile,
-  quarto_profile = NULL,
-  inspect_quarto = TRUE
+  quarto_profile = NULL
 ) {
   if (!length(stages)) {
     return(.engines_get(
       .scripts_get(scripts, bump_component, profile),
-      quarto_profile,
-      inspect_quarto
+      quarto_profile
     ))
   }
   engines <- lapply(stages, `[[`, "engines")

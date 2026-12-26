@@ -67,35 +67,6 @@
   .yml_dir_get_path(label, NULL)
 }
 
-.dir_set_docs_staged <- function(path, label) {
-  if (!.dir_set_docs_staged_check(label)) {
-    return(invisible(FALSE))
-  }
-  switch(
-    .engine_get_auto(),
-    "quarto_project" = .dir_set_docs_quarto_project(path),
-    "bookdown" = .dir_set_docs_bookdown(path)
-  )
-  invisible(TRUE)
-}
-
-.dir_set_docs_staged_check <- function(label) {
-  .dir_label_strip(label) |>
-    (\(x) grepl("^docs$", x))()
-}
-
-
-# quarto
-.dir_set_docs_quarto_project <- function(path) {
-  .yml_quarto_set_output_dir(path)
-  return(invisible(TRUE))
-}
-
-# bookdown
-.dir_set_docs_bookdown <- function(path) {
-  .yml_bd_set_output_dir(path)
-}
-
 # get cache directory to save to
 .path_get_cache_auto_dir <- function(..., create = FALSE, profile) {
   .dir_get_cache_auto_path(profile) |>

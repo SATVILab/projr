@@ -98,7 +98,6 @@
 .stage_plan <- function(
   plan,
   quarto_profile = NULL,
-  inspect_quarto = TRUE,
   sources = .yml_build_source_get()
 ) {
   nodes <- plan[["stages"]]
@@ -174,7 +173,7 @@
       node$scripts,
       seen = if (startsWith(node$id, ":inline")) inline
     )
-    engines <- .engines_get(scripts, quarto_profile, inspect_quarto)
+    engines <- .engines_get(scripts, quarto_profile)
     node$engines <- engines
     node$selection <- scripts
     if (!node$barrier) {
@@ -242,11 +241,7 @@
         selections
       )
       last <- max(span)
-      nodes[[last]]$engines <- .engines_get(
-        selection,
-        quarto_profile,
-        inspect_quarto
-      )
+      nodes[[last]]$engines <- .engines_get(selection, quarto_profile)
       nodes[[last]]$scripts <- as.character(selection)
       nodes <- nodes[-setdiff(span, last)]
     } else {

@@ -9,11 +9,7 @@
 
 .standalone_document_engines <- function() unname(.document_engines)
 
-.engines_get <- function(
-  scripts = NULL,
-  quarto_profile = NULL,
-  inspect_quarto = TRUE
-) {
+.engines_get <- function(scripts = NULL, quarto_profile = NULL) {
   if (!is.null(scripts) && !length(scripts)) {
     return(list())
   }

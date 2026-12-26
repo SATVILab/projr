@@ -103,17 +103,8 @@ projr_build_check_packages <- function(
   stages = NULL
 ) {
   if (is.null(engines)) {
-    stages <- .stage_plan(
-      .pipeline_plan(.pipeline_mode(bump_component)),
-      inspect_quarto = FALSE
-    )
-    engines <- .build_planned_engines(
-      stages,
-      NULL,
-      bump_component,
-      NULL,
-      inspect_quarto = FALSE
-    )
+    stages <- .stage_plan(.pipeline_plan(.pipeline_mode(bump_component)))
+    engines <- .build_planned_engines(stages, NULL, bump_component, NULL)
   }
   study <- .analysis_library()
   renderer <- .build_renderer_packages(

@@ -491,7 +491,7 @@
     .build_quarto_project_inspect(quarto_profile)$files$input
   )
   if (project == "bookdown" && .build_docs_collect()) {
-    .dir_set_docs_staged(.dir_get_label_staged_path("docs"), "docs")
+    .yml_bd_set_output_dir(.dir_get_label_staged_path("docs"))
   }
   if (!is.null(engines[["bookdown"]])) {
     config <- .yml_bd_get()
