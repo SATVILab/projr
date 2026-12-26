@@ -771,7 +771,7 @@ projr_get_github <- function(
         )
       )
     }
-    .get_resolve(
+    resolved <- .get_resolve(
       "local",
       .path_get(),
       NULL,
@@ -782,6 +782,23 @@ projr_get_github <- function(
       all_versions = all_versions,
       reads = reads
     )
+    # A checkout can retain the requested bytes after its layout has changed.
+    # Associate each path with its own build, independently of the label row
+    # used for verification.
+    if (all_versions && resolved$sources[[1L]]$type == "project") {
+      resolved$sources[[1L]]$path_version <- resolved$version
+      checkout <- resolved$sources[[1L]]
+      checkout$path_version <- .buildlog_last_version() %||%
+        tryCatch(.restore_build_version(NULL), error = function(e) {
+          resolved$version
+        })
+      checkout$dirs <- resolved$producer$yml$directories
+      checkout$groups <- resolved$producer$yml$files
+      if (!identical(checkout, resolved$sources[[1L]])) {
+        resolved$sources <- c(resolved$sources, list(checkout))
+      }
+    }
+    resolved
   })
 }
 

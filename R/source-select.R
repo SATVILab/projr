@@ -212,28 +212,30 @@
 
 .source_present <- function(source, ref, label, local) {
   paths <- .source_receiver(source, label, request = TRUE)
+  present <- names(local) %||% local
   if (is.null(paths)) {
-    return(length(local) > 0L)
+    if (length(local)) return(TRUE)
+  } else if (!any(grepl("[*?]", paths)) && all(paths %in% present)) {
+    return(TRUE)
   }
-  wildcard <- any(grepl("[*?]", paths))
-  if (wildcard || !all(paths %in% (names(local) %||% local))) {
-    # Local matches alone cannot tell us which remote names are missing.
-    if (!grepl("^[0-9]+[.][0-9]+[.][0-9]+$", source$version)) {
-      return(FALSE)
-    }
-    record <- .source_pinned_record(
-      source,
-      ref,
-      label,
-      .version_v_add(source$version)
-    )
-    if (is.null(record)) {
-      return(FALSE)
-    }
-    # A literal group can also declare files absent from this build.
-    paths <- names(record$files)
+  # An exact pin can establish which missing names were absent upstream,
+  # including a verified empty directory or a partial literal group.
+  if (!isTRUE(grepl("^[0-9]+[.][0-9]+[.][0-9]+$", source$version))) {
+    return(FALSE)
   }
-  all(paths %in% (names(local) %||% local))
+  record <- .source_pinned_record(
+    source,
+    ref,
+    label,
+    .version_v_add(source$version)
+  )
+  if (is.null(record)) {
+    return(FALSE)
+  }
+  if (is.null(paths)) {
+    return(!length(record$files))
+  }
+  all(names(record$files) %in% present)
 }
 
 # Identifies a selection in fetch records, so changing it counts as a change.

@@ -141,28 +141,38 @@ test_that("a pinned group rechecks a stale empty record and remembers a verified
 })
 
 test_that("if-empty checks only the literal files in the pinned snapshot", {
-  base <- withr::local_tempdir()
-  archive <- .test_source_archive(base)
-  project <- .test_source_project(base, archive, "upstream")
-  usethis::with_project(project, quiet = TRUE, force = TRUE, {
-    config <- .yml_get("default")
-    config$files <- list(raw = c("x.txt", "y.txt"))
-    config$build$source <- list(
-      upstream = list(content = list(`files-raw` = "raw-data"))
-    )
-    .yml_set(config)
+  for (existing in c(FALSE, TRUE)) {
+    base <- withr::local_tempdir()
+    archive <- .test_source_archive(base)
+    project <- .test_source_project(base, archive, "upstream")
+    usethis::with_project(project, quiet = TRUE, force = TRUE, {
+      config <- .yml_get("default")
+      config$files <- list(raw = c("x.txt", "y.txt"))
+      config$build$source <- list(
+        upstream = list(content = list(`files-raw` = "raw-data"))
+      )
+      .yml_set(config)
 
-    expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
-    expect_identical(readLines("x.txt"), "a2")
-    expect_false(file.exists("y.txt"))
-    expect_true(file.rename(archive, paste0(archive, "-offline")))
-    expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
-    unlink("x.txt")
-    expect_error(
-      projr_source(version = "0.2.0", cue = "if-empty"),
-      "No published manifest"
-    )
-  })
+      if (existing) {
+        writeLines("a2", "x.txt")
+      }
+      expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
+      if (existing) {
+        record <- .source_record_read("files-raw")
+        expect_length(record$written, 0L)
+        expect_length(.source_origins(record, "x.txt"), 0L)
+      }
+      expect_identical(readLines("x.txt"), "a2")
+      expect_false(file.exists("y.txt"))
+      expect_true(file.rename(archive, paste0(archive, "-offline")))
+      expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
+      unlink("x.txt")
+      expect_error(
+        projr_source(version = "0.2.0", cue = "if-empty"),
+        "No published manifest"
+      )
+    })
+  }
 })
 
 test_that("project names that differ by punctuation cannot share staged metadata", {
@@ -248,7 +258,31 @@ test_that("an exact pin with only a managed license stays usable offline", {
       stop("offline")
     })
     expect_true(projr_source(version = "0.2.0"))
+    expect_true(projr_source(version = "0.2.0", cue = "if-empty"))
     expect_identical(readLines("inputs/LICENSE"), "keep")
+  })
+})
+
+test_that("if-empty requires the verified directory shape of a fileless CAS pin", {
+  base <- withr::local_tempdir()
+  archive <- file.path(base, "archive")
+  input <- file.path(base, "source")
+  fs::dir_create(file.path(input, "empty"))
+  .cas_store_publish(archive, c("raw-data" = input), "v0.2.0")
+  project <- .test_source_project(base, archive, "upstream")
+  usethis::with_project(project, quiet = TRUE, force = TRUE, {
+    config <- .yml_get("default")
+    config$remotes$local$upstream$structure <- "cas"
+    .yml_set(config)
+    fetch <- function() projr_source(version = "0.2.0", cue = "if-empty")
+    expect_true(fetch())
+    expect_true(dir.exists("inputs/empty"))
+    local_mocked_bindings(.source_archive_resolve = function(...) {
+      stop("offline")
+    })
+    expect_true(fetch())
+    unlink("inputs/empty", recursive = TRUE)
+    expect_error(fetch(), "offline")
   })
 })
 
@@ -273,6 +307,7 @@ test_that("projr_source syncs a verified empty file list", {
       stop("offline")
     })
     expect_true(projr_source(version = "0.3.0"))
+    expect_true(projr_source(version = "0.3.0", cue = "if-empty"))
   })
 })
 

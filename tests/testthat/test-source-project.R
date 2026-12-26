@@ -103,6 +103,24 @@ test_that("a local project pin can reuse a directory from an earlier build", {
       expect_identical(readLines("inputs/x.txt"), "built")
       expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
     }
+    store <- file.path(producer, ".projr", "manifests")
+    repeated <- .manifest_store_read(store, version = "v0.1.0")
+    repeated$version <- "v0.2.0"
+    .manifest_store_write(repeated, store, legacy_path = NULL)
+    for (pin in c("0.1", "0.1.0")) {
+      unlink("inputs/x.txt")
+      expect_true(projr_source(version = pin, cue = "always"))
+      expect_identical(readLines("inputs/x.txt"), "built")
+      expect_identical(.source_record_read("raw-data")$version, "v0.1.0")
+    }
+    unlink("inputs/x.txt")
+    writeLines("changed", file.path(producer, "_output", "x.txt"))
+    expect_error(
+      projr_source(version = "0.1.0", cue = "always"),
+      "No matching files"
+    )
+    expect_false(file.exists("inputs/x.txt"))
+    writeLines("built", file.path(producer, "_output", "x.txt"))
     expect_true(file.rename(
       file.path(producer, "_output"),
       file.path(producer, "_original")
@@ -111,6 +129,69 @@ test_that("a local project pin can reuse a directory from an earlier build", {
     expect_true(projr_source(version = "0.2.0", cue = "always"))
     expect_identical(readLines("inputs/x.txt"), "built")
     expect_error(projr_source(version = "0.3.0"), "no completed build matching")
+  })
+})
+
+test_that("a local project uses each candidate's version for paths and overlap checks", {
+  base <- withr::local_tempdir()
+  producer <- .test_project_producer(base)
+  writeLines(
+    "directories: {output: {path: _output/@version}}",
+    file.path(producer, "_projr.yml")
+  )
+  writeLines(
+    c("#### v0.2.0: unchanged output", "#### v0.1.0: build"),
+    file.path(producer, ".projr", "BUILDLOG.md")
+  )
+  output <- file.path(producer, "_output")
+  first <- file.path(output, "v0.1.0")
+  second <- file.path(output, "v0.2.0")
+  fs::dir_create(second)
+  fs::file_move(file.path(output, "x.txt"), file.path(second, "x.txt"))
+  consumer <- .test_project_consumer(
+    base,
+    list(path = "../producer"),
+    list(`raw-data` = "output")
+  )
+  usethis::with_project(consumer, quiet = TRUE, force = TRUE, {
+    check <- function() {
+      for (pin in c("0.2.0", "latest")) {
+        unlink("inputs/x.txt")
+        expect_true(projr_source(version = pin, cue = "always"))
+        expect_identical(readLines("inputs/x.txt"), "built")
+        expect_identical(.source_record_read("raw-data")$version, "v0.2.0")
+      }
+    }
+    # The label row is older than the path carrying the payload.
+    check()
+    workspace <- withr::local_tempdir()
+    resolved <- .get_resolve_project(
+      "analysis",
+      "output",
+      "0.2.0",
+      workspace,
+      TRUE,
+      new.env()
+    )
+    expect_error(
+      .get_install(
+        resolved$sources,
+        "output",
+        "v0.1.0",
+        resolved$producer,
+        file.path(second, "nested"),
+        TRUE,
+        workspace
+      ),
+      "overlaps the source"
+    )
+    # The newer row repeats the old snapshot, still served at the old path.
+    expect_true(file.rename(second, first))
+    store <- file.path(producer, ".projr", "manifests")
+    repeated <- .manifest_store_read(store, version = "v0.1.0")
+    repeated$version <- "v0.2.0"
+    .manifest_store_write(repeated, store, legacy_path = NULL)
+    check()
   })
 })
 

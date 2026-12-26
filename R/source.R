@@ -663,6 +663,15 @@ projr_source <- function(
   if (is.null(key) || !identical(recorded_key, key)) {
     return(NULL)
   }
+  if (isTRUE(record$cas) && !label %in% .files_labels()) {
+    path <- .source_input_path(label)
+    if (
+      !dir.exists(path) ||
+        !all(unlist(record$directories) %in% .cas_read_dirs(path))
+    ) {
+      return(NULL)
+    }
+  }
   record
 }
 
@@ -696,14 +705,6 @@ projr_source <- function(
         return(FALSE)
       }
       files <- record[["files"]]
-      shape_ok <- !isTRUE(record$cas) ||
-        {
-          path <- .source_input_path(label)
-          label %in%
-            .files_labels() ||
-            (dir.exists(path) &&
-              all(unlist(record$directories) %in% .cas_read_dirs(path)))
-        }
       local_for_record <- .source_local_for(label, local[[label]], files)
       if (!is.null(.source_select_for(source, label))) {
         local_for_record <- local_for_record[intersect(
@@ -711,11 +712,10 @@ projr_source <- function(
           names(files)
         )]
       }
-      shape_ok &&
-        identical(
-          local_for_record[sort(names(local_for_record))],
-          files[sort(names(files))]
-        )
+      identical(
+        local_for_record[sort(names(local_for_record))],
+        files[sort(names(files))]
+      )
     },
     logical(1L)
   )
@@ -1405,10 +1405,10 @@ projr_source <- function(
   } else {
     "current"
   }
-  # Remember a pinned wildcard listing even if every match was already
-  # present. Retained files keep their earlier or unknown origins.
+  # A verified listing can explain missing group members or an empty
+  # directory even when no files were written. Preserve retained origins.
   remember_listing <- !is.null(source_key) &&
-    (isTRUE(plan$empty_group) || any(grepl("[*?]", plan$receiver)))
+    (!is.null(file_group) || !length(remote))
   if (
     source$cue == "if-empty" &&
       !length(write) &&

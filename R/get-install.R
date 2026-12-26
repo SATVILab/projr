@@ -84,7 +84,11 @@
           call. = FALSE
         )
       }
-      dirs <- c(source$dirs, producer$yml$directories)
+      dirs <- if (is.null(source$path_version)) {
+        c(source$dirs, producer$yml$directories)
+      } else {
+        source$dirs
+      }
       for (dir in dirs) {
         if (is.null(dir$path)) {
           next
@@ -94,7 +98,7 @@
           "",
           dir,
           NULL,
-          version,
+          source$path_version %||% version,
           producer$head,
           optional = TRUE
         )
@@ -862,7 +866,7 @@
       label,
       list(path = path),
       NULL,
-      version,
+      source$path_version %||% version,
       producer$head,
       optional = TRUE
     )
