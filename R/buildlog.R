@@ -147,23 +147,44 @@
 # Mask fence contents while keeping line numbers and YAML openers. Callers
 # use the original lines to read a selected YAML block or return Markdown.
 .buildlog_legacy_markers <- function(lines) {
-  marker <- "^ {0,3}(([-+*]|[0-9]{1,9}[.)]) {1,4})?"
-  opening <- grepl(paste0(marker, "(`{3,}[^`]*|~{3,}.*)$"), lines)
-  indent <- nchar(lines) - nchar(sub("^ *", "", lines))
+  # Tabs advance to four-column stops. Keep the original Markdown intact.
+  columns <- function(prefix) {
+    widths <- nchar(prefix)
+    for (i in grep("\t", prefix)) {
+      width <- 0L
+      for (ch in strsplit(prefix[i], "", fixed = TRUE)[[1L]]) {
+        width <- width + if (ch == "\t") 4L - width %% 4L else 1L
+      }
+      widths[i] <- width
+    }
+    widths
+  }
+  indent <- columns(sub("^([ \t]*).*", "\\1", lines))
+  marker <- "([-+*]|[0-9]{1,9}[.)])[ \t]+"
+  prefix <- sub(paste0("^([ \t]*", marker, ")?.*"), "\\1", lines)
+  margins <- columns(prefix)
   trimmed <- trimws(lines)
+  content <- sub(paste0("^", marker), "", trimmed)
+  opening <- grepl("^(`{3,}[^`]*|~{3,}.*)$", content)
+  margin <- 0L
   fence <- NULL
   for (i in seq_along(lines)) {
-    # A fenced list item ends at the list boundary even without a closer.
-    if (!is.null(fence) && indent[i] < margin && nzchar(trimmed[i])) {
+    # A list item's margin also applies to continuation paragraphs.
+    if (indent[i] < margin && nzchar(trimmed[i])) {
       fence <- NULL
+      margin <- 0L
     }
     if (is.null(fence)) {
+      if (indent[i] > margin + 3L) {
+        next
+      }
+      if (margins[i] > 0L) {
+        margin <- margins[i]
+      }
       if (!opening[i]) {
         next
       }
-      line <- sub(marker, "", lines[i])
-      width <- nchar(lines[i]) - nchar(line)
-      margin <- if (width == indent[i]) 0L else width
+      line <- content[i]
       fence <- regmatches(line, regexpr("^`+|^~+", line))
     } else {
       line <- trimmed[i]

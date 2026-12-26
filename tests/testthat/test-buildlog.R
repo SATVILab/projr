@@ -167,7 +167,10 @@ test_that("fenced list examples end before the next metadata and real build", {
   for (example in list(
     c("- ```md", "  ## v9.9.9: Example", "  ```"),
     c("1. ~~~md", "   ## v9.9.9: Example", "     ~~~"),
-    c("- ```md", "  ## v9.9.9: Example")
+    c("- ```md", "  ## v9.9.9: Example"),
+    c("- Example:", "", "  ```md", "  ## v9.9.9: Example", "    ```"),
+    c("- Example:", "", "  ```md", "  ## v9.9.9: Example", "  \t```"),
+    c("```md", "\t```", "## v9.9.9: Example", "```")
   )) {
     lines <- c(
       "## v1.2.3: Build",
