@@ -1,7 +1,11 @@
 # A step list is one selection. Lifecycle hooks are independent of its position
 # in the YAML mapping. Only the outer list may refer to named pipelines.
 .pipeline_mode <- function(bump_component) {
-  if (.is_dev_build(bump_component)) "dev" else "build"
+  if (missing(bump_component) || .build_get_output_run(bump_component)) {
+    "build"
+  } else {
+    "dev"
+  }
 }
 
 .steps_pipeline <- function(entry) {
