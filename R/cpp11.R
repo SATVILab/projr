@@ -24,6 +24,10 @@ hash_files_cpp <- function(paths, algorithm, threads) {
   .Call(`_projr_hash_files_cpp`, paths, algorithm, threads)
 }
 
+sha256_stream_cpp <- function(state, bytes, finish) {
+  .Call(`_projr_sha256_stream_cpp`, state, bytes, finish)
+}
+
 manifest_file_order <- function(files, hashes) {
   .Call(`_projr_manifest_file_order`, files, hashes)
 }

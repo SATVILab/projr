@@ -6,6 +6,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -302,4 +303,26 @@ cpp11::strings hash_files_cpp(cpp11::strings paths, std::string algorithm, int t
     hashes[static_cast<R_xlen_t>(i)] = results[i];
   }
   return hashes;
+}
+
+// Carry the SHA-256 state between bounded reads without retaining the payload.
+[[cpp11::register]]
+cpp11::raws sha256_stream_cpp(cpp11::raws state, cpp11::raws bytes, bool finish) {
+  PROJR_SHA256_CTX ctx{};
+  if (state.size() == 0) {
+    projr_sha256_init(&ctx);
+  } else {
+    if (state.size() != sizeof(ctx)) cpp11::stop("Invalid SHA-256 stream state.");
+    std::memcpy(&ctx, RAW(state), sizeof(ctx));
+    if (ctx.buflen >= sizeof(ctx.buffer)) cpp11::stop("Invalid SHA-256 buffer length.");
+  }
+  projr_sha256_update(&ctx, RAW(bytes), bytes.size());
+  if (finish) {
+    cpp11::writable::raws result(32);
+    projr_sha256_final(RAW(result), &ctx);
+    return result;
+  }
+  cpp11::writable::raws next(sizeof(ctx));
+  std::memcpy(RAW(next), &ctx, sizeof(ctx));
+  return next;
 }

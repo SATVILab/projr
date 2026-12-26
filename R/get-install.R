@@ -1029,13 +1029,19 @@
   if (!length(asset)) {
     return(FALSE)
   }
+  entry <- source$release$assets[[asset[1L]]]
+  if (!is.null(entry$parts)) {
+    # The joined file may be larger than the session's temporary filesystem.
+    workspace <- .dir_create_private("parts-", dirname(dest))
+    on.exit(unlink(workspace, recursive = TRUE, expand = FALSE))
+  }
   zip <- .remote_file_get_all_github_httr(
     source$repo,
     source$tag,
     asset[1L],
     workspace,
     token = source$credential,
-    asset = source$release$assets[[asset[1L]]]
+    asset = entry
   )
   .restore_build_unpack(zip, dest, snap$files, hashing, snap$fetch)
   TRUE
