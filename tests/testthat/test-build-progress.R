@@ -55,7 +55,15 @@ test_that("development and production report the actions they run", {
         )),
         1L
       )
+      phases <- c("Pre-execution", "Execution", "Post-execution")
       for (lines in list(output, readLines(log))) {
+        for (phase in phases) {
+          expect_true(any(grepl(
+            paste("Output Build:", phase),
+            lines,
+            fixed = TRUE
+          )))
+        }
         expect_true(any(grepl(
           "Running R script analysis.R",
           lines,
@@ -86,6 +94,13 @@ test_that("development and production report the actions they run", {
       expect_true(any(grepl("Build completed successfully", dev, fixed = TRUE)))
       expect_true(any(grepl("[OK] SUCCESS", readLines(dev_log), fixed = TRUE)))
       for (lines in list(dev, readLines(dev_log))) {
+        for (phase in phases) {
+          expect_true(any(grepl(
+            paste("Development Build:", phase),
+            lines,
+            fixed = TRUE
+          )))
+        }
         expect_true(any(grepl(
           "Running R script analysis.R",
           lines,
@@ -183,14 +198,14 @@ test_that("post-hook errors and interrupts keep their cause in the detailed log"
         # A failing post hook follows a completed build; an interrupt stops it.
         evidence <- if (kind == "error") {
           c(
-            "Development Build: Post-Build",
+            "Development Build: Post-execution",
             "Running post-build hook hook.R",
             "The build completed, but a post-build hook failed: hook failed",
             "[OK] SUCCESS"
           )
         } else {
           c(
-            "Development Build: Post-Build",
+            "Development Build: Post-execution",
             "Running post-build hook hook.R",
             "Build interrupted",
             "[X] FAILED"

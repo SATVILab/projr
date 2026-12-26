@@ -24,6 +24,24 @@
   )
 }
 
+.ignore_path_lines <- function(text, path) {
+  if (
+    basename(path) == ".gitignore" &&
+      grepl("\r(?!\n)", text, perl = TRUE, useBytes = TRUE)
+  ) {
+    stop(
+      "Git cannot separate rules at a bare CR in .gitignore. Convert line endings to LF or CRLF before updating it.",
+      call. = FALSE
+    )
+  }
+  strsplit(
+    text,
+    "(?<=\\n)|(?<=\\r)(?!\\n)",
+    perl = TRUE,
+    useBytes = TRUE
+  )[[1L]]
+}
+
 # read the content of the specified file
 .ignore_path_read <- function(path) {
   if (!file.exists(path)) {
@@ -41,12 +59,7 @@
     return(character(0))
   }
   text <- rawToChar(raw_bytes)
-  lines <- strsplit(
-    text,
-    "(?<=\\n)|(?<=\\r)(?!\\n)",
-    perl = TRUE,
-    useBytes = TRUE
-  )[[1L]]
+  lines <- .ignore_path_lines(text, path)
   sub("[\\r\\n]+$", "", lines, perl = TRUE, useBytes = TRUE)
 }
 
@@ -163,7 +176,8 @@
   path,
   refresh_directories = TRUE,
   generated = NULL,
-  root = .path_get()
+  root = .path_get(),
+  remove = NULL
 ) {
   if (basename(path) == ".gitignore") {
     .ignore_check_git_file(path)
@@ -193,12 +207,7 @@
   bom <- as.raw(c(0xef, 0xbb, 0xbf))
   has_bom <- identical(utils::head(original, 3L), bom)
   text <- rawToChar(if (has_bom) utils::tail(original, -3L) else original)
-  lines <- strsplit(
-    text,
-    "(?<=\\n)|(?<=\\r)(?!\\n)",
-    perl = TRUE,
-    useBytes = TRUE
-  )[[1L]]
+  lines <- .ignore_path_lines(text, path)
   old <- sub("[\\r\\n]+$", "", lines, perl = TRUE, useBytes = TRUE)
   endings <- sub("^[^\\r\\n]*", "", lines, perl = TRUE, useBytes = TRUE)
   eol <- if (any(nzchar(endings))) endings[which(nzchar(endings))[1L]] else "\n"
@@ -220,8 +229,27 @@
       last
     )
   }
+  # A directory refresh and appended exceptions can move the manual tail
+  # away from both ends. Align it on the managed block's end marker.
+  old_end <- grep(match_str_bottom, old, useBytes = TRUE)
+  new_end <- grep(match_str_bottom, file_vec, useBytes = TRUE)
+  if (length(old_end) == 1L && length(new_end) == 1L) {
+    from <- old_end:length(old)
+    to <- from - old_end + new_end
+    if (max(to) < length(file_vec) && identical(old[from], file_vec[to])) {
+      keep <- nzchar(endings[from])
+      result[to[keep]] <- lines[from[keep]]
+    }
+  }
   if (first && first < length(result) && endings[first] == "") {
     result[first] <- paste0(result[first], eol)
+  }
+  if (!is.null(remove)) {
+    # Duplicate rules may surround unrelated lines with different endings.
+    if (!identical(old, file_vec)) {
+      stop("Ignore rules changed before removal.", call. = FALSE)
+    }
+    result <- lines[!remove]
   }
   bytes <- c(if (has_bom) bom, charToRaw(paste0(result, collapse = "")))
 

@@ -379,3 +379,34 @@ test_that("detailed metadata logs retain the read error and omit project no-ops"
   )))
   expect_false(any(grepl("VERSION is absent|No VERSION file found", messages)))
 })
+
+test_that("logging preserves GitHub deletion no-ops and release timeouts", {
+  remote <- c(tag = "v0.0.1", fn = "docs.zip")
+  local_mocked_bindings(
+    .remote_check_exists = function(...) tag_exists,
+    .remote_final_check_exists_direct = function(...) asset_exists,
+    .remote_final_rm_github = function(...) stop("unexpected removal"),
+    .remote_final_rm_github_httr = function(...) stop("unexpected removal"),
+    .remote_create_github_attempt = function(...) TRUE
+  )
+  log <- withr::local_tempfile()
+  file.create(log)
+  for (debug in c(TRUE, FALSE)) {
+    withr::local_envvar(c(
+      PROJR_OUTPUT_LEVEL = if (debug) "debug" else "std",
+      PROJR_BUILD_LOG = if (debug) "" else log,
+      PROJR_LOG_DETAILED = "TRUE"
+    ))
+    tag_exists <- TRUE
+    asset_exists <- FALSE
+    expect_false(.remote_final_empty_github(remote))
+    asset_exists <- TRUE
+    expect_false(.remote_final_rm_if_empty_github(remote))
+    tag_exists <- FALSE
+    expect_identical(
+      .remote_create_github("v0.0.1", ensure_exists = TRUE),
+      "v0.0.1"
+    )
+  }
+  expect_true(any(grepl("after waiting", readLines(log))))
+})

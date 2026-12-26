@@ -207,7 +207,7 @@
       )
     } else {
       .cli_debug(
-        "GitHub release: Could not confirm existence of GitHub release '{tag}' after waiting", # nolint
+        "GitHub release: Could not confirm existence of GitHub release '{tag}' after waiting" # nolint
       )
     }
   }
@@ -345,7 +345,7 @@
   tag <- remote[["tag"]] # nolint
   if (!grepl("-empty\\.zip$", fn)) {
     .cli_debug(
-      "GitHub release: Asset '{fn}' in release '{tag}' is not an empty asset, will not remove.", # nolint
+      "GitHub release: Asset '{fn}' in release '{tag}' is not an empty asset, will not remove." # nolint
     )
     return(invisible(FALSE))
   }
@@ -432,7 +432,8 @@
     path_dir_local = path_dir_tmp_save,
     remote = remote_empty,
     api_url = api_url,
-    token = token
+    token = token,
+    split_label = label
   )
   remote_empty
 }
@@ -633,7 +634,7 @@
   ) {
     fn <- remote[["fn"]]
     .cli_debug(
-      "GitHub release: Asset '{fn}' not found in tag '{tag}', so no need to delete.", # nolint
+      "GitHub release: Asset '{fn}' not found in tag '{tag}', so no need to delete." # nolint
     )
     return(invisible(FALSE))
   }
@@ -672,7 +673,8 @@
   }
   repo <- .gh_repo_get()
   scope <- .pub_github_scope(repo, remote[["tag"]], api_url, token)
-  if (is.null(scope$workspace)) {
+  # Zenodo version IDs are opaque. Keep them out of filesystem paths.
+  if (is.null(scope$workspace) || .zen_active()) {
     dir_save_zip <- .dir_create_tmp_random()
     on.exit(unlink(dir_save_zip, recursive = TRUE), add = TRUE)
   } else {
@@ -699,7 +701,11 @@
     token = token,
     overwrite = overwrite
   )
-  .unzip_remote(path_zip, path_dir_save_local)
+  if (dir.exists(path_zip)) {
+    .dir_move_file(NULL, path_zip, path_dir_save_local)
+  } else {
+    .unzip_remote(path_zip, path_dir_save_local)
+  }
   invisible(path_dir_save_local)
 }
 
@@ -769,7 +775,12 @@
 # Delete individual files
 # ========================
 
-.remote_file_rm_github <- function(fn, remote, report_remaining = FALSE) {
+.remote_file_rm_github <- function(
+  fn,
+  remote,
+  report_remaining = FALSE,
+  label = NULL
+) {
   .assert_chr_min(fn, TRUE)
   if (!length(fn)) {
     return(invisible(FALSE))
@@ -783,7 +794,13 @@
   changed <- length(remaining) != length(files)
   if (changed) {
     if (length(remaining)) {
-      .remote_file_add_github(remaining, stage, remote, replace = TRUE)
+      .remote_file_add_github(
+        remaining,
+        stage,
+        remote,
+        replace = TRUE,
+        split_label = label
+      )
     } else {
       .remote_final_empty("github", remote)
     }
@@ -795,17 +812,22 @@
 # Add individual files
 # ========================
 
+# Empty markers and retained remote files use the label for split settings
+# without claiming that the payload came from the local manifest.
 .remote_file_add_github <- function(
   fn,
   path_dir_local,
   remote,
   api_url = NULL,
   token = NULL,
-  replace = FALSE
+  replace = FALSE,
+  label = NULL,
+  split_label = label
 ) {
   .assert_chr_min(fn, TRUE)
   .assert_given_full(remote)
   .assert_string(path_dir_local, TRUE)
+  .gh_split_check_name(remote[["fn"]])
   stage <- .dir_create_tmp_random()
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   tag <- .remote_misc_github_tag_format(remote[["tag"]])
@@ -813,6 +835,7 @@
   if (!length(fn)) {
     return(invisible(FALSE))
   }
+  selected <- fn
   if (
     !replace && .remote_final_check_exists_direct_github(remote, api_url, token)
   ) {
@@ -823,14 +846,19 @@
     path_dir_local <- merged
     fn <- list.files(merged, recursive = TRUE, all.files = TRUE)
   }
-  settings <- .gh_split_for(remote[["fn"]])
+  settings <- .gh_split_for(remote[["fn"]], label = split_label)
   if (!is.null(settings)) {
-    groups <- .gh_split_groups(fn, path_dir_local, settings)
-    if (length(groups) > 1L) {
+    plan <- .gh_split_plan(fn, path_dir_local, settings)
+    parts <- plan$count > 1L || length(plan$paths) > 0L
+    if (parts) {
+      .gh_split_check_length(remote[["fn"]], plan)
+    }
+    plan <- .gh_split_prepare(path_dir_local, plan, selected, label, stage)
+    if (parts) {
       return(.gh_split_upload(
         repo,
         tag,
-        groups,
+        plan,
         path_dir_local,
         remote[["fn"]],
         stage,
@@ -838,10 +866,22 @@
         token
       ))
     }
+    archive <- .gh_split_zip(
+      fn,
+      path_dir_local,
+      remote[["fn"]],
+      stage,
+      plan$limit
+    )
+    .gh_split_check_zip(archive, fn, plan$hashes)
+  } else {
+    archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
   }
-  archive <- .zip_file(fn, path_dir_local, remote[["fn"]], stage)
   if (!length(archive) || !file.exists(archive)) {
     return(invisible(FALSE))
+  }
+  if (!is.null(settings) && file.size(archive) > plan$limit) {
+    stop("Archive exceeds split.max-size.", call. = FALSE)
   }
   .gh_release_asset_upload_httr(
     repo,

@@ -7,13 +7,18 @@
 #'   component to increment.
 #'
 #' @param project Path to the project root. The default discovers the project
-#'   from the working directory. The first interactive build asks permission to
+#'   from the working directory. By default the first interactive build asks to
 #'   run its scripts and hooks, change project files and publish configured
 #'   outputs. projr remembers approval for this checkout in the user's R
 #'   configuration directory. In a noninteractive session, pass the root
 #'   explicitly (for example, `project = "."`) to authorize this build without
 #'   saving approval. Configured external directories used for build cleanup
 #'   may also need approval through [projr_path_allow()].
+#' @param approve Logical. Set `TRUE` to authorize this build once without
+#'   prompting or saving approval. Run from the checkout root or specify
+#'   the root in `project`. The default `FALSE` keeps the usual approval
+#'   rules, including saved approvals and explicit unattended roots.
+#'   Separate checks for external paths, recovery and publication still apply.
 #' @param bump_component "major", "minor", "patch" or missing.
 #' Specifies version component to increment.
 #' If missing, then is set equal to the lowest version component
@@ -145,9 +150,14 @@ projr_build <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
-  old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
+  old_wd <- setwd(.build_prepare_project(
+    project,
+    defer_writes = TRUE,
+    approve = approve
+  ))
   on.exit(setwd(old_wd), add = TRUE)
   msg <- .build_output_get_msg(msg)
 
@@ -180,7 +190,8 @@ projr_build_major <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
   projr_build(
     bump_component = "major",
@@ -194,7 +205,8 @@ projr_build_major <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    steps = steps
+    steps = steps,
+    approve = approve
   )
 }
 
@@ -211,7 +223,8 @@ projr_build_minor <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
   projr_build(
     bump_component = "minor",
@@ -225,7 +238,8 @@ projr_build_minor <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    steps = steps
+    steps = steps,
+    approve = approve
   )
 }
 
@@ -242,7 +256,8 @@ projr_build_patch <- function(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 ) {
   projr_build(
     bump_component = "patch",
@@ -256,7 +271,8 @@ projr_build_patch <- function(
     clear_output = clear_output,
     project = project,
     force_stages = force_stages,
-    steps = steps
+    steps = steps,
+    approve = approve
   )
 }
 
@@ -366,10 +382,15 @@ projr_build_dev <- function(
   project = NULL,
   force_stages = FALSE,
   clear_staging = NULL,
-  fetch = TRUE
+  fetch = TRUE,
+  approve = FALSE
 ) {
   .build_fetch_check(fetch)
-  old_wd <- setwd(.build_prepare_project(project, defer_writes = TRUE))
+  old_wd <- setwd(.build_prepare_project(
+    project,
+    defer_writes = TRUE,
+    approve = approve
+  ))
   on.exit(setwd(old_wd), add = TRUE)
   .build(
     steps = steps,
@@ -448,23 +469,20 @@ projr_build_dev <- function(
   }
   steps <- .build_steps(steps, pipeline)
   root <- getwd()
-  recovery <- .build_recovery_guard(
-    root,
-    missing(bump_component) || .build_get_output_run(bump_component)
-  )
+  mode <- .pipeline_mode(bump_component)
+  recovery <- .build_recovery_guard(root, mode == "build")
   starter <- if (is.null(.path_project_root(FALSE))) .build_starter_config(root)
   restore_planning <- .config_scope(.config_live(root, starter))
   on.exit(restore_planning(), add = TRUE, after = FALSE)
-  bump_component <- .build_output_get_bump_component(bump_component)
   restore_environment <- .build_env_start(ignore = FALSE)
   on.exit(restore_environment(), add = TRUE, after = FALSE)
   config <- .config_live(root, starter)
-  mode <- .pipeline_mode(bump_component)
   if (!is.null(steps)) {
     config$steps[[mode]] <- steps
   }
   restore_planning()
   restore_planning <- .config_scope(config)
+  bump_component <- .build_output_get_bump_component(bump_component)
   r_settings <- .interpreter_settings("r")
   r_version <- as.character(getRversion())
   .interpreter_check(r_version, r_settings, "Calling R")
@@ -689,11 +707,7 @@ projr_build_dev <- function(
   tryCatch(
     withCallingHandlers(
       {
-        # Show initial build stage header
-        .cli_stage_header(
-          "Pre-Build Preparation",
-          build_type
-        )
+        .cli_stage_header("Pre-execution", build_type)
 
         # Report script-selection errors through the normal build log.
         if (inherits(engines, "error")) {
@@ -759,9 +773,8 @@ projr_build_dev <- function(
           add = TRUE,
           after = FALSE
         )
-        # Build stage
         if (length(engines)) {
-          .cli_stage_header("Build", build_type)
+          .cli_stage_header("Execution", build_type)
         } else {
           .cli_info("No scripts or documents selected")
         }
@@ -789,8 +802,7 @@ projr_build_dev <- function(
           documents
         )
 
-        # Post-build stage
-        .cli_stage_header("Post-Build", build_type)
+        .cli_stage_header("Post-execution", build_type)
         total_time <- Sys.time() - time_start
         Sys.setenv(PROJR_BUILD_FINISHED = .pub_time_utc())
         hook_error <- .build_post(

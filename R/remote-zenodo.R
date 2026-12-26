@@ -295,7 +295,7 @@
     send[["inspect"]],
     send[["cue"]]
   )
-  .dsl_get_plan(
+  plan <- .dsl_get_plan(
     send[["strategy"]],
     send[["inspect"]],
     remotes[["version_comp"]],
@@ -308,6 +308,9 @@
     send[["cue"]],
     FALSE
   )
+  plan$full <- remotes$remote_dest_full[["fn"]]
+  plan$empty <- remotes$remote_dest_empty[["fn"]]
+  plan
 }
 
 .zen_size <- function(bytes) {
@@ -327,77 +330,154 @@
 .zen_upload_limit <- function(tag, asset_name) {
   release <- .zen_release(tag)
   sizes <- .zen_sizes(release$assets)
-  replaced <- sum(sizes[names(sizes) == .gh_asset_name(asset_name)])
+  name <- .gh_asset_name(asset_name)
+  existing <- release$assets[[name]]
+  if (is.null(existing) && endsWith(name, ".zip")) {
+    existing <- .gh_parts_group(release$assets)[[name]]
+  }
+  replaced <- existing$size %||% 0
   min(
     .zen_quota(release$quota)$size - sum(sizes) + replaced,
     release$quota$max_file_size %||% Inf
   )
 }
 
-# Before anything is sent, stop if the build's labels would not fit in the
-# draft's remaining quota or file count. Each label is planned as its send
-# will plan it, so a label unchanged since its last upload adds nothing. ZIP
-# sizes are estimated from the uncompressed files.
-.zen_quota_check <- function(target, labels, output_run) {
-  release <- .zen_release(target$id)
-  if (is.null(release$bucket)) {
+# An additive upload keeps remote files even when they are absent locally.
+# Read their sizes in the same filename order used when merging the ZIP.
+.zen_merged_sizes <- function(remote, fn, bytes) {
+  stage <- .dir_create_tmp_random()
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
+  .remote_file_get_all_github(remote, stage)
+  retained <- setdiff(list.files(stage, recursive = TRUE, all.files = TRUE), fn)
+  sizes <- c(bytes, file.size(file.path(stage, retained)))
+  names(sizes) <- c(fn, retained)
+  sizes[order(names(sizes))]
+}
+
+.zen_quota_payload <- function(target, label, output_run, grouped) {
+  dir <- .pub_payload_dir(label, staged = !output_run, create = FALSE)
+  plan <- .zen_label_plan(target, label)
+  latest <- target$structure == "latest"
+  changed <- length(plan$fn_add) || length(plan$fn_rm) || plan$purge
+  if (!changed && (!is.null(plan$full) || !is.null(plan$empty))) {
+    return(NULL)
+  }
+
+  # Latest sync replaces the complete selected payload, even on removal only.
+  sync <- latest && target$send$strategy %in% c("sync-diff", "sync-purge")
+  fn <- if (changed && sync) {
+    .dsl_get_fn_source(label)
+  } else {
+    plan$fn_add
+  }
+  settings <- .gh_split_for(split = target$send$split, label = label)
+  empty <- !length(fn)
+  if (!empty) {
+    paths <- if (is.null(settings)) {
+      file.path(dir, fn)
+    } else {
+      .gh_split_source(dir, fn)
+    }
+    bytes <- file.size(paths)
+    if (!sync && !is.null(plan$full)) {
+      merged <- .zen_merged_sizes(
+        c(tag = target$id, fn = plan$full),
+        fn,
+        bytes
+      )
+      fn <- names(merged)
+      bytes <- unname(merged)
+    }
+  } else {
+    # Match the marker sent by .dsl_ip_fr_ensure_exists() under the claim.
+    if (
+      !is.null(plan$empty) ||
+        !(latest || length(plan$fn_rm) || target$send$cue == "always")
+    ) {
+      return(NULL)
+    }
+    fn <- "projr-empty"
+    bytes <- 0
+  }
+  count <- if (is.null(settings)) {
+    1
+  } else {
+    .gh_split_plan(fn, dir, settings, sizes = bytes)$count
+  }
+  # The draft already holds a sequential prefix on retry. The uploader
+  # verifies each part's name and bytes before reusing its observed ID.
+  saved <- if (count > 1L) {
+    name <- .remote_get_path_rel_github(
+      target[["path"]],
+      target[["path-append-label"]],
+      label,
+      target$structure,
+      projr_version_get(),
+      empty
+    )
+    .gh_split_prefix(grouped, .gh_asset_name(name), count)
+  }
+  estimated <- sum(bytes) + sum(100 + 2 * nchar(fn, "bytes")) + 100
+  list(
+    before = plan$full,
+    after = plan$empty,
+    upload = c(
+      files = count - length(saved),
+      bytes = max(0, estimated - sum(.zen_sizes(saved)))
+    )
+  )
+}
+
+# Plan in upload order. A full archive is deleted before its replacement
+# uploads, but an empty marker stays until the full payload has arrived.
+.zen_quota_check <- function(entries, output_run) {
+  id <- entries[[1L]]$target$id
+  release <- .zen_release(id)
+  if (is.null(release)) {
     return(invisible(TRUE))
   }
   quota <- .zen_quota(release$quota)
   sizes <- .zen_sizes(release$assets)
-  stems <- sub("-part[0-9]+of[0-9]+[.]zip$", ".zip", names(sizes))
-  version <- .version_get_v()
-  # The publication lock and the metadata bundle, which replaces its old copy.
-  bundle <- names(sizes) == .gh_asset_name(.gh_bundle_name)
-  need_files <- 2
-  need_bytes <- sum(sizes[bundle]) + 64 * 1024
-  freed <- bundle
-  for (label in labels) {
-    dir <- .pub_payload_dir(label, staged = !output_run, create = FALSE)
-    archives <- vapply(
-      paste0(
-        label,
-        c("", paste0("-", version)),
-        rep(c("", "-empty"), each = 2L),
-        ".zip"
-      ),
-      .gh_asset_name,
-      character(1L)
-    )
-    plan <- .zen_label_plan(target, label)
-    if (!length(plan$fn_add)) {
-      # Unchanged: nothing, or at most an empty marker archive, is uploaded.
-      need_files <- need_files + isTRUE(plan$ensure_remote_dest_exists)
-      next
+  grouped <- .gh_parts_group(release$assets)
+  existing <- function(name) {
+    archive <- if (!is.null(name)) grouped[[.gh_asset_name(name)]]
+    if (is.null(archive)) {
+      return(c(files = 0, bytes = 0))
     }
-    replaces <- stems %in% archives
-    freed <- freed | replaces
-    # A replaced archive is rebuilt from the whole directory.
-    fn <- if (any(replaces)) {
-      list.files(dir, recursive = TRUE, all.files = TRUE)
-    } else {
-      plan$fn_add
-    }
-    need_bytes <- need_bytes +
-      sum(file.size(file.path(dir, fn))) +
-      sum(100 + 2 * nchar(fn, "bytes")) +
-      100
-    settings <- .gh_split_for(paste0(label, ".zip"))
-    need_files <- need_files +
-      if (!is.null(settings) && length(fn)) {
-        length(.gh_split_groups(fn, dir, settings))
-      } else {
-        1
-      }
+    c(files = max(1, length(archive$parts)), bytes = archive$size %||% 0)
   }
-  left_bytes <- quota$size - sum(sizes[!freed])
-  left_files <- quota$files - sum(!freed)
-  if (need_bytes <= left_bytes && need_files <= left_files) {
+
+  # Reserve the claim and estimated metadata growth from the start.
+  remaining <- c(files = length(sizes), bytes = sum(sizes))
+  sent <- c(files = 1, bytes = 64 * 1024)
+  peak <- remaining + sent
+  for (entry in entries) {
+    for (label in entry$labels) {
+      payload <- .zen_quota_payload(entry$target, label, output_run, grouped)
+      if (is.null(payload)) {
+        next
+      }
+      remaining <- remaining - existing(payload$before)
+      sent <- sent + payload$upload
+      peak <- pmax(peak, remaining + sent)
+      remaining <- remaining - existing(payload$after)
+    }
+  }
+  # The metadata bundle replaces its old copy before releasing the claim.
+  bundle <- existing(.gh_bundle_name)
+  remaining <- remaining - bundle
+  sent <- sent + c(1, bundle[["bytes"]])
+  peak <- pmax(peak, remaining + sent)
+  if (peak[["bytes"]] <= quota$size && peak[["files"]] <= quota$files) {
     return(invisible(TRUE))
   }
+  need_bytes <- sent[["bytes"]]
+  need_files <- sent[["files"]]
+  left_bytes <- quota$size - (peak[["bytes"]] - need_bytes)
+  left_files <- quota$files - (peak[["files"]] - need_files)
   stop(
     "Zenodo deposition ",
-    sub("-", " ", target$id),
+    sub("-", " ", id),
     " has room for ",
     .zen_size(max(left_bytes, 0)),
     " and ",
@@ -406,6 +486,8 @@
     .zen_size(need_bytes),
     " in ",
     need_files,
+    " files. Peak usage including the publication lock is ",
+    peak[["files"]],
     " files. The draft holds ",
     length(sizes),
     " files (",

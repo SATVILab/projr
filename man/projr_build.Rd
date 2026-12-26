@@ -19,7 +19,8 @@ projr_build(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 )
 
 projr_build_major(
@@ -33,7 +34,8 @@ projr_build_major(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 )
 
 projr_build_minor(
@@ -47,7 +49,8 @@ projr_build_minor(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 )
 
 projr_build_patch(
@@ -61,7 +64,8 @@ projr_build_patch(
   clear_output = NULL,
   project = NULL,
   force_stages = FALSE,
-  steps = NULL
+  steps = NULL,
+  approve = FALSE
 )
 }
 \arguments{
@@ -148,7 +152,7 @@ environment variable, then \code{build.clear-output} in \verb{_projr.yml}, then
 "never".}
 
 \item{project}{Path to the project root. The default discovers the project
-from the working directory. The first interactive build asks permission to
+from the working directory. By default the first interactive build asks to
 run its scripts and hooks, change project files and publish configured
 outputs. projr remembers approval for this checkout in the user's R
 configuration directory. In a noninteractive session, pass the root
@@ -167,6 +171,12 @@ or list its documents to select them. Books keep their appendices.
 Lifecycle hooks remain independent. The default \code{NULL} uses \code{build.steps}
 or automatic discovery. To group independent pipelines, use a step such
 as \code{list(parallel = list(list(pipeline = "fit"), list(pipeline = "checks")))}.}
+
+\item{approve}{Logical. Set \code{TRUE} to authorize this build once without
+prompting or saving approval. Run from the checkout root or specify
+the root in \code{project}. The default \code{FALSE} keeps the usual approval
+rules, including saved approvals and explicit unattended roots.
+Separate checks for external paths, recovery and publication still apply.}
 }
 \value{
 Invisibly returns \code{TRUE} when the build completes.

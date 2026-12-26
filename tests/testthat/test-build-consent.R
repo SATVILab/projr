@@ -248,3 +248,48 @@ test_that("interactive projr_init prompts for build approval and respects the an
   })
   expect_length(prompts, 2L)
 })
+
+test_that("one-off checkout approval is strict and requires the actual root", {
+  root <- withr::local_tempdir()
+  withr::local_dir(root)
+  writeLines("build: {git: false}", "_projr.yml")
+  dir.create("nested")
+  for (build in list(
+    projr_build,
+    projr_build_dev,
+    projr_build_patch,
+    projr_build_minor,
+    projr_build_major
+  )) {
+    for (invalid in list(NULL, NA, 1, "yes", c(TRUE, FALSE))) {
+      expect_error(build(approve = invalid), "approve")
+    }
+    expect_error(build(project = "nested", approve = TRUE), "project root is")
+  }
+  withr::with_dir(
+    "nested",
+    expect_error(projr_build_dev(approve = TRUE), "project root is")
+  )
+  expect_false(dir.exists(".projr"))
+})
+
+test_that("one-off approval runs only the selected build without saving consent", {
+  skip_if(.is_test_cran())
+  root <- withr::local_tempdir()
+  user <- withr::local_tempdir()
+  withr::local_envvar(c(R_USER_CONFIG_DIR = user, XDG_CONFIG_HOME = user))
+  withr::local_options(askYesNo = function(...) stop("unexpected prompt"))
+  withr::local_dir(root)
+  interactive_run <- TRUE
+  local_mocked_bindings(.build_is_interactive = function() interactive_run)
+  expect_true(projr_build_dev(steps = character(), approve = TRUE))
+  expect_error(projr_build_patch("First"), "unexpected prompt")
+  interactive_run <- FALSE
+  expect_error(
+    projr_build_patch("First", approve = FALSE),
+    "no saved build approval"
+  )
+  expect_true(projr_build_patch("First", approve = TRUE))
+  expect_error(projr_build_dev(), "no saved build approval")
+  expect_false(file.exists(.build_project_approval_file(root)))
+})

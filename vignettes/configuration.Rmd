@@ -227,7 +227,7 @@ to validate the active configuration.
 
 ### Choosing the checkout for a build
 
-The first interactive build names the full project root and asks once for
+By default the first interactive build names the full project root and asks once for
 permission to run its scripts and hooks, modify or clear files, install
 dependencies when enabled, push Git commits, or publish to remotes. Some
 external directories require separate approval through `projr_path_allow()`.
@@ -238,7 +238,16 @@ leaves initialization intact and defers approval to the first build. A fresh
 clone or existing checkout at another path still prompts once, even if it
 contains the same `_projr.yml`.
 
-For unattended builds, pass the root of the checkout as `project`. Use
+Use `projr_build_dev(approve = TRUE)` from the checkout root to approve a
+single build, interactively or in a script. The same option works with
+`projr_build()` and the patch, minor and major helpers. From another
+directory, also pass the checkout root as `project`. This skips the checkout
+prompt and leaves saved approvals unchanged. A one-off development build
+grants no permission for a later production build. Checks for external
+directories, recovery and publication still apply.
+
+With the default `approve = FALSE`, unattended builds can use a saved
+approval or pass the root of the checkout as `project`. Use
 `projr_build(project = ".", archive_github = TRUE)` when the job starts
 at that root, or pass the path to the root from another working directory.
 The explicit path authorizes this invocation. Git and remote destinations
@@ -367,6 +376,9 @@ Initialization keeps the contents of an existing `.gitignore` outside the
 projr-managed section, including comments, duplicate rules and exceptions.
 It also adds editable defaults for R session files, `.vdoc.*`, `.DS_Store`
 and `Thumbs.db`. You can delete those defaults after initialization.
+Use LF or CRLF line endings in `.gitignore`. If any line ends with a bare
+carriage return, projr stops before rewriting the file because Git would
+read adjacent rules as a single line.
 
 ## Documents, R and Python scripts and hooks
 
@@ -1121,7 +1133,7 @@ use the original endpoint.
 | `token` | For `remotes.github`: optional name of the token this remote uses, never the token itself. projr uses `GITHUB_PAT_<NAME>`, else git's credential store entry for `https://<name>@github.com`, else the usual GitHub token. `projr_init_github()` stores missing tokens. |
 | `send.cue` | `if-change` (default) or `always`. |
 | `send.inspect` | `manifest` (default) compares recorded hashes, `file` inspects the files themselves, and `none` treats the destination as empty for comparison. |
-| `send.split` | GitHub only: caps each label's archive by `max-size` and `max-files`, uploading larger archives as `-partNNofMM.zip` parts. A directory-label key overrides the settings for that label (`false` turns it off). Off by default. See `vignette("send-to-remotes")`. |
+| `send.split` | GitHub and Zenodo. Caps each label's parts by `max-size` and `max-files`. Oversized files are split into binary chunks and restored automatically. A directory-label key overrides the settings for that label (`false` turns it off). Off by default. See `vignette("send-to-remotes")`. |
 | `send.strategy` | `sync-diff` sends changes and removes obsolete files. `sync-purge` replaces the remote contents, `upload-all` sends every local file, and `upload-missing` sends only absent names. Defaults to `sync-diff`, or `upload-all` with `inspect: none`. |
 | `bucket`, `prefix`, `endpoint`, `region`, `aws-profile`, `path-style` | For `remotes.s3` (S3-compatible storage, including Hugging Face Storage Buckets): the bucket (required), key prefix, service URL, region, AWS credentials profile and path-style addressing. See `vignette("send-to-remotes")`. |
 | `repo`, `repo-type`, `revision`, `prefix`, `token` | For `remotes.hf` (Hugging Face Hub repositories and buckets): the `namespace/name` repository or bucket (required), `dataset` (default), `model` or `bucket`, the repository branch (default `main`, omit for buckets), the path prefix, and the name of the token to use (`HF_TOKEN_<NAME>`, else the stored token of that name, else `HF_TOKEN` or the active login; never the token itself). `projr_init_hf()` sets these up. Runs `huggingface_hub` through an existing Python with it installed, else through uv. Repository publications are bookend commits around `<prefix>/.projr/publish.json`; a leftover `publish.json` marks an unfinished publication. See `vignette("send-to-remotes")`. |
@@ -1640,7 +1652,12 @@ workspace file. Explicit folders can be used without the `repos` command.
 For a manual GitHub Actions build, use `projr_init_gha(badge = TRUE)`. The
 generated workflow restores each checkout's dependencies and runs development
 builds. `projr_comp_run(build = "dev", restore = TRUE)` applies the same
-override locally. The badge is added to README.Rmd when available.
+override locally. With `restore = TRUE`, the child loads the calling
+session's copy of projr to restore dependencies. The project's library
+order applies during restoration and newly restored libraries take
+precedence for the analysis. If the project's startup already loaded
+a different copy of projr, remove that startup call before restoring.
+The badge is added to README.Rmd when available.
 
 ### Production builds in GitHub Actions
 

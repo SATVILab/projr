@@ -54,7 +54,6 @@ projr_build_plan <- function(
   starter <- if (checkout$needs_config) .build_starter_config(root)
   restore <- .config_scope(.config_live(root, starter))
   on.exit(restore(), add = TRUE, after = FALSE)
-  bump_component <- .build_output_get_bump_component(bump_component)
   mode <- .pipeline_mode(bump_component)
   restore_env <- .build_env_start(ignore = FALSE, preview = TRUE)
   on.exit(restore_env(), add = TRUE, after = FALSE)
@@ -64,6 +63,7 @@ projr_build_plan <- function(
   }
   restore()
   restore <- .config_scope(config)
+  bump_component <- .build_output_get_bump_component(bump_component)
   projr_yml_check()
   versions <- .build_versions(bump_component)
   production <- versions$output_run

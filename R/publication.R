@@ -1262,7 +1262,7 @@
 }
 
 # Save each asset before its first mutation in an ordinary latest publication.
-.pub_github_backup <- function(scope, name, asset = NULL) {
+.pub_github_backup <- function(scope, name, asset = NULL, uploading = FALSE) {
   if (
     is.null(scope$backups) ||
       name %in% names(scope$backups) ||
@@ -1276,7 +1276,12 @@
     for (part in asset$parts) {
       .pub_github_backup(scope, part$name, part)
     }
-    return(invisible(NULL))
+    if (!uploading) {
+      return(invisible(NULL))
+    }
+    # The grouped name had no physical ZIP. Remove its replacement before
+    # restoring the original parts on rollback.
+    asset <- NULL
   }
   workspace <- scope$journal %||% scope$workspace
   checksum <- NULL
