@@ -582,3 +582,42 @@ test_that("retry leaves a gap before conflicting later release parts untouched",
   )
   expect_identical(assets(), before)
 })
+
+test_that("verification releases each reassembled download even on a hash mismatch", {
+  .test_local_github_releases("published")
+  withr::local_options(projr.github.split = list(`max-size` = 128))
+  dir <- withr::local_tempdir()
+  workspace <- withr::local_tempdir()
+  writeLines("keep", file.path(workspace, "other"))
+  file <- file.path(dir, "x.bin")
+  writeBin(as.raw(0:255), file)
+  remote <- c(tag = "published", fn = "raw.zip")
+  .remote_file_add_github("x.bin", dir, remote, replace = TRUE)
+  source <- list(
+    repo = "fixture/project",
+    tag = "published",
+    assets = "raw.zip",
+    append = TRUE,
+    structure = "latest"
+  )
+  check <- function() {
+    snap <- list(files = c(x.bin = .hash_file_batch(file, "cpp", "md5")))
+    result <- .check_github_payload(
+      source,
+      "raw",
+      "v1.2.3",
+      snap,
+      workspace,
+      list(),
+      TRUE
+    )
+    expect_identical(
+      list.files(workspace, recursive = TRUE, all.files = TRUE),
+      "other"
+    )
+    result
+  }
+  expect_true(check()$verified)
+  writeBin(as.raw(255:0), file)
+  expect_identical(check()$status, "verification_failed")
+})

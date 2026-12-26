@@ -1220,6 +1220,7 @@ projr_restore_check <- function(
   }
   if (dir.exists(zip)) {
     stage <- zip
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
   } else {
     entries <- utils::unzip(zip, list = TRUE)$Name
     files <- entries[!endsWith(entries, "/")]
