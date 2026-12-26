@@ -623,7 +623,10 @@ snapshot. Read them with <code>projr_buildlog()$raw_sources</code>.</p>
 default. Use <code><a href="../reference/projr_restore.html">projr_restore()</a></code> for the verified inputs of
 this checkout’s build.</p></li>
 <li><p><code><a href="../reference/projr_source.html">projr_source()</a></code> checks every selected label before
-changing any files.</p></li>
+changing any files. If a version index points to a missing file list,
+the fetch stops and preserves the previous inputs and fetch record. A
+verified empty list can remove unchanged inputs during
+synchronisation.</p></li>
 <li><p>For debug output, set
 <code>Sys.setenv(PROJR_OUTPUT_LEVEL = "debug")</code> before
 restoring.</p></li>

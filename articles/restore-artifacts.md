@@ -609,7 +609,10 @@ if (!result) {
   for the verified inputs of this checkout’s build.
 
 - [`projr_source()`](https://satvilab.github.io/projr/reference/projr_source.md)
-  checks every selected label before changing any files.
+  checks every selected label before changing any files. If a version
+  index points to a missing file list, the fetch stops and preserves the
+  previous inputs and fetch record. A verified empty list can remove
+  unchanged inputs during synchronisation.
 
 - For debug output, set `Sys.setenv(PROJR_OUTPUT_LEVEL = "debug")`
   before restoring.
