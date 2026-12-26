@@ -147,56 +147,19 @@
 # Mask fence contents while keeping line numbers and YAML openers. Callers
 # use the original lines to read a selected YAML block or return Markdown.
 .buildlog_legacy_markers <- function(lines) {
-  # Tabs advance to four-column stops. Keep the original Markdown intact.
-  columns <- function(prefix) {
-    widths <- nchar(prefix)
-    for (i in grep("\t", prefix)) {
-      width <- 0L
-      for (ch in strsplit(prefix[i], "", fixed = TRUE)[[1L]]) {
-        width <- width + if (ch == "\t") 4L - width %% 4L else 1L
-      }
-      widths[i] <- width
-    }
-    widths
-  }
-  indent <- columns(sub("^([ \t]*).*", "\\1", lines))
-  marker <- "([-+*]|[0-9]{1,9}[.)])[ \t]+"
-  prefix <- sub(paste0("^([ \t]*", marker, ")?.*"), "\\1", lines)
-  margins <- columns(prefix)
-  trimmed <- trimws(lines)
-  content <- sub(paste0("^", marker), "", trimmed)
-  opening <- grepl("^(`{3,}[^`]*|~{3,}.*)$", content)
-  margin <- 0L
-  fence <- NULL
-  for (i in seq_along(lines)) {
-    # A list item's margin also applies to continuation paragraphs.
-    if (indent[i] < margin && nzchar(trimmed[i])) {
-      fence <- NULL
-      margin <- 0L
-    }
-    if (is.null(fence)) {
-      if (indent[i] > margin + 3L) {
-        next
-      }
-      if (margins[i] > 0L) {
-        margin <- margins[i]
-      }
-      if (!opening[i]) {
-        next
-      }
-      line <- content[i]
-      fence <- regmatches(line, regexpr("^`+|^~+", line))
-    } else {
-      line <- trimmed[i]
-      if (
-        indent[i] <= margin + 3L &&
-          startsWith(line, fence) &&
-          grepl("^(`+|~+)$", line)
-      ) {
-        fence <- NULL
-      }
-      lines[i] <- ""
-    }
+  xml <- commonmark::markdown_xml(lines, sourcepos = TRUE)
+  blocks <- stringi::stri_match_all_regex(
+    xml,
+    '<code_block sourcepos="([0-9]+):[0-9]+-([0-9]+):[0-9]+"[^>]*>([^<]*)</code_block>',
+    omit_no_match = TRUE
+  )[[1L]]
+  for (i in seq_len(nrow(blocks))) {
+    start <- as.integer(blocks[i, 2L])
+    end <- as.integer(blocks[i, 3L])
+    # An unclosed list fence can end at the next heading's source position.
+    # Only mask lines belonging to the code body, leaving the opener intact.
+    count <- stringi::stri_count_fixed(blocks[i, 4L], "\n")
+    lines[start + seq_len(min(end - start, count))] <- ""
   }
   lines
 }
