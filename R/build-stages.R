@@ -14,7 +14,17 @@
       inspect_quarto
     ))
   }
-  do.call(c, lapply(stages, `[[`, "engines")) %||% list()
+  engines <- lapply(stages, `[[`, "engines")
+  combined <- do.call(c, engines) %||% list()
+  attr(combined, "excluded_documents") <- .stage_excluded_documents(engines)
+  combined
+}
+
+.stage_excluded_documents <- function(selections) {
+  unlist(
+    lapply(selections, attr, "excluded_documents", exact = TRUE),
+    use.names = FALSE
+  )
 }
 
 .stage_forced <- function(stages, force_stages) {

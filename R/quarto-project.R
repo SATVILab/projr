@@ -87,6 +87,10 @@
       }
     }
     merged$project$render <- c(config$project$render, layer$project$render)
+    merged$project$resources <- c(
+      config$project$resources,
+      layer$project$resources
+    )
     merged$book$chapters <- c(config$book$chapters, layer$book$chapters)
     merged$book$appendices <- c(config$book$appendices, layer$book$appendices)
     merged$manuscript$notebooks <- c(
@@ -98,26 +102,45 @@
   config
 }
 
+# Quarto treats a part title as a link only when it names an existing file.
+# In particular, a navigation label in "text" is never a document path.
+.quarto_chapter_link <- function(entry) {
+  if (!is.list(entry)) {
+    return(entry)
+  }
+  part <- entry[["part"]]
+  if (.is_string(part) && fs::is_file(.path_resolve_root(part))) {
+    return(part)
+  }
+  entry[["href"]] %||% entry[["file"]] %||% entry[["url"]]
+}
+
+.quarto_chapter_files <- function(chapters) {
+  unlist(
+    lapply(chapters, function(entry) {
+      c(
+        .quarto_chapter_link(entry),
+        if (is.list(entry)) .quarto_chapter_files(entry$chapters)
+      )
+    }),
+    use.names = FALSE
+  )
+}
+
 # Keep parts around adjacent selections without moving a chapter back to its
 # old position. A file-backed part needs its introduction selected first.
 .quarto_chapters <- function(chapters, scripts) {
   selected <- as.list(scripts)
   for (entry in Filter(is.list, chapters)) {
-    link <- entry$href %||% entry$file
-    if (!is.null(link)) {
-      at <- which(.build_path_excluded(scripts, link))
-      if (length(at)) selected[[at]] <- entry
-    }
+    introduction <- .quarto_chapter_link(entry)
     if (!length(entry$chapters)) {
+      at <- which(.build_path_excluded(scripts, introduction))
+      if (length(at)) {
+        selected[[at]] <- entry
+      }
       next
     }
-    members <- unlist(entry$chapters, use.names = FALSE)
-    introduction <- entry$part
-    if (length(introduction) && file.exists(.path_resolve_root(introduction))) {
-      members <- c(introduction, members)
-    } else {
-      introduction <- NULL
-    }
+    members <- c(introduction, .quarto_chapter_files(entry$chapters))
     positions <- which(.build_path_excluded(scripts, members))
     if (!length(positions)) {
       next
@@ -149,9 +172,9 @@
   switch(
     config$project$type %||% "default",
     book = {
-      retained <- unlist(
-        config$book[c("appendices", "references")],
-        use.names = FALSE
+      retained <- c(
+        .quarto_chapter_files(config$book$appendices),
+        .quarto_chapter_link(config$book$references)
       )
       chapters <- scripts[!.build_path_excluded(scripts, retained)]
       list(
@@ -258,7 +281,7 @@
 }
 
 # Quarto subtracts excluded entries before walking any selected directories.
-.quarto_render_files <- function(render, candidates) {
+.quarto_render_files <- function(render, candidates, resources = FALSE) {
   root <- .path_get()
   if (any(grepl("[?*+@!][(]", render))) {
     stop(
@@ -266,7 +289,7 @@
       call. = FALSE
     )
   }
-  if (!any(grepl("[*?{[]|^!", render))) {
+  if (!resources && !any(grepl("[*?{[]|^!", render))) {
     paths <- .path_resolve_root(sub("^/", "", render))
     if (!any(dir.exists(paths))) {
       return(unique(as.character(paths[file.exists(paths)])))
@@ -284,7 +307,7 @@
     anchored <- grepl("^([.]/|/)", pattern)
     pattern <- sub("^([.]/|/)", "", pattern)
     glob <- grepl("[*?{[]", pattern)
-    if (!negative && !glob) {
+    if (!resources && !negative && !glob) {
       literal <- .path_resolve_root(pattern)
       if (!file.exists(literal)) {
         return(character())
@@ -302,6 +325,14 @@
   matches <- lapply(render, match_pattern)
   negative <- startsWith(render, "!")
   selected <- setdiff(unlist(matches[!negative]), unlist(matches[negative]))
+  # Resources are copied as matched files, without walking directories again.
+  if (resources) {
+    selected <- intersect(selected, files)
+    if (!length(selected)) {
+      return(character())
+    }
+    return(as.character(.path_resolve_root(selected)))
+  }
   paths <- unlist(
     lapply(selected, function(entry) {
       if (entry == ".") {
@@ -323,9 +354,10 @@
 # Quarto adds navigation pages and a custom 404 page to a book's render list.
 .quarto_book_inputs <- function(config) {
   book <- config$book
-  files <- unlist(
-    book[c("chapters", "references", "appendices")],
-    use.names = FALSE
+  files <- c(
+    .quarto_chapter_files(book$chapters),
+    .quarto_chapter_link(book$references),
+    .quarto_chapter_files(book$appendices)
   )
   footer <- book[["page-footer"]] %||% config$website[["page-footer"]]
   if (is.list(footer)) {
@@ -354,7 +386,32 @@
 
 .quarto_config_files <- function(profile) {
   main <- .path_get("_quarto.yml")
-  c(main[file.exists(main)], names(.quarto_layers(profile)$layers))
+  layers <- .quarto_layers(profile)
+  config <- .quarto_merge(.quarto_native(layers), layers$settings)
+  paths <- c(main[file.exists(main)], names(layers$layers))
+  resources <- unlist(config$project$resources, use.names = FALSE)
+  if (!length(resources)) {
+    return(paths)
+  }
+
+  # Unlike render entries, even a literal resource can match at any depth.
+  top <- fs::dir_ls(.path_get(), all = TRUE)
+  top <- top[!basename(top) %in% c(".git", ".quarto", ".projr", "renv")]
+  dirs <- fs::is_dir(top) & !fs::is_link(top)
+  files <- c(
+    top[!dirs],
+    fs::dir_ls(
+      top[dirs],
+      all = TRUE,
+      recurse = TRUE,
+      type = c("file", "symlink")
+    )
+  )
+  c(paths, .quarto_render_files(resources, files, resources = TRUE))
+}
+
+.quarto_inspected_files <- function(files) {
+  unique(c(files$input, files$config, files$resources, files$configResources))
 }
 
 # Hooks and Quarto itself can add inputs after the read-only preview.
@@ -377,9 +434,63 @@
   selected <- .build_engines_override_project(engines, restore, profile)
   if ("quarto_project" %in% names(selected)) {
     actual <- .build_quarto_project_inspect(profile)$files
-    inputs <- c(actual$input, actual$config)
+    inputs <- .quarto_inspected_files(actual)
     .dir_check_overlaps(scripts = inputs)
     .files_check_stage_outputs(inputs)
   }
   invisible(NULL)
+}
+
+# Parse project flags once, before the wrapper and CLI paths diverge.
+.quarto_project_args <- function(args) {
+  output <- NULL
+  for (key in c("quarto_args", "pandoc_args")) {
+    flags <- args[[key]]
+    for (option in c("--profile", "--output-dir")) {
+      at <- which(
+        flags == option | startsWith(as.character(flags), paste0(option, "="))
+      )
+      if (!length(at)) {
+        next
+      }
+      if (
+        length(at) > 1L ||
+          (option == "--profile" && length(args$profile)) ||
+          (option == "--output-dir" && length(output))
+      ) {
+        stop(
+          "Specify ",
+          option,
+          " only once for a Quarto project.",
+          call. = FALSE
+        )
+      }
+      if (flags[[at]] == option) {
+        value <- flags[at + 1L]
+        flags <- flags[-c(at, at + 1L)]
+      } else {
+        value <- substring(flags[[at]], nchar(option) + 2L)
+        flags <- flags[-at]
+      }
+      if (!.is_string(value) || startsWith(value, "-")) {
+        stop("Missing value for ", option, ".", call. = FALSE)
+      }
+      if (option == "--profile") {
+        args$profile <- value
+      } else {
+        output <- value
+      }
+    }
+    if (length(args[[key]])) args[[key]] <- if (length(flags)) flags
+  }
+  if (length(output)) {
+    if (.build_docs_collect()) {
+      stop(
+        "Cannot use --output-dir while projr collects Quarto documents.",
+        call. = FALSE
+      )
+    }
+    args$quarto_args <- c(args$quarto_args, "--output-dir", output)
+  }
+  args
 }

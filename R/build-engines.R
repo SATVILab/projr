@@ -13,9 +13,8 @@
   )
   keys <- names(args_engine)
   if (length(selected) == 1L && !any(keys %in% known)) {
-    return(stats::setNames(list(args_engine), selected))
-  }
-  if (
+    args_engine <- stats::setNames(list(args_engine), selected)
+  } else if (
     is.null(keys) ||
       anyDuplicated(keys) ||
       !all(keys %in% known) ||
@@ -29,7 +28,11 @@
       call. = FALSE
     )
   }
-  args_engine[intersect(selected, keys)]
+  args <- args_engine[intersect(selected, names(args_engine))]
+  if ("quarto_project" %in% names(args)) {
+    args$quarto_project <- .quarto_project_args(args$quarto_project)
+  }
+  args
 }
 
 # A configured Quarto profile applies only when neither args_engine nor
@@ -480,16 +483,11 @@
     )
   }
   main <- as.character(fs::path_real(.path_get("_quarto.yml")))
-  # Quarto merges render lists and book chapters across the active YAML files.
-  # An excluded chapter in an include or profile can override the root selection.
-  files <- inspection$files$config
-  for (path in unique(as.character(fs::path_real(files[file.exists(files)])))) {
-    original <- yaml::read_yaml(
-      path,
-      handlers = list(seq = identity),
-      eval.expr = FALSE,
-      readLines.warn = FALSE
-    )
+  # Quarto also reports non-YAML files such as _environment. Only edit
+  # the root and the selected profile and metadata layers.
+  files <- c(main, names(.quarto_layers(profile)$layers))
+  for (path in unique(as.character(fs::path_real(files)))) {
+    original <- .quarto_read(path)
     config <- original
     if (path == main) {
       config$project$render <- as.list(inputs)
@@ -557,16 +555,15 @@
       .quarto_write(config, path)
     }
   }
-  if (book) {
-    remaining <- .build_quarto_project_inspect(profile)$files$input
-    rejected <- remaining[.build_path_excluded(remaining, excluded)]
-    if (length(rejected)) {
-      stop(
-        "Quarto would still render an excluded book page: ",
-        rejected[[1L]],
-        call. = FALSE
-      )
-    }
+  remaining <- .build_quarto_project_inspect(profile)$files$input
+  rejected <- remaining[.build_path_excluded(remaining, excluded)]
+  if (length(rejected)) {
+    stop(
+      "Quarto would still render an excluded ",
+      if (book) "book page: " else "document: ",
+      rejected[[1L]],
+      call. = FALSE
+    )
   }
   TRUE
 }
@@ -574,36 +571,25 @@
 .build_quarto_filter_chapters <- function(chapters, excluded) {
   result <- list()
   for (chapter in chapters) {
-    if (is.list(chapter)) {
-      if (!is.null(chapter$chapters)) {
-        chapter$chapters <- .build_quarto_filter_chapters(
-          chapter$chapters,
-          excluded
-        )
-        if (!length(chapter$chapters)) {
-          # A part with its own file can still render after all its children are excluded.
-          if (
-            !is.null(chapter$part) &&
-              file.exists(chapter$part) &&
-              !.build_path_excluded(chapter$part, excluded)
-          ) {
-            result <- c(result, list(chapter$part))
-          }
-          next
+    link <- .quarto_chapter_link(chapter)
+    drop <- length(link) && .build_path_excluded(link, excluded)
+    if (is.list(chapter) && !is.null(chapter$chapters)) {
+      chapter$chapters <- .build_quarto_filter_chapters(
+        chapter$chapters,
+        excluded
+      )
+      if (!length(chapter$chapters)) {
+        if (length(link) && !drop) {
+          result <- c(result, list(link))
         }
+        next
       }
-      # A part may have its own introductory document. Keep its remaining children.
-      if (
-        !is.null(chapter$part) && .build_path_excluded(chapter$part, excluded)
-      ) {
+      # An excluded part introduction does not exclude its children.
+      if (drop) {
         result <- c(result, chapter$chapters)
         next
       }
-      link <- chapter$href %||% chapter$file
-      if (!is.null(link) && .build_path_excluded(link, excluded)) {
-        next
-      }
-    } else if (.build_path_excluded(chapter, excluded)) {
+    } else if (drop) {
       next
     }
     result <- c(result, list(chapter))

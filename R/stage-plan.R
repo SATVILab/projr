@@ -236,7 +236,11 @@
         logical(1)
       ))
     ) {
-      selection <- unlist(lapply(nodes[span], `[[`, "selection"))
+      selections <- lapply(nodes[span], `[[`, "selection")
+      selection <- unlist(selections)
+      attr(selection, "excluded_documents") <- .stage_excluded_documents(
+        selections
+      )
       last <- max(span)
       nodes[[last]]$engines <- .engines_get(
         selection,

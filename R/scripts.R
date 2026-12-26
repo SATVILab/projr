@@ -41,7 +41,12 @@
   )
   scripts_vec_exc <- .scripts_get_exc(scripts)
 
-  .scripts_drop(scripts_vec_inc, scripts_vec_exc)
+  selected <- .scripts_drop(scripts_vec_inc, scripts_vec_exc)
+  # Quarto can add documents (for example, appendices) after step selection.
+  if (length(scripts_vec_exc) && .quarto_project_present()) {
+    attr(selected, "excluded_documents") <- scripts_vec_exc
+  }
+  selected
 }
 
 # Compare resolved paths, so an exclusion written through a symlinked or

@@ -290,10 +290,11 @@ test_that("manuscript exclusions remove notebook descriptors and protect the art
     )
     file.create("main.qmd", "first.qmd", "second.qmd")
     local_mocked_bindings(.build_quarto_project_inspect = function(profile) {
+      config <- .quarto_read("_quarto.yml")
       list(
-        config = .quarto_read("_quarto.yml"),
+        config = config,
         files = list(
-          input = .path_get(c("main.qmd", "first.qmd", "second.qmd")),
+          input = .build_quarto_project_files(config),
           config = .path_get("_quarto.yml")
         )
       )
@@ -812,6 +813,236 @@ test_that("equivalent manuscript paths keep the article and notebook metadata", 
         "paper.qmd"
       )
       restore()
+    }
+  })
+})
+
+test_that("book labels never select or exclude files with matching names", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines(
+      c(
+        "build: {git: false, clear-output: pre}",
+        "directories: {docs: {path: docs}}",
+        "quarto-project:",
+        "  project: {type: book}",
+        "  book:",
+        "    title: Report",
+        "    chapters: [index.qmd, {file: intro.qmd, text: docs/example.qmd}]",
+        "    appendices: [{file: extra.qmd, text: intro.qmd}]"
+      ),
+      "_projr.yml"
+    )
+    files <- c("index.qmd", "intro.qmd", "extra.qmd")
+    file.create(files, "docs/example.qmd")
+    invisible(capture.output(plan <- projr_build_plan("patch")))
+    expect_identical(as.character(plan$documents), files)
+    config <- .build_quarto_project_config(scripts = files[1:2])
+    expect_identical(
+      config$book$chapters[[2]],
+      list(file = "intro.qmd", text = "docs/example.qmd")
+    )
+    expect_identical(basename(.build_quarto_project_files(config)), files)
+    expect_identical(
+      .build_quarto_filter_chapters(config$book$appendices, "intro.qmd"),
+      config$book$appendices
+    )
+
+    part <- list(
+      part = "Results",
+      chapters = list(list(href = "extra.qmd", text = "intro.qmd"))
+    )
+    expect_identical(
+      .quarto_chapters(list(part), files[2:3]),
+      list("intro.qmd", part)
+    )
+    expect_identical(
+      .build_quarto_filter_chapters(list(part), "intro.qmd"),
+      list(part)
+    )
+    dir.create("methods")
+    file.create("methods/intro.qmd")
+    methods <- list(
+      part = "methods",
+      chapters = list(list(url = "methods/intro.qmd", text = "Methods"))
+    )
+    expect_identical(
+      .quarto_chapters(list(methods), "methods/intro.qmd"),
+      list(methods)
+    )
+    expect_identical(
+      .build_quarto_filter_chapters(list(methods), "methods/intro.qmd"),
+      list()
+    )
+    part$part <- "intro.qmd"
+    expect_identical(.quarto_chapter_files(list(part)), files[2:3])
+    expect_identical(
+      .build_quarto_filter_chapters(list(part), "intro.qmd"),
+      part$chapters
+    )
+  })
+})
+
+test_that("Quarto resources cannot be cleared by collected or native outputs", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    dir.create("docs")
+    writeLines("# Test", "index.qmd")
+    writeLines("original", "docs/data.csv")
+    for (resources in c("docs/data.csv", "docs/*.csv", "docs/", "data.csv")) {
+      writeLines(
+        c(
+          "build: {git: false, clear-output: pre}",
+          "directories: {docs: {path: docs}}",
+          paste0(
+            "quarto-project: {project: {type: website, render: [index.qmd], resources: ['",
+            resources,
+            "']}}"
+          )
+        ),
+        "_projr.yml"
+      )
+      expect_error(projr_build_plan("patch"), "docs/data.csv")
+      expect_error(projr_build_patch(project = root), "docs/data.csv")
+      expect_identical(readLines("docs/data.csv"), "original")
+    }
+    expect_false(dir.exists(".quarto"))
+    writeLines(
+      c(
+        "build: {docs-collect: false}",
+        "quarto-project: {project: {type: website, output-dir: docs, resources: [docs/data.csv]}}"
+      ),
+      "_projr.yml"
+    )
+    expect_error(projr_build_plan("dev"), "overlaps protected")
+    expect_error(projr_build_dev(project = root), "overlaps protected")
+    expect_identical(readLines("docs/data.csv"), "original")
+    writeLines(
+      "quarto-project: {project: {resources: ['docs/*.csv', '!docs/data.csv']}}",
+      "_projr-local.yml"
+    )
+    expect_false(any(basename(.quarto_config_files(NULL)) == "data.csv"))
+  })
+})
+
+test_that("Quarto project flags cannot bypass profile and output checks", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines(
+      c(
+        "build: {git: false, docs-collect: false}",
+        "directories: {raw-data: {path: source-data}}",
+        "quarto-project: {project: {type: website, render: [index.qmd]}}"
+      ),
+      "_projr.yml"
+    )
+    writeLines(
+      "project: {output-dir: source-data, render: [draft.qmd]}",
+      "_quarto-print.yml"
+    )
+    dir.create("source-data")
+    writeLines("keep", "source-data/data.csv")
+    file.create("index.qmd", "draft.qmd")
+    for (flags in list(
+      c("--profile", "print"),
+      "--profile=print",
+      c("--output-dir", "source-data"),
+      "--output-dir=source-data"
+    )) {
+      for (name in c("quarto_args", "pandoc_args")) {
+        args <- stats::setNames(list(flags), name)
+        expect_error(
+          projr_build_plan("dev", args_engine = args),
+          "overlaps raw input"
+        )
+        expect_error(
+          projr_build_dev(project = root, args_engine = args, fetch = FALSE),
+          "overlaps raw input"
+        )
+        expect_identical(readLines("source-data/data.csv"), "keep")
+      }
+    }
+    expect_false(file.exists("_quarto.yml"))
+    args <- list(
+      quarto_args = c("--profile=public", "--quiet"),
+      pandoc_args = "--output-dir=safe"
+    )
+    normal <- .build_args_by_engine(
+      list(quarto_project = NULL),
+      args
+    )$quarto_project
+    expect_identical(
+      normal,
+      list(
+        quarto_args = c("--quiet", "--output-dir", "safe"),
+        profile = "public"
+      )
+    )
+    expect_identical(
+      .build_args_by_engine(
+        list(quarto_document = "index.qmd"),
+        args
+      )$quarto_document,
+      args
+    )
+    expect_error(
+      .quarto_project_args(c(args, list(profile = "print"))),
+      "only once"
+    )
+    expect_error(
+      .quarto_project_args(list(
+        quarto_args = "--profile=print",
+        pandoc_args = "--profile=print"
+      )),
+      "only once"
+    )
+    expect_error(
+      .quarto_project_args(list(quarto_args = "--profile")),
+      "Missing value"
+    )
+    writeLines("build: {docs-collect: true}", "_projr-local.yml")
+    expect_error(.quarto_project_args(args), "collects Quarto documents")
+    expect_false(file.exists("VERSION"))
+  })
+})
+
+test_that("Quarto exclusions survive marker and explicit selections without editing environment files", {
+  skip_if(.is_test_cran())
+  skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("# Index", "index.qmd")
+    writeLines("# Draft", "draft.qmd")
+    writeLines("CATALOG=default", "_environment")
+    original <- .config_file_bytes("_environment")
+    for (book in c(FALSE, TRUE)) {
+      writeLines(
+        c(
+          "directories: {docs: {path: docs}}",
+          "quarto-project:",
+          if (book) {
+            c(
+              "  project: {type: book}",
+              "  book: {title: Report, chapters: [index.qmd], appendices: [draft.qmd]}"
+            )
+          } else {
+            "  project: {type: website, render: [index.qmd, draft.qmd]}"
+          }
+        ),
+        "_projr.yml"
+      )
+      selection <- c(if (book) "*.qmd" else "@quarto-project", "!draft.qmd")
+      invisible(capture.output(
+        plan <- projr_build_plan("dev", steps = selection)
+      ))
+      expect_identical(as.character(plan$documents), "index.qmd")
+      expect_true(projr_build_dev(project = root, steps = selection))
+      docs <- projr_path_get_dir("docs", staged = TRUE)
+      expect_true(file.exists(file.path(docs, "index.html")))
+      expect_false(file.exists(file.path(docs, "draft.html")))
+      expect_identical(.config_file_bytes("_environment"), original)
+      expect_false(file.exists("_quarto.yml"))
     }
   })
 })

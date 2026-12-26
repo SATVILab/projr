@@ -26,6 +26,7 @@
     stop("Both Quarto and Bookdown projects are present.", call. = FALSE)
   }
 
+  excluded <- attr(scripts, "excluded_documents", exact = TRUE)
   automatic <- is.null(scripts) || all(startsWith(scripts, "!"))
   automatic_project <- automatic && length(project) > 0L
   if (automatic) {
@@ -85,22 +86,9 @@
 
   if (length(marker)) {
     steps[marker] <- list(NULL)
-    return(steps)
-  }
-  if (automatic_project) {
+  } else if (automatic_project) {
     steps <- c(stats::setNames(list(NULL), project), steps)
-    types <- if (project == "bookdown") {
-      c("rmd", "md")
-    } else {
-      c("qmd", "rmd", "md", "ipynb")
-    }
-    documents <- excluded[tolower(tools::file_ext(excluded)) %in% types]
-    if (length(documents)) {
-      attr(steps, "excluded_documents") <- documents
-    }
-    return(steps)
-  }
-  if (length(project) > 0L) {
+  } else if (length(project) > 0L) {
     types <- if (project == "quarto_project") c("qmd", "ipynb") else "rmd"
     chapters <- which(extensions %in% types)
     if (length(chapters) > 0L) {
@@ -156,6 +144,15 @@
       names(steps)[last_chapter] <- project
       steps <- steps[setdiff(seq_along(steps), utils::head(chapters, -1L))]
     }
+  }
+  if (length(excluded) && any(names(steps) %in% project)) {
+    types <- if (project == "bookdown") {
+      c("rmd", "md")
+    } else {
+      c("qmd", "rmd", "md", "ipynb")
+    }
+    documents <- excluded[tolower(tools::file_ext(excluded)) %in% types]
+    if (length(documents)) attr(steps, "excluded_documents") <- documents
   }
   steps
 }

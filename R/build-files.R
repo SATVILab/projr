@@ -155,14 +155,8 @@
         book = "_book",
         manuscript = "_manuscript"
       )
-    extra <- c(options$quarto_args, options$pandoc_args)
-    for (i in grep("^--output-dir(=|$)", extra)) {
-      path <- if (extra[[i]] == "--output-dir") {
-        extra[i + 1L]
-      } else {
-        sub("^--output-dir=", "", extra[[i]])
-      }
-    }
+    at <- match("--output-dir", options$quarto_args)
+    if (!is.na(at)) path <- options$quarto_args[[at + 1L]]
   }
   path
 }
@@ -182,7 +176,7 @@
   actual <- NULL
   if (inspect && engine == "quarto_project") {
     actual <- .build_quarto_project_inspect(options$profile)
-    inputs <- c(inputs, actual$files$input, actual$files$config)
+    inputs <- c(inputs, .quarto_inspected_files(actual$files))
   }
   path <- .build_native_project_output(engine, options, actual$config$project)
   if (is.null(path)) {
