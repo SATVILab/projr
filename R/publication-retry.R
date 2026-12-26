@@ -144,6 +144,7 @@
 .pub_manifest_files <- function(path, label) {
   # Apply the same source-root restriction as .dir_copy_file() before claiming.
   .path_check_no_links(path)
+  .assert_dir_exists(path, TRUE, nm = label)
   rows <- .dsl_get_manifest_source(label)
   files <- .hash_dir_files(path, .build_label_get_dir_exc(label, path))
   if (!setequal(files, rows$fn[nzchar(rows$fn)])) {
@@ -155,6 +156,22 @@
     )
   }
   rows
+}
+
+.pub_transfer_stage <- function() {
+  root <- .path_resolve_root(.dir_get_staging(create = TRUE, profile = NULL))
+  .dir_create_private("p-", root)
+}
+
+.pub_check_transfer <- function(path, label, rows) {
+  files <- rows$fn[nzchar(rows$fn)]
+  if (length(files)) {
+    # The destination comparison can select any subset of these files.
+    stage <- .pub_transfer_stage()
+    on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
+    .dir_transfer_check(path, stage, files, disjoint = FALSE)
+  }
+  .pub_verify_files(path, label, rows)
 }
 
 .pub_verify_files <- function(path, label, rows) {

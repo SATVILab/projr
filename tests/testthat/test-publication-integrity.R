@@ -63,6 +63,9 @@ test_that("ordinary archives require a current manifest and accept a recorded em
     }
 
     .publication_project(archive)
+    local_mocked_bindings(.pub_transfer_stage = function() {
+      stop("unneeded stage")
+    })
     expect_true(projr_build_patch("Empty", project = project))
     writeLines("stale", "inputs/x.csv")
     expect_true(projr_restore("raw-data", destination = "store", clear = TRUE))
@@ -222,22 +225,34 @@ test_that("an unreadable input subtree cannot empty a latest archive", {
   })
 })
 
+.test_latest_bucket <- function(env = parent.frame()) {
+  fake <- .test_hf_fake(env)
+  project <- .test_hf_project(
+    list(
+      repo = "ns/data",
+      `repo-type` = "bucket",
+      structure = "latest"
+    ),
+    env
+  )
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$dest$hub$content <- "raw-data"
+  config$build[["r-packages"]] <- list(snapshot = FALSE)
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(projr_build_patch("Original", project = project))
+  fake
+}
+
 test_that("linked input roots fail before claiming a bucket", {
   skip_if(.is_test_cran())
   skip_on_os("windows")
-  fake <- .test_hf_fake()
-  project <- .test_hf_project(list(
-    repo = "ns/data",
-    `repo-type` = "bucket",
-    structure = "latest"
-  ))
-  expect_true(projr_build_patch("Original", project = project))
+  fake <- .test_latest_bucket()
   before <- fake$head
   fs::file_move("_raw_data", "real")
   fs::link_create("real", "_raw_data")
   writeLines("updated", "_raw_data/a.txt")
   expect_error(
-    projr_build_patch("Linked", project = project),
+    projr_build_patch("Linked", project = getwd()),
     "link.*_raw_data"
   )
   expect_identical(fake$head, before)
@@ -249,4 +264,98 @@ test_that("linked input roots fail before claiming a bucket", {
     out = withr::local_tempdir()
   )
   expect_identical(readLines(file.path(restored[["raw-data"]], "a.txt")), "a")
+})
+
+test_that("a file replacing an empty input directory cannot claim a bucket", {
+  skip_if(.is_test_cran())
+  fake <- .test_latest_bucket()
+  before <- fake$head
+  unlink("_raw_data/a.txt")
+  writeLines(
+    c(
+      "unlink('_raw_data', recursive = TRUE)",
+      "writeLines('later', '_raw_data')"
+    ),
+    "run.R"
+  )
+  expect_error(
+    projr_build_patch("Replaced", project = getwd(), steps = "run.R"),
+    "raw-data directories must exist"
+  )
+  expect_identical(readLines("_raw_data"), "later")
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
+})
+
+test_that("unwritable transfer staging fails before claiming a bucket", {
+  skip_if(.is_test_cran())
+  skip_on_os("windows")
+  fake <- .test_latest_bucket()
+  before <- fake$head
+  writeLines("second", "_raw_data/a.txt")
+  probe <- withr::local_tempdir()
+  withr::defer(Sys.chmod(probe, "0700"))
+  Sys.chmod(probe, "0555")
+  skip_if(file.access(probe, 2L) == 0L, "Cannot restrict directory access")
+  staging <- file.path(getwd(), ".projr", "staging")
+  withr::defer(Sys.chmod(list.dirs(staging), "0700"))
+  writeLines("Sys.chmod(projr::projr_path_get_staging_dir(), '0555')", "run.R")
+  expect_error(
+    projr_build_patch("Read only", project = getwd(), steps = "run.R"),
+    "Cannot create private staging directory"
+  )
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
+})
+
+test_that("a file fitting only its original path fails before claiming a bucket", {
+  skip_if(.is_test_cran())
+  fake <- .test_latest_bucket()
+  before <- fake$head
+  local_mocked_bindings(.path_long_ok = function() FALSE)
+  filename <- strrep("q", 240L - nchar(file.path(getwd(), "_raw_data", "")))
+  writeLines("second", file.path("_raw_data", filename))
+  expect_error(
+    projr_build_patch("Long path", project = getwd()),
+    "path limit.*p-"
+  )
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
+})
+
+test_that("generated package staging is checked before claiming a bucket", {
+  skip_if(.is_test_cran())
+  fake <- .test_hf_fake()
+  project <- .test_hf_project(list(
+    repo = "ns/data",
+    `repo-type` = "bucket",
+    structure = "latest"
+  ))
+  config <- yaml::read_yaml("_projr.yml")
+  config$build$dest$hub$content <- "package"
+  config$build[["r-packages"]] <- list(snapshot = FALSE)
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines(
+    c(
+      "Package: exporteddata",
+      "Title: Test Package",
+      "Description: Test package archive.",
+      "Version: 0.0.1",
+      "Author: Test Author",
+      "Maintainer: Test Author <test@example.org>",
+      "License: MIT"
+    ),
+    "DESCRIPTION"
+  )
+  writeLines(character(), "NAMESPACE")
+  before <- fake$head
+  local_mocked_bindings(.pub_transfer_stage = function() {
+    stop("stage unavailable")
+  })
+  expect_error(
+    projr_build_patch("Generated", project = project),
+    "stage unavailable"
+  )
+  expect_identical(fake$head, before)
+  expect_false(".projr/publish.json" %in% fake$files())
 })

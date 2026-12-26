@@ -1802,11 +1802,7 @@
     .pub_verify_files(path_dir_local, label, rows[kept, , drop = FALSE])
     if (length(fn_add)) {
       # Freeze only this transfer's files, before any purge or upload.
-      root <- .path_resolve_root(.dir_get_staging(
-        create = TRUE,
-        profile = NULL
-      ))
-      stage <- .dir_create_private("p-", root)
+      stage <- .pub_transfer_stage()
       on.exit(unlink(stage, recursive = TRUE, expand = FALSE), add = TRUE)
       if (!.dir_copy_file(fn_add, path_dir_local, stage)) {
         stop("Could not freeze the files for ", label, call. = FALSE)

@@ -47,6 +47,10 @@
     previous <- .pub_state$generated
     .pub_state$generated <- workspace
     on.exit(.pub_state$generated <- previous, add = TRUE)
+    for (label in .dest_manifest_labels(plan, generated = TRUE)) {
+      path <- .pub_payload_dir(label, staged = FALSE, create = FALSE)
+      .pub_check_transfer(path, label, .pub_manifest_files(path, label))
+    }
   }
   completed <- character()
   for (group in .dest_send_groups(plan)) {
@@ -165,10 +169,11 @@
 }
 
 # CAS records its own tree. Generated archives get a manifest after the commit.
-.dest_manifest_labels <- function(plan) {
+.dest_manifest_labels <- function(plan, generated = FALSE) {
   ordinary <- Filter(function(x) !identical(x$target$structure, "cas"), plan)
   labels <- unlist(lapply(ordinary, `[[`, "labels"), use.names = FALSE)
-  setdiff(labels, .dest_generated_items(ordinary))
+  artifacts <- .dest_generated_items(ordinary)
+  if (generated) intersect(labels, artifacts) else setdiff(labels, artifacts)
 }
 
 #' @title Determine whether send operations should run
