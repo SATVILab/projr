@@ -42,6 +42,9 @@
       stop("no longer a declared output file")
     }
     .files_targets(name, root)
+    if (!is.null(missing)) {
+      .files_check(groups = files)
+    }
   } else if (entry$kind == "directory") {
     if (
       !name %in% .build_recovery_generated_dirs &&
@@ -346,6 +349,20 @@
           )
           result$restore <- setdiff(result$restore, name)
         }
+      }
+      # Restoring siblings would invalidate the directory checkpoint for retry.
+      for (name in names(result$blocked)) {
+        if (!identical(progress$paths[[name]]$kind, "directory")) {
+          next
+        }
+        pending <- startsWith(
+          tolower(result$restore),
+          paste0(tolower(name), "/")
+        )
+        for (child in result$restore[pending]) {
+          result$blocked[[child]] <- paste("waiting for directory", name)
+        }
+        result$restore <- result$restore[!pending]
       }
       tryCatch(
         {

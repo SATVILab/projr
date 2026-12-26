@@ -594,6 +594,93 @@ test_that("recovery respects directories pruned from output wildcard discovery",
   expect_false(file.exists(target))
 })
 
+test_that("recovery validates cleared wildcard matches against other declarations", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = c("stats/*.csv", "stats-*.csv"))
+  yaml::write_yaml(config, "_projr.yml")
+  dir.create("stats")
+  writeLines("old", "stats/model.csv")
+  target <- "stats-model.csv"
+  writeLines("old", target)
+  .recover_save(changes = {
+    .build_files_clear(.build_files_outputs())
+    unlink("stats", recursive = TRUE)
+  })
+
+  config$files$raw <- "stats"
+  config$files$output2 <- "stats-model.csv/input.txt"
+  yaml::write_yaml(config, "_projr.yml")
+  plan <- suppressMessages(projr_build_recover())
+  expect_match(plan$blocked[["stats/model.csv"]], "parent")
+  expect_match(plan$blocked[[target]], "parent")
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_false(any(file.exists(c("stats", target))))
+
+  config$files$output2 <- NULL
+  config$directories$output$path <- target
+  yaml::write_yaml(config, "_projr.yml")
+  plan <- suppressMessages(projr_build_recover())
+  expect_match(plan$blocked[[target]], "conflicts with directory")
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_false(file.exists(target))
+
+  config$directories$output$path <- "reports"
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("live", "stats-MODEL.csv")
+  plan <- suppressMessages(projr_build_recover())
+  expect_true(target %in% names(plan$blocked))
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_identical(readLines("stats-MODEL.csv"), "live")
+  expect_true(projr_yml_check())
+})
+
+test_that("a blocked directory keeps its checkpoint until all outputs can retry", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "reports/*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  targets <- c("reports/one.csv", "reports/two.csv")
+  for (target in targets) {
+    writeLines("original", target)
+  }
+  .recover_save(changes = {
+    .build_files_clear(.build_files_outputs())
+    writeLines("failed", "reports/data")
+  })
+  config$files$output <- "reports/one*.csv"
+  yaml::write_yaml(config, "_projr.yml")
+  plan <- suppressMessages(projr_build_recover())
+  expect_false(any(c("reports", targets) %in% plan$restore))
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_false(any(file.exists(targets)))
+  expect_identical(readLines("reports/data"), "failed")
+
+  config$files$output <- "reports/*.csv"
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines("reports/data"), "old")
+  for (target in targets) {
+    expect_identical(readLines(target), "original")
+  }
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

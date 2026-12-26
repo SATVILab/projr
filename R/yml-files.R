@@ -309,9 +309,9 @@ projr_path_get_files <- function(
   profile = NULL,
   scripts = NULL,
   stage_files = NULL,
-  candidates = NULL
+  candidates = NULL,
+  groups = .yml_files_get(profile, candidates = candidates)
 ) {
-  groups <- .yml_files_get(profile, candidates = candidates)
   if (!length(groups)) {
     return(invisible(NULL))
   }
