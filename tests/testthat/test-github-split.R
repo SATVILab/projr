@@ -745,3 +745,48 @@ test_that("single split-enabled ZIP contents are checked before upload", {
     0
   )
 })
+
+test_that("failed latest replacement restores the old parts or single ZIP", {
+  skip_if(.is_test_cran())
+  check <- function(initial, replacement) {
+    project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+    repo <- "fixture/destination"
+    fail <- .test_local_github_releases(
+      "published",
+      repo = repo,
+      checkout_repo = "fixture/source"
+    )
+    usethis::with_project(project, {
+      config <- .yml_get("default")
+      config$build$steps <- character()
+      config$build$local <- NULL
+      config$build$dest <- list(
+        share = list(content = "raw-data", split = list(`max-size` = 128))
+      )
+      config$remotes$github <- list(
+        share = list(repo = repo, tag = "published", structure = "latest")
+      )
+      .yml_set(config)
+      dir <- config$directories[["raw-data"]]$path
+      fs::dir_create(dir)
+      path <- file.path(dir, "x.bin")
+      writeBin(initial, path)
+      projr_build_patch("first", project = project)
+      physical <- function() {
+        names(.gh_read_release_all(repo, "published", NULL)$assets)
+      }
+      before <- physical()
+      writeBin(replacement, path)
+      fail("projr.zip", times = 2L)
+      expect_error(projr_build_patch("second", project = project), "503")
+      expect_setequal(physical(), before)
+      out <- projr_get_github(remote = "share", out = "out")
+      expect_identical(
+        readBin(file.path(out[["raw-data"]], "x.bin"), "raw", 257),
+        initial
+      )
+    })
+  }
+  check(as.raw(0:255), raw(3))
+  check(raw(3), as.raw(0:255))
+})

@@ -131,7 +131,12 @@
 
 # Info-ZIP -X stores two copies of each filename, 76 bytes per member
 # and a 22-byte end record. Check the final ZIP size too, before upload.
-.gh_split_plan <- function(fn, dir, settings) {
+.gh_split_plan <- function(
+  fn,
+  dir,
+  settings,
+  sizes = file.size(.gh_split_source(dir, fn))
+) {
   limit <- floor(settings$size)
   if (is.finite(limit) && !.zen_active()) {
     limit <- min(limit, 2^31 - 1)
@@ -139,7 +144,6 @@
   if (limit < 1) {
     stop("split.max-size must be at least one byte.", call. = FALSE)
   }
-  sizes <- file.size(.gh_split_source(dir, fn))
   weights <- sizes
   if (is.finite(limit)) {
     weights <- sizes + 76 + 2 * nchar(enc2utf8(fn), "bytes")

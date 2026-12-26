@@ -389,3 +389,54 @@ test_that("a Zenodo draft receives the build's code and package as files", {
     quiet = TRUE
   )
 })
+
+test_that("Zenodo quota counts the parts of a new empty marker", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .yml_get("default")
+    config$build$steps <- character()
+    config$build$local <- NULL
+    config$build$dest <- list(
+      deposit = list(
+        content = "raw-data",
+        cue = "always",
+        split = list(`max-size` = 4)
+      )
+    )
+    config$remotes$zenodo <- list(
+      deposit = list(concept = 100L, prefix = "team-a")
+    )
+    .yml_set(config)
+    fs::dir_create(config$directories[["raw-data"]]$path)
+    withr::local_envvar(PROJR_ZENODO_MAX_FILES = "3")
+    expect_error(
+      projr_build_patch("empty", project = project),
+      "in 5 files.*Nothing was sent"
+    )
+    expect_length(zenodo$files[["102"]], 0L)
+  })
+})
+
+test_that("Zenodo quota counts every retained part on a removal-only latest sync", {
+  skip_if(.is_test_cran())
+  project <- .test_setup_project(git = FALSE, rm_engine = TRUE)
+  zenodo <- .test_local_zenodo()
+  usethis::with_project(project, {
+    config <- .test_zenodo_shared_draft(zenodo, size = 512L)
+    config$remotes$zenodo$deposit$structure <- "latest"
+    .yml_set(config)
+    projr_build_patch("first", project = project)
+    before <- zenodo$files[["102"]]
+    unlink(file.path(config$directories[["raw-data"]]$path, "b.bin"))
+    config$build$dest$deposit$split <- list(`max-size` = 128)
+    .yml_set(config)
+    withr::local_envvar(PROJR_ZENODO_MAX_FILES = "5")
+    expect_error(
+      projr_build_patch("remove", project = project),
+      "and 4 files, but .* in 7 files.*Nothing was sent"
+    )
+    expect_identical(zenodo$files[["102"]], before)
+  })
+})

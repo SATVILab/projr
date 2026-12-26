@@ -824,7 +824,7 @@
       curl::curl_escape(.gh_asset_name(asset_name))
     )
   }
-  .pub_github_backup(scope, asset_name)
+  .pub_github_backup(scope, asset_name, uploading = TRUE)
   if (!is.null(existing$parts)) {
     for (part in existing$parts) {
       .gh_release_asset_delete_id(repo, part$id, api_url, tok)
