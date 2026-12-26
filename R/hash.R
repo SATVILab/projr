@@ -94,6 +94,18 @@
     # dir_map() reports the error and keeps native names before fs normalizes them.
     entries <- fs::dir_map(directory, identity, all = TRUE)
     names <- sort(basename(as.character(entries)))
+    # Only list.files() preserves the historical order of collation ties.
+    if (is.unsorted(names, strictly = TRUE)) {
+      listed <- list.files(directory, all.files = TRUE, no.. = TRUE)
+      if (!setequal(names, listed)) {
+        stop(
+          "Directory listing changed during scan: ",
+          directory,
+          call. = FALSE
+        )
+      }
+      names <- listed
+    }
     paths <- if (nzchar(prefix)) .hash_path_join(prefix, names) else names
     paths <- .path_filter_spec(paths, dir_exc)
     if (!length(paths)) {
