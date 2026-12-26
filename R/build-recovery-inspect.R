@@ -8,8 +8,8 @@
     .path_join_remote(path, unlist(entry$reserved, use.names = FALSE))
   }
   # Pre-clear can leave a saved output absent from the checkout.
-  candidates <- if (entry$kind == "output") name
-  files <- .yml_files_get(candidates = candidates)
+  missing <- if (entry$kind == "output" && !file.exists(path)) name
+  files <- .yml_files_get(missing = missing)
   raw <- .build_clear_raw_conflict(path, reserved, files)
   if (length(raw)) {
     stop("overlaps raw input ", names(raw), " at ", raw)
@@ -328,6 +328,24 @@
             }
           }
         )
+      }
+      # A directory is restored as a unit, including any blocked descendants.
+      protected <- c(names(result$blocked), result$kept)
+      for (name in result$restore) {
+        if (!length(protected) || progress$paths[[name]]$kind != "directory") {
+          next
+        }
+        inside <- protected[startsWith(
+          tolower(protected),
+          paste0(tolower(name), "/")
+        )]
+        if (length(inside)) {
+          result$blocked[[name]] <- paste(
+            "contains protected path",
+            inside[[1L]]
+          )
+          result$restore <- setdiff(result$restore, name)
+        }
       }
       tryCatch(
         {

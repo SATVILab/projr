@@ -527,6 +527,73 @@ test_that("recovery checks cleared files against current output and raw patterns
   expect_identical(readBin(target, "raw", n = 100), bytes)
 })
 
+test_that("blocked output files cannot be recovered through a containing directory", {
+  project <- .recover_fixture()
+  writeLines(c("Package: test", "Version: 0.0.1"), "DESCRIPTION")
+  dir.create("data")
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = c("data/stats-*.csv", "reports/stats-*.csv"))
+  yaml::write_yaml(config, "_projr.yml")
+  targets <- c("data/stats-model.csv", "reports/stats-model.csv")
+  for (target in targets) {
+    writeLines("old", target)
+  }
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+
+  config$files <- list(raw = "data/stats-*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  plan <- suppressMessages(projr_build_recover())
+  expect_match(plan$blocked[[targets[1]]], "raw input")
+  expect_match(plan$blocked[[targets[2]]], "no longer a declared output")
+  expect_true(all(c("data", "reports") %in% names(plan$blocked)))
+  expect_false(any(c("data", "reports") %in% plan$restore))
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_false(any(file.exists(targets)))
+})
+
+test_that("live raw matches still protect a cleared output with different case", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.csv"
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  config$files$raw <- "STATS-*.CSV"
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("raw", toupper(target))
+  plan <- suppressMessages(projr_build_recover())
+  expect_match(plan$blocked[[target]], "overlaps raw input")
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_identical(readLines(toupper(target)), "raw")
+})
+
+test_that("recovery respects directories pruned from output wildcard discovery", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  target <- "analysis.R/stats-model.csv"
+  dir.create("analysis.R")
+  config$files <- list(output = target)
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  config$files$output <- "**/*.csv"
+  yaml::write_yaml(config, "_projr.yml")
+  plan <- suppressMessages(projr_build_recover())
+  expect_match(plan$blocked[[target]], "no longer a declared output")
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_false(file.exists(target))
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

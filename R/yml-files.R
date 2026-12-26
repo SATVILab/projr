@@ -185,7 +185,8 @@ projr_path_get_files <- function(
   profile = NULL,
   groups = .yml_get(profile)[["files"]],
   candidates = NULL,
-  expand = TRUE
+  expand = TRUE,
+  missing = NULL
 ) {
   if (!length(groups)) {
     return(list())
@@ -202,6 +203,19 @@ projr_path_get_files <- function(
       protected <- .files_protected(profile)
       if (is.null(candidates)) {
         candidates <- .files_list(patterns, protected)
+        # A cleared output must pass the same exclusions as a live tree walk.
+        if (!is.null(missing)) {
+          parts <- c(missing, .files_parent_patterns(missing))
+          if (
+            !any(.files_excluded(
+              parts,
+              protected,
+              directory = parts != missing
+            ))
+          ) {
+            candidates <- union(candidates, missing)
+          }
+        }
       } else {
         candidates <- candidates[!.files_excluded(candidates, protected)]
       }
