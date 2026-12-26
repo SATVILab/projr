@@ -151,6 +151,8 @@ test_that("book planning and dependencies retain profile appendices after select
 })
 
 test_that("manuscripts select a separate article and ordered notebooks", {
+  withr::local_dir(withr::local_tempdir())
+  writeLines("build: {git: false}", "_projr.yml")
   config <- list(
     project = list(type = "manuscript"),
     manuscript = list(
