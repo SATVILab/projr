@@ -850,6 +850,94 @@ test_that("recovery leaves a newly reserved package data directory free", {
   expect_false(file.exists("data"))
 })
 
+test_that("a live stage glob can claim a case variant of a cleared output", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.csv"
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+
+  writeLines("live", toupper(target))
+  skip_if(file.exists(target), "requires distinct case variants")
+  config$build$steps <- list(list(pipeline = "study"))
+  fit <- list(steps = "run.R", raw = list(files = "STATS-*.CSV"))
+  config$pipelines <- list(study = list(stages = list(fit = fit)))
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "Stage input")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+  expect_identical(readLines(toupper(target)), "live")
+})
+
+test_that("stage globs through directory links protect cleared outputs", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "actual/stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "actual/stats-model.csv"
+  dir.create("actual")
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+
+  skip_if_not(suppressWarnings(file.symlink("actual", "params")))
+  writeLines("settings", "actual/stats-settings.csv")
+  config$build$steps <- list(list(pipeline = "study"))
+  for (pattern in c("params/*.csv", "params*/*.csv")) {
+    fit <- list(steps = "run.R", raw = list(files = pattern))
+    config$pipelines <- list(study = list(stages = list(fit = fit)))
+    yaml::write_yaml(config, "_projr.yml")
+    blocked <- suppressMessages(projr_build_recover())
+    expect_match(blocked$blocked[[target]], "Stage input")
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(file.exists(target))
+  }
+})
+
+test_that("recovery checks reserved names only for selected local payloads", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "manifests/stats-mod*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "manifests/stats-model.csv"
+  dir.create("manifests")
+  writeLines("old", target)
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+
+  flat <- list(path = "flat", structure = "latest", `path-append-label` = FALSE)
+  config$remotes <- list(local = list(flat = flat))
+  config$build$dest <- list(flat = list(content = "files-output"))
+  yaml::write_yaml(config, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "flat reserves these paths")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+
+  config$build$dest$flat$content <- "output"
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines(target), "old")
+  expect_false(file.exists("flat"))
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

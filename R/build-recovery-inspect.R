@@ -112,16 +112,16 @@
     nodes <- .stage_order(nodes, directories, groups = files)
     for (node in nodes) {
       patterns <- setdiff(node$files, node$input_files)
+      live <- .stage_files(patterns, node$id, glob = TRUE, required = FALSE)
+      inputs <- c(inputs, live)
       for (entry in .scripts_expand_dir_ref(patterns)) {
         pattern <- .path_get(path.expand(entry))
-        if (file.exists(pattern) || !grepl("[*?[]", pattern)) {
+        if (file.exists(pattern)) {
+          next
+        }
+        if (!grepl("[*?[]", pattern)) {
           inputs <- c(inputs, pattern)
-        } else if (
-          .recovery_stage_match(
-            .path_resolve_links(pattern, allow_broken = TRUE),
-            path
-          )
-        ) {
+        } else if (.recovery_stage_match(pattern, path)) {
           inputs <- c(inputs, path)
         }
       }
@@ -131,17 +131,38 @@
   for (title in .dest_send_publish_titles("local", "patch", FALSE, FALSE)) {
     target <- .yml_dest_get_title_complete(title, "local", NULL, FALSE, FALSE)
     labels <- .dest_send_title_get_content(title, "local", FALSE)
-    entry <- list(target = target, labels = labels)
+    entry <- list(title = title, target = target, labels = labels)
     writable <- .dest_local_writable_paths(
       entry,
       .path_resolve_links(target$id)
     )
-    .dest_check_local_files(title, writable, path)
+    .dest_check_local_files(entry, writable, path, files)
   }
 }
 
-# Sys.glob() matches one path component at a time and cannot see a cleared file.
+# Expand existing parent directories before resolving aliases. A cleared
+# directory may still be missing below an existing link.
 .recovery_stage_match <- function(pattern, path) {
+  parent <- dirname(pattern)
+  suffix <- basename(pattern)
+  while (grepl("[*?[]", parent)) {
+    matches <- Sys.glob(parent)
+    for (dir in matches[dir.exists(matches)]) {
+      resolved <- file.path(.path_resolve_links(dir), suffix)
+      if (.recovery_glob_match(resolved, path)) return(TRUE)
+    }
+    suffix <- file.path(basename(parent), suffix)
+    parent <- dirname(parent)
+  }
+  resolved <- file.path(
+    .path_resolve_links(parent, allow_broken = TRUE),
+    suffix
+  )
+  .recovery_glob_match(resolved, path)
+}
+
+# Sys.glob() matches one path component at a time and cannot see a cleared file.
+.recovery_glob_match <- function(pattern, path) {
   parts <- fs::path_split(pattern)[[1L]]
   target <- fs::path_split(path)[[1L]]
   if (length(parts) != length(target)) {

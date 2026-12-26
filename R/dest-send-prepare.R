@@ -457,27 +457,7 @@
   for (entry in archives) {
     archive <- .path_resolve_links(entry$target$id)
     writable <- .dest_local_writable_paths(entry, archive)
-    .dest_check_local_files(entry$title, writable, declared)
-    if (
-      entry$target$structure == "latest" && !entry$target[["path-append-label"]]
-    ) {
-      files <- .files_paths(groups[entry$labels[
-        entry$labels %in% names(groups)
-      ]])
-      conflicts <- files[
-        tolower(sub("/.*", "", files)) %in%
-          tolower(.remote_local_metadata_names())
-      ]
-      if (length(conflicts)) {
-        stop(
-          "Local destination ",
-          entry$title,
-          " reserves these paths for release metadata: ",
-          paste(conflicts, collapse = ", "),
-          call. = FALSE
-        )
-      }
-    }
+    .dest_check_local_files(entry, writable, declared, groups)
     for (i in seq_along(paths)) {
       directory <- paths[[i]]
       inside <- .path_within(archive, directory)
@@ -528,7 +508,7 @@
   invisible(TRUE)
 }
 
-.dest_check_local_files <- function(title, writable, declared) {
+.dest_check_local_files <- function(entry, writable, declared, groups) {
   declared <- tolower(declared)
   for (dir in tolower(writable)) {
     if (
@@ -538,7 +518,27 @@
             startsWith(dir, paste0(declared, "/"))
         )
     ) {
-      .dest_local_layout_conflict(title, "a declared file", dir)
+      .dest_local_layout_conflict(entry$title, "a declared file", dir)
+    }
+  }
+  if (
+    entry$target$structure == "latest" && !entry$target[["path-append-label"]]
+  ) {
+    files <- .files_paths(groups[entry$labels[
+      entry$labels %in% names(groups)
+    ]])
+    conflicts <- files[
+      tolower(sub("/.*", "", files)) %in%
+        tolower(.remote_local_metadata_names())
+    ]
+    if (length(conflicts)) {
+      stop(
+        "Local destination ",
+        entry$title,
+        " reserves these paths for release metadata: ",
+        paste(conflicts, collapse = ", "),
+        call. = FALSE
+      )
     }
   }
 }
