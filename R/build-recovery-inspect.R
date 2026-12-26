@@ -43,6 +43,10 @@
     }
     .files_targets(name, root)
     if (!is.null(missing)) {
+      parents <- file.path(root, .files_parent_patterns(name))
+      if (any(file.exists(parents) & !dir.exists(parents))) {
+        stop("A file blocks a destination directory.")
+      }
       .files_check(groups = files)
     }
   } else if (entry$kind == "directory") {

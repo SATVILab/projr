@@ -681,6 +681,65 @@ test_that("a blocked directory keeps its checkpoint until all outputs can retry"
   }
 })
 
+test_that("a cleared wildcard output cannot replace a configured directory's parent", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "result-*")
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("old", "result-model")
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+
+  config$directories$output$path <- "result-model/tables"
+  yaml::write_yaml(config, "_projr.yml")
+  plan <- suppressMessages(projr_build_recover())
+  expect_match(
+    plan$blocked[["result-model"]],
+    "conflicts with directory output"
+  )
+  expect_false(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_false(file.exists("result-model"))
+  projr_path_get_dir("output", staged = FALSE, create = TRUE)
+  expect_true(dir.exists("result-model/tables"))
+})
+
+test_that("an obstructed parent invalidates recovery before any files change", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats/**/*.csv")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats/sub/model.csv"
+  dir.create(dirname(target), recursive = TRUE)
+  writeLines("old", target)
+  .recover_save(changes = {
+    unlink("stats", recursive = TRUE)
+    writeLines("0.0.2", "VERSION")
+  })
+  plan <- suppressMessages(projr_build_recover())
+  expect_setequal(plan$restore, c(target, "VERSION"))
+
+  writeLines("later", "stats")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "blocks a destination directory")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_identical(readLines("VERSION"), "0.0.2")
+  expect_identical(readLines("stats"), "later")
+
+  unlink("stats")
+  retry <- suppressMessages(projr_build_recover())
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines(target), "old")
+  expect_identical(readLines("VERSION"), "0.0.1")
+})
+
 test_that("an interrupted publication is independent of checkout rollback", {
   project <- .recover_fixture()
   pending <- file.path(".projr", "pending-publications", uuid::UUIDgenerate())

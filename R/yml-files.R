@@ -380,30 +380,26 @@ projr_path_get_files <- function(
     is_docs <- .yml_dir_label_class_detect_docs(label)
     is_cache <- .yml_dir_label_class_detect_cache(label)
     directory <- .dir_resolve_check_path(label, profile)
-    included <- .path_within(
-      tolower(file.path(root, paths)),
-      tolower(directory)
-    )
-    if (!any(included)) {
-      next
-    }
-    inside <- paths[included]
-    case_mismatch <- directory != root &&
-      any(!startsWith(file.path(root, inside), paste0(directory, "/")))
-    conflict <- any(
-      (inside %in% raw & (is_output || is_cache || is_docs)) |
+    included <- .path_within(tolower(targets), tolower(directory))
+    # A declared file cannot occupy the directory or any of its parents.
+    conflict <- .path_within(tolower(directory), tolower(targets))
+    if (any(included)) {
+      inside <- paths[included]
+      case_mismatch <- directory != root &
+        !startsWith(targets[included], paste0(directory, "/"))
+      conflict[included] <- conflict[included] |
+        case_mismatch |
+        (inside %in% raw & (is_output || is_cache || is_docs)) |
         (inside %in% output & (is_raw || is_cache || is_docs))
-    )
-    if (
-      case_mismatch || conflict || any(file.path(root, inside) == directory)
-    ) {
+    }
+    if (any(conflict)) {
       stop(
         "Declared file conflicts with directory ",
         label,
         " (",
         directory,
         "): ",
-        inside[[1L]],
+        paths[conflict][[1L]],
         ". Move the file or configure a separate directory.",
         call. = FALSE
       )
