@@ -304,11 +304,23 @@ projr_path_get_files <- function(
       exc_literals[!grepl("[*?\\[]", exc_literals)],
       start = root
     ))
-    unique(.scripts_drop(
-      c(resolved, literals, inputs),
-      c(exc, exc_literals),
-      missing
-    ))
+    excluded <- c(exc, exc_literals)
+    scripts <- unique(.scripts_drop(c(resolved, literals), excluded, missing))
+    # Explicit chapters retain book appendices and references.
+    if (
+      !is.null(missing) &&
+        any(tolower(tools::file_ext(scripts)) %in% c("qmd", "ipynb")) &&
+        .quarto_project_present()
+    ) {
+      config <- .build_quarto_project_config()
+      if (identical(config$project$type, "book")) {
+        inputs <- .path_resolve_root(.quarto_retained_book_files(config$book))
+      }
+    }
+    if (!length(inputs)) {
+      return(scripts)
+    }
+    union(scripts, .scripts_drop(inputs, excluded, missing))
   }
   selected <- lapply(c("patch", "dev"), function(mode) {
     plan <- .pipeline_plan(.pipeline_mode(mode))

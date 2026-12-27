@@ -1625,6 +1625,53 @@ test_that("automatic Quarto discovery protects root and nested Markdown outputs"
   }
 })
 
+test_that("explicit Quarto chapters protect retained book inputs during recovery", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  config$files <- list(output = "stats-*.md")
+  config$directories$docs <- list(path = "docs")
+  config$build$steps <- "index.qmd"
+  writeLines("# Index", "index.qmd")
+  yaml::write_yaml(config, "_projr.yml")
+  target <- "stats-model.md"
+  other <- "stats-other.md"
+  for (file in c(target, other)) {
+    writeLines("# Results", file)
+  }
+  original <- list(
+    project = list(type = "book"),
+    book = list(chapters = list("index.qmd", other))
+  )
+  yaml::write_yaml(original, "_quarto.yml")
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  expect_setequal(plan$restore, c(target, other))
+
+  for (role in c("references", "appendices")) {
+    changed <- original
+    changed$book[[role]] <- if (role == "appendices") list(target) else target
+    yaml::write_yaml(changed, "_quarto.yml")
+    blocked <- suppressMessages(projr_build_recover())
+    expect_identical(blocked$restore, other)
+    expect_match(blocked$blocked[[target]], "script or hook")
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(any(file.exists(c(target, other))))
+  }
+
+  config$build$steps <- c("index.qmd", paste0("!", target))
+  yaml::write_yaml(config, "_projr.yml")
+  retry <- suppressMessages(projr_build_recover())
+  expect_setequal(retry$restore, c(target, other))
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = retry$confirm
+  )))
+  expect_identical(readLines(target), "# Results")
+})
+
 test_that("linked project chapters protect outputs with a different extension", {
   project <- .recover_fixture()
   config <- yaml::read_yaml("_projr.yml")
