@@ -1,5 +1,54 @@
 # projr 0.28.0
 
+* Set `quarto-project` in `_projr.yml` or a profile to override native Quarto
+  settings. Selecting book chapters keeps the appendices. Projr restores
+  the original project YAML even if the build fails (#1538).
+
+* Put `"@quarto-project"` between scripts in `steps` to render the project
+  once at that point. Without project settings, projr creates a temporary
+  default project and lets Quarto discover and render the documents (#1565).
+
+* Use `approve = TRUE` to approve one development or production build
+  without saving approval. Run from the checkout root or pass its path
+  in `project` (#1537).
+
+* Build previews and builds now use the active profile's version format
+  when choosing the default version bump (#1555).
+
+* `projr_build_recover()` can restore a cleared file such as
+  `stats-model.csv` if it still matches `stats-*.csv`. A new conflict
+  with an input invalidates the previous confirmation (#1552).
+
+* Keep hashing enabled for directories you publish to `latest` or
+  `archive` destinations. Projr checks files against the manifest and
+  stops if the manifest is missing or the files have changed. This
+  prevents a missing file list from emptying an archive (#1547, #1549).
+
+* GitHub and Zenodo uploads with `split` enabled can now split a single
+  oversized file into parts that fit `max-size`. Projr reassembles and
+  verifies the file on download (#1530).
+
+* `projr_source()` now resolves the requested producer version before
+  updating local inputs. If the recorded file list is missing, it stops
+  and leaves your inputs in place (#1548).
+
+* Build lookup skips fenced examples in legacy logs and stops when
+  conflicting histories leave the requested build ambiguous (#1532, #1554).
+  Hosted reproduction now detects inputs changed by pre-build hooks
+  even when the outputs match (#1553).
+
+* Editing one Git setting preserves disabled commits and pushes. Builds
+  using gert now record tracked deletions even with `add-untracked: false`
+  (#1550, #1551).
+
+* `projr_comp_run(restore = TRUE)` uses the calling session's copy of
+  projr to restore dependencies and keeps each project's library search
+  order (#1514).
+
+* The projr package release workflow now waits for GitHub's listing to
+  reflect draft creation, upload and publication without repeating those
+  operations (#1527).
+
 # projr 0.27.0
 
 * Breaking change. Replace `build.scripts` and `dev.scripts` with
