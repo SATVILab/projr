@@ -66,10 +66,11 @@
 #' writeLines("a,b", "_raw_data/data.csv")
 #' \donttest{
 #' # Builds take a few seconds
-#' \dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
-#' \dontshow{tryCatch(}
-#' projr_build_patch(msg = "First build", project = dir)
-#' \dontshow{, finally = options(old_opt))}
+#' old_opt <- options(projr.supervise = FALSE, repos = character())
+#' tryCatch(
+#'   projr_build_patch(msg = "First build", project = dir),
+#'   finally = options(old_opt)
+#' )
 #' # Delete the raw data, then restore it from the archive
 #' unlink("_raw_data", recursive = TRUE)
 #' projr_restore(label = "raw-data", destination = "archive")

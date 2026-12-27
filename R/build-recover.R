@@ -227,6 +227,14 @@
 #'   directory is checked as a unit. Arbitrary script changes and external
 #'   effects cannot be reversed. A completed build must be preserved. Use
 #'   [projr_publish_retry()] for pending publication.
+#'
+#'   If `files.output` selects `stats-*.csv` and a build clears `stats-model.csv`,
+#'   recovery checks the missing name against current declarations and
+#'   exclusions. A new input conflict invalidates the old confirmation.
+#'   Resolve the conflict, preview again and use the new token.
+#'
+#'   Checking bracket patterns in stage inputs requires a writable R
+#'   temporary directory outside the checkout.
 #' @return Invisibly, a preview with a `confirm` token, a list of previews
 #'   for multiple attempts, or `NULL` for none. Confirmation returns `TRUE`
 #'   after resolution or `FALSE` if work remains.

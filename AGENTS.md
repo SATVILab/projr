@@ -4,7 +4,7 @@ Configuration for autonomous coding agents (e.g., Google Jules, GitHub Copilot) 
 
 ## Using projr with an existing analysis
 
-Read the [project guidance](inst/templates/projr-agents.md) before editing a
+Read the [project guidance](https://github.com/SATVILab/projr/blob/main/inst/templates/projr-agents.md) before editing a
 research workflow. This file is also the source for the opt-in
 `projr_agentsmd_add_projify()` helper. Keep its examples executable with the
 package that ships them. Keep the researcher's instructions outside the
@@ -556,7 +556,7 @@ publish research data. Keep the usual validation and review requirements.
 
 For issue and Project administration, use the canonical
 [MiguelRodo/github-projects-skill](https://github.com/MiguelRodo/github-projects-skill/tree/main/skills/github-projects)
-skill and read [the issue routing contract](.projects/project.md) before choosing
+skill and read [the issue routing contract](https://github.com/SATVILab/projr/blob/main/.projects/project.md) before choosing
 a destination. Use `SATVILab/projr` for ordinary package work. The contract lists
 the private exceptions for Miguel Rodo's PhD thesis and exploratory roadmap work.
 

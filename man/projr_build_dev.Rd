@@ -146,10 +146,11 @@ writeLines(
 
 \donttest{
 # Run analysis.R; the output stays in staging
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
-\dontshow{tryCatch(}
-projr_build_dev(project = dir)
-\dontshow{, finally = options(old_opt))}
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_dev(project = dir),
+  finally = options(old_opt)
+)
 projr_path_get("output", "result.txt")
 }
 setwd(old_wd)

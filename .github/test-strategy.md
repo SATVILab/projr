@@ -127,7 +127,7 @@ so a top-level loop can run other tests. Give each case its own literal
   and checking the package. A slow runner can take more than 30 minutes.
 - Full platform checks run on release PRs, weekly schedules and manual
   dispatches. The regular matrix allows 120 minutes on Windows and 90
-  elsewhere. The [full version matrix](workflows/R-CMD-check-full.yaml)
+  elsewhere. The [full version matrix](https://github.com/SATVILab/projr/blob/main/.github/workflows/R-CMD-check-full.yaml)
   allows 120 minutes per job, with 210 minutes on Windows R 4.1 because
   that job runs the suite under both i386 and x64. Keep the complete suite
   in one session per architecture to catch tests that affect later cases.
@@ -157,11 +157,11 @@ The release run checks the selected commit’s citations. A retry
 with an existing stable tag uses the tagged commit even if `main` advanced.
 The following read-only checks block a new package upload.
 
-- [Full package checks](workflows/R-CMD-check-full.yaml) cover supported R
+- [Full package checks](https://github.com/SATVILab/projr/blob/main/.github/workflows/R-CMD-check-full.yaml) cover supported R
   versions on Ubuntu, Windows and macOS as shown above. The
-  [compatibility matrix](workflows/external-compatibility.yaml) also checks
+  [compatibility matrix](https://github.com/SATVILab/projr/blob/main/.github/workflows/external-compatibility.yaml) also checks
   the pinned historical dependencies on R 4.1.1 and current dependencies.
-- [Offline tests](workflows/offline-tests.yaml) install dependencies first.
+- [Offline tests](https://github.com/SATVILab/projr/blob/main/.github/workflows/offline-tests.yaml) install dependencies first.
   The tests run without credentials in a fresh network namespace with
   loopback only. The full testthat job sets `NOT_CRAN=true`,
   `R_PKG_TEST_LITE=false` and `R_PKG_TEST_CRAN=false` and uses no filters.
@@ -169,7 +169,7 @@ The following read-only checks block a new package upload.
   The job summary and `offline-testthat-results/full-totals.json` report
   flags and totals. The artifact's `full.csv` identifies each skipped case.
   The separate installed-package check keeps its reduced test mode.
-- [Benchmarks](workflows/benchmarks.yaml) compare this commit with the
+- [Benchmarks](https://github.com/SATVILab/projr/blob/main/.github/workflows/benchmarks.yaml) compare this commit with the
   preceding stable version. The release run summary links the report.
 - The build job runs `R CMD build` once for publication, installs that
   tarball in a fresh library, loads projr and checks its version. The summary
@@ -213,7 +213,7 @@ tar, the R package build tools, projr's required dependencies, testthat
 and withr. The harness uses internal functions available in v0.26.0 and
 current source. It runs local projects with Git and renv disabled.
 
-The [benchmark workflow](workflows/benchmarks.yaml) runs the full comparison
+The [benchmark workflow](https://github.com/SATVILab/projr/blob/main/.github/workflows/benchmarks.yaml) runs the full comparison
 on the first of each month, on PRs from `release/*` to `main`, for release
 candidates and on manual dispatch. Review the job summary before merging
 a release PR. Download the artifact or look under `_tmp/benchmarks/<size>/` locally for
