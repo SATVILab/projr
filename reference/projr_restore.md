@@ -114,7 +114,7 @@ tryCatch(
 #> ── Output Build: Post-execution ────────────────────────────────────────────────
 #> ℹ Copied output from .projr/staging/v0.0.1/output to _output
 #> • Recording build metadata
-#> ℹ Updating local destination '/tmp/Rtmp4bgWh9/projr-example-restore/_archive'
+#> ℹ Updating local destination '/tmp/Rtmpb6WOvs/projr-example-restore/_archive'
 #> ✔ Build completed successfully
 # Delete the raw data, then restore it from the archive
 unlink("_raw_data", recursive = TRUE)

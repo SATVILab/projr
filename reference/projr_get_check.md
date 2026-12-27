@@ -105,7 +105,7 @@ tryCatch(
 #> • Recording build metadata
 #> ✔ Build completed successfully
 projr_get_check("local", path = dir, label = "output", verify = TRUE)
-#> ✔ output [project:/tmp/Rtmp4bgWh9/projr-example-get-check]: verified
+#> ✔ output [project:/tmp/Rtmpb6WOvs/projr-example-get-check]: verified
 #> $ok
 #> [1] TRUE
 #> 
@@ -117,7 +117,7 @@ projr_get_check("local", path = dir, label = "output", verify = TRUE)
 #> 
 #> $directories
 #>    label                                         archive version manifest
-#> 1 output project:/tmp/Rtmp4bgWh9/projr-example-get-check  v0.0.1     TRUE
+#> 1 output project:/tmp/Rtmpb6WOvs/projr-example-get-check  v0.0.1     TRUE
 #>   available verified   status detail
 #> 1      TRUE     TRUE verified       
 #> 

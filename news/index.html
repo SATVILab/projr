@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">projr</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.27.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.28.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,21 @@
       <small>Source: <a href="https://github.com/SATVILab/projr/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.28.0" id="projr-0280">projr 0.28.0<a class="anchor" aria-label="anchor" href="#projr-0280"></a></h2>
+<ul><li><p>Set <code>quarto-project</code> in <code>_projr.yml</code> or a profile to override native Quarto settings. Selecting book chapters keeps the appendices. Projr restores the original project YAML even if the build fails (<a href="https://github.com/SATVILab/projr/issues/1538" class="external-link">#1538</a>).</p></li>
+<li><p>Put <code>"@quarto-project"</code> between scripts in <code>steps</code> to render the project once at that point. Without project settings, projr creates a temporary default project and lets Quarto discover and render the documents (<a href="https://github.com/SATVILab/projr/issues/1565" class="external-link">#1565</a>).</p></li>
+<li><p>Use <code>approve = TRUE</code> to approve one development or production build without saving approval. Run from the checkout root or pass its path in <code>project</code> (<a href="https://github.com/SATVILab/projr/issues/1537" class="external-link">#1537</a>).</p></li>
+<li><p>Build previews and builds now use the active profile’s version format when choosing the default version bump (<a href="https://github.com/SATVILab/projr/issues/1555" class="external-link">#1555</a>).</p></li>
+<li><p><code><a href="../reference/projr_build_recover.html">projr_build_recover()</a></code> can restore a cleared file such as <code>stats-model.csv</code> if it still matches <code>stats-*.csv</code>. A new conflict with an input invalidates the previous confirmation (<a href="https://github.com/SATVILab/projr/issues/1552" class="external-link">#1552</a>).</p></li>
+<li><p>Keep hashing enabled for directories you publish to <code>latest</code> or <code>archive</code> destinations. Projr checks files against the manifest and stops if the manifest is missing or the files have changed. This prevents a missing file list from emptying an archive (<a href="https://github.com/SATVILab/projr/issues/1547" class="external-link">#1547</a>, <a href="https://github.com/SATVILab/projr/issues/1549" class="external-link">#1549</a>).</p></li>
+<li><p>GitHub and Zenodo uploads with <code>split</code> enabled can now split a single oversized file into parts that fit <code>max-size</code>. Projr reassembles and verifies the file on download (<a href="https://github.com/SATVILab/projr/issues/1530" class="external-link">#1530</a>).</p></li>
+<li><p><code><a href="../reference/projr_source.html">projr_source()</a></code> now resolves the requested producer version before updating local inputs. If the recorded file list is missing, it stops and leaves your inputs in place (<a href="https://github.com/SATVILab/projr/issues/1548" class="external-link">#1548</a>).</p></li>
+<li><p>Build lookup skips fenced examples in legacy logs and stops when conflicting histories leave the requested build ambiguous (<a href="https://github.com/SATVILab/projr/issues/1532" class="external-link">#1532</a>, <a href="https://github.com/SATVILab/projr/issues/1554" class="external-link">#1554</a>). Hosted reproduction now detects inputs changed by pre-build hooks even when the outputs match (<a href="https://github.com/SATVILab/projr/issues/1553" class="external-link">#1553</a>).</p></li>
+<li><p>Editing one Git setting preserves disabled commits and pushes. Builds using gert now record tracked deletions even with <code>add-untracked: false</code> (<a href="https://github.com/SATVILab/projr/issues/1550" class="external-link">#1550</a>, <a href="https://github.com/SATVILab/projr/issues/1551" class="external-link">#1551</a>).</p></li>
+<li><p><code>projr_comp_run(restore = TRUE)</code> uses the calling session’s copy of projr to restore dependencies and keeps each project’s library search order (<a href="https://github.com/SATVILab/projr/issues/1514" class="external-link">#1514</a>).</p></li>
+<li><p>The projr package release workflow now waits for GitHub’s listing to reflect draft creation, upload and publication without repeating those operations (<a href="https://github.com/SATVILab/projr/issues/1527" class="external-link">#1527</a>).</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.27.0" id="projr-0270">projr 0.27.0<a class="anchor" aria-label="anchor" href="#projr-0270"></a></h2>
 <ul><li><p>Breaking change. Replace <code>build.scripts</code> and <code>dev.scripts</code> with <code>build.steps</code> and <code>dev.steps</code>. Use <code>steps =</code> in R. Place a pipeline in the list with <code>- pipeline: analysis</code> where it should run. A dev list replaces the whole build list. Keep hooks separate.</p></li>

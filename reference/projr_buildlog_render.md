@@ -64,7 +64,7 @@ tryCatch(
 cat(projr_buildlog_render(), sep = "\n")
 #> # BUILDLOG
 #> 
-#> #### v0.0.1: runner (2026-12-27 00:53:18)
+#> #### v0.0.1: runner (2026-12-27 07:15:49)
 #> 
 #> **Description**
 #> 
@@ -142,7 +142,7 @@ cat(projr_buildlog_render(), sep = "\n")
 #> - methods
 #> - base
 #> otherPkgs:
-#>   projr: 0.27.0
+#>   projr: 0.28.0
 #> loadedOnly:
 #>   sass: 0.5.0
 #>   renv: 1.3.1
