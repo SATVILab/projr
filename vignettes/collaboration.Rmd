@@ -144,7 +144,7 @@ and leaves the merge commit to you unless `commit = TRUE`.
 For `build.restrictions.branch` (`true` allows any branch by default; `false`
 or `[]` allows none; a branch name or list restricts production builds to those
 branches) and `not_behind_git`/`not_behind_remote`, see the
-[configuration reference](config-reference.html#build.restrictions).
+[configuration reference](config-reference.html#build-restrictions).
 
 ## Keep working files in each checkout
 

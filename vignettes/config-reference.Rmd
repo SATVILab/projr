@@ -494,7 +494,7 @@ See [build scripts](scripts-and-hooks.html#build-scripts) and
 | `build.git.push` | `true`, `false` | `true` | Pushes to the upstream branch. |
 | `build.git.tag` | `true`, `false`, or a template string | `false` | `true` tags `@version` on `main` and `@version-@branch` elsewhere. Requires push. A template cannot use `@git-tag`. |
 
-### `build.restrictions`
+### `build.restrictions` {#build-restrictions}
 
 Development builds skip these checks. See
 [archive version checks](configuration.html#archive-version-checks).
