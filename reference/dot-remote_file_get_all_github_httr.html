@@ -65,7 +65,8 @@ GitHub Enterprise via <code>api_url</code>.</p>
 <span>  token <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  asset <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  local_name <span class="op">=</span> <span class="va">fn</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -104,11 +105,15 @@ Created if it does not exist.</p></dd>
 
 
 <dt id="arg-asset">asset<a class="anchor" aria-label="anchor" href="#arg-asset"></a></dt>
-<dd><p>An already captured release asset, if available.</p></dd>
+<dd><p>Optional asset metadata from an existing release listing.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Optional transfer arguments for <code><a href="dot-gh_request.html">.gh_request()</a></code>, such as <code>max_bytes</code>.</p></dd>
+
+
+<dt id="arg-local-name">local_name<a class="anchor" aria-label="anchor" href="#arg-local-name"></a></dt>
+<dd><p>A short name for an asset in a private download directory.</p></dd>
 
 </dl></div>
     <div class="section level2">

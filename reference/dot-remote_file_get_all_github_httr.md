@@ -17,7 +17,8 @@ and supports GitHub Enterprise via `api_url`.
   token = NULL,
   overwrite = TRUE,
   asset = NULL,
-  ...
+  ...,
+  local_name = fn
 )
 ```
 
@@ -55,13 +56,17 @@ and supports GitHub Enterprise via `api_url`.
 
 - asset:
 
-  An already captured release asset, if available.
+  Optional asset metadata from an existing release listing.
 
 - ...:
 
   Optional transfer arguments for
   [`.gh_request()`](https://satvilab.github.io/projr/reference/dot-gh_request.md),
   such as `max_bytes`.
+
+- local_name:
+
+  A short name for an asset in a private download directory.
 
 ## Value
 

@@ -80,19 +80,19 @@ tryCatch(
 #> ── Development Build: Post-execution ───────────────────────────────────────────
 #> ✔ Build completed successfully
 projr_log_view()
-#> Log file: /tmp/Rtmpb6WOvs/projr-example-log-view/.projr/logs/dev/output/2026-Dec-27/07-15-59-e3a00cf5-e344-4879-a7c7-f4674526906d.qmd
-#> Modified: 2026-12-27 07:16:00
+#> Log file: /tmp/RtmpHrvAtP/projr-example-log-view/.projr/logs/dev/output/2026-Dec-27/15-10-00-3968f93f-c63d-4d35-b6e8-8035fe2f7b0f.qmd
+#> Modified: 2026-12-27 15:10:01
 #> 
 #> ## Development Build: Post-execution
-#> [07:16:00] **DEBUG**: Development builds skip production metadata and publication 
+#> [15:10:01] **DEBUG**: Development builds skip production metadata and publication 
 #> 
 #> ---
 #> 
 #> # Build Summary
 #> 
 #> - **Status**: [OK] SUCCESS
-#> - **Duration**: 0.7 seconds
-#> - **Completed**: 2026-12-27 07:16:00 
+#> - **Duration**: 0.72 seconds
+#> - **Completed**: 2026-12-27 15:10:01 
 # }
 setwd(old_wd)
 unlink(dir, recursive = TRUE)
