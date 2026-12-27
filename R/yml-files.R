@@ -306,33 +306,50 @@ projr_path_get_files <- function(
     ))
     excluded <- c(exc, exc_literals)
     scripts <- unique(.scripts_drop(c(resolved, literals), excluded, missing))
-    # Explicit chapters retain book appendices and references.
-    if (
-      !is.null(missing) &&
-        any(tolower(tools::file_ext(scripts)) %in% c("qmd", "ipynb")) &&
-        .quarto_project_present()
-    ) {
-      config <- .build_quarto_project_config()
-      if (identical(config$project$type, "book")) {
-        inputs <- .path_resolve_root(.quarto_retained_book_files(config$book))
-      }
+    if (length(inputs)) {
+      return(union(scripts, .scripts_drop(inputs, excluded, missing)))
     }
-    if (!length(inputs)) {
-      return(scripts)
+    if (!is.null(missing)) {
+      attr(scripts, "excluded_documents") <- excluded
+      ext <- tolower(tools::file_ext(scripts))
+      attr(scripts, "quarto_chapters") <- any(ext %in% c("qmd", "ipynb"))
     }
-    union(scripts, .scripts_drop(inputs, excluded, missing))
+    scripts
   }
   selected <- lapply(c("patch", "dev"), function(mode) {
     plan <- .pipeline_plan(.pipeline_mode(mode))
-    if (is.null(plan)) {
-      return(expand(.scripts_get_specified(NULL, mode, profile)))
+    nodes <- plan$stages
+    selections <- if (is.null(plan)) {
+      list(expand(.scripts_get_specified(NULL, mode, profile)))
+    } else {
+      lapply(nodes, function(node) expand(node$scripts))
     }
-    lapply(plan$stages, function(node) {
-      c(
-        expand(node$scripts),
-        .scripts_expand_dir_ref(c(node$pre, node$post), profile)
-      )
+    stage_hooks <- lapply(nodes, function(node) {
+      .scripts_expand_dir_ref(c(node$pre, node$post), profile)
     })
+    paths <- c(selections, stage_hooks)
+    # Only retained documents share the combined book's exclusions. Explicit
+    # scripts have already been filtered independently in their own lists.
+    has_chapters <- function(x) isTRUE(attr(x, "quarto_chapters"))
+    chapters <- which(vapply(selections, has_chapters, logical(1)))
+    if (!length(chapters) || !.quarto_project_present()) {
+      return(paths)
+    }
+    config <- .build_quarto_project_config()
+    if (!identical(config$project$type, "book")) {
+      return(paths)
+    }
+    files <- .path_resolve_root(.quarto_retained_book_files(config$book))
+    if (!length(files)) {
+      return(paths)
+    }
+    span <- seq.int(min(chapters), max(chapters))
+    plain <- function(node) node$barrier && is.null(node$parallel_group)
+    if (length(span) > 1L && !all(vapply(nodes[span], plain, logical(1)))) {
+      return(c(paths, files))
+    }
+    excluded <- .stage_excluded_documents(selections[span])
+    c(paths, .scripts_drop(files, excluded, missing))
   })
   unique(c(unlist(selected, use.names = FALSE), hooks))
 }

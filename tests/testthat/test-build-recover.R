@@ -1672,6 +1672,56 @@ test_that("explicit Quarto chapters protect retained book inputs during recovery
   expect_identical(readLines(target), "# Results")
 })
 
+test_that("a combined book exclusion applies only to retained inputs", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  target <- "stats-model.md"
+  config$files <- list(output = "stats-*.md")
+  config$directories$docs <- list(path = "docs")
+  config$build$steps <- list(
+    "index.qmd",
+    list(pipeline = "results"),
+    paste0("!", target)
+  )
+  config$pipelines <- list(results = list(steps = "results.qmd"))
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("# Home", "index.qmd")
+  writeLines("# Results", "results.qmd")
+  writeLines("# Old", target)
+  writeLines(
+    c(
+      "project: {type: book}",
+      "book: {chapters: [index.qmd, results.qmd], appendices: [stats-model.md]}"
+    ),
+    "_quarto.yml"
+  )
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  before <- .stage_directory(project)
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(.stage_directory(project), before)
+  expect_identical(plan$restore, target)
+  expect_false(file.exists(target))
+
+  changed <- config
+  changed$files$output <- target
+  changed$pipelines$results$steps <- c("results.qmd", target)
+  yaml::write_yaml(changed, "_projr.yml")
+  blocked <- suppressMessages(projr_build_recover())
+  expect_match(blocked$blocked[[target]], "script or hook")
+  expect_error(
+    projr_build_recover(project, confirm = plan$confirm),
+    "changed since preview"
+  )
+  expect_false(file.exists(target))
+
+  yaml::write_yaml(config, "_projr.yml")
+  expect_true(suppressMessages(projr_build_recover(
+    project,
+    confirm = plan$confirm
+  )))
+  expect_identical(readLines(target), "# Old")
+})
+
 test_that("linked project chapters protect outputs with a different extension", {
   project <- .recover_fixture()
   config <- yaml::read_yaml("_projr.yml")
