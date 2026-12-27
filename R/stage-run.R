@@ -94,7 +94,7 @@
   if (!all(types %in% c("file", "directory", if (recovery) "symlink"))) {
     return(NA_character_)
   }
-  relative <- .path_entry_names(entries, path)
+  relative <- fs::path_tidy(.path_entry_names(entries, path))
   signature <- list(
     names = as.character(relative),
     types = types,
