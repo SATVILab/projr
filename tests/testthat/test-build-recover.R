@@ -1722,6 +1722,43 @@ test_that("a combined book exclusion applies only to retained inputs", {
   expect_identical(readLines(target), "# Old")
 })
 
+test_that("repeated inline matches do not extend a book across a pipeline", {
+  project <- .recover_fixture()
+  config <- yaml::read_yaml("_projr.yml")
+  target <- "stats-model.md"
+  config$files <- list(output = target)
+  config$directories$docs <- list(path = "docs")
+  config$build$steps <- list("index.qmd", list(pipeline = "extra"), "*")
+  config$pipelines <- list(extra = list(steps = c("*.md", paste0("!", target))))
+  yaml::write_yaml(config, "_projr.yml")
+  writeLines("# Index", "index.qmd")
+  writeLines("# Notes", "notes.md")
+  writeLines("# Old", target)
+  writeLines(
+    c("project: {type: book}", "book:", "  chapters: [index.qmd]"),
+    "_quarto.yml"
+  )
+  .recover_save(changes = .build_files_clear(.build_files_outputs()))
+  plan <- suppressMessages(projr_build_recover())
+  expect_identical(plan$restore, target)
+  cat("  appendices: [stats-model.md]\n", file = "_quarto.yml", append = TRUE)
+
+  for (steps in list(
+    config$build$steps,
+    list("*.qmd", list(pipeline = "extra"), "index.qmd", "run.R")
+  )) {
+    config$build$steps <- steps
+    yaml::write_yaml(config, "_projr.yml")
+    blocked <- suppressMessages(projr_build_recover())
+    expect_match(blocked$blocked[[target]], "script or hook")
+    expect_error(
+      projr_build_recover(project, confirm = plan$confirm),
+      "changed since preview"
+    )
+    expect_false(file.exists(target))
+  }
+})
+
 test_that("linked project chapters protect outputs with a different extension", {
   project <- .recover_fixture()
   config <- yaml::read_yaml("_projr.yml")

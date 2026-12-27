@@ -248,7 +248,7 @@ projr_path_get_files <- function(
     }),
     use.names = FALSE
   )
-  expand <- function(selection) {
+  expand <- function(selection, seen = NULL) {
     if (!is.null(selection)) {
       selection <- trimws(selection)
       selection <- selection[nzchar(selection)]
@@ -292,6 +292,7 @@ projr_path_get_files <- function(
     resolved <- .scripts_expand_patterns(
       includes,
       select = TRUE,
+      seen = seen,
       missing = missing
     )
     literals <- .scripts_expand_dir_ref(includes, profile)
@@ -311,7 +312,8 @@ projr_path_get_files <- function(
     }
     if (!is.null(missing)) {
       attr(scripts, "excluded_documents") <- excluded
-      ext <- tolower(tools::file_ext(scripts))
+      # Literal fallbacks protect paths but do not add chapters to the render.
+      ext <- tolower(tools::file_ext(intersect(scripts, resolved)))
       attr(scripts, "quarto_chapters") <- any(ext %in% c("qmd", "ipynb"))
     }
     scripts
@@ -322,7 +324,10 @@ projr_path_get_files <- function(
     selections <- if (is.null(plan)) {
       list(expand(.scripts_get_specified(NULL, mode, profile)))
     } else {
-      lapply(nodes, function(node) expand(node$scripts))
+      inline <- new.env(parent = emptyenv())
+      lapply(nodes, function(node) {
+        expand(node$scripts, seen = if (startsWith(node$id, ":inline")) inline)
+      })
     }
     stage_hooks <- lapply(nodes, function(node) {
       .scripts_expand_dir_ref(c(node$pre, node$post), profile)
