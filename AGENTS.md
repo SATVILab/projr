@@ -6,7 +6,7 @@ Copilot) working on the `projr` R package.
 ## Using projr with an existing analysis
 
 Read the [project
-guidance](https://satvilab.github.io/projr/inst/templates/projr-agents.md)
+guidance](https://github.com/SATVILab/projr/blob/main/inst/templates/projr-agents.md)
 before editing a research workflow. This file is also the source for the
 opt-in
 [`projr_agentsmd_add_projify()`](https://satvilab.github.io/projr/reference/projr_agentsmd_add_projify.md)
@@ -1449,10 +1449,10 @@ requirements.
 For issue and Project administration, use the canonical
 [MiguelRodo/github-projects-skill](https://github.com/MiguelRodo/github-projects-skill/tree/main/skills/github-projects)
 skill and read [the issue routing
-contract](https://satvilab.github.io/projr/.projects/project.md) before
-choosing a destination. Use `SATVILab/projr` for ordinary package work.
-The contract lists the private exceptions for Miguel Rodo’s PhD thesis
-and exploratory roadmap work.
+contract](https://github.com/SATVILab/projr/blob/main/.projects/project.md)
+before choosing a destination. Use `SATVILab/projr` for ordinary package
+work. The contract lists the private exceptions for Miguel Rodo’s PhD
+thesis and exploratory roadmap work.
 
 ## Engineering principles
 

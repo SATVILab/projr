@@ -79,7 +79,8 @@ topic. Regenerate help, run
 and inspect the site. Explain skipped examples with the [CRAN
 notes](https://satvilab.github.io/cran-comments.md).
 
-Run [pkgcheck](https://satvilab.github.io/projr/workflows/pkgcheck.yaml)
+Run
+[pkgcheck](https://github.com/SATVILab/projr/blob/main/.github/workflows/pkgcheck.yaml)
 on the candidate. Resolve any required failures, review goodpractice
 suggestions and explain exceptions. Check
 [CI](https://satvilab.github.io/projr/test-strategy.md) for that commit
@@ -87,8 +88,8 @@ separately. The report can include recent push results from other
 commits.
 
 Link the [coverage
-run](https://satvilab.github.io/projr/workflows/test-coverage.yaml) and
-report the percentage and untested paths. Add tests or explain gaps
+run](https://github.com/SATVILab/projr/blob/main/.github/workflows/test-coverage.yaml)
+and report the percentage and untested paths. Add tests or explain gaps
 below 75%. Ordinary checks mock hosted services. [Local and S3
 fixtures](https://satvilab.github.io/projr/live-remotes.md) need no
 hosted credentials. Live Hugging Face writes need a scratch dataset and

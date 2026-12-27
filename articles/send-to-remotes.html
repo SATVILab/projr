@@ -907,14 +907,17 @@ checkout.</p>
 file count, or both. Whole files travel in numbered ZIPs named
 <code>&lt;archive&gt;-partNNofMM.zip</code>, such as
 <code>output-v1.2.3-part01of03.zip</code>:</p>
-<div class="sourceCode" id="cb19"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
-<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
-<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">docs</span><span class="kw">,</span><span class="at"> raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span>
-<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a><span class="at">      </span><span class="fu">split</span><span class="kw">:</span></span>
-<span id="cb19-6"><a href="#cb19-6" tabindex="-1"></a><span class="at">        </span><span class="fu">max-size</span><span class="kw">:</span><span class="at"> 1.9GB</span><span class="co"> # every label</span></span>
-<span id="cb19-7"><a href="#cb19-7" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max-files</span><span class="kw">:</span><span class="at"> </span><span class="dv">500</span><span class="kw">,</span><span class="at"> </span><span class="fu">mode</span><span class="kw">:</span><span class="at"> even</span><span class="kw">}</span></span>
-<span id="cb19-8"><a href="#cb19-8" tabindex="-1"></a><span class="at">        </span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co"> # never split</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb19-6"><a href="#cb19-6" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
+<span id="cb19-7"><a href="#cb19-7" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">docs</span><span class="kw">,</span><span class="at"> raw-data</span><span class="kw">,</span><span class="at"> output</span><span class="kw">]</span></span>
+<span id="cb19-8"><a href="#cb19-8" tabindex="-1"></a><span class="at">      </span><span class="fu">split</span><span class="kw">:</span></span>
+<span id="cb19-9"><a href="#cb19-9" tabindex="-1"></a><span class="at">        </span><span class="fu">max-size</span><span class="kw">:</span><span class="at"> 1.9GB</span><span class="co"> # every label</span></span>
+<span id="cb19-10"><a href="#cb19-10" tabindex="-1"></a><span class="at">        </span><span class="fu">output</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max-files</span><span class="kw">:</span><span class="at"> </span><span class="dv">500</span><span class="kw">,</span><span class="at"> </span><span class="fu">mode</span><span class="kw">:</span><span class="at"> even</span><span class="kw">}</span></span>
+<span id="cb19-11"><a href="#cb19-11" tabindex="-1"></a><span class="at">        </span><span class="fu">raw-data</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co"> # never split</span></span></code></pre></div>
 <p>Settings apply to every label sent to the remote. A label key
 overrides them for that label, and <code>false</code> turns splitting
 off for it. <code>mode: fixed</code> (the default) fills each part up to
@@ -933,14 +936,17 @@ including any release prefix, part number and checksum.</p>
 <p>You can include a large file in a managed directory or select it
 directly. This example archives a single RAR file at the project
 root.</p>
-<div class="sourceCode" id="cb20"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a><span class="fu">files</span><span class="kw">:</span></span>
-<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="at">  </span><span class="fu">raw</span><span class="kw">:</span></span>
-<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a><span class="at">    </span><span class="fu">paths</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">survey.rar</span><span class="kw">]</span></span>
-<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
-<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
-<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
-<span id="cb20-7"><a href="#cb20-7" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">files-raw</span><span class="kw">]</span></span>
-<span id="cb20-8"><a href="#cb20-8" tabindex="-1"></a><span class="at">      </span><span class="fu">split</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max-size</span><span class="kw">:</span><span class="at"> 1.9GB</span><span class="kw">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a><span class="fu">remotes</span><span class="kw">:</span></span>
+<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="at">  </span><span class="fu">github</span><span class="kw">:</span></span>
+<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
+<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a><span class="fu">files</span><span class="kw">:</span></span>
+<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a><span class="at">  </span><span class="fu">raw</span><span class="kw">:</span></span>
+<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a><span class="at">    </span><span class="fu">paths</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">survey.rar</span><span class="kw">]</span></span>
+<span id="cb20-7"><a href="#cb20-7" tabindex="-1"></a><span class="fu">build</span><span class="kw">:</span></span>
+<span id="cb20-8"><a href="#cb20-8" tabindex="-1"></a><span class="at">  </span><span class="fu">dest</span><span class="kw">:</span></span>
+<span id="cb20-9"><a href="#cb20-9" tabindex="-1"></a><span class="at">    </span><span class="fu">archive</span><span class="kw">:</span></span>
+<span id="cb20-10"><a href="#cb20-10" tabindex="-1"></a><span class="at">      </span><span class="fu">content</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">files-raw</span><span class="kw">]</span></span>
+<span id="cb20-11"><a href="#cb20-11" tabindex="-1"></a><span class="at">      </span><span class="fu">split</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max-size</span><span class="kw">:</span><span class="at"> 1.9GB</span><span class="kw">}</span></span></code></pre></div>
 <p>Keep every part on the release. Run
 <code>projr_restore("files-raw")</code> in the checkout to recover
 <code>survey.rar</code>. projr joins the bytes in order and checks the
@@ -1075,18 +1081,24 @@ call.</p>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.1.1)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_minor</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 0.2.0)</span></span>
 <span><span class="fu"><a href="../reference/projr_build.html">projr_build_major</a></span><span class="op">(</span><span class="op">)</span> <span class="co"># uploads (0.1.0 -&gt; 1.0.0)</span></span></code></pre></div>
-<p>Build steps with remotes configured:</p>
+<p>With remotes configured, a production build runs in this order.</p>
 <ol style="list-style-type: decimal">
-<li>Check each destination’s version, fetch <code>build.source</code>
-inputs, run pre-build hooks, make the pre-build commit, bump version,
-clear output directories, hash input files</li>
-<li>Render documents and scripts, then run post-output hooks</li>
-<li>Hash output files, update manifest</li>
-<li>Git commit and push (if configured)</li>
-<li>Upload to remotes, creating a GitHub release only now, then record
-the publication at each one</li>
-<li>Run post-build hooks</li>
+<li>Check destination versions, fetch <code>build.source</code> inputs,
+run pre-build hooks, commit if configured and bump the version.</li>
+<li>With <code>clear-output: pre</code>, clear final outputs. Hash
+inputs, run scripts and render documents in the selected order, then run
+post-output hooks.</li>
+<li>With <code>clear-output: post</code>, remove unchanged files left
+over from before execution. Move staged results into place, hash outputs
+and update the manifest.</li>
+<li>Commit and push if configured.</li>
+<li>Upload to remotes, creating any GitHub release at this point, and
+record each publication.</li>
+<li>Run post-build hooks.</li>
 </ol>
+<p>The default <code>clear-output: never</code> skips both clearing
+steps. Before opting in, move any inputs you need to keep outside the
+directories you clear.</p>
 <p>Each destination keeps <code>VERSION-history.csv</code>,
 <code>BUILD-history.csv</code> and a readable <code>VERSION</code>
 generated from them. Open <code>VERSION</code> to see which directory

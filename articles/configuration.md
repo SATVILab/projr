@@ -638,11 +638,11 @@ listed positions. Choose one project configuration when both
 `_quarto.yml` and `_bookdown.yml` are present.
 
 When script selection is omitted, projr builds the Quarto or Bookdown
-project using its own settings and then runs top-level R scripts
-alphabetically. In a directory without a rendering project it runs
-top-level documents and scripts together in alphabetical order.
-Automatic R discovery skips configured hooks, underscore-prefixed
-scripts and `renv_repos.R`.
+project using its own settings and then runs top-level R and Python
+scripts in alphabetical order. In a directory without a rendering
+project it runs top-level documents and scripts together in alphabetical
+order. Discovery skips configured hooks, underscore-prefixed scripts and
+`renv_repos.R`.
 
 Renderers retain their own working-directory conventions, including
 Quarto’s `execute-dir` and R Markdown’s `knit_root_dir`. When the

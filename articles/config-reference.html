@@ -741,10 +741,13 @@ to patterns and individual files. Development builds leave final files
 in place when clearing staging. Check
 <code>projr_path_get_files("files-output")</code> before enabling
 clearing.</p>
-<p>If a production build fails before its final commit, projr restores
-the files that matched the output patterns when it took the recovery
-snapshot. New matches can remain on disk. Check them before the next
-build, since a script or hook may have left partial results.</p>
+<p>If a production build fails before its final commit, automatic
+rollback uses the output files saved in the recovery snapshot. Check for
+new matches that scripts or hooks may have left behind. After an
+interruption, <code><a href="../reference/projr_build_recover.html">projr_build_recover()</a></code> checks each saved name
+against current declarations and exclusions. A file must still qualify
+as an output and pass input and path checks before recovery can restore
+it.</p>
 <p>For a raw group, projr matches incoming filenames after the source’s
 <code>root</code> and <code>files</code> selection. With
 <code>cue: if-empty</code>, it keeps existing files and fetches missing
@@ -1461,7 +1464,7 @@ Types are <code>local</code>, <code>github</code>, <code>s3</code>,
 <code>content</code>, <code>cue</code>, <code>inspect</code>,
 <code>strategy</code>, <code>split</code>, <code>conflict</code> or
 <code>version</code>. Defining a remote does not send anything: select
-it with <a href="#build.dest"><code>build.dest</code></a> or <a href="#build.source"><code>build.source</code></a>. See
+it with <a href="#build-dest"><code>build.dest</code></a> or <a href="#build-source"><code>build.source</code></a>. See
 <code><a href="../articles/send-to-remotes.html">vignette("send-to-remotes")</a></code>.</p>
 <table class="table">
 <colgroup>
@@ -1623,7 +1626,7 @@ for fetching, for every type including <code>project</code>,
 <code>url</code> and <code>zenodo</code>. It accepts
 <code>content</code>, <code>version</code>, <code>cue</code>,
 <code>inspect</code>, <code>strategy</code> and <code>conflict</code>,
-with the values listed under <a href="#build.source"><code>build.source</code></a>.
+with the values listed under <a href="#build-source"><code>build.source</code></a>.
 <code>build.source</code> settings take precedence.</p>
 </div>
 </div>

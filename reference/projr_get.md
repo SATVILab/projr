@@ -108,3 +108,60 @@ or
 [`projr_manifest_file_history()`](https://satvilab.github.io/projr/reference/projr_manifest_file_query.md).
 
 ## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-get")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false",
+    "  r-packages: {snapshot: false}"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+# Builds take a few seconds
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_patch(msg = "First build", project = dir),
+  finally = options(old_opt)
+)
+#> 
+#> ── Output Build: Pre-execution ─────────────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.1
+#> 
+#> ── Output Build: Execution ─────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-execution ────────────────────────────────────────────────
+#> ℹ Copied output from .projr/staging/v0.0.1/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+# Copy the output of the latest build of a local project
+out <- file.path(tempdir(), "projr-example-get-out")
+projr_get_local(path = dir, label = "output", out = out)
+#> ✔ Verified output for build v0.0.1
+#>                                         output 
+#> "/tmp/Rtmp4bgWh9/projr-example-get-out/output" 
+unlink(out, recursive = TRUE)
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+
+if (FALSE) { # \dontrun{
+# Need network access to GitHub
+projr_get_github(repo = "owner/analysis@main", label = "raw-data")
+projr_get("github", remote = "reports", version = "1.2.0", out = "downloads")
+} # }
+```

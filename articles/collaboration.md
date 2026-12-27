@@ -155,7 +155,7 @@ For `build.restrictions.branch` (`true` allows any branch by default;
 `false` or `[]` allows none; a branch name or list restricts production
 builds to those branches) and `not_behind_git`/`not_behind_remote`, see
 the [configuration
-reference](https://satvilab.github.io/projr/articles/config-reference.html#build.restrictions).
+reference](https://satvilab.github.io/projr/articles/config-reference.html#build-restrictions).
 
 ## Keep working files in each checkout
 

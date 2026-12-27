@@ -143,7 +143,7 @@ it.
 - Full platform checks run on release PRs, weekly schedules and manual
   dispatches. The regular matrix allows 120 minutes on Windows and 90
   elsewhere. The [full version
-  matrix](https://satvilab.github.io/projr/workflows/R-CMD-check-full.yaml)
+  matrix](https://github.com/SATVILab/projr/blob/main/.github/workflows/R-CMD-check-full.yaml)
   allows 120 minutes per job, with 210 minutes on Windows R 4.1 because
   that job runs the suite under both i386 and x64. Keep the complete
   suite in one session per architecture to catch tests that affect later
@@ -177,14 +177,14 @@ retry with an existing stable tag uses the tagged commit even if `main`
 advanced. The following read-only checks block a new package upload.
 
 - [Full package
-  checks](https://satvilab.github.io/projr/workflows/R-CMD-check-full.yaml)
+  checks](https://github.com/SATVILab/projr/blob/main/.github/workflows/R-CMD-check-full.yaml)
   cover supported R versions on Ubuntu, Windows and macOS as shown
   above. The [compatibility
-  matrix](https://satvilab.github.io/projr/workflows/external-compatibility.yaml)
+  matrix](https://github.com/SATVILab/projr/blob/main/.github/workflows/external-compatibility.yaml)
   also checks the pinned historical dependencies on R 4.1.1 and current
   dependencies.
 - [Offline
-  tests](https://satvilab.github.io/projr/workflows/offline-tests.yaml)
+  tests](https://github.com/SATVILab/projr/blob/main/.github/workflows/offline-tests.yaml)
   install dependencies first. The tests run without credentials in a
   fresh network namespace with loopback only. The full testthat job sets
   `NOT_CRAN=true`, `R_PKG_TEST_LITE=false` and `R_PKG_TEST_CRAN=false`
@@ -193,7 +193,7 @@ advanced. The following read-only checks block a new package upload.
   `offline-testthat-results/full-totals.json` report flags and totals.
   The artifact’s `full.csv` identifies each skipped case. The separate
   installed-package check keeps its reduced test mode.
-- [Benchmarks](https://satvilab.github.io/projr/workflows/benchmarks.yaml)
+- [Benchmarks](https://github.com/SATVILab/projr/blob/main/.github/workflows/benchmarks.yaml)
   compare this commit with the preceding stable version. The release run
   summary links the report.
 - The build job runs `R CMD build` once for publication, installs that
@@ -246,7 +246,7 @@ uses internal functions available in v0.26.0 and current source. It runs
 local projects with Git and renv disabled.
 
 The [benchmark
-workflow](https://satvilab.github.io/projr/workflows/benchmarks.yaml)
+workflow](https://github.com/SATVILab/projr/blob/main/.github/workflows/benchmarks.yaml)
 runs the full comparison on the first of each month, on PRs from
 `release/*` to `main`, for release candidates and on manual dispatch.
 Review the job summary before merging a release PR. Download the

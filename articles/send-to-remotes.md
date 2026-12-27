@@ -737,6 +737,9 @@ Whole files travel in numbered ZIPs named `<archive>-partNNofMM.zip`,
 such as `output-v1.2.3-part01of03.zip`:
 
 ``` yaml
+remotes:
+  github:
+    archive: {}
 build:
   dest:
     archive:
@@ -767,6 +770,9 @@ You can include a large file in a managed directory or select it
 directly. This example archives a single RAR file at the project root.
 
 ``` yaml
+remotes:
+  github:
+    archive: {}
 files:
   raw:
     paths: [survey.rar]
@@ -914,17 +920,24 @@ projr_build_minor() # uploads (0.1.0 -> 0.2.0)
 projr_build_major() # uploads (0.1.0 -> 1.0.0)
 ```
 
-Build steps with remotes configured:
+With remotes configured, a production build runs in this order.
 
-1.  Check each destination’s version, fetch `build.source` inputs, run
-    pre-build hooks, make the pre-build commit, bump version, clear
-    output directories, hash input files
-2.  Render documents and scripts, then run post-output hooks
-3.  Hash output files, update manifest
-4.  Git commit and push (if configured)
-5.  Upload to remotes, creating a GitHub release only now, then record
-    the publication at each one
-6.  Run post-build hooks
+1.  Check destination versions, fetch `build.source` inputs, run
+    pre-build hooks, commit if configured and bump the version.
+2.  With `clear-output: pre`, clear final outputs. Hash inputs, run
+    scripts and render documents in the selected order, then run
+    post-output hooks.
+3.  With `clear-output: post`, remove unchanged files left over from
+    before execution. Move staged results into place, hash outputs and
+    update the manifest.
+4.  Commit and push if configured.
+5.  Upload to remotes, creating any GitHub release at this point, and
+    record each publication.
+6.  Run post-build hooks.
+
+The default `clear-output: never` skips both clearing steps. Before
+opting in, move any inputs you need to keep outside the directories you
+clear.
 
 Each destination keeps `VERSION-history.csv`, `BUILD-history.csv` and a
 readable `VERSION` generated from them. Open `VERSION` to see which

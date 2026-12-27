@@ -420,10 +420,14 @@ patterns and individual files. Development builds leave final files in
 place when clearing staging. Check
 `projr_path_get_files("files-output")` before enabling clearing.
 
-If a production build fails before its final commit, projr restores the
-files that matched the output patterns when it took the recovery
-snapshot. New matches can remain on disk. Check them before the next
-build, since a script or hook may have left partial results.
+If a production build fails before its final commit, automatic rollback
+uses the output files saved in the recovery snapshot. Check for new
+matches that scripts or hooks may have left behind. After an
+interruption,
+[`projr_build_recover()`](https://satvilab.github.io/projr/reference/projr_build_recover.md)
+checks each saved name against current declarations and exclusions. A
+file must still qualify as an output and pass input and path checks
+before recovery can restore it.
 
 For a raw group, projr matches incoming filenames after the source’s
 `root` and `files` selection. With `cue: if-empty`, it keeps existing
@@ -603,8 +607,8 @@ inputs](https://satvilab.github.io/projr/articles/configuration.html#fetching-ra
 `s3`, `hf` and `zenodo` (which can receive builds) and `project` and
 `url` (read-only). A title cannot be `content`, `cue`, `inspect`,
 `strategy`, `split`, `conflict` or `version`. Defining a remote does not
-send anything: select it with [`build.dest`](#build.dest) or
-[`build.source`](#build.source). See
+send anything: select it with [`build.dest`](#build-dest) or
+[`build.source`](#build-source). See
 [`vignette("send-to-remotes")`](https://satvilab.github.io/projr/articles/send-to-remotes.md).
 
 | Key | Values | Default | Notes |
@@ -641,7 +645,7 @@ remotes accept `structure`, `content`, `send` and `get`.
 `remotes.<type>.<title>.get` holds defaults for fetching, for every type
 including `project`, `url` and `zenodo`. It accepts `content`,
 `version`, `cue`, `inspect`, `strategy` and `conflict`, with the values
-listed under [`build.source`](#build.source). `build.source` settings
+listed under [`build.source`](#build-source). `build.source` settings
 take precedence.
 
 ### `remotes.local`

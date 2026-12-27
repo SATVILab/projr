@@ -190,6 +190,12 @@ files and staging. Each output directory is compared as a unit. Without
 the Git command line the entire index must match before restoration.
 Inspect the index of a linked worktree manually in that case.
 
+Suppose `files.output` selects `stats-*.csv` and the build stops after
+clearing `stats-model.csv`. Recovery checks the saved name against
+current output patterns and exclusions even though the file is missing.
+If a new raw input rule also matches the file, recovery blocks it and
+rejects the old confirmation token.
+
 Keep a separate copy of later edits. Moving an edited directory such as
 `reports/` aside can still leave recovery blocked. To retry, put back
 the contents and permissions recorded at the last checkpoint. If you
@@ -392,13 +398,14 @@ version.
 
 #### Output directory preparation
 
-Sets the project to the run version, then clears output directories
-based on the `clear_output` setting:
+After setting the run version, projr uses `clear_output` to decide when
+to clear final outputs. Keep inputs outside directories you choose to
+clear.
 
-- `"pre"`: clear now
-- `"post"`: clear after the build completes, removing only files that
-  were there before the build and are unchanged
-- `"never"` (the default): don’t clear
+- `"never"` (the default) skips clearing.
+- `"pre"` clears outputs before hashing inputs and running scripts.
+- `"post"` removes unchanged old files after the post-output hooks and
+  before copying staged results into place.
 
 ``` r
 
@@ -449,9 +456,9 @@ starting with `!` protects it and its descendants, even if a parent is
 selected. When only exclusions are given, start with the default
 eligible directories. An invalid expression or a matching error,
 including a regex match-limit warning, stops selective cleanup before
-anything is removed. The default preserves root-level files and the
-top-level `old` and `docs` directories. Explicit positive expressions
-can select `docs`; `old` remains protected. Selective cleanup does not
+anything is removed. Default cleanup clears staged `docs` and `docs-*`
+directories. It preserves files at the staging root and the top-level
+`old` directory. Selective cleanup also protects `old`. It does not
 follow or remove symlinks or special entries. It does not clear earlier
 versions, ordinary cache directories, or final local output directories.
 Retained files may be stale; the project author is responsible for
@@ -511,9 +518,11 @@ projr chooses a build engine for each selected script or project.
 | `bookdown` | Bookdown renders the book defined by `_bookdown.yml`. |
 
 Explicitly selected scripts run in order. A project renders its selected
-documents together at the position of its last selected document. For an
-automatic build, a project renders first, followed by top-level R and
-Python scripts.
+documents together at the position of its last selected document. To
+place a whole project between scripts, use
+[`@quarto-project`](https://satvilab.github.io/projr/articles/configuration.html#quarto-projects).
+For an automatic build, a project renders first, followed by top-level R
+and Python scripts.
 
 #### Options for a build engine
 

@@ -65,3 +65,38 @@ A list with the following elements:
   With `dev = TRUE`, the corresponding result for production.
 
 ## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-check-packages")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output"
+  ),
+  "_projr.yml"
+)
+
+old_opt <- options(repos = character())
+tryCatch(
+  projr_build_check_packages(),
+  finally = options(old_opt)
+)
+#> $available
+#> [1] TRUE
+#> 
+#> $missing
+#> character(0)
+#> 
+#> $install_cmds
+#> character(0)
+#> 
+#> $message
+#> [1] "All required packages are installed."
+#> 
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```

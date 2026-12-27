@@ -866,11 +866,11 @@ engine render individually in their listed positions. Choose one project
 configuration when both <code>_quarto.yml</code> and
 <code>_bookdown.yml</code> are present.</p>
 <p>When script selection is omitted, projr builds the Quarto or Bookdown
-project using its own settings and then runs top-level R scripts
-alphabetically. In a directory without a rendering project it runs
-top-level documents and scripts together in alphabetical order.
-Automatic R discovery skips configured hooks, underscore-prefixed
-scripts and <code>renv_repos.R</code>.</p>
+project using its own settings and then runs top-level R and Python
+scripts in alphabetical order. In a directory without a rendering
+project it runs top-level documents and scripts together in alphabetical
+order. Discovery skips configured hooks, underscore-prefixed scripts and
+<code>renv_repos.R</code>.</p>
 <p>Renderers retain their own working-directory conventions, including
 Quarto’s <code>execute-dir</code> and R Markdown’s
 <code>knit_root_dir</code>. When the <code>quarto</code> R package is

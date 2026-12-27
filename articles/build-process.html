@@ -253,6 +253,12 @@ in this checkout. Only confirm changes in a checkout you trust.</p>
 files and staging. Each output directory is compared as a unit. Without
 the Git command line the entire index must match before restoration.
 Inspect the index of a linked worktree manually in that case.</p>
+<p>Suppose <code>files.output</code> selects <code>stats-*.csv</code>
+and the build stops after clearing <code>stats-model.csv</code>.
+Recovery checks the saved name against current output patterns and
+exclusions even though the file is missing. If a new raw input rule also
+matches the file, recovery blocks it and rejects the old confirmation
+token.</p>
 <p>Keep a separate copy of later edits. Moving an edited directory such
 as <code>reports/</code> aside can still leave recovery blocked. To
 retry, put back the contents and permissions recorded at the last
@@ -445,16 +451,18 @@ version.</p>
 <div class="section level4">
 <h4 id="output-directory-preparation">Output directory preparation<a class="anchor" aria-label="anchor" href="#output-directory-preparation"></a>
 </h4>
-<p>Sets the project to the run version, then clears output directories
-based on the <code>clear_output</code> setting:</p>
+<p>After setting the run version, projr uses <code>clear_output</code>
+to decide when to clear final outputs. Keep inputs outside directories
+you choose to clear.</p>
 <ul>
 <li>
-<code>"pre"</code>: clear now</li>
+<code>"never"</code> (the default) skips clearing.</li>
 <li>
-<code>"post"</code>: clear after the build completes, removing only
-files that were there before the build and are unchanged</li>
+<code>"pre"</code> clears outputs before hashing inputs and running
+scripts.</li>
 <li>
-<code>"never"</code> (the default): don’t clear</li>
+<code>"post"</code> removes unchanged old files after the
+post-output hooks and before copying staged results into place.</li>
 </ul>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/projr_build.html">projr_build_patch</a></span><span class="op">(</span>clear_output <span class="op">=</span> <span class="st">"pre"</span><span class="op">)</span></span>
@@ -488,14 +496,14 @@ quoted expression starting with <code>!</code> protects it and its
 descendants, even if a parent is selected. When only exclusions are
 given, start with the default eligible directories. An invalid
 expression or a matching error, including a regex match-limit warning,
-stops selective cleanup before anything is removed. The default
-preserves root-level files and the top-level <code>old</code> and
-<code>docs</code> directories. Explicit positive expressions can select
-<code>docs</code>; <code>old</code> remains protected. Selective cleanup
-does not follow or remove symlinks or special entries. It does not clear
-earlier versions, ordinary cache directories, or final local output
-directories. Retained files may be stale; the project author is
-responsible for choosing which to refresh.</p>
+stops selective cleanup before anything is removed. Default cleanup
+clears staged <code>docs</code> and <code>docs-*</code> directories. It
+preserves files at the staging root and the top-level <code>old</code>
+directory. Selective cleanup also protects <code>old</code>. It does not
+follow or remove symlinks or special entries. It does not clear earlier
+versions, ordinary cache directories, or final local output directories.
+Retained files may be stale; the project author is responsible for
+choosing which to refresh.</p>
 </div>
 <div class="section level4">
 <h4 id="pre-build-manifest">Pre-build manifest<a class="anchor" aria-label="anchor" href="#pre-build-manifest"></a>
@@ -604,8 +612,9 @@ documents. Build or dev hooks still run in their usual phases.</p>
 </table>
 <p>Explicitly selected scripts run in order. A project renders its
 selected documents together at the position of its last selected
-document. For an automatic build, a project renders first, followed by
-top-level R and Python scripts.</p>
+document. To place a whole project between scripts, use <a href="configuration.html#quarto-projects"><code>@quarto-project</code></a>.
+For an automatic build, a project renders first, followed by top-level R
+and Python scripts.</p>
 </div>
 <div class="section level4">
 <h4 id="options-for-a-build-engine">Options for a build engine<a class="anchor" aria-label="anchor" href="#options-for-a-build-engine"></a>

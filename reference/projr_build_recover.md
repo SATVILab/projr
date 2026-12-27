@@ -53,6 +53,14 @@ effects cannot be reversed. A completed build must be preserved. Use
 [`projr_publish_retry()`](https://satvilab.github.io/projr/reference/projr_publish_retry.md)
 for pending publication.
 
+If `files.output` selects `stats-*.csv` and a build clears
+`stats-model.csv`, recovery checks the missing name against current
+declarations and exclusions. A new input conflict invalidates the old
+confirmation. Resolve the conflict, preview again and use the new token.
+
+Checking bracket patterns in stage inputs requires a writable R
+temporary directory outside the checkout.
+
 ## Examples
 
 ``` r

@@ -23,3 +23,52 @@ A character vector of Markdown lines, returned invisibly when
 `regenerate = TRUE`.
 
 ## Examples
+
+``` r
+# A minimal project in the temporary directory
+dir <- file.path(tempdir(), "projr-example-changelog")
+dir.create(dir)
+old_wd <- setwd(dir)
+writeLines(
+  c(
+    "directories:",
+    "  output:",
+    "    path: _output",
+    "build:",
+    "  git: false",
+    "  r-packages: {snapshot: false}"
+  ),
+  "_projr.yml"
+)
+writeLines(
+  'writeLines("result", projr::projr_path_get("output", "result.txt"))',
+  "analysis.R"
+)
+# \donttest{
+# Builds take a few seconds
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_patch(msg = "First build", project = dir),
+  finally = options(old_opt)
+)
+#> 
+#> ── Output Build: Pre-execution ─────────────────────────────────────────────────
+#> • Checking project configuration
+#> • Setting build version to 0.0.1
+#> 
+#> ── Output Build: Execution ─────────────────────────────────────────────────────
+#> • Running R script analysis.R
+#> 
+#> ── Output Build: Post-execution ────────────────────────────────────────────────
+#> ℹ Copied output from .projr/staging/v0.0.1/output to _output
+#> • Recording build metadata
+#> ✔ Build completed successfully
+cat(projr_changelog(), sep = "\n")
+#> # CHANGELOG
+#> 
+#> - Patch (v0.0.1): runner (2026-12-27 00:53:20)
+#>   - First build
+# }
+setwd(old_wd)
+unlink(dir, recursive = TRUE)
+```
