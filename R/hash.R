@@ -92,8 +92,12 @@
   walk <- function(directory, prefix, ancestors) {
     # list.files() silently returns an empty result on a failed listing.
     # dir_map() reports the error and keeps native names before fs normalizes them.
-    entries <- fs::dir_map(directory, identity, all = TRUE)
-    names <- sort(basename(as.character(entries)))
+    entries <- as.character(fs::dir_map(directory, identity, all = TRUE))
+    # On Windows libuv returns UTF-8, but dir_map() leaves the bytes unmarked.
+    if (.Platform$OS.type == "windows") {
+      Encoding(entries) <- "UTF-8"
+    }
+    names <- sort(basename(entries))
     # Only list.files() preserves the historical order of collation ties.
     if (is.unsorted(names, strictly = TRUE)) {
       listed <- list.files(directory, all.files = TRUE, no.. = TRUE)
