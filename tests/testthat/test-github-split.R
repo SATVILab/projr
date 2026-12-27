@@ -746,6 +746,29 @@ test_that("single split-enabled ZIP contents are checked before upload", {
   )
 })
 
+test_that("long split backup names stay relative to their own journal", {
+  journal <- file.path(
+    tempdir(),
+    ".projr/publication-recovery",
+    .stage_digest("share")
+  )
+  part <- paste0(
+    "assets/104/",
+    strrep("a", 90),
+    "-raw-data-part03of03-",
+    strrep("b", 64),
+    ".path"
+  )
+  path <- file.path(journal, part)
+  expect_gt(nchar(path), 260L)
+  expect_identical(.path_entry_names(path, journal), part)
+  other <- file.path(paste0(journal, "-other"), "payload")
+  expect_error(
+    .path_join_remote(journal, .path_entry_names(other, journal)),
+    "Unsafe path"
+  )
+})
+
 test_that("failed latest replacement restores the old parts or single ZIP", {
   skip_if(.is_test_cran())
   check <- function(initial, replacement, mutate = FALSE) {

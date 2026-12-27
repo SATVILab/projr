@@ -447,7 +447,7 @@ with_dir <- function(new, code) {
       if (
         !all(.path_rel_is_safe(fn_rel)) ||
           any(grepl("[[:cntrl:]]", fn_rel)) ||
-          !all(.path_within(fs::path_real(files), fs::path_real(getwd()))) ||
+          !.path_files_within(files, getwd()) ||
           !all(fs::file_info(files, follow = TRUE)$type == "file")
       ) {
         stop(

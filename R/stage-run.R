@@ -94,13 +94,7 @@
   if (!all(types %in% c("file", "directory", if (recovery) "symlink"))) {
     return(NA_character_)
   }
-  # Recovery scans the whole output tree several times. Avoid splitting each
-  # path when the listing already has the exact parent prefix.
-  relative <- if (recovery && all(startsWith(entries, paste0(path, "/")))) {
-    fs::path_tidy(substring(entries, nchar(path) + 2L))
-  } else {
-    fs::path_rel(entries, start = path)
-  }
+  relative <- fs::path_tidy(.path_entry_names(entries, path))
   signature <- list(
     names = as.character(relative),
     types = types,

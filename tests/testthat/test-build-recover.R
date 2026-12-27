@@ -888,6 +888,7 @@ test_that("stage globs through directory links protect cleared outputs", {
   plan <- suppressMessages(projr_build_recover())
 
   skip_if_not(suppressWarnings(file.symlink("actual", "params")))
+  withr::defer(fs::link_delete("params"))
   writeLines("settings", "actual/stats-model1.csv")
   config$build$steps <- list(list(pipeline = "study"))
   for (pattern in c(
@@ -972,9 +973,10 @@ test_that("dangling stage input links cannot claim a restored output", {
     )
     expect_false(file.exists(target))
   }
-  unlink("params/stats.csv")
+  fs::link_delete("params/stats.csv")
   expect_true(file.symlink("other", "params/stats.csv"))
   expect_true(file.symlink("stats.csv", "params/other"))
+  withr::defer(fs::link_delete(c("params/stats.csv", "params/other")))
   loop <- suppressMessages(projr_build_recover())
   expect_match(loop$blocked[[target]], "symbolic links")
   expect_false(file.exists(target))
@@ -993,7 +995,9 @@ test_that("recovery follows missing input directories through chained links", {
   expect_true(target %in% plan$restore)
 
   skip_if_not(suppressWarnings(file.symlink("actual", "alias")))
+  withr::defer(fs::link_delete("alias"))
   expect_true(file.symlink("alias", "inputs"))
+  withr::defer(fs::link_delete("inputs"))
   config$directories[["raw-data"]] <- list(path = "inputs/sub")
   yaml::write_yaml(config, "_projr.yml")
   blocked <- suppressMessages(projr_build_recover())
@@ -1015,7 +1019,7 @@ test_that("recovery follows missing input directories through chained links", {
     expect_false(file.exists("actual"))
   }
 
-  unlink("alias")
+  fs::link_delete("alias")
   expect_true(file.symlink("elsewhere", "alias"))
   retry <- suppressMessages(projr_build_recover())
   expect_true(suppressMessages(projr_build_recover(
@@ -1023,7 +1027,8 @@ test_that("recovery follows missing input directories through chained links", {
     confirm = retry$confirm
   )))
   expect_identical(readLines(target), "old")
-  expect_false(file.exists("inputs"))
+  expect_true(fs::link_exists("inputs"))
+  expect_false(file.exists("elsewhere"))
 })
 
 test_that("dangling cache and docs links protect cleared directory contents", {
@@ -1037,6 +1042,7 @@ test_that("dangling cache and docs links protect cleared directory contents", {
   .recover_save(changes = unlink("actual", recursive = TRUE))
   plan <- suppressMessages(projr_build_recover())
   skip_if_not(suppressWarnings(file.symlink("actual", "inputs")))
+  withr::defer(fs::link_delete("inputs"))
   for (label in c("cache", "docs")) {
     config$directories[[label]] <- list(path = "inputs")
     yaml::write_yaml(config, "_projr.yml")
@@ -1065,6 +1071,7 @@ test_that("a dangling study library cannot claim a cleared output", {
   expect_identical(plan$restore, target)
 
   skip_if_not(suppressWarnings(file.symlink("actual", "library")))
+  withr::defer(fs::link_delete("library"))
   writeLines("settings: {r: {library: library}}", "_projr-local.yml")
   expect_true(projr_yml_check())
   expect_blocked <- function(reason) {
@@ -1083,7 +1090,7 @@ test_that("a dangling study library cannot claim a cleared output", {
   expect_blocked("settings.r.library")
 
   config$files$output <- pattern
-  unlink("library")
+  fs::link_delete("library")
   dir.create("other")
   expect_true(file.symlink("other", "library"))
   yaml::write_yaml(config, "_projr.yml")
@@ -1106,6 +1113,7 @@ test_that("dangling scripts and hooks cannot become recovered outputs", {
   .recover_save(changes = .build_files_clear(.build_files_outputs()))
   plan <- suppressMessages(projr_build_recover())
   skip_if_not(suppressWarnings(file.symlink(target, "alias.R")))
+  withr::defer(fs::link_delete("alias.R"))
   for (mode in c("build", "dev")) {
     for (field in c("steps", "hooks")) {
       changed <- config
@@ -1129,6 +1137,7 @@ test_that("dangling scripts and hooks cannot become recovered outputs", {
   dir.create("code")
   writeLines("print(1)", "code/step1.R")
   expect_true(file.symlink(file.path("..", target), "code/step[1].R"))
+  withr::defer(fs::link_delete("code/step[1].R"))
   config$build$steps <- "code/step[1].R"
   yaml::write_yaml(config, "_projr.yml")
   blocked <- suppressMessages(projr_build_recover())
@@ -1422,6 +1431,7 @@ test_that("recovery keeps excluded document paths through directory links", {
   writeLines("# Results", target)
   writeLines("# Other", "actual/info.md")
   skip_if_not(suppressWarnings(file.symlink("actual", "alias")))
+  withr::defer(fs::link_delete("alias"))
   config$build$steps <- c("run.R", "alias/*.md", "!alias/stats-model.md")
   yaml::write_yaml(config, "_projr.yml")
   expect_identical(projr_path_get_files("files-output"), target)
@@ -1809,7 +1819,8 @@ test_that("linked project chapters protect outputs with a different extension", 
     yaml::write_yaml(config, "_projr.yml")
     retry <- suppressMessages(projr_build_recover())
     expect_identical(retry$restore, target)
-    unlink(c(path, chapter, index))
+    fs::link_delete(chapter)
+    unlink(c(path, index))
   }
 })
 

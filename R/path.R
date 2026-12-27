@@ -30,6 +30,15 @@
 # transform
 # -------------------
 
+# fs::path_rel() rebuilds absolute paths, which fs limits to 259 bytes on
+# Windows even when R can open longer files. Keep exact descendants relative.
+.path_entry_names <- function(entries, root) {
+  if (all(startsWith(entries, paste0(root, "/")))) {
+    return(substring(entries, nchar(root) + 2L))
+  }
+  fs::path_rel(entries, start = root)
+}
+
 # relative
 .path_force_rel <- function(path, path_dir = NULL) {
   # Validate inputs - allow empty character vectors

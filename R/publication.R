@@ -1364,7 +1364,7 @@
     if (is.null(previous$path)) {
       next
     }
-    .path_join_remote(workspace, fs::path_rel(previous$path, workspace))
+    .path_join_remote(workspace, .path_entry_names(previous$path, workspace))
     if (
       !fs::is_file(previous$path, follow = FALSE) ||
         !identical(
