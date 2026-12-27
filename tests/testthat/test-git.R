@@ -253,6 +253,8 @@ test_that("both Git backends commit tracked deletions independently of new files
         {
           gert::git_init()
           .test_setup_project_git_config()
+          # Git checks the working tree even when gert staged the files.
+          gert::git_config_set("core.autocrlf", "false")
           git <- function(...) processx::run("git", c(...))$stdout
           writeLines("old", "old script[1].R")
           writeLines("keep", "file1")
