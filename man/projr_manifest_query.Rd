@@ -116,18 +116,20 @@ writeLines(
 )
 \donttest{
 # Builds take a few seconds
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
-\dontshow{tryCatch(}
-projr_build_patch(msg = "First build", project = dir)
-\dontshow{, finally = options(old_opt))}
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_patch(msg = "First build", project = dir),
+  finally = options(old_opt)
+)
 writeLines(
   'writeLines("changed", projr::projr_path_get("output", "result.txt"))',
   "analysis.R"
 )
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
-\dontshow{tryCatch(}
-projr_build_patch(msg = "Second build", project = dir)
-\dontshow{, finally = options(old_opt))}
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_patch(msg = "Second build", project = dir),
+  finally = options(old_opt)
+)
 
 # Files added, modified or removed between the two builds
 projr_manifest_changes()

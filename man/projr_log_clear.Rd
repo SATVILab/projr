@@ -52,10 +52,11 @@ writeLines(
   "analysis.R"
 )
 \donttest{
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
-\dontshow{tryCatch(}
-projr_build_dev(project = dir)
-\dontshow{, finally = options(old_opt))}
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_dev(project = dir),
+  finally = options(old_opt)
+)
 projr_log_clear()
 }
 setwd(old_wd)

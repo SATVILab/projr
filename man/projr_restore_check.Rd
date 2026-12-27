@@ -82,10 +82,11 @@ dir.create("_raw_data")
 writeLines("a,b", "_raw_data/data.csv")
 \donttest{
 # Builds take a few seconds
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
-\dontshow{tryCatch(}
-projr_build_patch(msg = "First build", project = dir)
-\dontshow{, finally = options(old_opt))}
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_patch(msg = "First build", project = dir),
+  finally = options(old_opt)
+)
 projr_restore_check(destination = "archive", verify = TRUE)
 }
 setwd(old_wd)

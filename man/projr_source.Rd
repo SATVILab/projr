@@ -116,10 +116,11 @@ writeLines(
 )
 \donttest{
 # Builds take a few seconds
-\dontshow{old_opt <- options(projr.supervise = FALSE, repos = character())}
-\dontshow{tryCatch(}
-projr_build_patch(project = producer)
-\dontshow{, finally = options(old_opt))}
+old_opt <- options(projr.supervise = FALSE, repos = character())
+tryCatch(
+  projr_build_patch(project = producer),
+  finally = options(old_opt)
+)
 
 # A consumer project that reads the producer's output as raw data
 consumer <- file.path(tempdir(), "projr-example-consumer")
