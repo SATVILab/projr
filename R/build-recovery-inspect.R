@@ -7,7 +7,15 @@
   reserved <- if (entry$kind == "directory") {
     .path_join_remote(path, unlist(entry$reserved, use.names = FALSE))
   }
-  raw <- .build_clear_raw_conflict(path, reserved)
+  # Pre-clear can leave a saved output absent from the checkout.
+  missing <- if (entry$kind == "output" && !file.exists(path)) name
+  files <- .yml_files_get(missing = missing)
+  raw <- .build_clear_raw_conflict(
+    path,
+    reserved,
+    files,
+    follow_missing = !is.null(missing)
+  )
   if (length(raw)) {
     stop("overlaps raw input ", names(raw), " at ", raw)
   }
@@ -35,10 +43,22 @@
       stop("unknown metadata directory")
     }
   } else if (entry$kind == "output") {
-    if (!name %in% .build_files_outputs()) {
+    if (!name %in% .build_files_outputs(files)) {
       stop("no longer a declared output file")
     }
     .files_targets(name, root)
+    if (!is.null(missing)) {
+      parents <- file.path(root, .files_parent_patterns(name))
+      if (any(file.exists(parents) & !dir.exists(parents))) {
+        stop("A file blocks a destination directory.")
+      }
+      if (
+        tolower(name) == "data" && file.exists(file.path(root, "DESCRIPTION"))
+      ) {
+        stop("conflicts with the package data directory")
+      }
+      .recovery_check_output(path, files)
+    }
   } else if (entry$kind == "directory") {
     if (
       !name %in% .build_recovery_generated_dirs &&
@@ -85,6 +105,170 @@
       stop("missing or changed backup")
     }
   }
+}
+
+# Check the proposed membership without running scripts or preparing transfers.
+.recovery_check_output <- function(path, files) {
+  inputs <- character()
+  for (mode in c("build", "dev")) {
+    # Stage ownership is exclusive within a plan, not across build modes.
+    nodes <- .pipeline_plan(mode)$stages
+    if (!length(nodes)) {
+      next
+    }
+    outputs <- unique(unlist(lapply(nodes, `[[`, "outputs"), use.names = FALSE))
+    directories <- vapply(
+      outputs,
+      .dir_resolve_check_path,
+      "",
+      follow_missing = TRUE
+    )
+    nodes <- .stage_order(nodes, directories, groups = files)
+    for (node in nodes) {
+      patterns <- setdiff(node$files, node$input_files)
+      live <- .stage_files(
+        patterns,
+        node$id,
+        glob = TRUE,
+        required = FALSE,
+        include_links = TRUE
+      )
+      inputs <- c(inputs, live)
+      for (entry in .scripts_expand_dir_ref(patterns)) {
+        pattern <- .path_get(path.expand(entry))
+        if (file.exists(pattern)) {
+          next
+        }
+        if (!grepl("[*?[]", pattern)) {
+          inputs <- c(inputs, pattern)
+        } else if (.recovery_stage_match(pattern, path)) {
+          inputs <- c(inputs, path)
+        }
+      }
+    }
+  }
+  .files_check(
+    stage_files = unique(inputs),
+    groups = files,
+    missing = path
+  )
+  for (title in .dest_send_publish_titles("local", "patch", FALSE, FALSE)) {
+    target <- .yml_dest_get_title_complete(title, "local", NULL, FALSE, FALSE)
+    labels <- .dest_send_title_get_content(title, "local", FALSE)
+    entry <- list(title = title, target = target, labels = labels)
+    writable <- .dest_local_writable_paths(
+      entry,
+      .path_resolve_links(target$id)
+    )
+    .dest_check_local_files(entry, writable, path, files)
+  }
+}
+
+# Expand existing parent directories before resolving aliases. A cleared
+# directory may still be missing below an existing link.
+.recovery_stage_match <- function(pattern, path) {
+  .recovery_literal_match(pattern, path) ||
+    length(.recovery_glob_paths(pattern, path)) > 0L
+}
+
+.recovery_literal_match <- function(pattern, path) {
+  .path_resolve_links(pattern, allow_broken = TRUE, follow_missing = TRUE) ==
+    path
+}
+
+# Return the spellings Sys.glob would list. A script link can have a different
+# extension from its target, and exclusions are applied before conflict checks.
+.recovery_glob_paths <- function(pattern, path) {
+  expand <- function(dir, suffix) {
+    resolved <- .path_resolve_links(
+      dir,
+      allow_broken = TRUE,
+      follow_missing = TRUE
+    )
+    if (.recovery_glob_match(resolved, suffix, path)) {
+      file.path(dir, fs::path_rel(path, resolved))
+    }
+  }
+  paths <- character()
+  parent <- dirname(pattern)
+  suffix <- basename(pattern)
+  while (grepl("[*?[]", parent)) {
+    matches <- Sys.glob(parent)
+    for (dir in matches[
+      dir.exists(matches) | (!file.exists(matches) & fs::link_exists(matches))
+    ]) {
+      paths <- c(paths, expand(dir, suffix))
+    }
+    suffix <- file.path(basename(parent), suffix)
+    parent <- dirname(parent)
+  }
+  unique(c(paths, expand(parent, suffix)))
+}
+
+# Sys.glob() matches one path component at a time and cannot see a cleared file.
+.recovery_glob_match <- function(directory, pattern, path) {
+  if (!.path_within_resolved(path, directory)) {
+    return(FALSE)
+  }
+  parts <- fs::path_split(pattern)[[1L]]
+  target <- fs::path_split(fs::path_rel(path, directory))[[1L]]
+  if (length(parts) != length(target)) {
+    return(FALSE)
+  }
+  for (i in seq_along(parts)) {
+    part <- parts[[i]]
+    if (startsWith(target[[i]], ".") && !startsWith(part, ".")) {
+      return(FALSE)
+    }
+    if (grepl("[", part, fixed = TRUE)) {
+      if (!.recovery_bracket_match(part, target[[i]])) {
+        return(FALSE)
+      }
+      next
+    }
+    tokens <- strsplit(part, "", fixed = TRUE)[[1L]]
+    regex <- .regex_escape(tokens)
+    regex[tokens == "*"] <- ".*"
+    regex[tokens == "?"] <- "."
+    if (
+      !grepl(
+        paste0("^", paste0(regex, collapse = ""), "$"),
+        target[[i]],
+        ignore.case = .is_windows()
+      )
+    ) {
+      return(FALSE)
+    }
+  }
+  TRUE
+}
+
+# Bracket ranges and collating elements follow the platform's glob rules.
+# Match one basename in isolation, without writing to the checkout.
+.recovery_bracket_match <- function(pattern, name) {
+  if (
+    !.path_rel_is_safe(name) ||
+      any(grepl("/", c(pattern, name), fixed = TRUE)) ||
+      !.path_rel_is_safe(pattern, windows = FALSE)
+  ) {
+    stop("Expected a single filename component.", call. = FALSE)
+  }
+  if (
+    .path_within_resolved(fs::path_real(tempdir()), fs::path_real(.path_get()))
+  ) {
+    stop(
+      "Recovery needs a temporary directory outside the project.",
+      call. = FALSE
+    )
+  }
+  dir <- .dir_create_tmp_random()
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE))
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE, after = FALSE)
+  if (!file.create(file.path(".", name))) {
+    stop("Cannot create temporary filename for recovery.", call. = FALSE)
+  }
+  name %in% basename(Sys.glob(file.path(".", pattern)))
 }
 
 .recovery_index <- function(progress) {
@@ -325,6 +509,38 @@
             }
           }
         )
+      }
+      # A directory is restored as a unit, including any blocked descendants.
+      protected <- c(names(result$blocked), result$kept)
+      for (name in result$restore) {
+        if (!length(protected) || progress$paths[[name]]$kind != "directory") {
+          next
+        }
+        inside <- protected[startsWith(
+          tolower(protected),
+          paste0(tolower(name), "/")
+        )]
+        if (length(inside)) {
+          result$blocked[[name]] <- paste(
+            "contains protected path",
+            inside[[1L]]
+          )
+          result$restore <- setdiff(result$restore, name)
+        }
+      }
+      # Restoring siblings would invalidate the directory checkpoint for retry.
+      for (name in names(result$blocked)) {
+        if (!identical(progress$paths[[name]]$kind, "directory")) {
+          next
+        }
+        pending <- startsWith(
+          tolower(result$restore),
+          paste0(tolower(name), "/")
+        )
+        for (child in result$restore[pending]) {
+          result$blocked[[child]] <- paste("waiting for directory", name)
+        }
+        result$restore <- result$restore[!pending]
       }
       tryCatch(
         {

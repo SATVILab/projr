@@ -402,17 +402,25 @@ projr_yml_check <- function(profile = NULL) {
   invisible(TRUE)
 }
 
-.dir_resolve_check_path <- function(label, profile = NULL) {
+.dir_resolve_check_path <- function(
+  label,
+  profile = NULL,
+  follow_missing = FALSE
+) {
   raw_path <- if (identical(label, "data")) {
     "data"
   } else {
     .yml_dir_get_path_raw(label, profile)
   }
   path <- tryCatch(.template_expand(raw_path), error = function(e) raw_path)
-  .path_resolve_links(.path_resolve_root(path), allow_broken = TRUE)
+  .path_resolve_links(
+    .path_resolve_root(path),
+    allow_broken = TRUE,
+    follow_missing = follow_missing
+  )
 }
 
-.dir_configured_stage_files <- function(profile = NULL) {
+.dir_configured_stage_files <- function(profile = NULL, missing = NULL) {
   pipelines <- .yml_get(profile)[["pipelines"]]
   if (!is.list(pipelines) || !length(pipelines)) {
     return(character())
@@ -448,7 +456,13 @@ projr_yml_check <- function(profile = NULL) {
   unique(unlist(
     lapply(expanded, function(entry) {
       path <- as.character(.path_get(path.expand(entry)))
-      matches <- if (!file.exists(path)) Sys.glob(path) else path
+      if (file.exists(path)) {
+        return(path)
+      }
+      matches <- Sys.glob(path)
+      if (!is.null(missing) && .recovery_stage_match(path, missing)) {
+        matches <- c(matches, missing)
+      }
       if (length(matches)) matches else path
     }),
     use.names = FALSE

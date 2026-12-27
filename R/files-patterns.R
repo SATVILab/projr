@@ -108,7 +108,7 @@
   excluded
 }
 
-.files_protected <- function(profile) {
+.files_protected <- function(profile, missing = NULL) {
   root <- .path_get()
   yml <- .yml_get(profile)
   dirs <- names(yml$directories)
@@ -168,7 +168,8 @@
       configured,
       .scripts_expand_patterns(
         .ignore_auto_configured_scripts(),
-        select = TRUE
+        select = TRUE,
+        missing = missing
       ),
       .ignore_auto_scripts_documents(git_only = FALSE),
       .scripts_get_inc_all_qmd(),
@@ -196,7 +197,7 @@
   paths <- fs::path_abs(
     c(
       protected,
-      .analysis_library(validate = FALSE),
+      .analysis_library(validate = FALSE, follow_missing = !is.null(missing)),
       archives,
       renderer,
       scripts,

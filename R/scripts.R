@@ -51,8 +51,19 @@
 
 # Compare resolved paths, so an exclusion written through a symlinked or
 # short-name directory (macOS /var, Windows RUNNER~1) still matches.
-.scripts_drop <- function(scripts, excluded) {
+.scripts_drop <- function(scripts, excluded, missing = NULL) {
   canonical <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  if (!is.null(missing) && length(excluded)) {
+    canonical <- function(x) {
+      vapply(
+        x,
+        .path_resolve_links,
+        "",
+        allow_broken = TRUE,
+        follow_missing = TRUE
+      )
+    }
+  }
   scripts[!canonical(scripts) %in% canonical(excluded)]
 }
 
@@ -73,53 +84,52 @@
   .scripts_expand_patterns(patterns)
 }
 
-.scripts_get_inc_all <- function() {
+.scripts_get_inc_all <- function(missing = NULL) {
   c(
-    .scripts_get_inc_all_qmd(),
-    .scripts_get_inc_all_rmd(),
-    .scripts_get_inc_all_notebooks(),
-    .scripts_get_inc_all_code()
+    .scripts_get_inc_all_qmd(missing),
+    .scripts_get_inc_all_rmd(missing),
+    .scripts_get_inc_all_notebooks(missing),
+    .scripts_get_inc_all_code(missing)
   ) |>
     # Byte order, so every locale runs scripts in the same order.
     sort(method = "radix")
 }
 
-.scripts_get_inc_all_notebooks <- function() {
-  list.files(
-    .path_get(),
-    pattern = "[.]ipynb$",
-    ignore.case = TRUE,
-    full.names = TRUE
-  )
+.scripts_get_inc_all_notebooks <- function(missing = NULL) {
+  .scripts_list_top("[.]ipynb$", missing)
 }
 
-.scripts_get_inc_all_qmd <- function() {
-  list.files(
-    .path_get(),
-    pattern = "\\.qmd$",
-    ignore.case = TRUE,
-    full.names = TRUE
-  )
+.scripts_get_inc_all_qmd <- function(missing = NULL) {
+  .scripts_list_top("[.]qmd$", missing)
 }
 
-.scripts_get_inc_all_rmd <- function() {
-  list.files(
-    .path_get(),
-    pattern = "\\.rmd$",
-    ignore.case = TRUE,
-    full.names = TRUE
-  )
+.scripts_get_inc_all_rmd <- function(missing = NULL) {
+  .scripts_list_top("[.]rmd$", missing)
 }
 
-# Top-level R and Python scripts, in byte order.
-.scripts_get_inc_all_code <- function() {
+.scripts_list_top <- function(pattern, missing) {
   root <- .path_get()
   scripts <- list.files(
     root,
-    pattern = "\\.(r|py)$",
+    pattern = pattern,
     ignore.case = TRUE,
     full.names = TRUE
   )
+  if (
+    !is.null(missing) &&
+      dirname(missing) == root &&
+      !startsWith(basename(missing), ".") &&
+      grepl(pattern, missing, ignore.case = TRUE)
+  ) {
+    scripts <- c(scripts, missing)
+  }
+  scripts
+}
+
+# Top-level R and Python scripts, in byte order.
+.scripts_get_inc_all_code <- function(missing = NULL) {
+  root <- .path_get()
+  scripts <- .scripts_list_top("[.](r|py)$", missing)
   scripts <- scripts[
     !startsWith(basename(scripts), "_") & basename(scripts) != "renv_repos.R"
   ]
@@ -213,19 +223,31 @@
   patterns,
   required = FALSE,
   select = required,
-  seen = NULL
+  seen = NULL,
+  missing = NULL
 ) {
   root <- .path_get()
   patterns <- .scripts_expand_dir_ref(patterns)
   paths <- as.character(fs::path_abs(path.expand(patterns), start = root))
   marker <- select & patterns == "@quarto-project"
   literal <- file.exists(paths) | marker
+  if (!is.null(missing)) {
+    literal[!literal] <- vapply(
+      paths[!literal],
+      .recovery_literal_match,
+      logical(1),
+      path = missing
+    )
+  }
   matches <- lapply(seq_along(paths), function(i) {
     if (marker[i]) {
       return("@quarto-project")
     }
     matched <- if (literal[i]) paths[i] else Sys.glob(paths[i])
     matched <- matched[!dir.exists(matched)]
+    if (!is.null(missing) && !literal[i]) {
+      matched <- union(matched, .recovery_glob_paths(paths[i], missing))
+    }
     if (select) {
       extensions <- tolower(tools::file_ext(matched))
       supported <- extensions %in% c(names(.document_engines), "r", "py")

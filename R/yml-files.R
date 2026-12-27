@@ -185,7 +185,8 @@ projr_path_get_files <- function(
   profile = NULL,
   groups = .yml_get(profile)[["files"]],
   candidates = NULL,
-  expand = TRUE
+  expand = TRUE,
+  missing = NULL
 ) {
   if (!length(groups)) {
     return(list())
@@ -199,9 +200,25 @@ projr_path_get_files <- function(
     paths <- .files_paths(groups)
     patterns <- paths[grepl("[*?]", paths)]
     if (length(patterns)) {
-      protected <- .files_protected(profile)
+      protected <- .files_protected(
+        profile,
+        missing = if (!is.null(missing)) .path_get(missing)
+      )
       if (is.null(candidates)) {
         candidates <- .files_list(patterns, protected)
+        # A cleared output must pass the same exclusions as a live tree walk.
+        if (!is.null(missing)) {
+          parts <- c(missing, .files_parent_patterns(missing))
+          if (
+            !any(.files_excluded(
+              parts,
+              protected,
+              directory = parts != missing
+            ))
+          ) {
+            candidates <- union(candidates, missing)
+          }
+        }
       } else {
         candidates <- candidates[!.files_excluded(candidates, protected)]
       }
@@ -223,7 +240,7 @@ projr_path_get_files <- function(
   as.character(unlist(lapply(groups, `[[`, "paths"), use.names = FALSE))
 }
 
-.files_configured_scripts <- function(profile = NULL) {
+.files_configured_scripts <- function(profile = NULL, missing = NULL) {
   root <- .path_get()
   hooks <- unlist(
     lapply(.hook_phases, function(phase) {
@@ -232,41 +249,78 @@ projr_path_get_files <- function(
     use.names = FALSE
   )
   expand <- function(selection) {
-    resolved <- .scripts_get_final(selection, required = FALSE)
-    if (
-      is.null(resolved) ||
-        (length(resolved) && all(startsWith(resolved, "!")))
-    ) {
-      return(.scripts_drop(
-        .scripts_get_inc_all(),
-        .scripts_get_exc(resolved %||% character())
-      ))
+    if (!is.null(selection)) {
+      selection <- trimws(selection)
+      selection <- selection[nzchar(selection)]
     }
-    literals <- .scripts_expand_dir_ref(
-      selection[!startsWith(selection, "!")],
-      profile
+    automatic <- is.null(selection)
+    selection <- selection %||% character()
+    excludes <- substring(selection[startsWith(selection, "!")], 2L)
+    exc <- .scripts_expand_patterns(excludes, missing = missing)
+    automatic <- automatic ||
+      (length(selection) && all(startsWith(selection, "!")))
+    # A project can read a restored output through a link with another extension.
+    inputs <- character()
+    if (
+      !is.null(missing) &&
+        (automatic || "@quarto-project" %in% selection) &&
+        .quarto_project_present(selection)
+    ) {
+      inputs <- .build_quarto_project_files(
+        .build_quarto_project_config(),
+        missing
+      )
+    }
+    if (automatic) {
+      scripts <- union(.scripts_get_inc_all(missing), inputs)
+      if (
+        !is.null(missing) &&
+          file.exists(.path_get("_bookdown.yml"))
+      ) {
+        chapters <- unlist(
+          .build_bookdown_sources(missing = missing),
+          use.names = FALSE
+        )
+        scripts <- union(
+          scripts,
+          as.character(fs::path_abs(chapters, start = root))
+        )
+      }
+      return(.scripts_drop(scripts, exc, missing))
+    }
+    includes <- selection[!startsWith(selection, "!")]
+    resolved <- .scripts_expand_patterns(
+      includes,
+      select = TRUE,
+      missing = missing
     )
+    literals <- .scripts_expand_dir_ref(includes, profile)
     literals <- as.character(fs::path_abs(
       literals[!grepl("[*?\\[]", literals)],
       start = root
     ))
-    exc <- .scripts_get_exc(selection)
-    exc_literals <- .scripts_expand_dir_ref(
-      substring(selection[startsWith(selection, "!")], 2L),
-      profile
-    )
+    exc_literals <- .scripts_expand_dir_ref(excludes, profile)
     exc_literals <- as.character(fs::path_abs(
       exc_literals[!grepl("[*?\\[]", exc_literals)],
       start = root
     ))
-    unique(c(resolved, .scripts_drop(literals, c(exc, exc_literals))))
+    unique(.scripts_drop(
+      c(resolved, literals, inputs),
+      c(exc, exc_literals),
+      missing
+    ))
   }
   selected <- lapply(c("patch", "dev"), function(mode) {
     plan <- .pipeline_plan(.pipeline_mode(mode))
     if (is.null(plan)) {
       return(expand(.scripts_get_specified(NULL, mode, profile)))
     }
-    lapply(plan$stages, function(node) expand(node$scripts))
+    lapply(plan$stages, function(node) {
+      c(
+        expand(node$scripts),
+        .scripts_expand_dir_ref(c(node$pre, node$post), profile)
+      )
+    })
   })
   unique(c(unlist(selected, use.names = FALSE), hooks))
 }
@@ -274,10 +328,17 @@ projr_path_get_files <- function(
 .files_check_stage_outputs <- function(
   stage_files,
   output = .build_files_outputs(),
-  root = fs::path_real(.path_get())
+  root = fs::path_real(.path_get()),
+  follow_missing = FALSE
 ) {
   if (length(stage_files) && length(output)) {
-    inputs <- vapply(stage_files, .path_resolve_links, "", allow_broken = TRUE)
+    inputs <- vapply(
+      stage_files,
+      .path_resolve_links,
+      "",
+      allow_broken = TRUE,
+      follow_missing = follow_missing
+    )
     conflict <- tolower(file.path(root, output)) %in% tolower(inputs)
     if (any(conflict)) {
       stop(
@@ -295,9 +356,11 @@ projr_path_get_files <- function(
   profile = NULL,
   scripts = NULL,
   stage_files = NULL,
-  candidates = NULL
+  candidates = NULL,
+  groups = .yml_files_get(profile, candidates = candidates),
+  missing = NULL
 ) {
-  groups <- .yml_files_get(profile, candidates = candidates)
+  follow_missing <- !is.null(missing)
   if (!length(groups)) {
     return(invisible(NULL))
   }
@@ -327,7 +390,7 @@ projr_path_get_files <- function(
     return(invisible(groups))
   }
   targets <- .files_targets(paths, root)
-  study <- .analysis_library(validate = FALSE)
+  study <- .analysis_library(validate = FALSE, follow_missing = follow_missing)
   if (!is.null(study) && any(.path_within(tolower(targets), tolower(study)))) {
     stop("Declared file overlaps settings.r.library.", call. = FALSE)
   }
@@ -351,12 +414,18 @@ projr_path_get_files <- function(
   if (any(raw %in% output)) {
     stop("A file is declared as both raw and output.", call. = FALSE)
   }
-  .files_check_stage_outputs(stage_files, output, root)
+  .files_check_stage_outputs(stage_files, output, root, follow_missing)
   if (is.null(scripts)) {
-    scripts <- .files_configured_scripts(profile)
+    scripts <- .files_configured_scripts(profile, missing)
   }
   code <- as.character(fs::path_abs(scripts, start = root))
-  code <- vapply(code, .path_resolve_links, "", allow_broken = TRUE)
+  code <- vapply(
+    code,
+    .path_resolve_links,
+    "",
+    allow_broken = TRUE,
+    follow_missing = follow_missing
+  )
   if (any(tolower(file.path(root, paths)) %in% tolower(code))) {
     stop("A declared file is also a build script or hook.", call. = FALSE)
   }
@@ -365,31 +434,44 @@ projr_path_get_files <- function(
     is_output <- .yml_dir_label_class_detect_output(label)
     is_docs <- .yml_dir_label_class_detect_docs(label)
     is_cache <- .yml_dir_label_class_detect_cache(label)
-    directory <- .dir_resolve_check_path(label, profile)
-    included <- .path_within(
-      tolower(file.path(root, paths)),
-      tolower(directory)
+    directory <- .dir_resolve_check_path(
+      label,
+      profile,
+      follow_missing = follow_missing
     )
-    if (!any(included)) {
-      next
-    }
-    inside <- paths[included]
-    case_mismatch <- directory != root &&
-      any(!startsWith(file.path(root, inside), paste0(directory, "/")))
-    conflict <- any(
-      (inside %in% raw & (is_output || is_cache || is_docs)) |
-        (inside %in% output & (is_raw || is_cache || is_docs))
-    )
+    # Even inactive stages must keep their inputs outside managed outputs.
     if (
-      case_mismatch || conflict || any(file.path(root, inside) == directory)
+      follow_missing &&
+        (is_output || is_docs) &&
+        .path_within_resolved(missing, directory)
     ) {
+      .files_check_stage_outputs(
+        .dir_configured_stage_files(profile, missing),
+        .path_force_rel(missing, root),
+        root,
+        follow_missing = TRUE
+      )
+    }
+    included <- .path_within(tolower(targets), tolower(directory))
+    # A declared file cannot occupy the directory or any of its parents.
+    conflict <- .path_within(tolower(directory), tolower(targets))
+    if (any(included)) {
+      inside <- paths[included]
+      case_mismatch <- directory != root &
+        !startsWith(targets[included], paste0(directory, "/"))
+      conflict[included] <- conflict[included] |
+        case_mismatch |
+        (inside %in% raw & (is_output || is_cache || is_docs)) |
+        (inside %in% output & (is_raw || is_cache || is_docs))
+    }
+    if (any(conflict)) {
       stop(
         "Declared file conflicts with directory ",
         label,
         " (",
         directory,
         "): ",
-        inside[[1L]],
+        paths[conflict][[1L]],
         ". Move the file or configure a separate directory.",
         call. = FALSE
       )

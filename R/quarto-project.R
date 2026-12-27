@@ -381,12 +381,28 @@
 
 # Estimate the selection for read-only plans. Quarto inspects the staged
 # project at execution, including any native patterns we cannot preview.
-.quarto_render_files <- function(render, candidates) {
+.quarto_render_files <- function(render, candidates, missing = NULL) {
   root <- .path_get()
+  parents <- if (!is.null(missing)) {
+    file.path(root, .files_parent_patterns(.path_force_rel(missing, root)))
+  }
+  is_dir <- function(path) dir.exists(path) | path %in% parents
+  exists_after <- function(path) {
+    found <- file.exists(path) | path %in% parents
+    if (!is.null(missing)) {
+      found[!found] <- vapply(
+        path[!found],
+        .recovery_literal_match,
+        logical(1),
+        path = missing
+      )
+    }
+    found
+  }
   if (!any(grepl("[*?{[]|^!", render))) {
     paths <- .path_resolve_root(.quarto_reference(render))
-    if (!any(dir.exists(paths))) {
-      return(unique(as.character(paths[file.exists(paths)])))
+    if (!any(is_dir(paths))) {
+      return(unique(as.character(paths[exists_after(paths)])))
     }
   }
   files <- as.character(fs::path_rel(candidates, start = root))
@@ -403,12 +419,12 @@
     glob <- grepl("[*?{[]", pattern)
     if (!negative && !glob) {
       literal <- .path_resolve_root(pattern)
-      if (!file.exists(literal)) {
+      if (!exists_after(literal)) {
         return(character())
       }
       return(as.character(fs::path_rel(literal, start = root)))
     }
-    if (endsWith(pattern, "/") || dir.exists(.path_resolve_root(pattern))) {
+    if (endsWith(pattern, "/") || is_dir(.path_resolve_root(pattern))) {
       pattern <- paste0(sub("/$", "", pattern), "/**/*")
     }
     if (!anchored && !startsWith(pattern, "**/")) {

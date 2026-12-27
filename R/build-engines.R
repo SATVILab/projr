@@ -246,14 +246,21 @@
   .build_quarto_project_files(.build_quarto_project_config(profile))
 }
 
-.build_quarto_project_files <- function(yml) {
+.build_quarto_project_files <- function(yml, missing = NULL) {
   render <- as.character(unlist(yml$project$render, use.names = FALSE))
   if (identical(yml$project$type, "manuscript")) {
     article <- .quarto_reference(yml$manuscript$article) %||%
-      if (file.exists(.path_get("index.qmd"))) "index.qmd" else "index.ipynb"
+      if (
+        file.exists(.path_get("index.qmd")) ||
+          .path_get("index.qmd") %in% missing
+      ) {
+        "index.qmd"
+      } else {
+        "index.ipynb"
+      }
     if (is.null(yml$manuscript$notebooks)) {
       yml$project$type <- "default"
-      inputs <- .build_quarto_project_files(yml)
+      inputs <- .build_quarto_project_files(yml, missing)
     } else {
       notebooks <- vapply(
         yml$manuscript$notebooks,
@@ -268,17 +275,28 @@
     return(.quarto_book_inputs(yml))
   }
   if (is.null(yml$project$render)) {
-    return(.quarto_discover_files(yml))
+    return(.quarto_discover_files(yml, missing = missing))
   }
   if (!length(render)) {
     return(character())
   }
-  .quarto_render_files(render, .quarto_discover_files(yml, render))
+  # Keep discovery lazy so literal file selections skip the project scan.
+  .quarto_render_files(
+    render,
+    .quarto_discover_files(yml, render, missing),
+    missing = missing
+  )
 }
 
-.quarto_discover_files <- function(yml, render = character()) {
+.quarto_discover_files <- function(yml, render = character(), missing = NULL) {
   root <- .path_get()
   directories <- list.dirs(root, recursive = FALSE)
+  # Include the proposed chapter in the preview without creating its directory.
+  top <- root
+  if (!is.null(missing) && dirname(missing) != root) {
+    top <- file.path(root, sub("/.*", "", .path_force_rel(missing, root)))
+    directories <- union(directories, top)
+  }
   # Walk a directory link only when it was explicitly selected.
   explicit <- !startsWith(render, "!") &
     (!grepl("[*?{[]", render) | grepl("^([.]/|/)", render))
@@ -323,7 +341,18 @@
       recurse = recursive
     ))
   }
-  inputs <- c(documents(root, FALSE), documents(directories, TRUE))
+  candidate <- if (
+    !is.null(missing) &&
+      (top == root || top %in% directories) &&
+      tolower(tools::file_ext(missing)) %in% .quarto_extensions &&
+      !grepl("(^|/)[.]", .path_force_rel(missing, root))
+  ) {
+    missing
+  }
+  if (!is.null(missing) && !dir.exists(top)) {
+    directories <- setdiff(directories, top)
+  }
+  inputs <- c(documents(root, FALSE), documents(directories, TRUE), candidate)
   if (length(inputs) && .is_string(output_dir)) {
     inputs <- inputs[
       !fs::path_has_parent(inputs, .path_resolve_root(output_dir))
@@ -703,23 +732,45 @@
   result
 }
 
-.build_bookdown_sources <- function(config = .yml_bd_get()) {
+.build_bookdown_sources <- function(config = .yml_bd_get(), missing = NULL) {
   old <- setwd(.path_get())
   on.exit(setwd(old), add = TRUE)
   pattern <- if (isTRUE(config$include_md)) "[.]R?md$" else "[.]Rmd$"
-  chapters <- config$rmd_files %||%
-    list.files(pattern = pattern, ignore.case = TRUE)
+  discover <- function(dirs = ".", recursive = FALSE) {
+    files <- list.files(
+      dirs,
+      pattern,
+      recursive = recursive,
+      full.names = TRUE,
+      ignore.case = TRUE
+    )
+    if (!is.null(missing) && grepl(pattern, missing, ignore.case = TRUE)) {
+      for (dir in dirs) {
+        root <- .path_resolve_links(
+          fs::path_abs(dir),
+          allow_broken = TRUE,
+          follow_missing = TRUE
+        )
+        if (!.path_within_resolved(missing, root)) {
+          next
+        }
+        relative <- fs::path_rel(missing, start = root)
+        if (
+          !grepl("(^|/)[.]", relative) &&
+            (recursive || dirname(relative) == ".")
+        ) {
+          files <- c(files, file.path(dir, relative))
+        }
+      }
+    }
+    fs::path_norm(files)
+  }
+  chapters <- config$rmd_files %||% discover()
   subdir <- config$rmd_subdir
   # Bookdown adds discovered subdirectory files even when rmd_files is set.
   extra <- if (isTRUE(subdir) || is.character(subdir)) {
     dirs <- if (isTRUE(subdir)) "." else subdir
-    files <- fs::path_norm(list.files(
-      dirs,
-      pattern,
-      recursive = TRUE,
-      full.names = TRUE,
-      ignore.case = TRUE
-    ))
+    files <- discover(dirs, recursive = TRUE)
     files[dirname(files) != "."]
   }
   groups <- if (is.null(names(chapters))) list(chapters) else chapters

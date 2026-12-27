@@ -41,6 +41,25 @@ test_that("the marker previews default targets without changing standalone disco
   })
 })
 
+test_that("explicit Quarto documents skip discovery during preview and recovery", {
+  root <- withr::local_tempdir()
+  usethis::with_project(root, quiet = TRUE, force = TRUE, {
+    writeLines("build: {git: false}", "_projr.yml")
+    file.create("index.qmd")
+    config <- list(project = list(render = c("index.qmd", "results.qmd")))
+    local_mocked_bindings(.quarto_discover_files = function(...) {
+      stop("Unexpected project scan")
+    })
+    expect_identical(basename(.build_quarto_project_files(config)), "index.qmd")
+    proposed <- .build_quarto_project_files(
+      config,
+      missing = .path_get("results.qmd")
+    )
+    expect_identical(basename(proposed), config$project$render)
+    expect_false(file.exists("results.qmd"))
+  })
+})
+
 test_that("the marker discovers generated documents once between scripts and cleans up", {
   skip_if(.is_test_cran())
   skip_if(!nzchar(.build_quarto_path()), "Quarto CLI not available")
